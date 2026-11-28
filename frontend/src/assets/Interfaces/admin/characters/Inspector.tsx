@@ -12,6 +12,7 @@ import { PoseSection, type PoseActions } from './PoseSection'
 import { AnglesSection, type AnglesActions } from './AnglesSection'
 import { BodySection, type BodyActions } from './BodySection'
 import { MeasureSection, type MeasureActions } from './MeasureSection'
+import { FormsSection, type FormsChoiceActions } from './FormsSection'
 import { AlignSection, ArrangeSection, CentreSection, CloneSection, ConnectionsSection, JointSection, LookSection, MarksSection, MirrorSection, SymmetrySection, type ArrangeActions, type CentreActions, type CloneActions, type ConnectionActions, type EdgeActions, type JointActions, type MirrorActions, type SymmetryActions, TypeSection } from './ShapePanels'
 import { Stepper } from './Stepper'
 import type { LinkHow, PairActions, ViewName } from './rigActions'
@@ -50,8 +51,9 @@ export const ADVANCED_TABS: InspectorTab[] = ['rig', 'fields', 'proportions', 'f
 // The tabs that mean something for what is open: the rig is for a group and what is in it, forms belong to an object (and so to its shapes), and the rest are the model's own and
 // stay (the colour of a shape, the span a slider gives a writer, a frame round the selection). A tab that is not here is not offered, and one that was open falls back to Shape.
 // Without the advanced tools (a writer's designer that has them off) the tabs above are left out too.
+// The shape editor has two (slice 9f-3): Look (the shape tools and the Overview) and Forms.
 export function tabsFor(kind: Selection['kind'], advanced = true, shapes = false): InspectorTab[] {
-  if (shapes) return ['shape']
+  if (shapes) return ['shape', 'forms']
   return TABS.map(t => t.id).filter(id => (advanced || !ADVANCED_TABS.includes(id)) && (id === 'rig' ? kind !== 'none' : id === 'forms' ? kind === 'object' || kind === 'shape' : true))
 }
 
@@ -111,6 +113,8 @@ export interface InspectorProps {
   body?: BodyActions
   // the Measurements section (slice 9f-2): the test character's body in cm and its shape class
   measures?: MeasureActions
+  // the Forms section (slice 9f-3): the test character's form on every axis, the amounts, the locks and Roll
+  formChoice?: FormsChoiceActions
   // ... and its Symmetry section (S6)
   symmetry?: SymmetryActions
   // the selected point's pivot section (joints J2)
@@ -129,10 +133,9 @@ const VIEWS: Array<{ id: ModelView; name: string }> = [{ id: 'both', name: 'Fron
 export function Inspector(p: InspectorProps) {
   const policy = useDesignerPolicy()
   const offered = tabsFor(p.sel.kind, policy.advanced, policy.shapes)
-  const tabs = TABS.filter(t => offered.includes(t.id))
+  // the shape editor's first tab is its Look: the shape tools and the Overview
+  const tabs = TABS.filter(t => offered.includes(t.id)).map(t => (policy.shapes && t.id === 'shape' ? { ...t, name: 'Look' } : t))
   const tab = offered.includes(p.tab) ? p.tab : 'shape'
-  // the shape editor has one tab: its body without the strip
-  if (policy.shapes) return <div className="cmInspector"><div className="cmTabPanel"><ShapeTab {...p} /></div></div>
   return (
     <div className="cmInspector">
       <div className="cmTabs" role="tablist" aria-label="Inspector tabs">
@@ -177,6 +180,7 @@ function ShapeTab(p: InspectorProps) {
         </dl>
         {p.body && <BodySection content={content} actions={p.body} />}
         {p.measures && <MeasureSection actions={p.measures} />}
+        {p.formChoice && <FormsSection content={content} actions={p.formChoice} />}
         {p.joins && <ModelJoinsSection content={content} actions={p.joins} />}
         {p.limits && <JointLimitsSection content={content} actions={p.limits} />}
         {p.pose && <PoseSection content={content} actions={p.pose} />}

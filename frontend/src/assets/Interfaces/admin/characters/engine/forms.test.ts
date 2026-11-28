@@ -81,11 +81,12 @@ describe('solve with forms', () => {
     expect(show(faced()).shapes.eye.d).toBe(base.eye.d)
   })
 
-  it('draws the chosen form\'s outline while the rig keeps the base outline', () => {
+  it('draws the chosen form\'s outline, and the rig reads it when it keeps the shape\'s points (carried, since slice 9f-3)', () => {
     const s = show(faced(), eyeForm('wide')).shapes.eye
     expect(xy(s.local)).toEqual(WIDE)
-    expect(xy(s.rig)).toEqual(EYE)
-    expect(s.pre.map((p): [number, number] => [p.x, p.y])).toEqual(EYE)
+    expect(xy(s.rig)).toEqual(WIDE)
+    // a form with other points: the rig keeps the base outline
+    expect(xy(show(faced(), eyeForm('five')).shapes.eye.rig)).toEqual(EYE)
     expect(s.box).toMatchObject({ x: 76, y: 48, w: 28, h: 14 })
     expect(show(faced()).shapes.eye.box).toMatchObject({ x: 80, y: 50, w: 20, h: 10 })
   })
@@ -122,11 +123,11 @@ describe('solve with forms', () => {
     expect(base.order).toContain('pupil')
   })
 
-  it('has anchors, links and the rig read the base outline, also when the form has another number of points', () => {
+  it('has anchors, links and the rig read the form\'s outline when it keeps the points, and the base outline when it has another number of points', () => {
     const c = faced({ objects: faced().objects.map(o => (o.id === 'oEye' ? { ...o, axes: [{ ...shapeAxis, options: shapeAxis.options.map(f => (f.id === 'wide' ? { ...f, ovr: [{ shape: 'eye', pts: P([[76, 48], [110, 40], [104, 62], [76, 62]]) }] } : f)) }, moodAxis] } : o)) })
     const at = show(c).anchors.gIris
     expect(at).toEqual([100, 50])
-    expect(show(c, eyeForm('wide')).anchors.gIris).toEqual(at)
+    expect(show(c, eyeForm('wide')).anchors.gIris).toEqual([110, 40])
     expect(show(c, eyeForm('five')).anchors.gIris).toEqual(at)
     expect(show(c, eyeForm('five')).shapes.eye.local.length).toBe(5)
     expect(show(c, eyeForm('five')).shapes.eye.rig.length).toBe(4)
@@ -324,7 +325,8 @@ describe('editing axes and forms', () => {
   })
 
   it('sets, hides and lets go of the outline a form gives a shape', () => {
-    const c = faced()
+    // (the eye is in the shape axis only: a shape is in one swap axis at most, slice 9f-3)
+    const c = faced({ objects: faced().objects.map(o => (o.id === 'oEye' ? { ...o, axes: [shapeAxis] } : o)) })
     const set = must(setOverride(c, 'oEye', 'aShape', 'std', 'eye', P(WIDE)))
     expect(overrideState(axisOf(set).options[0], 'eye')).toBe('own')
     expect(overrideState(axisOf(set).options[0], 'pupil')).toBe('base')

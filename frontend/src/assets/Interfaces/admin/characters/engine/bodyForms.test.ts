@@ -37,22 +37,20 @@ describe('forms that carry what follows them (phase O8)', () => {
   it('lets a garment locked to a shape follow the outline the chosen form gives it', () => {
     const plain = dressed(false), carried = dressed(true)
     const basePoint = shape(plain, 'plate').pts[1], widePoint = carried.objects.find(o => o.id === 'oC')!.axes![0].options[1].ovr[0].pts[1]
-    // an axis that does not carry: the shirt stays on the plate's own outline, as anchors and links always read it
-    near(wideNow(plain).shirt.local[0].x, basePoint.x)
-    // one that carries: the shirt goes out with the wider form, and the plate's rig outline (what anchors read) is the form's
+    // every axis carries now (slice 9f-3), whatever its old switch says: the shirt goes out with the wider form, and the plate's rig outline (what anchors read) is the form's
+    near(wideNow(plain).shirt.local[0].x, widePoint.x)
     near(wideNow(carried).shirt.local[0].x, widePoint.x)
     near(wideNow(carried).plate.rig[1].x, widePoint.x)
     // with the base form chosen nothing changes
     near(solve(carried, {}).shapes.shirt.local[0].x, basePoint.x)
   })
 
-  it('reads the shape\'s own outline when the form has another number of points, and says so', () => {
+  it('reads the shape\'s own outline when the form has another number of points', () => {
     const base = shape(dressed(true), 'plate').pts
     const five: ModelPoint[] = [...base.map(p => ({ ...p, x: 100 + (p.x - 100) * 1.5 })), { x: 100, y: 64, m: 's' }]
     const c = dressed(true, five)
     near(wideNow(c).shirt.local[0].x, base[1].x)
-    expect(publishFaults(c)).toContain('Form Wide of Chest carries what follows it, but its outline of shape Plate has 5 points, not 4.')
-    expect(publishFaults(dressed(false, five)).some(f => f.includes('carries what follows it'))).toBe(false)
+    expect(publishFaults(c).some(f => f.includes('carries what follows it'))).toBe(false)
   })
 
   it('is set and cleared on the axis, kept by a model file round trip and repaired when it is not a yes', () => {

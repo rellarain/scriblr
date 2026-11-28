@@ -1,6 +1,6 @@
 import type { ModelAttach, ModelBone, ModelBoneEnd, ModelContent, ModelDrive, ModelFallSide, ModelGroup, ModelObject, ModelPoint, ModelRange, ModelShape } from '../../../../../api/types'
 import { IDENTITY, apply, bezierAt, bezierSlope, boxOf, build, clamp, edgeAt, flatten, hasIn, hasOut, inverse, mul, pathText, reflectList, rotate, roundCorners, scale, scaleAlong, translate, turnOf, twinIndex, windSign, type Box, type BuiltPoint, type Mat } from './geometry'
-import { carriesOutline, classKey, classesOf, lookOf, membersOf, overrideEntry, overrideFor, type Choices } from './forms'
+import { carriesOutline, classKey, classesOf, formShares, lookOf, membersOf, overrideEntry, overrideFor, type Amounts, type Choices } from './forms'
 import { applyDrape, applyFall, hangDirection, squeezeOf } from './fall'
 import { drawOrder } from './order'
 import { PROPS, ROUND_MAX, isDrawingProp, isPaintProp, type PropKey } from './props'
@@ -12,7 +12,7 @@ import { mirrorLineMat, mirrorPoints, usesMirrorLine } from './mirrorLine'
 import { carryPoints, cloneMat, middleOf, middleOfAll } from './cloneAt'
 import { curvePlace, sameSegment } from './connect'
 import { poseOf } from './pivots'
-import { bodied } from './morphs'
+import { bodied, hasBodyKeys } from './morphs'
 import { slidPlace } from './sliders'
 import { centreOf, centreThrough } from './centre'
 import { isCast } from './kinds'
@@ -72,8 +72,10 @@ export const drivesShapePoints = (d: ModelDrive, shapeId: string, objectId?: str
 
 export function pointDrivers(c: ModelContent, shapeId: string): ModelRange[] {
   const objectId = c.objects.find(o => o.shapes.includes(shapeId))?.id
-  const sh = c.shapes.find(s => s.id === shapeId), keys = (sh?.mirrorOf ? c.shapes.find(s => s.id === sh.mirrorOf) : sh)?.morphs
-  return c.ranges.filter(r => r.drives.some(d => drivesShapePoints(d, shapeId, objectId, keys)))
+  const sh = c.shapes.find(s => s.id === shapeId), from = sh?.mirrorOf ? c.shapes.find(s => s.id === sh.mirrorOf) : sh, keys = from?.morphs
+  // a shape with no body keys of its own follows the body (slice 9f-3), so every body slider moves it
+  const follows = !!from && from.pts.length > 0 && !hasBodyKeys(from)
+  return c.ranges.filter(r => r.drives.some(d => (follows && d.kind === 'morph') || drivesShapePoints(d, shapeId, objectId, keys)))
 }
 
 // What a prop drive comes to at a slider value: the amount at rest is the property's own (0 for a move, 100 percent for a size).
@@ -319,7 +321,8 @@ export function looseFactor(c: ModelContent, shape: Pick<ModelShape, 'loose'>, v
 // `fall` is the side things fall to (default: down).
 // `order` is the order a style draws an object's shapes in (back to front), per object; `hidden` may also name shapes (a style hides some of its object's).
 // `zoff` (phase 6b-3) is how far a garment or a hair part has been moved among the parts of its layer (see order.ts `layerUnits`), per part: a writer puts a jacket over a shirt.
-export interface SolveOptions { forms?: Choices; hidden?: Iterable<string>; show?: Iterable<string>; plain?: boolean; fall?: ModelFallSide; order?: Record<string, string[]>; zoff?: Record<string, number>; edit?: boolean }
+// `amounts` (slice 9f-3): how much of a blend axis's chosen form shows, 0..100, by the axis's form-choice key (100 unless given).
+export interface SolveOptions { forms?: Choices; amounts?: Amounts; hidden?: Iterable<string>; show?: Iterable<string>; plain?: boolean; fall?: ModelFallSide; order?: Record<string, string[]>; zoff?: Record<string, number>; edit?: boolean }
 
 // The model with every slider at rest and every object scaled with its group, kept for the content it was solved from (a stretching object reads its target's
 // box from it).
@@ -363,8 +366,8 @@ function plainRest(c: ModelContent): Solved {
 }
 
 export function solve(given: ModelContent, values: Values = {}, view: View = 'front', opts: SolveOptions = {}): Solved {
-  // the body sliders' keys baked in (slice 9f): the points, the pivots and the joints where the body has them
-  const c = bodied(given, values)
+  // the body sliders' keys baked in (slice 9f): the points, the pivots and the joints where the body has them; and the blend forms chosen (9f-3)
+  const c = bodied(given, values, formShares(given, opts.forms, opts.amounts))
   const axis = c.axis ?? 100
   const ranges = c.ranges ?? []
   const val = (r: ModelRange) => valueOf(r, values)

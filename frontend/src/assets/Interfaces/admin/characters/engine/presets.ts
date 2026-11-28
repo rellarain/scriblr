@@ -21,7 +21,8 @@ import { defaultValues, descendantsOf, valueOf, type Values } from './rig'
 // `fall` is the side hanging things fall to (down when absent); `grip` is the grip point a hand pose holds with now (none when absent), marked on the canvas.
 // `colours` are the colours chosen for the slots (a variant picks default colours); `order` the shapes of an object in the order a style draws them (back to front);
 // `on` the styles that were applied and set nothing of the test state (one that only holds parts of a colour), which are on until another of their kind is applied.
-export interface TestState { values: Values; forms: Choices; hidden: string[]; fall?: ModelFallSide; grip?: string | null; colours?: SlotChoices; order?: Record<string, string[]>; on?: string[] }
+// `amounts` (slice 9f-3): how much of each blend axis's chosen form shows, by the axis's form-choice key (100 when absent).
+export interface TestState { values: Values; forms: Choices; amounts?: Record<string, number>; hidden: string[]; fall?: ModelFallSide; grip?: string | null; colours?: SlotChoices; order?: Record<string, string[]>; on?: string[] }
 
 export const restState = (c: ModelContent): TestState => ({ values: defaultValues(c), forms: {}, hidden: [], fall: 'down' })
 const sideOf = (s: Pick<TestState, 'fall'>): ModelFallSide => s.fall ?? 'down'

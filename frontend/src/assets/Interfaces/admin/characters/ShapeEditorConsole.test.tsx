@@ -44,7 +44,8 @@ describe('the shape editor', () => {
     // the skin weights are back (slice 9d)
     expect(tools.getByRole('button', { name: 'Skin weights' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Advanced tools' })).toBeNull()
-    expect(screen.queryByRole('tablist', { name: 'Inspector tabs' })).toBeNull()
+    // two tabs since slice 9f-3: Look (the shape tools and the Overview) and Forms
+    expect(within(screen.getByRole('tablist', { name: 'Inspector tabs' })).getAllByRole('tab').map(t => t.textContent?.trim())).toEqual(['Look', 'Forms'])
     expect(screen.queryByRole('button', { name: 'Roll the look' })).toBeNull()
   })
 

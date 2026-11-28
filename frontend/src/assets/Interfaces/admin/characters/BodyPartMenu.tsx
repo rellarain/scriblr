@@ -22,16 +22,23 @@ export function addBodyPart(c: ModelContent, part: BodyPart, makeId: MakeId): { 
   const g = c.guide, k = g ? g.head / 56 : 1, top = g ? g.top : 10, axis = c.axis ?? 100
   const handle = (h: [number, number] | null | undefined): [number, number] | null => (h ? [r2(h[0] * k), r2(h[1] * k)] : null)
   const gid = makeId('g'), oid = makeId('o')
-  let next = addGroup(c, { id: gid, name: part.name, parent: null, objects: [], pivot: null, attach: null })
-  next = addObject(next, gid, { id: oid, name: part.name, layer: 'body', shapes: [] })
+  // a part that hangs from a group the model has (the hair from the head) moves with it
+  const parent = part.parent && c.groups.some(g => g.id === part.parent) ? part.parent : null
+  let next = addGroup(c, { id: gid, name: part.name, parent, objects: [], pivot: null, attach: null })
+  next = addObject(next, gid, { id: oid, name: part.name, layer: part.layer ?? 'body', shapes: [] })
+  const ids = new Map(part.shapes.map(s => [s.id, makeId('s')]))
   for (const s of part.shapes) {
     const shape: ModelShape = {
-      ...s, id: makeId('s'), mirrorOf: null,
+      ...s, id: ids.get(s.id)!, mirrorOf: null,
       pts: s.pts.map(p => ({ ...p, x: r2(axis + (p.x - 100) * k), y: r2(top + (p.y - 10) * k), hi: handle(p.hi), ho: handle(p.ho) })),
       outline: typeof s.outline === 'number' ? r2(Math.max(LIMITS.outlineMin, s.outline * k)) : s.outline ?? null,
     }
     next = addShape(next, oid, shape)
   }
+  // its axes of forms (slice 9f-3), naming the shapes by their new ids
+  const own = (list: string[]) => list.flatMap(id => (ids.has(id) ? [ids.get(id)!] : []))
+  const axes = (part.axes ?? []).map(a => ({ ...a, options: a.options.map(f => ({ ...f, ovr: f.ovr.filter(v => ids.has(v.shape)).map(v => ({ ...v, shape: ids.get(v.shape)! })), looks: (f.looks ?? []).filter(l => ids.has(l.shape)).map(l => ({ ...l, shape: ids.get(l.shape)! })), ...(f.own?.length ? { own: own(f.own) } : {}) })) }))
+  if (axes.length) next = { ...next, objects: next.objects.map(o => (o.id === oid ? { ...o, axes } : o)) }
   return { content: next, groupId: gid }
 }
 

@@ -245,6 +245,8 @@ export interface CanvasProps {
   // the shape editor (T3): the selected shape moves only as a whole (a pivot circle keeps its shape: no points or box handles), and the pivot points, where they are now
   rigid?: boolean
   pivotPoints?: Array<{ id: string; x: number; y: number; name: string }>
+  // a form being drawn (slice 9f-3): the object's shapes (the rest of the figure is dimmed) and its base's outlines, drawn dashed over them
+  formEdit?: { shapes: string[]; ghosts: Array<{ id: string; d: string }> } | null
   // the anchors of the shapes (shape types T4), where they are drawn now, on the Pivots and anchors layer
   anchorMarks?: Array<{ id: string; x: number; y: number; name: string }>
   // the posable points (T5), grabbed in Pose mode; the sliders, grabbed in Pose mode, and their stops, dragged while their shape is edited
@@ -294,6 +296,21 @@ type Hover =
   | { kind: 'centre'; shapeId: string; x: number; y: number }
   | { kind: 'cross'; crossing: Crossing }
   | { kind: 'edge'; shapeId: string; e: number; x: number; y: number }
+
+// While a form is drawn (slice 9f-3) the shapes of other objects are faded a run at a time (each run of them in the drawing order as one layer), so the faded figure reads
+// as one flat picture instead of its shapes showing through each other.
+function dimRuns(items: Array<{ dim: boolean; el: ReactNode }>): ReactNode[] {
+  const out: ReactNode[] = []
+  let run: ReactNode[] = []
+  const flush = () => { if (run.length) { out.push(<g key={`dim-${out.length}`} className="cmFormDimRun">{run}</g>); run = [] } }
+  for (const it of items) {
+    if (it.dim) { run.push(it.el); continue }
+    flush()
+    out.push(it.el)
+  }
+  flush()
+  return out
+}
 
 export function DesignerCanvas(p: CanvasProps) {
   const { content, solved, sel, part, selPoint, mirror, snap, zoom, fitAll, axis, pivot, anchor } = p
@@ -345,6 +362,7 @@ export function DesignerCanvas(p: CanvasProps) {
 
   const focus = shapesOf(content, sel)
   const focusIds = new Set(focus.map(s => s.id))
+  const formShapes = p.formEdit ? new Set(p.formEdit.shapes) : null
   const none = sel.kind === 'none'
   const through = p.through ?? null
   // the Pose mode of the full designer: the figure is grabbed instead of edited (the shape editor's lighter Pose mode leaves editing as it is)
@@ -1370,9 +1388,9 @@ export function DesignerCanvas(p: CanvasProps) {
         </>
       )}
       <g clipPath={through ? `url(#${prefix}-through)` : undefined}>
-        {paintItems.map(item => {
+        {dimRuns(paintItems.map(item => ({ dim: !!formShapes && (!!item.role || !formShapes.has(item.id)), el: (() => {
           // a join set's one outline, or a joint cap (slice 9c): drawn, never picked
-          if (item.role) return <PaintedPath key={item.id} item={item} prefix={prefix} className="cmJoinPaint" lineClass="cmShapeLine" pointerEvents="none" data-join={item.role} />
+          if (item.role) return <PaintedPath key={item.id} item={item} prefix={prefix} className={`cmJoinPaint${formShapes ? ' cmShape--formDim' : ''}`} lineClass="cmShapeLine" pointerEvents="none" data-join={item.role} />
           const id = item.id, s = shapesById.get(id)
           if (!s) return null
           const pickable = picking.has(id), selected = sel.kind === 'shape' && sel.id === id
@@ -1383,13 +1401,14 @@ export function DesignerCanvas(p: CanvasProps) {
             <PaintedPath
               item={item} prefix={prefix} data-shape={id}
               lineClass={`cmShapeLine${!none && focusIds.size > 0 && !focusIds.has(id) ? ' cmShapeLine--dim' : ''}`}
-              className={`cmShape${focusIds.has(id) ? ' cmShape--on' : ''}${!none && focusIds.size > 0 && !focusIds.has(id) ? ' cmShape--dim' : ''}${selected ? ' cmShape--sel' : ''}${pickable ? ' cmShape--pick' : ''}${p.pick && !pickable ? ' cmShape--off' : ''}${s.mirrorOf ? ' cmShape--twin' : ''}${item.helper ? ' cmShape--helper' : ''}`}
+              className={`cmShape${formShapes && !formShapes.has(id) ? ' cmShape--formDim' : ''}${focusIds.has(id) ? ' cmShape--on' : ''}${!none && focusIds.size > 0 && !focusIds.has(id) ? ' cmShape--dim' : ''}${selected ? ' cmShape--sel' : ''}${pickable ? ' cmShape--pick' : ''}${p.pick && !pickable ? ' cmShape--off' : ''}${s.mirrorOf ? ' cmShape--twin' : ''}${item.helper ? ' cmShape--helper' : ''}`}
               onPointerDown={e => onShapeDown(e, id)} onDoubleClick={onDouble}
             />
             {hit}
             </Fragment>
           )
-        })}
+        })() })))}
+        {p.formEdit?.ghosts.map(g => <path key={`form-ghost-${g.id}`} d={g.d} data-form-ghost={g.id} className="cmGhost cmGhost--form" aria-hidden="true" />)}
       </g>
     </>
   )

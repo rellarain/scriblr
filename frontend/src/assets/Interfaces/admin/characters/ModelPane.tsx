@@ -70,8 +70,11 @@ import type { MeasureActions } from './MeasureSection'
 import { alignTurns, clearPointDepths, clearThick, setAngleOutline, setFormAngleOutline, setWrap, stepPointDepth, stepShapeDepth, stepThick } from './engine/turnEdit'
 import { ObjectTurnSection, ShapeTurnSection, type TurnActions, type TurnWhere } from './TurnSection'
 import { autoSkin, bendSlider, clearSkin, copySkin, defaultPartner, mirrorSkin, paintSkin, partnersOf, skinBlocked, smoothSkin, stepPointSkin } from './engine/skinEdit'
-import { addAxis, addForm, hideInForm, moveAxis, moveForm, overrideState, removeAxis, removeForm, renameAxis, renameForm, setAxisCarry, setAxisRoll, setInitialForm, toggleAxisGenre, setLook, setOverride, useBaseOutline } from './engine/formEdit'
-import { classKey, presetsOf, targetForShape } from './engine/forms'
+import { addAxis, addForm, copyForm, hideInForm, moveAxis, moveForm, overrideState, removeAxis, removeForm, renameAxis, renameForm, setAxisCarry, setAxisRoll, setInitialForm, toggleAxisGenre, setLook, setOverride, useBaseOutline } from './engine/formEdit'
+import { amountOf, blendBase, classKey, editTarget, formKey, formShares, isBlend, presetsOf, targetForShape } from './engine/forms'
+import { clearBlendAngle, clearBlendShape, setAxisKind, setBlendMoves, setOwn } from './engine/blendEdit'
+import { FormsPanel, type FormsPanelActions } from './FormsPanel'
+import { hasForms, type FormsChoiceActions } from './FormsSection'
 import { IDENTITY, apply, build, flatten, inverse, mul, pathText, type Box } from './engine/geometry'
 import { TAPER_DEFAULT, taperOutline, type SpinePoint, type TaperSpec } from './engine/taper'
 import { addFinger, addGrip, addHand, addHandPoses, addThumb, apartHand, gripAt, gripGrab, gripsOf, mirrorGrip, moveGrip, removeGrip, renameGrip, setPresetGrip, stepGripAngle } from './engine/hands'
@@ -266,7 +269,8 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
   const [poseAll, setPoseAll] = useState(false)
   const [poseHolds, setPoseHolds] = useState<PoseHolds>('limb')
   // a tab the writer has put away with the advanced tools is not the open one, whatever was open before
-  const tab: InspectorTab = shapesOnly || (!policy.advanced && ADVANCED_TABS.includes(tabRaw)) ? 'shape' : tabRaw
+  // the shape editor has its Look and its Forms (slice 9f-3)
+  const tab: InspectorTab = (shapesOnly && tabRaw !== 'forms') || (!policy.advanced && ADVANCED_TABS.includes(tabRaw)) ? 'shape' : tabRaw
   const test = useTestState()
   const { values, setValues } = test
   const [recording, setRecording] = useState<RecordingState | null>(null)
@@ -360,7 +364,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
   const show = useMemo(() => showFor(content, sel), [content, sel])
   // looking through a frame leaves out what the frame leaves out
   const through = frameById(content, throughId)
-  const solved = useMemo(() => solve(shown, recording ? {} : values, view, recording ? {} : { forms: test.forms, hidden: hiddenThrough(through, test.hidden), show, fall: test.fall, order: test.order, edit: true }), [shown, values, recording, view, test.forms, test.hidden, test.fall, test.order, show, through])
+  const solved = useMemo(() => solve(shown, recording ? {} : values, view, recording ? {} : { forms: test.forms, amounts: test.amounts, hidden: hiddenThrough(through, test.hidden), show, fall: test.fall, order: test.order, edit: true }), [shown, values, recording, view, test.forms, test.amounts, test.hidden, test.fall, test.order, show, through])
   // what the canvas edits: a shape seen at a key spot shows (and is edited as) its outline there, drawn through where that outline is drawn (phase A3)
   const canvasSolved = useMemo(() => {
     if (!Object.values(solved.shapes).some(s => s.angle)) return solved
@@ -384,6 +388,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     if (pts.length !== spot.local.length) return { ok: false, reason: 'Add or delete points in the front view: an outline drawn at an angle keeps the points of the front one.' }
     const stored = shifted(pts, spot.shift, true)
     const t = formTargetIn(c, id)
+    if (t?.blend) return spot.tilt ? { ok: false, reason: 'A blend form is drawn at the side, not nodded.' } : blendEdit(c, t, id, stored, spot.at)
     return t ? setFormAngleOutline(c, t.object.id, t.axis.id, t.form.id, id, spot.at, spot.tilt, stored) : setAngleOutline(c, id, spot.at, spot.tilt, stored)
   }
   const group = groupOfSelection(content, sel)
@@ -473,7 +478,14 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     const sh = shapeById(c, shapeId), o = objectOfShape(c, shapeId)
     if (!sh || !o || sh.mirrorOf) return null
     const t = targetForShape(o, shapeId, test.forms)
-    return t ? { object: o, axis: t.axis, form: t.form, shapeId } : null
+    return t ? { object: o, axis: t.axis, form: t.form, shapeId, blend: isBlend(t.axis) } : null
+  }
+  // An edit of a shape in a blend form (slice 9f-3): the points as drawn now (the base with the blend forms chosen) to the points as edited, kept as the form's moves at its
+  // amount; at a key angle (`at`), the outline drawn there.
+  function blendEdit(c: ModelContent, t: { object: { id: string }; axis: { id: string }; form: { id: string } }, id: string, to: ModelPoint[], at: number | null = null): Edit {
+    const baked = bodied(c, {}, formShares(c, test.forms, test.amounts)).shapes.find(x => x.id === id)
+    const from = at ? baked?.turn?.angles.find(a => a.at === at && a.tilt === 0)?.pts ?? [] : baked?.pts ?? []
+    return setBlendMoves(c, t.object.id, t.axis.id, t.form.id, id, from, to, amountOf(test.amounts, formKey(t.object.id, t.axis.id)) / 100, at)
   }
 
   // ---- applying changes ----
@@ -529,7 +541,13 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
       const followed = anchored.sym && next.sym ? followSymmetry(anchored, next).shape : next
       const g = guardAnchors(anchored, followed)
       if (!g.ok) { setNote(g.reason); return }
-      models.edit(entry.id, c => updateShape(c, id, () => g.shape), false)
+      models.edit(entry.id, c => {
+        // a form being drawn takes the points (slice 9f-3), as for a shape with no anchor
+        const t = whereOf(id) === 'front' ? formTargetIn(c, id) : null
+        if (!t) return updateShape(c, id, () => g.shape)
+        const e = t.blend ? blendEdit(c, t, id, g.shape.pts) : setOverride(c, t.object.id, t.axis.id, t.form.id, id, g.shape.pts)
+        return e.ok ? e.content : c
+      }, false)
       return
     }
     // a drag that would push a light into a shadow stops where it was (shape types T1)
@@ -549,7 +567,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
         const before = shapeById(c, id), followed = before?.sym && next.sym ? followSymmetry(before, next).shape : next
         return updateShape(c, id, () => followed)
       }
-      const e = setOverride(c, t.object.id, t.axis.id, t.form.id, id, next.pts)
+      const e = t.blend ? blendEdit(c, t, id, next.pts) : setOverride(c, t.object.id, t.axis.id, t.form.id, id, next.pts)
       return e.ok ? e.content : c
     }, false)
   }
@@ -631,9 +649,9 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     // a chosen form gives the shape its outline: the points go there, and the base outline (which anchors and links read) is left alone
     const t = formTargetIn(content, id)
     if (t) {
-      const e = setOverride(content, t.object.id, t.axis.id, t.form.id, id, next.pts)
+      const e = t.blend ? blendEdit(content, t, id, next.pts) : setOverride(content, t.object.id, t.axis.id, t.form.id, id, next.pts)
       if (!e.ok) { setNote(e.reason); return }
-      commit(updateShape(e.content, id, sh => ({ ...next, pts: sh.pts })))
+      commit(t.blend ? e.content : updateShape(e.content, id, sh => ({ ...next, pts: sh.pts })))
       if (point !== undefined) selectPoint(point)
       return
     }
@@ -678,7 +696,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
       const spot = solved.shapes[id]?.angle
       if (!spot) return
       const t = formTargetIn(content, id)
-      applyEdit(t ? setFormAngleOutline(content, t.object.id, t.axis.id, t.form.id, id, spot.at, spot.tilt, null) : setAngleOutline(content, id, spot.at, spot.tilt, null))
+      applyEdit(t ? (t.blend ? clearBlendAngle(content, t.object.id, t.axis.id, t.form.id, id, spot.at) : setFormAngleOutline(content, t.object.id, t.axis.id, t.form.id, id, spot.at, spot.tilt, null)) : setAngleOutline(content, id, spot.at, spot.tilt, null))
     },
   }
   const skinPartners = skinning && selShape ? partnersOf(content, selShape.id) : []
@@ -1221,7 +1239,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
 
   // The outlines now drawn for the object's shapes that differ from the base, to start a new form from (the others keep the base outline).
   function drawnOutlines(objectId: string): Record<string, ModelContent['shapes'][number]['pts']> {
-    const rest = solve(content, {}, 'front', { forms: test.forms })
+    const rest = solve(content, {}, 'front', { forms: test.forms, amounts: test.amounts })
     const out: Record<string, ModelContent['shapes'][number]['pts']> = {}
     for (const id of objectById(content, objectId)?.shapes ?? []) {
       const sh = shapeById(content, id), drawn = rest.shapes[id]?.local
@@ -1255,6 +1273,60 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     useBase: (objectId, axisId, formId, shapeId) => { applyEdit(useBaseOutline(content, objectId, axisId, formId, shapeId)) },
     setLook: (objectId, axisId, formId, shapeId, look) => { applyEdit(setLook(content, objectId, axisId, formId, shapeId, look)) },
   }
+  // the shape editor's Forms tab (slice 9f-3)
+  const formsPanel: FormsPanelActions = {
+    selectObject: forms.selectObject,
+    choose: forms.choose,
+    addAxis: (objectId, kind) => {
+      const e = addAxis(content, objectId, `Axis ${(objectById(content, objectId)?.axes?.length ?? 0) + 1}`, makeId, kind)
+      if (applyEdit(e) && e.ok && e.axisId && e.formId) test.setForm(objectId, e.axisId, e.formId)
+    },
+    removeAxis: forms.removeAxis,
+    renameAxis: forms.renameAxis,
+    setKind: (objectId, axisId, kind) => { applyEdit(setAxisKind(content, objectId, axisId, kind)) },
+    setRoll: forms.setAxisRoll,
+    toggleGenre: forms.toggleAxisGenre,
+    addForm: forms.addForm,
+    copyForm: (objectId, axisId, formId) => {
+      const e = copyForm(content, objectId, axisId, formId, makeId)
+      if (applyEdit(e) && e.ok && e.formId) test.setForm(objectId, axisId, e.formId)
+    },
+    renameForm: forms.renameForm,
+    makeDefault: forms.makeDefault,
+    removeForm: (objectId, axisId, formId) => {
+      const axis = objectById(content, objectId)?.axes?.find(a => a.id === axisId)
+      if (applyEdit(removeForm(content, objectId, axisId, formId)) && axis && test.forms[formKey(objectId, axisId)] === formId) test.setForm(objectId, axisId, isBlend(axis) ? blendBase(axis)?.id ?? axis.initial : axis.initial)
+    },
+    backToBase: (objectId, axisId, formId, shapeId) => {
+      const axis = objectById(content, objectId)?.axes?.find(a => a.id === axisId)
+      if (axis && isBlend(axis)) applyEdit(clearBlendShape(content, objectId, axisId, formId, shapeId))
+      else forms.useBase(objectId, axisId, formId, shapeId)
+    },
+    hide: forms.hideShape,
+    setOwn: (objectId, axisId, formId, shapeId, on) => { applyEdit(setOwn(content, objectId, axisId, formId, shapeId, on)) },
+    setLayer: (shapeId, back) => commit(updateShape(content, shapeId, sh => ({ ...sh, z: back ? 1 : 98, zBack: back ? 99 : 1 }))),
+    setLook: forms.setLook,
+  }
+  // the Overview's Forms section: the test character's forms, their amounts, the locks and Roll
+  const formsChoice: FormsChoiceActions | undefined = shapesOnly && !recording && hasForms(content) ? {
+    choices: test.forms, amounts: test.amounts, locks: test.locks, seed: test.seed, canRollBack: test.canRollBack,
+    choose: (key, formId) => test.setChoice(key, formId), setAmount: test.setAmount, toggleLock: test.toggleLock,
+    roll: () => test.roll(content), rollBack: test.rollBack,
+  } : undefined
+  // A form being drawn (slice 9f-3): the selected object's form the canvas edits, with its base (a blend axis's first form, a swap axis's default) drawn dashed and the rest
+  // of the figure dimmed, and a band over the canvas.
+  const selObject = sel.kind === 'object' ? objectById(content, sel.id) : sel.kind === 'shape' ? objectOfShape(content, sel.id) : undefined
+  const drawing = shapesOnly && !recording && selObject && !selObject.mirrorOf ? editTarget(selObject, test.forms) : null
+  const drawingBase = drawing ? (isBlend(drawing.axis) ? blendBase(drawing.axis) : drawing.axis.options.find(f => f.id === drawing.axis.initial)) : undefined
+  const drawingKey = drawing && selObject && drawingBase ? `${selObject.id}|${drawing.axis.id}|${drawingBase.id}` : ''
+  const formEdit = useMemo(() => {
+    if (!drawingKey) return null
+    const [oid, aid, baseId] = drawingKey.split('|')
+    const object = objectById(shown, oid)
+    if (!object) return null
+    const base = solve(shown, values, view, { forms: { ...test.forms, [formKey(oid, aid)]: baseId }, amounts: test.amounts, hidden: hiddenThrough(through, test.hidden), show, fall: test.fall, order: test.order })
+    return { shapes: object.shapes, ghosts: object.shapes.flatMap(id => { const r = base.shapes[id]; return r?.visible && r.d ? [{ id, d: r.d }] : [] }) }
+  }, [drawingKey, shown, values, view, test.forms, test.amounts, test.hidden, test.fall, test.order, show, through])
 
   // ---- paint effects ----
 
@@ -1655,7 +1727,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
   // the Angles section (slice 9e): the figure as the canvas solves it, from each of the eight angles, in one box that holds them all
   const angleThumbs = useMemo(() => {
     if (!shapesOnly || sel.kind !== 'none' || recording) return null
-    const opts = { forms: test.forms, hidden: hiddenThrough(through, test.hidden), show, fall: test.fall, order: test.order }
+    const opts = { forms: test.forms, amounts: test.amounts, hidden: hiddenThrough(through, test.hidden), show, fall: test.fall, order: test.order }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
     const thumbs = ANGLES.map(n => {
       const s = solve(shown, values, viewFor(n.at), opts)
@@ -1663,7 +1735,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
       return { at: n.at, name: n.name, items: drawable(paintShapes(shown, s, colouring)) }
     })
     return Number.isFinite(x0) ? { thumbs, box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } } : null
-  }, [shapesOnly, sel.kind, recording, shown, values, test.forms, test.hidden, test.fall, test.order, show, through, colouring])
+  }, [shapesOnly, sel.kind, recording, shown, values, test.forms, test.amounts, test.hidden, test.fall, test.order, show, through, colouring])
   // the Body section (slice 9f): the test character's body sliders and the bodies it blends
   const bodyOn = shapesOnly && !recording && hasBody(content)
   const bodyActions: BodyActions | undefined = bodyOn ? {
@@ -1729,8 +1801,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     shapes: content.shapes.filter(s => s.pts.length >= 3 && !!solved.shapes[s.id]?.d).map(s => s.id),
     groups: content.groups.filter(g => solved.pivots[g.id]).map(g => { const [x, y] = apply(solved.global, ...solved.pivots[g.id]); return { id: g.id, name: g.name.trim() || 'Untitled group', x, y } }),
   } : null
-  // choosing the shape the selected object stretches to
-  const selObject = sel.kind === 'object' ? objectById(content, sel.id) : sel.kind === 'shape' ? objectOfShape(content, sel.id) : undefined
+  // choosing the shape the selected object stretches to (selObject, above)
   const fitPickData = fitPick && selObject ? { shapes: stretchTargets(content, selObject.id).filter(id => !!solved.shapes[id]?.d) } : null
   // making a bridge: any shape that is drawn and is not a twin (the spots are on the edges of the original parts)
   const bridgePickData = bridgeSpots ? { shapes: content.shapes.filter(s => !s.mirrorOf && !s.shade && outlineSize(content, s) >= 3 && !!solved.shapes[s.id]?.d).map(s => s.id) } : null
@@ -1890,7 +1961,8 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
 
   // The shape editor's connections (S5): connecting a dropped point (part of the drag's undo step), pulling a point free with a right-drag (an undo step of its own, before
   // the drag), adding a point to a shared segment, and naming and cutting connections in the panel.
-  const connectTool: ConnectTool | null = shapesOnly && atFront ? {
+  // (not while a form is drawn: connections belong to the base)
+  const connectTool: ConnectTool | null = shapesOnly && atFront && !drawing ? {
     onConnect: (sid, i, target) => {
       const tried = connect(content, canvasSolved, sid, i, target)
       if (!tried.ok) { setNote(tried.reason); return }
@@ -2159,9 +2231,23 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
             onDeleteShape={shapesOnly ? id => deleteSelection({ kind: 'shape', id }) : undefined} onRemove={shapesOnly ? removeAt : undefined}
             pivotPoints={pivotPoints} anchorMarks={anchorMarks} poseMarks={poseMarks} sliders={sliderMarks} onStop={shapesOnly ? moveStop : undefined}
             onDrawBox={shapesOnly && !recording ? drawRectangle : undefined}
-            mirrorAxis={mirrorAxis} lines={lineHandles} onLine={shapesOnly ? moveLine : undefined}
+            mirrorAxis={mirrorAxis} lines={lineHandles} onLine={shapesOnly ? moveLine : undefined} formEdit={formEdit}
             onEscape={() => { if (combineMode) { setCombineMode(null); setSplitLine([]) } else if (symChoosing) setSymChoose(null); else if (tapering) { if (taperSpine.length) setTaperSpine([]); else setTapering(false) } else if (bridgeSpots) setBridgeSpots(null); else if (skinPick) setSkinPick(false); else if (skinning) setSkinning(false); else if (weighing) setWeighing(false); else if (bonePick) setBonePick(null); else if (fitPick) setFitPick(false); else if (linkMode) setLinkMode(null); else if (paintPick) setPaintPick(null); else if (pickOn) setPickOn(false); else if (!recording) setSel(NONE) }}
           />
+
+          {drawing && selObject && (
+            <div className="cmFormBand" role="group" aria-label="Drawing a form" style={{ left: insets.left + 8, right: insets.right + 8, bottom: insets.bottom + 8 }}>
+              <p><b>Editing {drawing.form.name.trim() || 'the form'}</b> · {drawing.axis.name.trim() || 'Axis'} of {selObject.name.trim() || 'the object'}<br />
+                {isBlend(drawing.axis)
+                  ? `A blend form: its points move, none are added. The dashed outline is the base, ${drawingBase?.name.trim() || 'the first form'}; the rest of the figure is dimmed.`
+                  : `A swap form: shapes get outlines of their own, hide, or show only in it. The dashed outline is the default, ${drawingBase?.name.trim() || 'the first form'}.`}</p>
+              <span className="cmSeg" role="group" aria-label="Draw the form at">
+                <button type="button" className={`cmSegBtn${turnAngle === 0 ? ' cmSegBtn--on' : ''}`} aria-pressed={turnAngle === 0} onClick={() => setView('front')}>Front</button>
+                <button type="button" className={`cmSegBtn${turnAngle === 90 ? ' cmSegBtn--on' : ''}`} aria-pressed={turnAngle === 90} onClick={() => { setView(viewFor(90)); setLinkMode(null) }}>Side</button>
+              </span>
+              <button type="button" className="cmBtn cmBtn--small" onClick={() => { if (drawingBase) test.setForm(selObject.id, drawing.axis.id, drawingBase.id) }}>Done</button>
+            </div>
+          )}
 
           <div className="dzNotes">
             {models.actionError && <p className="cmErr" role="alert">{models.actionError} <button type="button" className="cmLink" onClick={models.clearActionError}>Dismiss</button></p>}
@@ -2371,7 +2457,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
             />
             <Inspector
               content={panelContent} sel={sel} view={side} linkMode={linkMode} pairs={pairs} classes={classes} choices={test.forms} selPoint={selPoint} mirror={mirror && !shapesOnly} onSelectPoint={selectPoint}
-              arrange={arrange} connections={connections} edges={edgeActions} guide={guideActions} combine={combineActions} trace={shapesOnly ? traceActions : undefined} joins={joinActions} limits={limitsActions} pose={poseActions} angles={anglesActions} body={bodyActions} measures={measureActions} symmetry={symmetry} joint={jointActions} centre={centreActions} mirrors={mirrorActions} clones={cloneActions} onAlign={onAlignPart}
+              arrange={arrange} connections={connections} edges={edgeActions} guide={guideActions} combine={combineActions} trace={shapesOnly ? traceActions : undefined} joins={joinActions} limits={limitsActions} pose={poseActions} angles={anglesActions} body={bodyActions} measures={measureActions} formChoice={formsChoice} symmetry={symmetry} joint={jointActions} centre={centreActions} mirrors={mirrorActions} clones={cloneActions} onAlign={onAlignPart}
               turnSection={selShape ? <ShapeTurnSection content={content} shape={selShape} selPoint={selPoint} where={selWhere} spot={solved.shapes[selShape.id]?.angle} actions={turnActions} />
                 : sel.kind === 'object' && selObject ? <ObjectTurnSection content={content} object={selObject} actions={turnActions} /> : null}
               onRename={(s, name) => models.edit(entry.id, c => (s.kind === 'shape' ? renameShape(c, s.id, name) : s.kind === 'object' ? renameObject(c, s.id, name) : s.kind === 'zone' ? renameZone(c, s.id, name) : renameGroup(c, s.id, name)), false)}
@@ -2382,7 +2468,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
               rigTab={<RigTab content={content} group={group} object={selObject} picking={pickOn} fitPicking={fitPick} actions={rigActions} pairs={pairs} fit={fit} wear={wear} drape={drape} hands={hands} held={test.grip} />}
               rangesTab={<RangesTab content={content} sel={sel} group={group} values={values} recording={recording} scrubbing={scrubbing} filter={rangeFilter} onFilter={setRangeFilter} actions={rigActions} />}
               fieldsTab={<FieldsTab content={content} sel={sel} selPoint={selPoint} state={test.state} values={values} actions={fieldActions} rig={rigActions} />}
-              formsTab={<FormsTab content={content} sel={sel} state={test.state} actions={forms} presets={presets} colouring={colouring} />}
+              formsTab={shapesOnly ? <FormsPanel content={content} sel={sel} choices={test.forms} actions={formsPanel} /> : <FormsTab content={content} sel={sel} state={test.state} actions={forms} presets={presets} colouring={colouring} />}
               presetsTab={<PresetsTab content={content} state={test.state} actions={presets} object={contextObjectOf(content, sel)} />}
               proportionsTab={<ProportionsTab content={content} solved={solved} picking={bonePick} actions={proportions} limits={rigActions} />}
               framesTab={<FramesTab content={content} state={framesState} actions={frameActions} />}

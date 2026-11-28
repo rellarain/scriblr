@@ -35,6 +35,37 @@ export function chosenForm(o: ModelObject, axis: ModelAxis, choices: Choices, ow
   return axis.options.find(f => f.id === id) ?? axis.options.find(f => f.id === axis.initial) ?? axis.options[0]
 }
 
+// Slice 9f-3: a blend axis's forms only move the points of the object's shapes, kept as keys on the shapes (like the body keys, see morphs.ts), so they mix with an amount
+// and follow the body sliders and the angles; its first form is the base and has no keys. A swap axis's forms give shapes outlines of their own or hide them, and a shape
+// that some forms of a swap axis own (`own`, the locks of a hairstyle) shows only while one of them is chosen.
+export const isBlend = (a: Pick<ModelAxis, 'kind'>): boolean => a.kind === 'blend'
+// The key a blend form's moves are kept under on a shape: one per object, axis and form (ending ".f", so it is never read as a key's moves at an angle, "….a90").
+export const formMorphKey = (objectId: string, axisId: string, formId: string): string => `f.${objectId}.${axisId}.${formId}.f`
+export const isFormMorphKey = (k: string): boolean => k.startsWith('f.') && /\.f(\.a\d+)?$/.test(k)
+// How much of a blend axis's chosen form the test character shows, 0..100 (100 unless set), by the axis's form-choice key.
+export type Amounts = Record<string, number>
+export const amountOf = (amounts: Amounts | undefined, key: string): number => { const v = amounts?.[key]; return typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 100 }
+// The base form of a blend axis: its first.
+export const blendBase = (a: ModelAxis): ModelForm | undefined => a.options[0]
+// The shares of the blend forms chosen now: for each blend axis showing a form other than its base, that form's key at its amount (morphs.ts bakes them in with the body's).
+export function formShares(c: ModelContent, choices: Choices = {}, amounts?: Amounts): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const o of c.objects) {
+    if (o.mirrorOf) continue
+    for (const a of axesOf(o)) {
+      if (!isBlend(a)) continue
+      const f = chosenForm(o, a, choices)
+      if (!f || f.id === blendBase(a)?.id) continue
+      const k = amountOf(amounts, formKey(o.id, a.id)) / 100
+      if (k > 0) out.set(formMorphKey(o.id, a.id, f.id), k)
+    }
+  }
+  return out
+}
+// Whether a shape is owned by forms of a swap axis and the form chosen now is not one of them (a shape no form owns is shown in every form).
+const ownedOff = (axis: ModelAxis, form: ModelForm | undefined, shapeId: string): boolean =>
+  axis.options.some(f => f.own?.includes(shapeId)) && !form?.own?.includes(shapeId)
+
 // The paint look the forms give a shape (phase 4b; its radius is phase D4): the first axis (in order) whose chosen form has a look for it wins, as for outlines.
 export function lookOf(o: ModelObject, shapeId: string, choices: Choices, ownerId = o.id): ModelLook | undefined {
   for (const axis of axesOf(o)) {
@@ -47,37 +78,34 @@ export function lookOf(o: ModelObject, shapeId: string, choices: Choices, ownerI
 // The outline the forms give a shape: the first axis (in order) whose chosen form has an override for it wins (they are not merged). undefined: no form changes
 // it, so it keeps its base outline; an empty list: the form hides it.
 export function overrideFor(o: ModelObject, shapeId: string, choices: Choices, ownerId = o.id): ModelPoint[] | undefined {
-  for (const axis of axesOf(o)) {
-    const ov = chosenForm(o, axis, choices, ownerId)?.ovr.find(v => v.shape === shapeId)
-    if (ov) return ov.pts
-  }
-  return undefined
+  return overrideEntry(o, shapeId, choices, ownerId)?.pts
 }
 
 // The whole entry the forms give a shape (its outline and its outlines at key angles, phase A3), or undefined, by the same rule.
+// A blend axis gives no outlines (its moves are baked into the points); a shape owned by forms of a swap axis that are not chosen is hidden.
 export function overrideEntry(o: ModelObject, shapeId: string, choices: Choices, ownerId = o.id): ModelOverride | undefined {
   for (const axis of axesOf(o)) {
-    const ov = chosenForm(o, axis, choices, ownerId)?.ovr.find(v => v.shape === shapeId)
+    if (isBlend(axis)) continue
+    const form = chosenForm(o, axis, choices, ownerId)
+    if (ownedOff(axis, form, shapeId)) return { shape: shapeId, pts: [] }
+    const ov = form?.ovr.find(v => v.shape === shapeId)
     if (ov) return ov
   }
   return undefined
 }
 
-// Whether the outline the forms give a shape is carried (phase O8): its axis carries what follows it and the outline has as many points as the shape's own, so anchors
-// and links read it.
+// Whether the outline the forms give a shape is carried (phase O8; always, since slice 9f-3): it has as many points as the shape's own, so anchors and links read it.
 export function carriesOutline(o: ModelObject, shape: ModelShape, choices: Choices, ownerId = o.id): boolean {
-  for (const axis of axesOf(o)) {
-    const ov = chosenForm(o, axis, choices, ownerId)?.ovr.find(v => v.shape === shape.id)
-    if (ov) return axis.carry === true && ov.pts.length >= 3 && ov.pts.length === shape.pts.length
-  }
-  return false
+  const ov = overrideEntry(o, shape.id, choices, ownerId)
+  return !!ov && ov.pts.length >= 3 && ov.pts.length === shape.pts.length
 }
 
 // The form being edited: the first axis whose chosen form is not its default (edits to the object's shapes go to that form), or null when the base is.
+// On a blend axis that is any form but the base (the base is what the canvas edits while it shows, whatever the default).
 export function editTarget(o: ModelObject, choices: Choices): { axis: ModelAxis; form: ModelForm } | null {
   for (const axis of axesOf(o)) {
     const form = chosenForm(o, axis, choices)
-    if (form && form.id !== axis.initial) return { axis, form }
+    if (form && form.id !== (isBlend(axis) ? blendBase(axis)?.id : axis.initial)) return { axis, form }
   }
   return null
 }
@@ -86,6 +114,7 @@ export function editTarget(o: ModelObject, choices: Choices): { axis: ModelAxis;
 // form being edited (editTarget: a shape the form does not change gets an outline of its own there on its first edit), else null: the base outline.
 export function targetForShape(o: ModelObject, shapeId: string, choices: Choices): { axis: ModelAxis; form: ModelForm } | null {
   for (const axis of axesOf(o)) {
+    if (isBlend(axis)) continue
     const form = chosenForm(o, axis, choices)
     if (form?.ovr.some(v => v.shape === shapeId)) return { axis, form }
   }
@@ -126,6 +155,12 @@ export function formsByViews(c: ModelContent): FormViewRow[] {
   for (const o of c.objects) {
     for (const a of axesOf(o)) {
       for (const f of a.options) {
+        if (isBlend(a)) {
+          const k = formMorphKey(o.id, a.id, f.id), moved = o.shapes.filter(id => shapes.get(id)?.morphs?.[k]).length
+          const side = o.shapes.some(id => shapes.get(id)?.morphs?.[`${k}.a90`] || shapes.get(id)?.morphs?.[`${k}.a270`])
+          rows.push({ object: o.name || o.id, axis: a.name || a.id, form: f.name || f.id, isDefault: f.id === a.initial, front: moved ? `${moved} shape${moved === 1 ? '' : 's'} moved` : 'base outline', back: side ? 'drawn at the side too' : 'derived from the front' })
+          continue
+        }
         const hidden = f.ovr.filter(v => v.pts.length === 0).length, own = f.ovr.length - hidden
         const front = f.ovr.length === 0 ? 'base outline' : [own ? `${own} own outline${own === 1 ? '' : 's'}` : '', hidden ? `${hidden} shape${hidden === 1 ? '' : 's'} hidden` : ''].filter(Boolean).join(', ')
         const ownBack = f.ovr.filter(v => (shapes.get(v.shape)?.back?.length ?? 0) >= 3).length

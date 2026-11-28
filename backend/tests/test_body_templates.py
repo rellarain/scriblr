@@ -72,7 +72,7 @@ def test_the_body_parts_are_listed_each_with_shapes_of_its_own(client):
     res = client.get("/api/character-models/body-parts")
     assert res.status_code == 200
     parts = res.json()["parts"]
-    assert [p["name"] for p in parts] == ["Head", "Torso", "Arm", "Hand", "Leg", "Foot", "Eye", "Ear", "Nose", "Mouth", "Lock of hair"]
+    assert [p["name"] for p in parts] == ["Head", "Torso", "Arm", "Hand", "Leg", "Foot", "Eye", "Ear", "Nose", "Mouth", "Lock of hair", "Hairstyles"]
     for part in parts:
         assert part["shapes"], part["name"]
         # every shape has points of its own (a twin of the template is given its original's, mirrored)

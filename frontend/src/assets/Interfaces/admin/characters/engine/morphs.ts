@@ -1,4 +1,5 @@
-import type { ModelBind, ModelContent, ModelDrive, ModelPoint, ModelRange } from '../../../../../api/types'
+import type { ModelBind, ModelContent, ModelDrive, ModelPoint, ModelRange, ModelShape } from '../../../../../api/types'
+import { isFormMorphKey } from './forms'
 
 // Body keys (slice 9f). A shape may carry body keys: for each key, how far each of its points moves at the key's full amount. A body slider has a morph drive that moves
 // every shape with its key by a share of it (atMin..atMax, in percent of the key), and may be scaled by another slider (`by`: the fat a heavier body carries goes to the
@@ -8,6 +9,9 @@ import type { ModelBind, ModelContent, ModelDrive, ModelPoint, ModelRange } from
 // there, `fem.a90` for the side view, else only as far up or down as the front moves: a broader body is no deeper), its own outline for the back with the front, and
 // everything else that has a place (the groups' pivots, the joints' turning points, the marks, the grip points, the proportion guide) moved as the points
 // nearest it move, so a taller body bends at its new knees and a broader one turns at its new shoulders.
+//
+// Slice 9f-3: the blend forms chosen now are keys too (forms.ts formShares), baked in with the body's; they move only their own shapes, never what the body carries (the pivots,
+// the guide). A shape with no body keys of its own (drawn or added after the body: a lock of hair) follows the body as the points nearest it move.
 
 export type Morph = Array<[number, number]>
 
@@ -57,9 +61,12 @@ function alignKey(moves: Morph, prev: ModelPoint[], next: ModelPoint[], closed: 
 // The body keys the shapes of a model carry, each once, in the order they are first met (a key's own moves at an angle, `fem.a90`, are part of the key).
 export function morphKeys(c: ModelContent): string[] {
   const out: string[] = []
-  for (const s of c.shapes) for (const k of Object.keys(s.morphs ?? {})) if (!/\.a\d+$/.test(k) && !out.includes(k)) out.push(k)
+  for (const s of c.shapes) for (const k of Object.keys(s.morphs ?? {})) if (!/\.a\d+$/.test(k) && !isFormMorphKey(k) && !out.includes(k)) out.push(k)
   return out
 }
+
+// Whether a shape carries body keys of its own (a blend form's keys are not the body's).
+export const hasBodyKeys = (s: Pick<ModelShape, 'morphs'> | undefined): boolean => !!s?.morphs && Object.keys(s.morphs).some(k => !isFormMorphKey(k))
 
 // How much of each body key the sliders come to now: for each key, the sum of its morph drives' shares (none when every body slider is at rest).
 export function keyShares(c: ModelContent, values: Record<string, number>): Map<string, number> {
@@ -108,57 +115,52 @@ function fieldOf(seeds: Seed[]): (x: number, y: number) => [number, number] {
 // The model with its body sliders' keys baked in (the same model when the model has no body keys), its morph drives taken away (what they do is in the points now).
 // Cached for the last few slider settings of each model.
 const baked = new WeakMap<ModelContent, Map<string, ModelContent>>()
-export function bodied(c: ModelContent, values: Record<string, number>): ModelContent {
-  if (!(c.ranges ?? []).some(r => r.drives.some(d => d.kind === 'morph'))) return c
-  const shares = keyShares(c, values)
-  // every body slider at rest: the model itself (the morph drives do nothing in the solver, so its caches keep working)
-  if (!shares.size) return c
-  const sig =[...shares].map(([k, v]) => `${k}:${v.toFixed(5)}`).join(',')
+export function bodied(c: ModelContent, values: Record<string, number>, forms?: ReadonlyMap<string, number>): ModelContent {
+  const sliders = (c.ranges ?? []).some(r => r.drives.some(d => d.kind === 'morph'))
+  if (!sliders && !forms?.size) return c
+  const body = sliders ? keyShares(c, values) : new Map<string, number>()
+  // every body slider at rest and no blend form chosen: the model itself (the morph drives do nothing in the solver, so its caches keep working)
+  if (!body.size && !forms?.size) return c
+  const sig = [...body].map(([k, v]) => `${k}:${v.toFixed(5)}`).join(',') + '|' + [...(forms ?? [])].map(([k, v]) => `${k}:${v.toFixed(5)}`).join(',')
   let hit = baked.get(c)
   const known = hit?.get(sig)
   if (known) return known
-  const made = bake(c, shares)
+  const made = bake(c, body, forms ?? new Map())
   if (!hit) { hit = new Map(); baked.set(c, hit) }
   if (hit.size >= 6) hit.delete(hit.keys().next().value!)
   hit.set(sig, made)
   return made
 }
 
-function bake(c: ModelContent, shares: Map<string, number>): ModelContent {
-  const ranges = c.ranges.map(r => (r.drives.some(d => d.kind === 'morph') ? { ...r, drives: r.drives.filter(d => d.kind !== 'morph') } : r))
+function bake(c: ModelContent, body: ReadonlyMap<string, number>, forms: ReadonlyMap<string, number>): ModelContent {
+  const ranges = (c.ranges ?? []).map(r => (r.drives.some(d => d.kind === 'morph') ? { ...r, drives: r.drives.filter(d => d.kind !== 'morph') } : r))
   const axis = c.axis ?? 100
+  const shares = new Map(body)
+  for (const [k, v] of forms) shares.set(k, (shares.get(k) ?? 0) + v)
   // each keyed shape's moves, point by point
-  const moves = new Map<string, Array<[number, number]>>()
-  for (const s of c.shapes) {
-    if (!s.morphs || s.mirrorOf) continue
-    let any = false
-    const m = s.pts.map((): [number, number] => [0, 0])
-    for (const [k, share] of shares) {
-      const key = s.morphs[k]
-      if (!key || key.length !== s.pts.length) continue
-      any = true
-      key.forEach(([dx, dy], i) => { m[i][0] += dx * share; m[i][1] += dy * share })
+  const movesOf = (list: ReadonlyMap<string, number>) => {
+    const out = new Map<string, Array<[number, number]>>()
+    for (const s of c.shapes) {
+      if (!s.morphs || s.mirrorOf) continue
+      let any = false
+      const m = s.pts.map((): [number, number] => [0, 0])
+      for (const [k, share] of list) {
+        const key = s.morphs[k]
+        if (!key || key.length !== s.pts.length) continue
+        any = true
+        key.forEach(([dx, dy], i) => { m[i][0] += dx * share; m[i][1] += dy * share })
+      }
+      if (any) out.set(s.id, m)
     }
-    if (any) moves.set(s.id, m)
+    return out
   }
-  if (!moves.size) return { ...c, ranges }
-  // the moves of a shape's outline at an angle: each key's own moves there, else the front's up and down only
-  const movesAt = (sId: string, at: number, n: number): Array<[number, number]> | undefined => {
-    const s = c.shapes.find(x => x.id === sId)
-    if (!s?.morphs) return undefined
-    const m = Array.from({ length: n }, (): [number, number] => [0, 0])
-    for (const [k, share] of shares) {
-      const key = s.morphs[k]
-      if (!key || key.length !== n) continue
-      const there = s.morphs[`${k}.a${at}`]
-      key.forEach(([, dy], i) => { const d = there && there.length === n ? there[i] : [0, dy]; m[i][0] += d[0] * share; m[i][1] += d[1] * share })
-    }
-    return m
-  }
+  const moves = movesOf(shares)
+  // what the body alone does: the field the pivots, the guide and the shapes with no body keys follow
+  const bodyMoves = forms.size ? movesOf(body) : moves
   const twinned = new Set(c.shapes.filter(s => s.mirrorOf).map(s => s.mirrorOf!))
   const seeds: Seed[] = []
   for (const s of c.shapes) {
-    const m = moves.get(s.id)
+    const m = bodyMoves.get(s.id)
     if (!m) continue
     s.pts.forEach((p, i) => {
       seeds.push({ x: p.x, y: p.y, dx: m[i][0], dy: m[i][1] })
@@ -166,6 +168,34 @@ function bake(c: ModelContent, shares: Map<string, number>): ModelContent {
     })
   }
   const field = fieldOf(seeds)
+  // a shape with no body keys of its own follows the points nearest it (its blend forms, if it has any, on top)
+  const followed = new Map<string, Array<[number, number]>>()
+  if (seeds.length) {
+    for (const s of c.shapes) {
+      if (s.mirrorOf || s.pts.length === 0 || hasBodyKeys(s)) continue
+      const f = s.pts.map(p => field(p.x, p.y))
+      followed.set(s.id, f)
+      const m = moves.get(s.id) ?? s.pts.map((): [number, number] => [0, 0])
+      f.forEach(([dx, dy], i) => { m[i][0] += dx; m[i][1] += dy })
+      moves.set(s.id, m)
+    }
+  }
+  if (!moves.size && !seeds.length) return { ...c, ranges }
+  // the moves of a shape's outline at an angle: each key's own moves there, else the front's up and down only (and so for a shape that follows the body)
+  const movesAt = (sId: string, at: number, n: number): Array<[number, number]> | undefined => {
+    const s = c.shapes.find(x => x.id === sId)
+    if (!s) return undefined
+    const m = Array.from({ length: n }, (): [number, number] => [0, 0])
+    for (const [k, share] of shares) {
+      const key = s.morphs?.[k]
+      if (!key || key.length !== n) continue
+      const there = s.morphs?.[`${k}.a${at}`]
+      key.forEach(([, dy], i) => { const d = there && there.length === n ? there[i] : [0, dy]; m[i][0] += d[0] * share; m[i][1] += d[1] * share })
+    }
+    const f = followed.get(sId)
+    if (f && f.length === n) f.forEach(([, dy], i) => { m[i][1] += dy })
+    return m
+  }
   const at = (p: [number, number]): [number, number] => { const [dx, dy] = field(p[0], p[1]); return [p[0] + dx, p[1] + dy] }
   const moveBind = (b: ModelBind): ModelBind => {
     const j = b.pivot!

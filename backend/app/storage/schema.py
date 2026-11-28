@@ -1287,7 +1287,7 @@ MODEL_UNDER_MAX = 24           # the garments or families one object is worn und
 MODEL_SKIN_MAX = 3             # skin weights (phase O1): the groups one shape follows besides its own
 MODEL_OVER_MAX = 8             # phase O2: the other objects a shading shape lies on (a shadow down the chest and the pelvis)
 MODEL_DEPTH_MAX = 89.0         # phase O2: the most a bone may point toward or away from the viewer, in degrees (a depth drive)
-MODEL_MORPHS_MAX = 32          # slice 9f: body keys per shape (how each point moves at a body slider's full key, and at the angles it is drawn at)
+MODEL_MORPHS_MAX = 64          # slice 9f: body keys per shape (how each point moves at a body slider's full key, and at the angles it is drawn at); 9f-3: a blend form's keys too
 MODEL_MORPH_RANGE = (-200.0, 200.0)   # slice 9f: how far a body key moves a point, in the model's units
 MODEL_MORPH_AT_RANGE = (-1000.0, 1000.0)   # slice 9f: a morph drive's amount at the slider's ends, in percent of the key
 MODEL_DEPTH_RANGE = (-200.0, 200.0)   # phase A1: how far toward the viewer (+) or away a group's pivot or a shape stands, in the model's units
@@ -2943,6 +2943,26 @@ class ModelForm(BaseModel):
     name: str = Field(default="", max_length=MODEL_NAME_MAX)
     ovr: list[ModelOverride] = Field(default_factory=list, max_length=MODEL_SHAPES_PER_OBJECT_MAX)
     looks: list[ModelLook] = Field(default_factory=list, max_length=MODEL_LOOKS_MAX)
+    # slice 9f-3: the shapes only this form shows (the locks of a hairstyle): on a swap axis they are hidden while another form of the axis is chosen
+    own: Optional[list[str]] = None
+
+    @model_serializer(mode="wrap")
+    def _dump_own(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A form with no shapes of its own is written as before `own` existed."""
+        data = handler(self)
+        if not data.get("own"):
+            data.pop("own", None)
+        return data
+
+    @field_validator("own", mode="before")
+    @classmethod
+    def _own(cls, value: Any) -> Optional[list[str]]:
+        out: list[str] = []
+        for v in value if isinstance(value, list) else []:
+            ident = _optional_id(v)
+            if ident is not None and ident not in out and len(out) < MODEL_SHAPES_PER_OBJECT_MAX:
+                out.append(ident)
+        return out or None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -2984,6 +3004,22 @@ class ModelAxis(BaseModel):
     # phase O8: the axis carries what follows its shapes: where its chosen form gives a shape an outline with as many points as the shape's own, anchors and links read that
     # outline (a garment locked to the chest follows a fuller chest); otherwise they read the shape's own outline, as for any form
     carry: bool = False
+    # slice 9f-3: a blend axis's forms only move the points of its shapes (keys on the shapes, `form.<object>.<axis>.<form>`), so they mix and follow the body; the first
+    # form is the base. A swap axis (None) gives shapes outlines of their own, or hides them, one form at a time.
+    kind: Optional[Literal["blend", "swap"]] = None
+
+    @model_serializer(mode="wrap")
+    def _dump_kind(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A swap axis is written as before `kind` existed."""
+        data = handler(self)
+        if data.get("kind") != "blend":
+            data.pop("kind", None)
+        return data
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _kind(cls, value: Any) -> Optional[str]:
+        return "blend" if value == "blend" else None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -4008,6 +4044,10 @@ class BodyPart(BaseModel):
     name: str
     hint: str = ""
     shapes: list[ModelShape] = Field(default_factory=list, max_length=MODEL_SHAPES_PER_OBJECT_MAX)
+    # slice 9f-3: the layer of the part's object, the group it hangs from when the model has it (the hair from the head), and its object's axes of forms (a hairstyle each)
+    layer: Optional[Literal["body", "clothing", "hair"]] = None
+    parent: Optional[str] = None
+    axes: list[ModelAxis] = Field(default_factory=list, max_length=MODEL_AXES_MAX)
 
 
 class BodyPartList(BaseModel):

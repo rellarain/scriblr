@@ -9,8 +9,11 @@ The six bodies a new model can start from in the Designer (New model > A body), 
   and an edge partly against a join is cut where the join begins), puts the parts in the rig's groups with their pivots, makes the right side as twins of the left, and
   writes `backend/app/seed/body_templates.json` with each body's proportion guide and a small picture.
 - `preview.ts`: a page of the built bodies (front and back) and close-ups, drawn by the app's own engine.
+- `faceForms.ts` (slice 9f-3): the starter forms read off each template's own face (eyes, eyebrows, nose, mouth, as blend axes) and the Hairstyles part (one Hair object hung from the head, its styles a swap axis owning their locks), used by `build.ts`.
+- `formsPreview.ts`: a page of the starter forms (front and side) and the hairstyles (front, side, back), drawn by the app's own engine; `ONLY=man,woman` picks the bodies.
 
 ```
 npx vite-node scripts/body-templates/build.ts            # from frontend/; needs python on the path (or PYTHON=...)
 npx vite-node scripts/body-templates/preview.ts <templates.json> <out.html>
+npx vite-node scripts/body-templates/formsPreview.ts <templates.json> <out.html>
 ```

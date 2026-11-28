@@ -775,12 +775,17 @@ export interface ModelOverride { shape: string; pts: ModelPoint[]; angles?: Mode
 // and its mirror image. The shape has 2n·m + n·(points on axes per source) points.
 export interface ModelSymmetry { a: number; n: number; side: number; cx: number; cy: number; m: number; ends?: [boolean, boolean] }
 export interface ModelLook { shape: string; slot: string | null; gray: number | null; tone: number | null; round?: number | null }
-export interface ModelForm { id: string; name: string; ovr: ModelOverride[]; looks?: ModelLook[] }
+// own (slice 9f-3): the shapes only this form shows (the locks of a hairstyle); on a swap axis they are hidden while another form of the axis is chosen.
+export interface ModelForm { id: string; name: string; ovr: ModelOverride[]; looks?: ModelLook[]; own?: string[] | null }
 // A way an object can vary (eye shape, expression, style): its forms, and the one it shows unless another is chosen (initial). An object shows one form of every axis.
 // roll: the chance, in percent, that Randomise changes the axis (100 every time, 0 never); optional: a file saved before it rolls every time.
 // genres: the genres of the model the axis is rolled in (none: any); an axis with genres is not rolled for a figure that has no genre or another one.
 // carry (phase O8): where the chosen form gives a shape an outline with as many points as the shape's own, anchors and links read that outline (clothes locked to the chest follow a fuller chest); otherwise they read the shape's own, as for any form.
-export interface ModelAxis { id: string; name: string; options: ModelForm[]; initial: string; roll?: number; genres?: string[]; carry?: boolean }
+// kind (slice 9f-3): a blend axis's forms only move the points of the object's shapes (keys on the shapes, see engine/forms.ts formMorphKey), so they mix with an amount and follow
+// the body sliders and the angles; its first form is the base. A swap axis (absent) gives shapes outlines of their own or hides them, one form at a time. carry is kept for old
+// files: a form with as many points as a shape is always carried now.
+export type ModelAxisKind = 'blend' | 'swap'
+export interface ModelAxis { id: string; name: string; options: ModelForm[]; initial: string; roll?: number; genres?: string[]; carry?: boolean; kind?: ModelAxisKind | null }
 // slot: the colour slot a shape is painted from (a twin follows its original's, a shape that follows the template its template shape's, when none); gray: a fixed gray 0..100 used when there is no slot (an eye white, teeth); neither: the neutral gray every uncoloured model is drawn in.
 // tone: steps lighter (+) or darker (-) than the colour; derive: this shape is a tone of its colour; shade: this is a shading shape, a tone of its slot's colour kept inside the base shapes of its object; grad, blend: gradient and blend mode; clip: the shape it is kept inside; cut: shapes that cut a hole in it; helper: never drawn, only used to clip or cut. A twin and a shape that follows a template take all of these from the shape they copy.
 // copyOf (on a shape of a class member): the shape of the class's template it follows, with no points of its own until it has an outline of its own; hide leaves the inherited shape out of the member. classOf (on an object): the class it is a member of.
@@ -876,7 +881,9 @@ export interface BodyTemplateInfo { id: string; name: string; note: string; head
 export interface BodyTemplate extends BodyTemplateInfo { content: ModelContent }
 export interface BodyTemplateList { templates: BodyTemplateInfo[] }
 // A part the Body part menu adds (slice 9a): a head, a torso, an arm ... as shapes with their own points, at the size of a head of 56 units with the crown at 10.
-export interface BodyPart { id: string; name: string; hint: string; shapes: ModelShape[] }
+// layer, parent, axes (slice 9f-3): the layer of the part's object, the group it hangs from when the model has one of that id (the hair from the head), and its object's
+// axes of forms (the hairstyles), naming the part's own shapes.
+export interface BodyPart { id: string; name: string; hint: string; shapes: ModelShape[]; layer?: ModelLayer | null; parent?: string | null; axes?: ModelAxis[] }
 export interface BodyPartList { parts: BodyPart[] }
 // A picture to trace (slice 9b): under a model's canvas, faded and locked, to draw over; kept beside the draft, never in the model (never published, never seen by writers).
 // The box is in the model's space; the picture is a data URL.

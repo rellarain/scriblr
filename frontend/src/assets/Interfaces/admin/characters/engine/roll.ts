@@ -1,12 +1,13 @@
 import type { ModelContent, ModelFallSide, ModelSwatch } from '../../../../../api/types'
 import { paintSource, rollChoices, type Rng, type SlotChoices } from './colour'
-import { axesFor, classKey, classesOf, formKey, membersOf, type Choices } from './forms'
+import { axesFor, blendBase, classKey, classesOf, formKey, isBlend, membersOf, type Amounts, type Choices } from './forms'
 import { descendantsOf } from './rig'
 import { FALL_SIDES } from '../modelContent'
 
 // Rolling the look of the test character: a new colour for every colour slot (a default colour that fits the genre, or a swatch of the palette), a form on every axis
 // and the member of every family that is shown. Things that are LOCKED (an object or a group, and everything in it) are left as they are: their forms and members, and
 // the colours of the slots they are painted from. Nothing here is saved.
+// Slice 9f-3: a lock can also be one axis (its form-choice key, "objectId.axisId"), and a blend axis that rolls a form other than its base rolls an amount too (40 to 100 %).
 
 // The ids of everything a lock covers: the locked groups with the groups hung under them, and every object in those, and the locked objects.
 export function lockedThings(c: ModelContent, locks: readonly string[]): { groups: Set<string>; objects: Set<string> } {
@@ -33,24 +34,29 @@ export function lockedSlots(c: ModelContent, objects: ReadonlySet<string>): Set<
   return out
 }
 
-export interface RollInput { genre: string | null; locks: readonly string[]; forms: Choices; choices: SlotChoices; palette: ModelSwatch[]; fall?: ModelFallSide }
-export interface RollResult { forms: Choices; choices: SlotChoices; fall: ModelFallSide }
+export interface RollInput { genre: string | null; locks: readonly string[]; forms: Choices; choices: SlotChoices; palette: ModelSwatch[]; fall?: ModelFallSide; amounts?: Amounts }
+export interface RollResult { forms: Choices; choices: SlotChoices; fall: ModelFallSide; amounts: Amounts }
 
 const pick = <T,>(list: T[], rng: Rng): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]
 
 export function rollLook(c: ModelContent, rng: Rng, input: RollInput): RollResult {
   const locked = lockedThings(c, input.locks)
   const forms: Choices = { ...input.forms }
+  const amounts: Amounts = { ...(input.amounts ?? {}) }
+  const lockedAxes = new Set(input.locks)
   for (const o of c.objects) {
     if (locked.objects.has(o.id)) continue
     for (const a of axesFor(c, o)) {
-      if (a.options.length === 0) continue
+      if (a.options.length === 0 || lockedAxes.has(formKey(o.id, a.id))) continue
       // an axis that Randomise only sometimes changes (a beard, a hair cut) keeps the form it shows the rest of the time; the dice are thrown for it only when it has a chance
       // an axis rolled only in some genres is left alone for a figure of another genre, or none
       if (a.genres && a.genres.length > 0 && !(input.genre && a.genres.includes(input.genre))) continue
       const chance = a.roll ?? 100
       if (chance < 100 && (chance <= 0 || rng() * 100 >= chance)) continue
-      forms[formKey(o.id, a.id)] = pick(a.options, rng).id
+      const key = formKey(o.id, a.id), form = pick(a.options, rng)
+      forms[key] = form.id
+      if (isBlend(a) && form.id !== blendBase(a)?.id) amounts[key] = 40 + 10 * Math.min(6, Math.floor(rng() * 7))
+      else delete amounts[key]
     }
   }
   for (const k of classesOf(c)) {
@@ -65,5 +71,5 @@ export function rollLook(c: ModelContent, rng: Rng, input: RollInput): RollResul
   let fall: ModelFallSide = input.fall ?? 'down'
   const falling = new Set(c.ranges.flatMap(r => r.drives.filter(d => d.kind === 'fall' && d.shape).map(d => d.shape as string)))
   if (falling.size > 0 && !c.objects.some(o => locked.objects.has(o.id) && o.shapes.some(sid => falling.has(sid)))) fall = pick(FALL_SIDES, rng)
-  return { forms, choices, fall }
+  return { forms, choices, fall, amounts }
 }

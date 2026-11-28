@@ -252,7 +252,8 @@ function override(v: Record<string, unknown>): ModelOverride | null {
 function form(v: Record<string, unknown>, id: string): ModelForm {
   const seen = new Set<string>()
   const ovr = list(v.ovr).filter(isRecord).map(override).filter((o): o is ModelOverride => o !== null && !seen.has(o.shape) && !!seen.add(o.shape))
-  return { id, name: text(v.name), ovr, looks: repairLooks(list(v.looks).filter(isRecord).map(look).filter((l): l is ModelLook => l !== null)) }
+  const own = [...new Set(list(v.own).flatMap(x => { const i = idOf(x); return i ? [i] : [] }))]
+  return { id, name: text(v.name), ovr, looks: repairLooks(list(v.looks).filter(isRecord).map(look).filter((l): l is ModelLook => l !== null)), ...(own.length ? { own } : {}) }
 }
 
 // An axis needs a form; its default form is one of its forms.
@@ -260,7 +261,7 @@ function axis(v: Record<string, unknown>, id: string): ModelAxis | null {
   const options = withIds(list(v.options), form)
   if (options.length === 0) return null
   const initial = typeof v.initial === 'string' && options.some(o => o.id === v.initial) ? v.initial : options[0].id
-  return { id, name: text(v.name), options, initial, carry: v.carry === true, roll: repairRoll(v.roll), genres: [...new Set(list(v.genres).filter((g): g is string => typeof g === 'string'))].slice(0, LIMITS.genresMax) }
+  return { id, name: text(v.name), options, initial, carry: v.carry === true, roll: repairRoll(v.roll), genres: [...new Set(list(v.genres).filter((g): g is string => typeof g === 'string'))].slice(0, LIMITS.genresMax), ...(v.kind === 'blend' ? { kind: 'blend' as const } : {}) }
 }
 
 // The parts of a colour an object or a style holds, per slot (phase D3a), as the server keeps them; a map of ids to ids (a variant's styles and picks).

@@ -225,7 +225,7 @@ function FormDetail({ content, object, axis, form, index, confirm, onConfirm, ac
 const ROUND_CHOICES = [{ value: 0, name: 'Sharp' }, { value: 4, name: 'Slightly rounded' }, { value: 8, name: 'Rounded' }, { value: 14, name: 'Very rounded' }, { value: 20, name: 'Fully rounded' }]
 
 // What a form does to the paint of a shape: the colour slot it is painted from (or no slot, a gray), a tone and how round its corners are, in this form only.
-function LookRow({ content, form, shape, name, onChange }: { content: ModelContent; form: ModelForm; shape: ModelShape; name: string; onChange: (look: LookChange | null) => void }) {
+export function LookRow({ content, form, shape, name, onChange }: { content: ModelContent; form: ModelForm; shape: ModelShape; name: string; onChange: (look: LookChange | null) => void }) {
   const look = lookState(form, shape.id)
   const slotValue = look?.slot ? look.slot : look?.gray != null ? '@gray' : ''
   const toneValue = look?.tone == null ? '' : String(look.tone)

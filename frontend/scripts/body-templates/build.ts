@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { ModelBind, ModelContent, ModelGroup, ModelJointKind, ModelLimitsFor, ModelPoint, ModelShape, ModelView } from '../../src/api/types'
+import type { ModelAxis, ModelBind, ModelContent, ModelGroup, ModelJointKind, ModelLimitsFor, ModelPoint, ModelShape, ModelView } from '../../src/api/types'
 import { build, inPolygon, flatten, reflectList, type BuiltPoint } from '../../src/assets/Interfaces/admin/characters/engine/geometry'
 import { edgeFlags, reverseFlags, tagEdges } from '../../src/assets/Interfaces/admin/characters/engine/edges'
 import { LIMITS, copyBytes } from '../../src/assets/Interfaces/admin/characters/engine/limits'
@@ -21,6 +21,7 @@ import { autoSkin } from '../../src/assets/Interfaces/admin/characters/engine/sk
 import { addGroup, addObject, addShape, normalizeContent, publishFaults, starterContent } from '../../src/assets/Interfaces/admin/characters/modelContent'
 import { mirrorGap, refit } from '../seed-model/outline'
 import { withBodyKeys, type BodySource } from './bodyKeys'
+import { hairPart, withFaceForms } from './faceForms'
 
 type V = [number, number]
 interface RawPart { kind: string; side: number; layer: string | null; union: boolean; outline: number | null; fill: string; rule: string; view: ModelView; pts: V[]; lines: V[][] }
@@ -560,14 +561,16 @@ const built = raw.bodies.map(body => {
 // the body sliders (slice 9f): every template carries the keys read from all six bodies, in its own drawing
 const sources: BodySource[] = built.map(t => ({ id: t.id, content: t.content as ModelContent, levels: t.body.levels as unknown as BodySource['levels'], heads: t.heads, joints: t.body.joints }))
 const templates = built.map(({ body: _b, ...t }) => {
-  const content: ModelContent = process.env.NO_KEYS === "1" ? (t.content as ModelContent) : normalizeContent(withBodyKeys(sources.find(s => s.id === t.id)!, sources))
+  const keyed: ModelContent = process.env.NO_KEYS === "1" ? (t.content as ModelContent) : withBodyKeys(sources.find(s => s.id === t.id)!, sources)
+  // the starter forms of the face (slice 9f-3), read off the template's own face
+  const content = normalizeContent(process.env.NO_FORMS === '1' ? keyed : withFaceForms(keyed))
   const faults = publishFaults(content)
   console.log(`${t.id} with its body sliders: ${Math.round(copyBytes(content) / 1024)} KB${faults.length ? `; faults: ${faults.join(' ')}` : ''}`)
   return { ...t, content }
 })
 // ---- the body parts (the Body part menu): parts of the average body, each a list of shapes with their own points (a twin's are its original's, mirrored) ----
 
-interface BodyPart { id: string; name: string; hint: string; shapes: ModelShape[] }
+interface BodyPart { id: string; name: string; hint: string; shapes: ModelShape[]; layer?: 'hair'; parent?: string; axes?: ModelAxis[] }
 const PARTS: Array<[id: string, name: string, hint: string, objects: string[], leftOnly?: boolean]> = [
   ['head', 'Head', '1 head', ['o_head']],
   ['torso', 'Torso', 'chin to hips', ['o_neck', 'o_torso', 'o_pelvis']],
@@ -604,6 +607,8 @@ function partsOf(c: ModelContent): BodyPart[] {
     id: 'lock', name: 'Lock of hair', closed: true, z: 97, op: 1, view: 'both', half: 0, template: null, outline: 0.6, slot: 'k_hair', gray: null,
     pts: lock.map(([x, y], i) => ({ x, y, m: i === 6 ? 's' as const : 'c' as const, hi: null, ho: null })),
   }] })
+  // the hairstyles (slice 9f-3): one Hair object hung from the head, its styles a swap axis
+  parts.push(hairPart())
   return parts
 }
 const parts = partsOf(templates.find(t => t.id === 'man')!.content as ModelContent)

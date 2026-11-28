@@ -74,7 +74,7 @@ export const twinTurnsField = (s: { twinTurns?: unknown }): { twinTurns?: Record
 }
 // Body keys as the server keeps them (slice 9f): at most the limit, each an id with one [dx, dy] per point (in hundredths, held to the range), all-zero keys and keys
 // of another length (a twin has no points) dropped; none at all is no field.
-export const MORPHS_MAX = 32
+export const MORPHS_MAX = 64
 export const MORPH_RANGE = { min: -200, max: 200 } as const
 const MORPH_ID = /^[A-Za-z0-9_.-]{1,80}$/
 export function repairMorphs(v: unknown, points: number): Record<string, Array<[number, number]>> | null {
@@ -121,7 +121,7 @@ export function normalizeContent(c: ModelContent): ModelContent {
     name: clean(c.name, NAME_MAX),
     description: clean(c.description, DESCRIPTION_MAX),
     shapes: c.shapes.map(s => ({ ...withoutMorphs(withoutTwinTurns(s)), name: clean(s.name, NAME_MAX), mirrorOf: s.mirrorOf ?? null, mirrorLine: repairMirrorLine(s.mirrorLine), cloneOf: s.cloneOf ?? null, cloneAt: repairCloneAt(s.cloneAt), back: s.back ?? null, zBack: s.zBack ?? null, loose: s.loose ?? null, copyOf: s.copyOf ?? null, hide: s.hide === true, slot: s.slot ?? null, gray: s.gray ?? null, ...joinFields(s), ...twinTurnsField(s), ...morphsField(s), ...paintFields(s) })),
-    objects: c.objects.map(o => ({ ...o, name: clean(o.name, NAME_MAX), mirrorOf: o.mirrorOf ?? null, mirrorLine: repairMirrorLine(o.mirrorLine), cloneOf: o.cloneOf ?? null, cloneAt: repairCloneAt(o.cloneAt), place: repairPlace(o.place), classOf: o.classOf ?? null, ...fitFields(o), under: [...new Set(o.under ?? [])].slice(0, LIMITS.underMax), drape: repairDrape(o.drape), wrap: o.wrap ?? null, hsl: repairHsl(o.hsl), axes: (o.axes ?? []).map(a => ({ ...a, name: clean(a.name, NAME_MAX), carry: a.carry === true, roll: repairRoll(a.roll), genres: [...new Set(a.genres ?? [])].slice(0, LIMITS.genresMax), options: a.options.map(f => ({ ...f, name: clean(f.name, NAME_MAX), looks: repairLooks(f.looks) })) })) })),
+    objects: c.objects.map(o => ({ ...o, name: clean(o.name, NAME_MAX), mirrorOf: o.mirrorOf ?? null, mirrorLine: repairMirrorLine(o.mirrorLine), cloneOf: o.cloneOf ?? null, cloneAt: repairCloneAt(o.cloneAt), place: repairPlace(o.place), classOf: o.classOf ?? null, ...fitFields(o), under: [...new Set(o.under ?? [])].slice(0, LIMITS.underMax), drape: repairDrape(o.drape), wrap: o.wrap ?? null, hsl: repairHsl(o.hsl), axes: (o.axes ?? []).map(a => ({ ...withoutKey(a, 'kind'), name: clean(a.name, NAME_MAX), carry: a.carry === true, roll: repairRoll(a.roll), genres: [...new Set(a.genres ?? [])].slice(0, LIMITS.genresMax), ...kindField(a.kind), options: a.options.map(f => ({ ...withoutKey(f, 'own'), name: clean(f.name, NAME_MAX), looks: repairLooks(f.looks), ...ownField(f.own, o.shapes) })) })) })),
     groups: c.groups.map(g => ({ ...g, name: clean(g.name, NAME_MAX), pivot: g.pivot ?? null, attach: g.attach ?? null, mirrorOf: g.mirrorOf ?? null, states: repairStates(g.states), depth: repairDepth(g.depth), cap: repairCap(g.cap) })),
     axis: c.axis ?? 100,
     ranges: (c.ranges ?? []).map(repairRange),
@@ -219,6 +219,15 @@ export const FALL_SIDES: ModelFallSide[] = ['down', 'left', 'right', 'behind']
 const fadeAt = (v: number, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1000, Math.max(-1000, v)) : fallback)
 const fadeOf = (f: ModelFade | null | undefined): ModelFade | null => (f && typeof f.slider === 'string' && f.slider ? { slider: f.slider, hidden: fadeAt(f.hidden, 0), shown: fadeAt(f.shown, 100) } : null)
 // A form's looks as the server keeps them: a slot wins over a gray, one look per shape, a look that changes nothing is dropped.
+// Slice 9f-3: an axis is written with its kind only when it blends, a form with the shapes only it shows only when it has some (as the server writes them), and those are
+// shapes of its object.
+const withoutKey = <T extends object, K extends keyof T>(v: T, k: K): Omit<T, K> => { const { [k]: _gone, ...rest } = v; return rest }
+export const kindField = (kind: unknown): { kind?: 'blend' } => (kind === 'blend' ? { kind: 'blend' } : {})
+export function ownField(own: unknown, shapes: readonly string[]): { own?: string[] } {
+  const ids = Array.isArray(own) ? [...new Set(own.filter((x): x is string => typeof x === 'string' && shapes.includes(x)))] : []
+  return ids.length ? { own: ids } : {}
+}
+
 export function repairLooks(looks: ModelLook[] | undefined): ModelLook[] {
   const seen = new Set<string>(), out: ModelLook[] = []
   for (const l of looks ?? []) {
@@ -781,8 +790,8 @@ function linkFaults(c: ModelContent): string[] {
   return faults
 }
 
-// Forms: a form may only change shapes of its own object, never a twin's, and an outline is empty (the shape is hidden in that form) or has at least three points; on an
-// axis that carries what follows it (phase O8) an outline has as many points as the shape's own.
+// Forms: a form may only change shapes of its own object, never a twin's, and an outline is empty (the shape is hidden in that form) or has at least three points; a form of a
+// blend axis (slice 9f-3) has no outlines of its own, its moves are keys on the shapes.
 function formFaults(c: ModelContent): string[] {
   const faults: string[] = []
   const shapes = new Map(c.shapes.map(s => [s.id, s]))
@@ -797,7 +806,7 @@ function formFaults(c: ModelContent): string[] {
           if (!own.has(ov.shape) || !shape) faults.push(`Form ${name} of ${obj} changes a shape that is not in the object.`)
           else if (shape.mirrorOf) faults.push(`Form ${name} of ${obj} changes a twin; change the original instead.`)
           else if (ov.pts.length > 0 && ov.pts.length < 3) faults.push(`Form ${name} of ${obj} has an outline of fewer than 3 points for shape ${label(shape.name, shape.id)}.`)
-          else if (axis.carry && ov.pts.length >= 3 && shape.pts.length >= 3 && ov.pts.length !== shape.pts.length) faults.push(`Form ${name} of ${obj} carries what follows it, but its outline of shape ${label(shape.name, shape.id)} has ${ov.pts.length} points, not ${shape.pts.length}.`)
+          else if (axis.kind === 'blend') faults.push(`Form ${name} of ${obj} is on a blend axis, so it moves the points of shape ${label(shape.name, shape.id)} instead of giving it an outline of its own.`)
         }
       }
     }

@@ -1,6 +1,7 @@
-import type { ModelAxis, ModelContent, ModelForm, ModelLook, ModelObject, ModelPoint } from '../../../../../api/types'
+import type { ModelAxis, ModelAxisKind, ModelContent, ModelForm, ModelLook, ModelObject, ModelPoint } from '../../../../../api/types'
 import { NAME_MAX, TONE_RANGE, objectById, randomId, shapeById, type MakeId } from '../modelContent'
-import { axesOf } from './forms'
+import { copyFormKeys, dropFormKeys, swapRefusal } from './blendEdit'
+import { axesOf, blendBase, isBlend } from './forms'
 import { LIMITS } from './limits'
 import { done, fail, type Edit } from './rigEdit'
 
@@ -24,18 +25,19 @@ export function freshFormId(taken: string[], prefix: string, make: MakeId = rand
 
 // ---- axes ----
 
-// A new axis with one form, the base outline ("Standard"), which it shows by default.
-export function addAxis(c: ModelContent, objectId: string, name = 'Axis', make: MakeId = randomId): Edit & { axisId?: string; formId?: string } {
+// A new axis with one form, the base outline ("Standard"), which it shows by default; a blend axis (slice 9f-3) when `kind` says so.
+export function addAxis(c: ModelContent, objectId: string, name = 'Axis', make: MakeId = randomId, kind: ModelAxisKind = 'swap'): Edit & { axisId?: string; formId?: string } {
   const o = objectById(c, objectId)
   if (!o) return fail('There is no such object.')
   if (axesOf(o).length >= LIMITS.axesMax) return fail(`An object may have at most ${LIMITS.axesMax} axes of forms.`)
   const axisId = freshFormId(axesOf(o).map(a => a.id), 'a', make), formId = freshFormId([], 'f', make)
-  const axis: ModelAxis = { id: axisId, name: clean(name) || 'Axis', initial: formId, roll: 100, options: [{ id: formId, name: 'Standard', ovr: [] }] }
+  const axis: ModelAxis = { id: axisId, name: clean(name) || 'Axis', initial: formId, roll: 100, options: [{ id: formId, name: 'Standard', ovr: [] }], ...(kind === 'blend' ? { kind } : {}) }
   return { ...done(mapObject(c, objectId, x => ({ ...x, axes: [...axesOf(x), axis] }))), axisId, formId }
 }
 
+// Delete an axis, with the moves its blend forms keep on the shapes.
 export function removeAxis(c: ModelContent, objectId: string, axisId: string): ModelContent {
-  return mapObject(c, objectId, o => ({ ...o, axes: axesOf(o).filter(a => a.id !== axisId) }))
+  return mapObject(dropFormKeys(c, objectId, axisId), objectId, o => ({ ...o, axes: axesOf(o).filter(a => a.id !== axisId) }))
 }
 
 // How often Randomise changes the axis, in percent (0 never, 100 every time).
@@ -60,11 +62,12 @@ export function moveAxis(c: ModelContent, objectId: string, axisId: string, dir:
 
 // A new form of an axis. `outlines` are the outlines the object's shapes are drawn with now (a map from shape id): the new form starts as a copy of them, so
 // "Add a form from the current one" begins with what is on the canvas. Only shapes of the object that have an outline of their own (not twins) are copied.
+// A form of a blend axis starts at the base (no moves).
 export function addForm(c: ModelContent, objectId: string, axisId: string, outlines: Record<string, ModelPoint[]>, name = 'Form', make: MakeId = randomId): Edit & { formId?: string } {
   const o = objectById(c, objectId), axis = o && axesOf(o).find(a => a.id === axisId)
   if (!o || !axis) return fail('There is no such axis.')
   if (axis.options.length >= LIMITS.formsMax) return fail(`An axis may have at most ${LIMITS.formsMax} forms.`)
-  const ovr = o.shapes.flatMap(id => {
+  const ovr = isBlend(axis) ? [] : o.shapes.flatMap(id => {
     const s = shapeById(c, id), pts = outlines[id]
     return s && !s.mirrorOf && pts && pts.length >= 3 ? [{ shape: id, pts: copyPts(pts) }] : []
   })
@@ -72,12 +75,14 @@ export function addForm(c: ModelContent, objectId: string, axisId: string, outli
   return { ...done(mapAxis(c, objectId, axisId, a => ({ ...a, options: [...a.options, { id: formId, name: clean(name) || 'Form', ovr }] }))), formId }
 }
 
-// Delete a form. An axis keeps at least one; deleting the form it shows by default makes the first of the rest the default.
+// Delete a form (with the moves a blend form keeps on the shapes). An axis keeps at least one, and a blend axis its base; deleting the form it shows by default makes the
+// first of the rest the default.
 export function removeForm(c: ModelContent, objectId: string, axisId: string, formId: string): Edit {
   const o = objectById(c, objectId), axis = o && axesOf(o).find(a => a.id === axisId)
   if (!axis) return fail('There is no such axis.')
   if (axis.options.length <= 1) return fail('An axis needs at least one form. Delete the axis instead.')
-  return done(mapAxis(c, objectId, axisId, a => {
+  if (isBlend(axis) && blendBase(axis)?.id === formId) return fail('The base of a blend axis stays: the other forms are moves away from it.')
+  return done(mapAxis(dropFormKeys(c, objectId, axisId, formId), objectId, axisId, a => {
     const options = a.options.filter(f => f.id !== formId)
     return { ...a, options, initial: options.some(f => f.id === a.initial) ? a.initial : options[0].id }
   }))
@@ -85,14 +90,27 @@ export function removeForm(c: ModelContent, objectId: string, axisId: string, fo
 
 export const renameForm = (c: ModelContent, objectId: string, axisId: string, formId: string, name: string): ModelContent => mapForm(c, objectId, axisId, formId, f => ({ ...f, name }))
 
+// A copy of a form, just after it (slice 9f-3): its outlines, paint and own shapes, or a blend form's moves.
+export function copyForm(c: ModelContent, objectId: string, axisId: string, formId: string, make: MakeId = randomId): Edit & { formId?: string } {
+  const o = objectById(c, objectId), axis = o && axesOf(o).find(a => a.id === axisId), form = axis?.options.find(f => f.id === formId)
+  if (!o || !axis || !form) return fail('There is no such form.')
+  if (axis.options.length >= LIMITS.formsMax) return fail(`An axis may have at most ${LIMITS.formsMax} forms.`)
+  const id = freshFormId(axis.options.map(f => f.id), 'f', make)
+  const copy: ModelForm = { id, name: clean(`Copy of ${form.name.trim() || 'the form'}`), ovr: form.ovr.map(v => ({ ...v, pts: copyPts(v.pts), ...(v.angles ? { angles: v.angles.map(a => ({ ...a, pts: copyPts(a.pts) })) } : {}) })), looks: (form.looks ?? []).map(l => ({ ...l })), ...(form.own?.length ? { own: [...form.own] } : {}) }
+  const at = axis.options.findIndex(f => f.id === formId)
+  const next = mapAxis(c, objectId, axisId, a => ({ ...a, options: [...a.options.slice(0, at + 1), copy, ...a.options.slice(at + 1)] }))
+  return { ...done(isBlend(axis) ? copyFormKeys(next, objectId, axisId, formId, id) : next), formId: id }
+}
+
 export function setInitialForm(c: ModelContent, objectId: string, axisId: string, formId: string): ModelContent {
   return mapAxis(c, objectId, axisId, a => (a.options.some(f => f.id === formId) ? { ...a, initial: formId } : a))
 }
 
+// (A blend axis keeps its base first.)
 export function moveForm(c: ModelContent, objectId: string, axisId: string, formId: string, dir: -1 | 1): ModelContent {
   return mapAxis(c, objectId, axisId, a => {
     const list = [...a.options], at = list.findIndex(f => f.id === formId), to = at + dir
-    if (at < 0 || to < 0 || to >= list.length) return a
+    if (at < 0 || to < 0 || to >= list.length || (isBlend(a) && (at === 0 || to === 0))) return a
     ;[list[at], list[to]] = [list[to], list[at]]
     return { ...a, options: list }
   })
@@ -109,6 +127,9 @@ export function setOverride(c: ModelContent, objectId: string, axisId: string, f
   if (shape.mirrorOf) return fail('A twin follows its original: change the original, or break the pair.')
   if (pts !== null && pts.length > 0 && pts.length < 3) return fail('An outline needs at least 3 points.')
   if (pts !== null && pts.length > LIMITS.pointsMax) return fail(`A shape may have at most ${LIMITS.pointsMax} points.`)
+  if (isBlend(axis)) return fail('A blend form moves the points of the base: it has no outlines of its own.')
+  const clash = pts !== null ? swapRefusal(c, objectId, axisId, shapeId) : null
+  if (clash) return fail(clash)
   return done(mapForm(c, objectId, axisId, formId, f => ({
     ...f,
     ovr: pts === null ? f.ovr.filter(v => v.shape !== shapeId) : f.ovr.some(v => v.shape === shapeId) ? f.ovr.map(v => (v.shape === shapeId ? { ...v, pts: copyPts(pts) } : v)) : [...f.ovr, { shape: shapeId, pts: copyPts(pts) }],
