@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { createPortal } from 'react-dom'
 import type { BodyPart, ModelContent, ModelEntry, ModelJointKind, ModelLayer, ModelLimitsFor, ModelPoint, ModelShape } from '../../../../api/types'
 import {
-  BrushIcon, CopyIcon, CursorIcon, ExportIcon, EyeOffIcon, GridSnapIcon, HandIcon, HighlighterIcon, HistoryIcon, MannequinIcon, PathIcon, PlusIcon, RestoreIcon, RulerIcon, SwapIcon, TrashIcon, UndoIcon, WeightIcon,
+  BrushIcon, CopyIcon, CursorIcon, ExportIcon, EyeOffIcon, GridSnapIcon, HandIcon, HighlighterIcon, HistoryIcon, MannequinIcon, PathIcon, PlusIcon, RestoreIcon, RulerIcon, ShirtIcon, SwapIcon, TrashIcon, UndoIcon, WeightIcon,
 } from '../../../icons'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
@@ -18,6 +18,13 @@ import { ConsoleBar, PANEL_REST, ToolbarPanel, ViewBar, type PanelState } from '
 import { DEFAULT_LAYERS, SHAPE_LAYERS, drawOrder, normalizeLayers, toggleLayer, type LayerState } from './layerStack'
 import type { GuideActions } from './GuideSection'
 import { BodyPartMenu, addBodyPart } from './BodyPartMenu'
+import { GarmentMenu } from './GarmentMenu'
+import type { GarmentActions } from './GarmentSection'
+import type { OutfitActions } from './OutfitSection'
+import { addGarment, garmentsOf, refitGarment, setGarmentCloth, setGarmentEase, setGarmentFabric, setGarmentFit, setGarmentLayer, withGarment, wornOver } from './engine/garments'
+import { automaticFolds, deleteFold, foldNow, foldRows, keepFold, moveFold, restoreFold } from './engine/folds'
+import { outfitsOf, saveOutfit, toggleWorn, wearNone } from './engine/outfits'
+import { isOn as presetIsOn } from './engine/presets'
 import type { CombineActions, CombineMode } from './DrawSections'
 import { useModelTrace } from './TraceSection'
 import type { JoinActions } from './JoinSections'
@@ -290,6 +297,9 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
   const [shapeForm, setShapeForm] = useState<{ left: number; top: number; x: number; y: number; objectId: string | null } | null>(null)
   // the Body part menu (slice 9a), while it is open
   const [partMenu, setPartMenu] = useState(false)
+  // the Garment menu (slice 9f-5), while it is open, and the fold chosen in a garment's Folds section (moved by dragging it on the canvas)
+  const [garmentMenu, setGarmentMenu] = useState(false)
+  const [selFold, setSelFold] = useState<string | null>(null)
   const [formChoice, setFormChoice] = useState<ShapeChoice>(FIRST_CHOICE)
   const worldRef = useRef<((clientX: number, clientY: number) => [number, number]) | null>(null)
   const closeShapeForm = useCallback(() => setShapeForm(null), [])
@@ -1320,9 +1330,46 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     colours: test.colours, palette: testPalette, genre: test.genre, locks: test.locks, scheme: test.scheme,
     setGenre: test.setGenre, choose: test.setColour, toggleLock: test.toggleLock, setScheme: test.setScheme,
   } : undefined
-  const rollChoice: RollActions | undefined = shapesOnly && !recording && (hasForms(content) || hasPalettes(content)) ? {
+  const rollChoice: RollActions | undefined = shapesOnly && !recording && (hasForms(content) || hasPalettes(content) || garmentsOf(content).length > 0) ? {
     seed: test.seed, canRollBack: test.canRollBack, roll: () => test.roll(content), rollBack: test.rollBack, save: () => newPreset(null),
   } : undefined
+  // ... its Outfit section (slice 9f-5): the named outfits, Save as an outfit, a row per layer with its lock
+  const outfitChoice: OutfitActions | undefined = shapesOnly && !recording && garmentsOf(content).length > 0 ? {
+    hidden: test.hidden, locks: test.locks, on: outfitsOf(content).find(p => presetIsOn(content, test.state, p))?.id ?? null,
+    onStart: p => { setScrubbing(null); test.apply(content, p) },
+    onSave: () => { applyEdit(saveOutfit(content, test.hidden, `Outfit ${outfitsOf(content).length + 1}`, makeId)) },
+    onWear: id => test.set({ ...test.state, hidden: toggleWorn(content, test.hidden, id) }),
+    onNone: layer => test.set({ ...test.state, hidden: wearNone(content, test.hidden, layer) }),
+    toggleLock: test.toggleLock,
+  } : undefined
+  // ... and a garment's Garment section (slice 9f-5): a change refits it (and what is worn over it); its folds as the canvas draws them, the one chosen moved by a drag
+  const garmentObj = shapesOnly && !recording && sel.kind === 'object' ? objectById(content, sel.id) : undefined
+  const garmentId = garmentObj?.garment && !garmentObj.mirrorOf ? garmentObj.id : null
+  const foldEdit = (change: Parameters<typeof withGarment>[2]) => { if (garmentId) commit(withGarment(content, garmentId, change)) }
+  const garmentActions: GarmentActions | undefined = garmentId && garmentObj ? {
+    onRefit: () => { applyEdit(refitGarment(content, garmentId, makeId)) },
+    onLayer: layer => { applyEdit(setGarmentLayer(content, garmentId, layer, makeId)) },
+    onFit: fit => { applyEdit(setGarmentFit(content, garmentId, fit, makeId)) },
+    onEase: (key, value) => { applyEdit(setGarmentEase(content, garmentId, key, value, makeId)) },
+    onFabric: fabric => { applyEdit(setGarmentFabric(content, garmentId, fabric, makeId)) },
+    onCloth: (stiffness, weight) => { applyEdit(setGarmentCloth(content, garmentId, stiffness, weight, makeId)) },
+    over: wornOver(content, garmentObj),
+    folds: foldRows(shown, solved, garmentId),
+    selectedFold: selFold, onSelectFold: setSelFold,
+    onFoldsOn: on => foldEdit(g => ({ ...g, folds: on })),
+    onCause: (cause, on) => foldEdit(g => ({ ...g, causes: on ? [...new Set([...g.causes, cause])] : g.causes.filter(x => x !== cause) })),
+    onDepth: (dir, big) => foldEdit(g => ({ ...g, depth: Math.max(0, Math.min(100, g.depth + dir * (big ? 25 : 5))) })),
+    onKeep: id => { const f = foldNow(shown, solved, id); if (f) foldEdit(g => keepFold(g, f)) },
+    onDelete: id => { foldEdit(g => deleteFold(g, id)); setSelFold(null) },
+    onRestore: id => foldEdit(g => restoreFold(g, id)),
+    onAutomatic: () => { foldEdit(automaticFolds); setSelFold(null) },
+    angle: turnAngle,
+    onTurn: at => { setView(viewFor(at)); if (at !== 0) setLinkMode(null) },
+  } : undefined
+  const selFoldNow = garmentId && selFold ? foldNow(shown, solved, selFold) : null
+  const foldOverlay = selFoldNow && garmentId ? { d: selFoldNow.d, w: selFoldNow.w, onMove: (dx: number, dy: number) => foldEdit(g => moveFold(g, selFoldNow.id, dx, dy)) } : null
+  // a fold is chosen in one garment's section: choosing something else lets it go
+  useEffect(() => { setSelFold(null) }, [garmentId])
   // A form being drawn (slice 9f-3): the selected object's form the canvas edits, with its base (a blend axis's first form, a swap axis's default) drawn dashed and the rest
   // of the figure dimmed, and a band over the canvas.
   const selObject = sel.kind === 'object' ? objectById(content, sel.id) : sel.kind === 'shape' ? objectOfShape(content, sel.id) : undefined
@@ -1655,6 +1702,14 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     const r = addBodyPart(content, part, makeId)
     if ('refused' in r) { setNote(r.refused); return }
     if (commit(r.content)) setSel({ kind: 'group', id: r.groupId })
+  }
+
+  // a garment from the Garment menu (slice 9f-5): drafted on the body in the Clothes group, and selected
+  function pickGarment(kindId: string) {
+    setGarmentMenu(false)
+    const r = addGarment(content, kindId, makeId)
+    if ('refused' in r) { setNote(r.refused); return }
+    if (commit(r.content)) setSel({ kind: 'object', id: r.objectId })
   }
 
   function openShapeFormInView(objectId: string | null = null) {
@@ -2253,7 +2308,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
       <fieldset className="cmFieldset dzFieldset" disabled={busy}>
         <div className="dzStage" ref={stageRef}>
           <DesignerCanvas
-            content={canvasContent} solved={canvasSolved} sel={sel} part={part} selPoint={selPoint} mirror={mirror && !shapesOnly} snap={snap} snapGuide={guideSnap !== false} layers={shapesOnly ? drawOrder(layerState).filter(id => SHAPE_LAYERS.includes(id)) : drawOrder(layerState)} gridSnap={gridSnap} zoom={zoom} fitAll={fitAll} viewKey={side} viewNonce={viewNonce} insets={insets}
+            content={canvasContent} solved={canvasSolved} sel={sel} part={part} fold={foldOverlay} selPoint={selPoint} mirror={mirror && !shapesOnly} snap={snap} snapGuide={guideSnap !== false} layers={shapesOnly ? drawOrder(layerState).filter(id => SHAPE_LAYERS.includes(id)) : drawOrder(layerState)} gridSnap={gridSnap} zoom={zoom} fitAll={fitAll} viewKey={side} viewNonce={viewNonce} insets={insets}
             onViewMoved={() => setViewMoved(true)} axis={content.axis}
             editable={editable || (!!recording && !!selShape)} pivot={shapesOnly ? null : pivot} anchor={shapesOnly ? null : anchorSpot} pick={pick} onPick={onPick} onPickGroup={id => { if (bonePick && applyEdit(setBoneEnd(content, bonePick, { kind: 'group', id, i: 0 }))) setBonePick(null) }} pose={shapesOnly ? shapePose : poseCanvas} grips={gripMarks} colouring={colouring}
             frames={frameCanvas} through={throughFrame} weights={weights} skin={skin} taper={taperCanvas ?? splitCanvas} trace={traceCanvas} lock={lock} onNote={setNote}
@@ -2363,6 +2418,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
             />
           )}
           {partMenu && <BodyPartMenu at={{ left: 16, top: 16 }} onPick={pickBodyPart} onClose={() => setPartMenu(false)} />}
+          {garmentMenu && <GarmentMenu at={{ left: 16, top: 16 }} onPick={pickGarment} onClose={() => setGarmentMenu(false)} />}
           {shapeForm && (
             <ShapeForm
               at={{ left: shapeForm.left, top: shapeForm.top }} choice={formChoice} onChoice={setFormChoice} onCreate={createFromForm}
@@ -2437,6 +2493,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
                 ? <>
                   <button type="button" className="cmIconBtn" aria-label="New shape" title="New shape" aria-haspopup="dialog" aria-expanded={!!shapeForm} onClick={() => openShapeFormInView()}><PlusIcon size={14} /></button>
                   <button type="button" className="cmIconBtn" aria-label="Body part" title="Body part: add a head, a torso, an arm, a hand, a leg, a foot, an eye, an ear, a nose, a mouth or a lock of hair, made to the proportion guide" aria-haspopup="dialog" aria-expanded={partMenu} onClick={() => setPartMenu(m => !m)}><MannequinIcon size={14} /></button>
+                  <button type="button" className="cmIconBtn" aria-label="Garment" title="Garment: add a T-shirt, trousers, a dress, a coat, shoes or a hat, drafted on the body" aria-haspopup="dialog" aria-expanded={garmentMenu} onClick={() => setGarmentMenu(m => !m)}><ShirtIcon size={14} /></button>
                 </>
                 : <TemplateMenu label="New shape" title="New shape from a template" onPick={newShapeFromCanvas} />}
               {!shapesOnly && (weighing || content.ranges.some(r => r.drives.some(d => d.kind === 'fall'))) && (
@@ -2491,7 +2548,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
             />
             <Inspector
               content={panelContent} sel={sel} view={side} linkMode={linkMode} pairs={pairs} classes={classes} choices={test.forms} selPoint={selPoint} mirror={mirror && !shapesOnly} onSelectPoint={selectPoint}
-              arrange={arrange} connections={connections} edges={edgeActions} guide={guideActions} combine={combineActions} trace={shapesOnly ? traceActions : undefined} joins={joinActions} limits={limitsActions} pose={poseActions} angles={anglesActions} body={bodyActions} measures={measureActions} formChoice={formsChoice} palettes={palettesChoice} roll={rollChoice} symmetry={symmetry} joint={jointActions} centre={centreActions} mirrors={mirrorActions} clones={cloneActions} onAlign={onAlignPart}
+              arrange={arrange} connections={connections} edges={edgeActions} guide={guideActions} combine={combineActions} trace={shapesOnly ? traceActions : undefined} joins={joinActions} limits={limitsActions} pose={poseActions} angles={anglesActions} body={bodyActions} measures={measureActions} formChoice={formsChoice} palettes={palettesChoice} outfit={outfitChoice} garment={garmentActions} roll={rollChoice} symmetry={symmetry} joint={jointActions} centre={centreActions} mirrors={mirrorActions} clones={cloneActions} onAlign={onAlignPart}
               turnSection={selShape ? <ShapeTurnSection content={content} shape={selShape} selPoint={selPoint} where={selWhere} spot={solved.shapes[selShape.id]?.angle} actions={turnActions} />
                 : sel.kind === 'object' && selObject ? <ObjectTurnSection content={content} object={selObject} actions={turnActions} /> : null}
               onRename={(s, name) => models.edit(entry.id, c => (s.kind === 'shape' ? renameShape(c, s.id, name) : s.kind === 'object' ? renameObject(c, s.id, name) : s.kind === 'zone' ? renameZone(c, s.id, name) : renameGroup(c, s.id, name)), false)}

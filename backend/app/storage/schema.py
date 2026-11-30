@@ -3106,6 +3106,172 @@ def _keep_locks(value: Any) -> dict[str, Any]:
     return out
 
 
+GARMENT_LAYERS = ("underwear", "base", "mid", "outer", "accessory")
+GARMENT_PARTS = ("top", "bottom", "full", "feet", "waist", "head", "neck")
+GARMENT_FITS = ("tight", "fitted", "regular", "loose", "oversized", "custom")
+GARMENT_CAUSES = ("bend", "hang", "pull", "gather")
+GARMENT_KIND_MAX = 40
+GARMENT_FABRIC_MAX = 16
+GARMENT_ROLE_MAX = 16
+GARMENT_PARTS_MAX = 40
+GARMENT_EDITS_MAX = 64
+GARMENT_FOLD_ID_MAX = 80
+GARMENT_FOLD_POINTS_MAX = 16
+
+
+class ModelGarmentEase(BaseModel):
+    """How much room a garment has over the body (slice 9f-5), in cm of girth at the chest, waist, hip and upper arm (-10..80), and how much longer than the arm its
+    sleeve is (-30..30)."""
+
+    chest: float = 0.0
+    waist: float = 0.0
+    hip: float = 0.0
+    arm: float = 0.0
+    sleeve: float = 0.0
+
+    @field_validator("chest", "waist", "hip", "arm", mode="before")
+    @classmethod
+    def _girth(cls, value: Any) -> float:
+        return round(_finite(value, 0.0, -10.0, 80.0), 1)
+
+    @field_validator("sleeve", mode="before")
+    @classmethod
+    def _sleeve(cls, value: Any) -> float:
+        return round(_finite(value, 0.0, -30.0, 30.0), 1)
+
+
+class ModelGarmentPart(BaseModel):
+    """A shape of a garment and what it is (slice 9f-5): the body, a sleeve, a leg, a skirt, a detail such as a button. Folds read it."""
+
+    shape: str = Field(pattern=_MODEL_ID)
+    role: str = Field(default="body", max_length=GARMENT_ROLE_MAX)
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def _role(cls, value: Any) -> str:
+        return value.strip()[:GARMENT_ROLE_MAX] if isinstance(value, str) and value.strip() else "body"
+
+
+class ModelFoldEdit(BaseModel):
+    """A fold the admin has changed (slice 9f-5), by its id: kept (held as drawn, `pts` in the model's space), moved by (dx, dy), or deleted."""
+
+    id: str = Field(min_length=1, max_length=GARMENT_FOLD_ID_MAX)
+    keep: bool = False
+    dx: float = 0.0
+    dy: float = 0.0
+    deleted: bool = False
+    pts: list[list[float]] = Field(default_factory=list)
+
+    @field_validator("keep", "deleted", mode="before")
+    @classmethod
+    def _flag(cls, value: Any) -> bool:
+        return value is True
+
+    @field_validator("dx", "dy", mode="before")
+    @classmethod
+    def _offset(cls, value: Any) -> float:
+        return round(_finite(value, 0.0, -500.0, 500.0), 2)
+
+    @field_validator("pts", mode="before")
+    @classmethod
+    def _pts(cls, value: Any) -> list[list[float]]:
+        out: list[list[float]] = []
+        for p in value if isinstance(value, list) else []:
+            if isinstance(p, (list, tuple)) and len(p) == 2 and all(not isinstance(v, bool) and isinstance(v, (int, float)) and v == v and abs(v) < 1e6 for v in p):
+                out.append([round(float(p[0]), 2), round(float(p[1]), 2)])
+        return out[:GARMENT_FOLD_POINTS_MAX]
+
+
+class ModelGarment(BaseModel):
+    """What makes an object a garment (slice 9f-5): the template it was drafted from, its layer (underwear, base, mid, outer, accessory) and the part of the body it is for
+    (a top, a bottom, a dress, the feet...), its fit and ease, its fabric (a preset, a stiffness 0..100 and a weight in g/m²), whether folds are placed and for which causes,
+    how deep they are drawn, what each of its shapes is, and the folds the admin has changed."""
+
+    kind: str = Field(default="", max_length=GARMENT_KIND_MAX)
+    layer: Literal["underwear", "base", "mid", "outer", "accessory"] = "base"
+    part: Literal["top", "bottom", "full", "feet", "waist", "head", "neck"] = "top"
+    fit: Literal["tight", "fitted", "regular", "loose", "oversized", "custom"] = "regular"
+    ease: ModelGarmentEase = Field(default_factory=ModelGarmentEase)
+    fabric: str = Field(default="cotton", max_length=GARMENT_FABRIC_MAX)
+    stiffness: int = 35
+    weight: int = 150
+    folds: bool = True
+    causes: list[str] = Field(default_factory=lambda: list(GARMENT_CAUSES))
+    depth: int = 60
+    parts: list[ModelGarmentPart] = Field(default_factory=list, max_length=GARMENT_PARTS_MAX)
+    edits: list[ModelFoldEdit] = Field(default_factory=list, max_length=GARMENT_EDITS_MAX)
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _kind(cls, value: Any) -> str:
+        return value.strip()[:GARMENT_KIND_MAX] if isinstance(value, str) else ""
+
+    @field_validator("fabric", mode="before")
+    @classmethod
+    def _fabric(cls, value: Any) -> str:
+        return value.strip()[:GARMENT_FABRIC_MAX] if isinstance(value, str) and value.strip() else "cotton"
+
+    @field_validator("layer", mode="before")
+    @classmethod
+    def _layer(cls, value: Any) -> str:
+        return value if value in GARMENT_LAYERS else "base"
+
+    @field_validator("part", mode="before")
+    @classmethod
+    def _part(cls, value: Any) -> str:
+        return value if value in GARMENT_PARTS else "top"
+
+    @field_validator("fit", mode="before")
+    @classmethod
+    def _fit(cls, value: Any) -> str:
+        return value if value in GARMENT_FITS else "regular"
+
+    @field_validator("ease", mode="before")
+    @classmethod
+    def _ease(cls, value: Any) -> Any:
+        return value if isinstance(value, (dict, ModelGarmentEase)) else {}
+
+    @field_validator("stiffness", "depth", mode="before")
+    @classmethod
+    def _percent0(cls, value: Any) -> int:
+        return _percent(value, 50)
+
+    @field_validator("weight", mode="before")
+    @classmethod
+    def _weight(cls, value: Any) -> int:
+        return int(round(_finite(value, 150.0, 30.0, 900.0)))
+
+    @field_validator("folds", mode="before")
+    @classmethod
+    def _folds(cls, value: Any) -> bool:
+        return value is not False
+
+    @field_validator("causes", mode="before")
+    @classmethod
+    def _causes(cls, value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return list(GARMENT_CAUSES)
+        return [c for c in GARMENT_CAUSES if c in value]
+
+    @field_validator("parts", mode="before")
+    @classmethod
+    def _parts(cls, value: Any) -> list[Any]:
+        return _keep_valid(ModelGarmentPart, value)[:GARMENT_PARTS_MAX]
+
+    @field_validator("edits", mode="before")
+    @classmethod
+    def _edits(cls, value: Any) -> list[Any]:
+        return _keep_valid(ModelFoldEdit, value)[:GARMENT_EDITS_MAX]
+
+    @model_validator(mode="after")
+    def _repair(self) -> "ModelGarment":
+        seen: set[str] = set()
+        self.parts = [p for p in self.parts if not (p.shape in seen or seen.add(p.shape))]
+        seen = set()
+        self.edits = [e for e in self.edits if not (e.id in seen or seen.add(e.id))]
+        return self
+
+
 class ModelObject(BaseModel):
     id: str = Field(pattern=_MODEL_ID)
     name: str = Field(default="", max_length=MODEL_NAME_MAX)
@@ -3138,6 +3304,21 @@ class ModelObject(BaseModel):
     cloneAt: Optional[ModelCloneAt] = None
     # Joints J3: where the object has been posed, as the first object of its figure (None: as drawn); the figure hangs from it, and Reset pose takes it away.
     place: Optional[ModelPlace] = None
+    # Slice 9f-5: what makes the object a garment (None: it is not one).
+    garment: Optional[ModelGarment] = None
+
+    @model_serializer(mode="wrap")
+    def _dump_garment(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """An object that is not a garment is written as before `garment` existed."""
+        data = handler(self)
+        if data.get("garment") is None:
+            data.pop("garment", None)
+        return data
+
+    @field_validator("garment", mode="before")
+    @classmethod
+    def _garment(cls, value: Any) -> Any:
+        return _optional_model(ModelGarment, value)
 
     @field_validator("place", mode="before")
     @classmethod

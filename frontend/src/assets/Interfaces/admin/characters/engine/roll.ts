@@ -3,6 +3,7 @@ import { paintSource, rollChoices, type Rng, type Scheme, type SlotChoices } fro
 import { axesFor, blendBase, classKey, classesOf, formKey, isBlend, membersOf, type Amounts, type Choices } from './forms'
 import { descendantsOf } from './rig'
 import { FALL_SIDES } from '../modelContent'
+import { rollOutfit } from './outfits'
 
 // Rolling the look of the test character: a new colour for every colour slot (a default colour that fits the genre, or a swatch of the palette), a form on every axis
 // and the member of every family that is shown. Things that are LOCKED (an object or a group, and everything in it) are left as they are: their forms and members, and
@@ -39,8 +40,9 @@ export const SLOT_LOCK = 'slot:'
 export const slotLockKey = (slotId: string): string => `${SLOT_LOCK}${slotId}`
 export const lockedSlotIds = (locks: readonly string[]): string[] => locks.filter(k => k.startsWith(SLOT_LOCK)).map(k => k.slice(SLOT_LOCK.length))
 
-export interface RollInput { genre: string | null; locks: readonly string[]; forms: Choices; choices: SlotChoices; palette: ModelSwatch[]; fall?: ModelFallSide; amounts?: Amounts; scheme?: Scheme | null }
-export interface RollResult { forms: Choices; choices: SlotChoices; fall: ModelFallSide; amounts: Amounts }
+// Slice 9f-5: what is switched off goes in too, and a model with garments rolls an outfit (the layers that are not locked, "layer:<layer>"): the switched-off list after it.
+export interface RollInput { genre: string | null; locks: readonly string[]; forms: Choices; choices: SlotChoices; palette: ModelSwatch[]; fall?: ModelFallSide; amounts?: Amounts; scheme?: Scheme | null; hidden?: readonly string[] }
+export interface RollResult { forms: Choices; choices: SlotChoices; fall: ModelFallSide; amounts: Amounts; hidden?: string[] }
 
 const pick = <T,>(list: T[], rng: Rng): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]
 
@@ -78,5 +80,7 @@ export function rollLook(c: ModelContent, rng: Rng, input: RollInput): RollResul
   let fall: ModelFallSide = input.fall ?? 'down'
   const falling = new Set(c.ranges.flatMap(r => r.drives.filter(d => d.kind === 'fall' && d.shape).map(d => d.shape as string)))
   if (falling.size > 0 && !c.objects.some(o => locked.objects.has(o.id) && o.shapes.some(sid => falling.has(sid)))) fall = pick(FALL_SIDES, rng)
+  // the outfit last of all, so a model with no garments rolls as it did
+  if (c.objects.some(o => o.garment)) return { forms, choices, fall, amounts, hidden: rollOutfit(c, rng, input.hidden ?? [], input.locks) }
   return { forms, choices, fall, amounts }
 }

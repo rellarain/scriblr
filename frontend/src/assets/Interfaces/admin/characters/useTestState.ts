@@ -80,7 +80,7 @@ export function useTestState(): TestControls {
   const [marked, setMarked] = useState<string[]>([])
   const [amounts, setAmounts] = useState<Amounts>({})
   const [seed, setSeed] = useState<number | null>(null)
-  const [last, setLast] = useState<{ forms: Choices; colours: SlotChoices; fall: ModelFallSide; amounts: Amounts; seed: number | null } | null>(null)
+  const [last, setLast] = useState<{ forms: Choices; colours: SlotChoices; fall: ModelFallSide; amounts: Amounts; seed: number | null; hidden: string[] } | null>(null)
   const state = useMemo<TestState>(() => ({ values, forms, amounts, hidden, fall, grip, colours, order, on: marked }), [values, forms, amounts, hidden, fall, grip, colours, order, marked])
   const setAmount = useCallback((key: string, amount: number) => setAmounts(a => ({ ...a, [key]: Math.round(Math.min(100, Math.max(0, amount))) })), [])
   const setForm = useCallback((objectId: string, axisId: string, formId: string) => setForms(f => ({ ...f, [formKey(objectId, axisId)]: formId })), [])
@@ -115,13 +115,14 @@ export function useTestState(): TestControls {
   const roll = useCallback((content: ModelContent, from?: Rng | number) => {
     const used = typeof from === 'function' ? null : from ?? 1 + Math.floor(Math.random() * 9999)
     const rng = typeof from === 'function' ? from : seededRng(used as number)
-    const next = rollLook(content, rng, { genre, locks, forms, choices: colours, palette: palette ?? paletteOf(content), fall, amounts, scheme })
-    setLast({ forms, colours, fall, amounts, seed })
+    const next = rollLook(content, rng, { genre, locks, forms, choices: colours, palette: palette ?? paletteOf(content), fall, amounts, scheme, hidden })
+    setLast({ forms, colours, fall, amounts, seed, hidden })
     setForms(next.forms); setColours(next.choices); setFall(next.fall); setAmounts(next.amounts); setSeed(used)
-  }, [genre, locks, forms, colours, palette, fall, amounts, seed, scheme])
+    if (next.hidden) setHidden(next.hidden)
+  }, [genre, locks, forms, colours, palette, fall, amounts, seed, scheme, hidden])
   const rollBack = useCallback(() => {
     if (!last) return
-    setForms(last.forms); setColours(last.colours); setFall(last.fall); setAmounts(last.amounts); setSeed(last.seed); setLast(null)
+    setForms(last.forms); setColours(last.colours); setFall(last.fall); setAmounts(last.amounts); setSeed(last.seed); setHidden(last.hidden); setLast(null)
   }, [last])
   return { state, values, forms, hidden, fall, setFall, grip, setGrip, setValues, setForm, setChoice, toggleHidden, colours, palette, genre, locks, setColour, setPalette, setGenre, toggleLock, scheme, setScheme, colouring, roll, resetAll, apply, clear, setHidden: setHiddenIds, order, setOrder, set: take, away, amounts, setAmount, seed, canRollBack: !!last, rollBack }
 }

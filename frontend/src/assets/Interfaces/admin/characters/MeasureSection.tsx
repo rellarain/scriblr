@@ -44,6 +44,12 @@ export function MeasureSection({ actions }: { actions: MeasureActions }) {
           </div>
         ))}
       </div>
+      {/* slice 9f-5: the measurements the garments are drafted with */}
+      <div className="cmMeasureList" role="group" aria-label="For the garments">
+        <div className="cmMeasureRow"><span className="cmBodyLabel">Waist length</span><span className="cmBodyValue">{`${Math.round(m.waistBack)} back · ${Math.round(m.waistFront)} front`}</span><span className="cmMeasureUnit" aria-hidden="true">cm</span></div>
+        <div className="cmMeasureRow"><span className="cmBodyLabel">Bust point</span><span className="cmBodyValue">{`${Math.round(m.bustDown)} down · ${Math.round(m.bustApart)} apart`}</span><span className="cmMeasureUnit" aria-hidden="true">cm</span></div>
+        <div className="cmMeasureRow"><span className="cmBodyLabel">Across back</span><span className="cmBodyValue">{Math.round(m.acrossBack)}</span><span className="cmMeasureUnit" aria-hidden="true">cm</span></div>
+      </div>
       {note && <p className="cmInsText" role="status">{note}</p>}
       <p className="cmInsText" role="note" aria-label="Shape">{`Shape: ${actions.shape} · bust ${Math.round(b)} · waist ${Math.round(w)} · hip ${Math.round(h)} cm (bust less waist ${signed(b - w)} cm, hip less bust ${signed(h - b)} cm).`}</p>
     </div>

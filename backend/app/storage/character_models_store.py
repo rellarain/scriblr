@@ -641,6 +641,9 @@ def _colour_faults(content: ModelContent) -> list[str]:
     for o in content.objects:
         if any(k not in slot_ids for k in o.hsl):
             faults.append(f"Object {_label(o.name, o.id)} locks a colour of a slot that does not exist.")
+        # slice 9f-5: a garment's parts are shapes of its own object
+        if o.garment is not None and any(p.shape not in o.shapes for p in o.garment.parts):
+            faults.append(f"Garment {_label(o.name, o.id)} names a shape it does not have.")
         for axis in o.axes:
             if any(g not in genre_ids for g in axis.genres):
                 faults.append(f"Axis {_label(axis.name, axis.id)} of object {_label(o.name, o.id)} is rolled in a genre that does not exist.")

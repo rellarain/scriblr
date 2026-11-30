@@ -71,6 +71,8 @@ describe('the model types match the backend schema', () => {
     ['ModelDriveBy', 'ModelDriveBy'],
     // a colour's ramp (slice 9f-4)
     ['ModelRamp', 'ModelRamp'], ['ModelRampStep', 'ModelRampStep'],
+    // clothes (slice 9f-5)
+    ['ModelGarment', 'ModelGarment'], ['ModelGarmentEase', 'ModelGarmentEase'], ['ModelGarmentPart', 'ModelGarmentPart'], ['ModelFoldEdit', 'ModelFoldEdit'],
   ]
   for (const [python, ts] of pairs) {
     it(`${ts} has the fields of ${python}`, () => {

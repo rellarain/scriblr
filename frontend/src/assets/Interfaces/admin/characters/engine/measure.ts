@@ -13,6 +13,9 @@ import { solve, valueOf, type Solved, type Values } from './rig'
 export interface Measures {
   height: number; neck: number; shoulders: number; bust: number; underbust: number; waist: number; highHip: number; hip: number; hipDepth: number
   arm: number; bicep: number; wrist: number; crotch: number; inseam: number; thigh: number; knee: number; calf: number; ankle: number
+  // slice 9f-5, for the garments: the waist length down the back (from the nape) and down the front (from the neck over the bust), the bust point (down from the neck at
+  // the shoulder, and the distance between the two) and the width across the back between the arms
+  waistBack: number; waistFront: number; bustDown: number; bustApart: number; acrossBack: number
 }
 export type MeasureKey = keyof Measures
 
@@ -119,7 +122,22 @@ export function measure(c: ModelContent, values: Values): Measures | null {
     return ellipse(widthAt(armFront, y, x), widthAt(armSide, y, null)) * cm * LIMB
   }
   const r = (v: number) => Math.round(v * 10) / 10
+  // the bust point: the middle of the left breast or pectoral from the front (the chest line in the middle of the left half when there is none)
+  const bustPoly = polysOf(front, sh => /^(breast|pec)L/.test(sh.id)).find(p => p.length > 2)
+  // (across: the middle of the breast; down: the chest line, where the bust is measured at its fullest)
+  const bp: [number, number] = [bustPoly ? bustPoly.reduce((n, q) => n + q[0], 0) / bustPoly.length : axis + 0.42 * U, chest]
+  // the high point of the shoulder: where the neck meets the shoulder line
+  const neckW = widthAt(neckFront, chin + 0.25 * U, axis)
+  const neckPoint: [number, number] = [axis + Math.max(neckW / 2, 0.15 * U), chin + 0.2 * U]
+  const bust = girth(bustFront, bustSide, chest, axis, TORSO), underbust = torso(chest + 0.25 * U)
+  const shoulderY = shoulder ? shoulder[1] : chin + 0.6 * U
   return {
+    waistBack: r((waist - (chin + 0.2 * U)) * cm * 1.08),
+    waistFront: r((waist - (chin + 0.32 * U)) * cm * 1.1 + Math.max(0, bust - underbust) * 0.15),
+    // over the curve of the chest: a tenth more than the straight line
+    bustDown: r(Math.hypot(bp[0] - neckPoint[0], bp[1] - neckPoint[1]) * cm * 1.1),
+    bustApart: r(2 * Math.abs(bp[0] - axis) * cm),
+    acrossBack: r(widthAt(bodyFront, (shoulderY + chest) / 2, axis) * cm),
     height: r(valueOf(height, values)),
     neck: r(girth(neckFront, neckSide, chin + 0.25 * U, axis, LIMB)),
     // from shoulder point to shoulder point: the joints' distance and the shoulder points' reach beyond them

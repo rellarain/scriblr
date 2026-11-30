@@ -237,6 +237,8 @@ export interface CanvasProps {
   onRightClick: (target: RightTarget, at: RightSpot) => void
   // set to a function that turns a place on the screen into canvas space (the shape editor's new-shape form puts its shape there)
   worldRef?: { current: ((clientX: number, clientY: number) => [number, number]) | null }
+  // slice 9f-5: the garment fold chosen in its Folds section, marked over the drawing; a drag moves it on the cloth (by the offset, in canvas space)
+  fold?: { d: string; w: number; onMove: (dx: number, dy: number) => void } | null
   // the last place the pointer was over the canvas, in canvas space (null once it has left): the shape editor pastes there (T2)
   pointerRef?: { current: [number, number] | null }
   // the shape editor (T2): Delete on a selected shape removes it; Ctrl + click on a point removes it, and on a segment joins its two points
@@ -340,6 +342,8 @@ export function DesignerCanvas(p: CanvasProps) {
   const dragRef = useRef<Drag | null>(null)
   // the side under the pointer while the axes of a symmetry are being chosen (shape editor S6)
   const [symHover, setSymHover] = useState<number | null>(null)
+  // a garment fold being dragged (slice 9f-5): where the drag started and how far it has gone, in canvas space
+  const [foldDrag, setFoldDrag] = useState<{ x0: number; y0: number; dx: number; dy: number } | null>(null)
   // what a dragged point would connect to if it were dropped now (shape editor S5)
   const [drop, setDrop] = useState<DropTarget | null>(null)
   const dropRef = useRef<DropTarget | null>(null)
@@ -1410,6 +1414,16 @@ export function DesignerCanvas(p: CanvasProps) {
         })() })))}
         {p.formEdit?.ghosts.map(g => <path key={`form-ghost-${g.id}`} d={g.d} data-form-ghost={g.id} className="cmGhost cmGhost--form" aria-hidden="true" />)}
       </g>
+      {p.fold && (
+        <path
+          d={p.fold.d} className="cmFoldSel" strokeWidth={Math.max(p.fold.w * 2.5, 4 * u)} data-fold-selected="" aria-label="The selected fold: drag it to move it"
+          transform={foldDrag ? `translate(${foldDrag.dx} ${foldDrag.dy})` : undefined}
+          onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const [x, y] = toWorld(e); setFoldDrag({ x0: x, y0: y, dx: 0, dy: 0 }) }}
+          onPointerMove={e => { if (!foldDrag) return; const [x, y] = toWorld(e); setFoldDrag({ ...foldDrag, dx: x - foldDrag.x0, dy: y - foldDrag.y0 }) }}
+          onPointerUp={() => { if (foldDrag && Math.hypot(foldDrag.dx, foldDrag.dy) > 0.2) p.fold?.onMove(foldDrag.dx, foldDrag.dy); setFoldDrag(null) }}
+          onPointerCancel={() => setFoldDrag(null)}
+        />
+      )}
     </>
   )
 

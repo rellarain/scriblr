@@ -5,6 +5,7 @@ import type { CastKind } from './kinds'
 import type { Mat } from './geometry'
 import type { Solved } from './rig'
 import { coveringObjects } from './wear'
+import { garmentFolds, type Fold } from './folds'
 import { joinItems } from './joins'
 
 // Painting a solved model (phase 4b): what each shape is drawn with, and the SVG definitions (gradients, clip paths, masks) that the effects need. Pure: the
@@ -38,6 +39,8 @@ export interface PaintItem {
   blank: boolean
   // a shadow or a light (shape types T1): kept inside every other shape that is drawn (its `compDs`)
   cast?: CastKind | null
+  // folds (slice 9f-5): a garment's creases, drawn over its fill and kept inside its outline
+  folds?: Fold[]
   // joins (slice 9c): not a shape but a join set's one outline (`halo`: the members' outlines, the fill not painted) or a joint cap (`cap`); never picked
   role?: 'halo' | 'cap'
 }
@@ -126,6 +129,12 @@ export function paintShapes(c: ModelContent, solved: Solved, colouring: Colourin
       ...(layer.line && r.lineD !== undefined ? { lineD: r.lineD } : {}),
     })
   }
+  // folds (slice 9f-5): each garment's creases on its shapes
+  if (c.objects.some(o => o.garment?.folds)) {
+    const fills = new Map(items.map(i => [i.id, i.fill]))
+    const folds = garmentFolds(c, solved, id => fills.get(id))
+    if (folds.size) for (const i of items) { const f = folds.get(i.id); if (f?.length) i.folds = f }
+  }
   // joins (slice 9c): each join set drawn as one outline, and the joint caps
   return joinItems(c, solved, items)
 }
@@ -146,6 +155,7 @@ const clipId = (prefix: string, id: string) => `${prefix}-k-${id}`
 const compId = (prefix: string, id: string) => `${prefix}-c-${id}`
 const maskId = (prefix: string, id: string) => `${prefix}-m-${id}`
 const wearId = (prefix: string, key: string) => `${prefix}-w-${key}`
+const foldId = (prefix: string, id: string) => `${prefix}-f-${id}`
 
 export function paintDefs(items: PaintItem[], prefix: string): PaintDef[] {
   const defs: PaintDef[] = []
@@ -157,6 +167,7 @@ export function paintDefs(items: PaintItem[], prefix: string): PaintDef[] {
     if (i.clipD) defs.push({ kind: 'clip', id: clipId(prefix, i.id), ds: [i.clipD] })
     if (i.compDs.length) defs.push({ kind: 'clip', id: compId(prefix, i.id), ds: i.compDs })
     if (i.cutDs.length) defs.push({ kind: 'mask', id: maskId(prefix, i.id), ds: i.cutDs })
+    if (i.folds?.length) defs.push({ kind: 'clip', id: foldId(prefix, i.id), ds: [i.d] })
   }
   return defs
 }
@@ -171,6 +182,8 @@ export interface PaintAttrs {
   wear?: string
   mask?: string
   blend?: string
+  // the clip a garment's folds are kept inside (its own outline)
+  folds?: string
 }
 
 const url = (id: string) => `url(#${id})`
@@ -183,6 +196,7 @@ export function paintAttrs(item: PaintItem, prefix: string): PaintAttrs {
     wear: item.wear ? url(wearId(prefix, item.wear.key)) : undefined,
     mask: item.cutDs.length ? url(maskId(prefix, item.id)) : undefined,
     blend: item.blend ?? undefined,
+    folds: item.folds?.length ? url(foldId(prefix, item.id)) : undefined,
   }
 }
 

@@ -12,6 +12,8 @@ import { PoseSection, type PoseActions } from './PoseSection'
 import { AnglesSection, type AnglesActions } from './AnglesSection'
 import { BodySection, type BodyActions } from './BodySection'
 import { MeasureSection, type MeasureActions } from './MeasureSection'
+import { GarmentSection, type GarmentActions } from './GarmentSection'
+import { OutfitSection, type OutfitActions } from './OutfitSection'
 import { FormsSection, type FormsChoiceActions } from './FormsSection'
 import { PalettesSection, RollSection, type PaletteChoiceActions, type RollActions } from './PalettesSection'
 import { AlignSection, ArrangeSection, CentreSection, CloneSection, ConnectionsSection, JointSection, LookSection, MarksSection, MirrorSection, SymmetrySection, type ArrangeActions, type CentreActions, type CloneActions, type ConnectionActions, type EdgeActions, type JointActions, type MirrorActions, type SymmetryActions, TypeSection } from './ShapePanels'
@@ -118,6 +120,9 @@ export interface InspectorProps {
   formChoice?: FormsChoiceActions
   // the Colour palettes section (slice 9f-4): the genre, a swatch row per slot, the undertone, the dyes, the scheme, the locks; and the Roll section for forms and colours
   palettes?: PaletteChoiceActions
+  // slice 9f-5: the Overview's Outfit section, and a garment's Garment section in its Look tab
+  outfit?: OutfitActions
+  garment?: GarmentActions
   roll?: RollActions
   // ... and its Symmetry section (S6)
   symmetry?: SymmetryActions
@@ -186,6 +191,7 @@ function ShapeTab(p: InspectorProps) {
         {p.measures && <MeasureSection actions={p.measures} />}
         {p.formChoice && <FormsSection content={content} actions={p.formChoice} />}
         {p.palettes && <PalettesSection content={content} actions={p.palettes} />}
+        {p.outfit && <OutfitSection content={content} actions={p.outfit} />}
         {p.roll && <RollSection actions={p.roll} />}
         {p.joins && <ModelJoinsSection content={content} actions={p.joins} />}
         {p.limits && <JointLimitsSection content={content} actions={p.limits} />}
@@ -237,6 +243,7 @@ function ShapeTab(p: InspectorProps) {
         <input value={name} maxLength={NAME_MAX} aria-label={`${sel.kind === 'shape' ? 'Shape' : sel.kind === 'object' ? 'Object' : 'Group'} name`} onChange={e => p.onRename(sel, e.target.value)} />
       </label>
 
+      {sel.kind === 'object' && object && simple && object.garment && !object.mirrorOf && p.garment && <GarmentSection content={content} object={object} actions={p.garment} />}
       {sel.kind === 'object' && object && simple && object.cloneOf && p.clones && <CloneSection content={content} kind="object" thing={object} actions={p.clones} />}
       {sel.kind === 'object' && object && simple && !object.cloneOf && p.mirrors && <MirrorSection content={content} kind="object" thing={object} actions={p.mirrors} clones={object.mirrorOf ? undefined : p.clones} />}
       {sel.kind === 'object' && object && simple && !object.cloneOf && !object.mirrorOf && p.onAlign && <AlignSection kind="object" onAlign={axis => p.onAlign?.('object', object.id, axis)} />}

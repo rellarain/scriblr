@@ -203,6 +203,8 @@ export interface SolvedShape {
   seenAt?: [number, number]
   // Phase A3, only when solved for editing (SolveOptions.edit) and the shape is seen at a key spot (see turn.ts isKeySpot): the outline the canvas shows and edits there.
   angle?: SolvedAngle
+  // Slice 9f-5, only for a shape of a garment: each of its points where it is drawn now, in canvas space (turned, posed, skinned and hung), one per point
+  at?: Array<[number, number]>
 }
 // A shape at a key spot: the yaw and nod it is seen at, whether an outline is drawn there (false: `local` is the outline it is drawn with now, to start one from), the
 // outline as shown in the space `matrix` draws from, and what links and sliders move each point by (an outline drawn there is kept without it: turn.ts shifted).
@@ -404,6 +406,7 @@ export function solve(given: ModelContent, values: Values = {}, view: View = 'fr
   const objectMap = new Map(c.objects.map(o => [o.id, o]))
   const objectOfShape = new Map<string, string>()
   for (const o of c.objects) for (const sid of o.shapes) if (!objectOfShape.has(sid)) objectOfShape.set(sid, o.id)
+  const inGarment = new Set(c.objects.filter(o => o.garment).flatMap(o => o.shapes))
 
   // The outline the chosen forms give a shape (undefined: it keeps its base outline; an empty list: the form hides it).
   const formOutline = (sid: string): ModelPoint[] | undefined => {
@@ -1287,6 +1290,8 @@ export function solve(given: ModelContent, values: Values = {}, view: View = 'fr
     if (!flat) zFront.set(sh.id, { z: sh.z, zBack, shift, group: groupId })
     out.shapes[sh.id] = {
       id: sh.id, group: groupId, local: drawn, rig, matrix, frame: Mg, ghost,
+      // a garment's points where they are drawn (slice 9f-5: its folds are placed from them at any angle)
+      ...(ok && inGarment.has(sh.id) ? { at: fin.map((p): [number, number] => [p.x, p.y]) } : {}),
       pre: rig.length >= 3 ? build(rig, closed, Mg) : [],   // from the base outline even where a form hides the shape: anchors and links still read it
       d, ...(lineD !== undefined ? { lineD } : {}), poly, box: poly.length ? boxOf(poly) : NO_BOX,
       visible: ok && sideOk && !off && !sh.hide, off, fade: fadeOf(sh) * seenFade, z: (angle === 180 ? zBack : sh.z) + shift,
@@ -1454,6 +1459,7 @@ export function solve(given: ModelContent, values: Values = {}, view: View = 'fr
     const SIDE_GAP = 3
     const sideOf = (b: Box): -1 | 0 | 1 => { const x = b.x + b.w / 2; return x < axis - SIDE_GAP ? -1 : x > axis + SIDE_GAP ? 1 : 0 }
     const centres = new Map<string, [number, number]>()
+    const sideBoxes = new Map<string, [number, number, number, number]>()
     for (const o of c.objects) {
       const spans = new Map<number, [number, number, number, number]>()
       for (const sid of o.shapes) {
@@ -1462,13 +1468,45 @@ export function solve(given: ModelContent, values: Values = {}, view: View = 'fr
         const k = sideOf(b), s = spans.get(k) ?? [Infinity, -Infinity, Infinity, -Infinity]
         spans.set(k, [Math.min(s[0], b.x), Math.max(s[1], b.x + b.w), Math.min(s[2], b.y), Math.max(s[3], b.y + b.h)])
       }
-      for (const [k, [x0, x1, y0, y1]] of spans) centres.set(`${o.id}|${k}`, [(x0 + x1) / 2, (y0 + y1) / 2])
+      for (const [k, box] of spans) { centres.set(`${o.id}|${k}`, [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2]); sideBoxes.set(`${o.id}|${k}`, box) }
+    }
+    // Garments (slice 9f-5): a garment's shape goes in the order with the body part it follows most (its skin weights: a sleeve its arm, a trouser leg its leg, a twin
+    // its original's group's twin), taking the middle of that body object's side, so it stays over that part at every angle.
+    const underOf = new Map<string, string[]>()
+    if (c.objects.some(o => o.garment)) {
+      const byId = new Map(c.shapes.map(x => [x.id, x]))
+      const twinGroup = new Map<string, string>()
+      for (const g of c.groups) if (g.mirrorOf && g.mirrorOf !== g.id) { twinGroup.set(g.mirrorOf, g.id); twinGroup.set(g.id, g.mirrorOf) }
+      const bodyObjectOf = (gid: string) => c.groups.find(g => g.id === gid)?.objects.find(oid => { const o = c.objects.find(x => x.id === oid); return !!o && !o.garment && o.layer === 'body' })
+      const total = (w: number[]) => w.reduce((n, v) => n + v, 0)
+      const found: Array<{ sid: string; k: number; pair: string[]; own: string | undefined }> = []
+      for (const o of c.objects) {
+        if (!o.garment) continue
+        for (const sid of o.shapes) {
+          const sh = byId.get(sid), src = sh?.mirrorOf ? byId.get(sh.mirrorOf) : sh, b = frontBoxes.get(sid)
+          if (!sh || !src?.skin?.length || !b) continue
+          const main = src.skin.reduce((best, k) => (total(k.w) > total(best.w) ? k : best)).g
+          const oid = bodyObjectOf(sh.mirrorOf ? twinGroup.get(main) ?? main : main)
+          if (!oid) continue
+          const k = sideOf(b), pair = [`${oid}|-1`, `${oid}|1`].filter(x => centres.has(x))
+          found.push({ sid, k, pair, own: [`${oid}|${k}`, `${oid}|0`, ...pair].find(x => centres.has(x)) })
+        }
+      }
+      // on a body object that runs across the middle (the torso, the pelvis, the head) every garment shape takes the nearest side of all such body objects garments lie on:
+      // one place for all of them, so a pocket on the far side stays on its coat, a dress's bodice on the chest as its skirt on the hips, and the layers keep their order
+      const basis = [...new Set(found.filter(f => f.pair.length === 2).flatMap(f => f.pair))]
+      for (const f of found) {
+        const list = f.pair.length === 2 ? basis : f.k === 0 && f.pair.length ? f.pair : f.own ? [f.own] : []
+        if (list.length) underOf.set(f.sid, list)
+      }
     }
     for (const s of Object.values(out.shapes)) {
       const f = zFront.get(s.id), b = frontBoxes.get(s.id)
       if (!f || !b) continue
       const [xc, yc] = centres.get(`${objectOfShape.get(s.id) ?? ''}|${sideOf(b)}`) ?? [b.x + b.w / 2, b.y + b.h / 2]
       const spins = spinsOf(f.group)
+      const under = underOf.get(s.id)
+      if (spins.length === 0 && under) { s.z = Math.max(...under.map(u => viewZ(T, f.z, f.zBack, centres.get(u)![0]))) + f.shift; continue }
       if (spins.length === 0) { s.z = viewZ(T, f.z, f.zBack, xc) + f.shift; continue }
       // a group turned in depth: the place its middle has come to, turned with the view, against where the view alone would put it
       const d0 = groupDepth(f.group), [x2, , d2] = spinPoint(spins, xc, yc, d0), yaw = spinTotal(spins).yaw

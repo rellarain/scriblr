@@ -148,6 +148,11 @@ function pointsOfNodes(nodes: Node[], source?: ModelPoint[]): ModelPoint[] {
   })
 }
 
+// A closed polygon (as the clipper gives it) as curve points within `tol` of it: its sharp turns stay corners (slice 9f-5: a garment drafted on the body).
+export function ringPoints(ring: Array<[number, number]>, tol = 0.5): ModelPoint[] {
+  return pointsOfNodes(fitDense(denseOfRing(ring as Ring), true, tol))
+}
+
 // ---- how far apart two outlines are, and which edges keep the outline ----
 
 function segDist(p: V, a: V, b: V): number {

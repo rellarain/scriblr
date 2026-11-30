@@ -51,7 +51,15 @@ export function PaintedPath({ item, prefix, lineClass, ...rest }: { item: PaintI
   const line = item.line && !item.blank && lineD
     ? <path d={lineD} className={lineClass} fill="none" stroke={OUTLINE_INK} strokeWidth={item.line.w} strokeOpacity={item.line.alpha} strokeLinejoin="round" pointerEvents="none" clipPath={a.clip} mask={a.mask} aria-hidden="true" data-line={item.id} />
     : null
-  const both = line ? <>{path}{line}</> : path
+  // a garment's folds (slice 9f-5): over the fill, under the outline, kept inside the shape
+  const folds = item.folds?.length && !item.blank
+    ? (
+      <g clipPath={a.folds} pointerEvents="none" aria-hidden="true">
+        {item.folds.map(f => <path key={f.id} d={f.d} fill="none" stroke={f.colour} strokeOpacity={f.alpha * item.opacity} strokeWidth={f.w} strokeLinecap="round" data-fold={f.id} />)}
+      </g>
+    )
+    : null
+  const both = line || folds ? <>{path}{folds}{line}</> : path
   const inner = a.comp ? <g clipPath={a.comp}>{both}</g> : both
   // a garment worn under others is drawn only inside their outlines
   return a.wear ? <g clipPath={a.wear}>{inner}</g> : inner

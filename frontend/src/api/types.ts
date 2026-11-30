@@ -795,7 +795,19 @@ export type ModelFit = 'scale' | 'keep' | 'stretch'
 // Which parts of a colour an object (or a style) holds at one value (phase D3a): hue 0..359, saturation and lightness 0..100. A part that is null is free: it comes from the colour chosen for the slot.
 export interface ModelHsl { h: number | null; s: number | null; l: number | null }
 // drape (phase O6): how far, in percent, the object's weighted points hang back toward the way they were drawn when the body moves (a hem keeps hanging when the hips tilt); 0 leaves them where the body takes them.
-export interface ModelObject { id: string; name: string; layer: ModelLayer; shapes: string[]; mirrorOf?: string | null; axes?: ModelAxis[]; classOf?: string | null; fit?: ModelFit; under?: string[]; fitTo?: string | null; hsl?: Record<string, ModelHsl>; drape?: number; wrap?: string | null; mirrorLine?: ModelMirrorLine | null; cloneOf?: string | null; cloneAt?: ModelCloneAt | null; place?: ModelPlace | null }
+export interface ModelObject { id: string; name: string; layer: ModelLayer; shapes: string[]; mirrorOf?: string | null; axes?: ModelAxis[]; classOf?: string | null; fit?: ModelFit; under?: string[]; fitTo?: string | null; hsl?: Record<string, ModelHsl>; drape?: number; wrap?: string | null; mirrorLine?: ModelMirrorLine | null; cloneOf?: string | null; cloneAt?: ModelCloneAt | null; place?: ModelPlace | null; garment?: ModelGarment | null }
+// Clothes (slice 9f-5). A garment is an object drafted from a template (kind) onto the body: its layer in the stack, the part of the body it is for, its fit and ease (cm of
+// girth over the body at the chest, waist, hip and upper arm, and cm the sleeve runs past the arm), its fabric (a preset name, a stiffness 0..100, a weight in g/m²), whether
+// folds are placed and for which causes, how deep they are drawn, what each of its shapes is (parts: body, sleeve, leg, seat, skirt, foot, a detail...), and the folds the admin
+// has kept (pts, held as drawn), moved (dx, dy) or deleted.
+export type GarmentLayer = 'underwear' | 'base' | 'mid' | 'outer' | 'accessory'
+export type GarmentPart = 'top' | 'bottom' | 'full' | 'feet' | 'waist' | 'head' | 'neck'
+export type GarmentFit = 'tight' | 'fitted' | 'regular' | 'loose' | 'oversized' | 'custom'
+export type FoldCause = 'bend' | 'hang' | 'pull' | 'gather'
+export interface ModelGarmentEase { chest: number; waist: number; hip: number; arm: number; sleeve: number }
+export interface ModelGarmentPart { shape: string; role: string }
+export interface ModelFoldEdit { id: string; keep?: boolean; dx?: number; dy?: number; deleted?: boolean; pts?: Array<[number, number]> }
+export interface ModelGarment { kind: string; layer: GarmentLayer; part: GarmentPart; fit: GarmentFit; ease: ModelGarmentEase; fabric: string; stiffness: number; weight: number; folds: boolean; causes: FoldCause[]; depth: number; parts: ModelGarmentPart[]; edits: ModelFoldEdit[] }
 // Where a group is fixed to a shape of its parent (or an ancestor): on one point (i), at a spot t (0..1) along edge i, anywhere along edge i that the slider moves, or at a relative place (rx, ry) inside the shape's box.
 export type ModelAnchorKind = 'point' | 'edge' | 'range' | 'inside'
 export interface ModelAttach { shape: string; kind: ModelAnchorKind; i: number; t: number; slider: string | null; rx: number; ry: number }

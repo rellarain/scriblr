@@ -1016,6 +1016,13 @@ export function MannequinIcon(props: IconProps) {
   </IconBase>
 }
 
+// A shirt: its collar, short sleeves and body (a garment, in the Designer).
+export function ShirtIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M9 4L4 6.500l1.500 4L8 9.500V20h8V9.500l2.500 1L20 6.500 15 4c-.500 1.400-1.600 2.200-3 2.200S9.500 5.400 9 4Z" />
+  </IconBase>
+}
+
 // An arrow pointer: pick things and move them.
 export function CursorIcon(props: IconProps) {
   return <IconBase {...props}>

@@ -5,7 +5,7 @@ import { prunePivots, repairPivot, repairShapePivot } from './engine/pivots'
 import { repairLimitsFor } from './engine/jointLimits'
 import { repairPoses } from './engine/poses'
 import { repairMarks, repairPlace } from './engine/anchors'
-import type { ModelGrip, ModelBone, ModelContent, ModelDrive, ModelDriveBy, ModelEntry, ModelFade, ModelFeatureKind, ModelFieldset, ModelOwnerKind, ModelFallSide, ModelFit, ModelForm, ModelFrame, ModelGradient, ModelGroup, ModelGuide, ModelHsl, ModelLayer, ModelLook, ModelObject, ModelPattern, ModelPreset, ModelRange, ModelShape, ModelSkin, ModelSlot, ModelState, ModelTint, ModelZone, ModelMirrorLine, ModelCloneAt } from '../../../../api/types'
+import type { ModelGrip, ModelBone, ModelContent, ModelDrive, ModelDriveBy, ModelEntry, ModelFade, ModelFeatureKind, ModelFieldset, ModelOwnerKind, ModelFallSide, ModelFit, ModelForm, ModelFrame, ModelGradient, ModelGroup, ModelGuide, ModelHsl, ModelLayer, ModelLook, ModelObject, ModelPattern, ModelPreset, ModelRange, ModelShape, ModelSkin, ModelSlot, ModelState, ModelTint, ModelZone, ModelMirrorLine, ModelCloneAt, ModelGarment, GarmentLayer, GarmentPart, GarmentFit, FoldCause } from '../../../../api/types'
 import { LIMITS, copyBytes, linkCount, shadingCount } from './engine/limits'
 import { PROPS, hasProp } from './engine/props'
 import { DEPTH_MAX, chainOf } from './engine/rig'
@@ -121,7 +121,7 @@ export function normalizeContent(c: ModelContent): ModelContent {
     name: clean(c.name, NAME_MAX),
     description: clean(c.description, DESCRIPTION_MAX),
     shapes: c.shapes.map(s => ({ ...withoutMorphs(withoutTwinTurns(s)), name: clean(s.name, NAME_MAX), mirrorOf: s.mirrorOf ?? null, mirrorLine: repairMirrorLine(s.mirrorLine), cloneOf: s.cloneOf ?? null, cloneAt: repairCloneAt(s.cloneAt), back: s.back ?? null, zBack: s.zBack ?? null, loose: s.loose ?? null, copyOf: s.copyOf ?? null, hide: s.hide === true, slot: s.slot ?? null, gray: s.gray ?? null, ...joinFields(s), ...twinTurnsField(s), ...morphsField(s), ...paintFields(s) })),
-    objects: c.objects.map(o => ({ ...o, name: clean(o.name, NAME_MAX), mirrorOf: o.mirrorOf ?? null, mirrorLine: repairMirrorLine(o.mirrorLine), cloneOf: o.cloneOf ?? null, cloneAt: repairCloneAt(o.cloneAt), place: repairPlace(o.place), classOf: o.classOf ?? null, ...fitFields(o), under: [...new Set(o.under ?? [])].slice(0, LIMITS.underMax), drape: repairDrape(o.drape), wrap: o.wrap ?? null, hsl: repairHsl(o.hsl), axes: (o.axes ?? []).map(a => ({ ...withoutKey(a, 'kind'), name: clean(a.name, NAME_MAX), carry: a.carry === true, roll: repairRoll(a.roll), genres: [...new Set(a.genres ?? [])].slice(0, LIMITS.genresMax), ...kindField(a.kind), options: a.options.map(f => ({ ...withoutKey(f, 'own'), name: clean(f.name, NAME_MAX), looks: repairLooks(f.looks), ...ownField(f.own, o.shapes) })) })) })),
+    objects: c.objects.map(({ garment, ...o }) => ({ ...o, ...garmentField(garment), name: clean(o.name, NAME_MAX), mirrorOf: o.mirrorOf ?? null, mirrorLine: repairMirrorLine(o.mirrorLine), cloneOf: o.cloneOf ?? null, cloneAt: repairCloneAt(o.cloneAt), place: repairPlace(o.place), classOf: o.classOf ?? null, ...fitFields(o), under: [...new Set(o.under ?? [])].slice(0, LIMITS.underMax), drape: repairDrape(o.drape), wrap: o.wrap ?? null, hsl: repairHsl(o.hsl), axes: (o.axes ?? []).map(a => ({ ...withoutKey(a, 'kind'), name: clean(a.name, NAME_MAX), carry: a.carry === true, roll: repairRoll(a.roll), genres: [...new Set(a.genres ?? [])].slice(0, LIMITS.genresMax), ...kindField(a.kind), options: a.options.map(f => ({ ...withoutKey(f, 'own'), name: clean(f.name, NAME_MAX), looks: repairLooks(f.looks), ...ownField(f.own, o.shapes) })) })) })),
     groups: c.groups.map(g => ({ ...g, name: clean(g.name, NAME_MAX), pivot: g.pivot ?? null, attach: g.attach ?? null, mirrorOf: g.mirrorOf ?? null, states: repairStates(g.states), depth: repairDepth(g.depth), cap: repairCap(g.cap) })),
     axis: c.axis ?? 100,
     ranges: (c.ranges ?? []).map(repairRange),
@@ -143,6 +143,37 @@ export function normalizeContent(c: ModelContent): ModelContent {
     joins: c.joins === true, limitsFor: repairLimitsFor(c.limitsFor), ...(c.poses !== undefined ? { poses: repairPoses(c.poses) } : {}),
   }
 }
+
+// A garment as the server keeps it (slice 9f-5): a known layer, part, fit and causes; ease, stiffness, weight and depth held to their ranges; parts naming each shape once;
+// edits by fold id, once each, with at most 16 points. An object that is not a garment has no `garment` key.
+const GARMENT_LAYERS: GarmentLayer[] = ['underwear', 'base', 'mid', 'outer', 'accessory']
+const GARMENT_PARTS: GarmentPart[] = ['top', 'bottom', 'full', 'feet', 'waist', 'head', 'neck']
+const GARMENT_FITS: GarmentFit[] = ['tight', 'fitted', 'regular', 'loose', 'oversized', 'custom']
+const FOLD_CAUSES: FoldCause[] = ['bend', 'hang', 'pull', 'gather']
+export function repairGarment(v: unknown): ModelGarment | null {
+  if (!v || typeof v !== 'object') return null
+  const g = v as Record<string, unknown>
+  const num = (x: unknown, d: number, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d)
+  const r1 = (x: number) => Math.round(x * 10) / 10, r2 = (x: number) => Math.round(x * 100) / 100
+  const e = (g.ease && typeof g.ease === 'object' ? g.ease : {}) as Record<string, unknown>
+  const text = (x: unknown, max: number, d: string) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : d)
+  const seen = new Set<string>(), seenEdit = new Set<string>()
+  const parts = (Array.isArray(g.parts) ? g.parts : []).filter((p): p is { shape: string; role?: unknown } => !!p && typeof p === 'object' && typeof (p as { shape?: unknown }).shape === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test((p as { shape: string }).shape))
+    .filter(p => !seen.has(p.shape) && !!seen.add(p.shape)).slice(0, 40).map(p => ({ shape: p.shape, role: text(p.role, 16, 'body') }))
+  const edits = (Array.isArray(g.edits) ? g.edits : []).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string' && ((x as { id: string }).id.length > 0))
+    .filter(x => !seenEdit.has(x.id as string) && !!seenEdit.add(x.id as string)).slice(0, 64).map(x => {
+      const pts = (Array.isArray(x.pts) ? x.pts : []).filter((p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(q => typeof q === 'number' && Number.isFinite(q) && Math.abs(q) < 1e6)).slice(0, 16).map(p => [r2(p[0]), r2(p[1])] as [number, number])
+      return { id: (x.id as string).slice(0, 80), keep: x.keep === true, dx: r2(num(x.dx, 0, -500, 500)), dy: r2(num(x.dy, 0, -500, 500)), deleted: x.deleted === true, pts }
+    })
+  return {
+    kind: text(g.kind, 40, ''), layer: GARMENT_LAYERS.includes(g.layer as GarmentLayer) ? (g.layer as GarmentLayer) : 'base', part: GARMENT_PARTS.includes(g.part as GarmentPart) ? (g.part as GarmentPart) : 'top',
+    fit: GARMENT_FITS.includes(g.fit as GarmentFit) ? (g.fit as GarmentFit) : 'regular',
+    ease: { chest: r1(num(e.chest, 0, -10, 80)), waist: r1(num(e.waist, 0, -10, 80)), hip: r1(num(e.hip, 0, -10, 80)), arm: r1(num(e.arm, 0, -10, 80)), sleeve: r1(num(e.sleeve, 0, -30, 30)) },
+    fabric: text(g.fabric, 16, 'cotton'), stiffness: Math.round(num(g.stiffness, 50, 0, 100)), weight: Math.round(num(g.weight, 150, 30, 900)), folds: g.folds !== false,
+    causes: Array.isArray(g.causes) ? FOLD_CAUSES.filter(k => (g.causes as unknown[]).includes(k)) : [...FOLD_CAUSES], depth: Math.round(num(g.depth, 50, 0, 100)), parts, edits,
+  }
+}
+const garmentField = (v: unknown): { garment?: ModelGarment } => { const g = repairGarment(v); return g ? { garment: g } : {} }
 
 // A mirror line as the server keeps it (Z3): a symmetric shape's id and an axis 0..5, else none (the model's centre line).
 export function repairMirrorLine(v: unknown): ModelMirrorLine | null {
@@ -988,6 +1019,8 @@ function colourFaults(c: ModelContent): string[] {
   }
   for (const o of c.objects) {
     if (Object.keys(o.hsl ?? {}).some(sl => !slotIds.has(sl))) faults.push(`Object ${label(o.name, o.id)} locks a colour of a slot that does not exist.`)
+    // slice 9f-5: a garment's parts are shapes of its own object
+    if (o.garment && o.garment.parts.some(p => !o.shapes.includes(p.shape))) faults.push(`Garment ${label(o.name, o.id)} names a shape it does not have.`)
     for (const axis of o.axes ?? []) if ((axis.genres ?? []).some(g => !genreIds.has(g))) faults.push(`Axis ${label(axis.name, axis.id)} of object ${label(o.name, o.id)} is rolled in a genre that does not exist.`)
   }
   return faults
