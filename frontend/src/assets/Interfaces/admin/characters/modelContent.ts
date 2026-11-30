@@ -362,10 +362,37 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 function repairSlot(sl: ModelSlot): ModelSlot {
   const lMin = percent(sl.lMin, 50, 100), lMax = Math.max(percent(sl.lMax, 50, 100), lMin), aMin = percent(sl.aMin, 100, 100), aMax = Math.max(percent(sl.aMax, 100, 100), aMin)
   const seen = new Set<string>()
+  const { undertone, ramp, chance, dyeChance, follows, followsDye, accentOf, ...rest } = sl
   return {
-    ...sl, name: clean(sl.name, NAME_MAX), lMin, lMax, lRest: Math.min(lMax, Math.max(lMin, percent(sl.lRest, 50, 100))), aMin, aMax, aRest: Math.min(aMax, Math.max(aMin, percent(sl.aRest, 100, 100))),
-    colours: sl.colours.filter(k => !(seen.has(k.id) || !seen.add(k.id))).map(k => ({ ...k, name: clean(k.name, NAME_MAX), hex: HEX.test(k.hex) ? k.hex.toLowerCase() : '#808080', genres: [...new Set(k.genres)].slice(0, LIMITS.genresMax) })),
+    ...rest, name: clean(sl.name, NAME_MAX), lMin, lMax, lRest: Math.min(lMax, Math.max(lMin, percent(sl.lRest, 50, 100))), aMin, aMax, aRest: Math.min(aMax, Math.max(aMin, percent(sl.aRest, 100, 100))),
+    colours: sl.colours.filter(k => !(seen.has(k.id) || !seen.add(k.id))).map(k => {
+      const { dye, ...kept } = k
+      return { ...kept, name: clean(k.name, NAME_MAX), hex: HEX.test(k.hex) ? k.hex.toLowerCase() : '#808080', genres: [...new Set(k.genres)].slice(0, LIMITS.genresMax), ...(dye === true ? { dye: true } : {}) }
+    }),
+    // slice 9f-4, written only when set (as the server does)
+    ...repairPalettes(sl.id, { undertone, ramp, chance, dyeChance, follows, followsDye, accentOf }),
   }
+}
+
+// A slot's palette settings (slice 9f-4) as the server keeps them: the undertone 0..30 degrees, a ramp's steps -40..40 points and 0..30 degrees, chances 0..100 per genre,
+// and a slot that is neither followed by nor the accent of itself. Settings at their defaults are left out.
+const ID = /^[A-Za-z0-9_.-]{1,80}$/
+function repairPalettes(id: string, p: Pick<ModelSlot, 'undertone' | 'ramp' | 'chance' | 'dyeChance' | 'follows' | 'followsDye' | 'accentOf'>): Partial<ModelSlot> {
+  const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v))) : 0)
+  const step = (s: unknown) => { const o = (s && typeof s === 'object' ? s : {}) as Record<string, unknown>; return { l: num(o.l, -40, 40), s: num(o.s, -40, 40), h: num(o.h, 0, 30) } }
+  const chances = (v: unknown): Record<string, number> => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v as Record<string, unknown> : {})
+    .filter(([k, x]) => ID.test(k) && typeof x === 'number' && Number.isFinite(x)).slice(0, LIMITS.genresMax).map(([k, x]) => [k, num(x, 0, 100)]))
+  const out: Partial<ModelSlot> = {}
+  const undertone = num(p.undertone, 0, 30)
+  if (undertone) out.undertone = undertone
+  if (p.ramp && typeof p.ramp === 'object') out.ramp = { light: step(p.ramp.light), shadow: step(p.ramp.shadow) }
+  const chance = chances(p.chance), dyeChance = chances(p.dyeChance)
+  if (Object.keys(chance).length) out.chance = chance
+  if (Object.keys(dyeChance).length) out.dyeChance = dyeChance
+  if (typeof p.follows === 'string' && ID.test(p.follows) && p.follows !== id) out.follows = p.follows
+  if (p.followsDye === true) out.followsDye = true
+  if (typeof p.accentOf === 'string' && ID.test(p.accentOf) && p.accentOf !== id) out.accentOf = p.accentOf
+  return out
 }
 
 // `name`, or `name (copy)`, `name (copy 2)` ... when it is taken (compared without case), kept within the name limit.
@@ -953,7 +980,12 @@ function colourFaults(c: ModelContent): string[] {
   const faults: string[] = []
   const slotIds = new Set((c.slots ?? []).map(sl => sl.id)), genreIds = new Set((c.genres ?? []).map(g => g.id))
   for (const s of c.shapes) if (s.slot && !slotIds.has(s.slot)) faults.push(`Shape ${label(s.name, s.id)} uses a colour slot that does not exist.`)
-  for (const sl of c.slots ?? []) for (const k of sl.colours) if (k.genres.some(g => !genreIds.has(g))) faults.push(`Colour ${label(k.name, k.id)} of slot ${label(sl.name, sl.id)} fits a genre that does not exist.`)
+  for (const sl of c.slots ?? []) {
+    for (const k of sl.colours) if (k.genres.some(g => !genreIds.has(g))) faults.push(`Colour ${label(k.name, k.id)} of slot ${label(sl.name, sl.id)} fits a genre that does not exist.`)
+    // slice 9f-4: the slot a slot follows, or is the accent of, is there
+    if (sl.follows && !slotIds.has(sl.follows)) faults.push(`Slot ${label(sl.name, sl.id)} follows a slot that does not exist.`)
+    if (sl.accentOf && !slotIds.has(sl.accentOf)) faults.push(`Slot ${label(sl.name, sl.id)} is the accent of a slot that does not exist.`)
+  }
   for (const o of c.objects) {
     if (Object.keys(o.hsl ?? {}).some(sl => !slotIds.has(sl))) faults.push(`Object ${label(o.name, o.id)} locks a colour of a slot that does not exist.`)
     for (const axis of o.axes ?? []) if ((axis.genres ?? []).some(g => !genreIds.has(g))) faults.push(`Axis ${label(axis.name, axis.id)} of object ${label(o.name, o.id)} is rolled in a genre that does not exist.`)

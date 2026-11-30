@@ -305,6 +305,7 @@ function modelClass(v: Record<string, unknown>, id: string): ModelClass | null {
 const colourOf = (v: Record<string, unknown>, id: string): ModelColour => ({
   id, name: text(v.name), hex: typeof v.hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.hex) ? v.hex.toLowerCase() : '#808080',
   genres: [...new Set(list(v.genres).map(idOf).filter((x): x is string => x !== null))].slice(0, LIMITS.genresMax),
+  ...(v.dye === true ? { dye: true } : {}),
 })
 
 function slot(v: Record<string, unknown>, id: string): ModelSlot {
@@ -312,6 +313,8 @@ function slot(v: Record<string, unknown>, id: string): ModelSlot {
   return {
     id, name: text(v.name), lMin: pct(v.lMin, 50), lRest: pct(v.lRest, 50), lMax: pct(v.lMax, 50), aMin: pct(v.aMin, 100), aRest: pct(v.aRest, 100), aMax: pct(v.aMax, 100),
     colours: withIds(list(v.colours), colourOf),
+    // slice 9f-4: the palette settings as they are; the model is put through normalizeContent, which holds them to what the server keeps
+    ...({ undertone: v.undertone, ramp: v.ramp, chance: v.chance, dyeChance: v.dyeChance, follows: v.follows, followsDye: v.followsDye, accentOf: v.accentOf } as Partial<ModelSlot>),
   }
 }
 

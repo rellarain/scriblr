@@ -1,22 +1,18 @@
 import type { ModelContent } from '../../../../api/types'
-import { DiceIcon, LockIcon, UndoIcon, UnlockIcon } from '../../../icons'
+import { LockIcon, UnlockIcon } from '../../../icons'
 import { amountOf, blendBase, chosenForm, formKey, isBlend, type Amounts, type Choices } from './engine/forms'
 import { FormThumb, formThumbs } from './FormThumbs'
 
-// The Forms section (slice 9f-3) in the shape editor's Overview: the test character's form on every axis (a picture of each), an amount for a blend axis's form, a lock on
-// each row, and one Roll that changes the forms and the colours within the genre, leaving what is locked and keeping the seed. Nothing here changes the model.
+// The Forms section (slice 9f-3) in the shape editor's Overview: the test character's form on every axis (a picture of each), an amount for a blend axis's form, and a lock on
+// each row. The one Roll for forms and colours is the Roll section's, under the Colour palettes (slice 9f-4). Nothing here changes the model.
 
 export interface FormsChoiceActions {
   choices: Choices
   amounts: Amounts
   locks: string[]
-  seed: number | null
-  canRollBack: boolean
   choose: (key: string, formId: string) => void
   setAmount: (key: string, amount: number) => void
   toggleLock: (key: string) => void
-  roll: () => void
-  rollBack: () => void
 }
 
 const label = (name: string, fallback: string) => name.trim() || fallback
@@ -69,12 +65,6 @@ export function FormsSection({ content, actions }: { content: ModelContent; acti
           </div>
         )
       })}
-      <div className="cmInline">
-        <button type="button" className="cmBtn cmBtn--small cmBtn--accent" onClick={actions.roll}><DiceIcon size={12} /> Roll</button>
-        <button type="button" className="cmBtn cmBtn--small" disabled={!actions.canRollBack} onClick={actions.rollBack}><UndoIcon size={12} /> Roll back</button>
-        {actions.seed !== null && <span className="cmCount" aria-label="Seed of the roll">seed {actions.seed}</span>}
-      </div>
-      <p className="cmInsText">Roll changes the forms and the colours together, within the genre: locked rows stay, each axis changes by its own chance, and the body sliders stay as they are.</p>
     </div>
   )
 }

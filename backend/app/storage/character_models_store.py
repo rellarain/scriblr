@@ -633,6 +633,11 @@ def _colour_faults(content: ModelContent) -> list[str]:
         for c in sl.colours:
             if any(g not in genre_ids for g in c.genres):
                 faults.append(f"Colour {_label(c.name, c.id)} of slot {_label(sl.name, sl.id)} fits a genre that does not exist.")
+        # slice 9f-4: the slot a slot follows, or is the accent of, is there
+        if sl.follows is not None and sl.follows not in slot_ids:
+            faults.append(f"Slot {_label(sl.name, sl.id)} follows a slot that does not exist.")
+        if sl.accentOf is not None and sl.accentOf not in slot_ids:
+            faults.append(f"Slot {_label(sl.name, sl.id)} is the accent of a slot that does not exist.")
     for o in content.objects:
         if any(k not in slot_ids for k in o.hsl):
             faults.append(f"Object {_label(o.name, o.id)} locks a colour of a slot that does not exist.")

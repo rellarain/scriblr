@@ -3511,8 +3511,47 @@ def _percent(value: Any, default: int) -> int:
     return int(round(_finite(value, float(default), 0.0, 100.0)))
 
 
+def _chances(value: Any) -> dict[str, int]:
+    """A chance in percent per genre id (slice 9f-4): ids that are not ids, and values that are not numbers, go; the rest are held to 0..100."""
+    if not isinstance(value, dict):
+        return {}
+    out: dict[str, int] = {}
+    for key, v in value.items():
+        ident = _optional_id(key)
+        if ident is None or isinstance(v, bool) or not isinstance(v, (int, float)) or len(out) >= MODEL_GENRES_MAX:
+            continue
+        out[ident] = _percent(v, 0)
+    return out
+
+
+class ModelRampStep(BaseModel):
+    """A step of a colour's ramp (slice 9f-4): how much lighter (`l`) and more saturated (`s`) it is, in points (-40..40), and how many degrees its hue turns
+    (`h`, 0..30): toward gold for the light, toward red for the shadow."""
+
+    l: int = 0
+    s: int = 0
+    h: int = 0
+
+    @field_validator("l", "s", mode="before")
+    @classmethod
+    def _points(cls, value: Any) -> int:
+        return int(round(_finite(value, 0.0, -40.0, 40.0)))
+
+    @field_validator("h", mode="before")
+    @classmethod
+    def _hue(cls, value: Any) -> int:
+        return int(round(_finite(value, 0.0, 0.0, 30.0)))
+
+
+class ModelRamp(BaseModel):
+    """How a slot's colours are lit and shaded (slice 9f-4): the light step and the shadow step. A shape's Lighter and Darker tones and its shading shapes use them."""
+
+    light: ModelRampStep = Field(default_factory=ModelRampStep)
+    shadow: ModelRampStep = Field(default_factory=ModelRampStep)
+
+
 class ModelGenre(BaseModel):
-    """A genre tag of the model (Fiction, Fantasy, Non-fiction...): a default colour says which genres it fits, so a character made for a project of that genre
+    """A genre tag of the model (Realistic, Fantasy, Sci-fi...): a default colour says which genres it fits, so a character made for a project of that genre
     only draws its random colours from those."""
 
     id: str = Field(pattern=_MODEL_ID)
@@ -3555,6 +3594,21 @@ class ModelColour(BaseModel):
     name: str = Field(default="", max_length=MODEL_NAME_MAX)
     hex: str = "#808080"
     genres: list[str] = Field(default_factory=list, max_length=MODEL_GENRES_MAX)
+    # slice 9f-4: a hair dye, rolled now and then over a natural colour of the slot
+    dye: bool = False
+
+    @model_serializer(mode="wrap")
+    def _dump_dye(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A colour that is not a dye is written as before `dye` existed."""
+        data = handler(self)
+        if not data.get("dye"):
+            data.pop("dye", None)
+        return data
+
+    @field_validator("dye", mode="before")
+    @classmethod
+    def _dye(cls, value: Any) -> bool:
+        return value is True
 
     @field_validator("name", mode="before")
     @classmethod
@@ -3592,6 +3646,50 @@ class ModelSlot(BaseModel):
     aRest: int = 100
     aMax: int = 100
     colours: list[ModelColour] = Field(default_factory=list, max_length=MODEL_COLOURS_MAX)
+    # Slice 9f-4: the degrees Cool and Warm turn a colour (0: no undertone); how its light and shadow are made (None: the standard ramp); how often, in percent per genre,
+    # Roll takes a colour made only for that genre (none: any that fits, evenly) and a dye; the slot whose colour it takes while it has none of its own (eyebrows: hair), and
+    # whether it takes that slot's dye too; the slot it is the accent of (rolled as a colour scheme with it, drawn at the step of its ramp nearest that slot's lightness).
+    undertone: int = 0
+    ramp: Optional[ModelRamp] = None
+    chance: dict[str, int] = Field(default_factory=dict)
+    dyeChance: dict[str, int] = Field(default_factory=dict)
+    follows: Optional[str] = None
+    followsDye: bool = False
+    accentOf: Optional[str] = None
+
+    @model_serializer(mode="wrap")
+    def _dump_palettes(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A slot that uses none of slice 9f-4's settings is written as before they existed."""
+        data = handler(self)
+        for key, empty in (("undertone", 0), ("ramp", None), ("chance", {}), ("dyeChance", {}), ("follows", None), ("followsDye", False), ("accentOf", None)):
+            if data.get(key, empty) == empty:
+                data.pop(key, None)
+        return data
+
+    @field_validator("undertone", mode="before")
+    @classmethod
+    def _undertone(cls, value: Any) -> int:
+        return int(round(_finite(value, 0.0, 0.0, 30.0)))
+
+    @field_validator("ramp", mode="before")
+    @classmethod
+    def _ramp(cls, value: Any) -> Any:
+        return value if isinstance(value, dict) else None
+
+    @field_validator("chance", "dyeChance", mode="before")
+    @classmethod
+    def _chance(cls, value: Any) -> dict[str, int]:
+        return _chances(value)
+
+    @field_validator("follows", "accentOf", mode="before")
+    @classmethod
+    def _slot_ref(cls, value: Any) -> Optional[str]:
+        return _optional_id(value)
+
+    @field_validator("followsDye", mode="before")
+    @classmethod
+    def _follows_dye(cls, value: Any) -> bool:
+        return value is True
 
     @field_validator("name", mode="before")
     @classmethod
@@ -3621,6 +3719,11 @@ class ModelSlot(BaseModel):
         self.aRest = min(self.aMax, max(self.aMin, self.aRest))
         seen: set[str] = set()
         self.colours = [c for c in self.colours if not (c.id in seen or seen.add(c.id))]
+        # a slot never follows itself, nor is its own accent
+        if self.follows == self.id:
+            self.follows = None
+        if self.accentOf == self.id:
+            self.accentOf = None
         return self
 
 

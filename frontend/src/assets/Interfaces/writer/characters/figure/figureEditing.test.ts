@@ -202,7 +202,7 @@ describe('the parts that can be pointed at', () => {
   it('say what can be changed', () => {
     const f = fresh()
     const shirt = hotspotsOf(c, f, solveFigure(c, f), region).find(h => h.object.id === 'o_shirt')!
-    expect(shirt.changes).toEqual(expect.arrayContaining(['Shirt fit', 'Style', 'Pocket corners', 'Stripes', 'Clothing colour', 'Worn or not']))
+    expect(shirt.changes).toEqual(expect.arrayContaining(['Shirt fit', 'Style', 'Pocket corners', 'Stripes', 'Clothes colour', 'Worn or not']))
   })
   it('follow the figure in the back view', () => {
     const f = fresh()
@@ -328,7 +328,7 @@ describe('Randomise this part only', () => {
   })
   it('stays in the genre of the figure', () => {
     for (let i = 1; i <= 20; i += 1) {
-      const f = rollPart(c, { ...fresh(), genre: 'g_fiction' }, 'g_head', seededRng(i))
+      const f = rollPart(c, { ...fresh(), genre: 'g_realistic' }, 'g_head', seededRng(i))
       const eye = c.slots!.find(s => s.id === 'k_eye')!
       const chosen = f.colours.k_eye
       if (chosen?.src === 'colour') expect(eye.colours.find(k => k.id === chosen.id)!.genres.length === 0 || eye.colours.find(k => k.id === chosen.id)!.genres.includes('g_fiction')).toBe(true)

@@ -44,8 +44,9 @@ import { RigTab } from './RigTab'
 import { TemplateMenu } from './TemplateMenu'
 import { NONE, contextObject, contextObjectOf, repair, rightClickGrid, rightClickShape, shapesOf, showFor, type PartKind, type RightTarget, type Selection } from './designerState'
 import {
-  NEUTRAL_GRAY, addColour, addGenre, addSlot, addStandardSlots, addSwatch, removeColour, removeGenre, removeSlot, removeSwatch, renameColour, renameGenre, renameSlot, setColourHex,
-  setStarterPalette, setSwatch, stepSlot, toggleColourGenre,
+  NEUTRAL_GRAY, OLD_FICTION, OLD_NONFICTION, REALISTIC_GENRE, addColour, addGenre, addSlot, addStandardSlots, addSwatch, removeColour, removeGenre, removeSlot, removeSwatch, renameColour, renameGenre, renameSlot,
+  resetRamp, setAccentOf, setChance, setColourDye, setColourHex, setFollows, setFollowsDye, setStarterPalette, setSwatch, setUndertone, stepChance, stepRamp, stepSlot, toggleColourGenre,
+  upgradeGenres,
 } from './engine/colour'
 import { addBone, boneById, removeBone, renameBone, setBoneEnd, setBoneStart, setHeadBone } from './engine/bones'
 import { setFit as setObjectFit, stretchTargets } from './engine/fitEdit'
@@ -75,6 +76,7 @@ import { amountOf, blendBase, classKey, editTarget, formKey, formShares, isBlend
 import { clearBlendAngle, clearBlendShape, setAxisKind, setBlendMoves, setOwn } from './engine/blendEdit'
 import { FormsPanel, type FormsPanelActions } from './FormsPanel'
 import { hasForms, type FormsChoiceActions } from './FormsSection'
+import { hasPalettes, type PaletteChoiceActions, type RollActions } from './PalettesSection'
 import { IDENTITY, apply, build, flatten, inverse, mul, pathText, type Box } from './engine/geometry'
 import { TAPER_DEFAULT, taperOutline, type SpinePoint, type TaperSpec } from './engine/taper'
 import { addFinger, addGrip, addHand, addHandPoses, addThumb, apartHand, gripAt, gripGrab, gripsOf, mirrorGrip, moveGrip, removeGrip, renameGrip, setPresetGrip, stepGripAngle } from './engine/hands'
@@ -270,7 +272,8 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
   const [poseHolds, setPoseHolds] = useState<PoseHolds>('limb')
   // a tab the writer has put away with the advanced tools is not the open one, whatever was open before
   // the shape editor has its Look and its Forms (slice 9f-3)
-  const tab: InspectorTab = (shapesOnly && tabRaw !== 'forms') || (!policy.advanced && ADVANCED_TABS.includes(tabRaw)) ? 'shape' : tabRaw
+  // the shape editor has Look, Forms and (slice 9f-4) Colour
+  const tab: InspectorTab = (shapesOnly && tabRaw !== 'forms' && tabRaw !== 'colour') || (!policy.advanced && ADVANCED_TABS.includes(tabRaw)) ? 'shape' : tabRaw
   const test = useTestState()
   const { values, setValues } = test
   const [recording, setRecording] = useState<RecordingState | null>(null)
@@ -1307,11 +1310,18 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     setLayer: (shapeId, back) => commit(updateShape(content, shapeId, sh => ({ ...sh, z: back ? 1 : 98, zBack: back ? 99 : 1 }))),
     setLook: forms.setLook,
   }
-  // the Overview's Forms section: the test character's forms, their amounts, the locks and Roll
+  // the Overview's Forms section: the test character's forms, their amounts and the locks
   const formsChoice: FormsChoiceActions | undefined = shapesOnly && !recording && hasForms(content) ? {
-    choices: test.forms, amounts: test.amounts, locks: test.locks, seed: test.seed, canRollBack: test.canRollBack,
+    choices: test.forms, amounts: test.amounts, locks: test.locks,
     choose: (key, formId) => test.setChoice(key, formId), setAmount: test.setAmount, toggleLock: test.toggleLock,
-    roll: () => test.roll(content), rollBack: test.rollBack,
+  } : undefined
+  // ... its Colour palettes section (slice 9f-4): the genre, a row per slot, the undertone, the dyes, the scheme and the locks; and one Roll for the forms and the colours
+  const palettesChoice: PaletteChoiceActions | undefined = shapesOnly && !recording && hasPalettes(content) ? {
+    colours: test.colours, palette: testPalette, genre: test.genre, locks: test.locks, scheme: test.scheme,
+    setGenre: test.setGenre, choose: test.setColour, toggleLock: test.toggleLock, setScheme: test.setScheme,
+  } : undefined
+  const rollChoice: RollActions | undefined = shapesOnly && !recording && (hasForms(content) || hasPalettes(content)) ? {
+    seed: test.seed, canRollBack: test.canRollBack, roll: () => test.roll(content), rollBack: test.rollBack, save: () => newPreset(null),
   } : undefined
   // A form being drawn (slice 9f-3): the selected object's form the canvas edits, with its base (a blend axis's first form, a swap axis's default) drawn dashed and the rest
   // of the figure dimmed, and a band over the canvas.
@@ -1424,7 +1434,31 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     addGenre: () => { applyEdit(addGenre(content, 'Genre', makeId)) },
     renameGenre: (id, name) => models.edit(entry.id, c => renameGenre(c, id, name), false),
     removeGenre: id => { commit(removeGenre(content, id), true); if (test.genre === id) test.setGenre(null) },
-    addStandard: () => { applyEdit(addStandardSlots(content)) },
+    addStandard: () => { if (applyEdit(addStandardSlots(content))) keepGenre() },
+    // slice 9f-4
+    addColourTo: (slotId, opts) => {
+      const e = addColour(content, slotId, '#808080', makeId)
+      if (!e.ok || !e.colourId) { applyEdit(e); return }
+      let next = e.content
+      if (opts.genre) next = toggleColourGenre(next, slotId, e.colourId, opts.genre)
+      if (opts.dye) next = setColourDye(next, slotId, e.colourId, true)
+      commit(next, true)
+    },
+    setColourDye: (slotId, id, on) => commit(setColourDye(content, slotId, id, on), true),
+    setUndertone: (id, degrees) => commit(setUndertone(content, id, degrees), true),
+    stepRamp: (id, which, part, dir, big) => commit(stepRamp(content, id, which, part, dir, big), true),
+    resetRamp: id => commit(resetRamp(content, id), true),
+    stepChance: (id, field, genreId, dir, big) => commit(stepChance(content, id, field, genreId, dir, big), true),
+    clearChance: (id, field, genreId) => commit(setChance(content, id, field, genreId, null), true),
+    setFollows: (id, follows) => { applyEdit(setFollows(content, id, follows)) },
+    setFollowsDye: (id, on) => commit(setFollowsDye(content, id, on), true),
+    setAccentOf: (id, main) => { applyEdit(setAccentOf(content, id, main)) },
+    upgradeGenres: () => { if (commit(upgradeGenres(content), true)) keepGenre() },
+  }
+  // the test character's genre after an older model's genres are brought up to date: Fiction is Realistic now, and Non-fiction is gone
+  function keepGenre() {
+    if (test.genre === OLD_FICTION) test.setGenre(REALISTIC_GENRE)
+    else if (test.genre === OLD_NONFICTION) test.setGenre(null)
   }
 
   // ---- the tree's actions ----
@@ -2457,7 +2491,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
             />
             <Inspector
               content={panelContent} sel={sel} view={side} linkMode={linkMode} pairs={pairs} classes={classes} choices={test.forms} selPoint={selPoint} mirror={mirror && !shapesOnly} onSelectPoint={selectPoint}
-              arrange={arrange} connections={connections} edges={edgeActions} guide={guideActions} combine={combineActions} trace={shapesOnly ? traceActions : undefined} joins={joinActions} limits={limitsActions} pose={poseActions} angles={anglesActions} body={bodyActions} measures={measureActions} formChoice={formsChoice} symmetry={symmetry} joint={jointActions} centre={centreActions} mirrors={mirrorActions} clones={cloneActions} onAlign={onAlignPart}
+              arrange={arrange} connections={connections} edges={edgeActions} guide={guideActions} combine={combineActions} trace={shapesOnly ? traceActions : undefined} joins={joinActions} limits={limitsActions} pose={poseActions} angles={anglesActions} body={bodyActions} measures={measureActions} formChoice={formsChoice} palettes={palettesChoice} roll={rollChoice} symmetry={symmetry} joint={jointActions} centre={centreActions} mirrors={mirrorActions} clones={cloneActions} onAlign={onAlignPart}
               turnSection={selShape ? <ShapeTurnSection content={content} shape={selShape} selPoint={selPoint} where={selWhere} spot={solved.shapes[selShape.id]?.angle} actions={turnActions} />
                 : sel.kind === 'object' && selObject ? <ObjectTurnSection content={content} object={selObject} actions={turnActions} /> : null}
               onRename={(s, name) => models.edit(entry.id, c => (s.kind === 'shape' ? renameShape(c, s.id, name) : s.kind === 'object' ? renameObject(c, s.id, name) : s.kind === 'zone' ? renameZone(c, s.id, name) : renameGroup(c, s.id, name)), false)}
@@ -2472,7 +2506,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
               presetsTab={<PresetsTab content={content} state={test.state} actions={presets} object={contextObjectOf(content, sel)} />}
               proportionsTab={<ProportionsTab content={content} solved={solved} picking={bonePick} actions={proportions} limits={rigActions} />}
               framesTab={<FramesTab content={content} state={framesState} actions={frameActions} />}
-              colourTab={<ColourTab content={content} sel={sel} state={{ colours: test.colours, palette: testPalette, genre: test.genre, locks: test.locks, hidden: test.hidden }} actions={colourActions} paint={paintActions} picking={paintPick} />}
+              colourTab={<ColourTab content={content} sel={sel} state={{ colours: test.colours, palette: testPalette, genre: test.genre, locks: test.locks, hidden: test.hidden }} actions={colourActions} paint={paintActions} picking={paintPick} shapes={shapesOnly} />}
             />
           </ToolbarPanel>
 

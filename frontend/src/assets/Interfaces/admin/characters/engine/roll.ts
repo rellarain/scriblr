@@ -1,5 +1,5 @@
 import type { ModelContent, ModelFallSide, ModelSwatch } from '../../../../../api/types'
-import { paintSource, rollChoices, type Rng, type SlotChoices } from './colour'
+import { paintSource, rollChoices, type Rng, type Scheme, type SlotChoices } from './colour'
 import { axesFor, blendBase, classKey, classesOf, formKey, isBlend, membersOf, type Amounts, type Choices } from './forms'
 import { descendantsOf } from './rig'
 import { FALL_SIDES } from '../modelContent'
@@ -34,7 +34,12 @@ export function lockedSlots(c: ModelContent, objects: ReadonlySet<string>): Set<
   return out
 }
 
-export interface RollInput { genre: string | null; locks: readonly string[]; forms: Choices; choices: SlotChoices; palette: ModelSwatch[]; fall?: ModelFallSide; amounts?: Amounts }
+// Slice 9f-4: a lock can also be a colour slot's row on the Overview ("slot:slotId"), and the clothes' accent is rolled with them in a colour scheme (none: any).
+export const SLOT_LOCK = 'slot:'
+export const slotLockKey = (slotId: string): string => `${SLOT_LOCK}${slotId}`
+export const lockedSlotIds = (locks: readonly string[]): string[] => locks.filter(k => k.startsWith(SLOT_LOCK)).map(k => k.slice(SLOT_LOCK.length))
+
+export interface RollInput { genre: string | null; locks: readonly string[]; forms: Choices; choices: SlotChoices; palette: ModelSwatch[]; fall?: ModelFallSide; amounts?: Amounts; scheme?: Scheme | null }
 export interface RollResult { forms: Choices; choices: SlotChoices; fall: ModelFallSide; amounts: Amounts }
 
 const pick = <T,>(list: T[], rng: Rng): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]
@@ -66,7 +71,9 @@ export function rollLook(c: ModelContent, rng: Rng, input: RollInput): RollResul
     if (locked.objects.has(k.template) || members.some(m => locked.objects.has(m.id))) continue
     forms[classKey(k.id)] = pick(members, rng).id
   }
-  const choices = rollChoices(c, rng, input.palette, input.choices, { genre: input.genre, keep: lockedSlots(c, locked.objects) })
+  const keep = lockedSlots(c, locked.objects)
+  for (const id of lockedSlotIds(input.locks)) keep.add(id)
+  const choices = rollChoices(c, rng, input.palette, input.choices, { genre: input.genre, keep, scheme: input.scheme ?? null })
   // the side things fall to is rolled too, when something in the model hangs and nothing that hangs is locked (drawn last, so a model with nothing that hangs rolls as it did)
   let fall: ModelFallSide = input.fall ?? 'down'
   const falling = new Set(c.ranges.flatMap(r => r.drives.filter(d => d.kind === 'fall' && d.shape).map(d => d.shape as string)))

@@ -37,10 +37,10 @@ const none: Colouring = { palette: [], choices: {} }
 
 describe('the standard colours of a new model', () => {
   const c = starterContent('New')
-  it('has genres, a starter palette and six slots that publish cleanly', () => {
-    expect(c.genres?.map(g => g.name)).toEqual(['Fiction', 'Fantasy', 'Non-fiction'])
+  it('has genres, a starter palette and eight slots that publish cleanly', () => {
+    expect(c.genres?.map(g => g.name)).toEqual(['Realistic', 'Fantasy', 'Sci-fi'])
     expect(c.palette).toHaveLength(5)
-    expect(c.slots?.map(s => s.name)).toEqual(['Skin', 'Hair', 'Eye', 'Lip', 'Clothing', 'Shoes'])
+    expect(c.slots?.map(s => s.name)).toEqual(['Skin', 'Hair', 'Eyebrows', 'Eyes', 'Lips', 'Clothes', 'Accent', 'Shoes'])
     expect(publishFaults(c)).toEqual([])
     expect(limitNotes(c)).toEqual([])
   })
@@ -55,12 +55,15 @@ describe('the standard colours of a new model', () => {
     const saved = normalizeContent(c)   // a new model is already what a save would return, as far as colour goes
     expect([saved.genres, saved.palette, saved.slots]).toEqual([c.genres, c.palette, c.slots])
   })
-  it('tags the fantasy skins and eyes with Fantasy only', () => {
+  it('has the ten Monk tones for every genre, and fantasy skins and a chrome for their genre only', () => {
     const skin = slotById(c, 'k_skin')!
-    expect(skin.colours.filter(k => k.genres.length).every(k => k.genres.join() === 'g_fantasy')).toBe(true)
-    expect(skin.colours.filter(k => fitsGenre(k, 'g_fiction')).length).toBeLessThan(skin.colours.length)
-    expect(skin.colours.filter(k => fitsGenre(k, 'g_fantasy'))).toHaveLength(skin.colours.length)
+    expect(skin.colours.filter(k => k.genres.length === 0).map(k => k.name)).toEqual(Array.from({ length: 10 }, (_, i) => `Monk ${i + 1}`))
+    expect(skin.colours.filter(k => k.genres.length).every(k => k.genres.join() === 'g_fantasy' || k.genres.join() === 'g_scifi')).toBe(true)
+    expect(skin.colours.filter(k => fitsGenre(k, 'g_realistic'))).toHaveLength(10)
+    expect(skin.colours.filter(k => fitsGenre(k, 'g_fantasy'))).toHaveLength(16)
+    expect(skin.colours.filter(k => fitsGenre(k, 'g_scifi')).map(k => k.name)).toContain('Chrome')
     expect(skin.colours.filter(k => fitsGenre(k, null))).toHaveLength(skin.colours.length)
+    expect(skin).toMatchObject({ undertone: 8, chance: { g_fantasy: 33, g_scifi: 17 } })
   })
 })
 
@@ -216,7 +219,7 @@ describe('editing the slots, colours and genres of a model', () => {
     const old: ModelContent = { ...painted(), slots: [{ ...standardSlots()[0], name: 'My skin', colours: [] }], genres: [], palette: [] }
     const c = must(addStandardSlots(old))
     expect(c.slots!.find(s => s.id === 'k_skin')!.name).toBe('My skin')
-    expect(c.slots!.map(s => s.id)).toEqual(['k_skin', 'k_hair', 'k_eye', 'k_lip', 'k_cloth', 'k_shoe'])
+    expect(c.slots!.map(s => s.id)).toEqual(['k_skin', 'k_hair', 'k_brow', 'k_eye', 'k_lip', 'k_cloth', 'k_accent', 'k_shoe'])
     expect(c.genres).toHaveLength(3); expect(c.palette).toHaveLength(5)
     expect(must(addStandardSlots(c))).toEqual(c)
   })
@@ -266,8 +269,9 @@ describe('rolling colours', () => {
   it('chooses something for every slot and keeps brightness inside the range', () => {
     for (let seed = 1; seed < 40; seed++) {
       const out = rollChoices(c, seededRng(seed), palette)
-      expect(Object.keys(out).sort()).toEqual(c.slots!.map(s => s.id).sort())
-      for (const s of c.slots!) {
+      // the eyebrows follow the hair until they have a colour of their own
+      expect(Object.keys(out).sort()).toEqual(c.slots!.filter(s => !s.follows).map(s => s.id).sort())
+      for (const s of c.slots!.filter(x => !x.follows)) {
         const ch = out[s.id]
         if (ch.l !== undefined) { expect(ch.l).toBeGreaterThanOrEqual(s.lMin); expect(ch.l).toBeLessThanOrEqual(s.lMax) }
         const r = resolveColour(s, ch, palette)
@@ -284,11 +288,11 @@ describe('rolling colours', () => {
     expect(swatches).toContain('swatch'); expect(swatches).toContain('colour')
   })
   it('draws only from the colours that fit the genre', () => {
-    const fantasy = slotById(c, 'k_skin')!.colours.filter(k => k.genres.length).map(k => k.id)
+    const fantasy = slotById(c, 'k_skin')!.colours.filter(k => k.genres.includes('g_fantasy')).map(k => k.id)
     const seen = (genre: string | null) => new Set(Array.from({ length: 120 }, (_, seed) => rollChoices(c, seededRng(seed), palette, {}, { genre }).k_skin.id))
     expect(fantasy.some(id => seen('g_fantasy').has(id))).toBe(true)
-    expect(fantasy.some(id => seen('g_fiction').has(id))).toBe(false)
-    expect(fantasy.some(id => seen('g_nonfiction').has(id))).toBe(false)
+    expect(fantasy.some(id => seen('g_realistic').has(id))).toBe(false)
+    expect(fantasy.some(id => seen('g_scifi').has(id))).toBe(false)
   })
   it('leaves a slot with nothing to choose from gray, and a kept slot as it was', () => {
     const bare: ModelContent = { ...c, slots: [{ ...slotById(c, 'k_cloth')!, colours: [] }], palette: [] }
@@ -300,7 +304,7 @@ describe('rolling colours', () => {
   })
   it('puts brightness and opacity at the end of the range for the stress previews', () => {
     const min = rollChoices(c, seededRng(3), palette, {}, { extreme: 'min' }), max = rollChoices(c, seededRng(3), palette, {}, { extreme: 'max' })
-    for (const s of c.slots!) {
+    for (const s of c.slots!.filter(x => !x.follows)) {
       expect(min[s.id].l).toBe(s.lMin); expect(max[s.id].l).toBe(s.lMax)
       if (s.aMax > s.aMin) { expect(min[s.id].a).toBe(s.aMin); expect(max[s.id].a).toBe(s.aMax) } else expect(min[s.id].a).toBeUndefined()
     }
@@ -380,7 +384,7 @@ describe('the preview strip\'s colourings', () => {
   it('gives each random preview a palette and a choice for every slot', () => {
     const specs = previewSpecs(5, 'rand', 6, [], c)
     expect(specs).toHaveLength(6)
-    for (const s of specs) { expect(s.palette).toHaveLength(5); expect(Object.keys(s.choices).sort()).toEqual(c.slots!.map(x => x.id).sort()) }
+    for (const s of specs) { expect(s.palette).toHaveLength(5); expect(Object.keys(s.choices).sort()).toEqual(c.slots!.filter(x => !x.follows).map(x => x.id).sort()) }
     expect(new Set(specs.map(s => JSON.stringify(s.choices))).size).toBeGreaterThan(1)
   })
   it('uses the model\'s palette and the ends of each range for the stress previews', () => {

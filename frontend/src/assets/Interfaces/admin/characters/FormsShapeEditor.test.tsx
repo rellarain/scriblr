@@ -33,6 +33,8 @@ async function open(c: ModelContent = man) {
 }
 const forms = () => within(screen.getByRole('group', { name: 'Forms' }))
 const row = (name: string) => within(forms().getByRole('group', { name }))
+// the one Roll for forms and colours has a section of its own under the Colour palettes (slice 9f-4)
+const rolls = () => within(screen.getByRole('group', { name: 'Roll' }))
 const pathD = (id: string) => screen.getByRole('application').querySelector(`path[data-shape="${id}"]`)?.getAttribute('d') ?? null
 const axis = (name: string) => within(screen.getByRole('region', { name: `Axis ${name}` }))
 
@@ -59,20 +61,20 @@ describe('the Overview’s Forms section', () => {
 
   it('rolls the forms but leaves a locked row, shows the seed, and rolls back', async () => {
     const { user } = await open()
-    expect(forms().getByRole('button', { name: 'Roll back' })).toBeDisabled()
+    expect(rolls().getByRole('button', { name: 'Roll back' })).toBeDisabled()
     await user.click(row('Nose · Shape').getByRole('button', { name: 'Aquiline' }))
     await user.click(row('Nose · Shape').getByRole('button', { name: 'Lock Nose · Shape' }))
     for (let i = 0; i < 4; i++) {
-      await user.click(forms().getByRole('button', { name: 'Roll' }))
+      await user.click(rolls().getByRole('button', { name: 'Roll' }))
       expect(row('Nose · Shape').getByRole('button', { name: 'Aquiline' })).toHaveAttribute('aria-pressed', 'true')
     }
-    expect(forms().getByLabelText('Seed of the roll')).toHaveTextContent(/^seed \d+$/)
+    expect(rolls().getByLabelText('Seed of the roll')).toHaveTextContent(/^seed \d+$/)
     const pressed = () => forms().getAllByRole('button').filter(b => b.getAttribute('aria-pressed') === 'true' && !/Lock/.test(b.getAttribute('aria-label') ?? '')).map(b => b.textContent)
     const rolled = pressed()
-    await user.click(forms().getByRole('button', { name: 'Roll' }))
-    await user.click(forms().getByRole('button', { name: 'Roll back' }))
+    await user.click(rolls().getByRole('button', { name: 'Roll' }))
+    await user.click(rolls().getByRole('button', { name: 'Roll back' }))
     expect(pressed()).toEqual(rolled)
-    expect(forms().getByRole('button', { name: 'Roll back' })).toBeDisabled()
+    expect(rolls().getByRole('button', { name: 'Roll back' })).toBeDisabled()
   })
 
   it('is not there for a model with no forms', async () => {

@@ -1,6 +1,6 @@
 import type { ModelBlend, ModelContent, ModelGradDir, ModelShape, ModelTint, ModelTintKind } from '../../../../../api/types'
 import { TONE_RANGE, shapeById, tintAmount, updateShape } from '../modelContent'
-import { paintOrigin } from './colour'
+import { TINT_DEFAULT, paintOrigin } from './colour'
 import { LIMITS } from './limits'
 import { done, fail, type Edit } from './rigEdit'
 
@@ -49,7 +49,8 @@ export const stepRound = (c: ModelContent, id: string, dir: -1 | 1, big = false)
 export const setTone = (c: ModelContent, id: string, tone: number): Edit =>
   change(c, id, () => ({ tone: Math.round(Math.min(TONE_RANGE.max, Math.max(TONE_RANGE.min, tone))) }))
 
-export const DEFAULT_AMOUNT = { shadow: 0.12, mid: 0.12, highlight: 0.1 } as const
+// a new shading shape or derived tone is one step of its slot's ramp (slice 9f-4)
+export const DEFAULT_AMOUNT = TINT_DEFAULT
 const tint = (kind: ModelTintKind, t?: number): ModelTint => ({ kind, t: tintAmount(t ?? DEFAULT_AMOUNT[kind]) })
 
 // The shape is a tone of its own colour (a brow is a shadow of the hair): a kind, or null for the colour as it is.

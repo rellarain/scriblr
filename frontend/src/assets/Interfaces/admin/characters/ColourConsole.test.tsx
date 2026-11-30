@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ModelContent, ModelEntry } from '../../../../api/types'
 import { content as blank, draftEntry, modelsBackend } from '../../../../test/characterModelsBackend'
 import DesignerConsole from './DesignerConsole'
-import { grayHex, hexHsl, hslHex, slotById } from './engine/colour'
+import { fitsGenre, grayHex, hexHsl, hslHex, resolveColour, slotById, UNDERTONES } from './engine/colour'
 import { newShape } from './engine/edit'
 import { standardGenres, standardSlots, starterPalette } from './engine/standardColours'
 import { addGroup, addObject, addShape, newGroup } from './modelContent'
@@ -54,6 +54,8 @@ const slider = (label: string) => screen.getByRole('slider', { name: label }) as
 const change = (label: string, value: number) => fireEvent.change(slider(label), { target: { value: String(value) } })
 const model = coloured()
 const skin = slotById(model, 'k_skin')!
+// a default colour's button is named by its name, or its hex when it has none (the standard colours have names from slice 9f-4)
+const nameOf = (k: { name: string; hex: string }) => k.name || k.hex
 
 async function onSkull(user: ReturnType<typeof userEvent.setup>) {
   await pick(user, 'Skull shape')
@@ -72,12 +74,12 @@ describe('the model starts gray', () => {
     expect(reset()).toBeNull()
   })
 
-  it('is what a new model starts as: the six standard slots, three genres and five swatches', async () => {
+  it('is what a new model starts as: the eight standard slots, three genres and five swatches', async () => {
     const { user } = await open([])
     await newBlankModel(user)
     await user.click(tab('Colour'))
     const slots = region('Slots of the model')
-    for (const name of ['Skin', 'Hair', 'Eye', 'Lip', 'Clothing', 'Shoes']) expect(slots.getByRole('listitem', { name: `Slot ${name}` })).toBeInTheDocument()
+    for (const name of ['Skin', 'Hair', 'Eyebrows', 'Eyes', 'Lips', 'Clothes', 'Accent', 'Shoes']) expect(slots.getByRole('listitem', { name: `Slot ${name}` })).toBeInTheDocument()
     expect(region('Genres of the model').getAllByRole('textbox')).toHaveLength(3)
     expect(region('Test palette').getAllByRole('listitem')).toHaveLength(5)
     expect(slots.queryByRole('button', { name: /Add the standard slots/ })).toBeNull()
@@ -90,8 +92,8 @@ describe('the Colour tab: what a shape is painted from', () => {
     await onSkull(user)
     const chips = region('Colour of the selection')
     expect(chips.getByRole('button', { name: 'Skin' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(chips.getByRole('button', { name: 'Clothing' }))
-    expect(chips.getByRole('button', { name: 'Clothing' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(chips.getByRole('button', { name: 'Clothes' }))
+    expect(chips.getByRole('button', { name: 'Clothes' })).toHaveAttribute('aria-pressed', 'true')
     expect(fillOf('skull')).toBe(grayHex(slotById(model, 'k_cloth')!.lRest))
     await save(user)
     expect(draft(backend).shapes.find(s => s.id === 'skull')!.slot).toBe('k_cloth')
@@ -140,7 +142,7 @@ describe('the test colours', () => {
     await onSkull(user)
     const colours = region('Test colours')
     const first = skin.colours[2]
-    await user.click(colours.getByRole('button', { name: `Colour ${first.hex}` }))
+    await user.click(colours.getByRole('button', { name: `Colour ${nameOf(first)}` }))
     expect(fillOf('skull')).toBe(first.hex)
     expect(fillOf('neck')).toBe(first.hex)               // every shape of the slot
     expect(reset()).toHaveTextContent('1 off rest')
@@ -156,14 +158,14 @@ describe('the test colours', () => {
     await onSkull(user)
     const colours = region('Test colours')
     expect(screen.queryByRole('slider', { name: 'Brightness of Skin' })).toBeNull()      // nothing chosen yet
-    await user.click(colours.getByRole('button', { name: `Colour ${skin.colours[0].hex}` }))
+    await user.click(colours.getByRole('button', { name: `Colour ${nameOf(skin.colours[0])}` }))
     const bright = slider('Brightness of Skin')
     expect([bright.min, bright.max]).toEqual([String(skin.lMin), String(skin.lMax)])
     change('Brightness of Skin', 30)
     expect(fillOf('skull')).toBe(hslHexOf(skin.colours[0].hex, 30))
     expect(screen.queryByRole('slider', { name: 'Opacity of Skin' })).toBeNull()         // the skin's opacity is one value
     await user.click(colours.getByRole('button', { name: 'Hair' }))
-    await user.click(colours.getByRole('button', { name: `Colour ${slotById(model, 'k_hair')!.colours[0].hex}` }))
+    await user.click(colours.getByRole('button', { name: `Colour ${nameOf(slotById(model, 'k_hair')!.colours[0])}` }))
     const hair = slotById(model, 'k_hair')!
     expect([slider('Opacity of Hair').min, slider('Opacity of Hair').max]).toEqual([String(hair.aMin), String(hair.aMax)])
   })
@@ -187,18 +189,18 @@ describe('the test colours', () => {
     const { user } = await open()
     await onSkull(user)
     const colours = region('Test colours')
-    const count = () => colours.getAllByRole('button', { name: /^Colour #/ }).length
+    const count = () => colours.getAllByRole('button', { name: /^Colour / }).length
     expect(count()).toBe(skin.colours.length)
-    await user.selectOptions(colours.getByRole('combobox', { name: 'Genre the colours are drawn from' }), 'g_fiction')
+    await user.selectOptions(colours.getByRole('combobox', { name: 'Genre the colours are drawn from' }), 'g_realistic')
     expect(count()).toBe(skin.colours.filter(k => k.genres.length === 0).length)
     await user.selectOptions(colours.getByRole('combobox', { name: 'Genre the colours are drawn from' }), 'g_fantasy')
-    expect(count()).toBe(skin.colours.length)
+    expect(count()).toBe(skin.colours.filter(k => fitsGenre(k, 'g_fantasy')).length)
   })
 
   it('puts everything back with Reset test values', async () => {
     const { user } = await open()
     await onSkull(user)
-    await user.click(region('Test colours').getByRole('button', { name: `Colour ${skin.colours[0].hex}` }))
+    await user.click(region('Test colours').getByRole('button', { name: `Colour ${nameOf(skin.colours[0])}` }))
     await user.click(region('Test colours').getByRole('button', { name: 'Swatch Warm' }))
     change('Hue of Warm', 200)
     await user.click(reset()!)
@@ -259,7 +261,7 @@ describe('rolling the look', () => {
     const { user } = await open()
     await pick(user, 'Skull shape')
     await user.click(tab('Colour'))
-    await user.click(region('Test colours').getByRole('button', { name: `Colour ${skin.colours[0].hex}` }))
+    await user.click(region('Test colours').getByRole('button', { name: `Colour ${nameOf(skin.colours[0])}` }))
     await pick(user, 'Skull', 'object')
     expect(screen.getByRole('button', { name: 'Lock Skull' })).toHaveAttribute('aria-pressed', 'false')
     await user.click(screen.getByRole('button', { name: 'Lock Skull' }))
@@ -282,8 +284,9 @@ describe('rolling the look', () => {
   it('draws a colour that fits the genre', async () => {
     const { user } = await open()
     await onSkull(user)
-    await user.selectOptions(region('Test colours').getByRole('combobox', { name: 'Genre the colours are drawn from' }), 'g_fiction')
-    const natural = new Set(skin.colours.filter(k => k.genres.length === 0).map(k => k.hex))
+    await user.selectOptions(region('Test colours').getByRole('combobox', { name: 'Genre the colours are drawn from' }), 'g_realistic')
+    // a skin is rolled with an undertone too (cool, neutral or warm)
+    const natural = new Set(skin.colours.filter(k => k.genres.length === 0).flatMap(k => UNDERTONES.map(u => resolveColour(skin, { src: 'colour', id: k.id, ...(u.id ? { under: u.id } : {}) }, []).css)))
     for (let i = 0; i < 12; i++) { fireEvent.click(screen.getByRole('button', { name: 'Roll the look' })); expect(natural.has(fillOf('skull') ?? '')).toBe(true) }
   })
 })
@@ -315,8 +318,8 @@ describe('the selection ring and the other places that draw colour', () => {
     await pick(user, 'Eye')
     await user.click(tab('Colour'))
     const eye = slotById(model, 'k_eye')!
-    await user.click(region('Test colours').getByRole('button', { name: 'Eye' }))
-    await user.click(region('Test colours').getByRole('button', { name: `Colour ${eye.colours[3].hex}` }))
+    await user.click(region('Test colours').getByRole('button', { name: 'Eyes' }))
+    await user.click(region('Test colours').getByRole('button', { name: `Colour ${nameOf(eye.colours[3])}` }))
     await user.click(tab('Forms'))
     const thumbs = [...document.querySelectorAll('.cmFormShape')]
     expect(thumbs.length).toBeGreaterThan(0)
@@ -371,8 +374,8 @@ describe('the slots of the model', () => {
     await user.click(slots.getByRole('button', { name: 'Open slot Skin' }))
     const before = skin.colours.length
     await user.click(slots.getByRole('button', { name: 'Add a default colour to Skin' }))
-    const added = slots.getAllByRole('button', { name: /^Edit #/ }).at(-1)!
-    expect(slots.getAllByRole('button', { name: /^Edit #/ })).toHaveLength(before + 1)
+    const added = slots.getByRole('button', { name: 'Edit #808080' })
+    expect(slots.getAllByRole('button', { name: /^Edit / })).toHaveLength(before + 1)
     await user.click(added)
     const editor = within(slots.getByRole('group', { name: /^Edit colour/ }))
     fireEvent.change(editor.getByRole('slider', { name: 'Saturation of the colour' }), { target: { value: '60' } })
@@ -385,7 +388,7 @@ describe('the slots of the model', () => {
     const [h, sat, l] = hexHsl(k.hex)           // each slider keeps the other two: the colour ends up as set, to a rounding
     expect(Math.abs(h - 120)).toBeLessThan(2); expect(Math.abs(sat - 60)).toBeLessThan(2); expect(Math.abs(l - 40)).toBeLessThan(2)
     await user.click(slots.getByRole('button', { name: /^Delete colour/ }))
-    expect(slots.getAllByRole('button', { name: /^Edit #/ })).toHaveLength(before)
+    expect(slots.getAllByRole('button', { name: /^Edit / })).toHaveLength(before)
   })
 
   it('deletes a slot after a question that says how many shapes go gray', async () => {
@@ -412,7 +415,7 @@ describe('the slots of the model', () => {
     await user.click(slots.getByRole('button', { name: /Add the standard slots/ }))
     await save(user)
     const d = draft(backend)
-    expect(d.slots!.map(s => s.id)).toEqual(['k_skin', 'k_hair', 'k_eye', 'k_lip', 'k_cloth', 'k_shoe'])
+    expect(d.slots!.map(s => s.id)).toEqual(['k_skin', 'k_hair', 'k_brow', 'k_eye', 'k_lip', 'k_cloth', 'k_accent', 'k_shoe'])
     expect(d.slots![0].name).toBe('My skin')
     expect(d.genres).toHaveLength(3); expect(d.palette).toHaveLength(5)
     expect(slots.queryByRole('button', { name: /Add the standard slots/ })).toBeNull()
@@ -426,13 +429,15 @@ describe('the genres of the model', () => {
     const genres = region('Genres of the model')
     await user.click(genres.getByRole('button', { name: 'Add a genre' }))
     const name = genres.getByRole('textbox', { name: 'Name of genre Genre' })
-    await user.clear(name); await user.type(name, 'Sci-fi')
-    expect(within(screen.getByRole('combobox', { name: 'Genre the colours are drawn from' })).getByRole('option', { name: 'Sci-fi' })).toBeInTheDocument()
+    await user.clear(name); await user.type(name, 'Noir')
+    expect(within(screen.getByRole('combobox', { name: 'Genre the colours are drawn from' })).getByRole('option', { name: 'Noir' })).toBeInTheDocument()
     await user.click(genres.getByRole('button', { name: 'Delete genre Fantasy' }))
     await save(user)
     const d = draft(backend)
-    expect(d.genres!.map(g => g.name)).toEqual(['Fiction', 'Non-fiction', 'Sci-fi'])
-    expect(slotById(d, 'k_skin')!.colours.every(k => k.genres.length === 0)).toBe(true)
+    expect(d.genres!.map(g => g.name)).toEqual(['Realistic', 'Sci-fi', 'Noir'])
+    // the fantasy skins fit every genre now; the chrome is still for Sci-fi only, and the skin keeps no chance for Fantasy
+    expect(slotById(d, 'k_skin')!.colours.filter(k => k.genres.length === 0)).toHaveLength(16)
+    expect(slotById(d, 'k_skin')!.chance).toEqual({ g_scifi: 17 })
   })
 })
 

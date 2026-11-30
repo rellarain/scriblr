@@ -231,7 +231,8 @@ describe('the rigged preview model', () => {
     const twinArm = adult.shapes.find(s => s.mirrorOf === 's_arm')!
     expect(paintOf(adult, colouring, twinArm)).toEqual(paintOf(adult, colouring, shape('s_arm')))
     const rolled = rollChoices(adult, () => 0.4, paletteOf(adult), {}, { genre: 'g_fantasy' })
-    expect(Object.keys(rolled).sort()).toEqual(adult.slots!.map(s => s.id).sort())
+    // the eyebrows follow the hair until they have a colour of their own (slice 9f-4)
+    expect(Object.keys(rolled).sort()).toEqual(adult.slots!.filter(s => !s.follows).map(s => s.id).sort())
   })
 
   it('has paint effects: a neckline cut out of the shirt, shading that lies on its shapes, a gradient in the iris of every eye', () => {

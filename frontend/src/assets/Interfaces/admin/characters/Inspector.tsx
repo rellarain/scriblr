@@ -13,6 +13,7 @@ import { AnglesSection, type AnglesActions } from './AnglesSection'
 import { BodySection, type BodyActions } from './BodySection'
 import { MeasureSection, type MeasureActions } from './MeasureSection'
 import { FormsSection, type FormsChoiceActions } from './FormsSection'
+import { PalettesSection, RollSection, type PaletteChoiceActions, type RollActions } from './PalettesSection'
 import { AlignSection, ArrangeSection, CentreSection, CloneSection, ConnectionsSection, JointSection, LookSection, MarksSection, MirrorSection, SymmetrySection, type ArrangeActions, type CentreActions, type CloneActions, type ConnectionActions, type EdgeActions, type JointActions, type MirrorActions, type SymmetryActions, TypeSection } from './ShapePanels'
 import { Stepper } from './Stepper'
 import type { LinkHow, PairActions, ViewName } from './rigActions'
@@ -51,9 +52,9 @@ export const ADVANCED_TABS: InspectorTab[] = ['rig', 'fields', 'proportions', 'f
 // The tabs that mean something for what is open: the rig is for a group and what is in it, forms belong to an object (and so to its shapes), and the rest are the model's own and
 // stay (the colour of a shape, the span a slider gives a writer, a frame round the selection). A tab that is not here is not offered, and one that was open falls back to Shape.
 // Without the advanced tools (a writer's designer that has them off) the tabs above are left out too.
-// The shape editor has two (slice 9f-3): Look (the shape tools and the Overview) and Forms.
+// The shape editor has three: Look (the shape tools and the Overview), Forms (slice 9f-3) and Colour (slice 9f-4).
 export function tabsFor(kind: Selection['kind'], advanced = true, shapes = false): InspectorTab[] {
-  if (shapes) return ['shape', 'forms']
+  if (shapes) return ['shape', 'forms', 'colour']
   return TABS.map(t => t.id).filter(id => (advanced || !ADVANCED_TABS.includes(id)) && (id === 'rig' ? kind !== 'none' : id === 'forms' ? kind === 'object' || kind === 'shape' : true))
 }
 
@@ -113,8 +114,11 @@ export interface InspectorProps {
   body?: BodyActions
   // the Measurements section (slice 9f-2): the test character's body in cm and its shape class
   measures?: MeasureActions
-  // the Forms section (slice 9f-3): the test character's form on every axis, the amounts, the locks and Roll
+  // the Forms section (slice 9f-3): the test character's form on every axis, the amounts and the locks
   formChoice?: FormsChoiceActions
+  // the Colour palettes section (slice 9f-4): the genre, a swatch row per slot, the undertone, the dyes, the scheme, the locks; and the Roll section for forms and colours
+  palettes?: PaletteChoiceActions
+  roll?: RollActions
   // ... and its Symmetry section (S6)
   symmetry?: SymmetryActions
   // the selected point's pivot section (joints J2)
@@ -181,6 +185,8 @@ function ShapeTab(p: InspectorProps) {
         {p.body && <BodySection content={content} actions={p.body} />}
         {p.measures && <MeasureSection actions={p.measures} />}
         {p.formChoice && <FormsSection content={content} actions={p.formChoice} />}
+        {p.palettes && <PalettesSection content={content} actions={p.palettes} />}
+        {p.roll && <RollSection actions={p.roll} />}
         {p.joins && <ModelJoinsSection content={content} actions={p.joins} />}
         {p.limits && <JointLimitsSection content={content} actions={p.limits} />}
         {p.pose && <PoseSection content={content} actions={p.pose} />}

@@ -3,7 +3,7 @@ import type { ModelContent, ModelShape } from '../../../../../api/types'
 import { addGroup, addObject, addShape, newGroup, normalizeContent, publishFaults, removeShape, sameContent, starterContent } from '../modelContent'
 import { addMember, detachMember, makeClass } from './classEdit'
 import {
-  bakedPaint, hexHsl, paintLayer, paintOf, paintOrigin, paletteOf, removeSlot, resolveColour, slotById, toneHex, toneShift, type Colouring, type SlotChoices,
+  bakedPaint, hexHsl, paintLayer, paintOf, paintOrigin, paletteOf, rampOf, rampShift, rampTone, removeSlot, resolveColour, slotById, toneHex, toneShift, type Colouring, type SlotChoices,
 } from './colour'
 import { newShape } from './edit'
 import { addAxis, addForm, hideInForm, setLook } from './formEdit'
@@ -76,11 +76,15 @@ describe('what a shape is painted with', () => {
     expect(lightness(darker.fill)).toBeLessThan(lightness(plain.fill))
     expect(lighter.opacity).toBe(plain.opacity)
   })
+  // slice 9f-4: a chosen colour's tones come from its slot's ramp (one step at a new tone's amount); a gray keeps the old arithmetic
   it('makes a derived tone of the colour (a brow is a shadow of the hair)', () => {
+    const ramp = rampOf(slotById(c, 'k_skin'))
     const d = must(setDerive(c, 'skull', 'shadow'))
-    expect(paintLayer(d, colouring, shape(d, 'skull')).fill).toBe(toneHex(plain.fill, 'shadow', 0.12))
+    expect(paintLayer(d, colouring, shape(d, 'skull')).fill).toBe(rampTone(plain.fill, ramp, 'shadow', 0.12))
     const hi = must(setDerive(c, 'skull', 'highlight'))
-    expect(paintLayer(hi, colouring, shape(hi, 'skull')).fill).toBe(toneHex(plain.fill, 'highlight', 0.1))
+    expect(paintLayer(hi, colouring, shape(hi, 'skull')).fill).toBe(rampTone(plain.fill, ramp, 'highlight', 0.1))
+    // with no colour chosen the figure is gray, and its tones are as they always were
+    expect(paintLayer(d, colouringOf(c), shape(d, 'skull')).fill).toBe(toneHex(paintLayer(c, colouringOf(c), shape(c, 'skull')).fill, 'shadow', 0.12))
     const off = must(setDerive(d, 'skull', null))
     expect(paintLayer(off, colouring, shape(off, 'skull')).fill).toBe(plain.fill)
   })
@@ -88,7 +92,7 @@ describe('what a shape is painted with', () => {
     const s = { ...shape(c, 'cheek'), shade: { kind: 'shadow' as const, t: 0.3 }, tone: 2, grad: { dir: 'down' as const, to: null } }
     const layer = paintLayer(c, colouring, s)
     expect(layer.shading).toBe(true)
-    expect(layer.fill).toBe(toneHex(plain.fill, 'shadow', 0.3))
+    expect(layer.fill).toBe(rampTone(plain.fill, rampOf(slotById(c, 'k_skin')), 'shadow', 0.3))
     expect(layer.gradient).toBeNull()
     expect(layer.opacity).toBe(plain.opacity)
   })
@@ -98,7 +102,7 @@ describe('what a shape is painted with', () => {
     const own = must(setGradient(c, 'skull', { dir: 'radial', to: null }))
     const g = paintLayer(own, colouring, shape(own, 'skull')).gradient!
     expect(g.dir).toBe('radial')
-    expect(g.end).toBe(toneShift(plain.fill, -1))
+    expect(g.end).toBe(rampShift(plain.fill, rampOf(slotById(c, 'k_skin')), -1))
     // a slot nothing is chosen for is a gray at its resting brightness: the gradient still has an end
     expect(paintLayer(toHair, colouringOf(c), shape(toHair, 'skull')).gradient!.end).toMatch(/^#[0-9a-f]{6}$/)
   })

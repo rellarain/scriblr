@@ -858,14 +858,23 @@ export interface ModelFieldset { id: string; name: string; ownerKind: ModelOwner
 export interface ModelPreset { id: string; name: string; kind: string; values: Record<string, number>; hidden: string[]; scope?: string | null; forms?: Record<string, string>; fall?: ModelFallSide | null; grip?: string | null; styles?: Record<string, string>; picks?: Record<string, string>; hsl?: Record<string, ModelHsl>; order?: string[] }
 // A template object and the members built from it. The template is a pattern, not drawn once it has members; a family (exclusive) shows one member at a time, otherwise every member is drawn.
 export interface ModelClass { id: string; name: string; template: string; exclusive: boolean }
-// Colour. A genre tag (Fiction, Fantasy, Non-fiction...): a default colour says which genres it fits, so a character made for a project of that genre draws its random colours from those only.
+// Colour. A genre tag (Realistic, Fantasy, Sci-fi...): a default colour says which genres it fits, so a character made for a project of that genre draws its random colours from those only.
 export interface ModelGenre { id: string; name: string }
 // A swatch of the starter palette a new character gets: a hue (0..359) and a saturation (0..100); brightness and opacity belong to the object that uses it.
 export interface ModelSwatch { id: string; name: string; h: number; s: number }
-// A default colour of a slot (an eye colour, a skin tone), exactly as #rrggbb, and the genres it fits (none: every genre).
-export interface ModelColour { id: string; name: string; hex: string; genres: string[] }
+// A default colour of a slot (an eye colour, a skin tone), exactly as #rrggbb, and the genres it fits (none: every genre). dye (slice 9f-4): a hair dye, rolled now and then over a
+// natural colour of the slot, by the slot's dye chance for the genre.
+export interface ModelColour { id: string; name: string; hex: string; genres: string[]; dye?: boolean }
+// A step of a colour's ramp (slice 9f-4): how much lighter (l) and more saturated (s) it is, in points, and how many degrees its hue turns (h): toward gold for the light, toward red
+// for the shadow.
+export interface ModelRampStep { l: number; s: number; h: number }
+export interface ModelRamp { light: ModelRampStep; shadow: ModelRampStep }
 // A colour slot (Skin, Hair, Eye...): the default colours offered, and how bright (l) and how opaque (a), 0..100, a colour in it may be: smallest, resting and largest.
-export interface ModelSlot { id: string; name: string; lMin: number; lRest: number; lMax: number; aMin: number; aRest: number; aMax: number; colours: ModelColour[] }
+// Slice 9f-4: undertone, the degrees Cool and Warm turn a colour (0: no undertone); ramp, how its light and shadow are made (none: the standard ramp); chance, how often in
+// percent Roll takes a colour made only for a genre, per genre (none: any colour that fits, evenly); dyeChance, how often a dye, per genre; follows, a slot whose colour it takes
+// while it has none of its own (eyebrows: hair), and followsDye, whether it takes that slot's dye too; accentOf, the slot it is the accent of (rolled as a colour scheme with it,
+// and drawn at the step of its ramp nearest that slot's lightness).
+export interface ModelSlot { id: string; name: string; lMin: number; lRest: number; lMax: number; aMin: number; aRest: number; aMax: number; colours: ModelColour[]; undertone?: number; ramp?: ModelRamp | null; chance?: Record<string, number>; dyeChance?: Record<string, number>; follows?: string | null; followsDye?: boolean; accentOf?: string | null }
 // Proportions and frames (phase 5a). A bone is a measured length of the skeleton: from the pivot of the group `start` to `end`, the pivot of a group or point i of a shape; a 'length' drive changes it. A frame is a named crop of the figure (a box in the model's space) with the groups and objects that are left out when seen through it.
 export type ModelBoneEndKind = 'group' | 'point'
 export interface ModelBoneEnd { kind: ModelBoneEndKind; id: string; i: number }

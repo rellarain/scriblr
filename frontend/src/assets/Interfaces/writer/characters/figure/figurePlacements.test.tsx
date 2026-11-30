@@ -199,18 +199,18 @@ describe('the Portrait section', () => {
   })
 
   it('rolls a new look within the genre, and goes back to the portrait', async () => {
-    const { backend, user } = await openConsole([person('chr_a', 'Ada', 0, { figure: figure({ genre: 'g_fiction' }) })])
+    const { backend, user } = await openConsole([person('chr_a', 'Ada', 0, { figure: figure({ genre: 'g_realistic' }) })])
     await goto(user, 'Portrait')
     const panel = within(await screen.findByRole('group', { name: 'Mannequin' }))
     expect(await panel.findByText(/Drawn from Adult \(basic\), version 1/)).toBeInTheDocument()
     const roll = within(screen.getByRole('group', { name: 'Randomise' }))
-    expect(roll.getByRole('combobox', { name: 'Genre to roll within' })).toHaveValue('g_fiction')
+    expect(roll.getByRole('combobox', { name: 'Genre to roll within' })).toHaveValue('g_realistic')
     await user.click(roll.getByRole('button', { name: 'Roll a new look' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts(backend).length).toBeGreaterThan(0))
     const rolled = lastPut(backend).figure!
-    expect(rolled.genre).toBe('g_fiction')
-    expect(JSON.stringify(rolled)).not.toBe(JSON.stringify(figure({ genre: 'g_fiction' })))
+    expect(rolled.genre).toBe('g_realistic')
+    expect(JSON.stringify(rolled)).not.toBe(JSON.stringify(figure({ genre: 'g_realistic' })))
     for (const c of Object.values(rolled.colours)) if (c.src === 'colour') expect(c.id).not.toMatch(/_f\d+$/)
     await user.click(panel.getByRole('button', { name: 'Go back to the portrait' }))
     expect(await screen.findByRole('img', { name: 'Ada, portrait' })).toBeInTheDocument()

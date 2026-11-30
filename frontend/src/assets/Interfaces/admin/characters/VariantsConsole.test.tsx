@@ -18,7 +18,8 @@ const SLIT = [{ x: 86, y: 44, m: 's' as const }, { x: 94, y: 44, m: 's' as const
 // An Eye (a fixed white, an iris from the Eye slot, a pupil) with two expressions; a style Deep (hides the pupil, draws the iris behind the white, holds the lightness
 // of the eye colour at 20) and a variant Elder (a slit eye, the style Deep, a blue eye) beside a variant Young (a dark eye) of the kind Age.
 function eyed(over: Partial<ModelContent> = {}): ModelContent {
-  let c: ModelContent = { ...blank('Adult'), genres: standardGenres(), palette: starterPalette(), slots: standardSlots() }
+  // the eye slot keeps its older name here (Eyes from slice 9f-4), so the names of the controls read as they were written
+  let c: ModelContent = { ...blank('Adult'), genres: standardGenres(), palette: starterPalette(), slots: standardSlots().map(s => (s.id === 'k_eye' ? { ...s, name: 'Eye' } : s)) }
   c = addGroup(c, newGroup('gH', 'Head'))
   c = addObject(c, 'gH', {
     id: 'oE', name: 'Eye', layer: 'body', shapes: [],

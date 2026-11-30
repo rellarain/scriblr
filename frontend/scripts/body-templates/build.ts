@@ -55,7 +55,8 @@ const PHALANX = ['base', 'middle', 'tip']
 
 // the colour slot (or a fixed gray) each fill of the mockup is painted from
 function paintOf(p: RawPart): Partial<ModelShape> {
-  if (p.kind === 'brow') return { slot: 'k_hair', gray: null }
+  // slice 9f-4: the eyebrows have a slot of their own, which takes the hair's colour until it is given one
+  if (p.kind === 'brow') return { slot: 'k_brow', gray: null }
   switch (p.fill) {
     case 'lip': return { slot: 'k_lip', gray: null }
     case 'iris': return { slot: 'k_eye', gray: null }

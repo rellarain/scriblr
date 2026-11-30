@@ -157,3 +157,53 @@ def test_a_colour_may_not_fit_a_genre_that_does_not_exist(client: TestClient) ->
 
 def test_a_model_with_no_colour_at_all_still_publishes(client: TestClient) -> None:
     publishes(client, complete())
+
+
+# --------------------------------------------------------------------------- palettes (slice 9f-4)
+
+
+def palettes(**slot_over) -> dict:
+    """The painted model with a Hair slot (a natural colour and a dye, chances per genre) and an Eyebrows slot that follows it, and an accent of the skin."""
+    hair = {"id": "k_hair", "name": "Hair", "colours": [{"id": "c_brown", "hex": "#6b4428"}, {"id": "c_pink", "hex": "#e0679a", "dye": True}], "dyeChance": {"g_fan": 25}}
+    brow = {"id": "k_brow", "name": "Eyebrows", "follows": "k_hair", "followsDye": True}
+    accent = {"id": "k_acc", "name": "Accent", "accentOf": "k_skin"}
+    c = painted()
+    c["slots"][0].update(undertone=8, ramp={"light": {"l": 8, "s": -4, "h": 3}, "shadow": {"l": -7, "s": 10, "h": 8}}, chance={"g_fan": 33})
+    c["slots"] += [hair, brow, accent]
+    c["slots"][0].update(slot_over)
+    return c
+
+
+def test_the_palette_settings_round_trip(client: TestClient) -> None:
+    out = saved(client, palettes())
+    skin, hair, brow, accent = out["slots"]
+    assert skin["undertone"] == 8 and skin["chance"] == {"g_fan": 33}
+    assert skin["ramp"] == {"light": {"l": 8, "s": -4, "h": 3}, "shadow": {"l": -7, "s": 10, "h": 8}}
+    assert hair["colours"][1]["dye"] is True and "dye" not in hair["colours"][0]
+    assert hair["dyeChance"] == {"g_fan": 25}
+    assert (brow["follows"], brow["followsDye"], accent["accentOf"]) == ("k_hair", True, "k_skin")
+    publishes(client, palettes())
+
+
+def test_a_slot_without_palette_settings_is_written_as_before(client: TestClient) -> None:
+    skin = saved(client, painted())["slots"][0]
+    assert set(skin) == {"id", "name", "lMin", "lRest", "lMax", "aMin", "aRest", "aMax", "colours"}
+    assert all("dye" not in c for c in skin["colours"])
+
+
+def test_palette_settings_are_repaired_not_refused(client: TestClient) -> None:
+    out = saved(client, palettes(undertone=99, ramp={"light": {"l": 90, "s": "x", "h": -5}}, chance={"bad id!": 5, "g_fan": 140, "g_fic": "often"}, follows="k_skin", accentOf="k_skin"))
+    skin = out["slots"][0]
+    assert skin["undertone"] == 30
+    assert skin["ramp"] == {"light": {"l": 40, "s": 0, "h": 0}, "shadow": {"l": 0, "s": 0, "h": 0}}
+    assert skin["chance"] == {"g_fan": 100}
+    assert "follows" not in skin and "accentOf" not in skin    # a slot never follows itself, nor is its own accent
+
+
+def test_a_slot_may_not_follow_or_accent_a_slot_that_does_not_exist(client: TestClient) -> None:
+    c = palettes()
+    c["slots"][2]["follows"] = "k_gone"
+    c["slots"][3]["accentOf"] = "k_gone"
+    detail = refused(client, c)
+    assert "Slot Eyebrows follows a slot that does not exist." in detail
+    assert "Slot Accent is the accent of a slot that does not exist." in detail
