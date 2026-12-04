@@ -64,3 +64,13 @@ export function shade(h: string, t = SHADOW): string {
   const hu = hu0 > 0.5 ? hu0 + (1 - hu0) * 0.04 * t : hu0 - hu0 * 0.04 * t
   return fromHsl(hu, clamp(s * (1 + 0.35 * t) + 0.03 * t, 0, 1), clamp(l * (1 - t), 0, 1))
 }
+
+// Two colours mixed (t: how much of the second).
+export function mix(a: string, b: string, t: number): string {
+  const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255] }
+  const x = rgb(a), y = rgb(b)
+  return `#${x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join('')}`
+}
+
+// Lips that follow the skin (the portrait builder's natural lips): the skin a little darker, mixed a third of the way to a rose.
+export const naturalLips = (skin: string): string => mix(shade(skin, 0.18), '#b0505a', 0.3)

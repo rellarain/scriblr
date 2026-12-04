@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react'
-import type { CharacterDoc } from '../../../../api/types'
+import type { CharacterDoc, CreatorLook } from '../../../../api/types'
+import { CharacterArt, lookOf } from './CharacterArt'
+import { AGES } from './creator/figure'
+import { ageText } from './creator/look'
 import { appearanceText } from './describe'
 import { PortraitCard, roleAge } from './PortraitCard'
 import { PreviewSelect } from './PreviewSelect'
-import { agePortrait } from './portrait/age'
-import { AGES } from './portrait/library'
 import { portraitDiff } from './portrait/diff'
-import { Portrait } from './portrait/Portrait'
-import { optionName } from './portrait/registry'
 import type { Characters } from './useCharacters'
 
 // The cast as a whole: every character at a glance, two characters side by side (with what differs in how they look and who they are), and a tool to show the open character
@@ -33,7 +32,7 @@ function Overview({ cast, openId, onOpen }: { cast: CharacterDoc[]; openId: stri
         {cast.map(d => (
           <li key={d.id}>
             <button type="button" className="charCard" aria-pressed={d.id === openId} aria-label={`Open ${d.name}`} onClick={() => onOpen(d.id)}>
-              <PortraitCard portrait={d.portrait} name={d.name} caption={roleAge(d.profile)} />
+              <PortraitCard portrait={d.portrait} look={d.creatorLook} name={d.name} caption={roleAge(d.profile)} />
               {appearanceText(d.profile) && <span className="charCardText">{shortText(appearanceText(d.profile), 110)}</span>}
             </button>
           </li>
@@ -63,7 +62,7 @@ function Compare({ cast, openId }: { cast: CharacterDoc[]; openId: string }) {
           <div className="charCompare">
             {[left, right].map(d => d && (
               <figure key={d.id} className="charCompareItem">
-                <PortraitCard portrait={d.portrait} name={d.name} caption={roleAge(d.profile)} label={`${d.name}, portrait`} />
+                <PortraitCard portrait={d.portrait} look={d.creatorLook} name={d.name} caption={roleAge(d.profile)} label={`${d.name}, portrait`} />
                 {appearanceText(d.profile) && <p className="charHint">{shortText(appearanceText(d.profile), 220)}</p>}
               </figure>
             ))}
@@ -77,29 +76,37 @@ function Compare({ cast, openId }: { cast: CharacterDoc[]; openId: string }) {
   )
 }
 
+// The open character's look at another age: the age moves the body's proportions (a child is fewer heads tall and narrower), and the rest of the look stays, but
+// a child has no beard.
+const CHILD = ['infant', 'toddler', 'child']
+const atAge = (look: CreatorLook, age: string): CreatorLook => ({
+  ...look, body: { ...look.body, age }, ...(CHILD.includes(age) ? { parts: { ...look.parts, facialHair: [] } } : {}),
+})
+
 function Age({ c, doc }: { c: Characters; doc: CharacterDoc }) {
-  const [age, setAge] = useState(doc.portrait.age)
-  const aged = useMemo(() => agePortrait(doc.portrait, age), [doc.portrait, age])
-  const same = aged.age === doc.portrait.age
-  const stage = optionName('age', age)
+  const look = useMemo(() => lookOf(doc), [doc])
+  const [age, setAge] = useState(look.body.age)
+  const aged = useMemo(() => atAge(look, age), [look, age])
+  const same = age === look.body.age
+  const stage = ageText(age)
   return (
     <section className="charPanel charWide" aria-label="Age">
       <h3 className="charPanelTitle">Show {doc.name} at another age</h3>
       <PreviewSelect
         label={`Show ${doc.name} as`} options={AGES} value={age} onChange={setAge}
-        thumb={o => <Portrait portrait={agePortrait(doc.portrait, o.id)} crop="face" label="" className="charPickArt" />}
+        thumb={o => <CharacterArt look={atAge(look, o.id)} crop="figure" label="" className="charPickArt" />}
       />
       <div className="charCompare">
         <figure className="charCompareItem">
-          <PortraitCard portrait={doc.portrait} name={doc.name} caption="As they are" label={`${doc.name}, as they are`} />
+          <PortraitCard portrait={doc.portrait} look={look} name={doc.name} caption="As they are" label={`${doc.name}, as they are`} />
         </figure>
         <figure className="charCompareItem">
-          <PortraitCard portrait={aged} name={doc.name} caption={same ? 'The same age' : stage} label={`${doc.name}, ${stage.toLowerCase()}`} />
+          <PortraitCard portrait={doc.portrait} look={aged} name={doc.name} caption={same ? 'The same age' : stage} label={`${doc.name}, ${stage.toLowerCase()}`} />
         </figure>
       </div>
       <div className="charRow">
-        <button type="button" className="charChip" disabled={same} onClick={() => { c.setPortrait(aged); setAge(aged.age) }}>Change {doc.name} to this</button>
-        <button type="button" className="charChip" disabled={same} onClick={() => { void c.create(`${doc.name}, ${stage.toLowerCase()}`.slice(0, 120), { portrait: aged, look: doc.look }) }}>Make a copy at this age</button>
+        <button type="button" className="charChip" disabled={same} onClick={() => c.edit(d => ({ ...d, creatorLook: aged }))}>Change {doc.name} to this</button>
+        <button type="button" className="charChip" disabled={same} onClick={() => { void c.create(`${doc.name}, ${stage.toLowerCase()}`.slice(0, 120), { portrait: doc.portrait, look: doc.look, creatorLook: aged }) }}>Make a copy at this age</button>
       </div>
     </section>
   )

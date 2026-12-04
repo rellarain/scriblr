@@ -1,6 +1,6 @@
 import type { CharacterLibrary, CreatorArea, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorSlot } from '../../../../../api/types'
-import { figureOf, skeletonOf, torsoWidth, widthAt, type Figure, type Side, type Width } from './figure'
-import { lerp, outline, shade, type OutlinePoint, type Pt } from './geometry'
+import { figureOf, skeletonOf, torsoWidth, widthAt, type Figure, type Side, type Skeleton, type Width } from './figure'
+import { lerp, naturalLips, outline, shade, type OutlinePoint, type Pt } from './geometry'
 
 // The renderer: a look and the library in, flat shapes out (a path and a fill each, in the order they are drawn), the box the figure fills and its portrait crop. Pure, so
 // the figure, the portrait, a tile and the character sheet all come from the same shapes.
@@ -12,16 +12,19 @@ import { lerp, outline, shade, type OutlinePoint, type Pt } from './geometry'
 
 export interface DrawnShape { d: string; fill: string; z: number; part: string }
 export interface Box { x: number; y: number; w: number; h: number }
-export interface Drawing { shapes: DrawnShape[]; box: Box; portrait: Box }
+export interface Drawing { shapes: DrawnShape[]; box: Box; portrait: Box; figure: Figure; skeleton: Skeleton }
 
 // Colours for a slot the palettes leave empty.
 const FALLBACK: Record<CreatorSlot, string> = {
   skin: '#c68e6a', hair: '#3b2a22', eyes: '#5a4632', lips: '#b5675e', cloth1: '#5b6d8c', cloth2: '#c9b38c', cloth3: '#7a4a5a', accent: '#c9a227', metal: '#a8a8b0', white: '#f4f1ea', dark: '#2a2326',
 }
 
-// The colour of a slot: the look's, else the palette's first, else a plain one.
+// The colour of a slot: the look's, else the palette's first, else a plain one. Lips the look leaves out follow the skin.
 export function colourOf(lib: Pick<CharacterLibrary, 'palettes'>, look: Pick<CreatorLook, 'colours'>, slot: CreatorSlot): string {
-  return look.colours?.[slot] ?? lib.palettes.find(p => p.slot === slot)?.swatches[0]?.color ?? FALLBACK[slot]
+  const own = look.colours?.[slot]
+  if (own) return own
+  if (slot === 'lips') return naturalLips(colourOf(lib, look, 'skin'))
+  return lib.palettes.find(p => p.slot === slot)?.swatches[0]?.color ?? FALLBACK[slot]
 }
 
 // The categories a look has the first of when it names none (a face is whole); an empty list is a choice of none (no brows).
@@ -98,7 +101,9 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
       for (const shape of part.shapes) {
         if (shape.points.length < 3 || (shape.side && shape.side !== (k === 1 ? 'R' : 'L'))) continue
         const pts = shape.points.map((p, i) => place(p, shape.pins?.[String(i)], shape.area ?? part.area))
-        const colour = colourOf(lib, look, shape.slot ?? part.slot)
+        // A shape in the part's own slot takes the part's own colour when the look gives it one (a garment's); a shape in another slot (a buckle's metal) keeps that slot's.
+        const own = !shape.slot || shape.slot === part.slot ? look.partColours?.[part.id] : undefined
+        const colour = own ?? colourOf(lib, look, shape.slot ?? part.slot)
         drawn.push({ d: outline(pts), fill: shape.tone === 'shadow' ? shade(colour) : colour, z: shape.z ?? part.z, part: part.id, order: order++ })
       }
     }
@@ -110,5 +115,40 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
     shapes: drawn.map(({ order: _o, ...s }) => s),
     box: Number.isFinite(x0) ? { x: x0 - 4, y: y0 - 4, w: x1 - x0 + 8, h: y1 - y0 + 8 } : { x: 0, y: 0, w: 200, h: 200 },
     portrait: { x: 100 - side / 2, y: F.head.top - H * 0.18, w: side, h: side },
+    figure: F, skeleton: sk,
+  }
+}
+
+// The squares a tile or a small picture shows: the whole figure, the portrait, the head (a scene's small head, a hairstyle's tile), the face and one feature of it, or a
+// part of the body a garment is on (the torso, the body to the knees, the legs, the feet, the waist).
+export type CreatorCrop = 'figure' | 'portrait' | 'head' | 'face' | 'eyes' | 'brows' | 'nose' | 'mouth' | 'ears' | 'torso' | 'long' | 'legs' | 'feet' | 'waist'
+export function cropOf(drawing: Drawing, crop: CreatorCrop): Box {
+  if (crop === 'figure') return drawing.box
+  if (crop === 'portrait') return drawing.portrait
+  const F = drawing.figure, sk = drawing.skeleton
+  const top = F.head.top, H = F.head.chin - F.head.top, W = F.head.half
+  const sq = (cx: number, cy: number, s: number): Box => ({ x: cx - s / 2, y: cy - s / 2, w: s, h: s })
+  const lm = (id: string, u: number, v: number) => F.landmarks[id] ?? [u, v]
+  const [eu, ev] = lm('eye', 0.42, 0.5)
+  const browV = (lm('browIn', 0.22, 0.42)[1] + lm('browOut', 0.69, 0.44)[1]) / 2
+  const noseV = lm('noseTip', 0, 0.715)[1], mouthV = lm('mouthCorner', 0.3, 0.805)[1]
+  const y = (v: number) => top + H * v
+  const at = (id: string) => F.torso.find(t => t.id === id)
+  const neckBase = F.neck.base, hipY = at('hips')?.y ?? F.crotch, hipW = at('hips')?.half ?? 40, waist = at('waist')?.y ?? F.crotch - 40
+  const shoulders = at('shoulders')?.half ?? 40
+  const knee = Math.max(sk.R.knee[1], sk.L.knee[1]), ankle = Math.max(sk.R.ankle[1], sk.L.ankle[1]), sole = ankle + 14
+  switch (crop) {
+    case 'head': return sq(100, y(0.55), W * 2.9)
+    case 'face': return sq(100, y(0.56), W * 2.3)
+    case 'eyes': return sq(100 - eu * W * 0.5, y(ev), W * 1.25)
+    case 'brows': return sq(100 - eu * W * 0.5, y(browV) + 2, W * 1.3)
+    case 'nose': return sq(100, (y(browV) + y(noseV)) / 2 + 4, W * 1.25)
+    case 'mouth': return sq(100, y(mouthV) + 1, W * 1.15)
+    case 'ears': return sq(100 + W * 0.95 + 4, (y(browV) + y(noseV)) / 2 - 7, W * 1.75)
+    case 'torso': { const t = neckBase - 34, b = hipY + 20; return sq(100, (t + b) / 2, Math.max(2 * (shoulders + 30), b - t)) }
+    case 'long': { const t = neckBase - 40, b = knee + 30; return sq(100, (t + b) / 2, b - t) }
+    case 'waist': return sq(100, waist + 30, 2 * hipW + 40)
+    case 'legs': { const t = waist - 6, b = sole + 12; return sq(100, (t + b) / 2, b - t) }
+    case 'feet': return sq(100, ankle + 8, 2 * hipW + 30)
   }
 }

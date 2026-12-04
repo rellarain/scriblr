@@ -419,3 +419,128 @@ class CharacterLibrary(BaseModel):
     @classmethod
     def _expressions(cls, value: Any) -> Any:
         return _models(value, CreatorExpression, 200)
+
+
+# ---- a character's look (C3) ----
+# How many parts a look may choose in one category (accessories and marks are several), and how many parts may have a colour of their own.
+CREATOR_LOOK_MAX_PARTS = 12
+CREATOR_LOOK_MAX_TINTS = 40
+CREATOR_AGES = ("infant", "toddler", "child", "teen", "young", "adult", "middle", "older", "elderly")
+
+
+def _hex_or_none(value: Any) -> Optional[str]:
+    return value.lower() if isinstance(value, str) and _HEX.match(value) else None
+
+
+class CreatorBodySliders(BaseModel):
+    """The writer's sliders: height, build and chest from -1 to 1, an age of the list, and each width from 0.7 to 1.3 of the average."""
+
+    height: float = 0.0
+    build: float = 0.0
+    chest: float = 0.0
+    age: str = "adult"
+    neck: float = 1.0
+    shoulders: float = 1.0
+    waist: float = 1.0
+    hips: float = 1.0
+    thighs: float = 1.0
+    calves: float = 1.0
+
+    @field_validator("height", "build", "chest", mode="before")
+    @classmethod
+    def _signed(cls, value: Any) -> Any:
+        return _num(value, 0.0, -1, 1)
+
+    @field_validator("neck", "shoulders", "waist", "hips", "thighs", "calves", mode="before")
+    @classmethod
+    def _width(cls, value: Any) -> Any:
+        return _num(value, 1.0, 0.7, 1.3)
+
+    @field_validator("age", mode="before")
+    @classmethod
+    def _age(cls, value: Any) -> Any:
+        return value if value in CREATOR_AGES else "adult"
+
+
+class CreatorLook(BaseModel):
+    """A character's look from the creator: the sliders, the parts chosen in each category (ids of the library; none listed = none of that category, a category
+    left out = its default), the colour of each slot, a colour of their own for some parts (a garment's), the card's tile, the pose and the expression. An id the
+    library does not have is kept (the renderer leaves it out), so a look from a newer library still reads."""
+
+    body: CreatorBodySliders = Field(default_factory=CreatorBodySliders)
+    parts: dict[str, list[str]] = Field(default_factory=dict)
+    colours: dict[str, str] = Field(default_factory=dict)
+    partColours: dict[str, str] = Field(default_factory=dict)
+    tile: str = ""
+    pose: str = "standing"
+    expression: str = "neutral"
+
+    @field_validator("body", mode="before")
+    @classmethod
+    def _body(cls, value: Any) -> Any:
+        return value if isinstance(value, (dict, CreatorBodySliders)) else {}
+
+    @field_validator("parts", mode="before")
+    @classmethod
+    def _parts(cls, value: Any) -> Any:
+        out: dict[str, list[str]] = {}
+        for cat, ids in (value or {}).items() if isinstance(value, dict) else []:
+            if cat not in CREATOR_CATEGORIES or not isinstance(ids, list):
+                continue
+            kept: list[str] = []
+            for i in ids:
+                if isinstance(i, str) and CREATOR_ID.match(i) and i not in kept:
+                    kept.append(i)
+                if len(kept) >= CREATOR_LOOK_MAX_PARTS:
+                    break
+            out[cat] = kept
+        return out
+
+    @field_validator("colours", mode="before")
+    @classmethod
+    def _colours(cls, value: Any) -> Any:
+        out: dict[str, str] = {}
+        for slot, c in (value or {}).items() if isinstance(value, dict) else []:
+            hexed = _hex_or_none(c)
+            if slot in CREATOR_SLOTS and hexed:
+                out[slot] = hexed
+        return out
+
+    @field_validator("partColours", mode="before")
+    @classmethod
+    def _part_colours(cls, value: Any) -> Any:
+        out: dict[str, str] = {}
+        for pid, c in (value or {}).items() if isinstance(value, dict) else []:
+            hexed = _hex_or_none(c)
+            if isinstance(pid, str) and CREATOR_ID.match(pid) and hexed:
+                out[pid] = hexed
+            if len(out) >= CREATOR_LOOK_MAX_TINTS:
+                break
+        return out
+
+    @field_validator("tile", mode="before")
+    @classmethod
+    def _tile(cls, value: Any) -> Any:
+        return _hex_or_none(value) or ""
+
+    @field_validator("pose", mode="before")
+    @classmethod
+    def _pose(cls, value: Any) -> Any:
+        return value if isinstance(value, str) and CREATOR_ID.match(value) else "standing"
+
+    @field_validator("expression", mode="before")
+    @classmethod
+    def _expression(cls, value: Any) -> Any:
+        return value if isinstance(value, str) and CREATOR_ID.match(value) else "neutral"
+
+
+def creator_look_or_none(value: Any) -> Any:
+    """A look read from a character or a state: a dict that reads as one, else none (not captured)."""
+    if isinstance(value, CreatorLook):
+        return value
+    if not isinstance(value, dict):
+        return None
+    try:
+        return CreatorLook.model_validate(value)
+    except Exception:  # noqa: BLE001 - a look that does not read is none, never a refusal
+        return None

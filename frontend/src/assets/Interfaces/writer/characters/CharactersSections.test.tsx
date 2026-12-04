@@ -141,14 +141,7 @@ describe('the story', () => {
     await user.click(screen.getByRole('button', { name: 'Add a state' }))
     await user.click(screen.getAllByRole('button', { name: 'Capture the portrait now' })[0])
     expect(await screen.findByText(/No change/)).toBeInTheDocument()
-    await goto(user, 'Portrait')
-    await user.click(screen.getByRole('button', { name: 'Hair' }))
-    await user.click(screen.getByRole('button', { name: /^Style: / }))
-    await user.click(within(screen.getByRole('listbox', { name: 'Style' })).getByRole('option', { name: 'Two-strand twists' }))
-    await goto(user, 'Story')
-    await user.click(screen.getAllByRole('button', { name: /Capture the portrait/ })[1])
-    const gaps = within(screen.getByRole('region', { name: 'Changes of appearance' }))
-    expect(await gaps.findByText('Hair style: Plain > Two-strand twists')).toBeInTheDocument()
+    // (A change between two looks, and capturing the creator's look, come with C3b.)
   })
 
   it('forgets a captured portrait, and leaves the old look of a state alone', async () => {

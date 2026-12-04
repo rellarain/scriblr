@@ -72,7 +72,7 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
               <ListField label={`Carrying in state ${s.id} (separate with commas)`} items={s.inventory} onChange={v => setState(s.id, { inventory: v })} />
               <TextField label={`Notes of state ${s.id}`} multiline rows={2} value={s.note} max={2000} onChange={v => setState(s.id, { note: v })} />
               <div className="charRow">
-                {kept && <span className="charStateHead"><CharacterArt portrait={s.portrait} crop="head" label={`Portrait kept for state ${i + 1}`} className="charPortraitArt" /></span>}
+                {kept && <span className="charStateHead"><CharacterArt portrait={s.portrait} look={s.creatorLook} crop="head" label={`Portrait kept for state ${i + 1}`} className="charPortraitArt" /></span>}
                 <button type="button" className="charChip" onClick={() => setState(s.id, { portrait: structuredClone(doc.portrait) })}>{kept ? 'Capture the portrait again' : 'Capture the portrait now'}</button>
                 {kept && <button type="button" className="charChip" onClick={() => setState(s.id, { portrait: null })}>Forget the portrait</button>}
                 {kept && <span className="charHint">A portrait is kept for this state.</span>}

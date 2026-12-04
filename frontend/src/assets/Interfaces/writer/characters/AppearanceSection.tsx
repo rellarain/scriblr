@@ -42,7 +42,7 @@ export function AppearanceSection({ doc, edit, rename }: { doc: CharacterDoc; ed
         </header>
         <Field label="Name"><CommitText label="Name of the character" value={doc.name} max={120} onCommit={rename} /></Field>
         <TextField label={overall.label} multiline rows={overall.rows} max={8000} placeholder={overall.hint} value={p.appearance} onChange={v => set('appearance', v)} />
-        <p className="charHint">Write the whole in a paragraph, or piece by piece below, or both. The card is drawn in Portrait from its own choices; the pencil writes a first draft of these words from them.</p>
+        <p className="charHint">Write the whole in a paragraph, or piece by piece below, or both. The picture is made in Look; the pencil writes a first draft of these words from the portrait's choices.</p>
       </section>
       <section className="charPanel charPanel--start" aria-label="Parts of the appearance">
         <h3 className="charPanelTitle">Piece by piece</h3>

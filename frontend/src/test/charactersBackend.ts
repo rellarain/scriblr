@@ -1,9 +1,13 @@
 import { vi } from 'vitest'
 import type { CharacterDoc } from '../api/types'
+import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
 import { createMockCharacters } from '../designSystem/mockCharacters'
 
 // A stand-in for the Characters API (`/api/projects/{id}/characters`) for tests: the cast is kept in memory by the same pretend API the design system uses
-// (designSystem/mockCharacters.ts). `calls` lists every request as "METHOD /path"; `failNext(path, ...)` makes the next request to a path fail.
+// (designSystem/mockCharacters.ts), and the character creator's library is the starter set. `calls` lists every request as "METHOD /path"; `failNext(path, ...)`
+// makes the next request to a path fail.
+
+let library: ReturnType<typeof starterLibrary> | null = null
 
 export interface CharactersBackend {
   fetch: ReturnType<typeof vi.fn>
@@ -26,6 +30,7 @@ export function charactersBackend(initial: CharacterDoc[] = []): CharactersBacke
     const failure = failures.get(path)
     if (failure) { failures.delete(path); return reply(failure.status, { detail: failure.detail }) }
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+    if (parts[0] === 'character-library') return reply(200, (library ??= starterLibrary()))
     // /projects/{id}/characters[/{characterId}]; anything else the page asks for (settings) is answered with an empty document.
     if (parts[0] !== 'projects' || parts[2] !== 'characters') return reply(200, {})
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined

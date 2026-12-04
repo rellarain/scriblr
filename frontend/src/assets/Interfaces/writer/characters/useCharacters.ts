@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter } from '../../../../api/charactersApi'
-import type { CharacterDoc, CharacterPortrait, CharacterSummary, LegacyLook } from '../../../../api/types'
+import type { CharacterDoc, CharacterPortrait, CharacterSummary, CreatorLook, LegacyLook } from '../../../../api/types'
 import { notifyCastChanged } from './castStore'
 import { buildCharacterFile, importCharacters, type CharacterChoice, type CharacterFile, type CharacterImportResult } from './charFile'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
@@ -13,7 +13,7 @@ const COALESCE_MS = 900
 interface Session { doc: CharacterDoc; past: CharacterDoc[]; future: CharacterDoc[]; group: string | null; at: number }
 
 const message = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback)
-const summaryOf = (c: CharacterDoc): CharacterSummary => ({ id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait })
+const summaryOf = (c: CharacterDoc): CharacterSummary => ({ id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait, creatorLook: c.creatorLook ?? null })
 
 export function useCharacters(projectId: string | null) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -94,13 +94,13 @@ export function useCharacters(projectId: string | null) {
     }
   }, [projectId, show])
 
-  // A new character (from a portrait, to copy one or to keep an aged one). It is opened.
-  const create = useCallback(async (name?: string, start?: { portrait?: CharacterPortrait; look?: LegacyLook }): Promise<string | null> => {
+  // A new character (from a portrait and a look, to copy one or to keep an aged one). It is opened.
+  const create = useCallback(async (name?: string, start?: { portrait?: CharacterPortrait; look?: LegacyLook; creatorLook?: CreatorLook | null }): Promise<string | null> => {
     if (!projectId) return null
     setNotice(undefined)
     try {
       await autosaveRef.current.flush()
-      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look })
+      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look, creatorLook: start?.creatorLook ?? null })
       setCast(list => [...list, summaryOf(d)])
       const mine = ++token.current
       const session = startSession(d)
@@ -112,13 +112,13 @@ export function useCharacters(projectId: string | null) {
     }
   }, [projectId, show])
 
-  // A copy of a character (its portrait, and a name that says so). It is opened.
+  // A copy of a character (its portrait and look, and a name that says so). It is opened.
   const duplicate = useCallback(async (id: string): Promise<string | null> => {
     if (!projectId) return null
     try {
       await autosaveRef.current.flush()
       const source = sessions.current.get(id)?.doc ?? (await getCharacter(projectId, id))
-      return await create(`${source.name} (copy)`.slice(0, 120), { portrait: source.portrait, look: source.look })
+      return await create(`${source.name} (copy)`.slice(0, 120), { portrait: source.portrait, look: source.look, creatorLook: source.creatorLook ?? null })
     } catch (err) {
       setNotice(message(err, 'The character could not be copied.'))
       return null

@@ -34,7 +34,8 @@
 .charLabel { font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
 .charHint { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
 .charRow { display: flex; align-items: center; gap: var(--space-3); min-width: 0; flex-wrap: wrap; }
-.charChip {
+// (Written with the page and the element: the Writer's button reset, `.wUI.wr :where(button)`, would otherwise strip a single class.)
+.charPage button.charChip, .charChip {
   padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-1); color: var(--ink); font: inherit; font-size: var(--text-small); cursor: pointer;
   &[aria-pressed='true'] { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
@@ -106,44 +107,56 @@
 .charOverview { display: flex; flex-direction: column; gap: var(--space-3); }
 .charCaption { text-align: center; font-size: var(--text-small); color: var(--ink-muted); }
 .charSwatch:disabled { opacity: 0.4; cursor: not-allowed; }
+// (The none swatch's cross, past the Writer's button reset.)
+.charPage button.charSwatch--none { background: linear-gradient(135deg, transparent 46%, var(--ink-muted) 46% 54%, transparent 54%), var(--ov-sink-1); }
 
 // ---- the side: the drawers ----
 // ---- the panels ----
 .charPanel--start { align-self: start; }
 .charPanel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
-// ---- the portrait: the card, the sections that open and close, and the dropdowns whose choices are pictures ----
-// (The tile and what is drawn on it are the character's own colours, inside the picture.)
-.charPortrait { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: var(--space-5); }
-.charPortrait > .charPanel:last-child { flex: 1 1 0; min-width: 0; }
-.charPortraitStage { flex: 0 0 320px; min-width: 0; align-self: flex-start; }
+// ---- the look: the stage (the whole figure, the portrait cropped from it and the inventory) and the creator (tabs of picture tiles, swatches and sliders) ----
+// (The tile and what is drawn on it are the character's own colours, inside the picture.) The stage and the creator each scroll on their own.
+.charCreator { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: var(--space-5); }
+.charCreatorStage { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; }
+.charCreatorBar { justify-content: flex-end; align-items: flex-end; }
+.charCreatorView { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); min-width: 0; }
+// The figure and the side (the portrait and the inventory) side by side where the stage has room, else the side under the figure.
+.charCreatorFig { flex: 1 1 180px; min-width: 0; display: flex; justify-content: center; }
+.charCreatorFigArt { display: block; width: 100%; height: 520px; }
+.charCreatorSide { flex: 0 1 240px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .charPortraitCard { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; &--big { align-items: stretch; gap: var(--space-2); .charCardName { font-size: var(--text-title); text-align: center; } } }
 .charPortraitArt { display: block; width: 100%; height: auto; aspect-ratio: 1; }
-// The sections: a heading button for each (the portrait is made of a head, hair, a face and a body; the card is its tile and the name) with its subsections inside.
-// The settings are as long as the page of sections is, and scroll beside the card, which stays where it is.
-.charAcc { gap: 0; padding: var(--space-1); align-self: stretch; min-height: 0; overflow-y: auto; }
-.charAccItem { display: flex; flex-direction: column; & + & { margin-top: var(--space-1); } }
-.charAccHead, .charSubHead { margin: 0; font: inherit; }
-.charAccBtn, .charSubBtn {
-  display: flex; align-items: center; gap: var(--space-2); width: 100%; box-sizing: border-box; border: 0; border-radius: var(--radius-none); background: none; color: var(--ink);
-  font: inherit; text-align: left; cursor: pointer;
-  &:hover { background: var(--ov-sink-1); }
-  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
-  .charAccName { flex: 1 1 auto; min-width: 0; }
-  .charAccChev { display: inline-flex; flex: 0 0 auto; transition: transform 120ms; }
-  &[aria-expanded='false'] .charAccChev { transform: rotate(-90deg); }
-}
-.charAccBtn { min-height: 40px; padding: 0 var(--space-3); font-size: var(--text-ui); font-weight: 600; background: var(--ov-sink-1); &[aria-expanded='true'] { background: var(--ov-sink-2); box-shadow: inset 3px 0 0 var(--accent); } }
-.charAccBody { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0 var(--space-1) var(--space-3); }
-.charSub { display: flex; flex-direction: column; gap: var(--space-2); }
-.charSubBtn { min-height: 30px; padding: 0 var(--space-2); font-size: var(--text-small); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink-muted); }
-.charSub .charPortraitFields { padding: var(--space-1) var(--space-2) var(--space-3); }
-.charPortraitFields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4) var(--space-5); align-content: start; }
-.charHint--wide { grid-column: 1 / -1; margin: 0; }
-// Randomise: the dice, and a lock for each section (a locked section keeps its choices). The lock shows as a small padlock on the section's icon.
-.charRandom { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-1); padding-top: var(--space-2); }
 .charDice { width: 36px; height: 36px; }
-.charLock { position: relative; }
-.charLockMark { position: absolute; right: 1px; bottom: 1px; display: inline-flex; color: var(--ink); }
+.charCreatorPanel { flex: 0 1 460px; min-width: 300px; min-height: 0; padding: 0; gap: 0; }
+// The tabs: words, as the mockup has them (the four parts of a look are not things an icon says); the chosen one is underlined in the accent.
+.charCreatorTabs { display: flex; flex-wrap: wrap; box-shadow: inset 0 -1px 0 var(--hairline); }
+.charCreator button.charCreatorTab {
+  flex: 1 1 auto; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-none); background: none; color: var(--ink); font: inherit; font-size: var(--text-ui); cursor: pointer;
+  &:hover { background: var(--ov-sink-1); }
+  &[aria-selected='true'] { background: var(--ov-sink-1); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+}
+.charCreatorScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); }
+.charCreatorSec { display: flex; flex-direction: column; gap: var(--space-2); & + & { padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--hairline); } }
+.charCreatorSecT {
+  margin: 0; display: flex; align-items: baseline; gap: var(--space-3); font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted);
+  .charHint { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
+}
+.charCreatorSecT > button.charCreatorReset { margin-left: auto; }
+// The sliders' words are longer than a number (170 cm · 5′7″, Middle-aged): a wider column for them.
+.charCreatorScroll .charSlider { grid-template-columns: 84px minmax(0, 1fr) 104px; }
+// Picture tiles: the character with each choice, cropped to where it is; the chosen ones pressed as a chip is.
+.charTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: var(--space-2); &--tall { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } }
+.charCreator button.charTile {
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); min-width: 0; padding: var(--space-1); border: 0; border-radius: var(--radius-none);
+  background: var(--ov-sink-1); color: var(--ink); font: inherit; cursor: pointer;
+  &:hover { background: var(--ov-sink-2); }
+  &[aria-pressed='true'] { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+}
+.charTilePic { display: block; width: 100%; height: auto; aspect-ratio: 1; &--tall { aspect-ratio: 5 / 8; } }
+.charTileCap { font-size: var(--text-small); line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.charTile[aria-pressed='true'] .charTileCap { font-weight: 700; }
 .charStateHead { width: 32px; height: 32px; flex: 0 0 auto; }
 
 .charPick { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
@@ -187,10 +200,10 @@
     .charCardName { order: -1; align-self: stretch; padding: var(--space-1) var(--space-1) 0; }
     .charPortraitArt { flex: 0 0 auto; width: 100%; max-width: 88px; height: auto; aspect-ratio: 1; }
   }
-  .charPortrait { flex: 0 0 auto; flex-direction: column; align-items: stretch; }
-  .charPortraitStage { flex: 0 0 auto; max-width: 360px; }
-  .charPortrait > .charPanel:last-child { flex: 0 0 auto; }
-  .charAcc { overflow-y: visible; align-self: stretch; }
+  .charCreator { flex: 0 0 auto; flex-direction: column; align-items: stretch; }
+  .charCreatorStage, .charCreatorScroll { overflow-y: visible; }
+  .charCreatorPanel { flex: 0 0 auto; min-width: 0; }
+  .charCreatorFigArt { height: 420px; }
 }
 
 // ---- the profile, the relationships and the story ----

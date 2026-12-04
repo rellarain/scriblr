@@ -620,11 +620,15 @@ export interface CharacterState {
   // The old look captured with the state (no longer shown), and how the character looks in this state: a copy of the portrait (none = not captured).
   snapshot?: LegacyLook | null
   portrait?: CharacterPortrait | null
+  // How the character looks from this point, in the character creator (a copy of the look; none = not captured).
+  creatorLook?: CreatorLook | null
 }
 export interface ArcStage { id: string; name: string; note: string; at: string | null }
 export interface LifeEvent { id: string; when: string; title: string; note: string }
 export interface CharacterDoc {
   schemaVersion: number; id: string; name: string; order: number; portrait: CharacterPortrait
+  // How the character looks, made in the character creator (none until it is made: it starts from the portrait).
+  creatorLook?: CreatorLook | null
   look?: LegacyLook; updatedAt: string
   profile: CharacterProfile; possessions: CharacterPossession[]; relationships: CharacterRelationship[]; states: CharacterState[]; arc: ArcStage[]; events: LifeEvent[]
   // The chapters and scenes of the outline the character is tagged on.
@@ -632,7 +636,7 @@ export interface CharacterDoc {
   // What readers may see of the character (absent = nothing).
   reader?: ReaderShare
 }
-export interface CharacterSummary { id: string; name: string; order: number; updatedAt: string; portrait: CharacterPortrait }
+export interface CharacterSummary { id: string; name: string; order: number; updatedAt: string; portrait: CharacterPortrait; creatorLook?: CreatorLook | null }
 
 // ---- items (the library of things that change hands) ----
 // The kinds an item starts with; writers choose from the admin's list (`/api/item-kinds`), and an item keeps a kind the list has dropped.
@@ -664,7 +668,7 @@ export interface ItemDoc {
 }
 export interface ItemSummary { id: string; name: string; kind: string; order: number; updatedAt: string }
 export interface ItemCreate { name?: string; kind?: string }
-export interface CharacterCreate { name?: string; portrait?: CharacterPortrait; look?: LegacyLook }
+export interface CharacterCreate { name?: string; portrait?: CharacterPortrait; look?: LegacyLook; creatorLook?: CreatorLook | null }
 
 
 // ---- the character creator's library (CharacterLibrary in schema.py; app-level, `/api/character-library`) ----
@@ -745,7 +749,8 @@ export interface CharacterLibrary {
   expressions: CreatorExpression[]
   items: CreatorItemPicture[]
 }
-// A character's look from the creator: the sliders, the part chosen in each category (several for accessories), the colours, the pose and the expression.
+// A character's look from the creator: the sliders, the part chosen in each category (several for accessories and marks; an empty list is none, a category left out its
+// default), the colour of each slot and a colour of their own for some parts (a garment's), the card's tile, the pose and the expression.
 export interface CreatorBodySliders {
   // -1 to 1: shorter to taller, slighter to heavier; flatter to fuller (-1 to 1).
   height: number; build: number; chest: number
@@ -758,6 +763,10 @@ export interface CreatorLook {
   body: CreatorBodySliders
   parts: Partial<Record<CreatorCategory, string[]>>
   colours: Partial<Record<CreatorSlot, string>>
+  // A chosen part's own colour (keyed by its id): its shapes in its slot take it instead of the slot's (a jacket and boots both of the third clothes colour).
+  partColours?: Record<string, string>
+  // The card's tile behind the portrait, "#rrggbb" (empty: the default tile).
+  tile?: string
   pose: string
   expression: string
 }

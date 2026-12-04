@@ -70,7 +70,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'characters', dir: 'Characters', title: 'Characters: the cast builder', group: 'Outline', height: 760,
-    summary: 'Project > Characters, where the cast is built: the list of characters and, in the Portrait section, a flat portrait card drawn from a set of choices made with picture dropdowns, on one page of collapsible sections (head, hair, face, body, fantasy, card) that scrolls beside the card, with Randomise and a lock for each section.',
+    summary: 'Project > Characters, where the cast is built: the list of characters and, in the Look section, the character creator: the whole figure and the portrait cropped from it, with the inventory, beside four tabs (body, face, hair and colours, clothes and accessories) of picture tiles, swatches and sliders.',
   },
   {
     id: 'character-figure', dir: 'CharacterFigure', title: 'Character creator: the figure', group: 'Outline', height: 980,

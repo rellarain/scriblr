@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import type { CreatorLook } from '../../../../../api/types'
+import { defaultPortrait } from '../portrait/defaults'
+import { AGES } from './figure'
+import { HAIRSTYLES } from './hairstyles'
+import {
+  BODY_PRESETS, DEFAULT_TILE, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, defaultLook, hairOfPortrait, heightText, lookOfPortrait, presetOf,
+  rollLook, setColour, setPartColour, widthText, withPreset,
+} from './look'
+import { starterLibrary } from './starterSet'
+
+const lib = starterLibrary()
+const ids = (cat: string) => new Set(lib.parts.filter(p => p.category === cat).map(p => p.id))
+
+describe('the look a character starts with', () => {
+  it('names parts the starter set has, in every category a figure needs, and lets the lips follow the skin', () => {
+    const look = defaultLook()
+    for (const [cat, chosen] of Object.entries(look.parts)) for (const id of chosen ?? []) expect(ids(cat).has(id), id).toBe(true)
+    expect(Object.keys(look.parts).sort()).toEqual(['bottom', 'brows', 'ears', 'eyes', 'hair', 'head', 'mouth', 'nose', 'shoes', 'top'])
+    expect(look.colours.lips).toBeUndefined()
+    expect(look.tile).toBe(DEFAULT_TILE)
+  })
+
+  it('reads what is chosen in a category: the look\'s, else the first of a part of the face, else none', () => {
+    const look: CreatorLook = { ...defaultLook(), parts: { hair: ['hair.afro'] } }
+    expect(chosenIn(lib, look, 'hair')).toEqual(['hair.afro'])
+    expect(chosenIn(lib, look, 'eyes')).toEqual([lib.parts.find(p => p.category === 'eyes')!.id])
+    expect(chosenIn(lib, look, 'top')).toEqual([])
+  })
+})
+
+describe('choosing a part', () => {
+  it('puts one of a kind on, or none; and a part of a category of several on or off', () => {
+    let look = choose(defaultLook(), 'hair', 'hair.afro')
+    expect(look.parts.hair).toEqual(['hair.afro'])
+    expect(choose(look, 'hair', null).parts.hair).toEqual([])
+    look = choose(look, 'accessory', 'accessory.belt')
+    look = choose(look, 'accessory', 'accessory.bag')
+    expect(look.parts.accessory).toEqual(['accessory.belt', 'accessory.bag'])
+    expect(choose(look, 'accessory', 'accessory.belt').parts.accessory).toEqual(['accessory.bag'])
+    expect(choose(look, 'marks', null).parts.marks).toEqual([])
+  })
+
+  it('takes off the top and bottoms for a dress, and the dress for a top or bottoms', () => {
+    const dressed = choose(defaultLook(), 'dress', 'dress.sundress')
+    expect(dressed.parts).toMatchObject({ dress: ['dress.sundress'], top: [], bottom: [] })
+    expect(choose(dressed, 'top', 'top.tank').parts).toMatchObject({ top: ['top.tank'], dress: [] })
+    expect(choose(dressed, 'bottom', 'bottom.slim').parts).toMatchObject({ bottom: ['bottom.slim'], dress: [] })
+    // none of a dress leaves the rest as it is
+    expect(choose(dressed, 'dress', null).parts).toMatchObject({ dress: [], top: [], bottom: [] })
+  })
+
+  it('gives a garment the colour of the one of its kind it replaces, and keeps the colours of the rest', () => {
+    let look = setPartColour(defaultLook(), 'top.tee', '#a5492f')
+    look = setPartColour(look, 'shoes.sneakers', '#2f2c2b')
+    look = choose(look, 'top', 'top.tank')
+    expect(look.partColours).toEqual({ 'top.tank': '#a5492f', 'shoes.sneakers': '#2f2c2b' })
+    // a garment that has its own colour keeps it; none takes the colour off
+    expect(choose(setPartColour(look, 'top.shirt', '#e9dfc8'), 'top', 'top.shirt').partColours?.['top.shirt']).toBe('#a5492f')
+    expect(setPartColour(look, 'top.tank', null).partColours).toEqual({ 'shoes.sneakers': '#2f2c2b' })
+  })
+
+  it('sets a slot\'s colour, and none takes it out', () => {
+    const look = setColour(defaultLook(), 'lips', '#a5525a')
+    expect(look.colours.lips).toBe('#a5525a')
+    expect(setColour(look, 'lips', null).colours).not.toHaveProperty('lips')
+  })
+
+  it('offers a garment the clothes\' colours, its own slot\'s first, each once', () => {
+    const list = clothesSwatches(lib, 'cloth3')
+    expect(list.slice(0, 4)).toEqual(lib.palettes.find(p => p.slot === 'cloth3')!.swatches.map(s => s.color))
+    expect(new Set(list).size).toBe(list.length)
+    expect(list.length).toBeGreaterThan(15)
+  })
+})
+
+describe('the body', () => {
+  it('starts from a preset that sets the build and the widths and keeps the height, the age and the chest', () => {
+    const look: CreatorLook = { ...defaultLook(), body: { ...defaultLook().body, height: 0.4, age: 'older', chest: 0.5 } }
+    expect(presetOf(look)).toBe('average')
+    for (const p of BODY_PRESETS) {
+      const next = withPreset(look, p.id)
+      expect(presetOf(next)).toBe(p.id)
+      expect(bodyOf(next)).toMatchObject({ height: 0.4, age: 'older', chest: 0.5, ...p.body })
+    }
+    expect(presetOf({ ...look, body: { ...look.body, waist: 1.27 } })).toBeNull()
+  })
+
+  it('says the sliders in words', () => {
+    expect(heightText(bodyOf(defaultLook()))).toBe('170 cm · 5′7″')
+    expect(heightText({ ...bodyOf(defaultLook()), height: 1 })).toBe('182 cm · 6′0″')
+    expect(heightText({ ...bodyOf(defaultLook()), age: 'infant' })).toBe('70 cm · 2′4″')
+    expect([buildText(-1), buildText(-0.4), buildText(0), buildText(0.4), buildText(1)]).toEqual(['Very slight', 'Slim', 'Average', 'Solid', 'Heavy'])
+    expect([widthText(1), widthText(1.04), widthText(0.9)]).toEqual(['Average', '+4 %', '−10 %'])
+    expect([chestText(-1), chestText(-0.3), chestText(0), chestText(0.3), chestText(0.6), chestText(1)]).toEqual(['Pecs', 'Light pecs', 'Flat', 'Small breasts', 'Breasts', 'Full breasts'])
+    expect(AGES.map(a => ageText(a.id))).toEqual(AGES.map(a => a.name))
+  })
+})
+
+describe('a roll of the dice', () => {
+  it('makes a whole look of the library\'s parts and colours, and keeps the age and the tile', () => {
+    let seed = 7
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
+    const start: CreatorLook = { ...defaultLook(), body: { ...defaultLook().body, age: 'child' }, tile: '#cfe0dc', colours: { ...defaultLook().colours, lips: '#a5525a' } }
+    for (let i = 0; i < 30; i += 1) {
+      const look = rollLook(lib, start, rnd)
+      expect(look.body.age).toBe('child')
+      expect(look.tile).toBe('#cfe0dc')
+      // a child has no beard; the lips follow the new skin
+      expect(look.parts.facialHair).toEqual([])
+      expect(look.colours.lips).toBeUndefined()
+      for (const cat of ['head', 'ears', 'eyes', 'nose', 'mouth', 'shoes'] as const) expect(look.parts[cat]?.length, cat).toBe(1)
+      for (const [cat, chosen] of Object.entries(look.parts)) for (const id of chosen ?? []) expect(ids(cat).has(id), id).toBe(true)
+      // a dress or a top and bottoms, never both
+      expect((look.parts.dress?.length ?? 0) > 0).toBe((look.parts.top?.length ?? 0) === 0 && (look.parts.bottom?.length ?? 0) === 0)
+      expect(lib.palettes.find(p => p.slot === 'skin')!.swatches.map(s => s.color)).toContain(look.colours.skin)
+    }
+  })
+})
+
+describe('an old portrait as a look', () => {
+  it('takes the face, the build, the age and the colours the portrait chose', () => {
+    const p = { ...defaultPortrait(), age: 'older', build: 'broad', headShape: 'heart', ears: 'large', eyes: 'monolid', brows: 'bushy', nose: 'roman', mouth: 'thin', facialHair: 'goatee', skin: '#8d5524', hairColor: '#9a958f', eyeColor: '#3f6b9a', lipColor: null, tileColor: '#d9d0ec', shoulderWidth: 1.1 }
+    const look = lookOfPortrait(p)
+    expect(look.parts).toMatchObject({ head: ['head.heart'], ears: ['ears.large'], eyes: ['eyes.monolid'], brows: ['brows.bushy'], nose: ['nose.roman'], mouth: ['mouth.thin'], facialHair: ['facial.goatee'] })
+    for (const [cat, chosen] of Object.entries(look.parts)) for (const id of chosen ?? []) expect(ids(cat).has(id), id).toBe(true)
+    expect(look.body).toMatchObject({ age: 'older', build: 0.2 })
+    expect(look.body.shoulders).toBeCloseTo(1.265)
+    expect(look.colours).toEqual({ skin: '#8d5524', hair: '#9a958f', eyes: '#3f6b9a' })
+    expect(look.tile).toBe('#d9d0ec')
+    expect(lookOfPortrait({ ...p, brows: 'none', facialHair: 'none', lipColor: '#a5525a' })).toMatchObject({ parts: { brows: [], facialHair: [] }, colours: { lips: '#a5525a' } })
+  })
+
+  it('dresses it in the top of the portrait\'s neckline, in its colour, with trousers and shoes', () => {
+    const look = lookOfPortrait({ ...defaultPortrait(), top: 'turtle', topColor: '#2f4a5a' })
+    expect(look.parts).toMatchObject({ top: ['top.turtleneck'], bottom: ['bottom.trousers'], shoes: ['shoes.sneakers'] })
+    expect(look.partColours).toEqual({ 'top.turtleneck': '#2f4a5a' })
+    expect(lookOfPortrait({ ...defaultPortrait(), top: 'sweetheart' }).parts.top).toEqual(['top.scoop'])
+  })
+
+  it('finds the nearest hairstyle: each of the starter set as itself, bald as none', () => {
+    for (const [id, , h] of HAIRSTYLES) {
+      expect(hairOfPortrait({ hairStyle: 'plain', hairFront: 'none', hairline: 'rounded', ...h }), id).toBe(`hair.${id}`)
+    }
+    expect(hairOfPortrait({ ...defaultPortrait(), hairLength: 'bald' })).toBeNull()
+    expect(hairOfPortrait({ ...defaultPortrait() })).toBe('hair.crop')
+    // a length the starter set does not have takes the nearest
+    expect(hairOfPortrait({ ...defaultPortrait(), hairLength: 'knee', hairTexture: '1A' })).toBe('hair.verylong')
+  })
+})

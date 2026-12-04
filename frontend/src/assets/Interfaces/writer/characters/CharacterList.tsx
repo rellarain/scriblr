@@ -1,24 +1,24 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { CharacterPortrait } from '../../../../api/types'
+import type { CharacterPortrait, CreatorLook } from '../../../../api/types'
 import { CheckIcon, CloseIcon, CopyIcon, ExportIcon, ImportIcon, PlusIcon, TrashIcon } from '../../../icons'
 import SideResizer from '../levels/SideResizer'
 import { saveBlob } from '../maps/mapExport'
 import { useStoredState } from '../storage'
 import { characterFileName, importRows, parseCharacterFile, type CharacterChoice, type CharacterFile } from './charFile'
 import { clampListWidth, LIST_DEFAULT_W, LIST_WIDTH_KEY, listVars } from './listWidth'
+import { tileOf } from './CharacterArt'
+import { DEFAULT_TILE } from './creator/look'
 import { PortraitCard } from './PortraitCard'
 import { readableInk } from './portrait/colour'
-import { defaultPortrait } from './portrait/defaults'
 import type { Characters } from './useCharacters'
 
-const DEFAULT_TILE = defaultPortrait().tileColor
 const HEX = /^#[0-9a-fA-F]{6}$/
 
-// The colours a character's card is drawn in: the colour of the portrait's tile as the background, and an ink that can be read on it (the tile can be any colour at all). They
+// The colours a character's card is drawn in: the colour of their tile as the background, and an ink that can be read on it (the tile can be any colour at all). They
 // are the character's own, so they are set on the card itself and the stylesheet only refers to them.
-function cardColours(portrait: CharacterPortrait | undefined): CSSProperties {
-  const wanted = portrait?.tileColor
-  const tile = wanted && HEX.test(wanted) ? wanted : DEFAULT_TILE
+function cardColours(c: { portrait?: CharacterPortrait | null; creatorLook?: CreatorLook | null }): CSSProperties {
+  const wanted = tileOf(c)
+  const tile = HEX.test(wanted) ? wanted : DEFAULT_TILE
   return { '--cardBg': tile, '--cardInk': readableInk(tile) } as CSSProperties
 }
 
@@ -70,11 +70,11 @@ export function CharacterList({ c }: { c: Characters }) {
           {c.cast.map(ch => {
             // The open character's portrait is the live one (a change that is not saved yet shows); the others are as saved.
             const live = c.doc?.id === ch.id ? c.doc : ch
-            const { portrait } = live
+            const { portrait, creatorLook } = live
             return (
-              <li key={ch.id} className={`charRowItem charRowItem--card${ch.id === c.openId ? ' charRowItem--on' : ''}`} style={cardColours(portrait)}>
+              <li key={ch.id} className={`charRowItem charRowItem--card${ch.id === c.openId ? ' charRowItem--on' : ''}`} style={cardColours(live)}>
                 <button type="button" className="charRowMain" aria-label={`Open ${ch.name}`} aria-current={ch.id === c.openId ? 'true' : undefined} title={`Open ${ch.name}`} onClick={() => { void c.open(ch.id) }}>
-                  <PortraitCard portrait={portrait} name={ch.name} className="charRowCard" />
+                  <PortraitCard portrait={portrait} look={creatorLook} name={ch.name} className="charRowCard" />
                 </button>
                 <span className="charRowTools">
                   <button type="button" className="charIconBtn charRowTool" aria-label={`Save ${ch.name} to a file`} title={`Save ${ch.name} to a file`} onClick={() => { void exportThem([ch.id], ch.name) }}><ExportIcon size={16} /></button>

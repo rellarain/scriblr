@@ -66,26 +66,28 @@ describe('the cast section', () => {
     await goto(user, 'The cast')
     const age = within(await screen.findByRole('region', { name: 'Age' }))
     expect(age.getByRole('button', { name: /Change Ada to this/ })).toBeDisabled()
-    await user.click(age.getByRole('button', { name: 'Show Ada as: Adult (30s)' }))
+    await user.click(age.getByRole('button', { name: 'Show Ada as: Adult' }))
     await user.click(within(screen.getByRole('listbox', { name: 'Show Ada as' })).getByRole('option', { name: 'Elderly' }))
     expect(age.getByRole('img', { name: 'Ada, elderly' })).toBeInTheDocument()
     expect(age.getByRole('img', { name: 'Ada, as they are' })).toBeInTheDocument()
     await user.click(age.getByRole('button', { name: 'Make a copy at this age' }))
     await waitFor(() => expect(bodies(backend, 'POST').at(-1)?.name).toBe('Ada, elderly'))
-    expect(bodies(backend, 'POST').at(-1).portrait).toMatchObject({ age: 'elderly', skin: trio()[0].portrait.skin })
+    // the copy has the look at that age (the rest of it as Ada's), and her portrait as it was
+    expect(bodies(backend, 'POST').at(-1).creatorLook).toMatchObject({ body: { age: 'elderly' }, colours: { skin: trio()[0].portrait.skin } })
+    expect(bodies(backend, 'POST').at(-1).portrait).toEqual(trio()[0].portrait)
   })
 
-  it('changes the open character to the aged portrait, as one edit to save', async () => {
+  it('changes the open character to the look at that age, as one edit to save', async () => {
     const { backend, user } = await openConsole()
     await goto(user, 'The cast')
     const age = within(await screen.findByRole('region', { name: 'Age' }))
-    await user.click(age.getByRole('button', { name: 'Show Ada as: Adult (30s)' }))
+    await user.click(age.getByRole('button', { name: 'Show Ada as: Adult' }))
     await user.click(within(screen.getByRole('listbox', { name: 'Show Ada as' })).getByRole('option', { name: 'Child' }))
     await user.click(age.getByRole('button', { name: /Change Ada to this/ }))
     expect(age.getByRole('button', { name: /Change Ada to this/ })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait.age).toBe('child')
+    expect(lastPut(backend).creatorLook?.body.age).toBe('child')
   })
 
   it('takes the beard off a character shown as a child', async () => {
@@ -94,11 +96,11 @@ describe('the cast section', () => {
     const { backend, user } = await openConsole([bearded])
     await goto(user, 'The cast')
     const age = within(await screen.findByRole('region', { name: 'Age' }))
-    await user.click(age.getByRole('button', { name: 'Show Ada as: Adult (30s)' }))
+    await user.click(age.getByRole('button', { name: 'Show Ada as: Adult' }))
     await user.click(within(screen.getByRole('listbox', { name: 'Show Ada as' })).getByRole('option', { name: 'Child' }))
     await user.click(age.getByRole('button', { name: 'Make a copy at this age' }))
     await waitFor(() => expect(bodies(backend, 'POST')).toHaveLength(1))
-    expect(bodies(backend, 'POST')[0].portrait).toMatchObject({ age: 'child', facialHair: 'none' })
+    expect(bodies(backend, 'POST')[0].creatorLook).toMatchObject({ body: { age: 'child' }, parts: { facialHair: [] } })
   })
 })
 

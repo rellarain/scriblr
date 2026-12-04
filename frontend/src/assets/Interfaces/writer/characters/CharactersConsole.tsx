@@ -3,7 +3,7 @@ import type { OutlineNode, PlotNode } from '../../../../api/types'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
-import { ClockIcon, ExportIcon, FaceIcon, ImageIcon, LinkIcon, ListIcon, PencilIcon, RedoIcon, TeamIcon, UserIcon } from '../../../icons'
+import { BodyIcon, ClockIcon, ExportIcon, FaceIcon, ImageIcon, LinkIcon, ListIcon, PencilIcon, RedoIcon, TeamIcon } from '../../../icons'
 import { CharacterList } from './CharacterList'
 import { AppearanceSection } from './AppearanceSection'
 import { CastSection } from './CastSection'
@@ -15,7 +15,7 @@ import { ForReadersSection } from './ForReadersSection'
 import { useCast } from './castStore'
 import { V2_FEATURES } from '../../../../features'
 import { exportSheet } from './sheet'
-import { PortraitSection } from './PortraitSection'
+import { CreatorSection } from './CreatorSection'
 import { ProfileSection } from './ProfileSection'
 import { RelationshipsSection } from './RelationshipsSection'
 import { StorySection } from './StorySection'
@@ -27,7 +27,7 @@ export type CharacterSection = 'appearance' | 'portrait' | 'profile' | 'relation
 type Section = CharacterSection
 const SECTIONS: Array<{ section: Section; label: string; Icon: typeof FaceIcon }> = [
   { section: 'appearance', label: 'Appearance', Icon: PencilIcon },
-  { section: 'portrait', label: 'Portrait', Icon: UserIcon },
+  { section: 'portrait', label: 'Look', Icon: BodyIcon },
   { section: 'profile', label: 'Profile', Icon: ListIcon },
   { section: 'relationships', label: 'Relationships', Icon: LinkIcon },
   { section: 'story', label: 'Story', Icon: ClockIcon },
@@ -35,9 +35,9 @@ const SECTIONS: Array<{ section: Section; label: string; Icon: typeof FaceIcon }
   // What readers see comes with publishing, in a later version (features.ts).
   ...(V2_FEATURES ? [{ section: 'readers' as const, label: 'For readers', Icon: ExportIcon }] : []),
 ]
-// Project > Characters: the cast. A list of characters and, for the open one, what to work on: its appearance in words, its portrait (a card drawn from a handful of choices,
-// made with dropdowns in tabs; the character creator replaces it, roadmap slice C3), its profile, relationships and story, the cast as a whole, and what readers see. Edits
-// save the way the Writer's do: the Save button, and autosave when the user has turned it on.
+// Project > Characters: the cast. A list of characters and, for the open one, what to work on: its appearance in words, its look (the character creator: the whole figure
+// and the portrait cropped from it, made from picture tiles, swatches and a few sliders, with the inventory beside it), its profile, relationships and story, the cast as a
+// whole, and what readers see. Edits save the way the Writer's do: the Save button, and autosave when the user has turned it on.
 export default function CharactersConsole({ projectId, outline = [], plotNodes = [], onOpenPlot, onOpenScene, initialSection = 'appearance' }: {
   projectId: string; outline?: OutlineNode[]; plotNodes?: PlotNode[]; onOpenPlot?: (nodeId: string) => void; onOpenScene?: (nodeId: string) => void; initialSection?: CharacterSection
 }) {
@@ -101,7 +101,7 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
         <div className="charSplit">
           <CharacterList c={c} />
           {doc && section === 'appearance' && <AppearanceSection doc={doc} edit={c.edit} rename={c.rename} />}
-          {doc && section === 'portrait' && <PortraitSection doc={doc} edit={c.edit} rename={c.rename} />}
+          {doc && section === 'portrait' && <CreatorSection projectId={projectId} doc={doc} edit={c.edit} outline={outline} />}
           {doc && section === 'profile' && <ProfileSection doc={doc} edit={c.edit} />}
           {doc && section === 'relationships' && <RelationshipsSection projectId={projectId} c={c} doc={doc} points={points} />}
           {doc && section === 'cast' && <CastSection c={c} cast={all} doc={doc} onOpen={id => { void c.open(id) }} />}

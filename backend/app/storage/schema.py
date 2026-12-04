@@ -7,6 +7,8 @@ import re
 
 from pydantic import BaseModel, BeforeValidator, Field, PrivateAttr, field_validator, model_validator
 
+from .character_library_schema import CreatorLook, creator_look_or_none
+
 SCHEMA_VERSION = 2
 # The version of the project.json file as a whole (ProjectFile.schemaVersion), which a build refuses to write over when the file is newer than it
 # knows (see project_store). 2: one file per project; 3: plot clusters; 4: tree history as sparse keyframes and deltas (tree_pack);
@@ -3610,11 +3612,18 @@ class CharacterState(BaseModel):
     snapshot: Optional[CharacterLook] = None
     # How the character looks in this state (a copy of the portrait); none = not captured.
     portrait: Optional[CharacterPortrait] = None
+    # How the character looks from this point, in the character creator (a copy of the look); none = not captured.
+    creatorLook: Optional[CreatorLook] = None
 
     @field_validator("portrait", mode="before")
     @classmethod
     def _state_portrait(cls, value: Any) -> Any:
         return _portrait_or_none(value)
+
+    @field_validator("creatorLook", mode="before")
+    @classmethod
+    def _state_look(cls, value: Any) -> Any:
+        return creator_look_or_none(value)
 
     @field_validator("at", "storyTime", mode="before")
     @classmethod
@@ -3709,6 +3718,8 @@ class CharacterDoc(BaseModel):
     # The old figure's look, no longer drawn: it is kept as it was so that nothing the author made is lost.
     look: CharacterLook = Field(default_factory=CharacterLook)
     portrait: CharacterPortrait = Field(default_factory=CharacterPortrait)
+    # How the character looks, made in the character creator (C3); none = not made yet (the creator starts from the portrait).
+    creatorLook: Optional[CreatorLook] = None
     profile: CharacterProfile = Field(default_factory=CharacterProfile)
     possessions: list[CharacterPossession] = Field(default_factory=list)
     relationships: list[CharacterRelationship] = Field(default_factory=list)
@@ -3783,6 +3794,11 @@ class CharacterDoc(BaseModel):
     @classmethod
     def _portrait(cls, value: Any) -> Any:
         return _portrait_or_default(value)
+
+    @field_validator("creatorLook", mode="before")
+    @classmethod
+    def _creator_look(cls, value: Any) -> Any:
+        return creator_look_or_none(value)
 
 
 class EditionMap(BaseModel):

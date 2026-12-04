@@ -1,9 +1,11 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+from ..storage.character_library_schema import CreatorLook, creator_look_or_none
 
 from ..deps import get_storage_root
 from ..storage import project_store as store
@@ -17,8 +19,9 @@ class CharacterSummary(BaseModel):
     name: str
     order: int
     updatedAt: datetime
-    # The portrait, for the card each character has in the cast list.
+    # The portrait and the creator's look (none until it is made), for the card each character has in the cast list.
     portrait: CharacterPortrait
+    creatorLook: Optional[CreatorLook] = None
 
 
 class CharacterCreate(BaseModel):
@@ -27,17 +30,27 @@ class CharacterCreate(BaseModel):
     portrait: CharacterPortrait = Field(default_factory=CharacterPortrait)
     # The old figure's look, kept for a copy or a file that carries one; nothing draws it any more.
     look: CharacterLook = Field(default_factory=CharacterLook)
+    # The creator's look to start from (a copy, an aged copy, a file's); none = made from the portrait when it is first opened.
+    creatorLook: Optional[CreatorLook] = None
 
     @field_validator("portrait", mode="before")
     @classmethod
     def _portrait(cls, value: Any) -> Any:
         return value if isinstance(value, (dict, CharacterPortrait)) else {}
 
+    @field_validator("creatorLook", mode="before")
+    @classmethod
+    def _creator_look(cls, value: Any) -> Any:
+        return creator_look_or_none(value)
+
 
 @router.get("", response_model=list[CharacterSummary])
 def list_characters(project_id: str, root: Path = Depends(get_storage_root)) -> list[dict]:
-    """The project's characters (id, name, order, portrait): the cast list."""
-    return [{"id": c.id, "name": c.name, "order": c.order, "updatedAt": c.updatedAt, "portrait": c.portrait} for c in store.list_characters(root, project_id)]
+    """The project's characters (id, name, order, portrait and look): the cast list."""
+    return [
+        {"id": c.id, "name": c.name, "order": c.order, "updatedAt": c.updatedAt, "portrait": c.portrait, "creatorLook": c.creatorLook}
+        for c in store.list_characters(root, project_id)
+    ]
 
 
 @router.get("/all", response_model=list[CharacterDoc])
@@ -52,7 +65,7 @@ def create_character(project_id: str, body: CharacterCreate, root: Path = Depend
         existing = store.list_characters(root, project_id)
         if len(existing) >= CHARACTER_MAX_PER_PROJECT:
             raise HTTPException(status_code=422, detail=f"a project holds at most {CHARACTER_MAX_PER_PROJECT} characters")
-        doc = CharacterDoc(id=store.new_id("chr"), name=body.name, order=max((c.order for c in existing), default=-1) + 1, look=body.look, portrait=body.portrait)
+        doc = CharacterDoc(id=store.new_id("chr"), name=body.name, order=max((c.order for c in existing), default=-1) + 1, look=body.look, portrait=body.portrait, creatorLook=body.creatorLook)
         store.save_character(root, project_id, doc)
     return doc
 

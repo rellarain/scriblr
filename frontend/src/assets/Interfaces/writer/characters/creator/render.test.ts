@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { CharacterLibrary, CreatorBody, CreatorLook, CreatorPart } from '../../../../../api/types'
 import { AVERAGE_BODY, figureOf, skeletonOf, torsoWidth, widthAt } from './figure'
-import { outline, shade } from './geometry'
-import { colourOf, partsOf, renderLook } from './render'
+import { naturalLips, outline, shade } from './geometry'
+import { colourOf, cropOf, partsOf, renderLook } from './render'
 import { starterLibrary } from './starterSet'
 
 // A small body: the head 0 to 100 tall and 40 half wide, 650 below the chin, a torso 80 wide at the shoulders and 60 at the hips, limbs 100 long and 10 half wide.
@@ -185,5 +185,44 @@ describe('the starter set', () => {
     const here = path.dirname(fileURLToPath(import.meta.url))
     const seed = JSON.parse(readFileSync(path.resolve(here, '../../../../../../../backend/app/seed/character_library.json'), 'utf-8')) as CharacterLibrary
     expect(seed).toEqual(starterLibrary())
+  })
+})
+
+describe('a part\'s own colour, the lips and the crops (C3)', () => {
+  it('draws a part\'s shapes of its own slot in its own colour, and a shape of another slot in that slot\'s', () => {
+    const coat = part('outer.coat', { category: 'outer', slot: 'cloth3', shapes: [{ points: square(), tone: 'base' }, { points: square(0.5), tone: 'shadow' }, { points: square(0.2), tone: 'base', slot: 'metal' }] })
+    const l = look({ parts: { outer: ['outer.coat'] }, colours: { cloth3: '#223344', metal: '#a8a8b0' }, partColours: { 'outer.coat': '#a5492f' } })
+    const fills = renderLook(lib([coat]), l).shapes.filter(s => s.part === 'outer.coat').map(s => s.fill)
+    expect(fills).toEqual(['#a5492f', shade('#a5492f'), '#a8a8b0'])
+    // without a colour of its own, it is its slot's
+    expect(renderLook(lib([coat]), { ...l, partColours: {} }).shapes.filter(s => s.part === 'outer.coat')[0].fill).toBe('#223344')
+  })
+
+  it('draws lips the look leaves out in the skin\'s natural lip colour, and chosen lips as chosen', () => {
+    expect(colourOf(lib([]), look({ colours: { skin: '#8d5524' } }), 'lips')).toBe(naturalLips('#8d5524'))
+    expect(colourOf(lib([]), look({ colours: {} }), 'lips')).toBe(naturalLips('#d9a07a'))
+    expect(colourOf(lib([]), look({ colours: { skin: '#8d5524', lips: '#a5525a' } }), 'lips')).toBe('#a5525a')
+    expect(naturalLips('#f6ddc9')).not.toBe(naturalLips('#43291c'))
+  })
+
+  it('crops a square round each feature of the face, and round where a garment is', () => {
+    const s = starterLibrary()
+    const d = renderLook(s, look())
+    const F = d.figure
+    const inside = (b: { x: number; y: number; w: number; h: number }, x: number, y: number) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h
+    const head = (id: string): [number, number] => { const [u, v] = F.landmarks[id]; return [100 + u * F.head.half, F.head.top + (F.head.chin - F.head.top) * v] }
+    for (const crop of ['head', 'face', 'eyes', 'brows', 'nose', 'mouth', 'ears', 'torso', 'long', 'legs', 'feet', 'waist'] as const) {
+      const b = cropOf(d, crop)
+      expect(b.w, crop).toBeCloseTo(b.h, 5)
+      expect(b.w, crop).toBeGreaterThan(10)
+    }
+    // the eyes and the brows are cropped round the eye on the left of the picture, with the right one running off the edge
+    expect(inside(cropOf(d, 'eyes'), 200 - head('eye')[0], head('eye')[1])).toBe(true)
+    expect(inside(cropOf(d, 'nose'), ...head('noseTip'))).toBe(true)
+    expect(inside(cropOf(d, 'mouth'), 100, head('lipUp')[1])).toBe(true)
+    expect(inside(cropOf(d, 'feet'), d.skeleton.R.ankle[0], d.skeleton.R.ankle[1])).toBe(true)
+    expect(inside(cropOf(d, 'torso'), 100, F.neck.base)).toBe(true)
+    expect(cropOf(d, 'figure')).toEqual(d.box)
+    expect(cropOf(d, 'portrait')).toEqual(d.portrait)
   })
 })

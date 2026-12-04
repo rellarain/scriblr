@@ -11,11 +11,11 @@ const fail = (status: number, detail: string): MockAnswer => ({ status, body: { 
 const AT = '2026-11-02T12:00:00.000Z'
 
 export function summaryOf(c: CharacterDoc): CharacterSummary {
-  return { id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait }
+  return { id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait, creatorLook: c.creatorLook ?? null }
 }
 
 export function newCharacter(id: string, body: CharacterCreate, order: number): CharacterDoc {
-  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed character', order, portrait: body.portrait ? normalizePortrait(body.portrait) : defaultPortrait(), look: body.look ?? {}, ...emptyStory(), updatedAt: AT }
+  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed character', order, portrait: body.portrait ? normalizePortrait(body.portrait) : defaultPortrait(), creatorLook: body.creatorLook ?? null, look: body.look ?? {}, ...emptyStory(), updatedAt: AT }
 }
 
 export function createMockCharacters(initial: CharacterDoc[] = []) {

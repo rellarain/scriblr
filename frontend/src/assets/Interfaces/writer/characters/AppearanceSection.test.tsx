@@ -86,10 +86,10 @@ describe('the Appearance section', () => {
     expect(backend.of('PUT')).toHaveLength(0)
   })
 
-  it('goes to the portrait from the Portrait button and back', async () => {
+  it('goes to the look from the Look button and back', async () => {
     const { user } = await open()
-    expect(screen.queryByRole('button', { name: 'Look' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Portrait' }))
+    expect(screen.queryByRole('button', { name: 'Portrait' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Look' }))
     expect(await screen.findByRole('img', { name: 'Ada, portrait' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Appearance' }))
     expect(field('Hair')).toBeInTheDocument()

@@ -366,3 +366,47 @@ def test_the_old_mannequin_figures_are_dropped_and_the_rest_of_the_character_kep
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["schemaVersion"] >= 9 and "figureModels" not in saved and "figure" not in saved["characters"][c["id"]]
     assert (storage_root / pid / "project.json.v8.bak").exists()
+
+
+# ---- the character creator's look (C3) ----
+
+def test_a_creator_look_is_repaired_never_refused() -> None:
+    from app.storage.character_library_schema import CreatorLook
+
+    look = CreatorLook.model_validate({
+        "body": {"height": 5, "build": "x", "chest": -0.4, "age": "ancient", "waist": 0.2, "hips": 1.2},
+        "parts": {"hair": ["hair.afro", "hair.afro", "bad id!"], "wings": ["wing.big"], "accessory": [f"accessory.a{i}" for i in range(20)], "top": "top.tee"},
+        "colours": {"skin": "#8D5524", "hair": "brown", "nope": "#ffffff"},
+        "partColours": {"top.tee": "#A5492F", "outer.coat": "red"},
+        "tile": "#E6D6C3", "pose": "  ", "expression": 3,
+    })
+    assert look.body.height == 1 and look.body.build == 0 and look.body.chest == -0.4 and look.body.age == "adult"
+    assert look.body.waist == 0.7 and look.body.hips == 1.2 and look.body.neck == 1
+    # a category the library does not have, and an id that is not one, are dropped; an id kept once; at most 12 in a category
+    assert look.parts == {"hair": ["hair.afro"], "accessory": [f"accessory.a{i}" for i in range(12)]}
+    assert look.colours == {"skin": "#8d5524"} and look.partColours == {"top.tee": "#a5492f"}
+    assert look.tile == "#e6d6c3" and look.pose == "standing" and look.expression == "neutral"
+
+
+def test_a_character_has_no_creator_look_until_one_is_made_and_a_broken_one_is_none() -> None:
+    assert CharacterDoc(id="c1").creatorLook is None
+    assert CharacterDoc(id="c1", creatorLook="x").creatorLook is None
+    assert CharacterState(id="s1", creatorLook=[1]).creatorLook is None
+    assert CharacterDoc(id="c1", creatorLook={}).creatorLook.pose == "standing"
+
+
+def test_a_creator_look_is_saved_with_the_character_and_its_states_and_shown_in_the_list(client: TestClient) -> None:
+    pid = _project(client)
+    look = {"body": {"height": 0.3, "age": "young"}, "parts": {"hair": ["hair.afro"], "top": ["top.tank"], "accessory": ["accessory.belt", "accessory.bag"]},
+            "colours": {"skin": "#8d5524"}, "partColours": {"top.tank": "#7b8440"}, "tile": "#cfe0dc", "pose": "walking"}
+    made = _new(client, pid, name="Mara", creatorLook=look)
+    assert made["creatorLook"]["parts"]["accessory"] == ["accessory.belt", "accessory.bag"] and made["creatorLook"]["body"]["age"] == "young"
+    plain = _new(client, pid, name="Tobin")
+    assert plain["creatorLook"] is None
+    made["states"] = [{"id": "s1", "at": "", "creatorLook": {**look, "parts": {"hair": ["hair.crop"]}}}]
+    made["creatorLook"]["pose"] = "sitting"
+    assert client.put(f"/api/projects/{pid}/characters/{made['id']}", json=made).status_code == 200
+    got = client.get(f"/api/projects/{pid}/characters/{made['id']}").json()
+    assert got["creatorLook"]["pose"] == "sitting" and got["states"][0]["creatorLook"]["parts"] == {"hair": ["hair.crop"]}
+    rows = {r["name"]: r for r in client.get(f"/api/projects/{pid}/characters").json()}
+    assert rows["Mara"]["creatorLook"]["tile"] == "#cfe0dc" and rows["Tobin"]["creatorLook"] is None

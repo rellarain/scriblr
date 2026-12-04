@@ -1,0 +1,316 @@
+import { useId, useMemo, useState } from 'react'
+import type { CharacterDoc, CharacterLibrary, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot, OutlineNode } from '../../../../api/types'
+import { DiceIcon } from '../../../icons'
+import { Inventory } from '../items/Inventory'
+import { lookOf } from './CharacterArt'
+import { Colour, Slider } from './CharFields'
+import { CreatorArt } from './creator/CreatorArt'
+import { AGES } from './creator/figure'
+import { useCharacterLibrary } from './creator/libraryStore'
+import {
+  BODY_PRESETS, DEFAULT_TILE, MULTI, OPTIONAL, TILES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, heightText, naturalLips,
+  partsIn, presetOf, rollLook, setColour, setPartColour, slotColour, swatchesOf, widthText, withPreset,
+} from './creator/look'
+import type { CreatorCrop } from './creator/render'
+import { PortraitCard, roleAge } from './PortraitCard'
+
+// Project > Characters > Portrait: the character creator (C3). Beside the cast, the stage: the whole figure as the look draws it, the portrait cropped from it on the
+// character's tile, and their inventory (from the Items library; a list, not drawn on the figure). Beside it the creator: four tabs (Body, Face, Hair and colours,
+// Clothes and accessories) of picture tiles, colour swatches and a few sliders. Each tile is the character with that choice, cropped to where it is. A character whose
+// look has not been made yet starts from the look their portrait becomes, and the first change makes it theirs. Every change is one step of the character's undo (a
+// slider or a colour moved several times in a row is one step).
+
+type Tab = 'body' | 'face' | 'hair' | 'clothes'
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'body', label: 'Body' }, { id: 'face', label: 'Face' }, { id: 'hair', label: 'Hair and colours' }, { id: 'clothes', label: 'Clothes and accessories' },
+]
+const FACE_ROWS: Array<{ category: CreatorCategory; title: string; crop: CreatorCrop; note?: string }> = [
+  { category: 'head', title: 'Face shape', crop: 'head' },
+  { category: 'eyes', title: 'Eyes', crop: 'eyes' },
+  { category: 'brows', title: 'Brows', crop: 'brows' },
+  { category: 'nose', title: 'Nose', crop: 'nose' },
+  { category: 'mouth', title: 'Mouth', crop: 'mouth' },
+  { category: 'ears', title: 'Ears', crop: 'ears', note: 'Shown with the hair cut short' },
+  { category: 'marks', title: 'Marks', crop: 'face', note: 'Pick several' },
+]
+const CLOTHES_ROWS: Array<{ category: CreatorCategory; title: string; crop: CreatorCrop; note?: string }> = [
+  { category: 'top', title: 'Tops', crop: 'torso' },
+  { category: 'bottom', title: 'Bottoms', crop: 'legs' },
+  { category: 'dress', title: 'Dresses', crop: 'long', note: 'Instead of a top and bottoms' },
+  { category: 'outer', title: 'Outer', crop: 'long' },
+  { category: 'shoes', title: 'Shoes', crop: 'feet' },
+  { category: 'accessory', title: 'Accessories', crop: 'torso', note: 'Pick several' },
+]
+const GARMENTS: CreatorCategory[] = ['top', 'bottom', 'dress', 'outer', 'shoes', 'accessory']
+const CATEGORY_NAMES: Partial<Record<CreatorCategory, string>> = { top: 'Top', bottom: 'Bottoms', dress: 'Dress', outer: 'Outer layer', shoes: 'Shoes', accessory: 'Accessory' }
+
+// Change the open character's look: `change` gets the look as it is now (the character's, or the one their portrait becomes) and gives the new one.
+type Change = (change: (look: CreatorLook) => CreatorLook, group?: string) => void
+
+export function CreatorSection({ projectId, doc, edit, outline }: {
+  projectId: string
+  doc: CharacterDoc
+  edit: (change: (d: CharacterDoc) => CharacterDoc, group?: string) => void
+  outline: OutlineNode[]
+}) {
+  const library = useCharacterLibrary()
+  const look = useMemo(() => lookOf(doc), [doc])
+  const [tab, setTab] = useState<Tab>('body')
+  const uid = useId().replace(/[^A-Za-z0-9]/g, '')
+  const change: Change = (f, group) => edit(d => ({ ...d, creatorLook: f(lookOf(d)) }), group)
+
+  if (!library) return <p className="charNote" role="status">Loading the character creator…</p>
+  const poses = library.poses, expressions = library.expressions
+  return (
+    <div className="charCreator">
+      <section className="charPanel charCreatorStage" aria-label="The look">
+        <div className="charRow charCreatorBar">
+          {poses.length > 1 && (
+            <label className="charField charField--short">
+              <span className="charLabel">Pose</span>
+              <select className="charSelect charSelect--auto" aria-label="Pose" value={look.pose} onChange={e => change(l => ({ ...l, pose: e.target.value }))}>
+                {poses.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {!poses.some(p => p.id === look.pose) && <option value={look.pose}>Standing</option>}
+              </select>
+            </label>
+          )}
+          {expressions.length > 1 && (
+            <label className="charField charField--short">
+              <span className="charLabel">Expression</span>
+              <select className="charSelect charSelect--auto" aria-label="Expression" value={look.expression} onChange={e => change(l => ({ ...l, expression: e.target.value }))}>
+                {expressions.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </label>
+          )}
+          <button
+            type="button" className="charIconBtn charDice" aria-label="Roll a new look" title="Roll a new look: a face, hair, colours and clothes at random (the age and the tile stay)"
+            onClick={() => change(l => rollLook(library, l))}
+          ><DiceIcon size={20} /></button>
+        </div>
+        <div className="charCreatorView">
+          <div className="charCreatorFig"><CreatorArt library={library} look={look} crop="figure" label={`${doc.name}, the whole figure`} className="charCreatorFigArt" /></div>
+          <div className="charCreatorSide">
+            <PortraitCard portrait={doc.portrait} look={look} crop="card" name={doc.name} caption={roleAge(doc.profile)} label={`${doc.name}, portrait`} className="charPortraitCard charPortraitCard--big" />
+            <p className="charHint">The portrait is cropped from the figure. The name and the role and age under it come from Profile.</p>
+            <Inventory key={doc.id} projectId={projectId} characterId={doc.id} outline={outline} />
+          </div>
+        </div>
+      </section>
+      <section className="charPanel charCreatorPanel" aria-label="Creator">
+        <div className="charCreatorTabs" role="tablist" aria-label="What to change">
+          {TABS.map(t => (
+            <button
+              key={t.id} type="button" role="tab" id={`${uid}t${t.id}`} aria-selected={tab === t.id} aria-controls={`${uid}p${t.id}`} className="charCreatorTab"
+              tabIndex={tab === t.id ? 0 : -1} onClick={() => setTab(t.id)}
+              onKeyDown={e => {
+                const i = TABS.findIndex(x => x.id === tab)
+                const next = e.key === 'ArrowRight' ? TABS[(i + 1) % TABS.length] : e.key === 'ArrowLeft' ? TABS[(i + TABS.length - 1) % TABS.length] : null
+                if (next) { e.preventDefault(); setTab(next.id); document.getElementById(`${uid}t${next.id}`)?.focus() }
+              }}
+            >{t.label}</button>
+          ))}
+        </div>
+        <div className="charCreatorScroll" role="tabpanel" id={`${uid}p${tab}`} aria-labelledby={`${uid}t${tab}`}>
+          {tab === 'body' && <BodyTab library={library} look={look} change={change} />}
+          {tab === 'face' && <FaceTab library={library} look={look} change={change} />}
+          {tab === 'hair' && <HairTab library={library} look={look} change={change} />}
+          {tab === 'clothes' && <ClothesTab library={library} look={look} change={change} />}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+interface TabProps { library: CharacterLibrary; look: CreatorLook; change: Change }
+
+// A section of a tab: a title, a note beside it, and its tiles or fields.
+function Sec({ title, note, children, tools }: { title: string; note?: string; children: React.ReactNode; tools?: React.ReactNode }) {
+  return (
+    <section className="charCreatorSec" aria-label={title}>
+      <h4 className="charCreatorSecT"><span>{title}</span>{note && <span className="charHint">{note}</span>}{tools}</h4>
+      {children}
+    </section>
+  )
+}
+
+// The look as a tile draws it: a picture of the head (the crop ends at the neck) leaves out the body below it and every garment, and keeps only what is worn on the
+// head (glasses), so a tab of many tiles draws quickly.
+const HEAD_CROPS: CreatorCrop[] = ['head', 'face', 'eyes', 'brows', 'nose', 'mouth', 'ears']
+function tileLook(library: CharacterLibrary, look: CreatorLook, crop: CreatorCrop): CreatorLook {
+  if (!HEAD_CROPS.includes(crop)) return look
+  const onHead = (look.parts.accessory ?? []).filter(id => library.parts.find(p => p.id === id)?.area === 'head')
+  return {
+    ...look, pose: 'standing',
+    parts: { ...look.parts, body: ['body.neck'], top: [], bottom: [], dress: [], outer: [], shoes: [], accessory: onHead },
+  }
+}
+
+// Picture tiles: the character with each choice (and none, where a category may be none), the chosen ones pressed.
+function Tiles({ library, look, category, crop, onPick, none = OPTIONAL.includes(category), wide = false, variant, cropFor }: {
+  library: CharacterLibrary; look: CreatorLook; category: CreatorCategory; crop: CreatorCrop; onPick: (id: string | null) => void; none?: boolean; wide?: boolean
+  // The crop of one part's tile, where the parts of a category are in different places (glasses on the face, a belt at the waist).
+  cropFor?: (part: CreatorPart) => CreatorCrop
+  // The look a tile shows for a part (else the look with it chosen).
+  variant?: (look: CreatorLook, id: string) => CreatorLook
+}) {
+  const chosen = chosenIn(library, look, category)
+  const parts = partsIn(library, category)
+  const multi = MULTI.includes(category)
+  const base = tileLook(library, look, crop)
+  const tile = look.tile || DEFAULT_TILE
+  const tiles = useMemo(
+    () => parts.map(p => {
+      const at = cropFor?.(p) ?? crop
+      const b = at === crop ? base : tileLook(library, look, at)
+      return { part: p, crop: at, look: variant ? variant(b, p.id) : multi ? choose({ ...b, parts: { ...b.parts, [category]: [] } }, category, p.id) : choose(b, category, p.id) }
+    }),
+    // The tiles are made again when the look changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [library, look, category, crop],
+  )
+  const noneLook = useMemo(() => choose(base, category, null), [base, category])
+  return (
+    <div className={wide ? 'charTiles charTiles--wide' : 'charTiles'} role="group" aria-label={`${category} choices`}>
+      {none && (
+        <button type="button" className="charTile" aria-pressed={chosen.length === 0} onClick={() => onPick(null)}>
+          <CreatorArt library={library} look={noneLook} crop={crop} label="" className="charTilePic" tile={tile} />
+          <span className="charTileCap">None</span>
+        </button>
+      )}
+      {tiles.map(({ part, look: l, crop: at }) => (
+        <button key={part.id} type="button" className="charTile" aria-pressed={chosen.includes(part.id)} onClick={() => onPick(part.id)}>
+          <CreatorArt library={library} look={l} crop={at} label="" className="charTilePic" tile={tile} />
+          <span className="charTileCap">{part.name}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ---- Body: a preset to start from, the size (height, build, age), the widths and the chest ----
+function BodyTab({ library, look, change }: TabProps) {
+  const b = bodyOf(look)
+  const preset = presetOf(look)
+  const tile = look.tile || DEFAULT_TILE
+  const ageIndex = Math.max(0, AGES.findIndex(a => a.id === b.age))
+  const setBody = (patch: Partial<typeof b>, group: string) => change(l => ({ ...l, body: { ...bodyOf(l), ...patch } }), group)
+  const presetLooks = useMemo(() => BODY_PRESETS.map(p => ({ p, look: withPreset(look, p.id) })), [look])
+  return (
+    <>
+      <Sec title="Start from" note="Sets the build and the widths">
+        <div className="charTiles charTiles--tall" role="group" aria-label="Body to start from">
+          {presetLooks.map(({ p, look: l }) => (
+            <button key={p.id} type="button" className="charTile" aria-pressed={preset === p.id} onClick={() => change(x => withPreset(x, p.id))}>
+              <CreatorArt library={library} look={l} crop="figure" label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
+              <span className="charTileCap">{p.name}</span>
+            </button>
+          ))}
+        </div>
+      </Sec>
+      <Sec title="Size">
+        <Slider label="Height" value={b.height} min={-1} max={1} step={0.05} format={() => heightText(b)} onChange={v => setBody({ height: v }, 'creator.height')} />
+        <Slider label="Build" value={b.build} min={-1} max={1} step={0.05} format={buildText} onChange={v => setBody({ build: v }, 'creator.build')} />
+        <Slider label="Age" value={ageIndex} min={0} max={AGES.length - 1} step={1} format={i => ageText(AGES[i]?.id ?? 'adult')} onChange={i => setBody({ age: AGES[i]?.id ?? 'adult' }, 'creator.age')} />
+        <p className="charHint">Age moves through the ages from infant to elderly: the body's proportions follow (a child is fewer heads tall).</p>
+      </Sec>
+      <Sec
+        title="Widths"
+        tools={<button type="button" className="charChip charCreatorReset" disabled={WIDTHS.every(k => b[k] === 1)} onClick={() => change(l => ({ ...l, body: { ...bodyOf(l), ...Object.fromEntries(WIDTHS.map(k => [k, 1])) } }))}>Reset</button>}
+      >
+        {WIDTHS.map(k => <Slider key={k} label={WIDTH_NAMES[k]} value={b[k]} min={0.7} max={1.3} step={0.01} format={widthText} onChange={v => setBody({ [k]: v }, `creator.${k}`)} />)}
+      </Sec>
+      <Sec title="Breasts or pecs">
+        <Slider label="Chest" value={b.chest} min={-1} max={1} step={0.05} format={chestText} onChange={v => setBody({ chest: v }, 'creator.chest')} />
+        <p className="charHint">The sliders change the one body every part is pinned to, so the clothes, the hair and the poses follow.</p>
+      </Sec>
+    </>
+  )
+}
+
+// ---- Face: its shape and each feature, the lips' colour, and marks ----
+function FaceTab({ library, look, change }: TabProps) {
+  const skin = slotColour(library, look, 'skin')
+  return (
+    <>
+      {FACE_ROWS.map(r => (
+        <Sec key={r.category} title={r.title} note={r.note}>
+          <Tiles
+            library={library} look={look} category={r.category} crop={r.crop} onPick={id => change(l => choose(l, r.category, id))}
+            variant={r.category === 'ears' ? (l, id) => choose({ ...l, parts: { ...l.parts, hair: ['hair.buzz'] } }, 'ears', id) : undefined}
+          />
+          {r.category === 'mouth' && (
+            <Colour
+              label="Lips" value={look.colours.lips ?? null} swatches={swatchesOf(library, 'lips')} none="Natural, from the skin" shown={naturalLips(skin)}
+              onChange={v => change(l => setColour(l, 'lips', v), 'creator.lips')}
+            />
+          )}
+        </Sec>
+      ))}
+    </>
+  )
+}
+
+// ---- Hair and colours: the hairstyle and facial hair, and the colours of the skin, the hair (the brows and beard follow), the eyes and the card's tile ----
+function HairTab({ library, look, change }: TabProps) {
+  const colour = (slot: CreatorSlot, label: string, group: string) => (
+    <Colour label={label} value={look.colours[slot] ?? null} shown={slotColour(library, look, slot)} swatches={swatchesOf(library, slot)} onChange={v => { if (v) change(l => setColour(l, slot, v), group) }} />
+  )
+  return (
+    <>
+      <Sec title="Hairstyle" note={`${partsIn(library, 'hair').length} in the library`}>
+        <Tiles library={library} look={look} category="hair" crop="head" onPick={id => change(l => choose(l, 'hair', id))} />
+      </Sec>
+      <Sec title="Facial hair">
+        <Tiles library={library} look={look} category="facialHair" crop="face" onPick={id => change(l => choose(l, 'facialHair', id))} />
+      </Sec>
+      <Sec title="Skin">{colour('skin', 'Skin', 'creator.skin')}</Sec>
+      <Sec title="Hair" note="The brows and the beard follow">{colour('hair', 'Hair', 'creator.hair')}</Sec>
+      <Sec title="Eyes">{colour('eyes', 'Eyes', 'creator.eyes')}</Sec>
+      <Sec title="Card" note="The tile behind the portrait">
+        <Colour label="Tile" value={look.tile || DEFAULT_TILE} swatches={TILES} onChange={v => { if (v) change(l => ({ ...l, tile: v }), 'creator.tile') }} />
+      </Sec>
+    </>
+  )
+}
+
+// ---- Clothes and accessories: the colour of what is worn, then each kind of garment ----
+function ClothesTab({ library, look, change }: TabProps) {
+  const worn = GARMENTS.flatMap(cat => chosenIn(library, look, cat).map(id => library.parts.find(p => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p))
+  const [picked, setPicked] = useState<string | null>(null)
+  const garment = worn.find(p => p.id === picked) ?? worn[0]
+  const pick = (cat: CreatorCategory, id: string | null) => {
+    change(l => choose(l, cat, id))
+    if (id) setPicked(id)
+  }
+  return (
+    <>
+      <Sec title={garment ? `Colour of the ${garment.name.toLowerCase()}` : 'Colour'} note={garment ? CATEGORY_NAMES[garment.category] : undefined}>
+        {worn.length === 0 ? <p className="charHint">Nothing is worn: pick a garment below to colour it.</p> : (
+          <>
+            {worn.length > 1 && (
+              <div className="charRow" role="group" aria-label="Which to colour">
+                {worn.map(p => <button key={p.id} type="button" className="charChip" aria-pressed={p.id === garment?.id} onClick={() => setPicked(p.id)}>{p.name}</button>)}
+              </div>
+            )}
+            {garment && (
+              <Colour
+                key={garment.id} label={`Colour of the ${garment.name.toLowerCase()}`} value={look.partColours?.[garment.id] ?? null} none="Its usual colour"
+                shown={slotColour(library, look, garment.slot)} swatches={clothesSwatches(library, garment.slot)}
+                onChange={v => change(l => setPartColour(l, garment.id, v), `creator.colour.${garment.id}`)}
+              />
+            )}
+            <p className="charHint">Layers go on in order: the top, the bottoms, the outer layer, then the accessories. The shadow follows the colour.</p>
+          </>
+        )}
+      </Sec>
+      {CLOTHES_ROWS.map(r => (
+        <Sec key={r.category} title={r.title} note={r.note}>
+          <Tiles
+            library={library} look={look} category={r.category} crop={r.crop} onPick={id => pick(r.category, id)}
+            cropFor={r.category === 'accessory' ? p => (p.area === 'head' ? 'face' : p.id.includes('belt') ? 'waist' : 'torso') : undefined}
+          />
+        </Sec>
+      ))}
+    </>
+  )
+}

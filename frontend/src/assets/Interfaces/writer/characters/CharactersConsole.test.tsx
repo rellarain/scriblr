@@ -5,9 +5,9 @@ import type { CharacterDoc } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { charactersBackend } from '../../../../test/charactersBackend'
 import CharactersConsole from './CharactersConsole'
+import { lookOfPortrait } from './creator/look'
 import { readableInk } from './portrait/colour'
 import { LIST_WIDTH_KEY } from './listWidth'
-import { PANELS_KEY } from './portraitPanels'
 import { __resetSettingsForTests } from '../../../../settings/settingsStore'
 
 const ada = (): CharacterDoc => newCharacter('chr_a', { name: 'Ada' }, 0)
@@ -15,39 +15,34 @@ const bram = (): CharacterDoc => newCharacter('chr_b', { name: 'Bram' }, 1)
 
 type User = ReturnType<typeof userEvent.setup>
 
-// A console opens on the words (Appearance); `portrait` goes on to the Portrait section, where these tests work.
-async function open(cast: CharacterDoc[] = [ada(), bram()], portrait = true) {
+// A console opens on the words (Appearance); `look` goes on to the Look section (the character creator), where these tests work.
+async function open(cast: CharacterDoc[] = [ada(), bram()], look = true) {
   const backend = charactersBackend(cast)
   render(<CharactersConsole projectId="p1" />)
   await screen.findByRole('heading', { name: 'Characters', level: 2 })
   const user = userEvent.setup()
-  if (portrait && cast.length > 0) await user.click(await screen.findByRole('button', { name: 'Portrait' }))
+  if (look && cast.length > 0) {
+    await user.click(await screen.findByRole('button', { name: 'Look' }))
+    await screen.findByRole('tablist', { name: 'What to change' })
+  }
   return { backend, user }
 }
 type Backend = ReturnType<typeof charactersBackend>
 const save = () => screen.getByRole('button', { name: 'Save' })
 const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT')
 const lastPut = (b: Backend) => JSON.parse((puts(b).at(-1)![1] as RequestInit).body as string) as CharacterDoc
-// Open a section of the portrait page (a section that is open stays open); the others close.
-async function section(user: User, name: string) {
-  const button = screen.getByRole('button', { name })
-  if (button.getAttribute('aria-expanded') !== 'true') await user.click(button)
-}
-const isOpen = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-expanded') === 'true'
-// Pick a choice from a picture dropdown: open it by its label and press the choice.
-async function pick(user: User, label: string, choice: string) {
-  await user.click(screen.getByRole('button', { name: new RegExp(`^${label}: `) }))
-  await user.click(within(screen.getByRole('listbox', { name: label })).getByRole('option', { name: choice }))
-}
-const dropdown = (label: string) => screen.queryByRole('button', { name: new RegExp(`^${label}: `) })
+// Open a tab of the creator, and press a tile of a category's choices.
+const tab = (user: User, name: string) => user.click(screen.getByRole('tab', { name }))
+const tiles = (category: string) => within(screen.getByRole('group', { name: `${category} choices` }))
+const tile = (category: string, name: string) => tiles(category).getByRole('button', { name })
 
 describe('the Characters console', () => {
-  it('lists the cast and opens the first character, drawn as a portrait card', async () => {
+  it('lists the cast and opens the first character, drawn from its look', async () => {
     await open()
     const list = within(await screen.findByRole('navigation', { name: 'Cast' }))
     expect(list.getAllByRole('button', { name: /^Open / }).map(b => b.textContent)).toEqual(['Ada', 'Bram'])
     expect(await screen.findByRole('img', { name: 'Ada, portrait' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'The portrait card' })).getByText('Ada')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'The look' })).getByText('Ada')).toBeInTheDocument()
   })
 
   it('says so when there is no cast, and makes a character with the plus', async () => {
@@ -55,7 +50,7 @@ describe('the Characters console', () => {
     expect(await screen.findByText(/Make a character to start/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'New character' }))
     expect(await screen.findByRole('textbox', { name: 'Name of the character' })).toHaveValue('Unnamed character')
-    await user.click(screen.getByRole('button', { name: 'Portrait' }))
+    await user.click(screen.getByRole('button', { name: 'Look' }))
     expect(await screen.findByRole('img', { name: 'Unnamed character, portrait' })).toBeInTheDocument()
     expect(backend.of('POST')).toHaveLength(1)
   })
@@ -69,24 +64,23 @@ describe('the Characters console', () => {
 
   it('keeps a pick waiting until Save, then saves the character whole', async () => {
     const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
     expect(save()).toBeDisabled()
-    await section(user, 'Hair')
-    await pick(user, 'Style', 'Two-strand twists')
+    await tab(user, 'Hair and colours')
+    await user.click(tile('hair', 'Afro'))
     expect(puts(backend)).toHaveLength(0)
     expect(save()).toBeEnabled()
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait.hairStyle).toBe('twists')
-    expect(lastPut(backend).portrait.hairLength).toBe('short')
+    expect(lastPut(backend).creatorLook?.parts.hair).toEqual(['hair.afro'])
+    expect(lastPut(backend).name).toBe('Ada')
   })
 })
 
 describe('the cast list', () => {
   const rows = () => within(screen.getByRole('navigation', { name: 'Cast' })).getAllByRole('listitem')
   const cardOf = (row: HTMLElement) => ({ bg: row.style.getPropertyValue('--cardBg'), ink: row.style.getPropertyValue('--cardInk') })
-  // Ada has the usual tile; Bram a tile of his own.
-  const withBram = (): CharacterDoc[] => { const b = bram(); b.portrait = { ...b.portrait, tileColor: '#e9d39a' }; return [ada(), b] }
+  // Ada has the usual tile; Bram a tile of his own (on his look).
+  const withBram = (): CharacterDoc[] => { const b = bram(); b.creatorLook = { ...lookOfPortrait(b.portrait), tile: '#e9d39a' }; return [ada(), b] }
 
   it('shows each character as a card: the portrait on the character\'s own colour, and the name', async () => {
     await open(withBram())
@@ -102,7 +96,7 @@ describe('the cast list', () => {
       expect(art).not.toBeNull()
       expect(art).toHaveAttribute('aria-hidden', 'true')
       expect(art).not.toHaveAttribute('role')
-      expect(open.querySelectorAll('path').length).toBeGreaterThan(20)
+      await waitFor(() => expect(open.querySelectorAll('path').length).toBeGreaterThan(20))
       expect(row.classList.contains('charRowItem--card')).toBe(true)
     }
     expect(within(ada).getByRole('button', { name: 'Open Ada' })).toHaveAttribute('aria-current', 'true')
@@ -113,10 +107,9 @@ describe('the cast list', () => {
 
   it('shows the open character\'s tile colour as it is chosen, before Save, and the others as they were', async () => {
     const { backend, user } = await open(withBram())
-    await screen.findByRole('img', { name: /Ada/ })
     expect(cardOf(rows()[0]).bg).toBe('#e6d6c3')
-    await section(user, 'Card')
-    await user.click(within(screen.getByRole('group', { name: 'Tile colour' })).getByRole('button', { name: 'Tile colour #d9d0ec' }))
+    await tab(user, 'Hair and colours')
+    await user.click(within(screen.getByRole('group', { name: 'Tile' })).getByRole('button', { name: 'Tile #d9d0ec' }))
     expect(puts(backend)).toHaveLength(0)
     expect(cardOf(rows()[0])).toEqual({ bg: '#d9d0ec', ink: readableInk('#d9d0ec') })
     expect(cardOf(rows()[1]).bg).toBe('#e9d39a')
@@ -124,14 +117,13 @@ describe('the cast list', () => {
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
     // once saved, the list has it from the server's answer too
     expect(cardOf(rows()[0]).bg).toBe('#d9d0ec')
-    expect(lastPut(backend).portrait.tileColor).toBe('#d9d0ec')
+    expect(lastPut(backend).creatorLook?.tile).toBe('#d9d0ec')
   })
 
   it('takes a colour that is not a colour as the default tile, and still reads it', async () => {
     const odd = ada()
     odd.portrait = { ...odd.portrait, tileColor: 'not-a-colour' }
     await open([odd])
-    await screen.findByRole('img', { name: /Ada/ })
     const { bg, ink } = cardOf(rows()[0])
     expect(bg).toBe('#e6d6c3')
     expect(ink).toBe(readableInk('#e6d6c3'))
@@ -190,7 +182,7 @@ describe('the width of the cast list', () => {
 
   it('has a handle between the list and the page, that a screen reader and the keyboard can reach', async () => {
     await open()
-    await screen.findByRole('img', { name: /Ada/ })
+    await screen.findByRole('img', { name: 'Ada, portrait' })
     expect(handle()).toHaveAttribute('aria-orientation', 'vertical')
     expect(handle()).toHaveAttribute('aria-valuenow', '200')
     expect(handle()).toHaveAttribute('tabindex', '0')
@@ -204,7 +196,7 @@ describe('the width of the cast list', () => {
   it('is dragged within 160px and 40% of the console (never over 420px), and the width is kept', async () => {
     const spy = layout()
     await open()
-    await screen.findByRole('img', { name: /Ada/ })
+    await screen.findByRole('img', { name: 'Ada, portrait' })
     fireEvent.mouseDown(handle(), { clientX: 210 })
     act(() => { fireEvent.mouseMove(window, { clientX: 310 }) })
     expect(widthVar()).toBe('min(max(300px, 160px), 420px, 40%)') // 200 + 100, live
@@ -223,7 +215,7 @@ describe('the width of the cast list', () => {
   it('is moved by the arrow keys, 16px at a time or 80px with Shift, within the same limits', async () => {
     const spy = layout()
     const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
+    await screen.findByRole('img', { name: 'Ada, portrait' })
     handle().focus()
     await user.keyboard('{ArrowRight}')
     expect(widthVar()).toBe('min(max(216px, 160px), 420px, 40%)')
@@ -246,7 +238,7 @@ describe('the width of the cast list', () => {
     window.localStorage.setItem(LIST_WIDTH_KEY, '320')
     __resetSettingsForTests()
     const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
+    await screen.findByRole('img', { name: 'Ada, portrait' })
     expect(widthVar()).toBe('min(max(320px, 160px), 420px, 40%)')
     expect(handle()).toHaveAttribute('aria-valuenow', '320')
     await user.dblClick(handle())
@@ -257,7 +249,7 @@ describe('the width of the cast list', () => {
     __resetSettingsForTests()
     document.body.innerHTML = ''
     render(<CharactersConsole projectId="p1" initialSection="portrait" />)
-    await screen.findByRole('img', { name: /Ada/ })
+    await screen.findByRole('img', { name: 'Ada, portrait' })
     expect(widthVar()).toBe('min(max(300px, 160px), 420px, 40%)')
     handle().focus()
     await userEvent.setup().keyboard('{Home}')
@@ -281,455 +273,182 @@ describe('the width of the cast list', () => {
   })
 })
 
-describe('the portrait page of sections', () => {
-  it('opens on the Head, with its subsections open, and a section shows only its own parts', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    expect(isOpen('Head')).toBe(true)
-    for (const name of ['Hair', 'Face', 'Body', 'Fantasy', 'Card']) expect(isOpen(name)).toBe(false)
-    expect(dropdown('Age')).toBeInTheDocument()
-    expect(dropdown('Head shape')).toBeInTheDocument()
-    expect(dropdown('Ears')).toBeInTheDocument()
-    expect(dropdown('Eyes')).not.toBeInTheDocument()
-    await section(user, 'Face')
-    for (const label of ['Expression', 'Eyes', 'Brows', 'Nose', 'Mouth']) expect(dropdown(label), label).toBeInTheDocument()
-    expect(dropdown('Age')).not.toBeInTheDocument()
-    await section(user, 'Hair')
-    for (const label of ['Length', 'Texture', 'Style', 'Front', 'Hairline', 'Hairline height', 'Edges', 'Greying', 'Facial hair']) expect(dropdown(label), label).toBeInTheDocument()
-    await section(user, 'Body')
-    for (const label of ['Build', 'Chest', 'Top']) expect(dropdown(label), label).toBeInTheDocument()
-    expect(screen.getByRole('slider', { name: 'Shoulder width' })).toBeInTheDocument()
-    expect(screen.getByRole('slider', { name: 'Neck width' })).toBeInTheDocument()
-  })
-
-  it('opens one section at a time: opening one closes the other, and pressing the open one closes it', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await user.click(screen.getByRole('button', { name: 'Face' }))
-    expect(isOpen('Face')).toBe(true)
-    expect(isOpen('Head')).toBe(false)
-    expect(screen.queryByRole('region', { name: 'Head' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Face' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Face' }))
-    expect(isOpen('Face')).toBe(false)
-    expect(screen.queryByRole('region', { name: 'Face' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Head' })).not.toBeInTheDocument()
-  })
-
-  it('wires a section to what it opens, for a screen reader', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    const head = screen.getByRole('button', { name: 'Head' })
-    expect(head).toHaveAttribute('aria-controls', screen.getByRole('region', { name: 'Head' }).id)
-    await user.click(head)
-    expect(head).not.toHaveAttribute('aria-controls')
-    // A section is a heading with a button in it, a subsection a smaller one inside it.
-    await user.click(screen.getByRole('button', { name: 'Face' }))
-    expect(screen.getByRole('heading', { name: 'Face', level: 3 })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Eyes', level: 4 })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Eyes' })).toBeInTheDocument()
-  })
-
-  it('closes and opens a subsection on its own, leaving the others open', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Face')
-    const eyes = screen.getByRole('button', { name: 'Eyes' })
-    expect(eyes).toHaveAttribute('aria-expanded', 'true')
-    await user.click(eyes)
-    expect(eyes).toHaveAttribute('aria-expanded', 'false')
-    expect(dropdown('Eyes')).not.toBeInTheDocument()
-    expect(screen.queryByRole('slider', { name: 'Eye size' })).not.toBeInTheDocument()
-    expect(dropdown('Nose')).toBeInTheDocument()
-    expect(dropdown('Mouth')).toBeInTheDocument()
-    await user.click(eyes)
-    expect(dropdown('Eyes')).toBeInTheDocument()
-    expect(screen.getByRole('slider', { name: 'Eye size' })).toBeInTheDocument()
-  })
-
-  it('does not write a label twice where a subsection has the name of its only field', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    const age = screen.getByRole('group', { name: 'Age' })
-    expect(within(age).getByRole('button', { name: /^Age: / })).toBeInTheDocument()
-    expect(age.querySelector('.charLabel')).toBeNull()
-    // A subsection of several fields names each one.
-    await user.click(screen.getByRole('button', { name: 'Hair' }))
-    expect(within(screen.getByRole('group', { name: 'Texture and style' })).getByText('Texture')).toBeInTheDocument()
-  })
-
-  it('is remembered: the page opens the way it was left', async () => {
-    const first = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(first.user, 'Face')
-    await first.user.click(screen.getByRole('button', { name: 'Nose' }))
-    expect(JSON.parse(localStorage.getItem(PANELS_KEY) ?? '{}')).toEqual({ open: 'face', closed: ['face.nose'], locked: ['fantasy'] })
-    // Another console, as when the app is opened again.
-    document.body.innerHTML = ''
-    render(<CharactersConsole projectId="p1" initialSection="portrait" />)
-    await screen.findByRole('img', { name: /Ada/ })
-    expect(isOpen('Face')).toBe(true)
-    expect(isOpen('Head')).toBe(false)
-    expect(screen.getByRole('button', { name: 'Nose' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('button', { name: 'Mouth' })).toHaveAttribute('aria-expanded', 'true')
-  })
-
-  it('opens on the default when what was remembered is nonsense', async () => {
-    localStorage.setItem(PANELS_KEY, '{"open": 7, "closed": "no"}')
+// A tab draws a tile for each choice (the Face tab some eighty), so these take longer than most under a full run.
+describe('the look: the character creator', () => {
+  it('draws the whole figure and the portrait cropped from it, with the inventory beside them, and four tabs', async () => {
     await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    expect(isOpen('Head')).toBe(true)
+    expect(await screen.findByRole('img', { name: 'Ada, the whole figure' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Ada, portrait' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'The look' })).getByRole('region', { name: 'Inventory' })).toBeInTheDocument()
+    const tabs = within(screen.getByRole('tablist', { name: 'What to change' })).getAllByRole('tab')
+    expect(tabs.map(t => t.textContent)).toEqual(['Body', 'Face', 'Hair and colours', 'Clothes and accessories'])
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
   })
 
-  it('keeps the open section when another character is opened', async () => {
+  it('moves between the tabs with the arrow keys', async () => {
     const { user } = await open()
-    await screen.findByRole('img', { name: 'Ada, portrait' })
-    await section(user, 'Hair')
-    await user.click(within(screen.getByRole('navigation', { name: 'Cast' })).getByRole('button', { name: 'Open Bram' }))
-    expect(await screen.findByRole('img', { name: 'Bram, portrait' })).toBeInTheDocument()
-    expect(isOpen('Hair')).toBe(true)
+    screen.getByRole('tab', { name: 'Body' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Face' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Face' })).toHaveFocus()
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(screen.getByRole('tab', { name: 'Clothes and accessories' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('lets the settings scroll beside the card: the stylesheet gives them a scroll and not the card', async () => {
+  it('starts from the look the portrait becomes, and the first change makes it the character\'s own', async () => {
+    const doc = ada()
+    doc.portrait = { ...doc.portrait, headShape: 'round', eyes: 'hooded', skin: '#8d5524', hairLength: 'chest', hairTexture: '4B', hairStyle: 'boxbraids', top: 'turtle', topColor: '#2f4a5a' }
+    const { backend, user } = await open([doc])
+    await tab(user, 'Face')
+    expect(tile('head', 'Round')).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('eyes', 'Hooded')).toHaveAttribute('aria-pressed', 'true')
+    await tab(user, 'Hair and colours')
+    expect(tile('hair', 'Box braids')).toHaveAttribute('aria-pressed', 'true')
+    await tab(user, 'Clothes and accessories')
+    expect(tile('top', 'Turtleneck')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(tile('shoes', 'Boots'))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const look = lastPut(backend).creatorLook!
+    expect(look.parts).toMatchObject({ head: ['head.round'], eyes: ['eyes.hooded'], hair: ['hair.boxbraids'], top: ['top.turtleneck'], shoes: ['shoes.boots'] })
+    expect(look.colours.skin).toBe('#8d5524')
+    expect(look.partColours).toMatchObject({ 'top.turtleneck': '#2f4a5a' })
+  })
+
+  it('Body: a preset sets the build and the widths, and many moves of a slider are one undo step', async () => {
+    const { backend, user } = await open()
+    const presets = within(screen.getByRole('group', { name: 'Body to start from' }))
+    expect(presets.getByRole('button', { name: 'Average' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(presets.getByRole('button', { name: 'Curvy' }))
+    expect(presets.getByRole('button', { name: 'Curvy' })).toHaveAttribute('aria-pressed', 'true')
+    const hips = screen.getByRole('slider', { name: 'Hips' })
+    fireEvent.change(hips, { target: { value: '1.2' } })
+    fireEvent.change(hips, { target: { value: '1.25' } })
+    expect(presets.getByRole('button', { name: 'Curvy' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ hips: 1.25, waist: 0.92, build: 0.2 })
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(2))
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ hips: 1.18 })
+  })
+
+  it('Body: the sliders say what they are in words, and Reset puts the widths back', async () => {
+    const { backend, user } = await open()
+    const value = (name: string) => screen.getByRole('slider', { name }).closest('label')!.querySelector('.charValue')!.textContent
+    expect(value('Height')).toBe('170 cm · 5′7″')
+    expect(value('Age')).toBe('Adult')
+    fireEvent.change(screen.getByRole('slider', { name: 'Age' }), { target: { value: '2' } })
+    expect(value('Age')).toBe('Child')
+    expect(value('Height')).toBe('125 cm · 4′1″')
+    fireEvent.change(screen.getByRole('slider', { name: 'Waist' }), { target: { value: '0.9' } })
+    expect(value('Waist')).toBe('−10 %')
+    await user.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(value('Waist')).toBe('Average')
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ age: 'child', waist: 1 })
+  })
+
+  it('Face: a tile for each choice drawn on the character, marks are several, and the lips follow the skin until they are chosen', async () => {
+    const { backend, user } = await open()
+    await tab(user, 'Face')
+    // a tile is the character with that choice: a picture hidden beside its name
+    const round = tile('head', 'Round')
+    expect(round.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    await user.click(round)
+    expect(round).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('head', 'Oval')).toHaveAttribute('aria-pressed', 'false')
+    expect(tiles('head').queryByRole('button', { name: 'None' })).toBeNull()
+    await user.click(tile('marks', 'Freckles'))
+    await user.click(tile('marks', 'Mole'))
+    expect(tile('marks', 'Freckles')).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('marks', 'None')).toHaveAttribute('aria-pressed', 'false')
+    const lips = within(screen.getByRole('group', { name: 'Lips' }))
+    expect(lips.getByRole('button', { name: 'Natural, from the skin' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(lips.getByRole('button', { name: 'Lips #a5525a' }))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook).toMatchObject({ parts: { head: ['head.round'], marks: ['marks.freckles', 'marks.mole'] }, colours: { lips: '#a5525a' } })
+    await user.click(lips.getByRole('button', { name: 'Natural, from the skin' }))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(2))
+    expect(lastPut(backend).creatorLook?.colours.lips).toBeUndefined()
+  })
+
+  it('Hair and colours: a hairstyle or none, and the colours of the skin, the hair and the eyes from the palettes', async () => {
+    const { backend, user } = await open()
+    await tab(user, 'Hair and colours')
+    expect(tiles('hair').getAllByRole('button').length).toBe(46)
+    await user.click(tile('hair', 'None'))
+    await user.click(tile('facialHair', 'Full beard'))
+    await user.click(within(screen.getByRole('group', { name: 'Skin' })).getByRole('button', { name: 'Skin #7d5236' }))
+    await user.click(within(screen.getByRole('group', { name: 'Hair' })).getByRole('button', { name: 'Hair #8f3c25' }))
+    await user.click(within(screen.getByRole('group', { name: 'Eyes' })).getByRole('button', { name: 'Eyes #4f6b3d' }))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook).toMatchObject({
+      parts: { hair: [], facialHair: ['facial.full'] }, colours: { skin: '#7d5236', hair: '#8f3c25', eyes: '#4f6b3d' },
+    })
+  })
+
+  it('Clothes: a dress is instead of a top and bottoms, a garment keeps its colour when another of its kind is picked, and accessories are several', async () => {
+    const { backend, user } = await open()
+    await tab(user, 'Clothes and accessories')
+    // the colour of what is worn: the top first
+    const colour = () => screen.getByRole('group', { name: /^Colour of the / })
+    expect(colour()).toHaveAccessibleName('Colour of the t-shirt')
+    await user.click(within(colour()).getByRole('button', { name: 'Colour of the t-shirt #a5492f' }))
+    await user.click(tile('top', 'Tank top'))
+    expect(colour()).toHaveAccessibleName('Colour of the tank top')
+    await user.click(tile('accessory', 'Belt'))
+    await user.click(tile('accessory', 'Shoulder bag'))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook).toMatchObject({ parts: { top: ['top.tank'], accessory: ['accessory.belt', 'accessory.bag'] }, partColours: { 'top.tank': '#a5492f' } })
+    expect(lastPut(backend).creatorLook?.partColours).not.toHaveProperty('top.tee')
+    await user.click(tile('dress', 'Sundress'))
+    expect(tile('top', 'None')).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('bottom', 'None')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(tile('top', 'Shirt'))
+    expect(tile('dress', 'None')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(2))
+    expect(lastPut(backend).creatorLook?.parts).toMatchObject({ top: ['top.shirt'], bottom: [], dress: [] })
+  })
+
+  it('picks a pose, and Roll makes a new look in one undo step, keeping the age and the tile', async () => {
+    const doc = ada()
+    doc.creatorLook = { ...lookOfPortrait(doc.portrait), body: { ...lookOfPortrait(doc.portrait).body, age: 'elderly' }, tile: '#cfe0dc' }
+    const { backend, user } = await open([doc])
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Pose' }), 'walking')
+    await user.click(screen.getByRole('button', { name: 'Roll a new look' }))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const rolled = lastPut(backend).creatorLook!
+    expect(rolled).toMatchObject({ pose: 'walking', tile: '#cfe0dc', body: { age: 'elderly' } })
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(2))
+    expect(lastPut(backend).creatorLook).toEqual({ ...doc.creatorLook, pose: 'walking' })
+  })
+
+  it('lets the creator scroll on its own beside the stage: the stylesheet gives each its own scroll', async () => {
     const { readFileSync } = await import('node:fs')
     const path = await import('node:path')
     const css = readFileSync(path.resolve(__dirname, 'characters.scss'), 'utf-8')
-    const rule = (selector: string) => new RegExp(`^${selector.replace('.', '\\.')} \\{([^}]*)\\}`, 'm').exec(css)?.[1] ?? ''
-    expect(rule('.charAcc')).toMatch(/overflow-y: auto/)
-    expect(rule('.charAcc')).toMatch(/min-height: 0/)
-    expect(rule('.charPortrait')).toMatch(/min-height: 0/)
-    expect(rule('.charPortraitStage')).not.toMatch(/overflow/)
-    // The card never scrolls away with the settings, and it never covers them.
-    expect(rule('.charPortraitStage')).not.toMatch(/sticky/)
+    const rule = (sel: string) => new RegExp(`${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+    expect(rule('.charCreator')).toMatch(/min-height: 0/)
+    expect(rule('.charCreatorStage')).toMatch(/overflow-y: auto/)
+    expect(rule('.charCreatorScroll')).toMatch(/overflow-y: auto/)
+    // the tiles and tabs are buttons written past the Writer's button reset (an element and a parent, not a single class)
+    expect(css).toMatch(/\.charCreator button\.charTile \{/)
+    expect(css).toMatch(/\.charCreator button\.charCreatorTab \{/)
   })
-})
-
-describe('the parts of the portrait', () => {
-  it('a slider changes the portrait, and many moves of it are one undo step', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Face')
-    const size = screen.getByRole('slider', { name: 'Eye size' })
-    fireEvent.change(size, { target: { value: '1.1' } })
-    fireEvent.change(size, { target: { value: '1.2' } })
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait.eyeSize).toBe(1.2)
-    await user.click(screen.getByRole('button', { name: 'Undo' }))
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(2))
-    expect(lastPut(backend).portrait.eyeSize).toBe(1)
-  })
-
-  it('each pick is a step of its own in the undo', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Face')
-    await pick(user, 'Eyes', 'Round')
-    await pick(user, 'Nose', 'Button')
-    await user.click(screen.getByRole('button', { name: 'Undo' }))
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait).toMatchObject({ eyes: 'round', nose: 'straight' })
-  })
-
-  it('chooses an age in the Head and an expression in the Face', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await pick(user, 'Age', 'Elderly')
-    await section(user, 'Face')
-    await pick(user, 'Expression', 'Angry')
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait).toMatchObject({ expression: 'angry', age: 'elderly' })
-  })
-
-  it('shows only the hair styles the length allows, and refits a style the new length does not allow', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Hair')
-    await pick(user, 'Style', 'Two-strand twists')
-    await user.click(screen.getByRole('button', { name: /^Style: / }))
-    const styles = within(screen.getByRole('listbox', { name: 'Style' })).getAllByRole('option').map(o => o.textContent)
-    expect(styles).toContain('Two-strand twists')
-    expect(styles).not.toContain('1 braid')
-    await user.keyboard('{Escape}')
-    await pick(user, 'Length', 'Bald')
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait).toMatchObject({ hairLength: 'bald', hairStyle: 'plain' })
-  })
-
-  it('a colour can be chosen and a following colour can be put back to following', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Face')
-    await user.click(within(screen.getByRole('group', { name: 'Brow colour' })).getByRole('button', { name: 'Brow colour #111111' }))
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait.browColor).toBe('#111111')
-    await user.click(within(screen.getByRole('group', { name: 'Brow colour' })).getByRole('button', { name: 'Same as the hair' }))
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(2))
-    expect(lastPut(backend).portrait.browColor).toBeNull()
-  })
-
-  it('the Card section sets the tile colour and renames the character', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Card')
-    await user.click(within(screen.getByRole('group', { name: 'Tile colour' })).getByRole('button', { name: 'Tile colour #cfe0dc' }))
-    const name = screen.getByRole('textbox', { name: 'Name of the character' })
-    await user.clear(name)
-    await user.type(name, 'Ada Marsh')
-    await user.tab()
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend)).toMatchObject({ name: 'Ada Marsh', portrait: { tileColor: '#cfe0dc' } })
-    expect(await screen.findByRole('img', { name: 'Ada Marsh, portrait' })).toBeInTheDocument()
-  })
-
-  it('sets the width of the shoulders and of the neck with sliders, and they are saved', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Body')
-    fireEvent.change(screen.getByRole('slider', { name: 'Shoulder width' }), { target: { value: '1.2' } })
-    fireEvent.change(screen.getByRole('slider', { name: 'Neck width' }), { target: { value: '0.85' } })
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait).toMatchObject({ shoulderWidth: 1.2, neckWidth: 0.85 })
-  })
-
-  it('offers many necklines, and saves the one that is chosen', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Body')
-    await user.click(screen.getByRole('button', { name: /^Top: / }))
-    const tops = within(screen.getByRole('listbox', { name: 'Top' })).getAllByRole('option').map(o => o.textContent)
-    expect(tops.length).toBeGreaterThanOrEqual(12)
-    for (const name of ['Crew neck', 'V-neck', 'Deep V', 'Square neck', 'Sweetheart', 'Boat neck', 'Cowl neck', 'Off the shoulder', 'Strapless', 'Polo collar', 'Turtleneck']) expect(tops).toContain(name)
-    await user.click(within(screen.getByRole('listbox', { name: 'Top' })).getByRole('option', { name: 'Cowl neck' }))
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait.top).toBe('cowl')
-  })
-})
-
-describe('the fantasy elements', () => {
-  const colourGroup = (label: string) => screen.queryByRole('group', { name: label })
-
-  it('are a section of their own, with a subsection for each, and the necklace is in the Body', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Fantasy')
-    for (const name of ['Ears', 'Horns and antlers', 'Unusual skin', 'Eyes', 'Crown or circlet', 'Hood', 'Held item']) expect(screen.getByRole('button', { name }), name).toBeInTheDocument()
-    for (const label of ['Fantasy ears', 'Horns', 'Eye style', 'Number of eyes', 'Crown', 'Hood', 'Item']) expect(dropdown(label), label).toBeInTheDocument()
-    await section(user, 'Body')
-    expect(screen.getByRole('button', { name: 'Necklace' })).toBeInTheDocument()
-    expect(dropdown('Necklace')).toBeInTheDocument()
-  })
-
-  it('ask for the colour of a horn, a crown, a hood, an item and a necklace only when there is one', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Fantasy')
-    for (const label of ['Horn colour', 'Crown colour', 'Hood colour', 'Item colour', 'Second eye colour']) expect(colourGroup(label), label).not.toBeInTheDocument()
-    expect(dropdown('Hand')).not.toBeInTheDocument()
-    await pick(user, 'Horns', 'Ram horns')
-    expect(colourGroup('Horn colour')).toBeInTheDocument()
-    await pick(user, 'Crown', 'Tiara')
-    expect(colourGroup('Crown colour')).toBeInTheDocument()
-    await pick(user, 'Hood', 'Deep hood')
-    expect(colourGroup('Hood colour')).toBeInTheDocument()
-    await pick(user, 'Item', 'Staff')
-    expect(colourGroup('Item colour')).toBeInTheDocument()
-    expect(dropdown('Hand')).toBeInTheDocument()
-    await pick(user, 'Eye style', 'Two colours')
-    expect(colourGroup('Second eye colour')).toBeInTheDocument()
-    await pick(user, 'Eye style', 'Usual')
-    expect(colourGroup('Second eye colour')).not.toBeInTheDocument()
-    await section(user, 'Body')
-    expect(colourGroup('Necklace colour')).not.toBeInTheDocument()
-    await pick(user, 'Necklace', 'Pearls')
-    expect(colourGroup('Necklace colour')).toBeInTheDocument()
-  }, 20_000)
-
-  it('save every choice with the character: the picks, the hand and the colours', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Fantasy')
-    await pick(user, 'Fantasy ears', 'Elf')
-    await pick(user, 'Horns', 'Stag antlers')
-    await user.click(within(colourGroup('Horn colour')!).getByRole('button', { name: 'Horn colour #5a4636' }))
-    await pick(user, 'Number of eyes', 'A third eye')
-    await pick(user, 'Eye style', 'Glowing')
-    await user.click(within(screen.getByRole('group', { name: 'Eye colour' })).getByRole('button', { name: 'Eye colour #3fe0e0' }))
-    await pick(user, 'Hood', 'Cowl')
-    await pick(user, 'Item', 'Lantern')
-    await pick(user, 'Hand', 'Left of the picture')
-    await section(user, 'Body')
-    await pick(user, 'Necklace', 'Locket')
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait).toMatchObject({
-      fantasyEars: 'elf', horns: 'stag', hornColor: '#5a4636', eyeCount: 'third', eyeStyle: 'glowing', eyeColor: '#3fe0e0', hood: 'cowl', heldItem: 'lantern', heldSide: 'left', necklace: 'locket',
-    })
-  }, 20_000)
-
-  it('offer the unusual skin colours in the Fantasy and the usual ones in the Head', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    expect(screen.queryByRole('button', { name: 'Skin #6f94bf' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Skin #855034' })).toBeInTheDocument()
-    await section(user, 'Fantasy')
-    expect(screen.queryByRole('button', { name: 'Skin #855034' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Skin #6f94bf' }))
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait.skin).toBe('#6f94bf')
-  })
-})
-
-describe('Randomise', () => {
-  const dice = () => screen.getByRole('button', { name: 'Randomise the portrait' })
-  const lock = (name: string) => screen.getByRole('button', { name: `Lock ${name}` })
-
-  it('has a lock for every section, with the fantasy locked to begin with', async () => {
-    await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    expect(screen.getByRole('group', { name: 'Randomise' })).toBeInTheDocument()
-    for (const name of ['Head', 'Hair', 'Face', 'Body', 'Fantasy', 'Card']) expect(lock(name), name).toBeInTheDocument()
-    expect(lock('Fantasy')).toHaveAttribute('aria-pressed', 'true')
-    for (const name of ['Head', 'Hair', 'Face', 'Body', 'Card']) expect(lock(name), name).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  it('makes new choices, saves them with the character, and is one step of the undo', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    const before = (await import('../../../../designSystem/mockCharacters')).newCharacter('chr_a', { name: 'Ada' }, 0).portrait
-    await user.click(dice())
-    expect(save()).toBeEnabled()
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    const after = lastPut(backend).portrait
-    expect(after).not.toEqual(before)
-    // the fantasy was locked: none of it came
-    expect(after).toMatchObject({ horns: 'none', crown: 'none', hood: 'none', heldItem: 'none', fantasyEars: 'none', eyeStyle: 'normal', eyeCount: 'two' })
-    // one undo puts it all back
-    await user.click(screen.getByRole('button', { name: 'Undo' }))
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(2))
-    expect(lastPut(backend).portrait).toEqual(before)
-  })
-
-  it('leaves a locked section as it is, and gives something of the fantasy once it is unlocked', async () => {
-    const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    const before = (await import('../../../../designSystem/mockCharacters')).newCharacter('chr_a', { name: 'Ada' }, 0).portrait
-    for (const name of ['Head', 'Hair', 'Face', 'Body', 'Card']) await user.click(lock(name))
-    await user.click(lock('Fantasy'))
-    expect(lock('Fantasy')).toHaveAttribute('aria-pressed', 'false')
-    expect(lock('Hair')).toHaveAttribute('aria-pressed', 'true')
-    await user.click(dice())
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    const after = lastPut(backend).portrait
-    const fantasy = ['fantasyEars', 'horns', 'eyeStyle', 'eyeCount', 'crown', 'hood', 'heldItem'] as const
-    expect(fantasy.some(k => after[k] !== before[k]) || after.skin !== before.skin).toBe(true)
-    // everything else is as it was
-    for (const key of ['age', 'headShape', 'ears', 'hairLength', 'hairStyle', 'hairColor', 'expression', 'eyes', 'nose', 'mouth', 'build', 'top', 'topColor', 'tileColor'] as const) expect(after[key], key).toBe(before[key])
-  })
-
-  it('remembers the locks, like the open section', async () => {
-    const first = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await first.user.click(lock('Hair'))
-    await first.user.click(lock('Fantasy'))
-    expect(JSON.parse(localStorage.getItem(PANELS_KEY) ?? '{}').locked).toEqual(['hair'])
-    document.body.innerHTML = ''
-    render(<CharactersConsole projectId="p1" initialSection="portrait" />)
-    await screen.findByRole('img', { name: /Ada/ })
-    expect(lock('Hair')).toHaveAttribute('aria-pressed', 'true')
-    expect(lock('Fantasy')).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  it('starts the fantasy locked when what was remembered was written before the locks', async () => {
-    localStorage.setItem(PANELS_KEY, '{"open":"face","closed":[]}')
-    await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    expect(lock('Fantasy')).toHaveAttribute('aria-pressed', 'true')
-    expect(lock('Face')).toHaveAttribute('aria-pressed', 'false')
-  })
-})
-
-describe('the placement and the ends of the hair', () => {
-  const longHair = (): CharacterDoc => {
-    const doc = ada()
-    doc.portrait = { ...doc.portrait, hairLength: 'hip', hairTexture: '1B' }
-    return doc
-  }
-
-  it('are not a choice for short hair, and a note says why', async () => {
-    const { user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Hair')
-    expect(dropdown('Placement')).not.toBeInTheDocument()
-    expect(dropdown('Ends')).not.toBeInTheDocument()
-    expect(screen.getByText(/Placement and ends are a choice for loose hair from the chin down/)).toBeInTheDocument()
-  })
-
-  it('are a choice for long loose hair, with six placements and three ends', async () => {
-    const { user } = await open([longHair()])
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Hair')
-    expect(screen.queryByText(/Placement and ends are a choice/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Placement: / }))
-    expect(within(screen.getByRole('listbox', { name: 'Placement' })).getAllByRole('option').map(o => o.textContent)).toEqual([
-      'All front, even', 'All front, left', 'All front, right', 'Left front', 'Right front', 'All behind',
-    ])
-    await user.keyboard('{Escape}')
-    await user.click(screen.getByRole('button', { name: /^Ends: / }))
-    expect(within(screen.getByRole('listbox', { name: 'Ends' })).getAllByRole('option').map(o => o.textContent)).toEqual(['Straight', 'Curve in', 'Curve out'])
-  })
-
-  it('are saved with the character', async () => {
-    const { backend, user } = await open([longHair()])
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Hair')
-    await pick(user, 'Placement', 'All behind')
-    await pick(user, 'Ends', 'Curve out')
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait).toMatchObject({ hairPlacement: 'behind', hairEnds: 'out', hairLength: 'hip' })
-  })
-
-  it('go back to the usual when the hair is cut short, and when the style does not allow them', async () => {
-    const { backend, user } = await open([longHair()])
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Hair')
-    await pick(user, 'Placement', 'Left front')
-    await pick(user, 'Ends', 'Curve in')
-    await pick(user, 'Style', '2 braids')
-    expect(dropdown('Placement')).not.toBeInTheDocument()
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).portrait).toMatchObject({ hairStyle: 'twobraids', hairPlacement: 'front', hairEnds: 'straight' })
-    await pick(user, 'Length', 'Short')
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(2))
-    expect(lastPut(backend).portrait).toMatchObject({ hairLength: 'short', hairStyle: 'plain', hairPlacement: 'front', hairEnds: 'straight' })
-  })
-
-  it('give a triangle only the front and behind', async () => {
-    const { user } = await open([longHair()])
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Hair')
-    await pick(user, 'Length', 'Chest')
-    await pick(user, 'Style', 'Triangle shape')
-    await user.click(screen.getByRole('button', { name: /^Placement: / }))
-    expect(within(screen.getByRole('listbox', { name: 'Placement' })).getAllByRole('option').map(o => o.textContent)).toEqual(['All front, even', 'All behind'])
-  })
-})
+}, 20000)
 
 describe('the character in the cast', () => {
   it('renames the character when the field is left, and a blank name is put back', async () => {
@@ -747,16 +466,16 @@ describe('the character in the cast', () => {
     expect(screen.getByRole('textbox', { name: 'Name of the character' })).toHaveValue('Ada Marsh')
   })
 
-  it('keeps the old look in the saved character, untouched', async () => {
+  it('keeps the old look and the portrait in the saved character, untouched', async () => {
     const doc = ada()
     doc.look = { height: 1.1, hair: 'braid' }
     const { backend, user } = await open([doc])
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Face')
-    await pick(user, 'Expression', 'Smile')
+    await tab(user, 'Face')
+    await user.click(tile('nose', 'Button'))
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
     expect(lastPut(backend).look).toEqual({ height: 1.1, hair: 'braid' })
+    expect(lastPut(backend).portrait).toEqual(doc.portrait)
   })
 
   it('copies a character and deletes one after asking', async () => {
@@ -774,21 +493,22 @@ describe('the character in the cast', () => {
     await waitFor(() => expect(list.queryByRole('button', { name: 'Open Bram' })).not.toBeInTheDocument())
   })
 
-  it('a copy keeps the portrait', async () => {
+  it('a copy keeps the portrait and the look', async () => {
     const doc = ada()
-    doc.portrait = { ...doc.portrait, hairColor: '#8f3a1e', age: 'older', hairEnds: 'out', shoulderWidth: 1.2 }
+    doc.portrait = { ...doc.portrait, hairColor: '#8f3a1e', age: 'older' }
+    doc.creatorLook = { ...lookOfPortrait(doc.portrait), pose: 'sitting' }
     const { backend, user } = await open([doc])
     await user.click(within(await screen.findByRole('navigation', { name: 'Cast' })).getByRole('button', { name: 'Copy Ada' }))
     await waitFor(() => expect(backend.of('POST')).toHaveLength(1))
     const copy = [...backend.cast.values()].find(c => c.name === 'Ada (copy)')
-    expect(copy?.portrait).toMatchObject({ hairColor: '#8f3a1e', age: 'older', hairEnds: 'out', shoulderWidth: 1.2 })
+    expect(copy?.portrait).toMatchObject({ hairColor: '#8f3a1e', age: 'older' })
+    expect(copy?.creatorLook).toEqual(doc.creatorLook)
   })
 
   it('keeps the edit and rings Save when saving fails', async () => {
     const { backend, user } = await open()
-    await screen.findByRole('img', { name: /Ada/ })
-    await section(user, 'Face')
-    await pick(user, 'Expression', 'Sad')
+    await tab(user, 'Face')
+    await user.click(tile('mouth', 'Wide'))
     backend.failNext('/projects/p1/characters/chr_a', 500, 'Could not write')
     await user.click(save())
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not write')

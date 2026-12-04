@@ -13,7 +13,8 @@ describe('a character as the creator draws it', () => {
     const drawing = renderLook(lib, look)
     const { container, rerender } = render(<CreatorArt library={lib} look={look} label="Ada" />)
     const figure = screen.getByRole('img', { name: 'Ada' })
-    expect(figure.getAttribute('viewBox')).toBe(`${drawing.box.x} ${drawing.box.y} ${drawing.box.w} ${drawing.box.h}`)
+    const r = (n: number) => Math.round(n * 100) / 100
+    expect(figure.getAttribute('viewBox')).toBe(`${r(drawing.box.x)} ${r(drawing.box.y)} ${r(drawing.box.w)} ${r(drawing.box.h)}`)
     expect(figure.querySelectorAll('path')).toHaveLength(drawing.shapes.length)
     rerender(<CreatorArt library={lib} look={look} crop="portrait" label="" />)
     const svg = container.querySelector('svg')!

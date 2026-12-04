@@ -66,7 +66,7 @@ export async function importCharacters(file: CharacterFile, choices: Map<string,
   try {
     for (const r of taking) {
       if (choiceOf(r) === 'replace') { newId.set(r.doc.id, r.doc.id); continue }
-      const made = await api.create({ name: r.doc.name, portrait: r.doc.portrait, look: r.doc.look })
+      const made = await api.create({ name: r.doc.name, portrait: r.doc.portrait, look: r.doc.look, creatorLook: r.doc.creatorLook ?? null })
       newId.set(r.doc.id, made.id)
     }
     for (const r of taking) {

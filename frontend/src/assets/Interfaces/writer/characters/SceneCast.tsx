@@ -16,7 +16,7 @@ export function SceneCast({ projectId, nodeId, editable = false }: { projectId: 
     <div className="charTags" role="group" aria-label="Characters in this scene">
       {tagged.map(c => (
         <span key={c.id} className="charTag" title={[c.name, c.profile.role].filter(Boolean).join(', ')}>
-          <span className="charTagHead" aria-hidden="true"><CharacterArt portrait={c.portrait} crop="head" label="" className="charArt" /></span>
+          <span className="charTagHead" aria-hidden="true"><CharacterArt portrait={c.portrait} look={c.creatorLook} crop="head" label="" className="charArt" /></span>
           <span>{c.name}</span>
           {editable && <button type="button" className="charTagRemove" aria-label={`Take ${c.name} out of this scene`} title={`Take ${c.name} out of this scene`} onClick={() => change(c.id, false)}>×</button>}
         </span>
