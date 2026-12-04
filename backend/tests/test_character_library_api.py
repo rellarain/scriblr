@@ -4,7 +4,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.storage import character_library_store
-from app.storage.character_library_schema import CREATOR_LIMBS, CharacterLibrary, CreatorPart, CreatorShape
+from app.storage.character_library_schema import CREATOR_LIMBS, CharacterLibrary, CreatorItemPicture, CreatorPart, CreatorShape
+from app.storage.schema import ITEM_KINDS
 
 
 def test_the_library_is_the_starter_set_until_the_admin_keeps_one(client: TestClient, app_data_root: Path) -> None:
@@ -37,6 +38,22 @@ def test_every_starter_part_reads_whole() -> None:
     shirt = next(p for p in seed.parts if p.id == "top.shirt")
     assert {s.area or shirt.area for s in shirt.shapes} == {"torso", "upperArm", "foreArm"}
     assert [p.id for p in seed.poses] == ["standing", "sitting", "walking", "crossed", "hips", "pointing"]
+    # The item pictures, each whole, of every kind of the admin's starting list.
+    assert [i.id for i in seed.items] == [i["id"] for i in raw["items"]]
+    for kept, item in zip(seed.items, raw["items"]):
+        assert [len(s.points) for s in kept.shapes] == [len(s["points"]) for s in item["shapes"]]
+    assert {i.kind for i in seed.items} == set(ITEM_KINDS)
+
+
+def test_an_item_picture_is_repaired_or_dropped_never_refused() -> None:
+    pic = CreatorItemPicture.model_validate({
+        "id": "item.x", "name": " ", "kind": "Not A Kind!", "colors": ["#ABCDEF", "red", "#abcdef", "#123456"],
+        "shapes": [{"points": [[0, 0], [1, 0], [1, 1]], "tone": "glow", "color": "#C9A54A"}, {"points": [[0, 0], [1, 1]]}, {"points": [[0, 0], [1, 0], [0, 1]], "color": "gold"}, "junk"],
+    })
+    assert (pic.name, pic.kind, pic.colors) == ("Item", "other", ["#abcdef", "#123456"])
+    assert [(s.tone, s.color) for s in pic.shapes] == [("base", "#c9a54a"), ("base", None)]
+    lib = CharacterLibrary.model_validate({**json.loads(character_library_store._seed_path().read_text(encoding="utf-8")), "items": [pic.model_dump(), {"id": "bad id!"}, pic.model_dump()]})
+    assert [i.id for i in lib.items] == ["item.x"]
 
 
 def test_a_part_is_repaired_or_dropped_never_refused() -> None:

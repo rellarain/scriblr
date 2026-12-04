@@ -21,7 +21,7 @@ const BODY: CreatorBody = {
 const part = (id: string, extra: Partial<CreatorPart>): CreatorPart => ({ id, name: id, category: 'body', area: 'torso', paired: false, z: 0, slot: 'skin', shapes: [], ...extra })
 const square = (u = 1, v0 = 0, v1 = 1): CreatorPart['shapes'][number]['points'] => [[-u, v0, 1], [u, v0, 1], [u, v1, 1], [-u, v1, 1]]
 const lib = (parts: CreatorPart[], extra: Partial<CharacterLibrary> = {}): CharacterLibrary => ({
-  schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [{ slot: 'skin', swatches: [{ id: 's1', name: 'Sand', color: '#d9a07a' }] }], poses: [], expressions: [], ...extra,
+  schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [{ slot: 'skin', swatches: [{ id: 's1', name: 'Sand', color: '#d9a07a' }] }], poses: [], expressions: [], items: [], ...extra,
 })
 const look = (extra: Partial<CreatorLook> = {}): CreatorLook => ({ body: AVERAGE_BODY, parts: {}, colours: {}, pose: 'standing', expression: 'neutral', ...extra })
 // The numbers of a path, as [x, y] pairs.

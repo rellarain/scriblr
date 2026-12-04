@@ -21,6 +21,9 @@ CREATOR_MAX_PARTS = 3000
 CREATOR_MAX_SHAPES = 400
 CREATOR_MAX_POINTS = 600
 CREATOR_MAX_SWATCHES = 60
+CREATOR_MAX_ITEMS = 2000
+# An item kind id, as the admin's list keeps them (storage/schema.py, ItemKind).
+_ITEM_KIND = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 CREATOR_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 # How far outside its area a point may be (a hem, a hairstyle's length, a cap), in the area's units.
@@ -58,6 +61,19 @@ def _models(value: Any, model: type[BaseModel], limit: int, key: Optional[str] =
     return out
 
 
+def _point_list(value: Any) -> list[list[float]]:
+    """The points that read as [u, v] or [u, v, 1] (a corner), each held within reach, at most CREATOR_MAX_POINTS."""
+    out: list[list[float]] = []
+    for p in value if isinstance(value, list) else []:
+        if not isinstance(p, list) or len(p) < 2:
+            continue
+        u, v = _num(p[0], math.nan, -_REACH, _REACH), _num(p[1], math.nan, -_REACH, _REACH)
+        if math.isnan(u) or math.isnan(v):
+            continue
+        out.append([u, v, 1] if len(p) > 2 and p[2] == 1 else [u, v])
+    return out[:CREATOR_MAX_POINTS]
+
+
 class CreatorShape(BaseModel):
     points: list[list[float]] = Field(default_factory=list)
     tone: Literal["base", "shadow"] = "base"
@@ -72,15 +88,7 @@ class CreatorShape(BaseModel):
     @field_validator("points", mode="before")
     @classmethod
     def _points(cls, value: Any) -> Any:
-        out: list[list[float]] = []
-        for p in value if isinstance(value, list) else []:
-            if not isinstance(p, list) or len(p) < 2:
-                continue
-            u, v = _num(p[0], math.nan, -_REACH, _REACH), _num(p[1], math.nan, -_REACH, _REACH)
-            if math.isnan(u) or math.isnan(v):
-                continue
-            out.append([u, v, 1] if len(p) > 2 and p[2] == 1 else [u, v])
-        return out[:CREATOR_MAX_POINTS]
+        return _point_list(value)
 
     @field_validator("tone", mode="before")
     @classmethod
@@ -319,6 +327,64 @@ class CreatorBody(BaseModel):
         return out
 
 
+class CreatorItemShape(BaseModel):
+    """A shape of an item's picture: points on its square (0 to 1 across and down), the item's colour or a fixed one (`color`), as its base or its shadow."""
+
+    points: list[list[float]] = Field(default_factory=list)
+    tone: Literal["base", "shadow"] = "base"
+    color: Optional[str] = None
+
+    @field_validator("points", mode="before")
+    @classmethod
+    def _points(cls, value: Any) -> Any:
+        return _point_list(value)
+
+    @field_validator("tone", mode="before")
+    @classmethod
+    def _tone(cls, value: Any) -> Any:
+        return value if value in ("base", "shadow") else "base"
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def _color(cls, value: Any) -> Any:
+        return value.lower() if isinstance(value, str) and _HEX.match(value) else None
+
+
+class CreatorItemPicture(BaseModel):
+    """An item's picture (C2d): its kind (one of the admin's item kinds), the colours a writer picks from (the first its own) and its shapes."""
+
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    name: str = "Item"
+    kind: str = "other"
+    colors: list[str] = Field(default_factory=list)
+    shapes: list[CreatorItemShape] = Field(default_factory=list)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return _name(value, "Item")
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _kind(cls, value: Any) -> Any:
+        text = value.strip().lower() if isinstance(value, str) else ""
+        return text if _ITEM_KIND.match(text) else "other"
+
+    @field_validator("colors", mode="before")
+    @classmethod
+    def _colors(cls, value: Any) -> Any:
+        out: list[str] = []
+        for c in value if isinstance(value, list) else []:
+            if isinstance(c, str) and _HEX.match(c) and c.lower() not in out:
+                out.append(c.lower())
+        return out[:CREATOR_MAX_SWATCHES]
+
+    @field_validator("shapes", mode="before")
+    @classmethod
+    def _shapes(cls, value: Any) -> Any:
+        return [s for s in _models(value, CreatorItemShape, CREATOR_MAX_SHAPES, key=None) if len(s.points) >= 3]
+
+
 class CharacterLibrary(BaseModel):
     schemaVersion: int = 1
     seedVersion: int = 0
@@ -327,6 +393,12 @@ class CharacterLibrary(BaseModel):
     palettes: list[CreatorPalette] = Field(default_factory=list)
     poses: list[CreatorPose] = Field(default_factory=list)
     expressions: list[CreatorExpression] = Field(default_factory=list)
+    items: list[CreatorItemPicture] = Field(default_factory=list)
+
+    @field_validator("items", mode="before")
+    @classmethod
+    def _items(cls, value: Any) -> Any:
+        return _models(value, CreatorItemPicture, CREATOR_MAX_ITEMS)
 
     @field_validator("parts", mode="before")
     @classmethod

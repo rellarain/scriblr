@@ -77,6 +77,10 @@ export const CARD_META: CardMeta[] = [
     summary: "The character creator's renderer (C2): the starter set drawn flat with its one shadow tone. Figures stretched by the sliders (average, heavier, slighter, taller, a child), each with its own face, hair, clothes and colours, and the portrait crop; the six poses, the clothes following the arms and legs; faces from the starter set's head shapes, eyes, brows, noses, mouths, facial hair, marks and hairstyles.",
   },
   {
+    id: 'item-pictures', dir: 'ItemPictures', title: 'Item pictures', group: 'Outline', height: 1000,
+    summary: "The starter item pictures (C2d) in the character creator's flat look, by the admin's item kinds as an item's picture tiles offer them, each in its own colour; one picture in each of the colours it offers; and the sizes the Items library, an item and the lists draw them at.",
+  },
+  {
     id: 'items', dir: 'Items', title: 'Items: the library of things that change hands', group: 'Outline', height: 700,
     summary: 'Project > Items, where the things that pass from hand to hand are kept: the library with who has each item at a chosen point, and the open item with its kind, whether it is counted, its states over the story, who has it from which chapter or scene on (characters together, a place, another item it is inside, or nobody known, with how many) and the links it belongs to, with the Save cluster.',
   },

@@ -1,5 +1,5 @@
 // Turning an SVG path into points: how the starter set takes the portrait builder's drawings (paths) into the library's shapes (points that the creator's outline curves
-// through). Reads the absolute commands the portrait builder writes (M, L, H, V, C, Q, A, Z), each subpath a closed outline; `toOutline` keeps the points that matter to
+// through). Reads the commands of a path (M, L, H, V, C, S, Q, A, Z, absolute or relative), each subpath a closed outline; `toOutline` keeps the points that matter to
 // within a tolerance and marks the sharp turns as corners.
 
 export type Pt = [number, number]
@@ -8,7 +8,7 @@ export type OutlinePt = [number, number] | [number, number, 1]
 
 function tokens(d: string): Array<string | number> {
   const out: Array<string | number> = []
-  for (const m of d.matchAll(/([MLCQAZHV])|(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/gi)) out.push(m[1] ?? Number(m[2]))
+  for (const m of d.matchAll(/([MLCSQAZHV])|(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/gi)) out.push(m[1] ?? Number(m[2]))
   return out
 }
 
@@ -40,44 +40,51 @@ function arc(p0: Pt, rx: number, ry: number, rot: number, large: number, sweep: 
   return out
 }
 
-// The outlines of a path, as points about `step` apart along each curve (an outline with fewer than three points is left out).
-export function samplePath(d: string, step = 1): Pt[][] {
+// The outlines of a path, as points about `step` apart along each curve (an outline with fewer than three points is left out). Commands may be absolute or relative
+// (lower case); a smooth curve (S) mirrors the control point before it. With `open`, each subpath is the line it draws, not closed (a stroke), kept from two points.
+export function samplePath(d: string, step = 1, open = false): Pt[][] {
   const t = tokens(d)
   const outlines: Pt[][] = []
   let cur: Pt[] = []
   let at: Pt = [0, 0], start: Pt = [0, 0]
-  let cmd = ''
+  let cmd = '', rel = false
+  // The second control point of the cubic just drawn (an S mirrors it), or null.
+  let lastCtrl: Pt | null = null
   let i = 0
   const num = () => Number(t[i++])
+  const P = (): Pt => { const x = num(), y = num(); return rel ? [at[0] + x, at[1] + y] : [x, y] }
   const push = (p: Pt) => { const last = cur[cur.length - 1]; if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 1e-6) cur.push(p) }
   const close = () => {
-    if (cur.length > 1 && Math.hypot(cur[0][0] - cur[cur.length - 1][0], cur[0][1] - cur[cur.length - 1][1]) < 1e-6) cur.pop()
-    if (cur.length >= 3) outlines.push(cur)
+    if (!open && cur.length > 1 && Math.hypot(cur[0][0] - cur[cur.length - 1][0], cur[0][1] - cur[cur.length - 1][1]) < 1e-6) cur.pop()
+    if (cur.length >= (open ? 2 : 3)) outlines.push(cur)
     cur = []
   }
-  while (i < t.length) {
-    if (typeof t[i] === 'string') cmd = String(t[i++]).toUpperCase()
-    else if (cmd === '') { i += 1; continue }
-    if (cmd === 'Z') { close(); at = start; cmd = ''; continue }
-    if (cmd === 'M') { close(); at = [num(), num()]; start = at; push(at); cmd = 'L'; continue }
-    if (cmd === 'L') { at = [num(), num()]; push(at); continue }
-    if (cmd === 'H') { at = [num(), at[1]]; push(at); continue }
-    if (cmd === 'V') { at = [at[0], num()]; push(at); continue }
-    if (cmd === 'C' || cmd === 'Q') {
-      const c1: Pt = [num(), num()], c2: Pt = cmd === 'C' ? [num(), num()] : c1, end: Pt = [num(), num()]
-      const len = Math.hypot(c1[0] - at[0], c1[1] - at[1]) + Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) + Math.hypot(end[0] - c2[0], end[1] - c2[1])
-      const n = Math.max(2, Math.ceil(len / step))
-      for (let k = 1; k <= n; k += 1) {
-        const s = k / n, r = 1 - s
-        push(cmd === 'C'
-          ? [r * r * r * at[0] + 3 * r * r * s * c1[0] + 3 * r * s * s * c2[0] + s * s * s * end[0], r * r * r * at[1] + 3 * r * r * s * c1[1] + 3 * r * s * s * c2[1] + s * s * s * end[1]]
-          : [r * r * at[0] + 2 * r * s * c1[0] + s * s * end[0], r * r * at[1] + 2 * r * s * c1[1] + s * s * end[1]])
-      }
-      at = end
-      continue
+  const curve = (c1: Pt, c2: Pt, end: Pt, cubic: boolean) => {
+    const len = Math.hypot(c1[0] - at[0], c1[1] - at[1]) + Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) + Math.hypot(end[0] - c2[0], end[1] - c2[1])
+    const n = Math.max(2, Math.ceil(len / step))
+    for (let k = 1; k <= n; k += 1) {
+      const s = k / n, r = 1 - s
+      push(cubic
+        ? [r * r * r * at[0] + 3 * r * r * s * c1[0] + 3 * r * s * s * c2[0] + s * s * s * end[0], r * r * r * at[1] + 3 * r * r * s * c1[1] + 3 * r * s * s * c2[1] + s * s * s * end[1]]
+        : [r * r * at[0] + 2 * r * s * c1[0] + s * s * end[0], r * r * at[1] + 2 * r * s * c1[1] + s * s * end[1]])
     }
+    at = end
+  }
+  while (i < t.length) {
+    if (typeof t[i] === 'string') { const c = String(t[i++]); cmd = c.toUpperCase(); rel = c !== cmd }
+    else if (cmd === '') { i += 1; continue }
+    const ctrl = lastCtrl
+    lastCtrl = null
+    if (cmd === 'Z') { close(); at = start; cmd = ''; continue }
+    if (cmd === 'M') { close(); at = P(); start = at; push(at); cmd = 'L'; continue }
+    if (cmd === 'L') { at = P(); push(at); continue }
+    if (cmd === 'H') { const x = num(); at = [rel ? at[0] + x : x, at[1]]; push(at); continue }
+    if (cmd === 'V') { const y = num(); at = [at[0], rel ? at[1] + y : y]; push(at); continue }
+    if (cmd === 'C') { const c1 = P(), c2 = P(), end = P(); curve(c1, c2, end, true); lastCtrl = c2; continue }
+    if (cmd === 'S') { const c1: Pt = ctrl ? [2 * at[0] - ctrl[0], 2 * at[1] - ctrl[1]] : at, c2 = P(), end = P(); curve(c1, c2, end, true); lastCtrl = c2; continue }
+    if (cmd === 'Q') { const c1 = P(), end = P(); curve(c1, c1, end, false); continue }
     if (cmd === 'A') {
-      const rx = num(), ry = num(), rot = num(), large = num(), sweep = num(), end: Pt = [num(), num()]
+      const rx = num(), ry = num(), rot = num(), large = num(), sweep = num(), end = P()
       for (const p of arc(at, Math.abs(rx), Math.abs(ry), rot, large, sweep, end, step)) push(p)
       at = end
       continue

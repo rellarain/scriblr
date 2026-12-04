@@ -17,6 +17,17 @@ describe('turning a path into points', () => {
     expect(Math.min(...curve.map(p => p[1]))).toBeCloseTo(-3, 0)
   })
 
+  it('reads relative commands and smooth curves, and keeps a stroke open', () => {
+    expect(samplePath('m2 2h10v10h-10z')).toEqual([[[2, 2], [12, 2], [12, 12], [2, 12]]])
+    // A smooth curve mirrors the control point before it: this one is symmetric about x = 10.
+    const [s] = samplePath('M0 0C0 10 5 10 10 10S20 10 20 0z', 0.5)
+    const top = Math.max(...s.map(p => p[1]))
+    expect(s.filter(p => Math.abs(p[1] - top) < 1e-6).some(p => Math.abs(p[0] - 10) < 0.5)).toBe(true)
+    expect(Math.max(...s.map(p => p[0]))).toBeCloseTo(20)
+    expect(samplePath('M0 0L10 0', 1, true)).toEqual([[[0, 0], [10, 0]]])
+    expect(samplePath('M0 0L10 0')).toEqual([])
+  })
+
   it('leaves out an outline of fewer than three points', () => {
     expect(samplePath('M0 0L5 5Z M1 1L2 1L2 2Z')).toHaveLength(1)
   })

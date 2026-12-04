@@ -728,6 +728,10 @@ export interface CreatorBody {
   // The face's landmarks in the head's frame (u across, v down); the right side's, mirrored for the left.
   landmarks: Record<string, [number, number]>
 }
+// An item's picture (C2d): shapes on a square (x across, y down, 0 to 1), each the item's colour (the writer's, from `colors`) or a fixed one, as its base or its one
+// shadow. Its kind is one of the admin's item kinds (the tiles an item of that kind is offered first).
+export interface CreatorItemShape { points: CreatorPoint[]; tone: 'base' | 'shadow'; color?: string }
+export interface CreatorItemPicture { id: string; name: string; kind: string; colors: string[]; shapes: CreatorItemShape[] }
 export interface CharacterLibrary {
   schemaVersion: number
   seedVersion: number
@@ -736,6 +740,7 @@ export interface CharacterLibrary {
   palettes: CreatorPalette[]
   poses: CreatorPose[]
   expressions: CreatorExpression[]
+  items: CreatorItemPicture[]
 }
 // A character's look from the creator: the sliders, the part chosen in each category (several for accessories), the colours, the pose and the expression.
 export interface CreatorBodySliders {

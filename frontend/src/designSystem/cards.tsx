@@ -54,7 +54,8 @@ import { CARD_META } from './cardMeta'
 import type { CreatorBodySliders, CreatorLook } from '../api/types'
 import { CreatorArt } from '../assets/Interfaces/writer/characters/creator/CreatorArt'
 import { AVERAGE_BODY } from '../assets/Interfaces/writer/characters/creator/figure'
-import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
+import { starterItems, starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
+import { ItemArt } from '../assets/Interfaces/writer/characters/creator/ItemArt'
 import { renderLook } from '../assets/Interfaces/writer/characters/creator/render'
 import MarkupCard from './MarkupCard'
 import { FIXTURE_IDS, FIXTURE_PROJECT_ID, createMockBackend, installMockBackend, previewTheme } from './mockBackend'
@@ -469,6 +470,37 @@ function CharacterFigureCard() {
   )
 }
 
+// The starter item pictures (C2d), by kind as the item's picture tiles offer them, each in its own colour; one picture in each of its colours; and the sizes the lists use.
+const KIND_NAMES: Array<[string, string]> = [['weapon', 'Weapons'], ['tool', 'Tools'], ['clothing', 'Clothing'], ['jewel', 'Jewels'], ['document', 'Documents'], ['vehicle', 'Vehicles'], ['treasure', 'Treasure'], ['other', 'Other']]
+function ItemPicturesCard() {
+  const items = starterItems()
+  const label = { fontSize: 'var(--text-small)', fontWeight: 700, color: 'var(--ink)' } as const
+  const tile = { margin: 0, width: 96, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-1)', padding: 'var(--space-2)', background: 'var(--paper-soft)', color: 'var(--paper-ink)', borderRadius: 'var(--radius-button)', fontSize: 'var(--text-small)', textAlign: 'center' } as const
+  const satchel = items[0]
+  return (
+    <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: 'var(--space-4)', background: 'var(--surface-side)', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', overflow: 'hidden' }}>
+      {KIND_NAMES.map(([kind, name]) => (
+        <section key={kind} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+          <span style={label}>{name}</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            {items.filter(p => p.kind === kind).map(p => <figure key={p.id} style={tile}><ItemArt picture={p} label="" size={64} /><figcaption style={{ color: 'var(--paper-ink)', fontWeight: 600 }}>{p.name}</figcaption></figure>)}
+          </div>
+        </section>
+      ))}
+      <section style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-5)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+          <span style={label}>{satchel.name} in each of its colours</span>
+          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>{satchel.colors.map(c => <ItemArt key={c} picture={satchel} colour={c} label="" size={52} />)}</div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+          <span style={label}>Sizes: 132, 52, 40, 20</span>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-3)' }}>{[132, 52, 40, 20].map(n => <ItemArt key={n} picture={items[1]} label="" size={n} />)}</div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 // The Items console as it sits in the Project level's Items tab (on the tab's surface), against the pretend Items API.
 function ItemsCard() {
   return (
@@ -580,6 +612,7 @@ export const CARDS: CardDef[] = [
   card('characters', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharactersCard /> }),
   card('character-figure', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharacterFigureCard /> }),
   card('items', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemsCard /> }),
+  card('item-pictures', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemPicturesCard /> }),
   card('maps', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <MapsCard /> }),
   card('channels', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ChannelsCard /> }),
   card('office', { frame: 'plain', views: OFFICE_VIEWS, defaults: { view: 'desk', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <OfficeCard key={view} view={view} /> }),
