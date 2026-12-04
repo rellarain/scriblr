@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronDownIcon, ChevronUpIcon, CloseIcon, LinkIcon, MoveToIcon, PinIcon, SplitParagraphIcon } from '../../../icons'
+import { BagIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, LinkIcon, MoveToIcon, PinIcon, SplitParagraphIcon } from '../../../icons'
 import { AutoTextarea } from '../shared'
 import { paragraphAt, paragraphRanges, type Range } from '../paragraphs'
 import { longSentences, repeatedWords, type StyleAids } from '../styleAids'
+import { findMentions } from '../items/itemModel'
 
 // One moment's draft text with the paragraph tools and the style aids (draft/DraftCards.tsx puts one in each moment's card).
 //
@@ -10,11 +11,14 @@ import { longSentences, repeatedWords, type StyleAids } from '../styleAids'
 // type and size (the mirror, transparent text) marks the style aids (a long sentence underlined with a wave, a repeated word with a bar under
 // it) and says where each paragraph is, so its number stands in the gutter beside it. The paragraph the caret is in shows its tools in the
 // gutter: up, down, to another moment, split at the caret, join with the next. Under the box a line for that paragraph: its long sentences,
-// the plotpoints pinned to it (each moves with it) and a picker to pin one of the moment's plotpoints to it.
+// the plotpoints pinned to it (each moves with it) and a picker to pin one of the moment's plotpoints to it. The names of the project's items are marked
+// with a dotted line; a click on one (or the arrow keys onto it, not typing) shows its card under it: what it is, who has it there, and a way to open it.
 
 export interface MomentDestination { id: string; label: string; detail: string }
 export interface ChapterDestination { id: string; label: string; moments: MomentDestination[] }
 export interface MomentPin { pointId: string; placementId: string; title: string; paragraph: number | null }
+// The items' names in the text: the words that link to each (items/itemModel.ts `nameKeys`), an item's card (null when it is gone) and opening it in Items.
+export interface NameLinks { keys: Map<string, string>; card: (id: string) => { name: string; detail: string } | null; open: (id: string) => void }
 
 export interface MomentTools {
   move: (paragraph: number, by: -1 | 1) => number | null
@@ -24,7 +28,8 @@ export interface MomentTools {
   busy: boolean
 }
 
-interface Mark extends Range { cls: string }
+// A mark of the mirror; `at` marks an item's name, so its card can be put under it.
+interface Mark extends Range { cls: string; at?: number }
 
 // The mirror's content: the paragraphs as spans (measured for the gutter), each cut where a mark starts or ends.
 function mirror(body: string, paragraphs: Range[], marks: Mark[], spans: Map<number, HTMLSpanElement>): ReactNode[] {
@@ -41,9 +46,11 @@ function mirror(body: string, paragraphs: Range[], marks: Mark[], spans: Map<num
     const pieces: ReactNode[] = []
     for (let k = 0; k + 1 < points.length; k += 1) {
       const [from, to] = [points[k], points[k + 1]]
-      const cls = marks.filter(m => m.start <= from && to <= m.end).map(m => m.cls).join(' ')
+      const over = marks.filter(m => m.start <= from && to <= m.end)
+      const cls = over.map(m => m.cls).join(' ')
+      const at = over.find(m => m.at !== undefined)?.at
       const text = body.slice(from, to)
-      pieces.push(cls ? <span key={from} className={cls}>{text}</span> : text)
+      pieces.push(cls ? <span key={from} className={cls} data-m={at}>{text}</span> : text)
     }
     out.push(<span key={`p${i}`} ref={el => { if (el) spans.set(i, el); else spans.delete(i) }}>{pieces}</span>)
     at = p.end
@@ -54,8 +61,12 @@ function mirror(body: string, paragraphs: Range[], marks: Mark[], spans: Map<num
 }
 
 const TOOLBAR_HEIGHT = 5 * 26 + 4 * 2
+// The keys that move the caret without typing: an item's card shows when they put it on a name.
+// The width of an item's card (.wrItemCard), so it is kept inside the text box.
+const CARD_WIDTH = 320
+const NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
 
-export function MomentDraft({ momentId, label, placeholder, value, onChange, aids, tools, destinations, chapterId, pins, onPin, keyField }: {
+export function MomentDraft({ momentId, label, placeholder, value, onChange, aids, tools, destinations, chapterId, pins, onPin, keyField, links }: {
   momentId: string
   label: string
   placeholder: string
@@ -70,6 +81,7 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
   pins: MomentPin[]
   onPin: (pointId: string, placementId: string, paragraph: number | null) => void
   keyField?: 'draft'
+  links?: NameLinks
 }) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const fieldRef = useRef<HTMLDivElement>(null)
@@ -78,13 +90,32 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
   const [tops, setTops] = useState<number[]>([])
   const [moving, setMoving] = useState(false)
   const pendingCaret = useRef<number | null>(null)
+  // Where the caret was put by a click or the arrow keys (null after typing): an item's card shows when it is on a name.
+  const reveal = useRef(false)
+  const [linkAt, setLinkAt] = useState<number | null>(null)
+  const [cardPos, setCardPos] = useState<{ top: number; left: number } | null>(null)
 
   const paragraphs = useMemo(() => paragraphRanges(value), [value])
   const long = useMemo(() => (aids.long ? longSentences(value, aids.longWords) : []), [value, aids.long, aids.longWords])
+  const linkKeys = links?.keys
+  const mentions = useMemo(() => (linkKeys ? findMentions(value, linkKeys) : []), [value, linkKeys])
   const marks = useMemo<Mark[]>(() => [
     ...long.map(s => ({ start: s.start, end: s.end, cls: 'wrAidLong' })),
     ...(aids.repeat ? repeatedWords(value, aids.repeatGap).map(r => ({ ...r, cls: 'wrAidRepeat' })) : []),
-  ], [value, long, aids.repeat, aids.repeatGap])
+    ...mentions.map(m => ({ start: m.start, end: m.end, cls: 'wrItemName', at: m.start })),
+  ], [value, long, aids.repeat, aids.repeatGap, mentions])
+  const mention = linkAt === null ? undefined : mentions.find(m => m.start <= linkAt && linkAt <= m.end)
+  const card = mention && links ? links.card(mention.id) : null
+  const mentionStart = mention?.start ?? null
+
+  // The card goes under the name (its first piece, where a line or another mark cuts it).
+  useLayoutEffect(() => {
+    const field = fieldRef.current
+    const piece = mentionStart !== null ? field?.querySelector<HTMLElement>(`[data-m="${mentionStart}"]`) : null
+    if (!field || !piece) { setCardPos(null); return }
+    const f = field.getBoundingClientRect(), r = piece.getBoundingClientRect()
+    setCardPos({ top: Math.round(r.bottom - f.top + 4), left: Math.max(0, Math.round(Math.min(r.left - f.left, f.width - Math.min(CARD_WIDTH, f.width)))) })
+  }, [mentionStart, value])
   const active = caret === null ? -1 : paragraphAt(paragraphs, caret)
 
   // Where each paragraph starts, down the field, for its number and the tools.
@@ -130,7 +161,7 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
   return (
     <div
       className="wrMomentDraft"
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) { setCaret(null); setMoving(false) } }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) { setCaret(null); setMoving(false); setLinkAt(null) } }}
     >
       {/* With the tools out, the gutter is as tall as they are, so they never run over what comes after the text. */}
       <div className="wrParaGutter" style={tools && active >= 0 ? { minHeight: activeTop + TOOLBAR_HEIGHT } : undefined}>
@@ -158,12 +189,22 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
           </div>
         )}
       </div>
-      <div className="wrDraftField" ref={fieldRef}>
+      <div className="wrDraftField" ref={fieldRef} onPointerDown={() => { reveal.current = true }}>
         <div className="wrDraftMirror" aria-hidden="true">{mirror(value, paragraphs, marks, spans.current)}</div>
         <AutoTextarea
           className="wrDraftText wrDraftText--mirrored" placeholder={placeholder} aria-label={label} value={value} onChange={onChange}
-          keyField={keyField} inputRef={inputRef} onCaret={setCaret}
+          keyField={keyField} inputRef={inputRef} onCaret={at => { setCaret(at); setLinkAt(reveal.current ? at : null) }}
+          onKeyDown={e => { reveal.current = NAV_KEYS.has(e.key) }}
         />
+        {card && mention && cardPos && (
+          <div className="wrItemCard" role="dialog" aria-label={`The item ${card.name}`} style={{ top: cardPos.top, left: cardPos.left }} onKeyDown={e => { if (e.key === 'Escape') setLinkAt(null) }}>
+            <span className="wrItemCardText"><span className="wrItemCardName">{card.name}</span><span className="wrItemCardDetail">{card.detail}</span></span>
+            <span className="wrItemCardActions">
+              <button type="button" className="wrParaBtn wrItemCardOpen" onMouseDown={keep} onClick={() => links?.open(mention.id)}><BagIcon size={14} />Open in Items</button>
+              <button type="button" className="wrParaUnpin" aria-label="Close the card" title="Close" onMouseDown={keep} onClick={() => setLinkAt(null)}><CloseIcon size={12} /></button>
+            </span>
+          </div>
+        )}
       </div>
       {tools && moving && active >= 0 && (
         <MoveDialog

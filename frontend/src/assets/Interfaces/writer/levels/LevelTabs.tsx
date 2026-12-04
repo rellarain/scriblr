@@ -4,6 +4,7 @@ import { useStoredState } from '../storage'
 import SplitArea, { columnsTree } from '../SplitArea'
 import { dragJustEnded, startBarDrag } from '../../../../components/tiles/tileDragBus'
 import { moveTab, orderTabs } from '../../../../components/tiles/tabOrder'
+import { useTabRequest } from './levelNav'
 
 // What a tab's content is told: the header's search text. (The header has no New button: a tab adds things from its own body.)
 // `titleSlot` is, for a tab that asks for one (`titleSlot: true`), the element at the right end of its tile's title bar, for what the tab puts there
@@ -62,6 +63,12 @@ export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab
   const [slots, setSlots] = useState<Record<string, HTMLElement | null>>({})
   const slotRefs = useRef<Record<string, (el: HTMLElement | null) => void>>({})
   const slotRef = (id: string) => (slotRefs.current[id] ??= el => setSlots(prev => (prev[id] === el ? prev : { ...prev, [id]: el })))
+  // A link elsewhere asked for one of the tabs: it becomes the current one, and its tile opens.
+  useTabRequest(storageKey, id => {
+    if (!tabs.some(t => t.id === id)) return
+    setActive(id)
+    setOpen(prev => (prev.includes(id) ? prev : [...prev, id]))
+  })
 
   if (size === 'min') return { headerExtras: null, body: null, isOpen: () => false }
 

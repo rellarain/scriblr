@@ -32,6 +32,8 @@ import { DEFAULT_LINE_PEN, DEFAULT_REGION_PEN, hitShape, type Pen, type Rect } f
 import { levelDef } from './mapLevels'
 import { formatDistance } from './mapView'
 import { useMaps } from './useMaps'
+import { countsAtPlaces } from '../items/itemModel'
+import { useItemStore } from '../items/itemStore'
 import './maps.scss'
 
 const TOOLS: Array<{ tool: MapTool; label: string; Icon: typeof BiomeIcon }> = [
@@ -86,6 +88,9 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const points = useMemo(() => storyPoints(outline), [outline])
   const { cast } = useCast(projectId)
   const [journey, setJourney] = useState<JourneyState>({ journeyId: null, showPaths: true, atPoint: '', stopPoint: '' })
+  // How many items are kept at each place of the project at the map's point of the story (the end of it when none is chosen): the badges on the places.
+  const { items } = useItemStore(projectId)
+  const placeCounts = useMemo(() => countsAtPlaces(items, points, journey.atPoint || null), [items, points, journey.atPoint])
   const { ui } = useSettings()
   const [tool, setTool] = useState<MapTool>('select')
   // The biome a new biome area is made in (one the map's level offers; the first it offers when this one is not).
@@ -156,6 +161,13 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
       at: journey.atPoint ? whereAt(journeysOf(draft), points, journey.atPoint) : null,
     }
   }, [draft, cast, journey, points])
+  // The badges of the open map's places.
+  const itemCounts = useMemo(() => {
+    if (!draft || placeCounts.size === 0) return undefined
+    const out = new Map<string, number>()
+    for (const sh of draft.shapes) { const n = placeCounts.get(`place:${draft.id}/${sh.id}`); if (n) out.set(sh.id, n) }
+    return out
+  }, [draft, placeCounts])
   if (m.status === 'error') {
     return (
       <div className="mapNote" role="alert">
@@ -360,7 +372,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                 onFinishShape={finishShape} onPreview={m.preview} onCommitMove={m.commitMove} onChangeShape={shape => { m.apply(replaceShape(draft, shape)) }} onDelete={removeChosen}
                 onOpenPlace={id => { void m.open(id) }} onMeasure={setMeasured}
                 onHover={(cell, at) => { setHover(cell); setHoverAt(at ?? null) }} onBlocked={() => setBlocked(true)}
-                journeys={journeyView} onAddStop={addJourneyStop} nations={nationsShown}
+                journeys={journeyView} onAddStop={addJourneyStop} nations={nationsShown} itemCounts={itemCounts}
               />
               <p className="mapStatus" aria-live="off">{tool === 'measure' && measured !== null ? `${measured} · click to add a point, Backspace takes one back, Esc clears` : `${statusText} · ${formatDistance(draft.width * draft.cellSize, draft.unit)} wide${tool === 'measure' ? ' · click to start measuring' : hint}`}</p>
             </div>

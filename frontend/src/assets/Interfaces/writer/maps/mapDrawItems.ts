@@ -8,6 +8,32 @@ import type { MapView } from './mapView'
 // Drawing what is on a map besides its land: labels, the names of places, the selection, and the scale bar, compass and legend laid over a corner of the
 // map. The same functions draw an exported image later (the view is then just a zoom and an offset).
 
+// How many items are kept at each place (a shape id and a number): a round badge at the top right corner of the place, in the ink of the map's style on its halo.
+export function drawItemCounts(ctx: CanvasRenderingContext2D, shapes: MapShape[], counts: Map<string, number>, view: MapView, theme: MapThemeDef) {
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const sh of shapes) {
+    const n = counts.get(sh.id)
+    if (!n) continue
+    const b = shapeBounds({ ...sh, width: 0 })
+    const x = view.x + b.x1 * view.zoom, y = view.y + b.y0 * view.zoom
+    const text = n > 99 ? '99+' : String(n)
+    const r = text.length > 1 ? 10 : 8
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fillStyle = theme.ink
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = theme.halo
+    ctx.stroke()
+    ctx.fillStyle = theme.halo
+    ctx.font = `bold ${text.length > 2 ? 8 : 10}px ${theme.font}`
+    ctx.fillText(text, x, y + 0.5)
+  }
+  ctx.restore()
+}
+
 // A place's name under its marker (left out when the marker is too small for a name to be legible beside it).
 export function drawPlaceName(ctx: CanvasRenderingContext2D, name: string, shape: MapShape, view: MapView, theme: MapThemeDef) {
   const b = shapeBounds({ ...shape, width: 0 })

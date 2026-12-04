@@ -32,6 +32,7 @@ import { V2_FEATURES } from '../../../../features'
 import { JourneysPanel, type JourneyState } from './JourneysPanel'
 import type { StoryPoint } from '../characters/story'
 import { WorldLinks } from '../links/WorldLinks'
+import { PlaceItems } from '../items/PlaceItems'
 
 // What a pen and a drawn shape have in common: how they are drawn.
 type ShapeLook = Pick<MapShape, 'style' | 'color' | 'width' | 'fill' | 'opacity' | 'pattern'>
@@ -107,7 +108,7 @@ export function MapSide(p: MapSideProps) {
   const tools = { projectId, projectTitle: p.projectTitle, combining: p.combining, onCombine: p.onCombine }
   return (
     <aside className="mapSide" aria-label="Map details">
-      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} />}
+      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} />}
       <OldLocations m={m} draft={draft} scenes={scenes} onSetLocation={onSetLocation} />
       <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} smooth={p.biomeSmooth} onSmooth={p.onBiomeSmooth} look={p.areaLook} onLook={p.onAreaLook} />
       <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} />
@@ -236,7 +237,7 @@ function PoliticalField({ value, onChange }: { value: MapPolitical | null; onCha
 
 // A symbol or an area (a biome area or a region) that has a name is a place: a scene can happen there, and the maps that open from it are listed (the town's
 // map, the floors of a building). A map made for a place is the next level down from this one, or any lower level.
-function PlaceFields({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, item, scenes }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; item: ItemRef; scenes: ScenePlace[] }) {
+function PlaceFields({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, item, scenes, at }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; item: ItemRef; scenes: ScenePlace[]; at: string }) {
   const place = placeOf(draft, item) ?? { name: '', mapIds: [] }
   const linked = place.mapIds.map(id => m.maps.find(x => x.id === id)).filter((x): x is MapSummary => !!x)
   const free = m.maps.filter(x => x.id !== draft.id && !x.versionOf && !place.mapIds.includes(x.id))
@@ -289,6 +290,7 @@ function PlaceFields({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m
           )}
           <h4 className="mapSubTitle">Scenes here</h4>
           {here.length === 0 ? <p className="mapHint">No scene is set here. Choose it as a scene's Location in the Outline.</p> : <ul className="mapScenes">{here.map(sc => <li key={sc.id}>{sc.title || 'Untitled scene'}</li>)}</ul>}
+          <PlaceItems projectId={projectId} outline={outline ?? []} placeKey={key} at={at} />
           <WorldLinks projectId={projectId} self={`place:${key}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} />
         </div>
       )}
@@ -424,11 +426,11 @@ type ToolProps = { projectId: string; projectTitle: string; combining: CombineAc
 
 // What is chosen on the map: a biome area (its biome and height), a marker (its width and colour), a label (its text and height) or a line or region (how it
 // is drawn), with its rough edge, combining it with another and saving it to My shapes, and a delete. An area or a marker can be named, which makes it a place.
-function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps }) {
+function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools, at }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps; at: string }) {
   const item = findItem(draft, selected)
   if (!item) return null
   const remove = () => { m.apply(removeItem(draft, selected)); onDeleted() }
-  const place = <PlaceFields projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} item={selected} scenes={scenes} />
+  const place = <PlaceFields projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} item={selected} scenes={scenes} at={at} />
   if (selected.kind === 'shape') {
     const sh = draft.shapes.find(y => y.id === selected.id)!
     const shapeTools = <ShapeTools draft={draft} shape={sh} {...tools} onRough={rough => m.apply(editShape(draft, sh.id, { rough }))} />

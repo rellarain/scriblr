@@ -12,6 +12,7 @@ import { __resetBiomesForTests } from '../assets/Interfaces/writer/maps/mapBiome
 import { __resetShapeLibraryForTests } from '../assets/Interfaces/writer/maps/mapShapeStore'
 import { __resetWorldLinksForTests } from '../assets/Interfaces/writer/links/linkStore'
 import { __resetWorldNavForTests } from '../assets/Interfaces/writer/links/worldNav'
+import { __resetLevelNavForTests } from '../assets/Interfaces/writer/levels/levelNav'
 import { __resetChannelsForTests } from '../channels/channelStore'
 import { __resetResourcesForTests } from '../channels/resourcesStore'
 import { __resetStaffForTests } from '../feedback/staffStore'
@@ -39,6 +40,7 @@ afterEach(() => {
   __resetItemKindsForTests()
   __resetWorldLinksForTests()
   __resetWorldNavForTests()
+  __resetLevelNavForTests()
   __resetChannelsForTests()
   __resetStaffForTests()
   __resetMineForTests()

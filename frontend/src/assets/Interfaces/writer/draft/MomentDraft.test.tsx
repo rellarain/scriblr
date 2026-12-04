@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AIDS, type StyleAids } from '../styleAids'
-import { MomentDraft, type ChapterDestination, type MomentPin, type MomentTools } from './MomentDraft'
+import { MomentDraft, type ChapterDestination, type MomentPin, type MomentTools, type NameLinks } from './MomentDraft'
+import { nameKeys } from '../items/itemModel'
 
 // One moment's draft text with the paragraph tools: the numbers in the gutter, the tools of the paragraph the caret is in, the dialog that
 // moves a paragraph to another moment, the pins, and the style aids' marks.
@@ -24,12 +25,12 @@ beforeEach(() => {
   onPin = vi.fn()
 })
 
-function draft(over: { value?: string; aids?: Partial<StyleAids>; pins?: MomentPin[]; noTools?: boolean } = {}) {
+function draft(over: { value?: string; aids?: Partial<StyleAids>; pins?: MomentPin[]; noTools?: boolean; links?: NameLinks } = {}) {
   render(
     <MomentDraft
       momentId="m1" label="Moment 1 draft" placeholder="Start drafting…" value={over.value ?? BODY} onChange={() => {}}
       aids={{ ...DEFAULT_AIDS, ...over.aids }} tools={over.noTools ? null : tools} destinations={DESTINATIONS} chapterId="c1"
-      pins={over.pins ?? []} onPin={onPin}
+      pins={over.pins ?? []} onPin={onPin} links={over.links}
     />,
   )
   return screen.getByRole('textbox', { name: 'Moment 1 draft' }) as HTMLTextAreaElement
@@ -169,5 +170,51 @@ describe('the style aids', () => {
   it('draws no marks with the aids off', () => {
     draft({ value: long })
     expect(document.querySelector('.wrAidLong, .wrAidRepeat')).toBeNull()
+  })
+})
+
+describe('item names in the text', () => {
+  const CARDS: Record<string, { name: string; detail: string }> = {
+    coins: { name: 'Silver coins', detail: 'Treasure · Mara 30' },
+    letter: { name: 'Sealed letter for the Harbourmaster', detail: 'Document · Mara' },
+  }
+  const links = (open = vi.fn()): NameLinks => ({ keys: nameKeys([{ id: 'coins', name: 'Silver coins' }, { id: 'letter', name: 'Sealed letter for the Harbourmaster' }]), card: id => CARDS[id] ?? null, open })
+  // A click in the text at `offset`.
+  const clickAt = (box: HTMLTextAreaElement, offset: number) => {
+    fireEvent.pointerDown(box)
+    act(() => { box.setSelectionRange(offset, offset); box.focus() })
+    fireEvent.select(box)
+  }
+
+  it('are marked with a dotted line, and a click on one shows its card, which opens the item', () => {
+    const open = vi.fn()
+    const box = draft({ links: links(open) })
+    expect([...document.querySelectorAll('.wrItemName')].map(e => e.textContent)).toEqual(['coins', 'letter', 'coins', 'letter'])
+    clickAt(box, 29)
+    const card = screen.getByRole('dialog', { name: 'The item Sealed letter for the Harbourmaster' })
+    expect(card).toHaveTextContent('Document · Mara')
+    fireEvent.click(within(card).getByRole('button', { name: /Open in Items/ }))
+    expect(open).toHaveBeenCalledWith('letter')
+    fireEvent.click(within(card).getByRole('button', { name: 'Close the card' }))
+    expect(screen.queryByRole('dialog', { name: /The item/ })).not.toBeInTheDocument()
+  })
+
+  it('show no card while typing, nor off a name', () => {
+    const box = draft({ links: links() })
+    clickAt(box, 2)
+    expect(screen.queryByRole('dialog', { name: /The item/ })).not.toBeInTheDocument()
+    fireEvent.keyDown(box, { key: 's' })
+    act(() => { box.setSelectionRange(16, 16) })
+    fireEvent.select(box)
+    expect(screen.queryByRole('dialog', { name: /The item/ })).not.toBeInTheDocument()
+    fireEvent.keyDown(box, { key: 'ArrowLeft' })
+    act(() => { box.setSelectionRange(15, 15) })
+    fireEvent.select(box)
+    expect(screen.getByRole('dialog', { name: 'The item Silver coins' })).toBeInTheDocument()
+  })
+
+  it('are not marked without items', () => {
+    draft()
+    expect(document.querySelectorAll('.wrItemName')).toHaveLength(0)
   })
 })

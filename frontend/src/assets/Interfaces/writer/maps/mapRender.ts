@@ -1,4 +1,4 @@
-import { drawAreaName, drawMeasure, drawLabel, drawOverlays, drawPlaceName, drawSelection, type MeasureState } from './mapDrawItems'
+import { drawAreaName, drawItemCounts, drawMeasure, drawLabel, drawOverlays, drawPlaceName, drawSelection, type MeasureState } from './mapDrawItems'
 import { drawBiomeShape, drawPending, drawShape, drawShapeEditor, starGlow, type PendingShape } from './mapDrawShapes'
 import { levelDef } from './mapLevels'
 import { drawJourneys, type JourneyView } from './mapDrawJourneys'
@@ -55,6 +55,8 @@ export interface RenderOptions {
   legend: LegendEntry[] | null
   // The journeys of characters over the map (none when not given).
   journeys?: JourneyView
+  // How many items are kept at each place at the map's point of the story (a shape id and a number; none when not given).
+  itemCounts?: Map<string, number>
   // The Nations view: the land in neutral colours and the political areas filled in their own (planetary to regional maps).
   nations?: boolean
   // A shape about to be placed (the Place a shape tool's box), drawn over the map with a dashed outline.
@@ -219,6 +221,14 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
     else drawAreaName(ctx, sh.name, flatten(sh), view, theme)
   }
   ctx.restore()
+  if (o.itemCounts && o.itemCounts.size > 0) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(view.x, view.y, w, h)
+    ctx.clip()
+    drawItemCounts(ctx, draft.shapes.filter(s => shownLayers.has(s.layerId)), o.itemCounts, view, theme)
+    ctx.restore()
+  }
   if (o.journeys) {
     ctx.save()
     ctx.beginPath()

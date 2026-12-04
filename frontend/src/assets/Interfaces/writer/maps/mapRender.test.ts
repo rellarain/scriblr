@@ -454,3 +454,19 @@ describe('drawing a building', () => {
     expect(other[0][1][5]).not.toBe(arcs[0][1][5]) // swings the other way
   })
 })
+
+describe('the items kept at places', () => {
+  it('draw a badge with the number on each place that has some, at its top right corner, and none on a hidden layer', () => {
+    const d = withItems()
+    const r = recorder()
+    drawMap(r.ctx, base(d, { itemCounts: new Map([['mrk_a', 3], ['nowhere', 2]]) }))
+    expect(r.texts()).toContain('3')
+    expect(r.texts()).not.toContain('2')
+    const many = recorder()
+    drawMap(many.ctx, base(d, { itemCounts: new Map([['mrk_a', 140]]) }))
+    expect(many.texts()).toContain('99+')
+    const hidden = recorder()
+    drawMap(hidden.ctx, base(toggleLayer(d, 'symbols', 'visible')!.draft, { itemCounts: new Map([['mrk_a', 3]]) }))
+    expect(hidden.texts()).not.toContain('3')
+  })
+})

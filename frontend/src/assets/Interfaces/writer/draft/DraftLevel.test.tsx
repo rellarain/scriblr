@@ -107,7 +107,7 @@ describe('Draft level: Settings and Help', () => {
     expect(sectionOf('settings')).toBeNull()
     expect(sectionOf('help')).toBeNull()
     const rail = screen.getByRole('toolbar', { name: 'Chapter tiles tabs' })
-    expect(within(rail).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Chapter', 'Plotpoints', 'Draft'])
+    expect(within(rail).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Chapter', 'Plotpoints', 'Draft', 'Items'])
     await user.click(within(tile()).getByRole('button', { name: 'Settings' }))
     expect(within(sectionOf('settings')).getByRole('region', { name: 'Chapter settings' })).toBeTruthy()
     expect(within(sectionOf('settings')).getByLabelText('Chapter colour')).toBeTruthy()
@@ -116,7 +116,7 @@ describe('Draft level: Settings and Help', () => {
     await user.click(within(tile()).getByRole('button', { name: 'Help' }))
     expect(within(sectionOf('help')).getByRole('region', { name: 'Draft help' })).toBeTruthy()
     expect(sectionOf('settings')).toBeTruthy()
-    expect(within(rail).getAllByRole('button')).toHaveLength(3)
+    expect(within(rail).getAllByRole('button')).toHaveLength(4)
     await user.click(within(tile()).getByRole('button', { name: 'Help' }))
     expect(sectionOf('help')).toBeNull()
     await user.click(within(tile()).getByRole('button', { name: 'Settings' }))
@@ -199,12 +199,13 @@ describe('Draft level: the book pages', () => {
 describe('Draft level: the right page tiles', () => {
   const top = (id: string) => parseFloat(sectionOf(id).style.top)
 
-  it('has the chapter, its plotpoints and the draft as three tiles on a split grid, each with a title bar', () => {
+  it('has the chapter, its plotpoints, the draft and its items as four tiles on a split grid, each with a title bar', () => {
     setup()
-    expect(['chapter', 'points', 'draft'].map(id => sectionOf(id).querySelector('.wrTabTileTitle')?.textContent?.trim())).toEqual(['Chapter', 'Plotpoints', 'Draft'])
+    expect(['chapter', 'points', 'draft', 'items'].map(id => sectionOf(id).querySelector('.wrTabTileTitle')?.textContent?.trim())).toEqual(['Chapter', 'Plotpoints', 'Draft', 'Items'])
     expect(top('chapter')).toBeLessThan(top('points'))
     expect(top('points')).toBeLessThan(top('draft'))
-    expect(right().querySelectorAll('[role="separator"]')).toHaveLength(2)
+    expect(top('items')).toBe(top('draft')) // beside the draft
+    expect(right().querySelectorAll('[role="separator"]')).toHaveLength(3)
   })
 
   it('moves a tile when its title bar is dragged onto another, and remembers it', () => {

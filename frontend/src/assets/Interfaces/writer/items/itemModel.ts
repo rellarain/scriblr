@@ -91,6 +91,121 @@ export function whereAt(item: ItemDoc, items: ItemDoc[], points: StoryPoint[], p
   }
 }
 
+// Who has each share of an item at a point, through the items it is inside: its holdings at the point, each with the holders of the outermost item it is in (no holders when
+// that one has no holding). A share inside an item keeps its own amount.
+export function placedAt(item: ItemDoc, items: ItemDoc[], points: StoryPoint[], pointId: string | null): ItemHolding[] {
+  return holdingsAt(item, points, pointId).map(h => {
+    if (!(h.holders.length === 1 && h.holders[0].startsWith('item:'))) return h
+    const { holding } = whereAt({ ...item, counted: false, holdings: [h] }, items, points, pointId)
+    return { ...h, holders: holding?.holders ?? [] }
+  })
+}
+
+// An item somewhere at a point: how many are there (a counted item; null for one that is not) and the items it is inside there (none: held as it is).
+export interface ItemHere { item: ItemDoc; amount: number | null; inside: ItemDoc[] }
+
+function here(item: ItemDoc, items: ItemDoc[], points: StoryPoint[], pointId: string | null, holds: (h: ItemHolding) => boolean): ItemHere | null {
+  const shares = placedAt(item, items, points, pointId).filter(holds)
+  if (shares.length === 0) return null
+  const own = holdingsAt(item, points, pointId).find(h => h.id === shares[0].id)
+  const inside = own && own.holders.length === 1 && own.holders[0].startsWith('item:') ? whereAt({ ...item, counted: false, holdings: [own] }, items, points, pointId).inside : []
+  return { item, amount: item.counted ? shares.reduce((n, h) => n + (h.amount ?? 0), 0) : null, inside }
+}
+
+// What a scene is to its items: its point of the story, the characters in it ("char:<id>" refs) and its place ("place:<mapId>/<id>", null when it has none).
+export interface SceneSetting { pointId: string; cast: string[]; place: string | null }
+
+// The items in a scene: those a character in it has there, or that are kept at its place (also inside something they have), and those a holding starts at it (they change
+// hands there), in the library's order.
+export function itemsInScene(items: ItemDoc[], points: StoryPoint[], scene: SceneSetting): ItemHere[] {
+  const out: ItemHere[] = []
+  for (const item of items) {
+    const found = here(item, items, points, scene.pointId, h => h.holders.some(r => r === scene.place || scene.cast.includes(r)))
+    if (found) out.push(found)
+    else if (item.holdings.some(h => h.at === scene.pointId)) out.push({ item, amount: null, inside: [] })
+  }
+  return out
+}
+
+// The items of a chapter: those in any of its scenes, each with the scenes it is in (their point ids, in the order given).
+export function itemsInScenes(items: ItemDoc[], points: StoryPoint[], scenes: SceneSetting[]): Array<{ item: ItemDoc; scenes: string[] }> {
+  const byId = new Map<string, { item: ItemDoc; scenes: string[] }>()
+  for (const scene of scenes) {
+    for (const { item } of itemsInScene(items, points, scene)) {
+      const row = byId.get(item.id) ?? { item, scenes: [] }
+      row.scenes.push(scene.pointId)
+      byId.set(item.id, row)
+    }
+  }
+  return items.filter(i => byId.has(i.id)).map(i => byId.get(i.id)!)
+}
+
+// The items kept at a place ("place:<mapId>/<id>") at a point (the end of the story when null), also those inside something kept there.
+export function itemsAtPlace(items: ItemDoc[], points: StoryPoint[], place: string, pointId: string | null): ItemHere[] {
+  return items.flatMap(item => { const found = here(item, items, points, pointId, h => h.holders.includes(place)); return found ? [found] : [] })
+}
+
+// How many items are kept at each place at a point (a "place:<mapId>/<id>" ref and a number), also those inside something kept there: what a map's badges say.
+export function countsAtPlaces(items: ItemDoc[], points: StoryPoint[], pointId: string | null): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const item of items) {
+    const places = new Set(placedAt(item, items, points, pointId).flatMap(h => h.holders.filter(r => r.startsWith('place:'))))
+    for (const p of places) counts.set(p, (counts.get(p) ?? 0) + 1)
+  }
+  return counts
+}
+
+// Item names in a text: the words that link to an item. Each item is found by its name (with or without "the", "a" or "an"), by the name up to a "for", "of", "from",
+// "to", "with", a comma or a bracket ("Sealed letter" for "Sealed letter for the Harbourmaster"), in the singular or the plural, and by the last word of that ("letter").
+// The last word only links when no other item has it; a name is the first item's that has it. Shorter than three letters is never a key.
+const ARTICLE = /^(?:the|a|an)\s+/i
+const CUT = /\s+(?:for|of|from|to|with)\s+|\s*[(,:;]/i
+const otherNumber = (word: string): string => (/ss$/i.test(word) ? `${word}es` : /s$/i.test(word) && word.length > 3 ? word.slice(0, -1) : `${word}s`)
+
+export function nameKeys(items: Array<Pick<ItemDoc, 'id' | 'name'>>): Map<string, string> {
+  const strong = new Map<string, string>()
+  const weak = new Map<string, Set<string>>()
+  const add = (map: Map<string, string>, key: string, id: string) => { const k = key.toLowerCase(); if (k.length >= 3 && !map.has(k)) map.set(k, id) }
+  for (const { id, name } of items) {
+    const whole = name.trim().replace(/\s+/g, ' ')
+    if (!whole) continue
+    const bare = whole.replace(ARTICLE, '')
+    add(strong, whole, id)
+    add(strong, bare, id)
+    const head = bare.split(CUT)[0].trim().replace(ARTICLE, '')
+    const words = head.split(' ')
+    const last = words[words.length - 1]
+    if (!head) continue
+    add(strong, head, id)
+    add(strong, [...words.slice(0, -1), otherNumber(last)].join(' '), id)
+    if (words.length > 1) {
+      for (const w of [last, otherNumber(last)]) {
+        const k = w.toLowerCase()
+        if (/^[\p{L}][\p{L}'’-]{2,}$/u.test(w)) weak.set(k, (weak.get(k) ?? new Set()).add(id))
+      }
+    }
+  }
+  const keys = new Map(strong)
+  for (const [k, ids] of weak) if (ids.size === 1 && !strong.has(k)) keys.set(k, [...ids][0])
+  return keys
+}
+
+export interface Mention { start: number; end: number; id: string }
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Where the items' names are in a text, longest first where two would overlap.
+export function findMentions(text: string, keys: Map<string, string>): Mention[] {
+  if (keys.size === 0 || !text) return []
+  const words = [...keys.keys()].sort((a, b) => b.length - a.length).map(k => escape(k).replace(/ /g, '\\s+'))
+  const re = new RegExp(`(?<![\\p{L}\\p{N}'’])(?:${words.join('|')})(?![\\p{L}\\p{N}])`, 'giu')
+  const out: Mention[] = []
+  for (const m of text.matchAll(re)) {
+    const id = keys.get(m[0].toLowerCase().replace(/\s+/g, ' '))
+    if (id && m.index !== undefined) out.push({ start: m.index, end: m.index + m[0].length, id })
+  }
+  return out
+}
+
 // The items a holder has had at any time, each with the first point they got it at (null: from the start) and whether they have it at the end of the story.
 export function itemsEverHeldBy(items: ItemDoc[], holder: string, points: StoryPoint[]): Array<{ item: ItemDoc; from: string | null; now: boolean }> {
   const out: Array<{ item: ItemDoc; from: string | null; now: boolean }> = []

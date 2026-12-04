@@ -14,7 +14,11 @@ import { textOf } from '../plotFields'
 import { placementsOf } from '../plotPlacement'
 import { gradeLabel, readingGrade } from '../styleAids'
 import { SceneChips } from './SceneChips'
-import { MomentDraft, type ChapterDestination, type MomentPin, type MomentTools } from './MomentDraft'
+import { MomentDraft, type ChapterDestination, type MomentPin, type MomentTools, type NameLinks } from './MomentDraft'
+import { kindName, nameKeys, whoHasIt } from '../items/itemModel'
+import { useItemKinds } from '../items/itemKinds'
+import { openItem } from '../items/openItem'
+import { useItemWorld } from '../items/useItemWorld'
 import { useParagraphTools } from './useParagraphTools'
 import { useStyleAids } from './useStyleAids'
 
@@ -84,11 +88,27 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
     moveTo: (paragraph, toChapter, toMoment, where) => paragraphTools.moveTo(momentId, paragraph, toChapter, toMoment, where),
     busy: paragraphTools.busy,
   })
+  // The items' names in the text: each links to its item, whose card says who has it in the moment's scene (the chapter's, for a free draft).
+  const world = useItemWorld(w.activeProjectId, w.outlineNodes)
+  const kinds = useItemKinds()
+  const itemKeys = useMemo(() => nameKeys(world.items), [world.items])
+  const linksFor = (momentId: string): NameLinks | undefined => {
+    if (world.items.length === 0) return undefined
+    const pointId = nearestOfKind(w.outlineNodes, momentId, 'scene')?.id ?? chapter.id
+    return {
+      keys: itemKeys,
+      card: id => {
+        const item = world.items.find(i => i.id === id)
+        return item ? { name: item.name, detail: `${kindName(kinds, item.kind)} · ${whoHasIt(item, world.items, world.points, pointId, world.label)}` } : null
+      },
+      open: id => openItem(id, w.showProject),
+    }
+  }
   const momentDraft = (momentId: string, label: string, placeholder: string, value: string, onChange: (text: string) => void) => (
     <MomentDraft
       momentId={momentId} label={label} placeholder={placeholder} value={value} onChange={onChange} aids={aids} keyField="draft"
       tools={toolsFor(momentId)} destinations={destinations} chapterId={chapter.id}
-      pins={pinsByMoment.get(momentId) ?? []} onPin={w.pinPlotpointParagraph}
+      pins={pinsByMoment.get(momentId) ?? []} onPin={w.pinPlotpointParagraph} links={linksFor(momentId)}
     />
   )
   const grade = (momentId: string) => {

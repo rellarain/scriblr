@@ -15,6 +15,7 @@ import { pointsByTarget, placementNumber } from '../plotPlacement'
 import { outlinePositions } from '../plotTree'
 import { stat, structureOfBook } from './outlineModel'
 import { SceneFields } from './SceneFields'
+import { SceneItemCount, SceneItems } from '../items/SceneItems'
 
 // A plotpoint being dragged from the tray (or one of its placements, from another card) onto a card: a plotpoint dropped on a card is
 // placed there once more; a placement (`placementId`) dropped on a card moves to it.
@@ -220,10 +221,11 @@ export function OutlineCards({ w, book, counts, plotDrag, chapterId }: {
             <SceneFields w={w} scene={node} scenes={scenes} system={system} />
           </div>
           {boxed(node)}
+          {open && <SceneItems projectId={w.activeProjectId} outline={w.outlineNodes} scene={node} scenes={scenes} onShowProject={w.showProject} />}
           {open && dnd.children(node.id, kids, renderNode)}
           {open
             ? footer(node, 'moment', `Delete Scene ${n}${kids.length ? ` and its ${kids.length} ${kids.length === 1 ? 'moment' : 'moments'}` : ''}?`)
-            : <div className="wrCardFoot"><span className="wrWordCount">{stat(kids.length, 'moment')} · {formatWords(words(node.id))}</span></div>}
+            : <div className="wrCardFoot"><span className="wrWordCount">{stat(kids.length, 'moment')} · {formatWords(words(node.id))}<SceneItemCount projectId={w.activeProjectId} outline={w.outlineNodes} scene={node} scenes={scenes} /></span></div>}
         </div>
       )
     }

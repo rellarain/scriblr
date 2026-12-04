@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { __resetSettingsForTests } from '../../../../settings/settingsStore'
 import { CalendarIcon, PencilIcon, GearIcon } from '../../../icons'
 import { useTabbedLevel, type LevelTab } from './LevelTabs'
+import { requestTab } from './levelNav'
 import { mockFetch } from '../../../../test/mockFetch'
 import { dragTile, holdTile } from '../../../../test/tileDrag'
 
@@ -40,6 +41,23 @@ describe('useTabbedLevel', () => {
     await user.click(screen.getByRole('button', { name: 'Two' }))
     expect(screen.getByText('two body')).toBeTruthy()
     expect(screen.queryByText(/one body/)).toBeNull()
+  })
+
+  it('shows a tab another level asks for: the current one at Mid, an open tile at Max, and remembered at Min', () => {
+    const mid = render(<Harness size="mid" />)
+    act(() => requestTab('test.level', 'set'))
+    expect(screen.getByText('settings body')).toBeTruthy()
+    act(() => requestTab('another.level', 'two'))
+    expect(screen.getByText('settings body')).toBeTruthy()
+    mid.unmount()
+    const min = render(<Harness size="min" />)
+    act(() => requestTab('test.level', 'two'))
+    min.unmount()
+    render(<Harness size="max" />)
+    expect(screen.getByRole('region', { name: 'Two' })).toBeTruthy()
+    act(() => requestTab('test.level', 'set'))
+    expect(screen.getByRole('region', { name: 'Settings' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'One' })).toBeTruthy()
   })
 
   it('remembers the tab across a remount', async () => {

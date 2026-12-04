@@ -62,6 +62,8 @@ export interface MapCanvasProps {
   onBlocked: () => void
   // The journeys to draw, and a click of the Journey tool: a stop at a cell centre of the chosen journey (false when there is no journey chosen).
   journeys?: JourneyView
+  // How many items are kept at each place (a shape id and a number), drawn as a badge on it.
+  itemCounts?: Map<string, number>
   onAddStop?: (x: number, y: number) => boolean
   // The Nations view: the land neutral and the political areas filled in their own colours.
   nations?: boolean
@@ -181,7 +183,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       const pendingType = drawsShape(d.tool) ? d.tool : null
       drawMap(ctx, {
         width: size.width, height: size.height, dpr: window.devicePixelRatio || 1, view: viewRef.current, draft: d.draft, biomes: d.biomes,
-        showGrid: d.showGrid, ink, selected: d.selected, selectedNode: nodeRef.current, journeys: d.journeys,
+        showGrid: d.showGrid, ink, selected: d.selected, selectedNode: nodeRef.current, journeys: d.journeys, itemCounts: d.itemCounts,
         measure: d.tool === 'measure' && measureRef.current.points.length > 0 ? { points: measureRef.current.points, cursor: measureRef.current.cursor, text: measureText(pathLength(measureRef.current.cursor ? [...measureRef.current.points, measureRef.current.cursor] : measureRef.current.points), d.draft.cellSize, d.draft.unit, d.draft.pace) } : null,
         pending: pendingType && pendingRef.current.points.length > 0
           ? { type: pendingType, points: pendingRef.current.points, cursor: pendingRef.current.cursor, pen: d.pen, color: resolveBiome(d.biomes, d.biome).color }
@@ -192,7 +194,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       })
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, hover, node, pending, cursor, measure, measureCursor, placing])
+  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, hover, node, pending, cursor, measure, measureCursor, placing])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   // The wheel zooms at the pointer (a listener of its own: React's wheel handler cannot stop the page scrolling).

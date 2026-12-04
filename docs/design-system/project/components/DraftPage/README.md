@@ -1,6 +1,6 @@
 # Draft page, preview and reactions
 
-At Max the Draft level is the open chapter on **paper**: a light sheet with dark text by day and a dark sheet with light text at night. The right page is three tiles on the [split grid](../SplitTiles/README.md): the **chapter**, its **plotpoints** and the **draft**; the arcs' and chapters' [edge tabs](../BookCover/README.md) stand at its right.
+At Max the Draft level is the open chapter on **paper**: a light sheet with dark text by day and a dark sheet with light text at night. The right page is four tiles on the [split grid](../SplitTiles/README.md): the **chapter**, its **plotpoints**, the **draft** and its **items**; the arcs' and chapters' [edge tabs](../BookCover/README.md) stand at its right.
 
 Code: `writer/draft/DraftLevel.tsx`, `ChapterTile.tsx`, `ChapterPoints.tsx`, `DraftCards.tsx`, `PreviewPane.tsx`; classes `.wrSpread*`, `.wrChapterTile`, `.wrPreview*`, `.wrReactBar`.
 
@@ -8,7 +8,8 @@ Code: `writer/draft/DraftLevel.tsx`, `ChapterTile.tsx`, `ChapterPoints.tsx`, `Dr
 
 - **Chapter tile** `.wrChapterTile`: the titles above the chapter as tags (series, book, arc, each in its own colour with a 6px stripe; a book with no colour of its own shows its series'), then the chapter's number badge (the one the Outline's cards have, *Chapter 1* to a screen reader) over the title (serif 22 bold, click to edit) and synopsis, the dates and draft stats, and the tools at the right: Save, the **Draft | Preview** switch, Settings and Help. (**Publish** and the *Published* date are held back for WUI v2, with publishing to readers: `features.ts`.)
 - **Plotpoints tile**: footnote cards of the placements in this chapter (a plotpoint placed twice here has two, each with the awareness eye of its own place), *By time* or *In story*.
-- **Draft tile**: the acts, scenes and moments as cards (fold up, remembered), each around an auto-growing serif input (16px, line 1.6) with a live word count, the **paragraph tools** and the **style aids** (below). Settings (the chapter's colour and the style aids) and Help open as tiles beside it.
+- **Draft tile**: the acts, scenes and moments as cards (fold up, remembered), each around an auto-growing serif input (16px, line 1.6) with a live word count, the **paragraph tools** and the **style aids** (below), and the items' names marked in the text. Settings (the chapter's colour and the style aids) and Help open as tiles beside it, under the Items tile.
+- **Items tile**: the items of the chapter, each with who has it and the scenes it is in; an item's name in the text shows its card on a click (see [Items](../Items/README.md), Near writing).
 - **Left page and crease**: a bare strip of paper under the other levels, and an 18px crease.
 
 ## Paragraph tools and style aids

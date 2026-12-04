@@ -3,7 +3,8 @@ import type { ItemDoc, ItemHolding, OutlineNode } from '../../../../api/types'
 import { newItem } from '../../../../designSystem/mockItems'
 import { storyPoints } from '../characters/story'
 import {
-  contentsAt, holderAt, holderKind, holdingsAt, holdingsInOrder, itemsEverHeldBy, itemsHeldBy, kindName, DEFAULT_KINDS, namesOf, nextPointAfter, stateAt, whereAt, whoHasIt,
+  contentsAt, countsAtPlaces, findMentions, holderAt, holderKind, holdingsAt, holdingsInOrder, itemsAtPlace, itemsEverHeldBy, itemsHeldBy, itemsInScene, itemsInScenes, kindName, DEFAULT_KINDS,
+  nameKeys, namesOf, nextPointAfter, stateAt, whereAt, whoHasIt,
 } from './itemModel'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number): OutlineNode => ({ id, kind, parentId, order, title: id } as OutlineNode)
@@ -111,6 +112,54 @@ describe('items inside items', () => {
     expect(whoHasIt(withHoldings([]), all, points, null, label)).toBe('Nobody has said')
     expect(whoHasIt(withHoldings([h('a', ['char:x', 'char:y', 'char:z'], '')]), all, points, null, label)).toBe('Ada, Bram and Cole')
     expect(whoHasIt(withHoldings([h('a', '', '')]), all, points, null, label)).toBe('Nobody known')
+  })
+})
+
+describe('items near writing', () => {
+  const satchel = { ...withHoldings([h('a', 'char:x', ''), h('b', 'place:m/vault', 'c3')]), id: 'bag', name: 'Satchel' }
+  const letter = { ...withHoldings([h('a', 'item:bag', 'c1')]), id: 'letter', name: 'Letter' }
+  const coins = { ...withHoldings([h('a', 'char:x', '', 30), h('b', 'char:x', 'c2', 18), h('c', 'char:y', 'c2', 12)], { counted: true }), id: 'coins', name: 'Coins' }
+  const ring = { ...withHoldings([h('a', 'char:z', ''), h('b', '', 'c2')]), id: 'ring', name: 'Ring' }
+  const all = [satchel, letter, coins, ring]
+
+  it('find what is in a scene: held by its characters (also inside what they hold), kept at its place, or changing hands there', () => {
+    const ids = (scene: { pointId: string; cast: string[]; place: string | null }) => itemsInScene(all, points, scene).map(x => [x.item.id, x.amount, x.inside.map(i => i.id)])
+    expect(ids({ pointId: 'c1', cast: ['char:x'], place: null })).toEqual([['bag', null, []], ['letter', null, ['bag']], ['coins', 30, []]])
+    expect(ids({ pointId: 'c2', cast: ['char:y'], place: null })).toEqual([['coins', 12, []], ['ring', null, []]])
+    expect(ids({ pointId: 'c3', cast: [], place: 'place:m/vault' })).toEqual([['bag', null, []], ['letter', null, ['bag']]])
+    expect(ids({ pointId: 'c1', cast: ['char:x', 'char:y'], place: null }).find(r => r[0] === 'coins')).toEqual(['coins', 30, []])
+  })
+
+  it('gather a chapter\'s items with the scenes they are in', () => {
+    const rows = itemsInScenes(all, points, [{ pointId: 'c1', cast: ['char:x'], place: null }, { pointId: 'c2', cast: ['char:x'], place: null }])
+    expect(rows.map(r => [r.item.id, r.scenes])).toEqual([['bag', ['c1', 'c2']], ['letter', ['c1', 'c2']], ['coins', ['c1', 'c2']], ['ring', ['c2']]])
+  })
+
+  it('find what is kept at a place, at a point or at the end', () => {
+    expect(itemsAtPlace(all, points, 'place:m/vault', 'c2')).toEqual([])
+    expect(itemsAtPlace(all, points, 'place:m/vault', null).map(x => [x.item.id, x.inside.map(i => i.id)])).toEqual([['bag', []], ['letter', ['bag']]])
+  })
+
+  it('count the items kept at each place, also those inside what is kept there', () => {
+    const counts = countsAtPlaces(all, points, null)
+    expect([...counts]).toEqual([['place:m/vault', 2]])
+    expect(countsAtPlaces(all, points, 'c1').size).toBe(0)
+  })
+
+  it('name items in a text by their name, the name before "for" or "of", or its last word when no other item has it', () => {
+    const keys = nameKeys([
+      { id: 'letter', name: 'Sealed letter for the Harbourmaster' }, { id: 'coins', name: 'Silver coins' }, { id: 'brass', name: 'Brass key' }, { id: 'iron', name: 'Iron key' },
+      { id: 'boat', name: 'The Kittiwake (ferry)' }, { id: 'x', name: 'X' },
+    ])
+    const text = 'She had her silver coin and a letter. The coins were for the Kittiwake. Pip held up the brass key, not the key. A sealed letter for the harbourmaster.'
+    const found = findMentions(text, keys).map(m => [text.slice(m.start, m.end), m.id])
+    expect(found).toEqual([['silver coin', 'coins'], ['letter', 'letter'], ['coins', 'coins'], ['Kittiwake', 'boat'], ['brass key', 'brass'], ['sealed letter for the harbourmaster', 'letter']])
+  })
+
+  it('link a name only as a whole word', () => {
+    const keys = nameKeys([{ id: 'ring', name: 'Gold ring' }])
+    expect(findMentions('A ringing bell, a ring, a ring\'s gleam.', keys).map(m => m.start)).toEqual([18, 26])
+    expect(findMentions('anything', new Map())).toEqual([])
   })
 })
 

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStoredState } from '../storage'
 import type { OutlineNode } from '../../../../api/types'
 import type { WriterWorkspace } from '../useWriterWorkspace'
-import { DraftIcon, EyeIcon, GearIcon, HelpIcon, PencilIcon, PlotIcon } from '../../../icons'
+import { BagIcon, DraftIcon, EyeIcon, GearIcon, HelpIcon, PencilIcon, PlotIcon } from '../../../icons'
 import type { SplitNode } from '../../../../components/tiles/splitTree'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { combineCountdown, combineSaveStatus } from '../../../../lib/useAutosave'
@@ -21,6 +21,7 @@ import { useChapterDraft } from '../useChapterDraft'
 import { usePublications } from '../usePublications'
 import { countWords } from '../wordCount'
 import ChapterPoints from './ChapterPoints'
+import ChapterItems from '../items/ChapterItems'
 import ChapterTile from './ChapterTile'
 import DraftCards from './DraftCards'
 import StyleAidsSettings from './StyleAidsSettings'
@@ -52,11 +53,11 @@ export function DraftPreviewToggle({ preview, hasDraft, onDraft, onPreview }: {
   )
 }
 
-// Where the page's tiles sit until one is moved: the chapter on top, the plotpoints above the draft.
-// Settings and Help sit beside the draft, and take no room until they are turned on.
+// Where the page's tiles sit until one is moved: the chapter on top, the plotpoints above the draft, the chapter's items beside it.
+// Settings and Help sit under the items, and take no room until they are turned on.
 const DRAFT_LAYOUT: SplitNode = {
   dir: 'col', ratio: 0.19, a: { id: 'chapter' },
-  b: { dir: 'col', ratio: 0.18, a: { id: 'points' }, b: { dir: 'row', ratio: 0.62, a: { id: 'draft' }, b: { dir: 'col', ratio: 0.5, a: { id: 'settings' }, b: { id: 'help' } } } },
+  b: { dir: 'col', ratio: 0.18, a: { id: 'points' }, b: { dir: 'row', ratio: 0.66, a: { id: 'draft' }, b: { dir: 'col', ratio: 0.5, a: { id: 'items' }, b: { dir: 'col', ratio: 0.5, a: { id: 'settings' }, b: { id: 'help' } } } } },
 }
 
 const DRAFT_HELP_FALLBACK = 'The Draft level is the open chapter as an open book: write each moment in its card, and switch to Preview to read the chapter as it will be published.'
@@ -161,6 +162,11 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
                   children: preview
                     ? <PreviewPane w={w} chapter={chapter} draft={draft} pubs={pubs} component={pagesComponent} onComponent={onPagesComponent} />
                     : <div className="wrSpreadScroll"><DraftCards w={w} chapter={chapter} draft={draft} /></div>,
+                },
+                {
+                  // The chapter's items, beside the draft (items/ChapterItems.tsx).
+                  id: 'items', title: 'Items', Icon: BagIcon, bodyClassName: 'wrDraftTileBody wrDraftTileBody--padded',
+                  children: <ChapterItems w={w} chapter={chapter} />,
                 },
                 {
                   id: 'settings', title: 'Settings', Icon: GearIcon, railless: true, bodyClassName: 'wrDraftTileBody wrDraftTileBody--flush',
