@@ -18,6 +18,7 @@ import { MomentDraft, type ChapterDestination, type MomentPin, type MomentTools,
 import { kindName, nameKeys, whoHasIt } from '../items/itemModel'
 import { useItemKinds } from '../items/itemKinds'
 import { openItem } from '../items/openItem'
+import { CardHandOver } from '../items/ItemHandOver'
 import { useItemWorld } from '../items/useItemWorld'
 import { useParagraphTools } from './useParagraphTools'
 import { useStyleAids } from './useStyleAids'
@@ -102,6 +103,7 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
         return item ? { name: item.name, detail: `${kindName(kinds, item.kind)} · ${whoHasIt(item, world.items, world.points, pointId, world.label)}` } : null
       },
       open: id => openItem(id, w.showProject),
+      extra: id => (w.activeProjectId ? <CardHandOver key={`${id}.${pointId}`} projectId={w.activeProjectId} outline={w.outlineNodes} itemId={id} at={pointId} /> : null),
     }
   }
   const momentDraft = (momentId: string, label: string, placeholder: string, value: string, onChange: (text: string) => void) => (

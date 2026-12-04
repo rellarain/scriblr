@@ -3,11 +3,13 @@ import type { OutlineNode } from '../../../../api/types'
 import { BagIcon } from '../../../icons'
 import { itemsInScene, whoHasIt, type ItemHere } from './itemModel'
 import { openItem } from './openItem'
+import { ActionStatus, PAPER_LOOK, QuickAdd, useItemActions } from './ItemHandOver'
 import { useItemWorld } from './useItemWorld'
 import './items.scss'
 
 // A scene's items in the Outline: what the characters tagged in it have there (also inside what they carry), what is kept at its place, and what changes hands in it. Each
-// opens the item in Project > Items. The collapsed scene card says how many (`useSceneItems`).
+// opens the item in Project > Items. A name typed under them takes an item from the library or makes a new one, left at the scene's place (with nobody known when it has
+// none) until someone takes it. The collapsed scene card says how many (`useSceneItems`).
 
 export function useSceneItems(projectId: string | null, outline: OutlineNode[], scene: OutlineNode, scenes: OutlineNode[]) {
   const world = useItemWorld(projectId, outline)
@@ -16,7 +18,7 @@ export function useSceneItems(projectId: string | null, outline: OutlineNode[], 
   // The setting is new on every call; its cast and place are what matter.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const here = useMemo(() => itemsInScene(world.items, world.points, setting), [world.items, world.points, scene.id, key])
-  return { world, here }
+  return { world, here, setting }
 }
 
 export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n} items`)
@@ -30,12 +32,19 @@ export function SceneItems({ projectId, outline, scene, scenes, onShowProject }:
   // Brings the Project level up when an item is opened from another level.
   onShowProject?: () => void
 }) {
-  const { world, here } = useSceneItems(projectId, outline, scene, scenes)
-  if (!projectId || here.length === 0) return null
+  const { world, here, setting } = useSceneItems(projectId, outline, scene, scenes)
+  const actions = useItemActions(projectId ?? '')
+  if (!projectId) return null
   return (
     <div className="itemNear" role="group" aria-label="Items in this scene">
-      <h4 className="itemNearTitle"><BagIcon size={14} />Items in this scene</h4>
-      <ItemRows rows={here} who={r => whoHasIt(r.item, world.items, world.points, scene.id, world.label)} onOpen={id => openItem(id, onShowProject)} />
+      {/* Not a heading: the Outline's cards keep their headings to the chapter's own (the group is named instead). */}
+      <span className="itemNearTitle"><BagIcon size={14} />Items in this scene</span>
+      {here.length > 0 && <ItemRows rows={here} who={r => whoHasIt(r.item, world.items, world.points, scene.id, world.label)} onOpen={id => openItem(id, onShowProject)} />}
+      <QuickAdd
+        projectId={projectId} outline={outline} target={setting.place ? [setting.place] : []} at={scene.id} look={PAPER_LOOK} actions={actions}
+        targetName={setting.place ? `kept at ${world.label(setting.place)}` : 'with nobody known'}
+      />
+      <ActionStatus actions={actions} look={PAPER_LOOK} />
     </div>
   )
 }

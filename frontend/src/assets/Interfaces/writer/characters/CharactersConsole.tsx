@@ -9,6 +9,7 @@ import { AppearanceSection } from './AppearanceSection'
 import { CastSection } from './CastSection'
 import { WorldLinks } from '../links/WorldLinks'
 import { CarriedItems } from '../items/CarriedItems'
+import { Inventory } from '../items/Inventory'
 import { hasPending, usePendingOpen } from '../links/worldNav'
 import { ForReadersSection } from './ForReadersSection'
 import { useCast } from './castStore'
@@ -105,7 +106,7 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
           {doc && section === 'relationships' && <RelationshipsSection projectId={projectId} c={c} doc={doc} points={points} />}
           {doc && section === 'cast' && <CastSection c={c} cast={all} doc={doc} onOpen={id => { void c.open(id) }} />}
           {V2_FEATURES && doc && section === 'readers' && <ForReadersSection projectId={projectId} doc={doc} edit={c.edit} savedAt={c.saveStatus.lastSavedAt} />}
-          {doc && section === 'story' && <StorySection doc={doc} edit={c.edit} points={points} links={<><CarriedItems projectId={projectId} characterId={doc.id} outline={outline} /><WorldLinks projectId={projectId} self={`char:${doc.id}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} /></>} />}
+          {doc && section === 'story' && <StorySection doc={doc} edit={c.edit} points={points} links={<><Inventory key={doc.id} projectId={projectId} characterId={doc.id} outline={outline} /><CarriedItems projectId={projectId} characterId={doc.id} outline={outline} /><WorldLinks projectId={projectId} self={`char:${doc.id}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} /></>} />}
           {doc ? null : (
             <p className="charNote charEmpty">{c.cast.length === 0 ? 'Make a character to start: a name, a portrait and the words about them.' : 'Pick a character in the list to open it.'}</p>
           )}

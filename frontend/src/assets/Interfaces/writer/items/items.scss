@@ -41,3 +41,18 @@
 .itemNearName { font-size: var(--text-field); font-weight: 700; overflow-wrap: anywhere; }
 .itemNearWho { font-size: var(--text-small); }
 .itemNearHint { margin: 0; font-size: var(--text-small); }
+
+// Hand-overs and quick add (ItemHandOver.tsx, Inventory.tsx): laid out here, coloured by the fields and buttons of where they are (the consoles' or the paper's).
+.itemInventory { padding-bottom: var(--space-2); }
+.itemInvItem { display: flex; flex-direction: column; gap: var(--space-1); }
+.itemInvRow { display: flex; align-items: center; gap: var(--space-2); min-width: 0; .itemCarriedOpen { flex: 1 1 auto; min-width: 0; } }
+.itemForm { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-2) var(--space-3); color: inherit; }
+.itemFormHead { font-size: var(--text-small); font-weight: 700; }
+.itemFormTo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.itemFormRow { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-small); input { width: 7em; } }
+.itemFormActions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.itemFormMain { font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); &:disabled { opacity: 0.5; cursor: not-allowed; } }
+.itemQuick { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.itemQuickList { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); button { display: flex; align-items: center; gap: var(--space-1); text-align: left; } }
+.itemQuickWho { font-weight: 400; }
+.itemDone { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); button { display: inline-flex; align-items: center; gap: var(--space-1); } }

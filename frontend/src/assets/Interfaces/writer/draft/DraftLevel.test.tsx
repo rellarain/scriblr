@@ -235,7 +235,7 @@ describe('Draft level: the right page', () => {
     expect(within(right()).queryByPlaceholderText('Act title')).toBeNull()
     expect(within(right()).getByText('First crack')).toBeTruthy()
     expect(within(right()).queryByPlaceholderText('Moment synopsis')).toBeNull()
-    expect(within(right()).getAllByRole('textbox')).toHaveLength(2)
+    expect(within(right()).getAllByRole('textbox').filter(t => !t.closest('.itemNear'))).toHaveLength(2) // the Items tile's quick add aside
   })
 
   it("shows a scene's own fields as chips, and a later scene's inherited ones faded", () => {

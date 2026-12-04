@@ -3,6 +3,7 @@ import { createItem, deleteItem, getItem, listItems, putItem } from '../../../..
 import type { ItemDoc, ItemSummary } from '../../../../api/types'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 import { notifyItemsChanged } from './itemStore'
+import { ITEM_SAVED, registerItemsFlush, type ItemSaved } from './itemWrites'
 
 // The Items console's state: the library (a list of names), the open item as a document, and an undo log for each item that has been opened (kept while the project is open).
 // Edits save the way the Writer's do: the Save button, and autosave when the user has turned it on. Edits with the same `group` within a moment are one undo step
@@ -60,6 +61,25 @@ export function useItems(projectId: string | null) {
     setNotice(undefined)
     void load()
   }, [load])
+
+  // A hand-over or a quick add elsewhere saves after this console's waiting edits (they are saved first), and the item it saved replaces the one kept here.
+  useEffect(() => registerItemsFlush(() => autosaveRef.current.flush()), [])
+  useEffect(() => {
+    const onSaved = (e: Event) => {
+      const { projectId: from, doc: saved } = (e as CustomEvent<ItemSaved>).detail
+      if (from !== projectId) return
+      setList(rows => (rows.some(r => r.id === saved.id) ? rows.map(r => (r.id === saved.id ? summaryOf(saved) : r)) : [...rows, summaryOf(saved)]))
+      const session = sessions.current.get(saved.id)
+      if (!session) return
+      session.doc = saved
+      session.past = []
+      session.future = []
+      session.group = null
+      if (current.current === session) { setDoc(saved); setRev(r => r + 1) }
+    }
+    window.addEventListener(ITEM_SAVED, onSaved)
+    return () => window.removeEventListener(ITEM_SAVED, onSaved)
+  }, [projectId])
 
   const show = useCallback((id: string | null, session: Session | null) => {
     current.current = session

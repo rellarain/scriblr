@@ -18,7 +18,8 @@ export interface MomentDestination { id: string; label: string; detail: string }
 export interface ChapterDestination { id: string; label: string; moments: MomentDestination[] }
 export interface MomentPin { pointId: string; placementId: string; title: string; paragraph: number | null }
 // The items' names in the text: the words that link to each (items/itemModel.ts `nameKeys`), an item's card (null when it is gone) and opening it in Items.
-export interface NameLinks { keys: Map<string, string>; card: (id: string) => { name: string; detail: string } | null; open: (id: string) => void }
+// `extra` is more of the card (the Draft's hand-over), drawn under its buttons.
+export interface NameLinks { keys: Map<string, string>; card: (id: string) => { name: string; detail: string } | null; open: (id: string) => void; extra?: (id: string) => ReactNode }
 
 export interface MomentTools {
   move: (paragraph: number, by: -1 | 1) => number | null
@@ -203,6 +204,7 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
               <button type="button" className="wrParaBtn wrItemCardOpen" onMouseDown={keep} onClick={() => links?.open(mention.id)}><BagIcon size={14} />Open in Items</button>
               <button type="button" className="wrParaUnpin" aria-label="Close the card" title="Close" onMouseDown={keep} onClick={() => setLinkAt(null)}><CloseIcon size={12} /></button>
             </span>
+            {links?.extra?.(mention.id)}
           </div>
         )}
       </div>

@@ -54,7 +54,8 @@ export function useItemStore(id: string | null): ItemsView {
     void loadItems(id)
     const onChanged = () => notifyItemsChanged()
     window.addEventListener('scriblr:changed', onChanged)
-    return () => { users -= 1; window.removeEventListener('scriblr:changed', onChanged) }
+    // Never below none (a test's reset can come before the last page goes).
+    return () => { users = Math.max(0, users - 1); window.removeEventListener('scriblr:changed', onChanged) }
   }, [id])
   if (!id || projectId !== id) return EMPTY
   if (cached.version !== version || cached.id !== id) cached = { version, id, view: { items, ready: status === 'ready' } }
