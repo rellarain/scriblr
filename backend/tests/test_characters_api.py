@@ -364,5 +364,5 @@ def test_the_old_mannequin_figures_are_dropped_and_the_rest_of_the_character_kep
     assert doc["name"] == "Ada" and doc["appearances"] == ["s1"] and doc["states"][0]["mood"] == "calm"
     client.put(f"/api/projects/{pid}/characters/{c['id']}", json=doc)
     saved = json.loads(path.read_text(encoding="utf-8"))
-    assert saved["schemaVersion"] == 9 and "figureModels" not in saved and "figure" not in saved["characters"][c["id"]]
+    assert saved["schemaVersion"] >= 9 and "figureModels" not in saved and "figure" not in saved["characters"][c["id"]]
     assert (storage_root / pid / "project.json.v8.bak").exists()

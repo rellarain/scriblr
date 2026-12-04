@@ -1616,11 +1616,10 @@ def delete_character(root: Path, project_id: str, character_id: str) -> None:
         # No relationship points at a character that is gone.
         for other in pf.characters.values():
             other.relationships = [r for r in other.relationships if r.targetId != character_id]
-        # An item that was with them is with nobody known from then on.
+        # An item that was with them is with whoever shared it, or with nobody known, from then on.
         for item in pf.items.values():
             for h in item.holdings:
-                if h.holder == f"char:{character_id}":
-                    h.holder = ""
+                h.holders = [r for r in h.holders if r != f"char:{character_id}"]
         pf.index.updatedAt = utcnow()
 
     _mutate(root, project_id, _do)
@@ -1672,6 +1671,11 @@ def delete_item(root: Path, project_id: str, item_id: str) -> None:
     def _do(pf: ProjectFile) -> None:
         if pf.items.pop(item_id, None) is None:
             raise ItemNotFoundError(project_id, item_id)
+        # What was inside it is with nobody known from then on.
+        for other in pf.items.values():
+            for h in other.holdings:
+                if h.holders == [f"item:{item_id}"]:
+                    h.holders = []
         pf.index.updatedAt = utcnow()
 
     _mutate(root, project_id, _do)

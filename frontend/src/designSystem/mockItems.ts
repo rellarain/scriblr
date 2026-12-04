@@ -2,8 +2,13 @@ import type { ItemCreate, ItemDoc, ItemSummary } from '../api/types'
 import { ITEM_KINDS } from '../api/types'
 import type { MockAnswer } from './mockPresets'
 
-// A pretend Items API (`/api/projects/{id}/items`), shared by the design system previews (mockBackend.ts) and the tests (test/itemsBackend.ts): the library lives in memory
-// and answers the way the server does (a kind that is not known is "other", a blank name is put back, an item that is not there is a 404).
+// A pretend Items API (`/api/projects/{id}/items`, and the kinds at `/api/item-kinds`), shared by the design system previews (mockBackend.ts) and the tests
+// (test/itemsBackend.ts): the library lives in memory and answers the way the server does (a kind that is not an id is "other", a blank name is put back, an item that is not
+// there is a 404).
+
+const KIND_NAMES: Record<string, string> = { weapon: 'Weapon', tool: 'Tool', clothing: 'Clothing', jewel: 'Jewel', document: 'Document', vehicle: 'Vehicle', treasure: 'Treasure', other: 'Other' }
+// The kinds the pretend server offers (the starting eight).
+export const mockItemKinds = () => ({ kinds: ITEM_KINDS.map(id => ({ id, name: KIND_NAMES[id] })) })
 
 const ok = (body: unknown, status = 200): MockAnswer => ({ status, body })
 const fail = (status: number, detail: string): MockAnswer => ({ status, body: { detail } })
@@ -14,8 +19,8 @@ export function itemSummaryOf(i: ItemDoc): ItemSummary {
 }
 
 export function newItem(id: string, body: ItemCreate, order: number): ItemDoc {
-  const kind = (ITEM_KINDS as readonly string[]).includes(body.kind ?? '') ? body.kind! : 'other'
-  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed item', order, kind, description: '', notes: '', color: '', holdings: [], updatedAt: AT }
+  const kind = /^[a-z0-9][a-z0-9-]{0,39}$/.test(body.kind ?? '') ? body.kind! : 'other'
+  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed item', order, kind, description: '', notes: '', color: '', counted: false, holdings: [], states: [], updatedAt: AT }
 }
 
 export function createMockItems(initial: ItemDoc[] = []) {
@@ -62,8 +67,15 @@ export function seedItems(): ItemDoc[] {
   const sword = newItem('itm_sunblade', { name: 'The Sunblade', kind: 'weapon' }, 0)
   sword.description = 'A long blade forged at dawn; it is warm to the touch.'
   sword.color = '#c9a227'
-  sword.holdings = [{ id: 'h1', holder: '', at: '', note: 'Still in the forge.' }, { id: 'h2', holder: 'char:chr_bram', at: '', note: 'Given to him by his captain.' }]
-  const letter = newItem('itm_letter', { name: 'A sealed letter', kind: 'document' }, 1)
+  sword.holdings = [{ id: 'h1', holders: [], at: '', note: 'Still in the forge.', amount: null }, { id: 'h2', holders: ['char:chr_bram'], at: '', note: 'Given to him by his captain.', amount: null }]
+  sword.states = [{ id: 's1', at: '', text: 'New, unmarked.', color: '' }]
+  const satchel = newItem('itm_satchel', { name: 'A courier’s satchel', kind: 'clothing' }, 1)
+  satchel.holdings = [{ id: 'h1', holders: ['char:chr_bram'], at: '', note: '', amount: null }]
+  const letter = newItem('itm_letter', { name: 'A sealed letter', kind: 'document' }, 2)
   letter.description = 'Addressed to no one. The seal is a heron.'
-  return [sword, letter]
+  letter.holdings = [{ id: 'h1', holders: ['item:itm_satchel'], at: '', note: 'Carried in the satchel.', amount: null }]
+  const coins = newItem('itm_coins', { name: 'Silver coins', kind: 'treasure' }, 3)
+  coins.counted = true
+  coins.holdings = [{ id: 'h1', holders: ['char:chr_bram'], at: '', note: '', amount: 30 }]
+  return [sword, satchel, letter, coins]
 }

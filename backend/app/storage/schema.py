@@ -16,7 +16,9 @@ SCHEMA_VERSION = 2
 # 8: symbols turned into marker shapes once (MapDoc.mapFormat 3, map_markers); shapes may have more rings (holes), a rough edge and a library kind.
 # 9: the mannequin figures dropped with the old character designer (2026-12-04): a character's and its states' `figure`, `sceneLooks` and the project's and editions'
 #    `figureModels` are no longer read, so the first save leaves them out (the file of the earlier format is kept beside it, project.json.v8.bak).
-PROJECT_FILE_VERSION = 9
+# 10: items back in v1 (2026-12-04): a holding names `holders` (one or more characters, a place or another item) where it named one `holder`, and may have an `amount`;
+#     an item may be `counted` and have `states`. An older holding's `holder` is read into `holders`, and the first save writes the new shape (project.json.v9.bak kept).
+PROJECT_FILE_VERSION = 10
 
 
 def utcnow() -> datetime:
@@ -3829,23 +3831,60 @@ BookListing.model_rebuild()
 
 ITEM_MAX_PER_PROJECT = 400
 ITEM_MAX_HOLDINGS = 200
+ITEM_MAX_HOLDERS = 12
+ITEM_MAX_STATES = 100
+ITEM_MAX_AMOUNT = 1_000_000
+# The kinds an item starts with; the list writers choose from is the admin's (item_kinds_store), and an item keeps a kind the list has dropped.
 ITEM_KINDS = ("weapon", "tool", "clothing", "jewel", "document", "vehicle", "treasure", "other")
-ITEM_HOLDER = re.compile(r"^(char|place):[A-Za-z0-9_/-]{1,160}$")
+ITEM_KIND_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+ITEM_HOLDER = re.compile(r"^(char|place|item):[A-Za-z0-9_/-]{1,160}$")
+
+
+def item_holders(value: Any) -> list[str]:
+    """Who holds an item in one holding: one or more characters (`char:<id>`, together), or one place (`place:<mapId>/<symbolId>`), or one other item that it is inside
+    (`item:<id>`); none is nobody known. A list that mixes them keeps what its first ref is: characters only, or the one place or item."""
+    refs: list[str] = []
+    for ref in value if isinstance(value, list) else []:
+        if isinstance(ref, str) and ITEM_HOLDER.match(ref) and ref not in refs:
+            refs.append(ref)
+    if not refs:
+        return []
+    if not refs[0].startswith("char:"):
+        return refs[:1]
+    return [r for r in refs if r.startswith("char:")][:ITEM_MAX_HOLDERS]
 
 
 class ItemHolding(BaseModel):
-    """Who has an item from a point of the story: a character (`char:<id>`), a place (`place:<mapId>/<symbolId>`) or nobody known (empty: lost, hidden or not yet made).
-    `at` is the outline chapter or scene the item changes hands at (empty: from the start of the story). The last holding of the list is the item's current holder."""
+    """Who has an item from a point of the story: `holders` (see `item_holders`; none is nobody known: lost, hidden or not yet made), and for a counted item how many
+    (`amount`). `at` is the outline chapter or scene it starts at (empty: from the start of the story). An item that is not counted has one holding at a time, the last
+    that has started; a counted one has one for each set of holders, so it can be shared out (itemModel.ts works out who has what; nothing of that is stored)."""
 
     id: str = Field(min_length=1, max_length=40)
-    holder: str = ""
+    holders: list[str] = Field(default_factory=list)
     at: str = Field(default="", max_length=80)
     note: str = Field(default="", max_length=500)
+    amount: Optional[int] = None
 
-    @field_validator("holder", mode="before")
+    @model_validator(mode="before")
     @classmethod
-    def _holder(cls, value: Any) -> Any:
-        return value if isinstance(value, str) and ITEM_HOLDER.match(value) else ""
+    def _one_holder(cls, data: Any) -> Any:
+        # A holding of project file format 9 or older named one `holder`.
+        if isinstance(data, dict) and "holders" not in data and "holder" in data:
+            old = data.get("holder")
+            data = {**data, "holders": [old] if isinstance(old, str) and old else []}
+        return data
+
+    @field_validator("holders", mode="before")
+    @classmethod
+    def _holders(cls, value: Any) -> Any:
+        return item_holders(value)
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def _amount(cls, value: Any) -> Any:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        return max(0, min(ITEM_MAX_AMOUNT, int(value)))
 
     @field_validator("at", mode="before")
     @classmethod
@@ -3856,6 +3895,30 @@ class ItemHolding(BaseModel):
     @classmethod
     def _note(cls, value: Any) -> Any:
         return _cut(value, 500)
+
+
+class ItemState(BaseModel):
+    """How an item is from a point of the story on (the sword broken in Ch 12, mended in Ch 20): a few words and, if wanted, a colour of its own. It holds until the next."""
+
+    id: str = Field(min_length=1, max_length=40)
+    at: str = Field(default="", max_length=80)
+    text: str = Field(default="", max_length=500)
+    color: str = ""
+
+    @field_validator("at", mode="before")
+    @classmethod
+    def _at(cls, value: Any) -> Any:
+        return _cut(value, 80)
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _text(cls, value: Any) -> Any:
+        return _cut(value, 500)
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def _color(cls, value: Any) -> Any:
+        return value.lower() if isinstance(value, str) and re.match(r"^#[0-9a-fA-F]{6}$", value) else ""
 
 
 class ItemDoc(BaseModel):
@@ -3870,7 +3933,10 @@ class ItemDoc(BaseModel):
     notes: str = Field(default="", max_length=4000)
     # A colour for its tag, `#rrggbb` (the author's own; empty = none).
     color: str = ""
+    # Whether it is a number of things (30 silver coins): each holding then says how many.
+    counted: bool = False
     holdings: list[ItemHolding] = Field(default_factory=list)
+    states: list[ItemState] = Field(default_factory=list)
     updatedAt: datetime = Field(default_factory=utcnow)
 
     @field_validator("name", mode="before")
@@ -3883,7 +3949,7 @@ class ItemDoc(BaseModel):
     @classmethod
     def _kind(cls, value: Any) -> Any:
         text = value.strip().lower() if isinstance(value, str) else ""
-        return text if text in ITEM_KINDS else "other"
+        return text if ITEM_KIND_ID.match(text) else "other"
 
     @field_validator("description", "notes", mode="before")
     @classmethod
@@ -3899,6 +3965,32 @@ class ItemDoc(BaseModel):
     @classmethod
     def _holdings(cls, value: Any) -> Any:
         return _unique_items(value, ItemHolding, ITEM_MAX_HOLDINGS)
+
+    @field_validator("states", mode="before")
+    @classmethod
+    def _states(cls, value: Any) -> Any:
+        return _unique_items(value, ItemState, ITEM_MAX_STATES)
+
+    @field_validator("counted", mode="before")
+    @classmethod
+    def _counted(cls, value: Any) -> Any:
+        return value is True
+
+    @model_validator(mode="after")
+    def _not_inside_itself(self) -> "ItemDoc":
+        for h in self.holdings:
+            if h.holders == [f"item:{self.id}"]:
+                h.holders = []
+            if not self.counted:
+                h.amount = None
+        return self
+
+
+class ItemKind(BaseModel):
+    """A kind of item in the admin's list (weapon, tool, ...): its id, which items keep, and the name writers see."""
+
+    id: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
+    name: str = Field(min_length=1, max_length=60)
 
 
 WORLD_LINK_REF = re.compile(r"^(plot|char|place|item|scene):[A-Za-z0-9_/-]{1,160}$")

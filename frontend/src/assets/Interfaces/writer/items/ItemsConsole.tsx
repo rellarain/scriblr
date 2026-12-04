@@ -1,24 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ItemDoc, ItemHolding, OutlineNode, PlotNode } from '../../../../api/types'
-import { ITEM_KINDS, ITEM_MAX_HOLDINGS } from '../../../../api/types'
+import type { ItemDoc, ItemHolding, ItemKind, OutlineNode, PlotNode } from '../../../../api/types'
+import { ITEM_MAX_AMOUNT, ITEM_MAX_HOLDERS, ITEM_MAX_HOLDINGS, ITEM_MAX_STATES } from '../../../../api/types'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
 import { BagIcon, CheckIcon, CloseIcon, PlusIcon, RedoIcon, TrashIcon } from '../../../icons'
 import { Colour, CommitText, Field, TextField } from '../characters/CharFields'
 import { useCast } from '../characters/castStore'
-import { nextId, storyPoints } from '../characters/story'
+import { nextId, storyPoints, type StoryPoint } from '../characters/story'
 import { WorldLinks } from '../links/WorldLinks'
 import { hasPending, usePendingOpen } from '../links/worldNav'
 import { usePlaces } from '../maps/placesStore'
-import { holdingsInOrder, holderAt, KIND_LABEL, nextPointAfter } from './itemModel'
+import { holderKind, holdingsInOrder, kindName, nextPointAfter, stateAt, statesInOrder, whoHasIt, type HolderKind } from './itemModel'
+import { useItemKinds } from './itemKinds'
+import { useItemStore } from './itemStore'
 import { useItems } from './useItems'
 import '../characters/characters.scss'
 import './items.scss'
 
-// Project > Items: the library of things that pass from hand to hand (a sword, a letter, a ring). Each item has a name, a kind, a description and the holdings that say who
-// has it from which chapter or scene on, the way a character's states carry forward. Beside the holdings are the links to the characters, places, plot nodes and scenes it
-// belongs to. Edits save the way the Writer's do: the Save button, and autosave when the user has turned it on.
+interface Choice { ref: string; label: string }
+
+// Project > Items: the library of things that pass from hand to hand (a sword, a letter, a ring, 30 silver coins). Each item has a name, a kind from the admin's list, a
+// description, notes and a colour; it may be counted; its states say how it is from a chapter or scene on (broken, mended); its holdings say who has it from when: one or
+// more characters together, a place, another item it is inside (it goes wherever that goes) or nobody known, with how many for a counted item. The library lists who has
+// each item at a chosen point. Beside it all are the links to the characters, places, plot nodes and scenes it belongs to. Edits save the way the Writer's do: the Save
+// button, and autosave when the user has turned it on.
 export default function ItemsConsole({ projectId, outline = [], plotNodes = [], onOpenPlot, onOpenScene }: {
   projectId: string; outline?: OutlineNode[]; plotNodes?: PlotNode[]; onOpenPlot?: (nodeId: string) => void; onOpenScene?: (nodeId: string) => void
 }) {
@@ -28,7 +34,11 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
   const points = useMemo(() => storyPoints(outline), [outline])
   const { cast } = useCast(projectId)
   const { places } = usePlaces(projectId)
+  const { items: library } = useItemStore(projectId)
+  const kinds = useItemKinds()
   const [confirming, setConfirming] = useState<string | null>(null)
+  const [at, setAt] = useState<string | null>(null)
+  const [kindFilter, setKindFilter] = useState('')
 
   // The first item opens by itself.
   useEffect(() => {
@@ -50,13 +60,18 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
   }
   if (it.status === 'loading') return <p className="charNote" role="status">Loading the items…</p>
 
+  // The items whole: the open one as it is being edited, the others as last saved.
+  const whole = doc ? [...library.filter(i => i.id !== doc.id), doc] : library
   const holderLabel = (ref: string): string => {
     if (ref === '') return 'Nobody known'
     if (ref.startsWith('char:')) return cast.find(c => `char:${c.id}` === ref)?.name ?? 'A character who is gone'
+    if (ref.startsWith('item:')) return whole.find(i => `item:${i.id}` === ref)?.name ?? 'An item that is gone'
     return places.find(p => `place:${p.key}` === ref)?.path ?? 'A place that is gone'
   }
   const pointName = (id: string) => (id === '' ? 'From the start' : points.find(p => p.id === id)?.label ?? 'A part of the book that is gone')
-  const now = doc ? holderAt(doc, points, null) : null
+  const atName = at === null ? 'the end of the story' : points.find(p => p.id === at)?.label ?? 'a part of the book that is gone'
+  const shown = it.list.filter(i => kindFilter === '' || i.kind === kindFilter)
+  const usedKinds = kinds.filter(k => it.list.some(i => i.kind === k.id))
 
   return (
     <div className="charPage">
@@ -76,48 +91,57 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
             <h3 className="charPanelTitle">Library</h3>
             <button type="button" className="charIconBtn" aria-label="New item" title="New item" onClick={() => { void it.create() }}><PlusIcon size={16} /></button>
           </header>
+          {it.list.length > 0 && (
+            <div className="itemFilters">
+              <select className="charSelect" aria-label="Who has what at" title="Who has what at a point of the story" value={at ?? ''} onChange={e => setAt(e.target.value === '' ? null : e.target.value)}>
+                <option value="">At the end of the story</option>
+                {points.map(p => <option key={p.id} value={p.id}>At {p.label}</option>)}
+              </select>
+              {usedKinds.length > 1 && (
+                <select className="charSelect" aria-label="Show a kind" value={kindFilter} onChange={e => setKindFilter(e.target.value)}>
+                  <option value="">Every kind</option>
+                  {usedKinds.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select>
+              )}
+            </div>
+          )}
           {it.list.length === 0 && <p className="charHint">No items yet. Make the first one with the plus.</p>}
           <ul className="charRows">
-            {it.list.map(i => (
-              <li key={i.id} className={`charRowItem${i.id === it.openId ? ' charRowItem--on' : ''}`}>
-                <button type="button" className="charRowMain" aria-label={`Open ${i.name}`} aria-current={i.id === it.openId ? 'true' : undefined} title={`Open ${i.name}`} onClick={() => { void it.open(i.id) }}>
-                  <BagIcon size={14} />
-                  <span className="charRowName">{i.name}</span>
-                  <span className="itemKind">{KIND_LABEL[i.kind] ?? 'Other'}</span>
-                </button>
-                {confirming === i.id ? (
-                  <span className="charConfirm" role="group" aria-label={`Delete ${i.name}?`}>
-                    <button type="button" className="charIconBtn" aria-label="Confirm delete" title="Confirm delete" onClick={() => { setConfirming(null); void it.remove(i.id) }}><CheckIcon size={16} /></button>
-                    <button type="button" className="charIconBtn" aria-label="Cancel delete" title="Cancel" onClick={() => setConfirming(null)}><CloseIcon size={16} /></button>
-                  </span>
-                ) : (
-                  <button type="button" className="charIconBtn charRowTool" aria-label={`Delete ${i.name}`} title={`Delete ${i.name}`} onClick={() => setConfirming(i.id)}><TrashIcon size={16} /></button>
-                )}
-              </li>
-            ))}
+            {shown.map(i => {
+              const full = whole.find(w => w.id === i.id)
+              const who = full && full.holdings.length > 0 ? whoHasIt(full, whole, points, at, holderLabel) : ''
+              return (
+                <li key={i.id} className={`charRowItem${i.id === it.openId ? ' charRowItem--on' : ''}`}>
+                  <button type="button" className="charRowMain itemRowMain" aria-label={`Open ${i.name}`} aria-current={i.id === it.openId ? 'true' : undefined} title={`Open ${i.name}`} onClick={() => { void it.open(i.id) }}>
+                    <span className="itemRowTop">
+                      <BagIcon size={14} />
+                      <span className="charRowName">{i.name}</span>
+                      <span className="itemKind">{kindName(kinds, i.kind)}</span>
+                    </span>
+                    {who && <span className="itemRowWho">{who}</span>}
+                  </button>
+                  {confirming === i.id ? (
+                    <span className="charConfirm" role="group" aria-label={`Delete ${i.name}?`}>
+                      <button type="button" className="charIconBtn" aria-label="Confirm delete" title="Confirm delete" onClick={() => { setConfirming(null); void it.remove(i.id) }}><CheckIcon size={16} /></button>
+                      <button type="button" className="charIconBtn" aria-label="Cancel delete" title="Cancel" onClick={() => setConfirming(null)}><CloseIcon size={16} /></button>
+                    </span>
+                  ) : (
+                    <button type="button" className="charIconBtn charRowTool" aria-label={`Delete ${i.name}`} title={`Delete ${i.name}`} onClick={() => setConfirming(i.id)}><TrashIcon size={16} /></button>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </nav>
         {doc ? (
           <div className="charSheet">
-            <section className="charPanel" aria-label="The item">
-              <h3 className="charPanelTitle">The item</h3>
-              <div className="charRow">
-                <Field label="Name"><CommitText label="Name of the item" value={doc.name} max={120} onCommit={it.rename} /></Field>
-                <Field label="Kind" short>
-                  <select className="charSelect charSelect--auto" aria-label="Kind of item" value={doc.kind} onChange={e => it.edit(d => ({ ...d, kind: e.target.value }), 'kind')}>
-                    {ITEM_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-                  </select>
-                </Field>
-              </div>
-              <Field label="Tag colour">
-                <Colour label="Tag colour" value={doc.color || null} none="No colour" onChange={v => it.edit(d => ({ ...d, color: v ?? '' }), 'color')} />
-              </Field>
-              <TextField label="Description" multiline rows={4} max={4000} value={doc.description} onChange={v => it.edit(d => ({ ...d, description: v }), 'description')} />
-              <TextField label="Notes" multiline rows={3} max={4000} value={doc.notes} onChange={v => it.edit(d => ({ ...d, notes: v }), 'notes')} />
-            </section>
+            <ItemPanel doc={doc} edit={it.edit} rename={it.rename} kinds={kinds} />
+            <StatesPanel doc={doc} edit={it.edit} points={points} pointName={pointName} />
             <HoldingsPanel
-              doc={doc} edit={it.edit} points={points} now={now} holderLabel={holderLabel} pointName={pointName}
+              doc={doc} edit={it.edit} points={points} pointName={pointName} holderLabel={holderLabel}
+              now={whoHasIt(doc, whole, points, at, holderLabel)} atName={atName}
               characters={cast.map(c => ({ ref: `char:${c.id}`, label: c.name }))} places={places.map(p => ({ ref: `place:${p.key}`, label: p.path || p.name }))}
+              containers={whole.filter(i => i.id !== doc.id).map(i => ({ ref: `item:${i.id}`, label: i.name }))}
             />
             <section className="charPanel" aria-label="Links">
               <WorldLinks projectId={projectId} self={`item:${doc.id}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} heading="Belongs to" />
@@ -131,49 +155,173 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
   )
 }
 
-// Who has the item, and from when: each holding is a holder (a character, a place or nobody known), the chapter or scene it starts at and a note.
-function HoldingsPanel({ doc, edit, points, now, holderLabel, pointName, characters, places }: {
+type Edit = (change: (d: ItemDoc) => ItemDoc, group?: string) => void
+
+// The item itself: its name, kind, whether it is counted, its colour, description and notes.
+function ItemPanel({ doc, edit, rename, kinds }: { doc: ItemDoc; edit: Edit; rename: (name: string) => void; kinds: ItemKind[] }) {
+  const listed = kinds.some(k => k.id === doc.kind)
+  return (
+    <section className="charPanel" aria-label="The item">
+      <h3 className="charPanelTitle">The item</h3>
+      <div className="charRow">
+        <Field label="Name"><CommitText label="Name of the item" value={doc.name} max={120} onCommit={rename} /></Field>
+        <Field label="Kind" short>
+          <select className="charSelect charSelect--auto" aria-label="Kind of item" value={doc.kind} onChange={e => edit(d => ({ ...d, kind: e.target.value }), 'kind')}>
+            {kinds.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+            {!listed && <option value={doc.kind}>{kindName(kinds, doc.kind)} (no longer in the list)</option>}
+          </select>
+        </Field>
+        <Field label="Counted" short>
+          <select
+            className="charSelect charSelect--auto" aria-label="Is it counted" value={doc.counted ? 'yes' : 'no'}
+            onChange={e => {
+              const counted = e.target.value === 'yes'
+              edit(d => ({ ...d, counted, holdings: d.holdings.map(h => ({ ...h, amount: counted ? h.amount ?? 1 : null })) }), 'counted')
+            }}
+          >
+            <option value="no">No, one thing</option>
+            <option value="yes">Yes, with an amount</option>
+          </select>
+        </Field>
+      </div>
+      <Field label="Colour">
+        <Colour label="Colour" value={doc.color || null} none="No colour" onChange={v => edit(d => ({ ...d, color: v ?? '' }), 'color')} />
+      </Field>
+      <TextField label="Description" multiline rows={4} max={4000} value={doc.description} onChange={v => edit(d => ({ ...d, description: v }), 'description')} />
+      <TextField label="Notes" multiline rows={3} max={4000} value={doc.notes} onChange={v => edit(d => ({ ...d, notes: v }), 'notes')} />
+    </section>
+  )
+}
+
+// How the item is over the story: a state from a chapter or scene on (a few words and a colour), until the next.
+function StatesPanel({ doc, edit, points, pointName }: { doc: ItemDoc; edit: Edit; points: StoryPoint[]; pointName: (id: string) => string }) {
+  const states = doc.states ?? []
+  const ordered = statesInOrder(doc, points)
+  const end = stateAt(doc, points, null)
+  const set = (id: string, patch: Partial<ItemDoc['states'][number]>) => edit(d => ({ ...d, states: d.states.map(s => (s.id === id ? { ...s, ...patch } : s)) }), `state.${id}`)
+  const add = () => edit(d => ({ ...d, states: [...(d.states ?? []), { id: nextId(d.states ?? [], 's'), at: nextPointAfter(d, points, d.states ?? []), text: '', color: '' }] }), 'states')
+  return (
+    <section className="charPanel charWide" aria-label="States over the story">
+      <header className="charPanelHead">
+        <h3 className="charPanelTitle">States over the story</h3>
+        <button type="button" className="charIconBtn" aria-label="Add a state" title="Add a state (how the item is from a chapter or scene on)" disabled={states.length >= ITEM_MAX_STATES} onClick={add}><PlusIcon size={16} /></button>
+      </header>
+      <p className="charHint">{end?.text ? `At the end of the story: ${end.text}` : 'A state says how the item is from a chapter or scene on (broken, mended, opened), until the next one.'}</p>
+      <ul className="charList2">
+        {ordered.map((s, i) => (
+          <li key={s.id} className="charItem charItem--col" aria-label={`State ${i + 1}`}>
+            <div className="charRow">
+              <select className="charSelect charSelect--auto" aria-label={`From when in state ${s.id}`} value={s.at} onChange={e => set(s.id, { at: e.target.value })}>
+                <option value="">From the start</option>
+                {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                {s.at !== '' && !points.some(p => p.id === s.at) && <option value={s.at}>{pointName(s.at)}</option>}
+              </select>
+              <Colour label={`Colour of state ${s.id}`} value={s.color || null} none="The item's colour" onChange={v => set(s.id, { color: v ?? '' })} />
+              <button type="button" className="charIconBtn" aria-label={`Remove state ${s.id}`} title="Remove this state" onClick={() => edit(d => ({ ...d, states: d.states.filter(x => x.id !== s.id) }), 'states')}><TrashIcon size={16} /></button>
+            </div>
+            <TextField label={`How it is in state ${s.id}`} value={s.text} max={500} placeholder="Broken, mended, opened…" onChange={v => set(s.id, { text: v })} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const HOLDER_KINDS: Array<{ id: HolderKind; label: string }> = [
+  { id: 'chars', label: 'Characters' }, { id: 'place', label: 'A place' }, { id: 'item', label: 'Inside an item' }, { id: 'nobody', label: 'Nobody known' },
+]
+
+// Who has the item, and from when: each holding is one or more characters, a place, another item it is inside or nobody known, from a chapter or scene, with a note
+// (and how many, for a counted item).
+function HoldingsPanel({ doc, edit, points, pointName, holderLabel, now, atName, characters, places, containers }: {
   doc: ItemDoc
-  edit: (change: (d: ItemDoc) => ItemDoc, group?: string) => void
-  points: ReturnType<typeof storyPoints>
-  now: ItemHolding | null
-  holderLabel: (ref: string) => string
+  edit: Edit
+  points: StoryPoint[]
   pointName: (id: string) => string
-  characters: Array<{ ref: string; label: string }>
-  places: Array<{ ref: string; label: string }>
+  holderLabel: (ref: string) => string
+  now: string
+  atName: string
+  characters: Choice[]
+  places: Choice[]
+  containers: Choice[]
 }) {
   const ordered = holdingsInOrder(doc, points)
   const setHolding = (id: string, patch: Partial<ItemHolding>) => edit(d => ({ ...d, holdings: d.holdings.map(h => (h.id === id ? { ...h, ...patch } : h)) }), `holding.${id}`)
-  const add = () => edit(d => ({ ...d, holdings: [...d.holdings, { id: nextId(d.holdings, 'h'), holder: '', at: nextPointAfter(d, points), note: '' }] }), 'holdings')
-  const known = (ref: string) => ref === '' || characters.some(c => c.ref === ref) || places.some(p => p.ref === ref)
+  const add = () => edit(d => ({ ...d, holdings: [...d.holdings, { id: nextId(d.holdings, 'h'), holders: [], at: nextPointAfter(d, points), note: '', amount: d.counted ? 1 : null }] }), 'holdings')
+  // Choosing what kind of holder a holding names starts it with the first one there is.
+  const firstOf: Record<HolderKind, string[]> = { chars: characters[0] ? [characters[0].ref] : [], place: places[0] ? [places[0].ref] : [], item: containers[0] ? [containers[0].ref] : [], nobody: [] }
+  const choices = (list: Choice[], current: string | undefined) => (
+    <>
+      {list.map(c => <option key={c.ref} value={c.ref}>{c.label}</option>)}
+      {current && !list.some(c => c.ref === current) && <option value={current}>{holderLabel(current)}</option>}
+    </>
+  )
   return (
     <section className="charPanel charWide" aria-label="Who has it">
       <header className="charPanelHead">
         <h3 className="charPanelTitle">Who has it</h3>
         <button type="button" className="charIconBtn" aria-label="Add a holding" title="Add a holding (who has the item from a chapter or scene on)" disabled={doc.holdings.length >= ITEM_MAX_HOLDINGS} onClick={add}><PlusIcon size={16} /></button>
       </header>
-      <p className="charHint" role="status">{now ? `At the end of the story: ${holderLabel(now.holder)}.` : 'Nobody has said who has it yet.'}</p>
-      <p className="charHint">A holding is who has the item from a chapter or scene until the next holding: a character, a place (a vault, a shelf) or nobody known (lost, hidden, not made yet).</p>
+      <p className="charHint" role="status">{now === 'Nobody has said' ? 'Nobody has said who has it yet.' : `At ${atName}: ${now}.`}</p>
+      <p className="charHint">A holding is who has the item from a chapter or scene until the next: characters (together, if more than one), a place (a vault, a shelf), another item it is inside (it goes wherever that goes) or nobody known (lost, hidden, not made yet).{doc.counted ? ' A counted item can be shared out: each set of holders keeps its own amount.' : ''}</p>
       <ul className="charList2">
-        {ordered.map((h, i) => (
-          <li key={h.id} className="charItem charItem--col" aria-label={`Holding ${i + 1}`}>
-            <div className="charRow">
-              <select className="charSelect charSelect--auto" aria-label={`Who has it in holding ${h.id}`} value={h.holder} onChange={e => setHolding(h.id, { holder: e.target.value })}>
-                <option value="">Nobody known</option>
-                {characters.length > 0 && <optgroup label="Characters">{characters.map(c => <option key={c.ref} value={c.ref}>{c.label}</option>)}</optgroup>}
-                {places.length > 0 && <optgroup label="Places">{places.map(p => <option key={p.ref} value={p.ref}>{p.label}</option>)}</optgroup>}
-                {!known(h.holder) && <option value={h.holder}>{holderLabel(h.holder)}</option>}
-              </select>
-              <select className="charSelect charSelect--auto" aria-label={`From when in holding ${h.id}`} value={h.at} onChange={e => setHolding(h.id, { at: e.target.value })}>
-                <option value="">From the start</option>
-                {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-                {h.at !== '' && !points.some(p => p.id === h.at) && <option value={h.at}>{pointName(h.at)}</option>}
-              </select>
-              <button type="button" className="charIconBtn" aria-label={`Remove holding ${h.id}`} title="Remove this holding" onClick={() => edit(d => ({ ...d, holdings: d.holdings.filter(x => x.id !== h.id) }), 'holdings')}><TrashIcon size={16} /></button>
-            </div>
-            <TextField label={`Note on holding ${h.id}`} value={h.note} max={500} onChange={v => setHolding(h.id, { note: v })} />
-          </li>
-        ))}
+        {ordered.map((h, i) => {
+          const kind = holderKind(h)
+          const others = characters.filter(c => !h.holders.includes(c.ref))
+          return (
+            <li key={h.id} className="charItem charItem--col" aria-label={`Holding ${i + 1}`}>
+              <div className="charRow">
+                <select
+                  className="charSelect charSelect--auto" aria-label={`Who has it in holding ${h.id}`} value={kind}
+                  onChange={e => { const k = e.target.value as HolderKind; setHolding(h.id, { holders: firstOf[k] }) }}
+                >
+                  {HOLDER_KINDS.map(k => <option key={k.id} value={k.id} disabled={k.id !== 'nobody' && k.id !== kind && firstOf[k.id].length === 0}>{k.label}</option>)}
+                </select>
+                <select className="charSelect charSelect--auto" aria-label={`From when in holding ${h.id}`} value={h.at} onChange={e => setHolding(h.id, { at: e.target.value })}>
+                  <option value="">From the start</option>
+                  {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  {h.at !== '' && !points.some(p => p.id === h.at) && <option value={h.at}>{pointName(h.at)}</option>}
+                </select>
+                {doc.counted && (
+                  <input
+                    className="charInput itemAmount" type="number" min={0} max={ITEM_MAX_AMOUNT} aria-label={`How many in holding ${h.id}`} value={h.amount ?? ''}
+                    onChange={e => { const n = e.target.value === '' ? null : Math.max(0, Math.min(ITEM_MAX_AMOUNT, Math.floor(Number(e.target.value)))); setHolding(h.id, { amount: Number.isFinite(n) ? n : null }) }}
+                  />
+                )}
+                <button type="button" className="charIconBtn" aria-label={`Remove holding ${h.id}`} title="Remove this holding" onClick={() => edit(d => ({ ...d, holdings: d.holdings.filter(x => x.id !== h.id) }), 'holdings')}><TrashIcon size={16} /></button>
+              </div>
+              {kind === 'chars' && (
+                <div className="itemHolders" role="group" aria-label={`Characters in holding ${h.id}`}>
+                  {h.holders.map(ref => (
+                    <span key={ref} className="itemHolder">
+                      {holderLabel(ref)}
+                      {h.holders.length > 1 && (
+                        <button type="button" className="itemHolderOff" aria-label={`Take ${holderLabel(ref)} off holding ${h.id}`} title={`Take ${holderLabel(ref)} off`} onClick={() => setHolding(h.id, { holders: h.holders.filter(r => r !== ref) })}><CloseIcon size={12} /></button>
+                      )}
+                    </span>
+                  ))}
+                  {others.length > 0 && h.holders.length < ITEM_MAX_HOLDERS && (
+                    <select className="charSelect charSelect--auto" aria-label={`Add a character to holding ${h.id}`} value="" onChange={e => { if (e.target.value) setHolding(h.id, { holders: [...h.holders, e.target.value] }) }}>
+                      <option value="">With…</option>
+                      {others.map(c => <option key={c.ref} value={c.ref}>{c.label}</option>)}
+                    </select>
+                  )}
+                </div>
+              )}
+              {kind === 'place' && (
+                <select className="charSelect charSelect--auto" aria-label={`Place in holding ${h.id}`} value={h.holders[0]} onChange={e => setHolding(h.id, { holders: [e.target.value] })}>
+                  {choices(places, h.holders[0])}
+                </select>
+              )}
+              {kind === 'item' && (
+                <select className="charSelect charSelect--auto" aria-label={`Item it is inside in holding ${h.id}`} value={h.holders[0]} onChange={e => setHolding(h.id, { holders: [e.target.value] })}>
+                  {choices(containers, h.holders[0])}
+                </select>
+              )}
+              <TextField label={`Note on holding ${h.id}`} value={h.note} max={500} onChange={v => setHolding(h.id, { note: v })} />
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

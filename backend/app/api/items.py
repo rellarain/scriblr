@@ -4,11 +4,23 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..deps import get_storage_root
+from ..deps import get_app_data_storage_root, get_storage_root
+from ..storage import item_kinds_store
 from ..storage import project_store as store
-from ..storage.schema import ITEM_MAX_PER_PROJECT, ItemDoc, utcnow
+from ..storage.schema import ITEM_MAX_PER_PROJECT, ItemDoc, ItemKind, utcnow
 
 router = APIRouter(prefix="/api/projects/{project_id}/items", tags=["items"])
+kinds_router = APIRouter(prefix="/api/item-kinds", tags=["items"])
+
+
+class ItemKinds(BaseModel):
+    kinds: list[ItemKind] = Field(default_factory=list)
+
+
+@kinds_router.get("", response_model=ItemKinds)
+def get_item_kinds(root: Path = Depends(get_app_data_storage_root)) -> ItemKinds:
+    """The kinds of item writers choose from: the admin's list, or the starting eight."""
+    return ItemKinds(kinds=item_kinds_store.load_kinds(root))
 
 
 class ItemSummary(BaseModel):

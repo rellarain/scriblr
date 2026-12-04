@@ -11,7 +11,7 @@ const w = makeWorkspace({ projects: [{ projectId: 'p1', title: 'Saga' }], projec
 const ids = (tabs: Array<{ id: string }>) => tabs.map(t => t.id)
 
 describe('the tabs held back for WUI v2', () => {
-  it('come back when V2_FEATURES is on: Readers, Items and Publish', () => {
+  it('come back when V2_FEATURES is on: Readers and Publish (Items is in v1)', () => {
     expect(ids(dashTabs(w))).toEqual(['schedule', 'readers', 'scratchpad', 'project', 'settings', 'help'])
     expect(ids(projectTabs(w))).toEqual(['plot', 'outline', 'templates', 'schedule', 'plan', 'maps', 'characters', 'items', 'history', 'settings', 'help'])
     expect(ids(outlineTabs(w))).toEqual(['outline', 'details', 'publish', 'settings', 'help'])

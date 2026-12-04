@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.storage.schema import ITEM_MAX_HOLDINGS, ItemDoc
+from app.storage.schema import ITEM_KINDS, ITEM_MAX_AMOUNT, ITEM_MAX_HOLDERS, ITEM_MAX_HOLDINGS, PROJECT_FILE_VERSION, ItemDoc
 
 
 def _project(client: TestClient) -> str:
@@ -40,25 +40,96 @@ def test_an_item_is_created_listed_saved_and_deleted(client: TestClient) -> None
 def test_an_item_is_repaired_never_refused() -> None:
     doc = ItemDoc.model_validate({
         "id": "i1", "name": "   ", "kind": " Weapon ", "color": "red", "description": 5,
-        "holdings": [{"id": "a", "holder": "char:c1"}, {"id": "a", "holder": "char:c2"}, {"id": "b", "holder": "nonsense", "at": "n1"}, "junk", {"holder": "char:c3"}],
+        "holdings": [{"id": "a", "holders": ["char:c1"]}, {"id": "a", "holders": ["char:c2"]}, {"id": "b", "holders": ["nonsense"], "at": "n1"}, "junk", {"holders": ["char:c3"]}],
     })
     assert doc.name == "Unnamed item" and doc.kind == "weapon" and doc.color == "" and doc.description == ""
-    assert [(h.id, h.holder) for h in doc.holdings] == [("a", "char:c1"), ("b", "")]
-    assert ItemDoc.model_validate({"id": "i2", "kind": "wand", "color": "#AABBCC"}).kind == "other"
+    assert [(h.id, h.holders) for h in doc.holdings] == [("a", ["char:c1"]), ("b", [])]
+    # A kind is any short id (the admin's list says what is offered); one that is not an id is "other".
+    assert ItemDoc.model_validate({"id": "i2", "kind": "wand"}).kind == "wand"
+    assert ItemDoc.model_validate({"id": "i2", "kind": "Not a kind!"}).kind == "other"
     assert ItemDoc.model_validate({"id": "i2", "color": "#AABBCC"}).color == "#aabbcc"
     many = ItemDoc.model_validate({"id": "i3", "holdings": [{"id": f"h{n}"} for n in range(ITEM_MAX_HOLDINGS + 20)]})
     assert len(many.holdings) == ITEM_MAX_HOLDINGS
 
 
-def test_deleting_a_character_leaves_their_items_with_nobody_known(client: TestClient) -> None:
+def test_a_holding_names_characters_together_or_one_place_or_one_item() -> None:
+    def holders(refs: object) -> list[str]:
+        return ItemDoc.model_validate({"id": "i1", "holdings": [{"id": "h", "holders": refs}]}).holdings[0].holders
+
+    assert holders(["char:a", "char:b", "char:a"]) == ["char:a", "char:b"]
+    assert holders(["char:a", "place:m/p", "char:b"]) == ["char:a", "char:b"]
+    assert holders(["place:m/p", "char:a"]) == ["place:m/p"]
+    assert holders(["item:bag", "item:box"]) == ["item:bag"]
+    assert holders([f"char:c{n}" for n in range(ITEM_MAX_HOLDERS + 5)]) == [f"char:c{n}" for n in range(ITEM_MAX_HOLDERS)]
+    assert holders("char:a") == [] and holders([]) == []
+    # An item is never inside itself.
+    assert ItemDoc.model_validate({"id": "bag", "holdings": [{"id": "h", "holders": ["item:bag"]}]}).holdings[0].holders == []
+
+
+def test_a_counted_item_has_an_amount_in_each_holding_and_states_over_the_story() -> None:
+    coins = ItemDoc.model_validate({"id": "c", "counted": True, "holdings": [
+        {"id": "a", "holders": ["char:m"], "amount": 30}, {"id": "b", "holders": ["char:t"], "amount": 12.7}, {"id": "c", "amount": -4}, {"id": "d", "amount": True},
+        {"id": "e", "amount": ITEM_MAX_AMOUNT * 10},
+    ]})
+    assert [h.amount for h in coins.holdings] == [30, 12, 0, None, ITEM_MAX_AMOUNT]
+    # A thing that is not counted has no amounts.
+    letter = ItemDoc.model_validate({"id": "l", "counted": "yes", "holdings": [{"id": "a", "amount": 3}]})
+    assert letter.counted is False and letter.holdings[0].amount is None
+    sword = ItemDoc.model_validate({"id": "s", "states": [{"id": "s1", "at": "c12", "text": "Broken.", "color": "#AA0000"}, {"id": "s1", "text": "again"}, {"id": "s2", "color": "grey"}, 7]})
+    assert [(st.id, st.at, st.text, st.color) for st in sword.states] == [("s1", "c12", "Broken.", "#aa0000"), ("s2", "", "", "")]
+
+
+def test_a_project_file_of_format_9_reads_its_holders_and_saves_the_new_shape(client: TestClient, storage_root: Path) -> None:
+    pid = _project(client)
+    item = _new(client, pid, name="Letter")
+    path = storage_root / pid / "project.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["schemaVersion"] = 9
+    raw["items"][item["id"]]["holdings"] = [{"id": "h1", "holder": "char:ada", "at": "", "note": "hers"}, {"id": "h2", "holder": "", "at": "c2", "note": ""}]
+    for key in ("counted", "states"):
+        raw["items"][item["id"]].pop(key, None)
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    loaded = client.get(_url(pid, f"/{item['id']}")).json()
+    assert [(h["holders"], h["note"]) for h in loaded["holdings"]] == [(["char:ada"], "hers"), ([], "")]
+    assert loaded["counted"] is False and loaded["states"] == []
+    assert client.put(_url(pid, f"/{item['id']}"), json=loaded).status_code == 200
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["schemaVersion"] == PROJECT_FILE_VERSION == 10 and (storage_root / pid / "project.json.v9.bak").exists()
+    assert "holder" not in saved["items"][item["id"]]["holdings"][0] and saved["items"][item["id"]]["holdings"][0]["holders"] == ["char:ada"]
+
+
+def test_deleting_a_character_leaves_their_items_with_whoever_shared_them_or_nobody_known(client: TestClient) -> None:
     pid = _project(client)
     ada = client.post(f"/api/projects/{pid}/characters", json={"name": "Ada"}).json()
+    bram = client.post(f"/api/projects/{pid}/characters", json={"name": "Bram"}).json()
     item = _new(client, pid, name="Letter")
-    item["holdings"] = [{"id": "h1", "holder": f"char:{ada['id']}", "at": ""}, {"id": "h2", "holder": "place:m/p", "at": "n2"}]
+    item["holdings"] = [
+        {"id": "h1", "holders": [f"char:{ada['id']}"], "at": ""}, {"id": "h2", "holders": ["place:m/p"], "at": "n2"},
+        {"id": "h3", "holders": [f"char:{ada['id']}", f"char:{bram['id']}"], "at": "n3"},
+    ]
     client.put(_url(pid, f"/{item['id']}"), json=item)
     client.delete(f"/api/projects/{pid}/characters/{ada['id']}")
     held = client.get(_url(pid, f"/{item['id']}")).json()["holdings"]
-    assert [h["holder"] for h in held] == ["", "place:m/p"]
+    assert [h["holders"] for h in held] == [[], ["place:m/p"], [f"char:{bram['id']}"]]
+
+
+def test_deleting_an_item_leaves_what_was_inside_it_with_nobody_known(client: TestClient) -> None:
+    pid = _project(client)
+    bag = _new(client, pid, name="Satchel")
+    letter = _new(client, pid, name="Letter")
+    letter["holdings"] = [{"id": "h1", "holders": ["char:x"], "at": ""}, {"id": "h2", "holders": [f"item:{bag['id']}"], "at": "c7"}]
+    client.put(_url(pid, f"/{letter['id']}"), json=letter)
+    client.delete(_url(pid, f"/{bag['id']}"))
+    assert [h["holders"] for h in client.get(_url(pid, f"/{letter['id']}")).json()["holdings"]] == [["char:x"], []]
+
+
+def test_the_kinds_of_item_are_the_admins_list_or_the_starting_eight(client: TestClient, app_data_root: Path) -> None:
+    kinds = client.get("/api/item-kinds").json()["kinds"]
+    assert [k["id"] for k in kinds] == list(ITEM_KINDS) and kinds[0] == {"id": "weapon", "name": "Weapon"}
+    (app_data_root / "item-kinds.json").write_text(json.dumps({"kinds": [{"id": "spell", "name": "Spell"}, {"id": "spell", "name": "Again"}, {"id": "Bad Id", "name": "x"}]}), encoding="utf-8")
+    assert client.get("/api/item-kinds").json()["kinds"] == [{"id": "spell", "name": "Spell"}]
+    (app_data_root / "item-kinds.json").write_text("{not json", encoding="utf-8")
+    assert [k["id"] for k in client.get("/api/item-kinds").json()["kinds"]] == list(ITEM_KINDS)
 
 
 def test_an_item_links_to_a_character_a_scene_and_a_plot_node_and_the_link_goes_with_it(client: TestClient) -> None:

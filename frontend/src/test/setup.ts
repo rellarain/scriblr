@@ -6,6 +6,7 @@ import { __resetPlanStoreForTests } from '../assets/Interfaces/writer/schedule/p
 import { __resetLearningForTests } from '../assets/Interfaces/learning/learningStore'
 import { __resetCastForTests } from '../assets/Interfaces/writer/characters/castStore'
 import { __resetItemsForTests } from '../assets/Interfaces/writer/items/itemStore'
+import { __resetItemKindsForTests } from '../assets/Interfaces/writer/items/itemKinds'
 import { __resetPlacesForTests } from '../assets/Interfaces/writer/maps/placesStore'
 import { __resetBiomesForTests } from '../assets/Interfaces/writer/maps/mapBiomes'
 import { __resetShapeLibraryForTests } from '../assets/Interfaces/writer/maps/mapShapeStore'
@@ -35,6 +36,7 @@ afterEach(() => {
   __resetShapeLibraryForTests()
   __resetCastForTests()
   __resetItemsForTests()
+  __resetItemKindsForTests()
   __resetWorldLinksForTests()
   __resetWorldNavForTests()
   __resetChannelsForTests()

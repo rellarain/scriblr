@@ -635,15 +635,26 @@ export interface CharacterDoc {
 export interface CharacterSummary { id: string; name: string; order: number; updatedAt: string; portrait: CharacterPortrait }
 
 // ---- items (the library of things that change hands) ----
+// The kinds an item starts with; writers choose from the admin's list (`/api/item-kinds`), and an item keeps a kind the list has dropped.
 export const ITEM_KINDS = ['weapon', 'tool', 'clothing', 'jewel', 'document', 'vehicle', 'treasure', 'other'] as const
 export const ITEM_MAX_HOLDINGS = 200
-// Who has an item from a point of the story: a character ("char:<id>"), a place ("place:<mapId>/<symbolId>") or nobody known (empty); `at` is an outline chapter or scene (empty: from the start).
-export interface ItemHolding { id: string; holder: string; at: string; note: string }
+export const ITEM_MAX_HOLDERS = 12
+export const ITEM_MAX_STATES = 100
+export const ITEM_MAX_AMOUNT = 1_000_000
+export interface ItemKind { id: string; name: string }
+// Who has an item from a point of the story: `holders` are one or more characters ("char:<id>", together), or one place ("place:<mapId>/<symbolId>"), or one other item it
+// is inside ("item:<id>"); none is nobody known. `at` is an outline chapter or scene (empty: from the start). A counted item says how many in `amount`.
+export interface ItemHolding { id: string; holders: string[]; at: string; note: string; amount: number | null }
+// How an item is from a point of the story on (broken, mended): a few words and, if wanted, a colour.
+export interface ItemState { id: string; at: string; text: string; color: string }
 export interface ItemDoc {
   schemaVersion: number; id: string; name: string; order: number; kind: string; description: string; notes: string
   // A colour for the item's tag, "#rrggbb" or empty.
   color: string
+  // A number of things (30 silver coins): each holding then says how many.
+  counted: boolean
   holdings: ItemHolding[]
+  states: ItemState[]
   updatedAt: string
 }
 export interface ItemSummary { id: string; name: string; kind: string; order: number; updatedAt: string }

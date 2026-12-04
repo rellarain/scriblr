@@ -74,7 +74,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'items', dir: 'Items', title: 'Items: the library of things that change hands', group: 'Outline', height: 700,
-    summary: 'Project > Items, where the things that pass from hand to hand are kept: the library list, the open item with who has it from which chapter or scene on, and the links it belongs to, with the Save cluster.',
+    summary: 'Project > Items, where the things that pass from hand to hand are kept: the library with who has each item at a chosen point, and the open item with its kind, whether it is counted, its states over the story, who has it from which chapter or scene on (characters together, a place, another item it is inside, or nobody known, with how many) and the links it belongs to, with the Save cluster.',
   },
   {
     id: 'shelf', dir: 'Shelf', title: 'Book shelf and spines', group: 'Outline', height: 260,

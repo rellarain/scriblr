@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { ItemCreate, ItemDoc, ItemSummary } from './types'
+import type { ItemCreate, ItemDoc, ItemKind, ItemSummary } from './types'
 
 // The project's items (the library of things that change hands). The list has names only; an item is read whole when it is opened and replaced whole when it is saved.
 const base = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/items`
@@ -27,4 +27,9 @@ export function putItem(projectId: string, doc: ItemDoc): Promise<ItemDoc> {
 
 export function deleteItem(projectId: string, itemId: string): Promise<void> {
   return api.delete<void>(`${base(projectId)}/${encodeURIComponent(itemId)}`)
+}
+
+// The kinds of item writers choose from (the admin's list, or the starting eight).
+export function getItemKinds(): Promise<{ kinds: ItemKind[] }> {
+  return api.get<{ kinds: ItemKind[] }>('/item-kinds')
 }
