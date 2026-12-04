@@ -1,6 +1,7 @@
 import polygonClipping, { type MultiPolygon, type Polygon } from 'polygon-clipping'
 import type { GarmentFit, GarmentLayer, ModelContent, ModelGarment, ModelGarmentEase, ModelLayer, ModelObject, ModelPoint, ModelShape, ModelSkin } from '../../../../../api/types'
 import { addGroup, addObject, freshId, groupOfObject, objectById, randomId, shapeById, type MakeId } from '../modelContent'
+import { FIGURE_ANGLES } from '../designerFeatures'
 import { viewFor } from './angles'
 import { bodyRange } from './bodySliders'
 import { WEIGHT_STEPS } from './fall'
@@ -660,7 +661,8 @@ function shapeOf(B: BodyFrame, piece: Piece, id: string, name: string, joinName:
     const h = piece.hang
     pts.forEach(p => { const w = step(lerp(0, h.max, (p.y - h.from) / Math.max(1e-6, h.to - h.from))); if (w > 0) p.w = w })
   }
-  const angles = piece.side && piece.side.length >= 3 ? [{ at: 90, tilt: 0, pts: keyFrom(pts, piece.side, false, B.axis) }, { at: 270, tilt: 0, pts: keyFrom(pts, piece.side, true, B.axis) }] : []
+  // the side keys only while figures can be turned (designerFeatures.ts FIGURE_ANGLES); drawn from the front only, a garment has none
+  const angles = FIGURE_ANGLES && piece.side && piece.side.length >= 3 ? [{ at: 90, tilt: 0, pts: keyFrom(pts, piece.side, false, B.axis) }, { at: 270, tilt: 0, pts: keyFrom(pts, piece.side, true, B.axis) }] : []
   const seen: [number, number] | null = piece.detail ? (piece.detail.view === 'back' ? [120, 240] : [300, 60]) : null
   const base: ModelShape = {
     id, name: `${`${name} ${roleName(piece.role)}`.trim()}${side}`.slice(0, 60), closed: true, z: r2(Math.min(100, piece.z)), zBack: r2(Math.min(100, piece.zBack)), op: 1, view: piece.detail?.view ?? 'both',

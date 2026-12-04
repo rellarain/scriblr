@@ -1,4 +1,5 @@
 import type { CharacterFigure, FigureColour, ModelContent, ModelFrame, ModelPreset, ModelRange, ModelSlot } from '../../../../../api/types'
+import { FIGURE_ANGLES } from '../../../admin/characters/designerFeatures'
 import { viewFor, wrapAngle } from '../../../admin/characters/engine/angles'
 import { colourById, paletteOf, rollChoices, slotById, slotsOf, type Colouring, type Rng, type SlotChoice, type SlotChoices } from '../../../admin/characters/engine/colour'
 import { axesFor, chosenForm, classesOf, membersOf, presetsOf, shownMember, type Choices } from '../../../admin/characters/engine/forms'
@@ -48,8 +49,9 @@ export function normalizeFigure(raw: unknown): CharacterFigure | null {
   }
 }
 
-// The angle a figure is seen from (phase A4): its own, as a view (the front when it has none).
-export const figureView = (f: CharacterFigure | null | undefined): View => viewFor(f?.angle ?? 0)
+// The angle a figure is seen from (phase A4): its own, as a view (the front when it has none). While figures are drawn from the front only (designerFeatures.ts
+// FIGURE_ANGLES), always the front; a saved angle is kept.
+export const figureView = (f: CharacterFigure | null | undefined): View => (FIGURE_ANGLES ? viewFor(f?.angle ?? 0) : 'front')
 // A figure turned to an angle (whole degrees, 0..359; 0 is kept as no angle).
 export function withAngle(f: CharacterFigure, a: number): CharacterFigure {
   const at = Math.round(wrapAngle(a)) % 360
@@ -58,7 +60,7 @@ export function withAngle(f: CharacterFigure, a: number): CharacterFigure {
 }
 // The view a character is drawn from in a chapter or scene: the scene's own angle, else the figure's.
 export function sceneView(doc: { figure?: CharacterFigure | null; sceneLooks?: Record<string, { angle: number | null }> }, nodeId: string): View {
-  const own = doc.sceneLooks?.[nodeId]?.angle
+  const own = FIGURE_ANGLES ? doc.sceneLooks?.[nodeId]?.angle : null
   return own != null ? viewFor(own) : figureView(doc.figure)
 }
 

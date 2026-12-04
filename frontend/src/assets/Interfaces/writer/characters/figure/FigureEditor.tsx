@@ -5,6 +5,7 @@ import { genresOf } from '../../../admin/characters/engine/colour'
 import { framesOf } from '../../../admin/characters/engine/frames'
 import { seededRng } from '../../../admin/characters/engine/previews'
 import { ANGLES, angleOf, viewFor, type View } from '../../../admin/characters/engine/angles'
+import { FIGURE_ANGLES } from '../../../admin/characters/designerFeatures'
 import type { Characters } from '../useCharacters'
 import { FigureCard } from './FigureCard'
 import { ALL_LAYERS, objectPartOf, regionOfObject, regionsOf, unlockAll, type Layers } from './figureEditing'
@@ -64,7 +65,7 @@ export function FigureEditor({ projectId, figure, model, label, setFigure, onRev
   return (
     <div className="charFigWrap"><div className="charFigEdit">
       <div className="charFigTools" role="toolbar" aria-label="View and frame">
-        <div className="charRow charFigViews" role="group" aria-label="View">
+        {FIGURE_ANGLES && <div className="charRow charFigViews" role="group" aria-label="View">
           <button type="button" className="charIconBtn" aria-pressed={at === 0} aria-label="Front view" title="Front view" onClick={() => setView('front')}><FrontIcon size={18} /></button>
           <button type="button" className="charIconBtn" aria-pressed={at === 180} aria-label="Back view" title="Back view: the figure turned round, with the sheets in front of it" onClick={() => setView('back')}><BackIcon size={18} /></button>
           <select
@@ -74,7 +75,7 @@ export function FigureEditor({ projectId, figure, model, label, setFigure, onRev
             {ANGLES.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}
             {!named && <option value="other">{`${at}°`}</option>}
           </select>
-        </div>
+        </div>}
         {frames.length > 0 && (
           <div className="charRow charFigFrames" role="group" aria-label="Frame">
             <button type="button" className="charChip" aria-pressed={crop === 'figure'} title="Look at the whole figure" onClick={() => setFrameId(null)}>Whole figure</button>

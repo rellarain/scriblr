@@ -10,6 +10,9 @@ import { choose, optionNames, picker, pickerLabels, pickerValue } from './testPi
 import { FigureEditor } from './FigureEditor'
 import { ageOf, blankFigure, cropBox, spanOf } from './figureState'
 
+// These tests turn the figure: the angles are switched on here (designerFeatures.ts FIGURE_ANGLES is off in the app; frontOnly.test.tsx covers that).
+vi.mock('../../../admin/characters/designerFeatures', async importOriginal => ({ ...(await importOriginal<typeof import('../../../admin/characters/designerFeatures')>()), FIGURE_ANGLES: true }))
+
 // The writer's editor of a figure: the card with its sheets and parts, and the steps under it. The sample model of the design system has three frames (Head to hands, Bust, Face), a
 // family of eyes, an Age/Build/Outfit/Pose set of presets, a state on the upper arm, authored fields, a fill pattern and a colour lock on the shirt.
 vi.setConfig({ testTimeout: 30000 })

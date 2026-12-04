@@ -10,6 +10,9 @@ import { skinFaults } from './skin'
 import { solve } from './rig'
 import { measure } from './measure'
 
+// These tests turn garments: the angles are switched on here (designerFeatures.ts FIGURE_ANGLES is off in the app; FrontOnly.test.tsx covers that).
+vi.mock('../designerFeatures', async importOriginal => ({ ...(await importOriginal<typeof import('../designerFeatures')>()), FIGURE_ANGLES: true }))
+
 // Garments (slice 9f-5): each template drafted on the body templates, layered by depth, skinned to the bones, turned with the figure, and refitted when its settings change.
 vi.setConfig({ testTimeout: 120000 })
 

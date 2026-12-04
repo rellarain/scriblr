@@ -7,6 +7,7 @@ import { CharacterArt } from './figure/CharacterArt'
 import { useFigureCopies } from './figure/figureModelStore'
 import { copyFigure, figureView, withAngle } from './figure/figureState'
 import { ANGLES, angleName, angleOf } from '../../admin/characters/engine/angles'
+import { FIGURE_ANGLES } from '../../admin/characters/designerFeatures'
 import { appearanceGaps, nextId, stateAt, statesInOrder, type StoryPoint } from './story'
 
 // Names separated by commas, kept as typed (the comma and the space after it are not lost while typing).
@@ -78,7 +79,7 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
               <div className="charRow">
                 {kept && <span className="charStateHead"><CharacterArt portrait={s.portrait} figure={s.figure} crop="head" label={`${what} kept for state ${i + 1}`} className="charPortraitArt" /></span>}
                 <button type="button" className="charChip" onClick={() => setState(s.id, doc.figure ? { figure: copyFigure(doc.figure), portrait: null } : { portrait: structuredClone(doc.portrait), figure: null })}>{kept ? `Capture the ${doc.figure ? 'figure' : 'portrait'} again` : `Capture the ${doc.figure ? 'figure' : 'portrait'} now`}</button>
-                {s.figure && (
+                {FIGURE_ANGLES && s.figure && (
                   <select
                     className="charSelect charSelect--auto" aria-label={`Angle in state ${i + 1}`} title="The angle the character is seen from in this state"
                     value={String(Math.round(angleOf(figureView(s.figure))) % 360)} onChange={e => setState(s.id, { figure: withAngle(s.figure!, Number(e.target.value)) })}
@@ -115,7 +116,7 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
           {doc.appearances.map(id => (
             <li key={id} className="charRow">
               <span className="charRowName">{pointName(id)}</span>
-              {doc.figure && (
+              {FIGURE_ANGLES && doc.figure && (
                 <select
                   className="charSelect charSelect--auto" aria-label={`Angle in ${pointName(id)}`} title="The angle the character is seen from here (their own unless you choose one)"
                   value={doc.sceneLooks?.[id]?.angle != null ? String(doc.sceneLooks[id].angle) : ''}

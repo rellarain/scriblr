@@ -27,9 +27,9 @@ export interface GarmentActions {
   onDelete: (id: string) => void
   onRestore: (id: string) => void
   onAutomatic: () => void
-  // turning: the angle the canvas shows now, and turning it
-  angle: number
-  onTurn: (angle: number) => void
+  // turning: the angle the canvas shows now, and turning it (absent while figures are drawn from the front only)
+  angle?: number
+  onTurn?: (angle: number) => void
 }
 
 const STATUS: Record<FoldRow['status'], string> = { auto: 'from the pose', kept: 'kept', moved: 'moved', deleted: 'deleted' }
@@ -80,16 +80,16 @@ export function GarmentSection({ object, actions }: { content: ModelContent; obj
         <p className="cmInsText">{g.part === 'feet' ? 'The shoes from Shoes; the soles from the Accent' : g.part === 'waist' ? 'The belt from Shoes; the buckle from the Accent' : `The cloth from Clothes${trims.length ? '; the trims from the Accent' : ''}`}, as the template made them (any shape can change in the Colour tab).</p>
       </div>
       <FoldsSection garment={g} actions={actions} />
-      <div className="cmDraw" role="group" aria-label="Turning">
+      {actions.onTurn && actions.angle !== undefined && <div className="cmDraw" role="group" aria-label="Turning">
         <h3 className="cmInsSub">Turning</h3>
         <div className="cmChips" role="group" aria-label="Drawn at">
           {[{ at: 0, name: 'Front' }, { at: 90, name: 'Side' }, { at: 180, name: 'Back' }].map(v => {
-            const on = Math.round(((actions.angle % 360) + 360) % 360) === v.at
-            return <button key={v.at} type="button" className={`cmChip cmChip--wide${on ? ' cmChip--on' : ''}`} aria-pressed={on} onClick={() => actions.onTurn(v.at)}>{v.name}</button>
+            const on = Math.round(((actions.angle! % 360) + 360) % 360) === v.at
+            return <button key={v.at} type="button" className={`cmChip cmChip--wide${on ? ' cmChip--on' : ''}`} aria-pressed={on} onClick={() => actions.onTurn!(v.at)}>{v.name}</button>
           })}
         </div>
         <p className="cmInsText">Drafted at the front, the side and the back; the ¾ views blend between them. Refit to the body draws all three again.</p>
-      </div>
+      </div>}
     </>
   )
 }

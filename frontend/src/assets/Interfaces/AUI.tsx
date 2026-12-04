@@ -27,7 +27,7 @@ const ChannelsConsole = lazy(() => import('./admin/channels/ChannelsConsole'))
 const DesignerConsole = lazy(() => import('./admin/characters/DesignerConsole'))
 // The limits for the models writers design for themselves, loaded when Configuration > Writers' designer is opened.
 const WriterLimitsConsole = lazy(() => import('./admin/characters/WriterLimitsConsole'))
-import { DESIGNER_TOOLS, WRITER_DESIGNER } from './admin/characters/designerFeatures'
+import { DESIGNER_TOOLS, FIGURE_ANGLES, WRITER_DESIGNER } from './admin/characters/designerFeatures'
 
 // The consoles of scrilbrPlan.md's "Admin Page (AUI)" section, as the user has since reshaped them (2026-11-15: the Manager and Director consoles merged
 // into Office, and a Project Plan console in place of the Processor; 2026-11-16: the Office's pages became seven tiles with tabs, Voting in its Desk and
@@ -192,7 +192,7 @@ function designerTile(slots: ReturnType<typeof useRailSlots>): AreaTile {
   return {
     id: 'designer', title: 'Designer', Icon: MannequinIcon, bodyClassName: 'gtBody--designer',
     titleExtras: <span ref={slots.ref('designer')} className="gtRailSlot gtRailSlot--tools" />,
-    children: <Suspense fallback={null}><DesignerConsole toolbarHost={slots.host('designer')} tools={DESIGNER_TOOLS} /></Suspense>,
+    children: <Suspense fallback={null}><DesignerConsole toolbarHost={slots.host('designer')} tools={DESIGNER_TOOLS} angles={FIGURE_ANGLES} /></Suspense>,
   }
 }
 

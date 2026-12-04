@@ -192,7 +192,7 @@ const DRAWER = 240
 // The middle of the model's space down (it runs from 0 to 400): where Align down puts a shape's middle (shape editor S4).
 const MODEL_MIDDLE_Y = 200
 
-export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExport, barHost = null, nav, onAdvanced }: {
+export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExport, barHost = null, nav, onAdvanced, angles = true }: {
   entry: ModelEntry
   models: CharacterModels
   makeId: MakeId
@@ -205,6 +205,8 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
   nav: ModelsNav
   // Turns the advanced tools on or off (a writer's designer: the console keeps the choice and tells the pane through the policy).
   onAdvanced?: () => void
+  // Whether the figure can be turned (designerFeatures.ts FIGURE_ANGLES); off, it is drawn from the front only
+  angles?: boolean
 }) {
   const content = entry.draft
   const [sel, setSel] = useState<Selection>(NONE)
@@ -1363,8 +1365,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
     onDelete: id => { foldEdit(g => deleteFold(g, id)); setSelFold(null) },
     onRestore: id => foldEdit(g => restoreFold(g, id)),
     onAutomatic: () => { foldEdit(automaticFolds); setSelFold(null) },
-    angle: turnAngle,
-    onTurn: at => { setView(viewFor(at)); if (at !== 0) setLinkMode(null) },
+    ...(angles ? { angle: turnAngle, onTurn: (at: number) => { setView(viewFor(at)); if (at !== 0) setLinkMode(null) } } : {}),
   } : undefined
   const selFoldNow = garmentId && selFold ? foldNow(shown, solved, selFold) : null
   const foldOverlay = selFoldNow && garmentId ? { d: selFoldNow.d, w: selFoldNow.w, onMove: (dx: number, dy: number) => foldEdit(g => moveFold(g, selFoldNow.id, dx, dy)) } : null
@@ -1844,7 +1845,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
       return v === span[0] || v === span[1] ? `${spec.name}: as near to ${cm} cm as the band of its slider allows.` : null
     },
   } : undefined
-  const anglesActions: AnglesActions | undefined = angleThumbs ? {
+  const anglesActions: AnglesActions | undefined = angles && angleThumbs ? {
     ...angleThumbs, current: turnAngle, onAngle: at => setView(viewFor(at)),
   } : undefined
   const limitsActions: LimitsActions | undefined = shapesOnly ? {
@@ -2330,10 +2331,10 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
                 {isBlend(drawing.axis)
                   ? `A blend form: its points move, none are added. The dashed outline is the base, ${drawingBase?.name.trim() || 'the first form'}; the rest of the figure is dimmed.`
                   : `A swap form: shapes get outlines of their own, hide, or show only in it. The dashed outline is the default, ${drawingBase?.name.trim() || 'the first form'}.`}</p>
-              <span className="cmSeg" role="group" aria-label="Draw the form at">
+              {angles && <span className="cmSeg" role="group" aria-label="Draw the form at">
                 <button type="button" className={`cmSegBtn${turnAngle === 0 ? ' cmSegBtn--on' : ''}`} aria-pressed={turnAngle === 0} onClick={() => setView('front')}>Front</button>
                 <button type="button" className={`cmSegBtn${turnAngle === 90 ? ' cmSegBtn--on' : ''}`} aria-pressed={turnAngle === 90} onClick={() => { setView(viewFor(90)); setLinkMode(null) }}>Side</button>
-              </span>
+              </span>}
               <button type="button" className="cmBtn cmBtn--small" onClick={() => { if (drawingBase) test.setForm(selObject.id, drawing.axis.id, drawingBase.id) }}>Done</button>
             </div>
           )}
@@ -2549,7 +2550,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
             <Inspector
               content={panelContent} sel={sel} view={side} linkMode={linkMode} pairs={pairs} classes={classes} choices={test.forms} selPoint={selPoint} mirror={mirror && !shapesOnly} onSelectPoint={selectPoint}
               arrange={arrange} connections={connections} edges={edgeActions} guide={guideActions} combine={combineActions} trace={shapesOnly ? traceActions : undefined} joins={joinActions} limits={limitsActions} pose={poseActions} angles={anglesActions} body={bodyActions} measures={measureActions} formChoice={formsChoice} palettes={palettesChoice} outfit={outfitChoice} garment={garmentActions} roll={rollChoice} symmetry={symmetry} joint={jointActions} centre={centreActions} mirrors={mirrorActions} clones={cloneActions} onAlign={onAlignPart}
-              turnSection={selShape ? <ShapeTurnSection content={content} shape={selShape} selPoint={selPoint} where={selWhere} spot={solved.shapes[selShape.id]?.angle} actions={turnActions} />
+              turnSection={!angles ? null : selShape ? <ShapeTurnSection content={content} shape={selShape} selPoint={selPoint} where={selWhere} spot={solved.shapes[selShape.id]?.angle} actions={turnActions} />
                 : sel.kind === 'object' && selObject ? <ObjectTurnSection content={content} object={selObject} actions={turnActions} /> : null}
               onRename={(s, name) => models.edit(entry.id, c => (s.kind === 'shape' ? renameShape(c, s.id, name) : s.kind === 'object' ? renameObject(c, s.id, name) : s.kind === 'zone' ? renameZone(c, s.id, name) : renameGroup(c, s.id, name)), false)}
               onSetLayer={(id, layer) => commit({ ...content, objects: content.objects.map(o => (o.id === id ? { ...o, layer } : o)) })}
@@ -2575,7 +2576,7 @@ export function ModelPane({ entry, models, makeId, onRemove, onDuplicate, onExpo
               </div>
             )}
             <ViewBar
-              layers={layerState} onLayers={setLayersRaw} view={view} onView={v => { setView(v); if (angleOf(v) !== 0) setLinkMode(null) }} viewOff={!!recording}
+              layers={layerState} onLayers={setLayersRaw} view={view} onView={v => { setView(v); if (angleOf(v) !== 0) setLinkMode(null) }} viewOff={!!recording} turning={angles}
               fitAll={fitAll}
               onFit={() => {
                 // Pressed with everything fitted and the view left alone: back to fitting the selection. Otherwise fit everything, and start from the middle of it.

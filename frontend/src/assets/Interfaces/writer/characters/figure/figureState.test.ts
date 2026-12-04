@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CharacterFigure, ModelContent } from '../../../../../api/types'
 import { copyOf } from '../../../../../designSystem/mockFigureModels'
 import { previewModels } from '../../../../../designSystem/mockCharacterModels'
@@ -8,6 +8,9 @@ import {
   spanOf, squareBox, testOf, valuesOf, withTest, writerRanges,
 } from './figureState'
 import { describeFigureFields } from './figureWords'
+
+// These tests turn the figure: the angles are switched on here (designerFeatures.ts FIGURE_ANGLES is off in the app; frontOnly.test.tsx covers that).
+vi.mock('../../../admin/characters/designerFeatures', async importOriginal => ({ ...(await importOriginal<typeof import('../../../admin/characters/designerFeatures')>()), FIGURE_ANGLES: true }))
 
 // The sample model of the design system: a rigged figure with sliders (some with a writer's limit), forms, presets (Age, Build, Outfit...), frames (Face is one), genres and slots.
 const model: ModelContent = previewModels()[0].draft

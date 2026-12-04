@@ -26,7 +26,8 @@ interface ImportNotice { tone: 'ok' | 'error'; lines: string[] }
 // (how big a model may be, and how many a library holds) and keeps the advanced tabs away until the writer asks for them; `openId` is the model to open first.
 // `tools="shapes"` is the shape editor the app shows for now (designerFeatures.ts): one Shape tab and the shape tools; the default is every tool.
 const MY_LIBRARY = { api: myModelsApi, idPrefix: MY_ID_PREFIX }
-function DesignerConsole({ toolbarHost = null, library = 'admin', openId = null, tools = 'all' }: { toolbarHost?: HTMLElement | null; library?: 'admin' | 'mine'; openId?: string | null; tools?: DesignerTools }) {
+// `angles={false}` draws every figure from the front (designerFeatures.ts FIGURE_ANGLES): no back view, no angles, no Turning; the default keeps them.
+function DesignerConsole({ toolbarHost = null, library = 'admin', openId = null, tools = 'all', angles = true }: { toolbarHost?: HTMLElement | null; library?: 'admin' | 'mine'; openId?: string | null; tools?: DesignerTools; angles?: boolean }) {
   const mine = library === 'mine'
   const shapes = tools === 'shapes' && !mine
   const models = useCharacterModels(randomId, mine ? MY_LIBRARY : undefined)
@@ -172,7 +173,7 @@ function DesignerConsole({ toolbarHost = null, library = 'admin', openId = null,
         ) : (
           current && (
             <ModelPane
-              key={current.id} entry={current} models={models} makeId={randomId} onRemove={remove} onDuplicate={duplicate} onExport={e => exportEntries([e])} barHost={toolbarHost}
+              key={current.id} entry={current} models={models} makeId={randomId} onRemove={remove} onDuplicate={duplicate} onExport={e => exportEntries([e])} barHost={toolbarHost} angles={angles}
               onAdvanced={mine ? () => setAdvanced(a => a !== true) : undefined}
               nav={{
                 entries, currentId: current.id, open: listOpen, onOpen: setListOpen, onSelect: select, onNew: create, onImport: () => fileInput.current?.click(), full,

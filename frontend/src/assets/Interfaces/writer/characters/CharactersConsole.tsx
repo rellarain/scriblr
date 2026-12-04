@@ -14,7 +14,7 @@ import { ForReadersSection } from './ForReadersSection'
 import { useCast } from './castStore'
 import { useFigureModels } from './figure/figureModelStore'
 import { OpenMyModelContext } from './figure/ownModel'
-import { WRITER_DESIGNER } from '../../admin/characters/designerFeatures'
+import { FIGURE_ANGLES, WRITER_DESIGNER } from '../../admin/characters/designerFeatures'
 import { V2_FEATURES } from '../../../../features'
 import { exportSheet } from './sheet'
 import { PortraitSection } from './PortraitSection'
@@ -119,7 +119,7 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
         {c.notice && <p className="charNote charNote--error" role="alert">{c.notice}</p>}
         {inModels && (
           <div className="charModels">
-            <Suspense fallback={<p className="charNote" role="status">Opening the designer…</p>}><ModelsDesigner library="mine" openId={modelToOpen} /></Suspense>
+            <Suspense fallback={<p className="charNote" role="status">Opening the designer…</p>}><ModelsDesigner library="mine" openId={modelToOpen} angles={FIGURE_ANGLES} /></Suspense>
           </div>
         )}
         {!inModels && <div className="charSplit">

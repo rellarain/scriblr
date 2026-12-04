@@ -9,3 +9,6 @@ export const DESIGNER_TOOLS: DesignerTools = 'shapes'
 export const WRITER_DESIGNER = false
 // Whether a page offers to add the basic model that came with Scriblr (it is no longer seeded on start).
 export const OFFER_BASIC_MODEL = false
+// Whether a figure can be turned (slice 9e): the Designer's back view, angles, the Angles and Turning sections and the side outlines of garments, and the writers'
+// angle of a figure. Off since 2026-12-04, at the user's wish: every figure is drawn from the front. Their code and the outlines saved at angles are kept.
+export const FIGURE_ANGLES = false

@@ -11,6 +11,9 @@ import { overviewOf } from './figureEditing'
 import { blankFigure } from './figureState'
 import { maybePicker, picker } from './testPickers'
 
+// These tests turn the figure: the angles are switched on here (designerFeatures.ts FIGURE_ANGLES is off in the app; frontOnly.test.tsx covers that).
+vi.mock('../../../admin/characters/designerFeatures', async importOriginal => ({ ...(await importOriginal<typeof import('../../../admin/characters/designerFeatures')>()), FIGURE_ANGLES: true }))
+
 const downloadCard = vi.hoisted(() => vi.fn())
 vi.mock('./figureExport', async orig => ({ ...(await orig<typeof import('./figureExport')>()), downloadCard }))
 vi.setConfig({ testTimeout: 30000 })

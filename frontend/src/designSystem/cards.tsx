@@ -37,6 +37,7 @@ import UserNotifications from '../assets/Interfaces/user/UserNotifications'
 import HelpTile from '../components/help/HelpTile'
 import { HELP_TARGETS } from '../channels/helpTargets'
 import DesignerConsole from '../assets/Interfaces/admin/characters/DesignerConsole'
+import { FIGURE_ANGLES } from '../assets/Interfaces/admin/characters/designerFeatures'
 import WriterLimitsConsole from '../assets/Interfaces/admin/characters/WriterLimitsConsole'
 import InstructorConsole from '../assets/Interfaces/admin/instructor/InstructorConsole'
 import CharactersConsole from '../assets/Interfaces/writer/characters/CharactersConsole'
@@ -415,7 +416,7 @@ function CharacterModelsCard({ view }: { view: string }) {
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
       <div className="aUIPanel" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
-        {view === 'limits' ? <WriterLimitsConsole /> : <DesignerConsole tools={view === 'all' ? 'all' : 'shapes'} />}
+        {view === 'limits' ? <WriterLimitsConsole /> : <DesignerConsole tools={view === 'all' ? 'all' : 'shapes'} angles={FIGURE_ANGLES} />}
       </div>
     </div>
   )
