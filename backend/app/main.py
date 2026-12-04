@@ -11,6 +11,7 @@ from .api import (
     analytics,
     book_progress,
     book_publishing,
+    character_library,
     draft,
     export,
     facets,
@@ -154,6 +155,7 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     app.include_router(characters.router)
     app.include_router(items.router)
     app.include_router(items.kinds_router)
+    app.include_router(character_library.router)
     app.include_router(world_links.router)
     app.include_router(draft.router)
     app.include_router(revisions.router)

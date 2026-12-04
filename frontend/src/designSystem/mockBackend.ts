@@ -16,6 +16,7 @@ import { consoleIds, createMockChannels } from './mockChannels'
 import { createMockFeedback } from './mockFeedback'
 import { createMockSupport } from './mockSupport'
 import { createMockMapShapes } from './mockMapShapes'
+import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
 import { createMockLearning, emptyProgress } from './mockLearning'
 import { facetsFixture, localDay, plannerFixture, ribbonFixture } from './scheduleFixtures'
 import type { Planner } from '../lib/facets'
@@ -251,6 +252,7 @@ export function createMockBackend() {
     if (parts[0] === 'presets') { const answer = presets.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'map-biomes') { const answer = biomes.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'item-kinds') return json(mockItemKinds())
+    if (parts[0] === 'character-library') return json(starterLibrary())
     if (parts[0] === 'map-shapes') { const answer = libraryShapes.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'my-map-shapes') { const answer = libraryShapes.myRoute(method, parts.slice(1), body); return answer.status === 204 ? new Response(null, { status: 204 }) : json(answer.body, answer.status) }
     if (parts[0] === 'reader') return socialRoute(method, parts.slice(1), body) ?? readerRoute(method, parts.slice(1), body)

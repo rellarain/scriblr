@@ -13,6 +13,7 @@ import { getBookExtras } from './reader'
 import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter } from './charactersApi'
 import { discardBiomeChanges, getBiomeCatalog, getProjectBiomes, getPublishedBiomes, publishBiomes, putBiomeDraft, putProjectBiomes, restoreBiomeVersion } from './mapBiomesApi'
 import { createItem, deleteItem, getItem, getItemKinds, listAllItems, listItems, putItem } from './itemsApi'
+import { getCharacterLibrary } from './characterLibraryApi'
 import { createMap, deleteMap, getMap, listMaps, listPlaces, putMap, createMapVersion } from './mapsApi'
 import { getOutline, putOutline } from './outlineApi'
 import { getPlot, putPlot } from './plotApi'
@@ -81,6 +82,7 @@ const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ['putItem', () => putItem(ID, ITEM), 'PUT', `/api/projects/${ESC}/items/${ESC}`, ITEM],
   ['deleteItem', () => deleteItem(ID, ID), 'DELETE', `/api/projects/${ESC}/items/${ESC}`],
   ['getItemKinds', () => getItemKinds(), 'GET', '/api/item-kinds'],
+  ['getCharacterLibrary', () => getCharacterLibrary(), 'GET', '/api/character-library'],
   ['createMapVersion', () => createMapVersion(ID, ID, { title: 'Later', appliesFrom: 'c2' }), 'POST', `/api/projects/${ESC}/maps/${ESC}/versions`, { title: 'Later', appliesFrom: 'c2' }],
   ['getReaderExtras', () => getReaderExtras(ID), 'GET', `/api/projects/${ESC}/reader-extras`],
   ['getExtrasPreview', () => getExtrasPreview(ID, ID, 3), 'GET', `/api/projects/${ESC}/books/${ESC}/extras-preview?chapter=3`],

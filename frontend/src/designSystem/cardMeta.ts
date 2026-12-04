@@ -73,6 +73,10 @@ export const CARD_META: CardMeta[] = [
     summary: 'Project > Characters, where the cast is built: the list of characters and, in the Portrait section, a flat portrait card drawn from a set of choices made with picture dropdowns, on one page of collapsible sections (head, hair, face, body, fantasy, card) that scrolls beside the card, with Randomise and a lock for each section.',
   },
   {
+    id: 'character-figure', dir: 'CharacterFigure', title: 'Character creator: the figure', group: 'Outline', height: 560,
+    summary: "The character creator's renderer (C2): the starter set's bare body drawn flat with its one shadow tone, stretched by the sliders (average, heavier, slighter, taller, a child), and the portrait crop of the head and shoulders.",
+  },
+  {
     id: 'items', dir: 'Items', title: 'Items: the library of things that change hands', group: 'Outline', height: 700,
     summary: 'Project > Items, where the things that pass from hand to hand are kept: the library with who has each item at a chosen point, and the open item with its kind, whether it is counted, its states over the story, who has it from which chapter or scene on (characters together, a place, another item it is inside, or nobody known, with how many) and the links it belongs to, with the Save cluster.',
   },

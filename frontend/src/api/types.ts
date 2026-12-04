@@ -663,3 +663,91 @@ export interface ItemSummary { id: string; name: string; kind: string; order: nu
 export interface ItemCreate { name?: string; kind?: string }
 export interface CharacterCreate { name?: string; portrait?: CharacterPortrait; look?: LegacyLook }
 
+
+// ---- the character creator's library (CharacterLibrary in schema.py; app-level, `/api/character-library`) ----
+// The figure is drawn front on in its own units: x from 0 to 200 with the middle at 100, y down from the crown. One base body (the average adult standing) stretches with
+// the writer's sliders; parts are shapes drawn in the frame of a body area, so they follow it when it stretches or moves.
+export const CREATOR_AREAS = ['head', 'neck', 'torso', 'upperArm', 'foreArm', 'hand', 'thigh', 'shin', 'foot'] as const
+export type CreatorArea = typeof CREATOR_AREAS[number]
+// The colour a shape takes from the look; `white` and `dark` are the fixed light and dark of the palette (eye whites, pupils).
+export const CREATOR_SLOTS = ['skin', 'hair', 'eyes', 'lips', 'cloth1', 'cloth2', 'cloth3', 'accent', 'metal', 'white', 'dark'] as const
+export type CreatorSlot = typeof CREATOR_SLOTS[number]
+export const CREATOR_CATEGORIES = ['body', 'head', 'ears', 'eyes', 'brows', 'nose', 'mouth', 'marks', 'facialHair', 'hair', 'top', 'bottom', 'dress', 'outer', 'shoes', 'accessory'] as const
+export type CreatorCategory = typeof CREATOR_CATEGORIES[number]
+// A point of a shape in its area's frame: across (u: 0 the middle line of the area, 1 its edge, more outside it) and along (v: 0 its start, 1 its end). A third value 1 makes
+// it a corner; else the outline curves through it.
+export type CreatorPoint = [number, number] | [number, number, 1]
+// A point that follows something else: a place in another area's frame, or a face landmark with an offset (it moves with the expression).
+export type CreatorPin = { area: CreatorArea; u: number; v: number } | { landmark: string; du: number; dv: number }
+export interface CreatorShape {
+  points: CreatorPoint[]
+  // The flat style: a shape is the colour's base or its one shadow tone.
+  tone: 'base' | 'shadow'
+  // Else the part's slot and the part's layer.
+  slot?: CreatorSlot
+  z?: number
+  // Pinned points, by their index in `points`.
+  pins?: Record<string, CreatorPin>
+  // Drawn only on the right (R, x over 100) or the left (L) instance of a paired part: the light comes from the upper left, so a shadow keeps to the same side of the picture.
+  side?: 'R' | 'L'
+}
+export interface CreatorPart {
+  id: string; name: string; category: CreatorCategory; area: CreatorArea
+  // Drawn on both sides: an arm's or a leg's on the left and the right, a head part mirrored across the middle.
+  paired: boolean
+  z: number
+  slot: CreatorSlot
+  shapes: CreatorShape[]
+}
+export interface CreatorSwatch { id: string; name: string; color: string }
+export interface CreatorPalette { slot: CreatorSlot; swatches: CreatorSwatch[] }
+export const CREATOR_JOINTS = ['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'] as const
+export type CreatorJoint = typeof CREATOR_JOINTS[number]
+// A pose: how far each segment swings out from hanging straight down, in degrees (positive away from the middle), for the right side (R) and the left (L); and how long it
+// looks (1, or less where it comes toward the viewer).
+export interface CreatorPose { id: string; name: string; angles: Partial<Record<`${CreatorJoint}${'L' | 'R'}`, number>>; reach?: Partial<Record<`${CreatorJoint}${'L' | 'R'}`, number>> }
+// An expression: how far each face landmark moves, in the head's frame.
+export interface CreatorExpression { id: string; name: string; moves: Record<string, [number, number]> }
+// A width of the body at a height: `f` the height as a share of the body below the chin (torso), or `v` along a limb; `half` the half width of the average adult.
+export interface CreatorStation { id: string; f: number; half: number }
+export interface CreatorLimbWidth { id: string; v: number; half: number }
+export interface CreatorLimb { length: number; widths: CreatorLimbWidth[] }
+export interface CreatorBody {
+  // The head's frame (it does not stretch), and the body below the chin (`below`, the average adult's).
+  head: { top: number; chin: number; half: number }
+  below: number
+  neck: { f: number; half: number }
+  // Down the torso, from the neck's base to the crotch.
+  torso: CreatorStation[]
+  // The right shoulder and hip joints: across as a share of the shoulders' or hips' half width, down as a share of the body below the chin.
+  shoulder: { u: number; f: number }
+  hip: { u: number; f: number }
+  limbs: Record<'upperArm' | 'foreArm' | 'hand' | 'thigh' | 'shin' | 'foot', CreatorLimb>
+  // The face's landmarks in the head's frame (u across, v down); the right side's, mirrored for the left.
+  landmarks: Record<string, [number, number]>
+}
+export interface CharacterLibrary {
+  schemaVersion: number
+  seedVersion: number
+  body: CreatorBody
+  parts: CreatorPart[]
+  palettes: CreatorPalette[]
+  poses: CreatorPose[]
+  expressions: CreatorExpression[]
+}
+// A character's look from the creator: the sliders, the part chosen in each category (several for accessories), the colours, the pose and the expression.
+export interface CreatorBodySliders {
+  // -1 to 1: shorter to taller, slighter to heavier; flatter to fuller (-1 to 1).
+  height: number; build: number; chest: number
+  // An age of the list (adult when none).
+  age: string
+  // 0.7 to 1.3 of the average.
+  neck: number; shoulders: number; waist: number; hips: number; thighs: number; calves: number
+}
+export interface CreatorLook {
+  body: CreatorBodySliders
+  parts: Partial<Record<CreatorCategory, string[]>>
+  colours: Partial<Record<CreatorSlot, string>>
+  pose: string
+  expression: string
+}

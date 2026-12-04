@@ -28,7 +28,8 @@ a = Analysis(
 # app, unpacked next to server_main.py's own files at runtime (see
 # frontend_dist_path() in server_main.py).
 a.datas += Tree(frontend_dist, prefix='frontend_dist')
-# The seed data that comes with the app (the map shapes library, map_shapes.json): read from sys._MEIPASS/app/seed.
+# The seed data that comes with the app (the map shapes library, map_shapes.json; the character creator's starter set, character_library.json): read from
+# sys._MEIPASS/app/seed.
 a.datas += Tree(os.path.join(SPECPATH, 'app', 'seed'), prefix=os.path.join('app', 'seed'))
 # The fonts the PDF export sets text in (Noto; see app/fonts/README.md): read by app/storage/pdf_export.py from sys._MEIPASS/app/fonts.
 a.datas += Tree(os.path.join(SPECPATH, 'app', 'fonts'), prefix=os.path.join('app', 'fonts'))

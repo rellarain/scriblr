@@ -1,0 +1,341 @@
+"""The character creator's library (WUI slices C2 to C5): one stretchable base body, the parts drawn on it, the palettes, the poses and the expressions.
+
+App-level, like the map shapes: `character-library.json` in the app data folder, seeded from `app/seed/character_library.json` (the starter set Claude draws,
+written by the front end's `npm run creator-seed`). The figure is drawn front on in its own units (x from 0 to 200 with the middle at 100, y down from the
+crown); a part's points are in the frame of a body area (u across, v along), so the renderer (front end, `writer/characters/creator/render.ts`) can stretch and
+pose it. Mirrored in `frontend/src/api/types.ts` (Creator*). Like the rest of the storage, a bad value is repaired or dropped, never refused.
+"""
+
+import math
+import re
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, Field, field_validator
+
+CREATOR_AREAS = ("head", "neck", "torso", "upperArm", "foreArm", "hand", "thigh", "shin", "foot")
+CREATOR_SLOTS = ("skin", "hair", "eyes", "lips", "cloth1", "cloth2", "cloth3", "accent", "metal", "white", "dark")
+CREATOR_CATEGORIES = ("body", "head", "ears", "eyes", "brows", "nose", "mouth", "marks", "facialHair", "hair", "top", "bottom", "dress", "outer", "shoes", "accessory")
+CREATOR_LIMBS = ("upperArm", "foreArm", "hand", "thigh", "shin", "foot")
+CREATOR_MAX_PARTS = 3000
+CREATOR_MAX_SHAPES = 64
+CREATOR_MAX_POINTS = 600
+CREATOR_MAX_SWATCHES = 60
+CREATOR_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+# How far outside its area a point may be (a hem, a hairstyle's length, a cap), in the area's units.
+_REACH = 40.0
+
+
+def _num(value: Any, default: float = 0.0, lo: float = -1e6, hi: float = 1e6) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return default
+    return max(lo, min(hi, float(value)))
+
+
+def _name(value: Any, default: str) -> str:
+    text = value.strip()[:60] if isinstance(value, str) else ""
+    return text or default
+
+
+def _models(value: Any, model: type[BaseModel], limit: int) -> list:
+    """The items of a list that read as the model (the rest dropped), each id once, at most `limit`."""
+    out: list = []
+    seen: set[str] = set()
+    for raw in value if isinstance(value, list) else []:
+        try:
+            item = model.model_validate(raw)
+        except Exception:  # noqa: BLE001 - one bad item never sets the rest aside
+            continue
+        key = getattr(item, "id", None) or getattr(item, "slot", None)
+        if key is not None:
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(item)
+        if len(out) >= limit:
+            break
+    return out
+
+
+class CreatorShape(BaseModel):
+    points: list[list[float]] = Field(default_factory=list)
+    tone: Literal["base", "shadow"] = "base"
+    slot: Optional[str] = None
+    z: Optional[float] = None
+    # Pinned points by index: {"area", "u", "v"} or {"landmark", "du", "dv"}.
+    pins: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    side: Optional[Literal["R", "L"]] = None
+
+    @field_validator("points", mode="before")
+    @classmethod
+    def _points(cls, value: Any) -> Any:
+        out: list[list[float]] = []
+        for p in value if isinstance(value, list) else []:
+            if not isinstance(p, list) or len(p) < 2:
+                continue
+            u, v = _num(p[0], math.nan, -_REACH, _REACH), _num(p[1], math.nan, -_REACH, _REACH)
+            if math.isnan(u) or math.isnan(v):
+                continue
+            out.append([u, v, 1] if len(p) > 2 and p[2] == 1 else [u, v])
+        return out[:CREATOR_MAX_POINTS]
+
+    @field_validator("tone", mode="before")
+    @classmethod
+    def _tone(cls, value: Any) -> Any:
+        return value if value in ("base", "shadow") else "base"
+
+    @field_validator("slot", mode="before")
+    @classmethod
+    def _slot(cls, value: Any) -> Any:
+        return value if value in CREATOR_SLOTS else None
+
+    @field_validator("z", mode="before")
+    @classmethod
+    def _z(cls, value: Any) -> Any:
+        return None if value is None else _num(value, 0, -1000, 1000)
+
+    @field_validator("side", mode="before")
+    @classmethod
+    def _side(cls, value: Any) -> Any:
+        return value if value in ("R", "L") else None
+
+    @field_validator("pins", mode="before")
+    @classmethod
+    def _pins(cls, value: Any) -> Any:
+        out: dict[str, dict[str, Any]] = {}
+        for key, pin in (value or {}).items() if isinstance(value, dict) else []:
+            if not isinstance(key, str) or not key.isdigit() or not isinstance(pin, dict):
+                continue
+            if pin.get("area") in CREATOR_AREAS:
+                out[key] = {"area": pin["area"], "u": _num(pin.get("u"), 0, -_REACH, _REACH), "v": _num(pin.get("v"), 0, -_REACH, _REACH)}
+            elif isinstance(pin.get("landmark"), str) and CREATOR_ID.match(pin["landmark"]):
+                out[key] = {"landmark": pin["landmark"], "du": _num(pin.get("du"), 0, -_REACH, _REACH), "dv": _num(pin.get("dv"), 0, -_REACH, _REACH)}
+        return out
+
+
+class CreatorPart(BaseModel):
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    name: str = "Part"
+    category: str
+    area: str
+    paired: bool = False
+    z: float = 0
+    slot: str = "skin"
+    shapes: list[CreatorShape] = Field(default_factory=list)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return _name(value, "Part")
+
+    @field_validator("category")
+    @classmethod
+    def _category(cls, value: str) -> str:
+        if value not in CREATOR_CATEGORIES:
+            raise ValueError("unknown category")
+        return value
+
+    @field_validator("area")
+    @classmethod
+    def _area(cls, value: str) -> str:
+        if value not in CREATOR_AREAS:
+            raise ValueError("unknown area")
+        return value
+
+    @field_validator("paired", mode="before")
+    @classmethod
+    def _paired(cls, value: Any) -> Any:
+        return value is True
+
+    @field_validator("z", mode="before")
+    @classmethod
+    def _z(cls, value: Any) -> Any:
+        return _num(value, 0, -1000, 1000)
+
+    @field_validator("slot", mode="before")
+    @classmethod
+    def _slot(cls, value: Any) -> Any:
+        return value if value in CREATOR_SLOTS else "skin"
+
+    @field_validator("shapes", mode="before")
+    @classmethod
+    def _shapes(cls, value: Any) -> Any:
+        return [s for s in _models(value, CreatorShape, CREATOR_MAX_SHAPES) if len(s.points) >= 3]
+
+
+class CreatorSwatch(BaseModel):
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    name: str = "Colour"
+    color: str
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return _name(value, "Colour")
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def _color(cls, value: Any) -> Any:
+        if not isinstance(value, str) or not _HEX.match(value):
+            raise ValueError("not a colour")
+        return value.lower()
+
+
+class CreatorPalette(BaseModel):
+    slot: str
+    swatches: list[CreatorSwatch] = Field(default_factory=list)
+
+    @field_validator("slot")
+    @classmethod
+    def _slot(cls, value: str) -> str:
+        if value not in CREATOR_SLOTS:
+            raise ValueError("unknown slot")
+        return value
+
+    @field_validator("swatches", mode="before")
+    @classmethod
+    def _swatches(cls, value: Any) -> Any:
+        return _models(value, CreatorSwatch, CREATOR_MAX_SWATCHES)
+
+
+def _angles(value: Any, lo: float, hi: float) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for key, n in (value or {}).items() if isinstance(value, dict) else []:
+        if isinstance(key, str) and re.match(r"^(shoulder|elbow|wrist|hip|knee|ankle)[LR]$", key):
+            out[key] = _num(n, 0, lo, hi)
+    return out
+
+
+class CreatorPose(BaseModel):
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    name: str = "Pose"
+    angles: dict[str, float] = Field(default_factory=dict)
+    reach: dict[str, float] = Field(default_factory=dict)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return _name(value, "Pose")
+
+    @field_validator("angles", mode="before")
+    @classmethod
+    def _angles(cls, value: Any) -> Any:
+        return _angles(value, -360, 360)
+
+    @field_validator("reach", mode="before")
+    @classmethod
+    def _reach(cls, value: Any) -> Any:
+        return _angles(value, 0, 2)
+
+
+class CreatorExpression(BaseModel):
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    name: str = "Expression"
+    moves: dict[str, list[float]] = Field(default_factory=dict)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return _name(value, "Expression")
+
+    @field_validator("moves", mode="before")
+    @classmethod
+    def _moves(cls, value: Any) -> Any:
+        out: dict[str, list[float]] = {}
+        for key, m in (value or {}).items() if isinstance(value, dict) else []:
+            if isinstance(key, str) and CREATOR_ID.match(key) and isinstance(m, list) and len(m) == 2:
+                out[key] = [_num(m[0], 0, -2, 2), _num(m[1], 0, -2, 2)]
+        return out
+
+
+class CreatorStation(BaseModel):
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    f: float
+    half: float
+
+
+class CreatorLimbWidth(BaseModel):
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    v: float
+    half: float
+
+
+class CreatorLimb(BaseModel):
+    length: float = Field(gt=0)
+    widths: list[CreatorLimbWidth] = Field(min_length=1)
+
+
+class CreatorHead(BaseModel):
+    top: float
+    chin: float
+    half: float = Field(gt=0)
+
+
+class CreatorNeck(BaseModel):
+    f: float
+    half: float = Field(gt=0)
+
+
+class CreatorJointPlace(BaseModel):
+    u: float
+    f: float
+
+
+class CreatorBody(BaseModel):
+    """The average adult standing: the head's frame, the body below the chin, the widths down the torso and along each limb, the shoulder and hip joints and
+    the face's landmarks. A body that does not read is not repaired: the library then falls back to the seed."""
+
+    head: CreatorHead
+    below: float = Field(gt=0)
+    neck: CreatorNeck
+    torso: list[CreatorStation] = Field(min_length=1)
+    shoulder: CreatorJointPlace
+    hip: CreatorJointPlace
+    limbs: dict[str, CreatorLimb]
+    landmarks: dict[str, list[float]] = Field(default_factory=dict)
+
+    @field_validator("limbs")
+    @classmethod
+    def _limbs(cls, value: dict[str, CreatorLimb]) -> dict[str, CreatorLimb]:
+        if any(limb not in value for limb in CREATOR_LIMBS):
+            raise ValueError("a limb is missing")
+        return {k: value[k] for k in CREATOR_LIMBS}
+
+    @field_validator("landmarks", mode="before")
+    @classmethod
+    def _landmarks(cls, value: Any) -> Any:
+        out: dict[str, list[float]] = {}
+        for key, p in (value or {}).items() if isinstance(value, dict) else []:
+            if isinstance(key, str) and CREATOR_ID.match(key) and isinstance(p, list) and len(p) == 2:
+                out[key] = [_num(p[0], 0, -5, 5), _num(p[1], 0, -5, 5)]
+        return out
+
+
+class CharacterLibrary(BaseModel):
+    schemaVersion: int = 1
+    seedVersion: int = 0
+    body: CreatorBody
+    parts: list[CreatorPart] = Field(default_factory=list)
+    palettes: list[CreatorPalette] = Field(default_factory=list)
+    poses: list[CreatorPose] = Field(default_factory=list)
+    expressions: list[CreatorExpression] = Field(default_factory=list)
+
+    @field_validator("parts", mode="before")
+    @classmethod
+    def _parts(cls, value: Any) -> Any:
+        return _models(value, CreatorPart, CREATOR_MAX_PARTS)
+
+    @field_validator("palettes", mode="before")
+    @classmethod
+    def _palettes(cls, value: Any) -> Any:
+        return _models(value, CreatorPalette, len(CREATOR_SLOTS))
+
+    @field_validator("poses", mode="before")
+    @classmethod
+    def _poses(cls, value: Any) -> Any:
+        return _models(value, CreatorPose, 200)
+
+    @field_validator("expressions", mode="before")
+    @classmethod
+    def _expressions(cls, value: Any) -> Any:
+        return _models(value, CreatorExpression, 200)

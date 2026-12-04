@@ -51,6 +51,11 @@ import { useThemeState } from '../theme/useTheme'
 import SkyToggle from '../theme/SkyToggle'
 import ThemeSettingsPanel from '../theme/ThemeSettingsPanel'
 import { CARD_META } from './cardMeta'
+import type { CreatorBodySliders } from '../api/types'
+import { CreatorArt } from '../assets/Interfaces/writer/characters/creator/CreatorArt'
+import { AVERAGE_BODY } from '../assets/Interfaces/writer/characters/creator/figure'
+import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
+import { renderLook } from '../assets/Interfaces/writer/characters/creator/render'
 import MarkupCard from './MarkupCard'
 import { FIXTURE_IDS, FIXTURE_PROJECT_ID, createMockBackend, installMockBackend, previewTheme } from './mockBackend'
 import type { CardDef } from './Preview'
@@ -407,6 +412,27 @@ function CharactersCard() {
   )
 }
 
+// The character creator's renderer: the starter set's bare body at a few of the sliders, and a portrait crop (the colours are the character's own, the same in every zone).
+const FIGURES: Array<[string, Partial<CreatorBodySliders>]> = [['Average', {}], ['Heavier', { build: 1, waist: 1.2 }], ['Slighter', { build: -1, shoulders: 0.85 }], ['Taller', { height: 1 }], ['Child', { age: 'child' }]]
+function CharacterFigureCard() {
+  const lib = starterLibrary()
+  const look = (body: Partial<CreatorBodySliders>) => ({ body: { ...AVERAGE_BODY, ...body }, parts: {}, colours: { skin: '#c68e6a' }, pose: 'standing', expression: 'neutral' })
+  const cell = { margin: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-2)' } as const
+  const caption = { fontSize: 'var(--text-small)', fontWeight: 700, color: 'var(--ink)' } as const
+  // One scale for all, each standing on the same ground line (the average figure's box with room above, moved to each one's feet).
+  const average = renderLook(lib, look({})).box
+  const room = average.h * 1.1
+  const standing = (body: Partial<CreatorBodySliders>) => { const b = renderLook(lib, look(body)).box; return { ...average, h: room, y: b.y + b.h - room } }
+  return (
+    <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: 'var(--space-4)', background: 'var(--surface-side)', color: 'var(--ink)', display: 'flex', alignItems: 'flex-end', gap: 'var(--space-5)' }}>
+      {FIGURES.map(([name, body]) => (
+        <figure key={name} style={cell}><CreatorArt library={lib} look={look(body)} label={name} box={standing(body)} style={{ height: 460, width: 160 }} /><figcaption style={caption}>{name}</figcaption></figure>
+      ))}
+      <figure style={cell}><CreatorArt library={lib} look={look({})} crop="portrait" label="Portrait crop" style={{ height: 160, width: 160 }} /><figcaption style={caption}>Portrait crop</figcaption></figure>
+    </div>
+  )
+}
+
 // The Items console as it sits in the Project level's Items tab (on the tab's surface), against the pretend Items API.
 function ItemsCard() {
   return (
@@ -516,6 +542,7 @@ export const CARDS: CardDef[] = [
   card('plot-presets', { frame: 'plain', views: [{ id: 'admin', label: 'Admin page' }, { id: 'sidebar', label: 'Plot sidebar', frame: 'writer' }], defaults: { view: 'admin', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <PlotPresetsCard key={view} view={view} /> }),
   card('instructor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <InstructorCard /> }),
   card('characters', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharactersCard /> }),
+  card('character-figure', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharacterFigureCard /> }),
   card('items', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemsCard /> }),
   card('maps', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <MapsCard /> }),
   card('channels', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ChannelsCard /> }),

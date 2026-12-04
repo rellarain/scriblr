@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import type { CharacterLibrary, CreatorBody, CreatorLook, CreatorPart } from '../../../../../api/types'
+import { AVERAGE_BODY, figureOf, skeletonOf, torsoWidth, widthAt } from './figure'
+import { outline, shade } from './geometry'
+import { colourOf, partsOf, renderLook } from './render'
+import { starterLibrary } from './starterSet'
+
+// A small body: the head 0 to 100 tall and 40 half wide, 650 below the chin, a torso 80 wide at the shoulders and 60 at the hips, limbs 100 long and 10 half wide.
+const limb = (length = 100) => ({ length, widths: [{ id: 'arm', v: 0, half: 10 }, { id: 'arm', v: 1, half: 10 }] })
+const BODY: CreatorBody = {
+  head: { top: 0, chin: 100, half: 40 }, below: 650,
+  neck: { f: 0.05, half: 15 },
+  torso: [{ id: 'shoulders', f: 0.1, half: 80 }, { id: 'waist', f: 0.3, half: 50 }, { id: 'hips', f: 0.45, half: 60 }],
+  shoulder: { u: 0.8, f: 0.12 }, hip: { u: 0.5, f: 0.42 },
+  limbs: { upperArm: limb(), foreArm: limb(), hand: limb(50), thigh: limb(), shin: limb(), foot: limb(30) },
+  landmarks: { mouthCorner: [0.3, 0.8], eye: [0.4, 0.5] },
+}
+const part = (id: string, extra: Partial<CreatorPart>): CreatorPart => ({ id, name: id, category: 'body', area: 'torso', paired: false, z: 0, slot: 'skin', shapes: [], ...extra })
+const square = (u = 1, v0 = 0, v1 = 1): CreatorPart['shapes'][number]['points'] => [[-u, v0, 1], [u, v0, 1], [u, v1, 1], [-u, v1, 1]]
+const lib = (parts: CreatorPart[], extra: Partial<CharacterLibrary> = {}): CharacterLibrary => ({
+  schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [{ slot: 'skin', swatches: [{ id: 's1', name: 'Sand', color: '#d9a07a' }] }], poses: [], expressions: [], ...extra,
+})
+const look = (extra: Partial<CreatorLook> = {}): CreatorLook => ({ body: AVERAGE_BODY, parts: {}, colours: {}, pose: 'standing', expression: 'neutral', ...extra })
+// The numbers of a path, as [x, y] pairs.
+const nums = (d: string) => { const n = d.match(/-?\d+(\.\d+)?/g)!.map(Number); return Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i], n[2 * i + 1]]) }
+const near = (p: number[], x: number, y: number) => { expect(p[0]).toBeCloseTo(x, 1); expect(p[1]).toBeCloseTo(y, 1) }
+
+describe('the figure', () => {
+  it('keeps the head and stretches the body below the chin with the age and the height', () => {
+    const adult = figureOf(BODY)
+    expect(adult.head).toEqual(BODY.head)
+    expect(adult.below).toBe(650)
+    expect(adult.crotch).toBeCloseTo(100 + 650 * 0.45)
+    expect(figureOf(BODY, { height: 1 }).below).toBeCloseTo(650 * 7 / 6.5)
+    const child = figureOf(BODY, { age: 'child' })
+    expect(child.below).toBeCloseTo(650 * 4.9 / 6.5)
+    expect(child.torso[0].half).toBeLessThan(adult.torso[0].half)
+  })
+
+  it('widens each width by its slider and the build', () => {
+    const wide = figureOf(BODY, { shoulders: 1.2, waist: 0.8, build: 1 })
+    expect(wide.torso.find(t => t.id === 'shoulders')!.half).toBeCloseTo(80 * 1.2 * 1.06)
+    expect(wide.torso.find(t => t.id === 'waist')!.half).toBeCloseTo(50 * 0.8 * 1.24)
+    expect(wide.shoulder[0]).toBeCloseTo(100 + 80 * 1.2 * 1.06 * 0.8)
+  })
+
+  it('eases between widths', () => {
+    const w = [{ v: 0, half: 10 }, { v: 1, half: 20 }]
+    expect([widthAt(w, -1), widthAt(w, 0.5), widthAt(w, 2)]).toEqual([10, 15, 20])
+    const F = figureOf(BODY)
+    expect(torsoWidth(F, F.torso[1].y)).toBeCloseTo(50)
+  })
+
+  it('puts the joints where the pose swings them, the left side mirrored', () => {
+    const F = figureOf(BODY)
+    const standing = skeletonOf(F)
+    expect(standing.R.shoulder[0] - 100).toBeCloseTo(100 - standing.L.shoulder[0])
+    expect(standing.R.elbow[0]).toBeGreaterThan(standing.R.shoulder[0])
+    const raised = skeletonOf(F, { id: 'p', name: 'P', angles: { shoulderR: 90, elbowR: 90 }, reach: { shoulderR: 0.5 } })
+    expect(raised.R.elbow[0]).toBeCloseTo(raised.R.shoulder[0] + 50)
+    expect(raised.R.elbow[1]).toBeCloseTo(raised.R.shoulder[1])
+    expect(raised.L.elbow).toEqual(standing.L.elbow)
+  })
+})
+
+describe('the renderer', () => {
+  it('draws a part in its area\'s frame: the torso\'s width at each height, a limb along its segment', () => {
+    const F = figureOf(BODY)
+    const d = renderLook(lib([part('t', { shapes: [{ points: square(1, 0, 1), tone: 'base' }] })]), look())
+    const [top] = nums(d.shapes[0].d)
+    expect(top[0]).toBeCloseTo(100 - torsoWidth(F, F.neck.base))
+    expect(top[1]).toBeCloseTo(F.neck.base)
+    const arm = renderLook(lib([part('a', { area: 'upperArm', paired: true, shapes: [{ points: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], tone: 'base' }] })]), look())
+    const sk = skeletonOf(F)
+    expect(arm.shapes).toHaveLength(2)
+    near(nums(arm.shapes[0].d)[0], sk.R.shoulder[0], sk.R.shoulder[1])
+    // The left one is mirrored: its first point is the left shoulder.
+    expect(nums(arm.shapes[1].d)[0][0]).toBeCloseTo(sk.L.shoulder[0], 1)
+  })
+
+  it('draws a base or its one shadow tone, in the slot\'s colour from the look, the palette or a plain one', () => {
+    const d = renderLook(lib([part('t', { shapes: [{ points: square(), tone: 'base' }, { points: square(0.5), tone: 'shadow' }, { points: square(0.2), tone: 'base', slot: 'cloth1' }] })]), look())
+    expect(d.shapes.map(s => s.fill)).toEqual(['#d9a07a', shade('#d9a07a'), colourOf(lib([]), look(), 'cloth1')])
+    expect(renderLook(lib([part('t', { shapes: [{ points: square(), tone: 'base' }] })]), look({ colours: { skin: '#123456' } })).shapes[0].fill).toBe('#123456')
+  })
+
+  it('layers by z, then in the order the parts and shapes come', () => {
+    const d = renderLook(lib([
+      part('a', { z: 5, shapes: [{ points: square(), tone: 'base' }, { points: square(), tone: 'base', z: 1 }] }),
+      part('b', { z: 3, shapes: [{ points: square(), tone: 'base' }] }),
+    ]), look())
+    expect(d.shapes.map(s => `${s.part}${s.z}`)).toEqual(['a1', 'b3', 'a5'])
+  })
+
+  it('draws a side-only shape on that side alone (the shadow keeps to the right of the picture)', () => {
+    const d = renderLook(lib([part('a', { area: 'thigh', paired: true, shapes: [{ points: square(), tone: 'base' }, { points: square(), tone: 'shadow', side: 'R' }, { points: square(), tone: 'shadow', side: 'L' }] })]), look())
+    expect(d.shapes.map(s => s.fill)).toEqual(['#d9a07a', shade('#d9a07a'), '#d9a07a', shade('#d9a07a')])
+  })
+
+  it('follows a pin to another area, and a landmark the expression moves', () => {
+    const F = figureOf(BODY)
+    const pinned = renderLook(lib([part('n', { shapes: [{ points: square(), tone: 'base', pins: { 0: { area: 'neck', u: -1, v: 1 } } }] })]), look())
+    near(nums(pinned.shapes[0].d)[0], 100 - F.neck.half, F.neck.base)
+    const mouth = part('m', { category: 'mouth', area: 'head', paired: true, shapes: [{ points: square(0.1, 0.7, 0.75), tone: 'base', pins: { 0: { landmark: 'mouthCorner', du: 0, dv: 0 } } }] })
+    const expressions = [{ id: 'smile', name: 'Smile', moves: { mouthCorner: [0.1, -0.05] as [number, number] } }]
+    const still = renderLook(lib([mouth], { expressions }), look({ parts: { mouth: ['m'] } }))
+    const smiling = renderLook(lib([mouth], { expressions }), look({ parts: { mouth: ['m'] }, expression: 'smile' }))
+    near(nums(still.shapes[0].d)[0], 100 + 0.3 * 40, 80)
+    near(nums(smiling.shapes[0].d)[0], 100 + 0.4 * 40, 75)
+    expect(nums(smiling.shapes[1].d)[0][0]).toBeCloseTo(100 - 0.4 * 40)
+  })
+
+  it('draws the chosen part of each category, the bare body and a head when none is chosen, and nothing of a category not chosen', () => {
+    const parts = [part('b1', {}), part('b2', {}), part('h1', { category: 'head', area: 'head' }), part('h2', { category: 'head', area: 'head' }), part('hair1', { category: 'hair', area: 'head' })]
+    expect(partsOf(lib(parts), look()).map(p => p.id)).toEqual(['b1', 'b2', 'h1'])
+    expect(partsOf(lib(parts), look({ parts: { head: ['h2'], hair: ['hair1', 'gone'], body: ['b2'] } })).map(p => p.id)).toEqual(['b2', 'h2', 'hair1'])
+  })
+
+  it('gives the box of the figure and a square portrait crop of the head and shoulders', () => {
+    const d = renderLook(starterLibrary(), look())
+    expect(d.box.h).toBeGreaterThan(600)
+    expect(d.portrait.w).toBe(d.portrait.h)
+    expect(d.portrait.y).toBeLessThan(starterLibrary().body.head.top)
+  })
+})
+
+describe('outlines and shade', () => {
+  it('curve through the points, and keep a corner sharp', () => {
+    expect(outline([[0, 0], [10, 0], [10, 10]])).toMatch(/^M0 0C.+Z$/)
+    expect(outline([[0, 0, 1], [10, 0, 1], [10, 10, 1]])).toBe('M0 0C0 0 10 0 10 0C10 0 10 10 10 10C10 10 0 0 0 0Z')
+    expect(outline([[0, 0]])).toBe('')
+  })
+
+  it('darken a colour into its shadow tone', () => {
+    expect(shade('#ffffff')).toBe('#d9d9d9')
+    expect(shade('#d9a07a')).not.toBe('#d9a07a')
+  })
+})
+
+describe('the starter set', () => {
+  it('has a whole bare body, a head, palettes for every slot, and every shape with at least three points', () => {
+    const s = starterLibrary()
+    expect(s.parts.filter(p => p.category === 'body').map(p => p.area).sort()).toEqual(['foot', 'foreArm', 'hand', 'neck', 'shin', 'thigh', 'torso', 'upperArm'])
+    expect(s.parts.some(p => p.category === 'head')).toBe(true)
+    expect(s.palettes.map(p => p.slot)).toEqual(['skin', 'hair', 'eyes', 'lips', 'cloth1', 'cloth2', 'cloth3', 'accent', 'metal', 'white', 'dark'])
+    expect(s.parts.every(p => p.shapes.every(sh => sh.points.length >= 3))).toBe(true)
+    expect(new Set(s.parts.map(p => p.id)).size).toBe(s.parts.length)
+  })
+})
