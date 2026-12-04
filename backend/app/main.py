@@ -20,9 +20,7 @@ from .api import (
     support,
     library,
     channels,
-    character_models,
     characters,
-    figure_models,
     items,
     world_links,
     map_biomes,
@@ -46,7 +44,6 @@ from .api import (
     user_settings,
 )
 from .storage.ids import InvalidIdError
-from .storage import character_models_store
 from .storage.backup import ensure_pre_migration_backup
 from .storage.paths import get_app_data_root, get_projects_root
 from .storage.schema import PROJECT_FILE_VERSION
@@ -77,12 +74,6 @@ async def _lifespan(_app: FastAPI):
         sweep_temp_files(root)
         purge_trash(root)
     except OSError:
-        pass
-    try:
-        # The Designer is a shape editor for now (2026-11-14): the old catalog is put aside once, and the basic model is no longer seeded or updated on start
-        # (seed_on_first_start and update_basic_on_start stay, unused).
-        character_models_store.retire_catalog_on_start(get_app_data_root())
-    except (OSError, ValueError):
         pass
     yield
 
@@ -161,7 +152,6 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     app.include_router(map_shapes.router)
     app.include_router(map_shapes.my_router)
     app.include_router(characters.router)
-    app.include_router(figure_models.router)
     app.include_router(items.router)
     app.include_router(world_links.router)
     app.include_router(draft.router)
@@ -178,8 +168,6 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     app.include_router(scrap.router)
     app.include_router(export.router)
     app.include_router(presets.router)
-    app.include_router(character_models.router)
-    app.include_router(character_models.my_router)
     app.include_router(admin_config.router)
     app.include_router(user_settings.router)
     app.include_router(feedback.router)

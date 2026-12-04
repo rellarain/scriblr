@@ -21,8 +21,6 @@ vi.mock('./admin/resources/ResourcesConsole', () => ({ default: () => <div>resou
 // The plot presets page (covered by its own tests) is mocked for the same reason.
 vi.mock('./admin/instructor/InstructorConsole', () => ({ default: () => <div>instructor console</div> }))
 vi.mock('./admin/plot/PlotPresetsConsole', () => ({ default: () => <div>plot presets console</div> }))
-vi.mock('./admin/characters/DesignerConsole', () => ({ default: (p: { tools?: string }) => <div>character models console ({p.tools ?? 'all'})</div> }))
-vi.mock('./admin/characters/WriterLimitsConsole', () => ({ default: () => <div>writer limits console</div> }))
 vi.mock('./admin/channels/ChannelsConsole', () => ({ default: () => <div>channels console</div> }))
 
 beforeEach(() => {
@@ -33,10 +31,10 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement
-const SECTIONS = ['dashboard', 'projectPlan', 'organizer', 'office', 'configuration', 'designer', 'resources', 'instructor']
+const SECTIONS = ['dashboard', 'projectPlan', 'organizer', 'office', 'configuration', 'resources', 'instructor']
 
 describe('AUI (the Admin panel as tiles)', () => {
-  it('shows the eight sections as consoles with their pages as tiles, and every section Help text in the Help console', async () => {
+  it('shows the seven sections as consoles with their pages as tiles, and every section Help text in the Help console', async () => {
     render(<AUI />)
     expect(SECTIONS.map(id => tile(id)?.getAttribute('data-tile-id'))).toEqual(SECTIONS)
     expect(within(tile('office')).getByText('Desk')).toBeTruthy()
@@ -76,8 +74,8 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(pages[0].style.top).toBe('10px')
     const stage = office.querySelector('.gtStage') as HTMLElement, last = pages[pages.length - 1]
     expect(parseFloat(stage.style.height) - (parseFloat(last.style.top) + parseFloat(last.style.height))).toBe(10)
-    // the Designer, Resources and Instructor are not consoles of tiles, and other panels keep the grid as it was
-    expect(tile('designer').querySelector('.gtBody--framed')).toBeNull()
+    // Resources and Instructor are not consoles of tiles, and other panels keep the grid as it was
+    expect(tile('resources').querySelector('.gtBody--framed')).toBeNull()
   })
 
   it("puts each Office tile's tabs in its own title bar", () => {
@@ -104,20 +102,10 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(await within(channels).findByText('channels console')).toBeTruthy()
   })
 
-  it("leaves out Configuration > Writers' designer while the writers' own designer is off the screen", () => {
+  it('has no Designer while the character creator is rebuilt (2026-12-04)', () => {
     render(<AUI />)
-    expect(within(tile('configuration')).queryByRole('region', { name: "Writers' designer" })).toBeNull()
-  })
-
-  it('shows the Designer as a console of its own beside Configuration, with a slot in its title bar for the console tools', async () => {
-    render(<AUI />)
-    expect(within(tile('designer')).getByRole('heading', { name: /Designer/ })).toBeTruthy()
-    // the Designer is only a shape editor for now
-    expect(await within(tile('designer')).findByText('character models console (shapes)')).toBeTruthy()
-    expect(tile('designer').querySelector('.gtTitle .gtRailSlot--tools')).not.toBeNull()
-    // it left Configuration: the characters page is not one of that console's tiles any more
-    expect(within(tile('configuration')).queryByRole('region', { name: 'Characters' })).toBeNull()
-    expect(screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' }).querySelector('[aria-label="Designer"]')).not.toBeNull()
+    expect(tile('designer')).toBeNull()
+    expect(screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' }).querySelector('[aria-label="Designer"]')).toBeNull()
   })
 
   it('shows Resources as the article/quiz builder', async () => {
@@ -164,7 +152,7 @@ describe("AUI's modes (lib/auiSize.ts)", () => {
     expect(tile('officeDesk')).toBeNull()
     // Turn every console but the Office off in AUI's rail.
     const rail = screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
-    for (const name of ['Dashboard', 'Project Plan', 'Organizer', 'Configuration', 'Designer', 'Resources', 'Instructor', 'Help']) {
+    for (const name of ['Dashboard', 'Project Plan', 'Organizer', 'Configuration', 'Resources', 'Instructor', 'Help']) {
       await user.click(within(rail).getByRole('button', { name }))
     }
     expect(SECTIONS.filter(id => tile(id))).toEqual(['office'])

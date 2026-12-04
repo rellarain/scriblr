@@ -36,9 +36,6 @@ import { ChannelTile, DepartmentTile, DeskTile, SiteTile, StaffTile, TeamTile, U
 import UserNotifications from '../assets/Interfaces/user/UserNotifications'
 import HelpTile from '../components/help/HelpTile'
 import { HELP_TARGETS } from '../channels/helpTargets'
-import DesignerConsole from '../assets/Interfaces/admin/characters/DesignerConsole'
-import { FIGURE_ANGLES } from '../assets/Interfaces/admin/characters/designerFeatures'
-import WriterLimitsConsole from '../assets/Interfaces/admin/characters/WriterLimitsConsole'
 import InstructorConsole from '../assets/Interfaces/admin/instructor/InstructorConsole'
 import CharactersConsole from '../assets/Interfaces/writer/characters/CharactersConsole'
 import ItemsConsole from '../assets/Interfaces/writer/items/ItemsConsole'
@@ -410,18 +407,6 @@ function CharactersCard() {
   )
 }
 
-// The Designer console as it sits in the admin panel (in the admin accent): the shape editor the app shows for now (views 'designer'), every tool ('all'), and the page of
-// limits for the models writers design (Configuration > Writers' designer, off the screen for now).
-function CharacterModelsCard({ view }: { view: string }) {
-  return (
-    <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
-        {view === 'limits' ? <WriterLimitsConsole /> : <DesignerConsole tools={view === 'all' ? 'all' : 'shapes'} angles={FIGURE_ANGLES} />}
-      </div>
-    </div>
-  )
-}
-
 // The Items console as it sits in the Project level's Items tab (on the tab's surface), against the pretend Items API.
 function ItemsCard() {
   return (
@@ -530,7 +515,6 @@ export const CARDS: CardDef[] = [
   card('plotpoint-tiles', { defaults: { zones: ['day'] }, render: () => <PlotpointsCard /> }),
   card('plot-presets', { frame: 'plain', views: [{ id: 'admin', label: 'Admin page' }, { id: 'sidebar', label: 'Plot sidebar', frame: 'writer' }], defaults: { view: 'admin', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <PlotPresetsCard key={view} view={view} /> }),
   card('instructor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <InstructorCard /> }),
-  card('character-models', { frame: 'plain', views: [{ id: 'designer', label: 'Designer' }, { id: 'limits', label: 'Writer limits' }], defaults: { view: 'designer', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <CharacterModelsCard key={view} view={view} /> }),
   card('characters', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharactersCard /> }),
   card('items', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemsCard /> }),
   card('maps', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <MapsCard /> }),

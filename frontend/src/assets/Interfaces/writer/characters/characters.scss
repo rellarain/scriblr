@@ -13,8 +13,6 @@
 }
 .charEmpty { flex: 1 1 auto; align-items: center; justify-content: center; text-align: center; color: var(--ink-muted); }
 .charSplit { flex: 1 1 auto; display: flex; align-items: stretch; gap: var(--space-5); min-height: 0; min-width: 0; }
-// the writer's own models (the Models section): the designer fills what is left under the bar
-.charModels { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 
 // ---- buttons and fields ----
 .charIconBtn {
@@ -105,104 +103,9 @@
 .charRowTools { position: absolute; right: var(--space-1); bottom: var(--space-1); display: inline-flex; align-items: center; background: var(--cardBg); }
 
 .charArt { display: block; width: 100%; height: 100%; min-height: 0; }
-// A figure (the art mannequin) is drawn from a model copy: each shape takes the colour the painting gave it in --shape-fill, set inline like the portrait's own colours.
-.charFigureShape { fill: var(--shape-fill); }
-// The Mannequin panel under the big card: a heading, what it is drawn from, and the choices (a model, a genre, the icon buttons).
-.charMannequin, .charExtras { display: flex; flex-direction: column; gap: var(--space-2); }
-// Convert: the old portrait and the mannequin it would become, side by side, and what changes.
-.charConvert { display: flex; flex-direction: column; gap: var(--space-3); }
-.charConvertPair { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
-.charConvertFig { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); width: 200px; max-width: 100%; }
-.charConvertFig--whole { width: 110px; }
-.charConvertFig figcaption { font-size: var(--text-small); color: var(--ink-muted); }
-.charConvertArt { display: block; width: 100%; height: auto; }
-.charConvertList ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-small); }
-// The overview of a figure: every part with a picture of what is chosen for it, and the options of the card that is downloaded.
 .charOverview { display: flex; flex-direction: column; gap: var(--space-3); }
-.charOverviewList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); }
-.charOverviewRow {
-  width: 100%; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-1); color: var(--ink);
-  font: inherit; text-align: left; cursor: pointer;
-  &:hover { background: var(--ov-sink-2); }
-  &:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
-}
-.charOverviewThumb { flex: 0 0 auto; width: 48px; height: 48px; display: block; overflow: hidden; }
-.charOverviewText { display: flex; flex-direction: column; min-width: 0; }
-.charOverviewLabel { font-size: var(--text-small); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.charOverviewValue { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.charFigSave { flex-wrap: wrap; align-items: center; }
 .charCaption { text-align: center; font-size: var(--text-small); color: var(--ink-muted); }
-
-// ---- the figure editor (phase 6b-2): the card, its sheets and parts, and the steps under it ----
-// The editor is a container of its own, so it lays itself out by its own width: the controls under the card, and beside it (the card staying in view) when there is room.
-.charFigWrap { flex: 1 1 0; min-width: 0; min-height: 0; container-type: inline-size; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-.charFigEdit { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'tools' 'stage' 'steps'; gap: var(--space-3) var(--space-5); align-items: start; min-width: 0; }
-.charFigTools { grid-area: tools; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
-.charFigStage { grid-area: stage; display: flex; justify-content: center; min-width: 0; }
-.charFigSteps { grid-area: steps; min-width: 0; }
-@container (min-width: 660px) {
-  .charFigEdit { grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); grid-template-areas: 'stage tools' 'stage steps'; grid-template-rows: auto 1fr; }
-  .charFigStage { position: sticky; top: 0; align-self: start; }
-}
-// The card is the shape of what it looks through (--ar is its width over its height) and no taller than the window can hold. Its tile is drawn under everything and its figure over the
-// sheets (the sheets lie behind the figure in the front view and in front of it in the back view), so a click on the figure reaches the sheet under it; the parts lie over all of it.
-.charFigCard { position: relative; width: min(100%, calc(min(560px, 72vh) * var(--ar, 0.6))); aspect-ratio: var(--ar, 0.6); min-width: 0; }
-.charFigLayer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-.charFigLayer--tile { z-index: 0; }
-.charFigLayer--figure { z-index: 2; }
-// A sheet: invisible until the pointer or the keyboard is on it, then a ring (an accent line on an edge of the colour that goes with it, so it shows on any tile) and its name.
-.charFigSheet {
-  position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: var(--radius-none); background: transparent; opacity: 0; cursor: pointer; transition: opacity 0.12s;
-  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--on-accent);
-  &:hover, &:focus-visible { opacity: 1; outline: none; background: color-mix(in srgb, var(--on-accent) 14%, transparent); }
-}
-.charFigCard--back .charFigSheet { z-index: 4; }
-.charFigTag { position: absolute; left: 0; top: 0; padding: 0 var(--space-2); font-size: var(--text-small); font-weight: 700; background: var(--accent); color: var(--on-accent); }
-// A part that can be changed: faint until the pointer is on it, strong for the one that is open.
-.charFigHot {
-  position: absolute; z-index: 5; margin: 0; padding: 0; border: 0; border-radius: var(--radius-none); background: transparent; cursor: pointer; opacity: 0.4;
-  box-shadow: inset 0 0 0 1px var(--accent), inset 0 0 0 2px var(--on-accent);
-  &:hover, &:focus-visible, &--on { opacity: 1; outline: none; box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--on-accent); }
-}
-.charFigTip {
-  position: absolute; z-index: 6; transform: translate(-50%, -100%); display: flex; flex-direction: column; max-width: 80%; padding: var(--space-1) var(--space-2); pointer-events: none;
-  background: var(--surface-raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); font-size: var(--text-small);
-  span { color: var(--ink-muted); }
-}
-// The steps: where you are, and what that step offers.
-.charFigCrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.charFigCrumb {
-  padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-button); background: none; color: var(--ink-muted); font: inherit; font-size: var(--text-small); cursor: pointer;
-  & + &::before { content: '\203A'; margin-right: var(--space-2); }
-  &:hover { background: var(--ov-sink-1); color: var(--ink); }
-  &[aria-current='step'] { color: var(--ink); font-weight: 700; }
-  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
-}
-.charStep { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.charStepHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
-.charStepTitle { margin: 0; font-size: var(--text-field); font-weight: 700; }
-.charStepGroup, .charStepSet, .charSlot { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--hairline); }
-.charStepGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); min-width: 0; }
-.charStepGrid:empty { display: none; }
-.charSlot { gap: var(--space-2); }
-.charLocked { display: flex; align-items: center; gap: var(--space-1); }
-.charCheck { display: flex; align-items: center; gap: var(--space-3); min-width: 0; font-size: var(--text-ui); cursor: pointer; input { flex: 0 0 auto; appearance: auto; -webkit-appearance: checkbox; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; } }
 .charSwatch:disabled { opacity: 0.4; cursor: not-allowed; }
-// What belongs to the character (6b-3): its palette (a swatch a row: its colour, name and delete, then hue and saturation), the clothing and hair lists with their layer arrows, the lock
-// on a part, and a style of its own.
-.charPalette { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--hairline); }
-.charSwatchRow { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-2); background: var(--ov-sink-1); }
-.charSwatch--static { flex: 0 0 auto; cursor: default; }
-.charInput--inline { flex: 1 1 140px; width: auto; }
-.charSwatchRow .charInput, .charMine .charInput { flex: 1 1 120px; width: auto; min-width: 0; }
-.charMine { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.charLayerRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-width: 0; }
-.charLayerName { font-size: var(--text-ui); }
-.charLayerBtns { display: inline-flex; align-items: center; gap: var(--space-1); }
-.charStepTools { display: inline-flex; align-items: center; gap: var(--space-1); }
-.charFigLocks { gap: var(--space-1); }
-// the lock on a part's box on the card: a small square in a corner, on the ring's own colours so it shows on any tile
-.charFigLockMark { position: absolute; right: 0; top: 0; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; background: var(--accent); color: var(--on-accent); }
 
 // ---- the side: the drawers ----
 // ---- the panels ----
@@ -288,8 +191,6 @@
   .charPortraitStage { flex: 0 0 auto; max-width: 360px; }
   .charPortrait > .charPanel:last-child { flex: 0 0 auto; }
   .charAcc { overflow-y: visible; align-self: stretch; }
-  // the page scrolls here, not the editor
-  .charFigWrap { flex: 0 0 auto; overflow-y: visible; }
 }
 
 // ---- the profile, the relationships and the story ----
@@ -297,9 +198,6 @@
 .charWide { grid-column: 1 / -1; }
 .charArea { resize: vertical; min-height: 56px; line-height: 1.4; }
 .charSelect--auto { width: auto; max-width: 100%; }
-// The plus of the cast list with the genre beside it: one unit, so in a narrow column they wrap onto the next line together, at the right.
-.charStart { display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; margin-left: auto; }
-.charStartGenre, .charStartModel { flex: 0 1 auto; max-width: 7.5em; padding: var(--space-1) var(--space-2); font-size: var(--text-small); text-overflow: ellipsis; }
 .charList2 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .charItem { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); background: var(--ov-sink-1); min-width: 0; &--col { flex-direction: column; align-items: stretch; } }
 .charChanges { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--ov-sink-2); }

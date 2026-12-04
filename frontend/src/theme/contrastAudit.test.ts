@@ -21,10 +21,10 @@ describe('the contrast audit', () => {
     for (const r of rows) expect(r.min).toBe(MIN_RATIO[r.kind])
   })
 
-  it('covers the theme surfaces, hover and press, the fills, the paper, the preview page, the reactions, the edge tabs, the sky toggle, the Inbox tones, the plot colours, the hue slider chip, the Theme panel, the level panels, the Designer canvas and the Project outline in all four zones', () => {
+  it('covers the theme surfaces, hover and press, the fills, the paper, the preview page, the reactions, the edge tabs, the sky toggle, the Inbox tones, the plot colours, the hue slider chip, the Theme panel, the level panels and the Project outline in all four zones', () => {
     for (const zone of ZONES) {
       const groups = new Set(rows.filter(r => r.zone === zone).map(r => r.group))
-      expect([...groups].sort()).toEqual(['Designer canvas', 'Edge tabs', 'Fills', 'Hover and pressed', 'Hue slider', 'Inbox tones', 'Level panels', 'Paper', 'Plot colours', 'Preview page', 'Project outline', 'Reactions', 'Schedule', 'Sky toggle', 'Theme panel', 'Theme surfaces'])
+      expect([...groups].sort()).toEqual(['Edge tabs', 'Fills', 'Hover and pressed', 'Hue slider', 'Inbox tones', 'Level panels', 'Paper', 'Plot colours', 'Preview page', 'Project outline', 'Reactions', 'Schedule', 'Sky toggle', 'Theme panel', 'Theme surfaces'])
     }
   })
 
@@ -83,7 +83,7 @@ describe('the Writer stylesheet', () => {
 
   // A black or white wash written out at a fixed alpha does not follow the zone (white on a light zone is invisible, black does not soften):
   // recesses are --ov-sink-1..3 and lifts --ov-lift-1..3. Shadows, gradients and the scrim are not washes.
-  it.each(['assets/Interfaces/writer/writer.scss', 'App.scss', 'assets/Interfaces/admin/resources/resources.scss', 'assets/Interfaces/admin/instructor/instructor.scss', 'assets/Interfaces/writer/maps/maps.scss', 'assets/Interfaces/writer/readers/readers.scss', 'assets/Interfaces/writer/links/links.scss', 'assets/Interfaces/writer/items/items.scss', 'assets/Interfaces/writer/characters/characters.scss', 'assets/Interfaces/admin/characters/characterModels.scss', 'components/markup/markup.scss'])(
+  it.each(['assets/Interfaces/writer/writer.scss', 'App.scss', 'assets/Interfaces/admin/resources/resources.scss', 'assets/Interfaces/admin/instructor/instructor.scss', 'assets/Interfaces/writer/maps/maps.scss', 'assets/Interfaces/writer/readers/readers.scss', 'assets/Interfaces/writer/links/links.scss', 'assets/Interfaces/writer/items/items.scss', 'assets/Interfaces/writer/characters/characters.scss', 'components/markup/markup.scss'])(
     'writes no black or white wash at a fixed alpha in %s',
     file => {
       const css = readStyles(file)

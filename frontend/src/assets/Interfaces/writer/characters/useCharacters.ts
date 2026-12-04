@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { convertCharacter, createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter, revertCharacter } from '../../../../api/charactersApi'
-import type { CharacterDoc, CharacterFigure, CharacterPortrait, CharacterSummary, ConvertBody, LegacyLook } from '../../../../api/types'
+import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter } from '../../../../api/charactersApi'
+import type { CharacterDoc, CharacterPortrait, CharacterSummary, LegacyLook } from '../../../../api/types'
 import { notifyCastChanged } from './castStore'
-import { buildCharacterFile, figureKeys, importCharacters, type CharacterChoice, type CharacterFile, type CharacterImportResult } from './charFile'
-import { ensureFigureModel, figureCopiesFor } from './figure/figureModelStore'
-import { startFigure } from './figure/figureStart'
+import { buildCharacterFile, importCharacters, type CharacterChoice, type CharacterFile, type CharacterImportResult } from './charFile'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 
 // The Characters console's state: the cast (a list of names), the open character as a document, and an undo log for each character that has been opened (kept while
@@ -15,7 +13,7 @@ const COALESCE_MS = 900
 interface Session { doc: CharacterDoc; past: CharacterDoc[]; future: CharacterDoc[]; group: string | null; at: number }
 
 const message = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback)
-const summaryOf = (c: CharacterDoc): CharacterSummary => ({ id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait, figure: c.figure ?? null })
+const summaryOf = (c: CharacterDoc): CharacterSummary => ({ id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait })
 
 export function useCharacters(projectId: string | null) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -97,12 +95,12 @@ export function useCharacters(projectId: string | null) {
   }, [projectId, show])
 
   // A new character (from a portrait, to copy one or to keep an aged one). It is opened.
-  const create = useCallback(async (name?: string, start?: { portrait?: CharacterPortrait; figure?: CharacterFigure | null; look?: LegacyLook }): Promise<string | null> => {
+  const create = useCallback(async (name?: string, start?: { portrait?: CharacterPortrait; look?: LegacyLook }): Promise<string | null> => {
     if (!projectId) return null
     setNotice(undefined)
     try {
       await autosaveRef.current.flush()
-      const d = await createCharacter(projectId, { name, portrait: start?.portrait, figure: start?.figure ?? undefined, look: start?.look })
+      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look })
       setCast(list => [...list, summaryOf(d)])
       const mine = ++token.current
       const session = startSession(d)
@@ -114,29 +112,13 @@ export function useCharacters(projectId: string | null) {
     }
   }, [projectId, show])
 
-  // A new character the way the plus makes one (phase 6c-5): a mannequin of the basic model (or of the published model `modelId` asks for) with a look rolled within `genre` (null:
-  // any). When the mannequin cannot be made (no model is published, or the models cannot be read) the character starts with the plain portrait, as before; a failure is said, no model is not.
-  const createStarted = useCallback(async (genre: string | null, modelId?: string): Promise<string | null> => {
-    if (!projectId) return null
-    let figure: CharacterFigure | null = null
-    let failed = false
-    try {
-      figure = await startFigure(projectId, genre, undefined, modelId)
-    } catch {
-      failed = true
-    }
-    const id = await create(undefined, figure ? { figure } : undefined)
-    if (id && failed) setNotice('The mannequin could not be made, so this character starts with a portrait. A mannequin can be made in the Portrait section.')
-    return id
-  }, [projectId, create])
-
-  // A copy of a character (its portrait and its figure, and a name that says so). It is opened. The figure's model copy is shared, so nothing else is copied.
+  // A copy of a character (its portrait, and a name that says so). It is opened.
   const duplicate = useCallback(async (id: string): Promise<string | null> => {
     if (!projectId) return null
     try {
       await autosaveRef.current.flush()
       const source = sessions.current.get(id)?.doc ?? (await getCharacter(projectId, id))
-      return await create(`${source.name} (copy)`.slice(0, 120), { portrait: source.portrait, figure: source.figure, look: source.look })
+      return await create(`${source.name} (copy)`.slice(0, 120), { portrait: source.portrait, look: source.look })
     } catch (err) {
       setNotice(message(err, 'The character could not be copied.'))
       return null
@@ -150,7 +132,7 @@ export function useCharacters(projectId: string | null) {
     try {
       await autosaveRef.current.flush()
       const all = await listAllCharacters(projectId)
-      return buildCharacterFile(all, ids, new Date(), await figureCopiesFor(projectId, figureKeys(all)))
+      return buildCharacterFile(all, ids, new Date())
     } catch (err) {
       setNotice(message(err, 'The characters could not be exported.'))
       return null
@@ -165,7 +147,6 @@ export function useCharacters(projectId: string | null) {
     const result = await importCharacters(file, choices, await listCharacters(projectId), {
       create: body => createCharacter(projectId, body),
       put: d => putCharacter(projectId, d),
-      keepCopy: m => ensureFigureModel(projectId, { modelId: m.modelId || 'imported', version: m.version, name: m.name, content: m.content }),
     })
     // What was written over is read again when it is next opened.
     for (const id of result.replaced) sessions.current.delete(id)
@@ -222,56 +203,7 @@ export function useCharacters(projectId: string | null) {
   const setPortrait = useCallback((patch: Partial<CharacterPortrait> | ((portrait: CharacterPortrait) => CharacterPortrait), group: string | null = null) => {
     edit(d => ({ ...d, portrait: typeof patch === 'function' ? patch(d.portrait) : { ...d.portrait, ...patch } }), group)
   }, [edit])
-  // A change of the figure (the art mannequin): a new one, none (back to the portrait), or a function of the figure the character has (nothing happens without one).
-  const setFigure = useCallback((next: CharacterFigure | null | ((figure: CharacterFigure) => CharacterFigure), group: string | null = null) => {
-    edit(d => {
-      if (typeof next === 'function') return d.figure ? { ...d, figure: next(d.figure) } : d
-      return { ...d, figure: next }
-    }, group)
-  }, [edit])
   const rename = useCallback((name: string) => edit(d => (name.trim() === '' || name === d.name ? d : { ...d, name: name.trim().slice(0, 120) }), 'name'), [edit])
-
-  // Convert the open character's portrait to a mannequin, or go back to the old portrait (phase 6c-4): the server keeps the figures of the character, of its story looks and of its
-  // editions in one write and answers with the character; what was waiting is saved first, and the undo of this character starts again (it is a change of more than the open
-  // document). True when it was done.
-  const settled = useCallback((saved: CharacterDoc) => {
-    const session = current.current
-    if (!session || session.doc.id !== saved.id) return
-    session.doc = saved
-    session.past = []
-    session.future = []
-    session.group = null
-    setDoc(saved)
-    setRev(r => r + 1)
-    setCast(list => list.map(c => (c.id === saved.id ? summaryOf(saved) : c)))
-    notifyCastChanged()
-  }, [])
-  const convert = useCallback(async (body: ConvertBody): Promise<boolean> => {
-    const id = current.current?.doc.id
-    if (!projectId || !id) return false
-    setNotice(undefined)
-    try {
-      await autosaveRef.current.flush()
-      settled(await convertCharacter(projectId, id, body))
-      return true
-    } catch (err) {
-      setNotice(message(err, 'The portrait could not be converted.'))
-      return false
-    }
-  }, [projectId, settled])
-  const revert = useCallback(async (): Promise<boolean> => {
-    const id = current.current?.doc.id
-    if (!projectId || !id) return false
-    setNotice(undefined)
-    try {
-      await autosaveRef.current.flush()
-      settled(await revertCharacter(projectId, id))
-      return true
-    } catch (err) {
-      setNotice(message(err, 'The portrait could not be brought back.'))
-      return false
-    }
-  }, [projectId, settled])
 
   const undo = useCallback(() => {
     const session = current.current
@@ -295,11 +227,11 @@ export function useCharacters(projectId: string | null) {
 
   return useMemo(() => ({
     status, loadError, reload: load, cast, openId, doc, rev, notice,
-    open, create, createStarted, duplicate, remove, exportFile, importFile, edit, setPortrait, setFigure, convert, revert, rename, undo, redo, canUndo, canRedo,
+    open, create, duplicate, remove, exportFile, importFile, edit, setPortrait, rename, undo, redo, canUndo, canRedo,
     saveStatus: combineSaveStatus(autosave),
     saveCountdown: combineCountdown(autosave),
     saveNow: autosave.flush,
-  }), [status, loadError, load, cast, openId, doc, rev, notice, open, create, createStarted, duplicate, remove, exportFile, importFile, edit, setPortrait, setFigure, convert, revert, rename, undo, redo, canUndo, canRedo, autosave])
+  }), [status, loadError, load, cast, openId, doc, rev, notice, open, create, duplicate, remove, exportFile, importFile, edit, setPortrait, rename, undo, redo, canUndo, canRedo, autosave])
 }
 
 export type Characters = ReturnType<typeof useCharacters>

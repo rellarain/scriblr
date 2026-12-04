@@ -344,25 +344,25 @@ def test_the_whole_cast_is_one_request_and_keeps_appearances(client: TestClient)
     assert client.get(f"/api/projects/{pid}/characters/{b['id']}").status_code == 200
 
 
-def test_a_figure_keeps_the_angle_it_is_seen_from_in_whole_degrees() -> None:
-    from app.storage.schema import CharacterFigure
-
-    assert CharacterFigure.model_validate({}).angle == 0
-    assert CharacterFigure.model_validate({"angle": 405.4}).angle == 45
-    assert CharacterFigure.model_validate({"angle": -90}).angle == 270
-    assert CharacterFigure.model_validate({"angle": "left"}).angle == 0
-    assert CharacterFigure.model_validate({"angle": True}).angle == 0
-
-
-def test_a_scene_look_is_kept_only_where_the_character_appears(client: TestClient) -> None:
+def test_the_old_mannequin_figures_are_dropped_and_the_rest_of_the_character_kept(client: TestClient, storage_root: Path) -> None:
+    # The old character designer was taken out on 2026-12-04: a figure, a state's figure, the scene looks and the project's model copies are no longer read, and the
+    # first save leaves them out (the file of the earlier format is kept beside it).
     pid = _project(client)
     c = _new(client, pid, name="Ada")
-    c["appearances"] = ["s1", "s2"]
-    c["sceneLooks"] = {"s1": {"angle": -90}, "s2": {"angle": None}, "s3": {"angle": 45}, "s4": "turned"}
-    saved = client.put(f"/api/projects/{pid}/characters/{c['id']}", json=c).json()
-    assert saved["sceneLooks"] == {"s1": {"angle": 270}}
-    saved["appearances"] = ["s2"]
-    again = client.put(f"/api/projects/{pid}/characters/{c['id']}", json=saved).json()
-    assert again["sceneLooks"] == {}
-    # a character saved before scene looks reads with none
-    assert CharacterDoc.model_validate({"id": "old"}).sceneLooks == {}
+    path = storage_root / pid / "project.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["schemaVersion"] = 8
+    held = raw["characters"][c["id"]]
+    held["figure"] = {"model": "aabbccddeeff", "values": {}, "angle": 90}
+    held["sceneLooks"] = {"s1": {"angle": 45}}
+    held["appearances"] = ["s1"]
+    held["states"] = [{"id": "s1", "at": "s1", "figure": {"model": "aabbccddeeff"}, "mood": "calm"}]
+    raw["figureModels"] = {"aabbccddeeff": {"id": "aabbccddeeff", "content": {"name": "x"}}}
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    doc = client.get(f"/api/projects/{pid}/characters/{c['id']}").json()
+    assert "figure" not in doc and "sceneLooks" not in doc and "figure" not in doc["states"][0]
+    assert doc["name"] == "Ada" and doc["appearances"] == ["s1"] and doc["states"][0]["mood"] == "calm"
+    client.put(f"/api/projects/{pid}/characters/{c['id']}", json=doc)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["schemaVersion"] == 9 and "figureModels" not in saved and "figure" not in saved["characters"][c["id"]]
+    assert (storage_root / pid / "project.json.v8.bak").exists()

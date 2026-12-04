@@ -62,17 +62,6 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     }
   }
 
-  // ---- the Designer's canvas (shape editor S5): a point being connected is filled with the alert colour inside a ring of the zone's ink, so it reads on the canvas ground
-  // (surface-deep) whatever the alert hue is
-  add('connect-ring/deep', 'Designer canvas', 'Ring round a point being connected, on the canvas', 'ui', ink, rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + SURFACE_OFFSETS[2], 0, 100))))
-  // linked points and shared segments (joints J1) are drawn the same way: the alert colour inside a ring (a wider line) of the ink
-  add('linked-ring/deep', 'Designer canvas', 'Ring round a linked point, on the canvas', 'ui', ink, rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + SURFACE_OFFSETS[2], 0, 100))))
-  add('shared-line/deep', 'Designer canvas', 'Ink line under a shared segment, on the canvas', 'ui', ink, rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + SURFACE_OFFSETS[2], 0, 100))))
-  // a pivot point (joints J2): the accent inside a ring of the alert colour, over a wider ring of the ink
-  add('joint-ring/deep', 'Designer canvas', 'Ink ring round a pivot point, on the canvas', 'ui', ink, rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + SURFACE_OFFSETS[2], 0, 100))))
-  // a shape's centre (C1): a ring and a cross of the ink (over a ring of the raised surface), filled with the accent or the alert colour when chosen or about to be linked to
-  add('centre-ring/deep', 'Designer canvas', 'Ink ring and cross of a shape centre, on the canvas', 'ui', ink, rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + SURFACE_OFFSETS[2], 0, 100))))
-
   // ---- the Project outline's series card (ProjectOutline.tsx, .wrProjSeries): the series' colour at the theme's saturation (its quiet tier) and
   // lightness is the card's ground, under the ink, the ink at 90% (its number and counts) and its fields and buttons (recesses, --ov-sink-2, in it).
   // A series' colour is any hue, so each pair is the worst of them.

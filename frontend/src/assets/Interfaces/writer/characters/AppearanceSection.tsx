@@ -3,8 +3,6 @@ import type { CharacterDoc } from '../../../../api/types'
 import { CheckIcon, CloseIcon, PencilIcon, RedoIcon } from '../../../icons'
 import { CommitText, Field, TextField } from './CharFields'
 import { APPEARANCE_FIELDS, describePortrait, emptyAppearanceFields, writeFromWords, type AppearanceField } from './describe'
-import { useFigureCopy } from './figure/figureModelStore'
-import { describeFigureFields } from './figure/figureWords'
 
 // How the character looks, in words: a paragraph and a field for each thing a stranger would notice (height, build, skin, hair, eyes, face, voice, bearing, dress, marks).
 // The words are the author's own; the buttons write a first draft from the portrait (the choices the card is drawn from), for the empty fields or, when asked twice, for all.
@@ -12,10 +10,9 @@ import { describeFigureFields } from './figure/figureWords'
 export function AppearanceSection({ doc, edit, rename }: { doc: CharacterDoc; edit: (change: (d: CharacterDoc) => CharacterDoc, group?: string) => void; rename: (name: string) => void }) {
   const p = doc.profile
   const [confirming, setConfirming] = useState(false)
-  // The words come from the mannequin when the character has one (and its model is here), else from the portrait.
-  const copy = useFigureCopy(doc.figure?.model)?.content
-  const source = doc.figure && copy ? 'mannequin' : 'portrait'
-  const wordsOf = (d: CharacterDoc) => (d.figure && copy ? describeFigureFields(copy, d.figure) : describePortrait(d.portrait))
+  // The words come from the portrait (the character creator's look takes its place, roadmap slice C3).
+  const source = 'portrait'
+  const wordsOf = (d: CharacterDoc) => describePortrait(d.portrait)
   // The empty fields it has words for (it has none for a height, a voice or marks).
   const words = wordsOf(doc)
   const empty = emptyAppearanceFields(p).filter(k => words[k] !== '')

@@ -127,12 +127,11 @@ def _build_edition(pf: ProjectFile, book_id: str, listing: BookListing, n: int, 
         )
     if not chapters:
         raise NothingToPublishError("publish at least one chapter before publishing the book")
-    from .world_publishing import freeze_biomes, freeze_figure_models, freeze_world
+    from .world_publishing import freeze_biomes, freeze_world
 
     maps, characters = freeze_world(pf)
     return BookEdition(
         n=n, publishedAt=utcnow(), wordCount=sum(c.words for c in chapters), chapters=chapters, maps=maps, characters=characters,
-        figureModels=freeze_figure_models(pf, characters),
         biomes=freeze_biomes(pf, maps, published_biomes if published_biomes is not None else seed_biomes()),
     )
 

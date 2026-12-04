@@ -61,7 +61,7 @@ _SCREENS: list[tuple[str, list[tuple[str, list[str]]]]] = [
         ("Organizer", ["Bookclub Management"]),
         ("Office", ["Site", "Department", "Team", "Channel", "Desk", "Admin/Helper", "User"]),
         ("Configuration", ["Overview", "Plot", "Maps", "Channels"]),
-        ("Designer", ["Shape editor"]),
+        ("Designer", ["Character creator"]),
         ("Resources", ["Article Builder", "Quiz Builder"]),
         ("Instructor", ["Courses"]),
     ]),

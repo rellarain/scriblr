@@ -53,7 +53,7 @@ def test_an_old_project_is_traced_once_and_written_back(client: TestClient, stor
     rows = client.get(f"/api/projects/{pid}/maps").json()
     assert {r["id"]: r["level"] for r in rows} == {"map_w": "planetary", "map_t": "local"}
     raw = json.loads(path.read_text(encoding="utf-8"))
-    assert raw["schemaVersion"] == 8 and (storage_root / pid / "project.json.v6.bak").exists()
+    assert raw["schemaVersion"] == 9 and (storage_root / pid / "project.json.v6.bak").exists()
     world = raw["maps"]["map_w"]
     assert (world["mapFormat"], world["units"], world["unit"], world["legacyGrid"]) == (3, "imperial", "mi", [6, 4])
     assert world["theme"] == "parchment" and world["kind"] == "world" and world["cells"] == _old_map("map_w", "world", ISLAND)["cells"]  # kept as it was

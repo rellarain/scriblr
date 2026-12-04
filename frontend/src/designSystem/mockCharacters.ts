@@ -1,5 +1,4 @@
-import type { CharacterCreate, CharacterDoc, CharacterFigure, CharacterSummary, ConvertBody, FrozenPortrait } from '../api/types'
-import { normalizeFigure } from '../assets/Interfaces/writer/characters/figure/figureState'
+import type { CharacterCreate, CharacterDoc, CharacterSummary } from '../api/types'
 import { defaultPortrait, normalizePortrait } from '../assets/Interfaces/writer/characters/portrait/defaults'
 import { emptyStory } from '../assets/Interfaces/writer/characters/story'
 import type { MockAnswer } from './mockPresets'
@@ -12,17 +11,15 @@ const fail = (status: number, detail: string): MockAnswer => ({ status, body: { 
 const AT = '2026-11-02T12:00:00.000Z'
 
 export function summaryOf(c: CharacterDoc): CharacterSummary {
-  return { id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait, figure: c.figure ?? null }
+  return { id: c.id, name: c.name, order: c.order, updatedAt: c.updatedAt, portrait: c.portrait }
 }
 
 export function newCharacter(id: string, body: CharacterCreate, order: number): CharacterDoc {
-  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed character', order, portrait: body.portrait ? normalizePortrait(body.portrait) : defaultPortrait(), figure: normalizeFigure(body.figure), look: body.look ?? {}, ...emptyStory(), updatedAt: AT }
+  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed character', order, portrait: body.portrait ? normalizePortrait(body.portrait) : defaultPortrait(), look: body.look ?? {}, ...emptyStory(), updatedAt: AT }
 }
 
-// `frozen` are the portraits the editions of the project hold, by character id (what GET .../frozen answers); the figures that Convert gives them are kept in `editionFigures`.
-export function createMockCharacters(initial: CharacterDoc[] = [], frozen: Record<string, FrozenPortrait[]> = {}) {
+export function createMockCharacters(initial: CharacterDoc[] = []) {
   const cast = new Map<string, CharacterDoc>(initial.map(c => [c.id, c]))
-  const editionFigures = new Map<string, CharacterFigure | null>()
   let next = initial.length + 1
   // Every save stamps a new time, as the server does (the console reads the cast again when a time changes).
   let saves = 1
@@ -40,26 +37,6 @@ export function createMockCharacters(initial: CharacterDoc[] = [], frozen: Recor
     if (rest[0] === 'all' && method === 'GET') return ok([...cast.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)))
     const id = rest[0]
     const found = cast.get(id)
-    if (rest.length === 2 && rest[1] === 'frozen' && method === 'GET') return found ? ok(frozen[id] ?? []) : fail(404, 'Character not found')
-    if (rest.length === 2 && rest[1] === 'convert' && method === 'POST') {
-      if (!found) return fail(404, 'Character not found')
-      const b = body as ConvertBody
-      const figure = normalizeFigure(b.figure)
-      if (!figure) return fail(422, 'the model the figure was made from is not in this project')
-      const states = found.states.map(st => { const f = normalizeFigure(b.states?.[st.id]); return f && st.portrait ? { ...st, figure: { ...f, converted: true } } : st })
-      for (const e of b.editions ?? []) editionFigures.set(`${id}:${e.bookId}:${e.n}`, { ...e.figure, converted: true })
-      const saved: CharacterDoc = { ...found, figure: { ...figure, converted: true }, states, updatedAt: AT }
-      cast.set(id, saved)
-      return ok(saved)
-    }
-    if (rest.length === 2 && rest[1] === 'revert' && method === 'POST') {
-      if (!found) return fail(404, 'Character not found')
-      if (!found.figure?.converted) return fail(409, "this character's mannequin was not made by converting its portrait")
-      for (const key of [...editionFigures.keys()]) if (key.startsWith(`${id}:`)) editionFigures.set(key, null)
-      const saved: CharacterDoc = { ...found, figure: null, states: found.states.map(st => (st.figure?.converted && st.portrait ? { ...st, figure: null } : st)), updatedAt: AT }
-      cast.set(id, saved)
-      return ok(saved)
-    }
     if (method === 'GET') return found ? ok(found) : fail(404, 'Character not found')
     if (method === 'PUT') {
       if (!found) return fail(404, 'Character not found')
@@ -67,7 +44,7 @@ export function createMockCharacters(initial: CharacterDoc[] = [], frozen: Recor
       if (b.id !== id) return fail(422, 'The id does not match.')
       // A relationship is with another character that is there, not with oneself.
       const relationships = (b.relationships ?? []).filter(r => cast.has(r.targetId) && r.targetId !== id)
-      const saved: CharacterDoc = { ...emptyStory(), ...b, relationships, name: b.name.trim() || 'Unnamed character', portrait: normalizePortrait(b.portrait), figure: normalizeFigure(b.figure), states: (b.states ?? []).map(st => ({ ...st, portrait: st.portrait ? normalizePortrait(st.portrait) : null, figure: normalizeFigure(st.figure) })), updatedAt: `2026-11-02T12:${String(Math.floor(saves / 60) % 60).padStart(2, '0')}:${String(saves++ % 60).padStart(2, '0')}.000Z` }
+      const saved: CharacterDoc = { ...emptyStory(), ...b, relationships, name: b.name.trim() || 'Unnamed character', portrait: normalizePortrait(b.portrait), states: (b.states ?? []).map(st => ({ ...st, portrait: st.portrait ? normalizePortrait(st.portrait) : null })), updatedAt: `2026-11-02T12:${String(Math.floor(saves / 60) % 60).padStart(2, '0')}:${String(saves++ % 60).padStart(2, '0')}.000Z` }
       cast.set(id, saved)
       return ok(saved)
     }
@@ -80,7 +57,7 @@ export function createMockCharacters(initial: CharacterDoc[] = [], frozen: Recor
     return fail(405, 'Method not allowed')
   }
 
-  return { route, get cast() { return cast }, get editionFigures() { return editionFigures } }
+  return { route, get cast() { return cast } }
 }
 
 // The cast a preview opens with: two characters with portraits of their own.

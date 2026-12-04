@@ -69,10 +69,6 @@ export const CARD_META: CardMeta[] = [
     summary: "Admin > Office as seven tiles, each with its parts as tabs in its title bar and a picker where it is about one of several things: Site (departments), Department, Team, Channel (a console's helper-checked feedback), Desk (Voting, Toning, Explication), Admin/Helper (training, promote, demote, term, helper hours) and User (hire).",
   },
   {
-    id: 'character-models', dir: 'CharacterModels', title: 'Character models: the designer', group: 'Outline', height: 900,
-    summary: 'The Designer console, where the shapes characters are drawn from are designed: the list of models, a tree of groups, objects and shapes, a canvas with draggable points and curve handles, an inspector, previews at random sizes and the checks, with draft and publish like the Plot presets; and the Configuration page that sets the limits for the models writers design for themselves.',
-  },
-  {
     id: 'characters', dir: 'Characters', title: 'Characters: the cast builder', group: 'Outline', height: 760,
     summary: 'Project > Characters, where the cast is built: the list of characters and, in the Portrait section, a flat portrait card drawn from a set of choices made with picture dropdowns, on one page of collapsible sections (head, hair, face, body, fantasy, card) that scrolls beside the card, with Randomise and a lock for each section.',
   },

@@ -22,7 +22,7 @@ import type { Assignee, ItemPatch, PlanItem, PlanKind, PlanStatus, PlanView } fr
 import { useRoster } from '../../../../staff/rosterStore'
 import type { StaffView } from '../../../../staff/staffTypes'
 import { changePlan, clearPlanError, loadPlan, usePlan } from '../../../../plan/projectPlanStore'
-import { ReorderList } from '../characters/ReorderList'
+import { ReorderList } from './ReorderList'
 import './plan.scss'
 
 // Admin > Project Plan, four pages over one plan (plan/projectPlanStore.ts): **Plan** (the channel list, and for the node chosen its

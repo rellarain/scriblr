@@ -68,34 +68,14 @@ WUI (mockup first):
 - [x] Outline templates, the writer's own: save a book's or a chapter's outline shape and start a new one from it.
 - [x] The Scratchpad converts a note into an outline node, a plotpoint, draft text or a revision flag.
 - [x] Project > History as one timeline (activity, outline and plot snapshots, chapter revisions) with restore where allowed.
-- [ ] Rebuild the character designer and finish Characters (`wui-v1.md`, The character designer), mockup first:
-  - [x] 9a Start from a body: a body template on a proportion guide, body-part templates.
-    - [x] Outlines per edge: each edge of a shape has the outline or not (so a body's outline can run along its silhouette only).
-    - [x] Body templates (six bodies, from the mockup) and the New model chooser.
-    - [x] The proportion guide, drawn on the canvas and snapped to.
-    - [x] Body parts: head, torso, arm, hand, leg, foot, eye, ear, nose, mouth, a lock of hair.
-  - [x] 9b Drawing: smooth and simplify outlines, trace a picture, merge, cut out and split.
-  - [x] 9c Joins: one outline round parts that touch, joint caps.
-  - [x] 9d Rig and posing: bones, smooth bends (skin weights), drag a hand or a foot to pose.
-    - [x] Twins pose: a twin takes its original's pivot points, mirrored, with turns of its own, so the two sides pose apart.
-    - [x] Joint limits: each pivot point named, the Limits section listing every joint (bends from, to), adjusted for sex, age and hypermobility.
-    - [x] The body templates rigged: pivot points at the neck, shoulders, elbows, wrists, hips, knees and ankles with their limits, the pelvis anchored, the hands, feet, elbows and knees posable.
-    - [x] The Pose section: drag to pose, what leads (hand or elbow) and what holds still (shoulder or nothing), reset the pose, save it as a pose and put a saved one back.
-    - [x] Smooth bends: skin weights across a pivot point (paint, smooth, auto), and the shoulder blade following the arm.
-  - [x] 9e Eight angles.
-    - [x] The view bar's front, back and angle back in the shape editor, the Overview's Angles section (the figure from every 45°), the Turning section, the front-only tools at the front.
-    - [x] The body templates drawn at the sides from the mockup's side view, so the ¾ views blend; front-only parts seen from their own side round the front.
-    - [x] Switched off (2026-12-04, the user's wish: "lets just focus on the front view"): every figure is drawn from the front, in the Designer and on the writers' side. The code, the saved angles and the outlines drawn at them are kept behind `FIGURE_ANGLES` (`designerFeatures.ts`); new garments are drafted from the front only.
-  - [ ] 9f Variation: body sliders, forms, colour palettes, clothes in layers (the mockup's Look and Fit pages), in five parts.
-    - [x] 9f-1 Body sliders: body keys on shapes (morph drives, a slider scaling another's key), baked in before the solver so the joints follow; the templates' keys from the six measured bodies; the Overview's Body section (blend up to three bodies, the frame, soft tissue, age and region sliders with their bands, unlock the ranges, reset).
-    - [x] 9f-2 Measurements: the body in cm at the guide's levels (girths from the front and the side), typed values moving the sliders, the shape class (FFIT).
-    - [x] 9f-3 Forms: blend axes (forms that move the base's points, mix with an amount and follow the body) and swap axes (forms drawn freely, owning shapes); the Forms tab, drawing a form on the canvas with its base dashed, front and side; the Overview's Forms with locks and one Roll; starter eye, brow, nose and mouth forms on the templates and the Hairstyles part.
-    - [x] 9f-4 Colour palettes: the genres Realistic, Fantasy and Sci-fi; the ten Monk skin tones with an undertone; a ramp per colour; hair dyes rolled by a chance per genre, eyebrows that follow the hair; the clothes' accent rolled as a colour scheme; the Overview's Colour palettes with a lock per row and one Roll; the Colour tab beside Look and Forms.
-    - [x] 9f-5 Clothes in layers: 23 garment templates drafted on the body from the front and the side; the fixed layers clearing each other; fit chips and ease; fabric presets with stiffness and weight; fitted parts following the body and loose parts hanging; folds by cause, each kept, moved or deleted; outfits in the Overview with a lock per layer and the one Roll; waist length, bust point and across-back.
-  - [ ] 9f-6 Light, line and skin (from the realism review of 2026-12-04): shading in flat hard-edged tones (base, shadow, reflected light) from a light set per model with a handle on the canvas; no outline; cast shadows only where a part is in front (the head on the neck, the hair on the forehead, a garment on what is under it) and a contact shadow on the ground; the biceps kept inside the torso's edge; drawn accents on the face; blush zones; folds as shadow shapes.
-  - [ ] 9g Faces: expressions.
-  - [ ] 9h The writers' designer back on: copies of published models only, everything within the admin's limits.
-  - [ ] 9i A starter model drawn in the shape editor, published on a fresh install; the mannequin's step-by-step editor on it.
+- [ ] The character creator, rebuilt from the interview of 2026-12-04 (`wui-v1.md`, The character creator), mockup first; it replaces the character designer of slice 9 (9a–9f-5 built, 9f-6 mocked up), which was dropped and deleted:
+  - [x] C0 Record and remove: the decisions written down; the old Designer, the writers' mannequin figures, their model copies, seeds, scripts and tests deleted; the portrait builder kept for now as the starter set's source.
+  - [ ] C1 The mockup: the flat look; the writer's creator (tiles, swatches, sliders, the inventory list, the written description); looks through the story; poses and expressions; the admin's editor.
+  - [ ] C2 The base body, the library and the renderer: one stretchable base body (joints, face landmarks, width stations), parts with pins, palettes, poses and expressions in a seeded library; a pure renderer for the figure and its portrait crop; the starter set drawn from the portrait builder.
+  - [ ] C3 The writer's creator in the Portrait section: tiles and sliders, looks per story point, the written description and the look diff; the new look drawn everywhere; the old portraits dropped.
+  - [ ] C4 The admin's editor (the Designer console back): draw a part on the base body, its colour slot and shadow shape, pins by part and by point, its tile, publish.
+  - [ ] C5 Poses and expressions: drag the joints, move the landmarks; the 6 poses and 8 expressions of the starter set, picked from tiles.
+  - [ ] Later: the character sheet with the picture; heads in scenes at the look for that point.
 - [ ] Finish Maps: shapes only with biome hues; lock the environment layer; places over time; routes and travel; story links; generated maps.
 
 UUI (mockup first):
@@ -123,7 +103,6 @@ AUI (mockup first):
 - [ ] Office: build every "soon" tab: site, department and queue and resource analytics; team and person performance; person activity and flags; user engagement and learning; team applications.
 - [ ] Configuration > Overview: site-wide settings (app name, default theme, later-version switches) and a summary of each Configuration page.
 - [ ] Hide the Organizer console in phase 1 (Bookclub Management moves to phase 2).
-- [ ] The admin Designer's switched-off tools back on.
 
 Done:
 - [x] Header: one container for the interface toggles (AUI, HUI | WUI, RUI, LUI) beside the sky toggle.
@@ -196,3 +175,4 @@ More items will be added.
 - 2026-11-29: WUI slice 9f-4 done (colour palettes), from the interview of the same day. New models and the body templates have the genres Realistic, Fantasy and Sci-fi and eight slots: the skin is the ten Monk tones, each cool, neutral or warm (an undertone the slot sets), with fantasy skins and a chrome Roll takes now and then; hair has dyes, drawn by a chance per genre over a natural colour the eyebrows keep; the clothes have an accent, rolled with them as a related, complementary or neutral-plus-one scheme and drawn at the step of its ramp nearest their lightness. Every chosen colour has a ramp its tones and shading come from. The shape editor's Overview chooses the colours (a row per slot with a lock) above one Roll for the forms and the colours; the Colour tab beside Look and Forms makes the palettes and paints the selection. An older model's genres are brought up to date on request (Fiction becomes Realistic, Non-fiction goes).
 - 2026-12-04: Angles switched off: front view only, by the user's wish. The Designer has no back view, angle select, Angles or Turning sections, the form band no Side and a garment no Turning; new garments are drafted with no side keys. On the writers' side the figure editor's View group, the Turn slider and the angle selects in the Story section are hidden, and every figure and scene look is drawn from the front. Saved angles and outlines are kept, behind `FIGURE_ANGLES` in `designerFeatures.ts`.
 - 2026-12-04: WUI slice 9f-6 added (light, line and skin), from the realism review and the interview of the same day: shading in hard-edged base, shadow and reflected-light tones from a per-model light, no outline, cast shadows only where a part is in front, the biceps kept off the torso's edge, drawn face accents, blush zones and folds as shadow shapes. A mockup comes first.
+- 2026-12-04: The character designer was dropped: the user found it "completely wrong" and asked to start over. A five-round interview set out a simpler character creator (the admin builds parts in a simple editor on one stretchable body, writers pick from tiles and a few sliders, flat style with one shadow tone, front only, looks through the story, 6 poses and 8 expressions), recorded in `wui-v1.md` as slices C0 to C5. C0 done: the old Designer, the writers' mannequin figures and their model copies, the body templates and the basic model, their scripts and tests were deleted (project file format 9: the first save of an older file leaves the figures out, the old file kept beside it). The portrait builder stays as the starter set's source until C3. Slice 9's items (9a–9f-5 built, 9f-6, 9g–9i) are replaced.

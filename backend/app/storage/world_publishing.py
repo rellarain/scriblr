@@ -12,7 +12,6 @@ from .book_publishing import chapters_in_order, latest_publication
 from .schema import (
     CHARACTER_SHARE_FIELDS,
     CharacterDoc,
-    CharacterFigure,
     CharacterPortrait,
     EditionCharacter,
     EditionCharacterField,
@@ -21,7 +20,6 @@ from .schema import (
     MapBiome,
     MapDoc,
     OutlineNode,
-    FigureModel,
     ProjectFile,
     ReaderShare,
     named_places,
@@ -57,8 +55,6 @@ class ReaderCharacter(BaseModel):
     id: str
     name: str
     portrait: CharacterPortrait
-    # A character made with the art mannequin is drawn from its figure (the model copy is in `BookExtras.figureModels`); the portrait is its fallback.
-    figure: Optional[CharacterFigure] = None
     fields: list[ReaderCharacterField] = Field(default_factory=list)
     relationships: list[ReaderCharacterLink] = Field(default_factory=list)
 
@@ -70,8 +66,6 @@ class BookExtras(BaseModel):
     reach: int = 0
     maps: list[MapDoc] = Field(default_factory=list)
     characters: list[ReaderCharacter] = Field(default_factory=list)
-    # The copies of models the shown characters' figures are drawn from (key -> copy).
-    figureModels: dict[str, FigureModel] = Field(default_factory=dict)
     # The biomes the shown maps are drawn with (id -> biome), as the edition froze them.
     biomes: dict[str, MapBiome] = Field(default_factory=dict)
     lockedMaps: int = 0
@@ -145,7 +139,6 @@ def freeze_character(doc: CharacterDoc) -> EditionCharacter:
         revealAt=share.revealAt,
         look=doc.look,
         portrait=doc.portrait.model_copy(deep=True),
-        figure=doc.figure.model_copy(deep=True) if doc.figure is not None else None,
         fields=_character_fields(doc),
         relationships=links,
         relationshipsRevealAt=share.reveals.get("relationships"),
@@ -189,12 +182,6 @@ def _visible_map(frozen: EditionMap, reach: int, public_ids: set[str]) -> MapDoc
     )
 
 
-def freeze_figure_models(pf: ProjectFile, characters: list[EditionCharacter]) -> dict[str, FigureModel]:
-    """The copies of models the frozen characters' figures point at, taken from the project (what a new edition holds beside them)."""
-    keys = {c.figure.model for c in characters if c.figure is not None}
-    return {key: pf.figureModels[key].model_copy(deep=True) for key in sorted(keys) if key in pf.figureModels}
-
-
 def biomes_of(docs: list[MapDoc]) -> set[str]:
     """The biome ids some maps are drawn with (their bases and biome shapes)."""
     used: set[str] = set()
@@ -213,8 +200,7 @@ def freeze_biomes(pf: ProjectFile, maps: list[EditionMap], published: list[MapBi
 
 
 def extras_view(
-    book_id: str, maps: list[EditionMap], characters: list[EditionCharacter], reach: int, figure_models: Optional[dict[str, FigureModel]] = None,
-    biomes: Optional[dict[str, MapBiome]] = None,
+    book_id: str, maps: list[EditionMap], characters: list[EditionCharacter], reach: int, biomes: Optional[dict[str, MapBiome]] = None,
 ) -> BookExtras:
     """What a reader who has reached chapter `reach` sees: what is revealed by then, with what is not left out."""
     open_maps = [m for m in maps if shown(m.doc.reader.revealAt, reach)]
@@ -226,7 +212,6 @@ def extras_view(
             id=c.characterId,
             name=c.name,
             portrait=c.portrait or CharacterPortrait(),
-            figure=c.figure,
             fields=[ReaderCharacterField(key=f.key, label=f.label, value=f.value) for f in c.fields if shown(f.revealAt, reach)],
             relationships=(
                 [ReaderCharacterLink(targetId=r.targetId, targetName=names[r.targetId], label=r.label, description=r.description) for r in c.relationships if r.targetId in names and r.targetId != c.characterId]
@@ -236,8 +221,6 @@ def extras_view(
         )
         for c in open_chars
     ]
-    held = figure_models or {}
-    shown_keys = {c.figure.model for c in cards if c.figure is not None}
     visible = [_visible_map(m, reach, public_maps) for m in open_maps]
     frozen_biomes = biomes or {}
     return BookExtras(
@@ -245,7 +228,6 @@ def extras_view(
         reach=reach,
         maps=visible,
         characters=cards,
-        figureModels={key: held[key] for key in sorted(shown_keys) if key in held},
         biomes={bid: frozen_biomes[bid] for bid in sorted(biomes_of(visible)) if bid in frozen_biomes},
         lockedMaps=len(maps) - len(open_maps),
         lockedCharacters=len(characters) - len(open_chars),
@@ -256,7 +238,7 @@ def preview(pf: ProjectFile, book_id: str, chapter: int, published_biomes: Optio
     """The author's preview: the maps and characters as they are now, shown as a reader who has reached `chapter` would see them."""
     maps, characters = freeze_world(pf)
     biomes = freeze_biomes(pf, maps, published_biomes if published_biomes is not None else seed_biomes())
-    return extras_view(book_id, maps, characters, max(0, chapter), freeze_figure_models(pf, characters), biomes)
+    return extras_view(book_id, maps, characters, max(0, chapter), biomes)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------ the author's chapters and warnings

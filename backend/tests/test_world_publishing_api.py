@@ -85,7 +85,7 @@ def test_nothing_is_shown_until_it_is_published(client: TestClient) -> None:
     _share_character(client, w["pid"], "Ada", {"published": False, "fields": ["role"]})
     _publish(client, w)
     assert _extras(client, w) == {
-        "bookId": w["book"], "reach": 0, "maps": [], "characters": [], "figureModels": {}, "biomes": {}, "lockedMaps": 0, "lockedCharacters": 0,
+        "bookId": w["book"], "reach": 0, "maps": [], "characters": [], "biomes": {}, "lockedMaps": 0, "lockedCharacters": 0,
     }
 
 

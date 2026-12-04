@@ -10,8 +10,7 @@ import { emptyStory } from '../assets/Interfaces/writer/characters/story'
 import { defaultPortrait } from '../assets/Interfaces/writer/characters/portrait/defaults'
 import { getExtrasPreview, getReaderExtras } from './bookPublishing'
 import { getBookExtras } from './reader'
-import { convertCharacter, createCharacter, deleteCharacter, getCharacter, getFrozenPortraits, listAllCharacters, listCharacters, putCharacter, revertCharacter } from './charactersApi'
-import { addFigureModel, listFigureModels } from './figureModelsApi'
+import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter } from './charactersApi'
 import { discardBiomeChanges, getBiomeCatalog, getProjectBiomes, getPublishedBiomes, publishBiomes, putBiomeDraft, putProjectBiomes, restoreBiomeVersion } from './mapBiomesApi'
 import { createItem, deleteItem, getItem, listAllItems, listItems, putItem } from './itemsApi'
 import { createMap, deleteMap, getMap, listMaps, listPlaces, putMap, createMapVersion } from './mapsApi'
@@ -19,7 +18,6 @@ import { getOutline, putOutline } from './outlineApi'
 import { getPlot, putPlot } from './plotApi'
 import { createProject, deleteProject, getProject, getProjectsOverview, updateProject } from './projectsApi'
 import { discardPresetChanges, getPresets, getPublishedPresets, publishPreset, putPresets, restorePresetVersion, unpublishPreset } from './presetsApi'
-import { addBasicModel, basicUpdateAvailable, discardModelChanges, getModels, getPublishedModels, getWriterLimits, myModelsApi, publishModel, putModels, putWriterLimits, restoreModelVersion, unpublishModel, updateBasicModel } from './characterModelsApi'
 import { listPublications, publishChapter } from './publicationFetch'
 import { clearCompleted, enrol, getTraining, leave, recordAttempt, saveTrainingContent, setCompleted } from './trainingApi'
 
@@ -38,7 +36,6 @@ function answerWith(body: unknown = {}, init: { ok?: boolean; status?: number } 
 const TREE = { schemaVersion: 2, nodes: [] }
 const MAP = { schemaVersion: 2, id: ID, title: 'W', level: 'planetary' as const, mapFormat: 2, base: { biome: 'saltwater', height: -3000 }, units: 'metric' as const, parentId: null, order: 0, width: 2, height: 2, cellSize: 1, unit: 'cells', pace: null, layers: [], symbols: [], labels: [], shapes: [], scaleBar: true, compass: true, legend: false, updatedAt: '2026-01-01T00:00:00Z' }
 const ITEM = { schemaVersion: 2, id: ID, name: 'Key', order: 0, kind: 'tool', description: '', notes: '', color: '', holdings: [], updatedAt: '2026-01-01T00:00:00Z' }
-const FIGURE = { model: 'aabbccddeeff', values: {}, forms: {}, hidden: [], colours: {}, palette: null, tile: '#e6d6c3', fall: 'down' as const, locks: [], zoff: {}, mine: [], genre: null }
 const CHARACTER = { schemaVersion: 2, id: ID, name: 'Ada', order: 0, portrait: defaultPortrait(), ...emptyStory(), updatedAt: '2026-01-01T00:00:00Z' }
 const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> = [
   ['getTraining', () => getTraining(), 'GET', '/api/training'],
@@ -73,15 +70,10 @@ const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ['deleteMap', () => deleteMap(ID, ID), 'DELETE', `/api/projects/${ESC}/maps/${ESC}`],
   ['listCharacters', () => listCharacters(ID), 'GET', `/api/projects/${ESC}/characters`],
   ['listAllCharacters', () => listAllCharacters(ID), 'GET', `/api/projects/${ESC}/characters/all`],
-  ['listFigureModels', () => listFigureModels(ID), 'GET', `/api/projects/${ESC}/figure-models`],
-  ['addFigureModel', () => addFigureModel(ID, { modelId: 'adult' }), 'POST', `/api/projects/${ESC}/figure-models`, { modelId: 'adult' }],
   ['createCharacter', () => createCharacter(ID, { name: 'Ada' }), 'POST', `/api/projects/${ESC}/characters`, { name: 'Ada' }],
   ['getCharacter', () => getCharacter(ID, ID), 'GET', `/api/projects/${ESC}/characters/${ESC}`],
   ['putCharacter', () => putCharacter(ID, CHARACTER), 'PUT', `/api/projects/${ESC}/characters/${ESC}`, CHARACTER],
   ['deleteCharacter', () => deleteCharacter(ID, ID), 'DELETE', `/api/projects/${ESC}/characters/${ESC}`],
-  ['getFrozenPortraits', () => getFrozenPortraits(ID, ID), 'GET', `/api/projects/${ESC}/characters/${ESC}/frozen`],
-  ['convertCharacter', () => convertCharacter(ID, ID, { figure: FIGURE, states: {}, editions: [] }), 'POST', `/api/projects/${ESC}/characters/${ESC}/convert`, { figure: FIGURE, states: {}, editions: [] }],
-  ['revertCharacter', () => revertCharacter(ID, ID), 'POST', `/api/projects/${ESC}/characters/${ESC}/revert`, {}],
   ['listItems', () => listItems(ID), 'GET', `/api/projects/${ESC}/items`],
   ['listAllItems', () => listAllItems(ID), 'GET', `/api/projects/${ESC}/items/all`],
   ['createItem', () => createItem(ID, { name: 'Key' }), 'POST', `/api/projects/${ESC}/items`, { name: 'Key' }],
@@ -110,25 +102,6 @@ const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ['unpublishPreset', () => unpublishPreset(ID), 'POST', `/api/presets/${ESC}/unpublish`],
   ['discardPresetChanges', () => discardPresetChanges(ID), 'POST', `/api/presets/${ESC}/discard`],
   ['restorePresetVersion', () => restorePresetVersion(ID, 3), 'POST', `/api/presets/${ESC}/restore/3`],
-  ['getModels', () => getModels(), 'GET', '/api/character-models'],
-  ['putModels', () => putModels({ models: [] }), 'PUT', '/api/character-models', { models: [] }],
-  ['getPublishedModels', () => getPublishedModels(), 'GET', '/api/character-models/published'],
-  ['addBasicModel', () => addBasicModel(), 'POST', '/api/character-models/basic'],
-  ['basicUpdateAvailable', () => basicUpdateAvailable(), 'GET', '/api/character-models/basic/update'],
-  ['updateBasicModel', () => updateBasicModel(), 'POST', '/api/character-models/basic/update'],
-  ['publishModel', () => publishModel(ID), 'POST', `/api/character-models/${ESC}/publish`],
-  ['unpublishModel', () => unpublishModel(ID), 'POST', `/api/character-models/${ESC}/unpublish`],
-  ['discardModelChanges', () => discardModelChanges(ID), 'POST', `/api/character-models/${ESC}/discard`],
-  ['restoreModelVersion', () => restoreModelVersion(ID, 3), 'POST', `/api/character-models/${ESC}/restore/3`],
-  ['myModelsApi.get', () => myModelsApi.get(), 'GET', '/api/my-models'],
-  ['myModelsApi.put', () => myModelsApi.put({ models: [] }), 'PUT', '/api/my-models', { models: [] }],
-  ['myModelsApi.published', () => myModelsApi.published(), 'GET', '/api/my-models/published'],
-  ['myModelsApi.publish', () => myModelsApi.publish(ID), 'POST', `/api/my-models/${ESC}/publish`],
-  ['myModelsApi.unpublish', () => myModelsApi.unpublish(ID), 'POST', `/api/my-models/${ESC}/unpublish`],
-  ['myModelsApi.discard', () => myModelsApi.discard(ID), 'POST', `/api/my-models/${ESC}/discard`],
-  ['myModelsApi.restore', () => myModelsApi.restore(ID, 3), 'POST', `/api/my-models/${ESC}/restore/3`],
-  ['getWriterLimits', () => getWriterLimits(), 'GET', '/api/my-models/limits'],
-  ['putWriterLimits', () => putWriterLimits({ points: 24, shapesPerObject: 36, objectsPerGroup: 24, shapes: 300, objects: 100, groups: 60, sliders: 60, copyKb: 600, models: 20 }), 'PUT', '/api/my-models/limits', { points: 24, shapesPerObject: 36, objectsPerGroup: 24, shapes: 300, objects: 100, groups: 60, sliders: 60, copyKb: 600, models: 20 }],
   ['putMomentDraft', () => putMomentDraft(ID, ID, ID, 'Text'), 'PUT', `/api/projects/${ESC}/draft/chapter/${ESC}/moment/${ESC}`, { outlineNodeId: ID, body: 'Text' }],
 ]
 
