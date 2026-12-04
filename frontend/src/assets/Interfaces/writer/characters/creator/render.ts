@@ -7,7 +7,8 @@ import { lerp, outline, shade, type OutlinePoint, type Pt } from './geometry'
 //
 // Each point of a part is in the frame of its area: the head's (across from the middle, down from the crown to the chin), the neck's, the torso's (its half width at each
 // height) or a limb segment's (along it from joint to joint, across by its half width there). So a part follows the body when the sliders stretch it and when a pose moves it.
-// A paired part is drawn on both sides (the left mirrored). A pinned point follows another area, or a face landmark that the expression moves.
+// A paired part is drawn on both sides (the left mirrored). A shape may be in another area than its part's (a garment's sleeves and legs). A pinned point follows another
+// area, or a face landmark that the expression moves.
 
 export interface DrawnShape { d: string; fill: string; z: number; part: string }
 export interface Box { x: number; y: number; w: number; h: number }
@@ -84,19 +85,19 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   for (const part of partsOf(lib, look)) {
     for (const k of (part.paired ? [1, -1] : [1]) as Array<1 | -1>) {
       const fr = sides[k]
-      const place = (p: CreatorPoint, pin: CreatorPin | undefined): OutlinePoint => {
+      const place = (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea): OutlinePoint => {
         let at: Pt
         if (pin && 'landmark' in pin) {
           const lm = landmarkAt(F, moves, pin.landmark, k)
-          at = lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[part.area](p[0], p[1])
+          at = lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[area](p[0], p[1])
         } else if (pin) at = fr[pin.area](pin.u, pin.v)
-        else at = fr[part.area](p[0], p[1])
+        else at = fr[area](p[0], p[1])
         x0 = Math.min(x0, at[0]); x1 = Math.max(x1, at[0]); y0 = Math.min(y0, at[1]); y1 = Math.max(y1, at[1])
         return p[2] ? [at[0], at[1], 1] : at
       }
       for (const shape of part.shapes) {
         if (shape.points.length < 3 || (shape.side && shape.side !== (k === 1 ? 'R' : 'L'))) continue
-        const pts = shape.points.map((p, i) => place(p, shape.pins?.[String(i)]))
+        const pts = shape.points.map((p, i) => place(p, shape.pins?.[String(i)], shape.area ?? part.area))
         const colour = colourOf(lib, look, shape.slot ?? part.slot)
         drawn.push({ d: outline(pts), fill: shape.tone === 'shadow' ? shade(colour) : colour, z: shape.z ?? part.z, part: part.id, order: order++ })
       }

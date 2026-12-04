@@ -413,14 +413,14 @@ function CharactersCard() {
 }
 
 // The character creator's renderer: the starter set's bare body at a few of the sliders, and a portrait crop (the colours are the character's own, the same in every zone).
-// Characters at the sliders, each with its own face, hair and colours (the starter set's parts, C2b).
+// Characters at the sliders, each with its own face, hair, clothes and colours (the starter set's parts, C2b and C2c).
 type FigureLook = [string, Partial<CreatorBodySliders>, CreatorLook['parts'], CreatorLook['colours']]
 const FIGURES: FigureLook[] = [
-  ['Average', {}, { hair: ['hair.sidepart'] }, { skin: '#c68e6a', hair: '#3a2a20' }],
-  ['Heavier', { build: 1, waist: 1.2 }, { head: ['head.round'], hair: ['hair.receding'], facialHair: ['facial.full'] }, { skin: '#e3b896', hair: '#7a4a2a' }],
-  ['Slighter', { build: -1, shoulders: 0.85 }, { hair: ['hair.bob'], eyes: ['eyes.doe'] }, { skin: '#9a6a46', hair: '#1f1a1a', eyes: '#3b2a1e' }],
-  ['Taller', { height: 1 }, { hair: ['hair.afro'], nose: ['nose.broad'], mouth: ['mouth.full'] }, { skin: '#5e3c28', hair: '#1f1a1a', lips: '#8a5546' }],
-  ['Child', { age: 'child' }, { hair: ['hair.pigtails'], marks: ['marks.freckles'] }, { skin: '#f6ddc9', hair: '#b45a2c', eyes: '#4f6b3d' }],
+  ['Average', {}, { hair: ['hair.sidepart'], top: ['top.shirt'], bottom: ['bottom.trousers'], shoes: ['shoes.sneakers'] }, { skin: '#c68e6a', hair: '#3a2a20', cloth1: '#e9dfc8', cloth2: '#2f4a5a', cloth3: '#4a3121' }],
+  ['Heavier', { build: 1, waist: 1.2 }, { head: ['head.round'], hair: ['hair.receding'], facialHair: ['facial.full'], top: ['top.hoodie'], bottom: ['bottom.cargo'], shoes: ['shoes.boots'] }, { skin: '#e3b896', hair: '#7a4a2a', cloth1: '#7b8440', cloth2: '#c9b38c', cloth3: '#4a3121' }],
+  ['Slighter', { build: -1, shoulders: 0.85 }, { hair: ['hair.bob'], eyes: ['eyes.doe'], dress: ['dress.sundress'], shoes: ['shoes.flats'], accessory: ['accessory.roundglasses'] }, { skin: '#9a6a46', hair: '#1f1a1a', eyes: '#3b2a1e', cloth1: '#e3b23c', cloth3: '#a5492f', metal: '#c9a54a' }],
+  ['Taller', { height: 1 }, { hair: ['hair.afro'], nose: ['nose.broad'], mouth: ['mouth.full'], top: ['top.turtleneck'], bottom: ['bottom.slim'], outer: ['outer.longcoat'], shoes: ['shoes.boots'], accessory: ['accessory.scarf'] }, { skin: '#5e3c28', hair: '#1f1a1a', lips: '#8a5546', cloth1: '#2f2c2b', cloth2: '#3d4652', cloth3: '#8d5a3b', accent: '#b5322e' }],
+  ['Child', { age: 'child' }, { hair: ['hair.pigtails'], marks: ['marks.freckles'], top: ['top.tee'], bottom: ['bottom.shorts'], shoes: ['shoes.sneakers'] }, { skin: '#f6ddc9', hair: '#b45a2c', eyes: '#4f6b3d', cloth1: '#7fa7c9', cloth2: '#7b8440', cloth3: '#a5492f' }],
 ]
 // Faces from the starter set, as portrait crops.
 const FACES: Array<[string, CreatorLook['parts'], CreatorLook['colours']]> = [

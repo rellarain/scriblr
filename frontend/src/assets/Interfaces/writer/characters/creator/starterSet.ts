@@ -4,20 +4,18 @@ import { drawnOf } from '../portrait/scene'
 import { rigOf } from '../portrait/rig'
 import { figureOf, torsoWidth } from './figure'
 import { lerp, type Pt } from './geometry'
+import { clipU, limbOutline, limbShadow, pt, round, shape, torsoGeo, torsoShadow } from './starterGeo'
 import faceJson from './starterFace.json?raw'
+import { clothesParts } from './starterClothes'
 
 // The starter set of the character creator's library, as Claude draws it (C2): the base body measured from the portrait builder's average adult and the C1 prototype's
 // proportions, and the parts drawn in their areas' frames. `npm run creator-seed` writes it to backend/app/seed/character_library.json, what a new install starts from.
 // C2a: the base body and the bare body's parts. C2b: the face and hair, taken from the portrait builder's drawings (starterFace.json, written by
-// `npm run creator-portrait` from scripts/creator-seed/fromPortrait.ts), and the six poses. Clothes (C2c) and item pictures (C2d) follow.
+// `npm run creator-portrait` from scripts/creator-seed/fromPortrait.ts), and the six poses. C2c: the clothes and accessories (starterClothes.ts). Item pictures (C2d) follow.
 
-export const SEED_VERSION = 2
+export const SEED_VERSION = 3
 
 type P = CreatorPoint
-// Rounded, and never -0 (which the seed file, being JSON, writes as 0).
-const round = (n: number) => Math.round(n * 1000) / 1000 || 0
-const pt = (u: number, v: number, corner = false): P => (corner ? [round(u), round(v), 1] : [round(u), round(v)])
-const shape = (points: P[], tone: 'base' | 'shadow' = 'base', extra: Partial<CreatorShape> = {}): CreatorShape => ({ points, tone, ...extra })
 
 // ---- the base body ----
 export function baseBody(): CreatorBody {
@@ -71,78 +69,22 @@ export function baseBody(): CreatorBody {
 }
 
 // ---- the bare body ----
-// A limb segment's outline in its frame: both edges along it, with a round cap at each end (in the frame's units: a cap is as long as the half width over the length).
-function segment(capA: number, capB: number, steps = 10): P[] {
-  const out: P[] = []
-  for (let i = 0; i <= steps; i += 1) out.push(pt(1, i / steps))
-  for (let i = 1; i < 10; i += 1) { const a = (Math.PI * i) / 10; out.push(pt(Math.cos(a), 1 + Math.sin(a) * capB)) }
-  for (let i = steps; i >= 0; i -= 1) out.push(pt(-1, i / steps))
-  for (let i = 1; i < 10; i += 1) { const a = Math.PI + (Math.PI * i) / 10; out.push(pt(Math.cos(a), Math.sin(a) * capA)) }
-  return out
-}
-// The band of shadow down the side away from the light (the light comes from the upper left: the right of the picture is in shadow): on a right limb its outer side, on a
-// left limb its inner side. Shadows lie a half layer over the bases of their limb (`z`), so the round cap of the next segment never covers the shadow of the one before.
-function segmentShadow(from: number, to: number, z: number, frac = 0.34): CreatorShape[] {
-  // The inner edge comes in from the outline at each end (a band that tapers off, never a cut end).
-  const band = (s: 1 | -1): P[] => {
-    const edge: P[] = [], inner: P[] = []
-    for (let i = 0; i <= 10; i += 1) {
-      const t = i / 10, v = lerp(from, to, t), depth = Math.min(1, t / 0.18, (1 - t) / 0.12)
-      edge.push(pt(s, v))
-      if (i > 0 && i < 10) inner.push(pt(s * (1 - 2 * frac * depth), v))
-    }
-    return [...edge, ...inner.reverse()]
-  }
-  return [shape(band(1), 'shadow', { side: 'R', z }), shape(band(-1), 'shadow', { side: 'L', z })]
-}
-// A shape clipped to one side of a line across it (u at or beyond `c` on the side `keep`).
-function clipU(pts: P[], c: number, keep: 1 | -1): P[] {
-  const inside = (p: P) => (keep > 0 ? p[0] >= c : p[0] <= c)
-  const out: P[] = []
-  for (let i = 0; i < pts.length; i += 1) {
-    const a = pts[i], b = pts[(i + 1) % pts.length]
-    if (inside(a)) out.push(a)
-    if (inside(a) !== inside(b)) { const t = (c - a[0]) / (b[0] - a[0]); out.push(pt(c, lerp(a[1], b[1], t))) }
-  }
-  return out
-}
-
 const HAND: Array<[number, number]> = [[-9.5, -2], [9.5, -2], [11.5, 12], [12.2, 28], [11.2, 42], [8.6, 56], [5, 66], [0.5, 71], [-3.5, 69], [-6.8, 60], [-9, 47], [-10.6, 32], [-10.5, 14]]
 const THUMB: Array<[number, number]> = [[-7, 10], [-12.5, 21], [-14.2, 33], [-12.4, 43], [-8.6, 48], [-6.2, 44], [-6.4, 33], [-5.2, 21]]
 const FOOT: Array<[number, number, number?]> = [[-0.95, -0.1], [0.95, -0.1], [1.15, 0.42], [1.5, 0.74], [1.45, 0.97, 1], [-1.05, 1, 1], [-1.22, 0.74], [-1.1, 0.34]]
 
 export function bareBody(body: CreatorBody): CreatorPart[] {
-  const B = body.below
-  const nb = body.head.chin + B * body.neck.f
-  const crotch = body.head.chin + B * body.torso[body.torso.length - 1].f
-  const H = body.head.chin - body.head.top
-  const neckTop = body.head.chin - H * 0.24
-  const y = (f: number) => body.head.chin + B * f
-  const tv = (yy: number) => (yy - nb) / (crotch - nb)
-  const st = (id: string) => body.torso.find(t => t.id === id)!
-  const widths = [{ y: nb, half: body.torso[0].half }, ...body.torso.map(t => ({ y: y(t.f), half: t.half }))]
-  const halfAt = (yy: number) => {
-    if (yy <= widths[0].y) return widths[0].half
-    for (let i = 1; i < widths.length; i += 1) if (yy <= widths[i].y) { const u = (yy - widths[i - 1].y) / (widths[i].y - widths[i - 1].y); return lerp(widths[i - 1].half, widths[i].half, (1 - Math.cos(u * Math.PI)) / 2) }
-    return widths[widths.length - 1].half
-  }
-  const tp = (x: number, yy: number, corner = false) => pt(x / halfAt(yy), tv(yy), corner)
-  const S = st('shoulders').half + 6, N = body.neck.half
-  const sy = y(st('shoulders').f) - 10, armpit = y(st('chest').f), bust = y(st('bust').f), ribs = y(st('ribs').f), waist = y(st('waist').f), belly = y(st('belly').f), hipY = y(st('hips').f)
-  const hipJx = body.hip.u * st('hips').half
+  const T = torsoGeo(body)
+  const { nb, crotch, tv, nv, halfAt, tp, S, N, sy, armpit, bust, ribs, waist, belly, hipY, hipJx } = T
   // The right half of the torso, from the neck down; its neck point follows the neck (so the shoulders slider never moves it).
   const right: P[] = [tp(N, nb - 2), tp(N + (S - N) * 0.35, nb + 2), tp(S - 13, sy - 2), tp(S - 6, sy + 10), tp(halfAt(armpit), armpit), tp(halfAt(bust), bust), tp(halfAt(ribs), ribs), tp(halfAt(waist), waist), tp(halfAt(belly), belly), tp(halfAt(hipY), hipY), tp(halfAt(crotch) - 0.5, crotch - 4), tp(hipJx * 0.9, crotch + 4)]
   const torsoPts: P[] = [...right, pt(0, tv(crotch + 2)), ...right.slice().reverse().map(([u, v, c]) => (c ? [-u, v, 1] : [-u, v]) as P)]
   const neckPin: CreatorPin = { area: 'neck', u: 1, v: 0.96 }
   const torsoPins: Record<string, CreatorPin> = { 0: neckPin, [String(torsoPts.length - 1)]: { area: 'neck', u: -1, v: 0.96 } }
-  const shadowYs = Array.from({ length: 13 }, (_, i) => lerp(armpit - 18, crotch - 4, i / 12))
-  const torsoShadow: P[] = [...shadowYs.map(yy => pt(1, tv(yy))), ...shadowYs.slice(1, -1).reverse().map((yy, i, all) => { const t = 1 - (i + 1) / (all.length + 1); return pt(1 - 0.32 * Math.min(1, t / 0.2, (1 - t) / 0.25), tv(yy)) })]
   const navelV = tv(waist + 18), navelU = 1.4 / halfAt(waist + 18), navelH = 2 / (crotch - nb)
   // The neck: from inside the head to a little under its base (the torso lies over its foot); the head's shadow on it, and its far side in shadow.
-  const nv = (yy: number) => (yy - neckTop) / (nb - neckTop)
   const chinV = nv(body.head.chin)
-  const L = body.limbs
-  const cap = (limb: keyof CreatorBody['limbs'], at: 'start' | 'end') => { const w = L[limb].widths[at === 'start' ? 0 : L[limb].widths.length - 1].half; return w / L[limb].length }
+  const bare = () => 0
 
   const hand = HAND.map(([u, v]) => pt(u / 10.5, v / 72))
   const thumb = THUMB.map(([u, v]) => pt(u / 10.5, v / 72))
@@ -151,8 +93,8 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
 
   const part = (id: string, name: string, area: CreatorPart['area'], z: number, shapes: CreatorShape[], paired = false): CreatorPart => ({ id, name, category: 'body', area, paired, z, slot: 'skin', shapes })
   return [
-    part('body.thigh', 'Thigh', 'thigh', 2, [shape(segment(cap('thigh', 'start'), cap('thigh', 'end'))), ...segmentShadow(0.2, 1, 2.5)], true),
-    part('body.shin', 'Shin', 'shin', 2, [shape(segment(cap('shin', 'start'), cap('shin', 'end'))), ...segmentShadow(0, 1, 2.5)], true),
+    part('body.thigh', 'Thigh', 'thigh', 2, [shape(limbOutline(body, 'thigh', bare)), ...limbShadow(body, 'thigh', bare, 0.2, 1, 2.5)], true),
+    part('body.shin', 'Shin', 'shin', 2, [shape(limbOutline(body, 'shin', bare)), ...limbShadow(body, 'shin', bare, 0, 1, 2.5)], true),
     part('body.foot', 'Foot', 'foot', 3, [shape(foot), shape(clipU(foot, 0.45, 1), 'shadow', { side: 'R' }), shape(clipU(foot, -0.45, -1), 'shadow', { side: 'L' })], true),
     part('body.neck', 'Neck', 'neck', 9, [
       shape([pt(-1, 0, true), pt(1, 0, true), pt(1.02, 1.12), pt(-1.02, 1.12)]),
@@ -161,11 +103,11 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
     ]),
     part('body.torso', 'Torso', 'torso', 10, [
       shape(torsoPts, 'base', { pins: torsoPins }),
-      shape(torsoShadow, 'shadow'),
+      shape(torsoShadow(T, armpit - 18, crotch - 4), 'shadow'),
       shape([pt(-navelU, navelV), pt(navelU, navelV), pt(navelU * 0.9, navelV + navelH), pt(-navelU * 0.9, navelV + navelH)], 'shadow'),
     ]),
-    part('body.upperArm', 'Upper arm', 'upperArm', 12, [shape(segment(cap('upperArm', 'start'), cap('upperArm', 'end'))), ...segmentShadow(0, 1, 12.5)], true),
-    part('body.foreArm', 'Forearm', 'foreArm', 12, [shape(segment(cap('foreArm', 'start'), cap('foreArm', 'end'))), ...segmentShadow(0, 1, 12.5)], true),
+    part('body.upperArm', 'Upper arm', 'upperArm', 12, [shape(limbOutline(body, 'upperArm', bare)), ...limbShadow(body, 'upperArm', bare, 0, 1, 12.5)], true),
+    part('body.foreArm', 'Forearm', 'foreArm', 12, [shape(limbOutline(body, 'foreArm', bare)), ...limbShadow(body, 'foreArm', bare, 0, 1, 12.5)], true),
     part('body.hand', 'Hand', 'hand', 14, [
       shape(thumbShadow, 'shadow'), shape(hand),
       shape(clipU(hand, 6.4 / 10.5, 1), 'shadow', { side: 'R' }), shape(clipU(hand, -6.4 / 10.5, -1), 'shadow', { side: 'L' }),
@@ -260,7 +202,7 @@ export function starterLibrary(): CharacterLibrary {
     schemaVersion: 1,
     seedVersion: SEED_VERSION,
     body,
-    parts: [...bareBody(body), ...faceParts()],
+    parts: [...bareBody(body), ...faceParts(), ...clothesParts(body)],
     palettes: starterPalettes(),
     poses: starterPoses(body),
     expressions: [{ id: 'neutral', name: 'Neutral', moves: {} }],

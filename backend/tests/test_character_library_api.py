@@ -32,15 +32,20 @@ def test_every_starter_part_reads_whole() -> None:
     assert [p.id for p in seed.parts] == [p["id"] for p in raw["parts"]]
     for kept, part in zip(seed.parts, raw["parts"]):
         assert [len(s.points) for s in kept.shapes] == [len(s["points"]) for s in part["shapes"]]
-    assert {p.category for p in seed.parts} >= {"body", "head", "ears", "eyes", "brows", "nose", "mouth", "facialHair", "marks", "hair"}
+    assert {p.category for p in seed.parts} >= {"body", "head", "ears", "eyes", "brows", "nose", "mouth", "facialHair", "marks", "hair", "top", "bottom", "dress", "outer", "shoes", "accessory"}
+    # A garment's shapes lie in several areas (a shirt's body on the torso, its sleeves on the arms).
+    shirt = next(p for p in seed.parts if p.id == "top.shirt")
+    assert {s.area or shirt.area for s in shirt.shapes} == {"torso", "upperArm", "foreArm"}
     assert [p.id for p in seed.poses] == ["standing", "sitting", "walking", "crossed", "hips", "pointing"]
 
 
 def test_a_part_is_repaired_or_dropped_never_refused() -> None:
     shape = CreatorShape.model_validate({
         "points": [[0, 0], [1, 0, 1], ["x", 2], [0.5, float("inf")], [0.5, 1, 7], [99, 0]], "tone": "glow", "slot": "nope", "side": "M",
-        "pins": {"0": {"area": "torso", "u": 1, "v": 0.5}, "1": {"landmark": "mouthCorner", "du": 0.1}, "2": {"area": "tail"}, "x": {"area": "neck"}},
+        "pins": {"0": {"area": "torso", "u": 1, "v": 0.5}, "1": {"landmark": "mouthCorner", "du": 0.1}, "2": {"area": "tail"}, "x": {"area": "neck"}}, "area": "tail",
     })
+    assert shape.area is None
+    assert CreatorShape.model_validate({"points": [[0, 0], [1, 0], [1, 1]], "area": "thigh"}).area == "thigh"
     assert shape.points == [[0, 0], [1, 0, 1], [0.5, 1], [40, 0]]
     assert (shape.tone, shape.slot, shape.side) == ("base", None, None)
     assert shape.pins == {"0": {"area": "torso", "u": 1, "v": 0.5}, "1": {"landmark": "mouthCorner", "du": 0.1, "dv": 0}}

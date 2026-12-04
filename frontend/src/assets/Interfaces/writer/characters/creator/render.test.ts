@@ -81,6 +81,17 @@ describe('the renderer', () => {
     expect(nums(arm.shapes[1].d)[0][0]).toBeCloseTo(sk.L.shoulder[0], 1)
   })
 
+  it('draws a shape in its own area when it names one (a garment\'s sleeve on the arm, its body on the torso)', () => {
+    const F = figureOf(BODY)
+    const sk = skeletonOf(F)
+    const garment = part('g', { paired: true, shapes: [{ points: square(0.5, 0, 0.5), tone: 'base' }, { points: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], tone: 'base', area: 'upperArm' }] })
+    const d = renderLook(lib([garment]), look())
+    expect(d.shapes).toHaveLength(4)
+    expect(nums(d.shapes[0].d)[0][1]).toBeCloseTo(F.neck.base)
+    near(nums(d.shapes[1].d)[0], sk.R.shoulder[0], sk.R.shoulder[1])
+    expect(nums(d.shapes[3].d)[0][0]).toBeCloseTo(sk.L.shoulder[0], 1)
+  })
+
   it('draws a base or its one shadow tone, in the slot\'s colour from the look, the palette or a plain one', () => {
     const d = renderLook(lib([part('t', { shapes: [{ points: square(), tone: 'base' }, { points: square(0.5), tone: 'shadow' }, { points: square(0.2), tone: 'base', slot: 'cloth1' }] })]), look())
     expect(d.shapes.map(s => s.fill)).toEqual(['#d9a07a', shade('#d9a07a'), colourOf(lib([]), look(), 'cloth1')])
@@ -155,7 +166,8 @@ describe('the starter set', () => {
 
   it('has the face and hair from the portrait builder and the six poses, each pose moving the figure', () => {
     const s = starterLibrary()
-    for (const cat of ['head', 'ears', 'eyes', 'brows', 'nose', 'mouth', 'facialHair', 'marks', 'hair'] as const) expect(s.parts.filter(p => p.category === cat).length).toBeGreaterThan(5)
+    for (const cat of ['head', 'ears', 'eyes', 'brows', 'nose', 'mouth', 'facialHair', 'marks', 'hair', 'top', 'bottom', 'dress', 'outer'] as const) expect(s.parts.filter(p => p.category === cat).length).toBeGreaterThan(5)
+    for (const cat of ['shoes', 'accessory'] as const) expect(s.parts.filter(p => p.category === cat).length).toBeGreaterThan(3)
     expect(s.poses.map(p => p.id)).toEqual(['standing', 'sitting', 'walking', 'crossed', 'hips', 'pointing'])
     const F = figureOf(s.body)
     const standing = skeletonOf(F, s.poses[0])

@@ -66,6 +66,8 @@ class CreatorShape(BaseModel):
     # Pinned points by index: {"area", "u", "v"} or {"landmark", "du", "dv"}.
     pins: dict[str, dict[str, Any]] = Field(default_factory=dict)
     side: Optional[Literal["R", "L"]] = None
+    # Else the part's area: a garment is one part with shapes on the torso, the arms and the legs.
+    area: Optional[str] = None
 
     @field_validator("points", mode="before")
     @classmethod
@@ -99,6 +101,11 @@ class CreatorShape(BaseModel):
     @classmethod
     def _side(cls, value: Any) -> Any:
         return value if value in ("R", "L") else None
+
+    @field_validator("area", mode="before")
+    @classmethod
+    def _area(cls, value: Any) -> Any:
+        return value if value in CREATOR_AREAS else None
 
     @field_validator("pins", mode="before")
     @classmethod

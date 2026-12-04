@@ -690,6 +690,8 @@ export interface CreatorShape {
   pins?: Record<string, CreatorPin>
   // Drawn only on the right (R, x over 100) or the left (L) instance of a paired part: the light comes from the upper left, so a shadow keeps to the same side of the picture.
   side?: 'R' | 'L'
+  // Else the part's area: a garment is one part with shapes on the torso, the arms and the legs (a paired part's torso shapes are its right half, mirrored).
+  area?: CreatorArea
 }
 export interface CreatorPart {
   id: string; name: string; category: CreatorCategory; area: CreatorArea
