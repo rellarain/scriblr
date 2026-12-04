@@ -68,12 +68,18 @@ WUI (mockup first):
 - [x] Outline templates, the writer's own: save a book's or a chapter's outline shape and start a new one from it.
 - [x] The Scratchpad converts a note into an outline node, a plotpoint, draft text or a revision flag.
 - [x] Project > History as one timeline (activity, outline and plot snapshots, chapter revisions) with restore where allowed.
+- [ ] Items back in v1, improved, from the interview of 2026-12-04 (`wui-v1.md`, Items), mockup first; before the character creator's C2, whose library brings the item pictures:
+  - [ ] I0 Record and the mockup: the decisions written down; the mockup approved before code.
+  - [ ] I1 Items back on, and the new model: Project > Items, the *Link to…* picker and carried items leave `V2_FEATURES`; a holding names one or more characters, a place, another item (it moves with its container) or nobody, with an amount; an item's states from a chapter or scene on; kinds from a list the admin keeps (the eight of today to start).
+  - [ ] I2 Items near writing: a scene's items in the Outline, the Draft's list of the chapter's items and item names linked in the text, a character's carried items (with what is inside), a place's items on Maps.
+  - [ ] I3 Hand-overs (give, drop, lose, find, put in, take out, split an amount) as one action, and quick add (type a name to make an item where it is needed).
+  - [ ] I4 Spotted in the draft: items named in a chapter's scenes that no holding places there, listed to record.
 - [ ] The character creator, rebuilt from the interview of 2026-12-04 (`wui-v1.md`, The character creator), mockup first; it replaces the character designer of slice 9 (9a–9f-5 built, 9f-6 mocked up), which was dropped and deleted:
   - [x] C0 Record and remove: the decisions written down; the old Designer, the writers' mannequin figures, their model copies, seeds, scripts and tests deleted; the portrait builder kept for now as the starter set's source.
-  - [ ] C1 The mockup: the flat look; the writer's creator (tiles, swatches, sliders, the inventory list, the written description); looks through the story; poses and expressions; the admin's editor.
-  - [ ] C2 The base body, the library and the renderer: one stretchable base body (joints, face landmarks, width stations), parts with pins, palettes, poses and expressions in a seeded library; a pure renderer for the figure and its portrait crop; the starter set drawn from the portrait builder.
-  - [ ] C3 The writer's creator in the Portrait section: tiles and sliders, looks per story point, the written description and the look diff; the new look drawn everywhere; the old portraits dropped.
-  - [ ] C4 The admin's editor (the Designer console back): draw a part on the base body, its colour slot and shadow shape, pins by part and by point, its tile, publish.
+  - [x] C1 The mockup: the flat look; the writer's creator (tiles, swatches, sliders, the inventory list, the written description); looks through the story; poses and expressions; the admin's editor. Approved on 2026-12-04, with Items brought back for the inventory.
+  - [ ] C2 The base body, the library and the renderer: one stretchable base body (joints, face landmarks, width stations), parts with pins, palettes, poses and expressions in a seeded library; a pure renderer for the figure and its portrait crop; the starter set drawn from the portrait builder; item pictures and the starter items.
+  - [ ] C3 The writer's creator in the Portrait section: tiles and sliders, looks per story point, the written description and the look diff; the new look drawn everywhere; the old portraits dropped; the inventory beside the picture, edited there, and worn items tied to accessories and garments.
+  - [ ] C4 The admin's editor (the Designer console back): draw a part on the base body, its colour slot and shadow shape, pins by part and by point, its tile, publish; draw items and keep the list of item kinds.
   - [ ] C5 Poses and expressions: drag the joints, move the landmarks; the 6 poses and 8 expressions of the starter set, picked from tiles.
   - [ ] Later: the character sheet with the picture; heads in scenes at the look for that point.
 - [ ] Finish Maps: shapes only with biome hues; lock the environment layer; places over time; routes and travel; story links; generated maps.
@@ -119,7 +125,7 @@ Follow-ups:
 
 - RUI and LUI completely built out with their version 1 functionality.
 - Version 2 of WUI, UUI, VUI, HUI and AUI.
-- WUI v2 so far: Dash > Readers, with real readers from RUI; Project > Items; Outline > Publish, with RUI.
+- WUI v2 so far: Dash > Readers, with real readers from RUI; Outline > Publish, with RUI. (Project > Items came back in v1 on 2026-12-04.)
 - LUI includes UUI's Learning console.
 - AUI v2 so far: Organizer > Bookclub Management, with RUI's bookclubs.
 
@@ -176,3 +182,4 @@ More items will be added.
 - 2026-12-04: Angles switched off: front view only, by the user's wish. The Designer has no back view, angle select, Angles or Turning sections, the form band no Side and a garment no Turning; new garments are drafted with no side keys. On the writers' side the figure editor's View group, the Turn slider and the angle selects in the Story section are hidden, and every figure and scene look is drawn from the front. Saved angles and outlines are kept, behind `FIGURE_ANGLES` in `designerFeatures.ts`.
 - 2026-12-04: WUI slice 9f-6 added (light, line and skin), from the realism review and the interview of the same day: shading in hard-edged base, shadow and reflected-light tones from a per-model light, no outline, cast shadows only where a part is in front, the biceps kept off the torso's edge, drawn face accents, blush zones and folds as shadow shapes. A mockup comes first.
 - 2026-12-04: The character designer was dropped: the user found it "completely wrong" and asked to start over. A five-round interview set out a simpler character creator (the admin builds parts in a simple editor on one stretchable body, writers pick from tiles and a few sliders, flat style with one shadow tone, front only, looks through the story, 6 poses and 8 expressions), recorded in `wui-v1.md` as slices C0 to C5. C0 done: the old Designer, the writers' mannequin figures and their model copies, the body templates and the basic model, their scripts and tests were deleted (project file format 9: the first save of an older file leaves the figures out, the old file kept beside it). The portrait builder stays as the starter set's source until C3. Slice 9's items (9a–9f-5 built, 9f-6, 9g–9i) are replaced.
+- 2026-12-04: The character creator's mockup (C1) was approved on its own canvas page. Its open question, the inventory, brought Items back in v1: a four-round interview (`wui-v1.md`, Items) settled pictures drawn by the admin and picked from tiles with a colour, kinds the admin keeps, states over the story, holdings by several characters, a place or another item, with amounts, lists in scenes, the Draft, characters' stories and maps, hand-overs, quick add, starter items drawn by Claude, worn items tied to accessories, and items spotted in the draft. Slices I0 to I4 come before C2; the item pictures come with C2 to C4.

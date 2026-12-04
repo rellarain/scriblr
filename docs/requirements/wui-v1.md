@@ -28,7 +28,7 @@ Everything in the WUI section of the feature inventory ([`scrilbrPlan.md`](../..
 | Project (the plan) | built | as built |
 | Maps | built | **finished in v1, with new tools** (see Maps v1, below) |
 | Characters | built; the old designer and mannequin figures were deleted on 2026-12-04, the portrait builder stays for now | **finished in v1, with the new character creator** (see The character creator, below): a full-body figure and a portrait drawn from parts the admin builds, chosen from tiles and a few sliders, with looks through the story, poses and expressions |
-| Items | built | **Moved to WUI v2**; left out of v1 |
+| Items | built; held back for v2 until the character creator's inventory needed it | **back in v1, improved** (see Items, below): pictures, shared holders, items inside items, amounts, states over the story, hand-overs, quick add, and lists in scenes, the Draft, characters' stories and maps |
 | History | a placeholder | **One timeline** of the project by day: its activity, outline and plot snapshots, and chapter revisions, with restore wherever the app already allows it. Built (slice 8): the writing in sittings (a day older than the activity kept, its total), the flags added and resolved, chips by kind, a book choice and a search; a day shows four changes and the rest behind a button, fourteen days then Older days; a revision compares with the chapter now, word by word; Restore puts the outline or the plot back through the workspace (an edit Undo takes back and Save keeps) or a chapter back on the backend, which keeps the chapter as it was first (a chapter open in the Draft saves first and reads it again after) |
 | Settings (the project editor; Delete project), Help | built | as built |
 
@@ -66,7 +66,7 @@ The writers' older portrait builder stays until the new creator replaces it. The
     - the face: its shape, eyes, brows, nose, mouth, ears, and marks (freckles, scars, wrinkles);
     - hair and colours: hairstyles, facial hair, and the colours of skin, hair and eyes;
     - clothes and accessories.
-  - **Inventory:** a list beside the picture, from the items library (what they hold at that point), not drawn on the figure.
+  - **Inventory:** a list beside the picture, from the items library (what they hold at that point), not drawn on the figure. It is edited there too: add, give away or drop an item at the look's story point (see Items, below).
   - **Choosing:**
     - picture tiles and colour swatches for each feature;
     - sliders only for height, build, age, the widths (neck, shoulders, waist, hips, thighs, calves) and breasts/pecs.
@@ -90,6 +90,56 @@ The writers' older portrait builder stays until the new creator replaces it. The
   - C5: poses and expressions.
 
   Each slice that adds something new has a mockup approved before code.
+- **The mockup (C1), approved on 2026-12-04** (the WUI v1 mockup canvas, page Character creator). Its figures were drawn by a throwaway prototype: the portrait builder's heads on a new stretchable body. What it settled beyond the interview:
+  - the head keeps the portrait builder's drawing and its own light shading; the body, the clothes and the accessories have one shadow tone per colour;
+  - adults are about 7½ heads tall;
+  - the Body tab starts with **Start from** tiles (Slim, Average, Athletic, Curvy, Heavy, Broad) that set the sliders;
+  - **Breasts / pecs** is one slider: Pecs, Flat, Breasts;
+  - **Age** steps through the portrait builder's nine ages;
+  - two expressions are new (afraid, disgusted); the other six come from the portrait builder;
+  - **Marks** are tiles: freckles, a scar, a mole; wrinkles come with age;
+  - the creator keeps the portrait builder's **Roll**, and has **Capture this look**;
+  - a captured look holds until the next one, and the pose and the expression belong to the look, like the clothes;
+  - the inventory brings Items back in v1 (see Items, below).
+
+## Items (interview, 2026-12-04)
+
+Items was held back for WUI v2. The character creator's inventory needs it, so it comes back in v1, improved. In the interview the trouble with it was:
+- too much work for each item (open it, add its holdings one by one);
+- no inventory: nowhere to see what one character holds at a point;
+- too far from writing: it sits in its own tab.
+
+- **What an item is**
+  - A name, a kind, a description and notes, as today.
+  - **A picture:** drawn by the admin in the character creator's editor and picked by the writer from tiles, with a colour, like clothes. It shows in the Items library, inventories and the lists below, not on the figure.
+  - **Kinds:** a list the admin keeps (the eight of today to start: weapon, tool, clothing, jewel, document, vehicle, treasure, other).
+  - **States over the story:** like a character's looks, from a chapter or scene on the item has a state: a few words and, if wanted, another picture or colour (the sword broken in Ch 12, mended in Ch 20).
+- **Who holds it** (a holding, from a chapter or scene on, as today):
+  - one character, or **several characters together**;
+  - a place on a map;
+  - **another item:** the letter in the satchel moves with the satchel;
+  - nobody known (lost, hidden, not made yet).
+
+  A holding can have an **amount** (30 silver coins from Ch 2, 12 from Ch 9).
+- **Near writing**, each at the point of the story it is in:
+  - a **scene in the Outline** lists its items (held by the characters in it, or left there), and one can be added there;
+  - the **Draft** has a list of the chapter's items, and an item's name in the text links to it;
+  - a **character's story** lists what they carry (and what is inside it), and the **creator's inventory** edits it;
+  - a **place on a map** lists the items kept there at the map's point;
+  - items are back in the *Link to…* picker.
+- **Less work**
+  - **Hand-overs:** one action writes both sides: give, drop, lose, find, put in, take out, and split an amount.
+  - **Quick add:** type a name in an inventory, a scene or the draft's list to make the item there, and fill it in later.
+  - **Starter items:** Claude draws a set of common items in the creator's flat look; the admin refines and adds more, and publishes them.
+  - **Spotted in the draft:** the chapter's items list shows *Mentioned here, not recorded* for an item named in a scene that no holding places there, with a button to record who has it. Nothing changes until it is pressed.
+- **Worn items:** an accessory or a garment can be tied to an item. Giving the item away takes it off the figure at that point; putting it on adds it.
+- **Slices** (in `roadmap.md`), Items first, then the creator's, which bring the pictures:
+  - I0: record and the mockup;
+  - I1: Items back on, and the new model (shared holders, items inside items, amounts, states, the admin's kinds);
+  - I2: items near writing (scenes, the Draft, characters' stories, maps, the *Link to…* picker);
+  - I3: hand-overs and quick add;
+  - I4: spotted in the draft;
+  - with the creator: C2 adds item pictures and the starter items to the library, C3 the inventory and worn items, C4 drawing items and keeping the kinds.
 
 ## Outline (Book console)
 
@@ -128,7 +178,4 @@ Built (slice 5), in Book details (at Mid beside the book's cover, title, synopsi
 
 ## Moved to a later version
 
-- **WUI v2**: Dash > Readers; Project > Items; Outline > Publish. They are held back by one switch, `V2_FEATURES` in `frontend/src/features.ts` (code and saved data kept), which also covers what only means something with them:
-  - with publishing: a chapter's Publish button and published date, the Preview's published versions, the For readers sections of Characters and Maps, and the Footnote tool's content flags and Published switch;
-  - with Items: items in the *Link to…* picker and a character's carried items.
-- **AUI v1** (from this interview): the admin Designer's switched-off tools, which finishing Characters needs.
+- **WUI v2**: Dash > Readers; Outline > Publish. They are held back by one switch, `V2_FEATURES` in `frontend/src/features.ts` (code and saved data kept), which also covers what only means something with them: a chapter's Publish button and published date, the Preview's published versions, the For readers sections of Characters and Maps, and the Footnote tool's content flags and Published switch. (Project > Items was held back too until 2026-12-04; it is back in v1, see Items.)
