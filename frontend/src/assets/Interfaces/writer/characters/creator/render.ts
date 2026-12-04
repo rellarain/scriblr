@@ -23,7 +23,10 @@ export function colourOf(lib: Pick<CharacterLibrary, 'palettes'>, look: Pick<Cre
   return look.colours?.[slot] ?? lib.palettes.find(p => p.slot === slot)?.swatches[0]?.color ?? FALLBACK[slot]
 }
 
-// The parts a look draws: those chosen in each category; with none chosen, every part of the bare body and the first head shape.
+// The categories a look has the first of when it names none (a face is whole); an empty list is a choice of none (no brows).
+const FACE: CreatorCategory[] = ['head', 'ears', 'eyes', 'brows', 'nose', 'mouth']
+
+// The parts a look draws: those chosen in each category; with none chosen, every part of the bare body and the first of each part of the face.
 export function partsOf(lib: Pick<CharacterLibrary, 'parts'>, look: Pick<CreatorLook, 'parts'>): CreatorPart[] {
   const byId = new Map(lib.parts.map(p => [p.id, p]))
   const out: CreatorPart[] = []
@@ -32,7 +35,7 @@ export function partsOf(lib: Pick<CharacterLibrary, 'parts'>, look: Pick<Creator
     const chosen = look.parts?.[cat]
     if (chosen) { for (const id of chosen) { const p = byId.get(id); if (p && p.category === cat) out.push(p) } }
     else if (cat === 'body') out.push(...lib.parts.filter(p => p.category === 'body'))
-    else if (cat === 'head') { const first = lib.parts.find(p => p.category === 'head'); if (first) out.push(first) }
+    else if (FACE.includes(cat)) { const first = lib.parts.find(p => p.category === cat); if (first) out.push(first) }
   }
   return out
 }

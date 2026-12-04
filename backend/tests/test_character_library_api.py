@@ -25,6 +25,17 @@ def test_the_library_is_the_starter_set_until_the_admin_keeps_one(client: TestCl
     assert len(client.get("/api/character-library").json()["parts"]) == len(seed.parts)
 
 
+def test_every_starter_part_reads_whole() -> None:
+    # The starter set (a hairstyle of braids is a few hundred shapes, long hair reaches far below the head) is within every limit: nothing is cut or dropped.
+    raw = json.loads(character_library_store._seed_path().read_text(encoding="utf-8"))
+    seed = character_library_store.seed_library()
+    assert [p.id for p in seed.parts] == [p["id"] for p in raw["parts"]]
+    for kept, part in zip(seed.parts, raw["parts"]):
+        assert [len(s.points) for s in kept.shapes] == [len(s["points"]) for s in part["shapes"]]
+    assert {p.category for p in seed.parts} >= {"body", "head", "ears", "eyes", "brows", "nose", "mouth", "facialHair", "marks", "hair"}
+    assert [p.id for p in seed.poses] == ["standing", "sitting", "walking", "crossed", "hips", "pointing"]
+
+
 def test_a_part_is_repaired_or_dropped_never_refused() -> None:
     shape = CreatorShape.model_validate({
         "points": [[0, 0], [1, 0, 1], ["x", 2], [0.5, float("inf")], [0.5, 1, 7], [99, 0]], "tone": "glow", "slot": "nope", "side": "M",

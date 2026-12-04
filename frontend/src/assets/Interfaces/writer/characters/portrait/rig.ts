@@ -16,6 +16,8 @@ export interface Rig {
   // The skull: its half width, its half height and the height of its centre.
   sk: { rx: number; ry: number; cy: number }
   eyeHW: number; eyeCX: number
+  // The lowest the hair is drawn: the foot of the tile (214) unless set (the character creator's starter set draws long hair whole).
+  floor?: number
 }
 
 // ---------- geometry ----------

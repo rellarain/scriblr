@@ -1,17 +1,21 @@
-import type { CharacterLibrary, CreatorBody, CreatorPalette, CreatorPart, CreatorPin, CreatorPoint, CreatorShape } from '../../../../../api/types'
+import type { CharacterLibrary, CreatorBody, CreatorPalette, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorShape } from '../../../../../api/types'
 import { defaultPortrait } from '../portrait/defaults'
 import { drawnOf } from '../portrait/scene'
 import { rigOf } from '../portrait/rig'
-import { lerp } from './geometry'
+import { figureOf, torsoWidth } from './figure'
+import { lerp, type Pt } from './geometry'
+import faceJson from './starterFace.json?raw'
 
 // The starter set of the character creator's library, as Claude draws it (C2): the base body measured from the portrait builder's average adult and the C1 prototype's
 // proportions, and the parts drawn in their areas' frames. `npm run creator-seed` writes it to backend/app/seed/character_library.json, what a new install starts from.
-// C2a: the base body, the bare body's parts and a plain head; the face, hair (C2b), clothes (C2c) and item pictures (C2d) follow.
+// C2a: the base body and the bare body's parts. C2b: the face and hair, taken from the portrait builder's drawings (starterFace.json, written by
+// `npm run creator-portrait` from scripts/creator-seed/fromPortrait.ts), and the six poses. Clothes (C2c) and item pictures (C2d) follow.
 
-export const SEED_VERSION = 1
+export const SEED_VERSION = 2
 
 type P = CreatorPoint
-const round = (n: number) => Math.round(n * 1000) / 1000
+// Rounded, and never -0 (which the seed file, being JSON, writes as 0).
+const round = (n: number) => Math.round(n * 1000) / 1000 || 0
 const pt = (u: number, v: number, corner = false): P => (corner ? [round(u), round(v), 1] : [round(u), round(v)])
 const shape = (points: P[], tone: 'base' | 'shadow' = 'base', extra: Partial<CreatorShape> = {}): CreatorShape => ({ points, tone, ...extra })
 
@@ -170,14 +174,67 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
   ]
 }
 
-// A plain head until the starter heads come (C2b): a skull rounder at the crown, cheeks, a jaw narrowing to the chin, the right side in shadow.
-export function plainHead(): CreatorPart {
-  const right: P[] = []
-  for (let i = 0; i <= 8; i += 1) { const a = (Math.PI / 2) * (i / 8); right.push(pt(Math.pow(Math.sin(a), 0.75) * 0.97, 0.5 - Math.pow(Math.cos(a), 0.8) * 0.5)) }
-  right.push(pt(1, 0.58), pt(0.94, 0.72), pt(0.72, 0.88), pt(0.38, 0.98))
-  const outlinePts: P[] = [...right, pt(0, 1), ...right.slice(1).reverse().map(([u, v]) => pt(-u, v))]
-  const shadow: P[] = [pt(0.62, 0.12), pt(0.9, 0.3), pt(1, 0.58), pt(0.94, 0.72), pt(0.72, 0.88), pt(0.55, 0.93), pt(0.8, 0.7), pt(0.84, 0.45)]
-  return { id: 'head.plain', name: 'Plain', category: 'head', area: 'head', paired: false, z: 20, slot: 'skin', shapes: [shape(outlinePts), shape(shadow, 'shadow')] }
+// ---- the face and hair ----
+// From the portrait builder (C2b): head shapes, ears, eyes, brows, noses, mouths, facial hair, marks and hairstyles, each a part in the head's frame.
+export function faceParts(): CreatorPart[] {
+  return JSON.parse(faceJson) as CreatorPart[]
+}
+
+// ---- the poses ----
+// The six poses of the C1 prototype, as the angle of each segment (from hanging straight down, away from the middle) and its reach (shorter where it comes toward the
+// viewer), on the average adult. A segment is aimed at a point where the prototype put a hand or a knee; standing is the renderer's own.
+export function starterPoses(body: CreatorBody): CreatorPose[] {
+  const F = figureOf(body)
+  const L = F.limbs
+  const r = (n: number) => Math.round(n * 100) / 100 || 0
+  const go = (a: Pt, len: number, deg: number, k: number): Pt => [a[0] + k * Math.sin((deg * Math.PI) / 180) * len, a[1] + Math.cos((deg * Math.PI) / 180) * len]
+  const aim = (a: Pt, b: Pt, len: number, k: number) => { const dx = (b[0] - a[0]) * k, dy = b[1] - a[1]; return { angle: r((Math.atan2(dx, dy) * 180) / Math.PI), reach: r(Math.hypot(dx, dy) / len) } }
+  const sh = (k: number): Pt => [100 + k * (F.shoulder[0] - 100), F.shoulder[1]]
+  const hp = (k: number): Pt => [100 + k * (F.hip[0] - 100), F.hip[1]]
+  const S = (k: number) => (k === 1 ? 'R' : 'L')
+  type Angles = NonNullable<CreatorPose['angles']>
+  const pose = (id: string, name: string, angles: Record<string, number>, reach: Record<string, number> = {}): CreatorPose =>
+    ({ id, name, angles: angles as Angles, ...(Object.keys(reach).length > 0 ? { reach: reach as Angles } : {}) })
+
+  // Sitting, seen from the front: the thighs come toward the viewer, the hands rest near the knees.
+  const sit: Record<string, number> = {}, sitReach: Record<string, number> = {}
+  for (const k of [1, -1]) {
+    const knee = go(hp(k), L.thigh.length * 0.3, 14, k)
+    const elbow = go(sh(k), L.upperArm.length * 0.88, 4, k)
+    const wrist: Pt = [lerp(elbow[0], knee[0], 0.55), Math.min(elbow[1] + L.foreArm.length * 0.62, knee[1] - L.hand.length * 0.55)]
+    const fore = aim(elbow, wrist, L.foreArm.length, k), hand = aim(wrist, [knee[0] + k * 2, knee[1] + 20], 1, k)
+    Object.assign(sit, { [`hip${S(k)}`]: 14, [`knee${S(k)}`]: -2, [`shoulder${S(k)}`]: 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: hand.angle })
+    Object.assign(sitReach, { [`hip${S(k)}`]: 0.3, [`shoulder${S(k)}`]: 0.88, [`elbow${S(k)}`]: fore.reach })
+  }
+  // Arms crossed: each forearm across the body to the other arm's elbow, the hands half hidden.
+  const crossed: Record<string, number> = {}, crossedReach: Record<string, number> = {}
+  for (const k of [1, -1]) {
+    const elbow = go(sh(k), L.upperArm.length * 0.8, k === 1 ? 5 : 4, k)
+    const wrist: Pt = [elbow[0] - k * L.foreArm.length * 0.98, elbow[1] - (k === 1 ? 10 : 22)]
+    const fore = aim(elbow, wrist, L.foreArm.length, k)
+    Object.assign(crossed, { [`shoulder${S(k)}`]: k === 1 ? 5 : 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: fore.angle })
+    Object.assign(crossedReach, { [`shoulder${S(k)}`]: 0.8, [`elbow${S(k)}`]: fore.reach, [`wrist${S(k)}`]: 0.6 })
+  }
+  // Hands on hips: the elbows out, each hand on the side of the waist.
+  const hips: Record<string, number> = { hipR: -6, hipL: -6, kneeR: -2, kneeL: -2 }, hipsReach: Record<string, number> = {}
+  const waist = F.torso.find(t => t.id === 'waist')?.y ?? F.crotch - 60
+  for (const k of [1, -1]) {
+    const elbow = go(sh(k), L.upperArm.length * 0.96, 31, k)
+    const wrist: Pt = [100 + k * (torsoWidth(F, waist + 18) + 4), waist + 22]
+    const fore = aim(elbow, wrist, L.foreArm.length, k), hand = aim(wrist, [wrist[0] - k * 6, wrist[1] + 30], 1, k)
+    Object.assign(hips, { [`shoulder${S(k)}`]: 31, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: hand.angle })
+    Object.assign(hipsReach, { [`shoulder${S(k)}`]: 0.96, [`elbow${S(k)}`]: fore.reach })
+  }
+  return [
+    pose('standing', 'Standing', {}),
+    pose('sitting', 'Sitting', sit, sitReach),
+    pose('walking', 'Walking',
+      { shoulderL: 2, elbowL: -14, wristL: -10, shoulderR: 13, elbowR: 12, wristR: 10, hipL: -1.5, kneeL: -0.5, hipR: 1, kneeR: -7 },
+      { shoulderL: 0.94, elbowL: 0.8, shoulderR: 0.97, elbowR: 0.9, kneeL: 1.03, hipR: 0.97, kneeR: 0.86, ankleR: 0.75 }),
+    pose('crossed', 'Arms crossed', crossed, crossedReach),
+    pose('hips', 'Hands on hips', hips, hipsReach),
+    pose('pointing', 'Pointing', { shoulderR: 86, elbowR: 84, wristR: 84, hipR: -4.5, kneeR: -1.5 }),
+  ]
 }
 
 const swatches = (list: Array<[string, string]>) => list.map(([name, color], i) => ({ id: `s${i + 1}`, name, color }))
@@ -203,9 +260,9 @@ export function starterLibrary(): CharacterLibrary {
     schemaVersion: 1,
     seedVersion: SEED_VERSION,
     body,
-    parts: [...bareBody(body), plainHead()],
+    parts: [...bareBody(body), ...faceParts()],
     palettes: starterPalettes(),
-    poses: [{ id: 'standing', name: 'Standing', angles: {} }],
+    poses: starterPoses(body),
     expressions: [{ id: 'neutral', name: 'Neutral', moves: {} }],
   }
 }

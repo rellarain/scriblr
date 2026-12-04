@@ -17,6 +17,15 @@ const scssPlugin: Plugin = {
   },
 }
 
+// A `?raw` import is the file's text, as Vite gives it (the character creator's starter face and hair, creator/starterFace.json).
+const rawPlugin: Plugin = {
+  name: 'raw',
+  setup(b) {
+    b.onResolve({ filter: /\?raw$/ }, args => ({ path: path.resolve(args.resolveDir, args.path.replace(/\?raw$/, '')), namespace: 'raw' }))
+    b.onLoad({ filter: /.*/, namespace: 'raw' }, args => ({ contents: readFileSync(args.path, 'utf-8'), loader: 'text' }))
+  },
+}
+
 export async function buildBundle(root: string): Promise<{ js: string; css: string }> {
   const result = await build({
     entryPoints: [path.join(root, 'src/designSystem/entry.tsx')],
@@ -26,7 +35,7 @@ export async function buildBundle(root: string): Promise<{ js: string; css: stri
       'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true', 'import.meta.env.MODE': '"production"',
       'import.meta.env.BASE_URL': '"/"', 'import.meta.env': '{}',
     },
-    plugins: [scssPlugin],
+    plugins: [scssPlugin, rawPlugin],
   })
   const js = result.outputFiles.find(f => f.path.endsWith('.js'))
   const css = result.outputFiles.find(f => f.path.endsWith('.css'))

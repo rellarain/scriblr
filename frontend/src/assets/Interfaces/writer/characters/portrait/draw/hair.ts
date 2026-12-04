@@ -23,6 +23,9 @@ export interface CapOpts { vol: number; side: number; low: number; front: Pt[]; 
 // crossing the neck toward the chest).
 export interface CurtainOpts { only?: number; flare?: boolean; wide?: boolean }
 
+// The lowest the hair is drawn (the foot of the tile, unless the rig sets another).
+const floorOf = (g: Rig): number => g.floor ?? 214
+
 export function lock(g: Rig, x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, wave: number): string {
   let c = sample(function (t) { return [lerp(x0, x1, t) + (wave ? Math.sin(t * PI * 2.5) * wave : 0), lerp(y0, y1, t)]; }, 10);
   return band(c, w0, w1, (w0 + w1) / 2 * 1.08);
@@ -228,7 +231,7 @@ export function ring(out: Shapes, cx: number, cy: number, r: number, dark: strin
 
 // Curtains beside the face: the inner edge just over the edge of the face down to the jaw, then beside the neck and over the shoulders.
 export function curtains(out: Shapes, g: Rig, p: Drawn, m: HairModel, c: string, dark: string, hi: string | null, opts: CurtainOpts): void {
-  let E = Math.min(m.end, 214), nb = g.neckBase, sy = g.shoulderY, short = m.end <= g.chin + 4, jawX = faceX(g, g.jawY) - 2.2, by = g.browY;
+  let E = Math.min(m.end, floorOf(g)), nb = g.neckBase, sy = g.shoulderY, short = m.end <= g.chin + 4, jawX = faceX(g, g.jawY) - 2.2, by = g.browY;
   let outerW = g.sk.rx + hangW(m) + (opts.wide ? 4 : 0);
   // The fall starts at the temple, on the edge of the cap: its inner edge begins on the face edge and settles into the usual 2 units inside it, so no tab shows at the hairline.
   let topY = by - 4, hairlineY = hairlineRight(g, m, m.sideY)[2][1];
@@ -323,8 +326,8 @@ export function drawHair(out: Shapes, g: Rig, p0: Drawn, layer: 'back' | 'front'
   if (m.len.id === 'bald') return;
   let backC = shade(c, m.tex.kind === 'straight' ? 0.16 : m.tex.kind === 'wavy' ? 0.13 : 0.06);
   let skinMix = mix(c, p.skin, 0.42);
-  let id = m.sty.id, E = Math.min(m.end, 216), L = m.L, fx = g.fore, by = g.browY, nb = g.neckBase, sy = g.shoulderY, S = g.S;
-  let tailEnd = function (from: number): number { return Math.min(214, from + Math.max(10, m.end - g.top - (from - g.top) * 0.6)); };
+  let id = m.sty.id, E = Math.min(m.end, floorOf(g) + 2), L = m.L, fx = g.fore, by = g.browY, nb = g.neckBase, sy = g.shoulderY, S = g.S;
+  let tailEnd = function (from: number): number { return Math.min(floorOf(g), from + Math.max(10, m.end - g.top - (from - g.top) * 0.6)); };
 
   if (layer === 'back') {
     if (m.len.i <= 1) return;
@@ -418,13 +421,13 @@ export function drawHair(out: Shapes, g: Rig, p0: Drawn, layer: 'back' | 'front'
       let sides = id === 'onebraid' ? [1] : [1, -1];
       sides.forEach(function (k) {
         if (id === 'onebraid' || id === 'twobraids') {
-          let y0 = g.eyeY + 2, x0 = 100 + k * g.sk.rx * 0.92, x1 = 100 + k * (g.S * 0.36), yb = Math.min(214, m.end);
+          let y0 = g.eyeY + 2, x0 = 100 + k * g.sk.rx * 0.92, x1 = 100 + k * (g.S * 0.36), yb = Math.min(floorOf(g), m.end);
           chain(out, x0, y0, x1, yb, 5.5 + tex.vol * 1.4, Math.max(4, Math.round((yb - y0) / 6.5)), c, dark);
-          if (m.end < 212) { out.add(ell(x1, yb + 1, 2.6, 1.4), dark); out.add(lock(g, x1, yb + 1.5, x1 + k, yb + 7, 4, 1.5, 0), c); }
+          if (m.end < floorOf(g) - 2) { out.add(ell(x1, yb + 1, 2.6, 1.4), dark); out.add(lock(g, x1, yb + 1.5, x1 + k, yb + 7, 4, 1.5, 0), c); }
           if (hi) out.add(band(sample(function (t) { return [lerp(x0, x1, t) + k * 1.2, lerp(y0, yb, t)]; }, 8), 1, 0.8, 1.4), hi, 0.85);
         } else {
           for (let mm = 0; mm < 2; mm++) {
-            let bx0 = 100 + k * (fx - 1 + mm * 4.2), bx1 = 100 + k * (fx + 3 + mm * 7), col = hi && mm === 1 ? hi : c, be = Math.min(214, m.end - mm * 6);
+            let bx0 = 100 + k * (fx - 1 + mm * 4.2), bx1 = 100 + k * (fx + 3 + mm * 7), col = hi && mm === 1 ? hi : c, be = Math.min(floorOf(g), m.end - mm * 6);
             if (id === 'locs') out.add(lock(g, bx0, by + 2, bx1, be, 6, 5.4, 0.6), mm ? col : mix(c, dark, 0.3));
             else chain(out, bx0, by + 2, bx1, be, id === 'twists' ? 4.4 : 5, Math.max(4, Math.round((be - by) / 7)), col, dark);
           }

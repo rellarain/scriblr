@@ -51,7 +51,7 @@ import { useThemeState } from '../theme/useTheme'
 import SkyToggle from '../theme/SkyToggle'
 import ThemeSettingsPanel from '../theme/ThemeSettingsPanel'
 import { CARD_META } from './cardMeta'
-import type { CreatorBodySliders } from '../api/types'
+import type { CreatorBodySliders, CreatorLook } from '../api/types'
 import { CreatorArt } from '../assets/Interfaces/writer/characters/creator/CreatorArt'
 import { AVERAGE_BODY } from '../assets/Interfaces/writer/characters/creator/figure'
 import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
@@ -413,22 +413,58 @@ function CharactersCard() {
 }
 
 // The character creator's renderer: the starter set's bare body at a few of the sliders, and a portrait crop (the colours are the character's own, the same in every zone).
-const FIGURES: Array<[string, Partial<CreatorBodySliders>]> = [['Average', {}], ['Heavier', { build: 1, waist: 1.2 }], ['Slighter', { build: -1, shoulders: 0.85 }], ['Taller', { height: 1 }], ['Child', { age: 'child' }]]
+// Characters at the sliders, each with its own face, hair and colours (the starter set's parts, C2b).
+type FigureLook = [string, Partial<CreatorBodySliders>, CreatorLook['parts'], CreatorLook['colours']]
+const FIGURES: FigureLook[] = [
+  ['Average', {}, { hair: ['hair.sidepart'] }, { skin: '#c68e6a', hair: '#3a2a20' }],
+  ['Heavier', { build: 1, waist: 1.2 }, { head: ['head.round'], hair: ['hair.receding'], facialHair: ['facial.full'] }, { skin: '#e3b896', hair: '#7a4a2a' }],
+  ['Slighter', { build: -1, shoulders: 0.85 }, { hair: ['hair.bob'], eyes: ['eyes.doe'] }, { skin: '#9a6a46', hair: '#1f1a1a', eyes: '#3b2a1e' }],
+  ['Taller', { height: 1 }, { hair: ['hair.afro'], nose: ['nose.broad'], mouth: ['mouth.full'] }, { skin: '#5e3c28', hair: '#1f1a1a', lips: '#8a5546' }],
+  ['Child', { age: 'child' }, { hair: ['hair.pigtails'], marks: ['marks.freckles'] }, { skin: '#f6ddc9', hair: '#b45a2c', eyes: '#4f6b3d' }],
+]
+// Faces from the starter set, as portrait crops.
+const FACES: Array<[string, CreatorLook['parts'], CreatorLook['colours']]> = [
+  ['Long waves', { hair: ['hair.longwavy'], eyes: ['eyes.almond'] }, { skin: '#d9a07a', hair: '#3a2a20' }],
+  ['Box braids', { hair: ['hair.boxbraids'], eyes: ['eyes.large'], mouth: ['mouth.heart'] }, { skin: '#7d5236', hair: '#1f1a1a', lips: '#a5525a' }],
+  ['Top bun', { hair: ['hair.topbun'], eyes: ['eyes.monolid'], brows: ['brows.straight'] }, { skin: '#efcfb3', hair: '#1f1a1a' }],
+  ['Mohawk', { hair: ['hair.mohawk'], head: ['head.square'], marks: ['marks.scar'] }, { skin: '#b07f57', hair: '#8f3c25' }],
+  ['Van Dyke', { hair: ['hair.slicked'], facialHair: ['facial.vandyke'], nose: ['nose.roman'] }, { skin: '#e3b896', hair: '#9a958f' }],
+  ['Locs', { hair: ['hair.locs'], eyes: ['eyes.hooded'], head: ['head.oblong'] }, { skin: '#43291c', hair: '#3a2a20' }],
+  ['Curly bob', { hair: ['hair.curlybob'], eyes: ['eyes.cat'], marks: ['marks.mole'] }, { skin: '#f6ddc9', hair: '#c9a46a', eyes: '#3f6b9a' }],
+  ['Older', { hair: ['hair.thinning'], marks: ['marks.forehead'], brows: ['brows.bushy'] }, { skin: '#d9a07a', hair: '#e6e2da' }],
+]
 function CharacterFigureCard() {
   const lib = starterLibrary()
-  const look = (body: Partial<CreatorBodySliders>) => ({ body: { ...AVERAGE_BODY, ...body }, parts: {}, colours: { skin: '#c68e6a' }, pose: 'standing', expression: 'neutral' })
+  const look = (body: Partial<CreatorBodySliders>, parts: CreatorLook['parts'] = {}, colours: CreatorLook['colours'] = {}, pose = 'standing'): CreatorLook =>
+    ({ body: { ...AVERAGE_BODY, ...body }, parts, colours, pose, expression: 'neutral' })
   const cell = { margin: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-2)' } as const
   const caption = { fontSize: 'var(--text-small)', fontWeight: 700, color: 'var(--ink)' } as const
+  const row = { display: 'flex', alignItems: 'flex-end', gap: 'var(--space-4)', flexWrap: 'wrap' } as const
   // One scale for all, each standing on the same ground line (the average figure's box with room above, moved to each one's feet).
   const average = renderLook(lib, look({})).box
   const room = average.h * 1.1
-  const standing = (body: Partial<CreatorBodySliders>) => { const b = renderLook(lib, look(body)).box; return { ...average, h: room, y: b.y + b.h - room } }
+  const standing = (l: CreatorLook) => { const b = renderLook(lib, l).box; return { ...average, h: room, y: b.y + b.h - room } }
+  // The poses on one box wide enough for an arm held out.
+  const posed = { x: average.x - 40, y: average.y - 10, w: average.w + 80, h: room }
+  const [, , poseParts, poseColours] = FIGURES[0]
   return (
-    <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: 'var(--space-4)', background: 'var(--surface-side)', color: 'var(--ink)', display: 'flex', alignItems: 'flex-end', gap: 'var(--space-5)' }}>
-      {FIGURES.map(([name, body]) => (
-        <figure key={name} style={cell}><CreatorArt library={lib} look={look(body)} label={name} box={standing(body)} style={{ height: 460, width: 160 }} /><figcaption style={caption}>{name}</figcaption></figure>
-      ))}
-      <figure style={cell}><CreatorArt library={lib} look={look({})} crop="portrait" label="Portrait crop" style={{ height: 160, width: 160 }} /><figcaption style={caption}>Portrait crop</figcaption></figure>
+    <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: 'var(--space-4)', background: 'var(--surface-side)', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      <div style={row}>
+        {FIGURES.map(([name, body, parts, colours]) => (
+          <figure key={name} style={cell}><CreatorArt library={lib} look={look(body, parts, colours)} label={name} box={standing(look(body, parts, colours))} style={{ height: 400, width: 140 }} /><figcaption style={caption}>{name}</figcaption></figure>
+        ))}
+        <figure style={cell}><CreatorArt library={lib} look={look({}, FIGURES[0][2], FIGURES[0][3])} crop="portrait" label="Portrait crop" style={{ height: 140, width: 140 }} /><figcaption style={caption}>Portrait crop</figcaption></figure>
+      </div>
+      <div style={row}>
+        {lib.poses.map(p => (
+          <figure key={p.id} style={cell}><CreatorArt library={lib} look={look({}, poseParts, poseColours, p.id)} label={p.name} box={posed} style={{ height: 300, width: 150 }} /><figcaption style={caption}>{p.name}</figcaption></figure>
+        ))}
+      </div>
+      <div style={row}>
+        {FACES.map(([name, parts, colours]) => (
+          <figure key={name} style={cell}><CreatorArt library={lib} look={look({}, parts, colours)} crop="portrait" label={name} style={{ height: 120, width: 120 }} /><figcaption style={caption}>{name}</figcaption></figure>
+        ))}
+      </div>
     </div>
   )
 }

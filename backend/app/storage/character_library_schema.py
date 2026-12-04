@@ -17,7 +17,8 @@ CREATOR_SLOTS = ("skin", "hair", "eyes", "lips", "cloth1", "cloth2", "cloth3", "
 CREATOR_CATEGORIES = ("body", "head", "ears", "eyes", "brows", "nose", "mouth", "marks", "facialHair", "hair", "top", "bottom", "dress", "outer", "shoes", "accessory")
 CREATOR_LIMBS = ("upperArm", "foreArm", "hand", "thigh", "shin", "foot")
 CREATOR_MAX_PARTS = 3000
-CREATOR_MAX_SHAPES = 64
+# Shapes in one part: a hairstyle of braids is a few hundred (each link of a braid its own).
+CREATOR_MAX_SHAPES = 400
 CREATOR_MAX_POINTS = 600
 CREATOR_MAX_SWATCHES = 60
 CREATOR_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
@@ -37,8 +38,8 @@ def _name(value: Any, default: str) -> str:
     return text or default
 
 
-def _models(value: Any, model: type[BaseModel], limit: int) -> list:
-    """The items of a list that read as the model (the rest dropped), each id once, at most `limit`."""
+def _models(value: Any, model: type[BaseModel], limit: int, key: Optional[str] = "id") -> list:
+    """The items of a list that read as the model (the rest dropped), each `key` once (a part by its id, a palette by its slot; shapes have none), at most `limit`."""
     out: list = []
     seen: set[str] = set()
     for raw in value if isinstance(value, list) else []:
@@ -46,11 +47,11 @@ def _models(value: Any, model: type[BaseModel], limit: int) -> list:
             item = model.model_validate(raw)
         except Exception:  # noqa: BLE001 - one bad item never sets the rest aside
             continue
-        key = getattr(item, "id", None) or getattr(item, "slot", None)
-        if key is not None:
-            if key in seen:
+        mark = getattr(item, key, None) if key else None
+        if mark is not None:
+            if mark in seen:
                 continue
-            seen.add(key)
+            seen.add(mark)
         out.append(item)
         if len(out) >= limit:
             break
@@ -160,7 +161,7 @@ class CreatorPart(BaseModel):
     @field_validator("shapes", mode="before")
     @classmethod
     def _shapes(cls, value: Any) -> Any:
-        return [s for s in _models(value, CreatorShape, CREATOR_MAX_SHAPES) if len(s.points) >= 3]
+        return [s for s in _models(value, CreatorShape, CREATOR_MAX_SHAPES, key=None) if len(s.points) >= 3]
 
 
 class CreatorSwatch(BaseModel):
@@ -328,7 +329,7 @@ class CharacterLibrary(BaseModel):
     @field_validator("palettes", mode="before")
     @classmethod
     def _palettes(cls, value: Any) -> Any:
-        return _models(value, CreatorPalette, len(CREATOR_SLOTS))
+        return _models(value, CreatorPalette, len(CREATOR_SLOTS), key="slot")
 
     @field_validator("poses", mode="before")
     @classmethod

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { CharacterLibrary, CreatorBody, CreatorLook, CreatorPart } from '../../../../../api/types'
 import { AVERAGE_BODY, figureOf, skeletonOf, torsoWidth, widthAt } from './figure'
@@ -110,10 +113,13 @@ describe('the renderer', () => {
     expect(nums(smiling.shapes[1].d)[0][0]).toBeCloseTo(100 - 0.4 * 40)
   })
 
-  it('draws the chosen part of each category, the bare body and a head when none is chosen, and nothing of a category not chosen', () => {
-    const parts = [part('b1', {}), part('b2', {}), part('h1', { category: 'head', area: 'head' }), part('h2', { category: 'head', area: 'head' }), part('hair1', { category: 'hair', area: 'head' })]
-    expect(partsOf(lib(parts), look()).map(p => p.id)).toEqual(['b1', 'b2', 'h1'])
-    expect(partsOf(lib(parts), look({ parts: { head: ['h2'], hair: ['hair1', 'gone'], body: ['b2'] } })).map(p => p.id)).toEqual(['b2', 'h2', 'hair1'])
+  it('draws the chosen part of each category, the bare body and a whole face when none is chosen, and nothing of a category not chosen', () => {
+    const parts = [
+      part('b1', {}), part('b2', {}), part('h1', { category: 'head', area: 'head' }), part('h2', { category: 'head', area: 'head' }), part('e1', { category: 'eyes', area: 'head' }),
+      part('br1', { category: 'brows', area: 'head' }), part('hair1', { category: 'hair', area: 'head' }), part('m1', { category: 'marks', area: 'head' }),
+    ]
+    expect(partsOf(lib(parts), look()).map(p => p.id)).toEqual(['b1', 'b2', 'h1', 'e1', 'br1'])
+    expect(partsOf(lib(parts), look({ parts: { head: ['h2'], hair: ['hair1', 'gone'], body: ['b2'], brows: [] } })).map(p => p.id)).toEqual(['b2', 'h2', 'e1', 'hair1'])
   })
 
   it('gives the box of the figure and a square portrait crop of the head and shoulders', () => {
@@ -145,5 +151,27 @@ describe('the starter set', () => {
     expect(s.palettes.map(p => p.slot)).toEqual(['skin', 'hair', 'eyes', 'lips', 'cloth1', 'cloth2', 'cloth3', 'accent', 'metal', 'white', 'dark'])
     expect(s.parts.every(p => p.shapes.every(sh => sh.points.length >= 3))).toBe(true)
     expect(new Set(s.parts.map(p => p.id)).size).toBe(s.parts.length)
+  })
+
+  it('has the face and hair from the portrait builder and the six poses, each pose moving the figure', () => {
+    const s = starterLibrary()
+    for (const cat of ['head', 'ears', 'eyes', 'brows', 'nose', 'mouth', 'facialHair', 'marks', 'hair'] as const) expect(s.parts.filter(p => p.category === cat).length).toBeGreaterThan(5)
+    expect(s.poses.map(p => p.id)).toEqual(['standing', 'sitting', 'walking', 'crossed', 'hips', 'pointing'])
+    const F = figureOf(s.body)
+    const standing = skeletonOf(F, s.poses[0])
+    for (const pose of s.poses.slice(1)) expect(skeletonOf(F, pose)).not.toEqual(standing)
+    // Pointing: the right arm straight out to the side.
+    const pointing = skeletonOf(F, s.poses.find(p => p.id === 'pointing'))
+    expect(pointing.R.wrist[0]).toBeGreaterThan(pointing.R.shoulder[0] + F.limbs.upperArm.length)
+    expect(Math.abs(pointing.R.wrist[1] - pointing.R.shoulder[1])).toBeLessThan(20)
+    // A look that names no face part has a whole face; one that names a hairstyle has it.
+    const ids = renderLook(s, look({ parts: { hair: ['hair.long'] } })).shapes.map(sh => sh.part)
+    for (const id of ['head.oval', 'ears.average', 'eyes.almond', 'brows.soft', 'nose.straight', 'mouth.medium', 'hair.long']) expect(ids).toContain(id)
+  })
+
+  it('is the seed the backend ships (run `npm run creator-seed` after changing it)', () => {
+    const here = path.dirname(fileURLToPath(import.meta.url))
+    const seed = JSON.parse(readFileSync(path.resolve(here, '../../../../../../../backend/app/seed/character_library.json'), 'utf-8')) as CharacterLibrary
+    expect(seed).toEqual(starterLibrary())
   })
 })
