@@ -32,6 +32,8 @@
   .wrAidRepeat { box-shadow: inset 0 -2px 0 var(--wr-accent); }
   // An item's name in the text: a dotted line in the accent under it; a click on it shows its card under it.
   .wrItemName { text-decoration: underline dotted var(--wr-accent); text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+  // One that no holding places in its scene, to record (the Draft's Items tile lists it): a bar in the alert colour under it as well.
+  .wrItemSpot { box-shadow: inset 0 -3px 0 var(--wr-alert); }
   .wrItemCard {
     position: absolute; z-index: 3; width: min(320px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-3);
     padding: var(--space-4); background: var(--wr-frame-5); color: var(--wr-ink); box-shadow: inset 0 0 0 1px var(--wr-page-line), var(--shadow-save-bubble);

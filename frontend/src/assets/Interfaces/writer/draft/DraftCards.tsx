@@ -15,11 +15,11 @@ import { placementsOf } from '../plotPlacement'
 import { gradeLabel, readingGrade } from '../styleAids'
 import { SceneChips } from './SceneChips'
 import { MomentDraft, type ChapterDestination, type MomentPin, type MomentTools, type NameLinks } from './MomentDraft'
-import { kindName, nameKeys, whoHasIt } from '../items/itemModel'
+import { kindName, whoHasIt } from '../items/itemModel'
 import { useItemKinds } from '../items/itemKinds'
 import { openItem } from '../items/openItem'
 import { CardHandOver } from '../items/ItemHandOver'
-import { useItemWorld } from '../items/useItemWorld'
+import { useSpotted } from '../items/useSpotted'
 import { useParagraphTools } from './useParagraphTools'
 import { useStyleAids } from './useStyleAids'
 
@@ -89,15 +89,17 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
     moveTo: (paragraph, toChapter, toMoment, where) => paragraphTools.moveTo(momentId, paragraph, toChapter, toMoment, where),
     busy: paragraphTools.busy,
   })
-  // The items' names in the text: each links to its item, whose card says who has it in the moment's scene (the chapter's, for a free draft).
-  const world = useItemWorld(w.activeProjectId, w.outlineNodes)
+  // The items' names in the text: each links to its item, whose card says who has it in the moment's scene (the chapter's, for a free draft); a name no holding places
+  // in its scene is marked to record.
+  const found = useSpotted(w.activeProjectId, w.outlineNodes, chapter, draft.bodies)
+  const { world, keys: itemKeys } = found
   const kinds = useItemKinds()
-  const itemKeys = useMemo(() => nameKeys(world.items), [world.items])
   const linksFor = (momentId: string): NameLinks | undefined => {
     if (world.items.length === 0) return undefined
     const pointId = nearestOfKind(w.outlineNodes, momentId, 'scene')?.id ?? chapter.id
     return {
       keys: itemKeys,
+      spot: found.byScene.get(pointId),
       card: id => {
         const item = world.items.find(i => i.id === id)
         return item ? { name: item.name, detail: `${kindName(kinds, item.kind)} · ${whoHasIt(item, world.items, world.points, pointId, world.label)}` } : null

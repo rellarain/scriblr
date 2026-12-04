@@ -206,6 +206,42 @@ export function findMentions(text: string, keys: Map<string, string>): Mention[]
   return out
 }
 
+// The words around a name: its sentence, cut to about `room` letters on each side (with an ellipsis where it is cut).
+export function quoteAround(text: string, start: number, end: number, room = 40): string {
+  let s = start
+  while (s > 0 && !/[.!?\n]/.test(text[s - 1])) s -= 1
+  let e = end
+  while (e < text.length && !/[.!?\n]/.test(text[e])) e += 1
+  if (e < text.length && text[e] !== '\n') e += 1
+  const from = Math.max(s, start - room), to = Math.min(e, end + room)
+  return `${from > s ? '…' : ''}${text.slice(from, to).trim()}${to < e ? '…' : ''}`
+}
+
+// A name in the draft that no holding places in its scene: the item, the scene, and the words around its first mention there.
+export interface Spotted { item: ItemDoc; pointId: string; quote: string }
+
+// The names in each scene's text (its moments' bodies) of items that are not in the scene (see itemsInScene) and not set aside there, once each, in the scenes' order.
+export function spottedIn(items: ItemDoc[], points: StoryPoint[], scenes: SceneSetting[], texts: Map<string, string[]>, keys: Map<string, string>): Spotted[] {
+  const out: Spotted[] = []
+  if (keys.size === 0) return out
+  const byId = new Map(items.map(i => [i.id, i]))
+  for (const scene of scenes) {
+    const bodies = texts.get(scene.pointId) ?? []
+    if (bodies.length === 0) continue
+    const placed = new Set(itemsInScene(items, points, scene).map(x => x.item.id))
+    const seen = new Set<string>()
+    for (const text of bodies) {
+      for (const m of findMentions(text, keys)) {
+        const item = byId.get(m.id)
+        if (!item || placed.has(m.id) || seen.has(m.id) || (item.setAside ?? []).includes(scene.pointId)) continue
+        seen.add(m.id)
+        out.push({ item, pointId: scene.pointId, quote: quoteAround(text, m.start, m.end) })
+      }
+    }
+  }
+  return out
+}
+
 // The items a holder has had at any time, each with the first point they got it at (null: from the start) and whether they have it at the end of the story.
 export function itemsEverHeldBy(items: ItemDoc[], holder: string, points: StoryPoint[]): Array<{ item: ItemDoc; from: string | null; now: boolean }> {
   const out: Array<{ item: ItemDoc; from: string | null; now: boolean }> = []

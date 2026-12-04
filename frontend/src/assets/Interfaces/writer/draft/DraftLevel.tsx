@@ -166,7 +166,7 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
                 {
                   // The chapter's items, beside the draft (items/ChapterItems.tsx).
                   id: 'items', title: 'Items', Icon: BagIcon, bodyClassName: 'wrDraftTileBody wrDraftTileBody--padded',
-                  children: <ChapterItems w={w} chapter={chapter} />,
+                  children: <ChapterItems w={w} chapter={chapter} bodies={draft.bodies} />,
                 },
                 {
                   id: 'settings', title: 'Settings', Icon: GearIcon, railless: true, bodyClassName: 'wrDraftTileBody wrDraftTileBody--flush',

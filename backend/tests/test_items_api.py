@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.storage.schema import ITEM_KINDS, ITEM_MAX_AMOUNT, ITEM_MAX_HOLDERS, ITEM_MAX_HOLDINGS, PROJECT_FILE_VERSION, ItemDoc
+from app.storage.schema import ITEM_KINDS, ITEM_MAX_AMOUNT, ITEM_MAX_HOLDERS, ITEM_MAX_HOLDINGS, ITEM_MAX_SET_ASIDE, PROJECT_FILE_VERSION, ItemDoc
 
 
 def _project(client: TestClient) -> str:
@@ -77,6 +77,19 @@ def test_a_counted_item_has_an_amount_in_each_holding_and_states_over_the_story(
     assert letter.counted is False and letter.holdings[0].amount is None
     sword = ItemDoc.model_validate({"id": "s", "states": [{"id": "s1", "at": "c12", "text": "Broken.", "color": "#AA0000"}, {"id": "s1", "text": "again"}, {"id": "s2", "color": "grey"}, 7]})
     assert [(st.id, st.at, st.text, st.color) for st in sword.states] == [("s1", "c12", "Broken.", "#aa0000"), ("s2", "", "", "")]
+
+
+def test_an_item_keeps_the_scenes_where_a_word_is_set_aside(client: TestClient) -> None:
+    doc = ItemDoc.model_validate({"id": "k", "setAside": ["sc_1", "sc_1", "not an id!", 5, "ch_2"]})
+    assert doc.setAside == ["sc_1", "ch_2"]
+    assert ItemDoc.model_validate({"id": "k", "setAside": "sc_1"}).setAside == []
+    assert len(ItemDoc.model_validate({"id": "k", "setAside": [f"s{n}" for n in range(ITEM_MAX_SET_ASIDE + 10)]}).setAside) == ITEM_MAX_SET_ASIDE
+    pid = _project(client)
+    key = _new(client, pid, name="Brass key")
+    assert key["setAside"] == []
+    saved = client.put(_url(pid, f"/{key['id']}"), json={**key, "setAside": ["sc_3"]}).json()
+    assert saved["setAside"] == ["sc_3"]
+    assert client.get(_url(pid, f"/{key['id']}")).json()["setAside"] == ["sc_3"]
 
 
 def test_a_project_file_of_format_9_reads_its_holders_and_saves_the_new_shape(client: TestClient, storage_root: Path) -> None:

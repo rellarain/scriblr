@@ -213,6 +213,11 @@ describe('item names in the text', () => {
     expect(screen.getByRole('dialog', { name: 'The item Silver coins' })).toBeInTheDocument()
   })
 
+  it('are marked to record where no holding places the item in the scene', () => {
+    draft({ links: { ...links(), spot: new Set(['letter']) } })
+    expect([...document.querySelectorAll('.wrItemSpot')].map(e => e.textContent)).toEqual(['letter', 'letter'])
+  })
+
   it('are not marked without items', () => {
     draft()
     expect(document.querySelectorAll('.wrItemName')).toHaveLength(0)

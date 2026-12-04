@@ -19,7 +19,8 @@ export interface ChapterDestination { id: string; label: string; moments: Moment
 export interface MomentPin { pointId: string; placementId: string; title: string; paragraph: number | null }
 // The items' names in the text: the words that link to each (items/itemModel.ts `nameKeys`), an item's card (null when it is gone) and opening it in Items.
 // `extra` is more of the card (the Draft's hand-over), drawn under its buttons.
-export interface NameLinks { keys: Map<string, string>; card: (id: string) => { name: string; detail: string } | null; open: (id: string) => void; extra?: (id: string) => ReactNode }
+// `spot` is the items no holding places in the moment's scene: their names are marked to record.
+export interface NameLinks { keys: Map<string, string>; card: (id: string) => { name: string; detail: string } | null; open: (id: string) => void; extra?: (id: string) => ReactNode; spot?: Set<string> }
 
 export interface MomentTools {
   move: (paragraph: number, by: -1 | 1) => number | null
@@ -99,12 +100,13 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
   const paragraphs = useMemo(() => paragraphRanges(value), [value])
   const long = useMemo(() => (aids.long ? longSentences(value, aids.longWords) : []), [value, aids.long, aids.longWords])
   const linkKeys = links?.keys
+  const spot = links?.spot
   const mentions = useMemo(() => (linkKeys ? findMentions(value, linkKeys) : []), [value, linkKeys])
   const marks = useMemo<Mark[]>(() => [
     ...long.map(s => ({ start: s.start, end: s.end, cls: 'wrAidLong' })),
     ...(aids.repeat ? repeatedWords(value, aids.repeatGap).map(r => ({ ...r, cls: 'wrAidRepeat' })) : []),
-    ...mentions.map(m => ({ start: m.start, end: m.end, cls: 'wrItemName', at: m.start })),
-  ], [value, long, aids.repeat, aids.repeatGap, mentions])
+    ...mentions.map(m => ({ start: m.start, end: m.end, cls: spot?.has(m.id) ? 'wrItemName wrItemSpot' : 'wrItemName', at: m.start })),
+  ], [value, long, aids.repeat, aids.repeatGap, mentions, spot])
   const mention = linkAt === null ? undefined : mentions.find(m => m.start <= linkAt && linkAt <= m.end)
   const card = mention && links ? links.card(mention.id) : null
   const mentionStart = mention?.start ?? null

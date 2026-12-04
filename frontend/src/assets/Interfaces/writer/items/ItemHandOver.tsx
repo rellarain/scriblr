@@ -37,6 +37,19 @@ export function useItemActions(projectId: string) {
       return false
     }
   }
+  // Any other change of an item (set a word aside), with its own undo.
+  async function change(itemId: string, edit: (fresh: ItemDoc) => ItemDoc | null, text: string, undo?: (fresh: ItemDoc) => ItemDoc): Promise<boolean> {
+    setError(null)
+    try {
+      const saved = await changeItem(projectId, itemId, edit)
+      if (!saved) return false
+      setLast({ text, undo: undo && (async () => { setLast(null); await changeItem(projectId, itemId, undo) }) })
+      return true
+    } catch (err) {
+      setError(message(err, 'That could not be saved.'))
+      return false
+    }
+  }
   async function make(name: string, place: (made: ItemDoc) => ItemDoc | null, text: string): Promise<boolean> {
     setError(null)
     try {
@@ -48,7 +61,7 @@ export function useItemActions(projectId: string) {
       return false
     }
   }
-  return { last, error, apply, make, clear: () => { setLast(null); setError(null) } }
+  return { last, error, apply, change, make, clear: () => { setLast(null); setError(null) } }
 }
 export type ItemActions = ReturnType<typeof useItemActions>
 

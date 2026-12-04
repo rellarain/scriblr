@@ -1,7 +1,10 @@
 import { useMemo } from 'react'
 import type { OutlineNode } from '../../../../api/types'
 import { BagIcon } from '../../../icons'
-import { itemsInScene, whoHasIt, type ItemHere } from './itemModel'
+import { itemsInScene, nameKeys, spottedIn, whoHasIt, type ItemHere } from './itemModel'
+import { useChapterTexts } from './chapterTexts'
+import { textsByScene } from './useSpotted'
+import { nearestOfKind } from '../outlineTree'
 import { openItem } from './openItem'
 import { ActionStatus, PAPER_LOOK, QuickAdd, useItemActions } from './ItemHandOver'
 import { useItemWorld } from './useItemWorld'
@@ -49,10 +52,15 @@ export function SceneItems({ projectId, outline, scene, scenes, onShowProject }:
   )
 }
 
-// How many items a collapsed scene card has (" · 2 items"; nothing when none).
+// How many items a collapsed scene card has, and how many names in its draft are not recorded (" · 2 items · 1 to record"; nothing when none).
 export function SceneItemCount({ projectId, outline, scene, scenes }: { projectId: string | null; outline: OutlineNode[]; scene: OutlineNode; scenes: OutlineNode[] }) {
-  const { here } = useSceneItems(projectId, outline, scene, scenes)
-  return projectId && here.length > 0 ? <>{` · ${itemCount(here.length)}`}</> : null
+  const { world, here, setting } = useSceneItems(projectId, outline, scene, scenes)
+  const chapterId = nearestOfKind(outline, scene.id, 'chapter')?.id ?? null
+  const bodies = useChapterTexts(world.items.length > 0 ? projectId : null, chapterId)
+  const keys = useMemo(() => nameKeys(world.items), [world.items])
+  const toRecord = bodies && chapterId ? spottedIn(world.items, world.points, [setting], textsByScene(outline, chapterId, bodies), keys).length : 0
+  if (!projectId) return null
+  return <>{here.length > 0 ? ` · ${itemCount(here.length)}` : ''}{toRecord > 0 ? ` · ${toRecord} to record` : ''}</>
 }
 
 // A list of items with who has them (or another line), each opening the item.

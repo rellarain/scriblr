@@ -4,7 +4,7 @@ import { newItem } from '../../../../designSystem/mockItems'
 import { storyPoints } from '../characters/story'
 import {
   contentsAt, countsAtPlaces, findMentions, holderAt, holderKind, holdingsAt, holdingsInOrder, itemsAtPlace, itemsEverHeldBy, itemsHeldBy, itemsInScene, itemsInScenes, kindName, DEFAULT_KINDS,
-  nameKeys, namesOf, nextPointAfter, stateAt, whereAt, whoHasIt,
+  nameKeys, namesOf, nextPointAfter, quoteAround, spottedIn, stateAt, whereAt, whoHasIt,
 } from './itemModel'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number): OutlineNode => ({ id, kind, parentId, order, title: id } as OutlineNode)
@@ -160,6 +160,34 @@ describe('items near writing', () => {
     const keys = nameKeys([{ id: 'ring', name: 'Gold ring' }])
     expect(findMentions('A ringing bell, a ring, a ring\'s gleam.', keys).map(m => m.start)).toEqual([18, 26])
     expect(findMentions('anything', new Map())).toEqual([])
+  })
+})
+
+describe('names spotted in the draft', () => {
+  const key = { ...newItem('key', { name: 'Brass key' }, 0), holdings: [h('a', 'char:x', 'c3')] }
+  const ring = { ...newItem('ring', { name: 'Gold ring' }, 1), holdings: [h('a', 'char:y', '')], setAside: ['c2'] }
+  const items = [key, ring]
+  const keys = nameKeys(items)
+  const scene = (pointId: string, cast: string[] = []) => ({ pointId, cast, place: null })
+
+  it('lists the items named in a scene that no holding places there, once each, and none that is set aside there', () => {
+    const texts = new Map([
+      ['c1', ['Pip held up the brass key to the lantern. The key was cold.', 'Her ring glinted.']],
+      ['c2', ['A ring, again.']],
+      ['c3', ['The key turned.']],
+    ])
+    const found = spottedIn(items, points, [scene('c1'), scene('c2'), scene('c3', ['char:x'])], texts, keys)
+    expect(found.map(f => [f.item.id, f.pointId, f.quote])).toEqual([['key', 'c1', 'Pip held up the brass key to the lantern.'], ['ring', 'c1', 'Her ring glinted.']])
+    expect(spottedIn(items, points, [scene('c1', ['char:y'])], texts, keys).map(f => f.item.id)).toEqual(['key'])
+    expect(spottedIn(items, points, [scene('c1')], texts, new Map())).toEqual([])
+  })
+
+  it('quote the sentence around a name, cut where it is long', () => {
+    const text = 'First. ' + 'word '.repeat(20) + 'the key ' + 'more '.repeat(20) + 'end. Next.'
+    const at = text.indexOf('key')
+    const quote = quoteAround(text, at, at + 3, 10)
+    expect(quote.startsWith('…') && quote.endsWith('…') && quote.includes('the key')).toBe(true)
+    expect(quoteAround('Short one. The key. Done.', 15, 18)).toBe('The key.')
   })
 })
 

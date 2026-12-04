@@ -20,7 +20,7 @@ export function itemSummaryOf(i: ItemDoc): ItemSummary {
 
 export function newItem(id: string, body: ItemCreate, order: number): ItemDoc {
   const kind = /^[a-z0-9][a-z0-9-]{0,39}$/.test(body.kind ?? '') ? body.kind! : 'other'
-  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed item', order, kind, description: '', notes: '', color: '', counted: false, holdings: [], states: [], updatedAt: AT }
+  return { schemaVersion: 2, id, name: body.name?.trim() || 'Unnamed item', order, kind, description: '', notes: '', color: '', counted: false, holdings: [], states: [], setAside: [], updatedAt: AT }
 }
 
 export function createMockItems(initial: ItemDoc[] = []) {

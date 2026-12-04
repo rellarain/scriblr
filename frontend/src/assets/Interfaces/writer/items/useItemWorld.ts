@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { ItemDoc, OutlineNode } from '../../../../api/types'
+import type { CharacterDoc, ItemDoc, OutlineNode } from '../../../../api/types'
 import { taggedOn, useCast } from '../characters/castStore'
 import { storyPoints, type StoryPoint } from '../characters/story'
 import { usePlaces } from '../maps/placesStore'
@@ -22,6 +22,8 @@ export interface ItemWorld {
   items: ItemDoc[]
   ready: boolean
   points: StoryPoint[]
+  // The project's characters.
+  cast: CharacterDoc[]
   // A holder ref in words: a character's name, a place's name, an item's name (or that it is gone).
   label: (ref: string) => string
   // What a scene is to its items, given the scenes of its chapter in order.
@@ -43,5 +45,5 @@ export function useItemWorld(projectId: string | null, outline: OutlineNode[]): 
     const location = own || (inheritedSceneValues(scenes, scenes.findIndex(s => s.id === scene.id)).location ?? '').trim()
     return { pointId: scene.id, cast: taggedOn(cast, scene.id).map(c => `char:${c.id}`), place: byKey.has(location) ? `place:${location}` : null }
   }, [cast, byKey])
-  return { items, ready, points, label, settingOf }
+  return { items, ready, points, cast, label, settingOf }
 }

@@ -655,6 +655,8 @@ export interface ItemDoc {
   counted: boolean
   holdings: ItemHolding[]
   states: ItemState[]
+  // The chapters and scenes where a word the Draft took for its name is not it (not listed to record again).
+  setAside: string[]
   updatedAt: string
 }
 export interface ItemSummary { id: string; name: string; kind: string; order: number; updatedAt: string }

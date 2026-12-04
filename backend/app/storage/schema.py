@@ -3834,6 +3834,9 @@ ITEM_MAX_HOLDINGS = 200
 ITEM_MAX_HOLDERS = 12
 ITEM_MAX_STATES = 100
 ITEM_MAX_AMOUNT = 1_000_000
+# The chapters and scenes an item keeps as set aside (a word taken for its name that is not it), the last ones kept.
+ITEM_MAX_SET_ASIDE = 500
+ITEM_POINT_ID = re.compile(r"^[A-Za-z0-9_-]{1,160}$")
 # The kinds an item starts with; the list writers choose from is the admin's (item_kinds_store), and an item keeps a kind the list has dropped.
 ITEM_KINDS = ("weapon", "tool", "clothing", "jewel", "document", "vehicle", "treasure", "other")
 ITEM_KIND_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
@@ -3937,6 +3940,8 @@ class ItemDoc(BaseModel):
     counted: bool = False
     holdings: list[ItemHolding] = Field(default_factory=list)
     states: list[ItemState] = Field(default_factory=list)
+    # The chapters and scenes where a word the Draft took for this item's name is not it (set aside, so it is not listed to record again).
+    setAside: list[str] = Field(default_factory=list)
     updatedAt: datetime = Field(default_factory=utcnow)
 
     @field_validator("name", mode="before")
@@ -3944,6 +3949,17 @@ class ItemDoc(BaseModel):
     def _name_or_default(cls, value: Any) -> Any:
         text = value.strip()[:120] if isinstance(value, str) else ""
         return text or "Unnamed item"
+
+    @field_validator("setAside", mode="before")
+    @classmethod
+    def _set_aside(cls, value: Any) -> Any:
+        if not isinstance(value, list):
+            return []
+        out: list[str] = []
+        for v in value:
+            if isinstance(v, str) and ITEM_POINT_ID.match(v) and v not in out:
+                out.append(v)
+        return out[-ITEM_MAX_SET_ASIDE:]
 
     @field_validator("kind", mode="before")
     @classmethod
