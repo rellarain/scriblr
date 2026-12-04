@@ -5,6 +5,7 @@ import type { CharacterDoc, ItemDoc, OutlineNode } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { newItem } from '../../../../designSystem/mockItems'
 import { itemsBackend } from '../../../../test/itemsBackend'
+import { starterLibrary } from '../characters/creator/starterSet'
 import ItemsConsole from './ItemsConsole'
 
 const ada = (): CharacterDoc => newCharacter('chr_a', { name: 'Ada' }, 0)
@@ -122,7 +123,31 @@ describe('the Items console', () => {
     expect(within(screen.getByRole('region', { name: 'States over the story' })).getByText('At the end of the story: Broken.')).toBeInTheDocument()
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).states).toEqual([{ id: 's1', at: '', text: 'Broken.', color: '' }])
+    expect(lastPut(backend).states).toEqual([{ id: 's1', at: '', text: 'Broken.', color: '', picture: '' }])
+  })
+
+  it("gives an item a picture from tiles (its kind's first) and a colour from the picture's own, and a state its own picture; the library draws it", async () => {
+    const backend = itemsBackend([sword(), letter()], path => (path.endsWith('/characters/all') ? [ada(), bram()] : path.endsWith('/character-library') ? starterLibrary() : []))
+    render(<ItemsConsole projectId="p1" outline={outline} />)
+    const user = userEvent.setup()
+    const tiles = within(await screen.findByRole('group', { name: 'Picture' }))
+    await waitFor(() => expect(tiles.getByRole('button', { name: 'Sword' })).toHaveAttribute('aria-pressed', 'false'))
+    expect(tiles.getByRole('button', { name: 'No picture' })).toHaveAttribute('aria-pressed', 'true')
+    expect(tiles.queryByRole('button', { name: 'Letter' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Every picture' }))
+    expect(tiles.getByRole('button', { name: 'Letter' })).toBeInTheDocument()
+    await user.click(tiles.getByRole('button', { name: 'Sword' }))
+    expect(tiles.getByRole('button', { name: 'Sword' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Colour #a8a8b0' }))
+    await user.click(screen.getByRole('button', { name: 'Add a state' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Picture of state s1' }), 'item.brokencutlass')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend)).toMatchObject({ picture: 'item.sword', color: '#a8a8b0' })
+    expect(lastPut(backend).states[0]).toMatchObject({ picture: 'item.brokencutlass' })
+    // The library draws each item's picture as it is at the end of the story (the broken one now), the bag for one with none.
+    const list = within(screen.getByRole('navigation', { name: 'Items' }))
+    expect(list.getByRole('button', { name: 'Open Sunblade' }).querySelectorAll('svg path').length).toBeGreaterThan(3)
   })
 
   it('shows who has what at a chosen point', async () => {

@@ -646,11 +646,14 @@ export interface ItemKind { id: string; name: string }
 // is inside ("item:<id>"); none is nobody known. `at` is an outline chapter or scene (empty: from the start). A counted item says how many in `amount`.
 export interface ItemHolding { id: string; holders: string[]; at: string; note: string; amount: number | null }
 // How an item is from a point of the story on (broken, mended): a few words and, if wanted, a colour.
-export interface ItemState { id: string; at: string; text: string; color: string }
+// How an item is from a point on: a few words, and if wanted a colour and a picture of its own (an item picture of the creator's library; empty or missing: the item's).
+export interface ItemState { id: string; at: string; text: string; color: string; picture?: string }
 export interface ItemDoc {
   schemaVersion: number; id: string; name: string; order: number; kind: string; description: string; notes: string
-  // A colour for the item's tag, "#rrggbb" or empty.
+  // Its colour, "#rrggbb", or empty (its picture's own colour, or none).
   color: string
+  // Its picture: an item picture of the character creator's library (empty or missing: none).
+  picture?: string
   // A number of things (30 silver coins): each holding then says how many.
   counted: boolean
   holdings: ItemHolding[]

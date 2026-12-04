@@ -262,6 +262,12 @@ export function stateAt(item: ItemDoc, points: StoryPoint[], pointId: string | n
   return found
 }
 
+// The picture and colour an item is drawn with at a point: its state's there (a state may change either), else its own. Empty: none (the picture's own colour).
+export function lookAt(item: ItemDoc, points: StoryPoint[], pointId: string | null): { picture: string; colour: string } {
+  const s = stateAt(item, points, pointId)
+  return { picture: s?.picture || item.picture || '', colour: s?.color || item.color || '' }
+}
+
 // The next point after the last holding's (for a new holding or state: the item moves on from where the last one was).
 export function nextPointAfter(item: ItemDoc, points: StoryPoint[], list: Array<{ at: string }> = item.holdings): string {
   const known = inOrder(list, points).filter(h => position(h, points) !== Number.MAX_SAFE_INTEGER)

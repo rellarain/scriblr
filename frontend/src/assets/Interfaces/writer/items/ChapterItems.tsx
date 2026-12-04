@@ -47,6 +47,7 @@ export function ChapterItems({ w, chapter, bodies = null }: { w: WriterWorkspace
             rows={rows.map(r => ({ item: r.item, amount: null, inside: [] }))}
             who={r => `${whoHasIt(r.item, world.items, world.points, rows.find(x => x.item.id === r.item.id)?.scenes.at(-1) ?? chapter.id, world.label)}${sceneWords(rows.find(x => x.item.id === r.item.id)?.scenes ?? [])}`}
             onOpen={id => openItem(id, w.showProject)}
+            points={world.points} at={r => rows.find(x => x.item.id === r.item.id)?.scenes.at(-1) ?? chapter.id}
           />
         )}
       {w.activeProjectId && (

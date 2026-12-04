@@ -4,7 +4,7 @@ import { newItem } from '../../../../designSystem/mockItems'
 import { storyPoints } from '../characters/story'
 import {
   contentsAt, countsAtPlaces, findMentions, holderAt, holderKind, holdingsAt, holdingsInOrder, itemsAtPlace, itemsEverHeldBy, itemsHeldBy, itemsInScene, itemsInScenes, kindName, DEFAULT_KINDS,
-  nameKeys, namesOf, nextPointAfter, quoteAround, spottedIn, stateAt, whereAt, whoHasIt,
+  lookAt, nameKeys, namesOf, nextPointAfter, quoteAround, spottedIn, stateAt, whereAt, whoHasIt,
 } from './itemModel'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number): OutlineNode => ({ id, kind, parentId, order, title: id } as OutlineNode)
@@ -198,6 +198,14 @@ describe('the states of an item', () => {
     expect(stateAt(sword, points, 'c2')?.text).toBe('Broken.')
     expect(stateAt(sword, points, null)?.text).toBe('Mended.')
     expect(stateAt(sword, points, 'gone')).toBeNull()
+  })
+
+  it("draw the item with its state's picture and colour from the state's point on, each else the item's own", () => {
+    const sword = withHoldings([], { picture: 'item.sword', color: '#c9ced6', states: [{ id: 's1', at: 'c2', text: 'Broken.', color: '', picture: 'item.brokencutlass' }, { id: 's2', at: 'c3', text: 'Rusted.', color: '#8a5530' }] })
+    expect(lookAt(sword, points, 'c1')).toEqual({ picture: 'item.sword', colour: '#c9ced6' })
+    expect(lookAt(sword, points, 'c2')).toEqual({ picture: 'item.brokencutlass', colour: '#c9ced6' })
+    expect(lookAt(sword, points, null)).toEqual({ picture: 'item.sword', colour: '#8a5530' })
+    expect(lookAt(withHoldings([]), points, null)).toEqual({ picture: '', colour: '' })
   })
 })
 

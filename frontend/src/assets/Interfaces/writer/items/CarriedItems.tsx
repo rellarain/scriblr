@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import type { ItemDoc, OutlineNode } from '../../../../api/types'
 import { BagIcon } from '../../../icons'
 import { storyPoints } from '../characters/story'
-import { contentsAt, holdingsAt, itemsEverHeldBy } from './itemModel'
+import { contentsAt, holdingsAt, itemsEverHeldBy, lookAt } from './itemModel'
+import { ItemPicture } from './ItemPicture'
 import { useItemStore } from './itemStore'
 import { openItem } from './openItem'
 import './items.scss'
@@ -24,6 +25,7 @@ export function CarriedItems({ projectId, characterId, outline }: { projectId: s
   }
   const row = (item: ItemDoc, text: string, when: string, inside = false) => (
     <button type="button" className={inside ? 'itemCarriedOpen itemCarriedOpen--inside' : 'itemCarriedOpen'} aria-label={`Open ${item.name}`} title={`Open ${item.name}`} onClick={() => openItem(item.id)}>
+      <ItemPicture {...lookAt(item, points, null)} size={20} />
       <span>{text}</span>
       <span className="itemCarriedWhen">{when}</span>
     </button>

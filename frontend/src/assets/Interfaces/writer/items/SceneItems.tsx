@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import type { OutlineNode } from '../../../../api/types'
 import { BagIcon } from '../../../icons'
-import { itemsInScene, nameKeys, spottedIn, whoHasIt, type ItemHere } from './itemModel'
+import type { StoryPoint } from '../characters/story'
+import { itemsInScene, lookAt, nameKeys, spottedIn, whoHasIt, type ItemHere } from './itemModel'
+import { ItemPicture } from './ItemPicture'
 import { useChapterTexts } from './chapterTexts'
 import { textsByScene } from './useSpotted'
 import { nearestOfKind } from '../outlineTree'
@@ -42,7 +44,7 @@ export function SceneItems({ projectId, outline, scene, scenes, onShowProject }:
     <div className="itemNear" role="group" aria-label="Items in this scene">
       {/* Not a heading: the Outline's cards keep their headings to the chapter's own (the group is named instead). */}
       <span className="itemNearTitle"><BagIcon size={14} />Items in this scene</span>
-      {here.length > 0 && <ItemRows rows={here} who={r => whoHasIt(r.item, world.items, world.points, scene.id, world.label)} onOpen={id => openItem(id, onShowProject)} />}
+      {here.length > 0 && <ItemRows rows={here} who={r => whoHasIt(r.item, world.items, world.points, scene.id, world.label)} onOpen={id => openItem(id, onShowProject)} points={world.points} at={() => scene.id} />}
       <QuickAdd
         projectId={projectId} outline={outline} target={setting.place ? [setting.place] : []} at={scene.id} look={PAPER_LOOK} actions={actions}
         targetName={setting.place ? `kept at ${world.label(setting.place)}` : 'with nobody known'}
@@ -63,13 +65,14 @@ export function SceneItemCount({ projectId, outline, scene, scenes }: { projectI
   return <>{here.length > 0 ? ` · ${itemCount(here.length)}` : ''}{toRecord > 0 ? ` · ${toRecord} to record` : ''}</>
 }
 
-// A list of items with who has them (or another line), each opening the item.
-export function ItemRows({ rows, who, onOpen }: { rows: ItemHere[]; who: (row: ItemHere) => string; onOpen: (id: string) => void }) {
+// A list of items with who has them (or another line), each opening the item; each with its picture as it is there (`at`: the point of the story it is seen at).
+export function ItemRows({ rows, who, onOpen, points, at }: { rows: ItemHere[]; who: (row: ItemHere) => string; onOpen: (id: string) => void; points: StoryPoint[]; at: (row: ItemHere) => string | null }) {
   return (
     <ul className="itemNearList">
       {rows.map(r => (
         <li key={r.item.id}>
           <button type="button" className="itemNearOpen" aria-label={`Open ${r.item.name}`} title={`Open ${r.item.name} in Items`} onClick={() => onOpen(r.item.id)}>
+            <ItemPicture {...lookAt(r.item, points, at(r))} size={20} />
             <span className="itemNearName">{r.item.name}{r.amount !== null ? ` · ${r.amount.toLocaleString()}` : ''}</span>
             <span className="itemNearWho">{who(r)}</span>
           </button>

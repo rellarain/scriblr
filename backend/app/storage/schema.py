@@ -3839,6 +3839,8 @@ ITEM_MAX_SET_ASIDE = 500
 ITEM_POINT_ID = re.compile(r"^[A-Za-z0-9_-]{1,160}$")
 # The kinds an item starts with; the list writers choose from is the admin's (item_kinds_store), and an item keeps a kind the list has dropped.
 ITEM_KINDS = ("weapon", "tool", "clothing", "jewel", "document", "vehicle", "treasure", "other")
+# The id of an item picture in the character creator's library (character_library_schema.CREATOR_ID).
+ITEM_PICTURE_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 ITEM_KIND_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 ITEM_HOLDER = re.compile(r"^(char|place|item):[A-Za-z0-9_/-]{1,160}$")
 
@@ -3901,12 +3903,20 @@ class ItemHolding(BaseModel):
 
 
 class ItemState(BaseModel):
-    """How an item is from a point of the story on (the sword broken in Ch 12, mended in Ch 20): a few words and, if wanted, a colour of its own. It holds until the next."""
+    """How an item is from a point of the story on (the sword broken in Ch 12, mended in Ch 20): a few words and, if wanted, a picture and a colour of its own. It holds
+    until the next."""
 
     id: str = Field(min_length=1, max_length=40)
     at: str = Field(default="", max_length=80)
     text: str = Field(default="", max_length=500)
     color: str = ""
+    # An item picture of the character creator's library (empty: the item's own).
+    picture: str = ""
+
+    @field_validator("picture", mode="before")
+    @classmethod
+    def _picture(cls, value: Any) -> Any:
+        return value if isinstance(value, str) and ITEM_PICTURE_ID.match(value) else ""
 
     @field_validator("at", mode="before")
     @classmethod
@@ -3934,8 +3944,10 @@ class ItemDoc(BaseModel):
     kind: str = "other"
     description: str = Field(default="", max_length=4000)
     notes: str = Field(default="", max_length=4000)
-    # A colour for its tag, `#rrggbb` (the author's own; empty = none).
+    # Its colour, `#rrggbb` (the author's own; empty = its picture's own colour, or none).
     color: str = ""
+    # Its picture: an item picture of the character creator's library, picked from tiles (empty = none).
+    picture: str = ""
     # Whether it is a number of things (30 silver coins): each holding then says how many.
     counted: bool = False
     holdings: list[ItemHolding] = Field(default_factory=list)
@@ -3976,6 +3988,11 @@ class ItemDoc(BaseModel):
     @classmethod
     def _color(cls, value: Any) -> Any:
         return value.lower() if isinstance(value, str) and re.match(r"^#[0-9a-fA-F]{6}$", value) else ""
+
+    @field_validator("picture", mode="before")
+    @classmethod
+    def _picture(cls, value: Any) -> Any:
+        return value if isinstance(value, str) and ITEM_PICTURE_ID.match(value) else ""
 
     @field_validator("holdings", mode="before")
     @classmethod

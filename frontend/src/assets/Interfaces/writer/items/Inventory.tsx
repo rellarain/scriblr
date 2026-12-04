@@ -5,7 +5,8 @@ import { useCast } from '../characters/castStore'
 import { nearestOfKind } from '../outlineTree'
 import { handOver } from './handOver'
 import { ActionStatus, CONSOLE_LOOK, HandOverForm, QuickAdd, useItemActions } from './ItemHandOver'
-import { contentsAt, holdingsAt, itemsHeldBy } from './itemModel'
+import { contentsAt, holdingsAt, itemsHeldBy, lookAt } from './itemModel'
+import { ItemPicture } from './ItemPicture'
 import { openItem } from './openItem'
 import { useItemWorld } from './useItemWorld'
 import './items.scss'
@@ -67,6 +68,7 @@ export function Inventory({ projectId, characterId, outline }: { projectId: stri
             <li key={item.id} className="itemInvItem">
               <div className="itemInvRow">
                 <button type="button" className="itemCarriedOpen" aria-label={`Open ${item.name}`} title={`Open ${item.name} in Items`} onClick={() => openItem(item.id)}>
+                  <ItemPicture {...lookAt(item, world.points, pointId)} size={20} />
                   <span>{item.name}{amount(item, me)}</span>
                 </button>
                 {pointId && tools(item)}
@@ -82,6 +84,7 @@ export function Inventory({ projectId, characterId, outline }: { projectId: stri
                   {contents.map(c => (
                     <li key={c.id} className="itemInvRow">
                       <button type="button" className="itemCarriedOpen itemCarriedOpen--inside" aria-label={`Open ${c.name}`} title={`Open ${c.name} in Items`} onClick={() => openItem(c.id)}>
+                        <ItemPicture {...lookAt(c, world.points, pointId)} size={20} />
                         <span>{c.name}{amount(c, `item:${item.id}`)}</span>
                         <span className="itemCarriedWhen">inside {item.name}</span>
                       </button>

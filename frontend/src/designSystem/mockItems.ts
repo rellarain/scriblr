@@ -62,20 +62,24 @@ export function createMockItems(initial: ItemDoc[] = []) {
   return { route, get items() { return items } }
 }
 
-// The library a preview opens with: a sword that changes hands and a letter nobody has yet (it goes with the cast of mockCharacters.ts).
+// The library a preview opens with: a sword that changes hands and a letter nobody has yet (it goes with the cast of mockCharacters.ts), each with a starter picture.
 export function seedItems(): ItemDoc[] {
   const sword = newItem('itm_sunblade', { name: 'The Sunblade', kind: 'weapon' }, 0)
   sword.description = 'A long blade forged at dawn; it is warm to the touch.'
-  sword.color = '#c9a227'
+  sword.color = '#d4af37'
+  sword.picture = 'item.sword'
   sword.holdings = [{ id: 'h1', holders: [], at: '', note: 'Still in the forge.', amount: null }, { id: 'h2', holders: ['char:chr_bram'], at: '', note: 'Given to him by his captain.', amount: null }]
   sword.states = [{ id: 's1', at: '', text: 'New, unmarked.', color: '' }]
   const satchel = newItem('itm_satchel', { name: 'A courier’s satchel', kind: 'clothing' }, 1)
+  satchel.picture = 'item.satchel'
   satchel.holdings = [{ id: 'h1', holders: ['char:chr_bram'], at: '', note: '', amount: null }]
   const letter = newItem('itm_letter', { name: 'A sealed letter', kind: 'document' }, 2)
   letter.description = 'Addressed to no one. The seal is a heron.'
+  letter.picture = 'item.letter'
   letter.holdings = [{ id: 'h1', holders: ['item:itm_satchel'], at: '', note: 'Carried in the satchel.', amount: null }]
   const coins = newItem('itm_coins', { name: 'Silver coins', kind: 'treasure' }, 3)
   coins.counted = true
+  coins.picture = 'item.coins'
   coins.holdings = [{ id: 'h1', holders: ['char:chr_bram'], at: '', note: '', amount: 30 }]
   return [sword, satchel, letter, coins]
 }

@@ -1,6 +1,6 @@
 import type { OutlineNode } from '../../../../api/types'
-import { BagIcon } from '../../../icons'
-import { holdingsAt, itemsAtPlace } from './itemModel'
+import { holdingsAt, itemsAtPlace, lookAt } from './itemModel'
+import { ItemPicture } from './ItemPicture'
 import { openItem } from './openItem'
 import { useItemWorld } from './useItemWorld'
 import './items.scss'
@@ -28,7 +28,7 @@ export function PlaceItems({ projectId, outline, placeKey, at }: { projectId: st
             {rows.map(r => (
               <li key={r.item.id} className="mapRow">
                 <button type="button" className="mapLinkOpen" title={`Open ${r.item.name} in Items`} aria-label={`Open ${r.item.name}`} onClick={() => openItem(r.item.id)}>
-                  <BagIcon size={14} />
+                  <ItemPicture {...lookAt(r.item, world.points, pointId)} size={20} />
                   <span>{r.item.name}{r.amount !== null ? ` · ${r.amount.toLocaleString()}` : ''}</span>
                   <span className="itemCarriedWhen">{r.inside.length > 0 ? `inside ${r.inside.map(i => i.name).join(', inside ')}` : since(r.item.id)}</span>
                 </button>

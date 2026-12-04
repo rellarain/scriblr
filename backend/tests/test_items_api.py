@@ -48,6 +48,11 @@ def test_an_item_is_repaired_never_refused() -> None:
     assert ItemDoc.model_validate({"id": "i2", "kind": "wand"}).kind == "wand"
     assert ItemDoc.model_validate({"id": "i2", "kind": "Not a kind!"}).kind == "other"
     assert ItemDoc.model_validate({"id": "i2", "color": "#AABBCC"}).color == "#aabbcc"
+    # A picture is an id of the creator's library, kept as it is; anything else is none.
+    assert ItemDoc.model_validate({"id": "i3", "picture": "item.key"}).picture == "item.key"
+    assert ItemDoc.model_validate({"id": "i4", "picture": "not an id!"}).picture == ""
+    assert ItemDoc.model_validate({"id": "i5", "states": [{"id": "s1", "picture": "item.brokencutlass"}, {"id": "s2", "picture": 7}]}).states[0].picture == "item.brokencutlass"
+    assert ItemDoc.model_validate({"id": "i6", "states": [{"id": "s2", "picture": 7}]}).states[0].picture == ""
     many = ItemDoc.model_validate({"id": "i3", "holdings": [{"id": f"h{n}"} for n in range(ITEM_MAX_HOLDINGS + 20)]})
     assert len(many.holdings) == ITEM_MAX_HOLDINGS
 
