@@ -3,10 +3,13 @@ import { ApiError } from './client'
 export type ExportScope = 'project' | 'book' | 'chapter'
 export type ExportFormat = 'pdf' | 'epub' | 'json'
 export type PageSize = '6x9' | 'a5' | 'letter' | 'a4'
+// Whose name a PDF or EPUB carries (the pen name, else the name; the name; or none), and where its About the author page goes (UUI U2).
+export type ExportAuthor = 'pen' | 'name' | 'none'
+export type AboutAt = 'end' | 'front' | 'none'
 
 // What `GET /api/projects/{id}/export` takes beside the scope, the target and the format (backend/app/api/export.py). Each format reads its own:
 // a PDF the page size, title page, contents, footnotes and margin flags; an EPUB the cover, contents and footnotes; JSON the plot, flags and
-// chapter revisions. `split` makes a project's PDF or EPUB a zip with a file per book.
+// chapter revisions. A PDF or EPUB also takes the author (`author`) and the About the author page (`about`), from the account's author profile. `split` makes a project's PDF or EPUB a zip with a file per book.
 export interface ExportOptions {
   pageSize?: PageSize
   titlePage?: boolean
@@ -18,6 +21,8 @@ export interface ExportOptions {
   plot?: boolean
   flags?: boolean
   revisions?: boolean
+  author?: ExportAuthor
+  about?: AboutAt
 }
 
 export interface ExportRequest {

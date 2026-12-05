@@ -17,8 +17,8 @@ import { createMockFeedback } from './mockFeedback'
 import { createMockSupport } from './mockSupport'
 import { createMockMapShapes } from './mockMapShapes'
 import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
-import type { AccountPlan, CharacterLibrary, CreatorLayer } from '../api/types'
-import { mockAccount } from './mockAccount'
+import type { AccountPlan, AccountProfile, CharacterLibrary, CreatorLayer } from '../api/types'
+import { mockAccount, profileOf } from './mockAccount'
 import { createMockLearning, emptyProgress } from './mockLearning'
 import { facetsFixture, localDay, plannerFixture, ribbonFixture } from './scheduleFixtures'
 import type { Planner } from '../lib/facets'
@@ -243,9 +243,17 @@ export function createMockBackend() {
   async function handle(method: string, path: string, body: unknown, headers: Headers = new Headers()): Promise<Response> {
     const [bare, search = ''] = path.split('?')
     const parts = bare.split('/').filter(Boolean).map(decodeURIComponent)
-    // The local account (UUI U1): the owner on Both, every interface open; a change of plan is taken as it is.
+    // The local account (UUI U1): the owner on Both, every interface open; a change of plan, the profile, the picture and the password are taken as
+    // they are (U2), and a passkey can't be made here (no device).
     if (parts[0] === 'account') {
-      if (method === 'PUT' && parts[1] === 'plan') account = mockAccount(body as AccountPlan)
+      if (method === 'PUT' && parts[1] === 'plan') account = { ...mockAccount(body as AccountPlan), ...profileOf(account), picture: account.picture }
+      if (method === 'PUT' && parts[1] === 'profile') {
+        const p = body as AccountProfile
+        account = { ...account, ...p, displayName: p.penName.trim() || p.name }
+      }
+      if (method === 'PUT' && parts[1] === 'picture') account = { ...account, picture: (body as { picture: string | null }).picture }
+      if (method === 'PUT' && parts[1] === 'password') account = { ...account, hasPassword: true, passwordChangedAt: new Date().toISOString() }
+      if (parts[1] === 'passkeys') return json({ detail: 'No passkeys in the design system.' }, 422)
       return json(account)
     }
     if (parts[0] === 'user-settings') return json({ theme: previewTheme(), ui: DEFAULT_UI_SETTINGS, kv: {}, migratedFromLocal: true })

@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 import {
-  BarChartIcon, CalendarIcon, EnvelopeIcon, UserIcon,
+  BarChartIcon, CalendarIcon, EnvelopeIcon, PencilIcon, UserIcon,
   FlagIcon, GearIcon, HelpIcon,
   type IconProps,
 } from '../icons'
@@ -12,6 +12,8 @@ import { consoleTile, useRailSlots } from '../../components/tiles/consoleTiles'
 import HelpTile from '../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../channels/helpTargets'
 import UserNotifications from './user/UserNotifications'
+import ProfileConsole from './user/ProfileConsole'
+import AuthorProfile from './user/AuthorProfile'
 
 // The User panel (in the header drawer), per scrilbrPlan.md's "User Page (UUI)"
 // section, as tiles (the global tile, components/tiles/TileArea.tsx): the consoles are Dashboard and Account, each holding
@@ -52,7 +54,8 @@ const SECTIONS: UuiSection[] = [
     help: 'Resources and assistance using the Account console here.',
     settings: () => <CustomizeControls />,
     pages: [
-      { key: 'profile', label: 'Profile', Icon: UserIcon, body: 'Manage your profile details here.' },
+      { key: 'profile', label: 'Profile', Icon: UserIcon, body: 'Manage your profile details here.', Console: ProfileConsole },
+      { key: 'authorProfile', label: 'Author profile', Icon: PencilIcon, body: 'Your pen name, bio and links.', Console: AuthorProfile },
       { key: 'subscription', label: 'Subscription', Icon: CalendarIcon, body: 'Manage your subscription here.' },
       { key: 'portfolio', label: 'Portfolio', Icon: BarChartIcon, body: 'View your portfolio here.' },
       { key: 'flags', label: 'Flags', Icon: FlagIcon, body: 'Choose how each content flag is shown to you: hidden, marked, highlight or spoiler.', Console: FlagSettings },

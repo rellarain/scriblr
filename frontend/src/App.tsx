@@ -76,7 +76,7 @@ function App() {
   }, [location.pathname, navigate, pages])
   const helperOpen = opensHelper(account)
   const currentUser: CurrentUser = account
-    ? { displayName: account.name, orgId: account.orgId, role: account.roles.includes('admin') ? 'admin' : 'user', photoUrl: account.picture ?? undefined }
+    ? { displayName: account.displayName || account.name, orgId: account.orgId, role: account.roles.includes('admin') ? 'admin' : 'user', photoUrl: account.picture ?? undefined }
     : CURRENT_USER
   const [showVUI, setShowVUI] = useState<boolean>(false)
   const { ui } = useSettings()

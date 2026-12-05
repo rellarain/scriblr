@@ -74,7 +74,7 @@ Each **message card** under it carries the text (the words that could mean a ver
 
 ## The Helper's chats
 
-The Helper panel's **Conversation** tile (`helper/ChatsSection.tsx`, its state in `helper/useHelperChats.ts`) is the staff side of the Help tile's Chat. The sidebar's **New chat** takes the chat that is next for the staff member by the queues (below); the chat heads are the chats the staff member acting is in. A chat that is transferred, escalated or closed leaves the panel.
+The Helper panel's **Conversation** tile (`helper/ChatsSection.tsx`, its state in `helper/useHelperChats.ts`) is the staff side of the Help tile's Chat. Under the feature fold, **User** (UUI U2) is a fold of who the chat is with: for this computer's account it opens on its author profile (the picture or initials, the pen name, the name and organisation, the plan, the bio and the links as chips, each titled with its address); for anyone else, the name and id the chat gave. The sidebar's **New chat** takes the chat that is next for the staff member by the queues (below); the chat heads are the chats the staff member acting is in. A chat that is transferred, escalated or closed leaves the panel.
 
 - **Header**: back, the writer's name, the queue (a console) and the support tier, and the **Stage** select (Greeting, The issue, Acknowledgement, Solutions, Resolution, Closing).
 - **Focal feature**: what the chat is about, changed with the subject picker.

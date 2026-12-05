@@ -1,0 +1,30 @@
+// UUI Account › Profile and Author profile (U2), and the account's picture square wherever it is shown (HUI's Chat › User). Theme tokens only:
+// the ink and muted ink on the panel's surface and its recesses (--ov-sink-*), the accent on the primary buttons (feedback.scss's .fbIconBtn).
+
+.uProfile { display: flex; flex-direction: column; gap: 16px; font-size: 13px; color: var(--ink); }
+.uProfileSec { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.uProfileRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.uProfileCol { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 160px; }
+.uProfileButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.uProfileKv { display: grid; grid-template-columns: minmax(48px, max-content) minmax(0, 1fr); gap: 6px 10px; align-items: center; > label, > span:nth-child(odd) { font-weight: 700; font-size: 12.5px; } }
+.uProfileField { display: flex; flex-direction: column; gap: 4px; > span { font-weight: 700; font-size: 12.5px; } }
+.uProfileList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.uProfileLink { display: flex; gap: 4px; align-items: center; }
+.uProfileLinkName { flex: 0 0 120px; }
+.uProfileSink { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 6px 8px; background: var(--ov-sink-1); }
+.uProfileWhat { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.uProfileChips { display: flex; flex-wrap: wrap; gap: 4px; }
+.uProfileChip { padding: 2px 8px; background: var(--ov-sink-2); font-size: 12px; font-weight: 700; }
+.uProfileDone { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+.uProfileShows { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.uProfileShow { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+.uProfileAbout { font-family: Georgia, "Times New Roman", serif; font-size: 12px; line-height: 1.4; }
+
+// The picture: the image, or the initials on a recess.
+.uProfilePic {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 4px;
+  background: var(--ov-sink-2); color: var(--ink); font-weight: 700;
+  img { width: 100%; height: 100%; object-fit: cover; }
+  &--big { width: 72px; height: 72px; font-size: 24px; }
+  &--small { width: 32px; height: 32px; font-size: 12px; }
+}

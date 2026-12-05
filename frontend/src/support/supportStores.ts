@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { getStaffState, refreshStaff, subscribeStaff } from '../feedback/staffStore'
 import { refreshMine } from '../feedback/mineStore'
 import { CURRENT_USER } from '../userSeed'
+import { accountDisplayName } from '../account/accountStore'
 import { queueApi, staffSupportApi, userSupportApi } from './supportApi'
 import type { ActionInput, QueueView, StaffChatView, UserChatView } from './supportTypes'
 
@@ -69,11 +70,11 @@ function userChange(run: () => Promise<UserChatView>): Promise<boolean> {
   })
 }
 
-export const startChat = (focal: string, text: string) => userChange(() => userSupportApi.start(userId(), CURRENT_USER.displayName, focal, text))
+export const startChat = (focal: string, text: string) => userChange(() => userSupportApi.start(userId(), accountDisplayName(), focal, text))
 export const sendUserMessage = (chatId: string, text: string) => userChange(() => userSupportApi.send(userId(), chatId, text))
 export const closeUserChat = (chatId: string) => userChange(() => userSupportApi.close(userId(), chatId))
 export async function confirmDraft(chatId: string, eventId: string): Promise<boolean> {
-  const ok = await userChange(() => userSupportApi.confirm(userId(), CURRENT_USER.displayName, chatId, eventId))
+  const ok = await userChange(() => userSupportApi.confirm(userId(), accountDisplayName(), chatId, eventId))
   // The feedback is the user's now: My feedback and the Inbox show it.
   if (ok) { refreshMine(); refreshStaff() }
   return ok

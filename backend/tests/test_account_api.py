@@ -1,3 +1,5 @@
+import base64
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -152,3 +154,63 @@ def test_a_curriculum_has_a_service_and_old_ones_take_it_from_the_seed(client: T
     content = client.get("/api/training").json()["content"]
     assert {c["id"]: c["service"] for c in content["curricula"]} == {"user": "user", "reader": "reader", "translator": "user", "writer": "writer", "admin": "user"}
     assert account_store.services_of(account_store.AccountPlan(kind="writer")) == ["user", "writer"]
+
+
+# ---- U2: the profile, the picture, the password and passkeys ----
+
+def test_the_profile_keeps_the_name_email_and_the_author_profile(client: TestClient) -> None:
+    acc = _account(client)
+    assert acc["displayName"] == "Jordan Ellis" and acc["penName"] == "" and acc["bio"] == "" and acc["links"] == []
+    body = {
+        "name": "  Jordan Ellis ", "email": "jordan@example.org", "penName": " J. E. Harrow ", "bio": "Writes about harbours.",
+        "links": [{"name": "Site", "url": "https://example.org"}, {"name": "Empty", "url": "  "}],
+    }
+    acc = client.put("/api/account/profile", json=body).json()
+    assert acc["name"] == "Jordan Ellis" and acc["email"] == "jordan@example.org" and acc["penName"] == "J. E. Harrow"
+    assert acc["displayName"] == "J. E. Harrow" and acc["links"] == [{"name": "Site", "url": "https://example.org"}]
+    assert client.put("/api/account/profile", json=body | {"name": " "}).status_code == 422
+    assert client.put("/api/account/profile", json=body | {"email": "not an email"}).status_code == 422
+    assert client.put("/api/account/profile", json=body | {"penName": ""}).json()["displayName"] == "Jordan Ellis"
+
+
+def test_a_picture_is_an_image_data_url_or_none(client: TestClient) -> None:
+    png = "data:image/png;base64,iVBORw0KGgo="
+    assert client.put("/api/account/picture", json={"picture": png}).json()["picture"] == png
+    assert client.put("/api/account/picture", json={"picture": "data:text/html;base64,PGI+"}).status_code == 422
+    assert client.put("/api/account/picture", json={"picture": "data:image/png;base64," + "A" * 400_000}).status_code == 422
+    assert client.put("/api/account/picture", json={"picture": None}).json()["picture"] is None
+
+
+def test_a_password_is_hashed_and_changed_only_with_the_current_one(client: TestClient, app_data_root) -> None:
+    acc = client.put("/api/account/password", json={"new": "harbour-lights"}).json()
+    assert acc["hasPassword"] is True and acc["passwordChangedAt"]
+    kept = account_store.load_existing(app_data_root)
+    assert kept.password.hash != "harbour-lights" and account_store.password_matches(kept, "harbour-lights")
+    assert client.put("/api/account/password", json={"new": "short"}).status_code == 422
+    assert client.put("/api/account/password", json={"current": "wrong one", "new": "salt-and-ledger"}).status_code == 422
+    assert client.put("/api/account/password", json={"new": "salt-and-ledger"}).status_code == 422
+    assert client.put("/api/account/password", json={"current": "harbour-lights", "new": "salt-and-ledger"}).status_code == 200
+    assert account_store.password_matches(account_store.load_existing(app_data_root), "salt-and-ledger")
+
+
+def _client_data(challenge: str, kind: str = "webauthn.create") -> str:
+    raw = json.dumps({"type": kind, "challenge": challenge, "origin": "http://localhost"}).encode()
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def test_a_passkey_is_kept_only_for_a_challenge_given_out_and_can_be_removed(client: TestClient) -> None:
+    ch = client.post("/api/account/passkeys/challenge").json()
+    assert ch["rpName"] == "Scriblr" and ch["userDisplayName"] == "Jordan Ellis" and ch["excludeCredentialIds"] == []
+    key = {"name": "This laptop", "credentialId": "cred-1", "publicKey": "MFkw", "algorithm": -7}
+    assert client.post("/api/account/passkeys", json=key | {"clientDataJSON": _client_data("made-up")}).status_code == 422
+    assert client.post("/api/account/passkeys", json=key | {"clientDataJSON": _client_data(ch["challenge"], "webauthn.get")}).status_code == 422
+    acc = client.post("/api/account/passkeys", json=key | {"clientDataJSON": _client_data(ch["challenge"])}).json()
+    assert [p["name"] for p in acc["passkeys"]] == ["This laptop"] and "credentialId" not in acc["passkeys"][0]
+    # A challenge is used once, and the same key is not kept twice.
+    assert client.post("/api/account/passkeys", json=key | {"clientDataJSON": _client_data(ch["challenge"])}).status_code == 422
+    ch2 = client.post("/api/account/passkeys/challenge").json()
+    assert ch2["excludeCredentialIds"] == ["cred-1"]
+    assert client.post("/api/account/passkeys", json=key | {"clientDataJSON": _client_data(ch2["challenge"])}).status_code == 422
+    pid = acc["passkeys"][0]["id"]
+    assert client.delete(f"/api/account/passkeys/{pid}").json()["passkeys"] == []
+    assert client.delete(f"/api/account/passkeys/{pid}").status_code == 404

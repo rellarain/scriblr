@@ -261,3 +261,48 @@ def test_unknown_targets_and_missing_ids_are_refused(client: TestClient, storage
     assert _get(client, ids["pid"], scope="book", id="nope", format="json").status_code == 404
     assert _get(client, ids["pid"], scope="chapter").status_code == 422
     assert _get(client, ids["pid"], scope="book", id=ids["book"], format="doc").status_code == 422
+
+
+# --- the author (UUI U2) -----------------------------------------------------------------------------------------------------------------
+
+
+def _author(client: TestClient) -> None:
+    client.put("/api/account/profile", json={
+        "name": "Jordan Ellis", "email": "", "penName": "J. E. Harrow", "bio": "Writes about harbours & ledgers.", "links": [{"name": "Site", "url": "https://example.org"}],
+    })
+
+
+def test_a_pdf_names_the_author_and_puts_the_about_page_where_asked(client: TestClient, storage_root: Path) -> None:
+    ids = _seed(client, storage_root)
+    pages = lambda pdf: len(re.findall(rb"/Type /Page\b", pdf))  # noqa: E731
+    plain = _get(client, ids["pid"], scope="book", id=ids["book"]).content
+    assert b"/Author" not in plain  # no account yet: no author
+    _author(client)
+    named = _get(client, ids["pid"], scope="book", id=ids["book"]).content
+    assert b"/Author" in named and pages(named) == pages(plain)
+    for at in ("front", "end"):
+        assert pages(_get(client, ids["pid"], scope="book", id=ids["book"], about=at).content) == pages(plain) + 1
+    assert b"/Author" not in _get(client, ids["pid"], scope="book", id=ids["book"], author="none").content
+    assert _get(client, ids["pid"], scope="book", id=ids["book"], about="middle").status_code == 422
+
+
+def test_an_epub_names_the_author_and_holds_the_about_page(client: TestClient, storage_root: Path) -> None:
+    ids = _seed(client, storage_root)
+    _author(client)
+    zf = _epub(_get(client, ids["pid"], scope="book", id=ids["book"], format="epub", about="end"))
+    opf = ET.fromstring(zf.read("OEBPS/content.opf"))
+    assert opf.find(".//{http://purl.org/dc/elements/1.1/}creator").text == "J. E. Harrow"
+    assert [i.get("idref") for i in opf.iter(f"{OPF}itemref")] == ["cover", "titlepage", "nav", "b1c1", "b1c2", "about"]
+    about = zf.read("OEBPS/about.xhtml").decode()
+    ET.fromstring(about)
+    assert "About the author" in about and "Writes about harbours &amp; ledgers." in about and "Site: https://example.org" in about
+    assert "J. E. Harrow" in zf.read("OEBPS/title.xhtml").decode()
+    zf = _epub(_get(client, ids["pid"], scope="book", id=ids["book"], format="epub", about="front", author="name"))
+    opf = ET.fromstring(zf.read("OEBPS/content.opf"))
+    assert opf.find(".//{http://purl.org/dc/elements/1.1/}creator").text == "Jordan Ellis"
+    assert [i.get("idref") for i in opf.iter(f"{OPF}itemref")] == ["cover", "titlepage", "nav", "about", "b1c1", "b1c2"]
+    nav = zf.read("OEBPS/nav.xhtml").decode()
+    assert 'epub:type="bodymatter" href="book-1-chapter-1.xhtml"' in nav
+    zf = _epub(_get(client, ids["pid"], scope="book", id=ids["book"], format="epub", author="none"))
+    assert ET.fromstring(zf.read("OEBPS/content.opf")).find(".//{http://purl.org/dc/elements/1.1/}creator") is None
+    assert "OEBPS/about.xhtml" not in zf.namelist()

@@ -2,7 +2,9 @@
 project_store's atomic write and quarantine-on-corruption helpers. Accounts are local in phase 1: plans are chosen here and never charged.
 
 It holds the name, the email, a picture, the sign-in (a password and passkeys, which Login uses), the person on the Office's roster it is (the
-owner), and the plan. A plan opens interfaces and sets limits:
+owner), the plan, and (U2) the author profile: a pen name, a bio and links, which the header card, HUI's Chat › User and exports show. The
+password is kept as a salted PBKDF2 hash; a passkey as its credential id and public key (made in the browser with WebAuthn against a challenge
+this store gave out), never served back. A plan opens interfaces and sets limits:
 
 - **Free** opens the User, Visitor, Helper and Admin interfaces (the last two for the roles held) and Learning's user training.
 - **Reader** opens the Reader too; each Reader step (Reader, Reader+ …) gives 10 borrowing credits a month, kept up to three months' worth.
@@ -19,8 +21,14 @@ install from before U1, and the tests that never read it).
 
 Every mutation is a read-modify-write and FastAPI runs sync endpoints on a threadpool, so a module lock serializes them."""
 
+import base64
+import hashlib
+import json
 import math
+import re
+import secrets
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
@@ -48,6 +56,16 @@ NAME_MAX = 80
 EMAIL_MAX = 200
 PICTURE_MAX = 400_000
 PASSKEYS_MAX = 20
+PEN_NAME_MAX = 80
+BIO_MAX = 2000
+LINKS_MAX = 10
+LINK_NAME_MAX = 40
+LINK_URL_MAX = 300
+PASSWORD_MIN = 8
+PASSWORD_MAX = 200
+PBKDF2_ROUNDS = 200_000
+CHALLENGE_SECONDS = 300
+PICTURE_PREFIX = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 
 _lock = threading.RLock()
 
@@ -74,7 +92,14 @@ class Passkey(BaseModel):
     name: str = Field(max_length=80)
     addedAt: datetime
     credentialId: str = Field(max_length=1000)
+    # The public key as the browser gives it (SubjectPublicKeyInfo, base64url) and its COSE algorithm (-7 ES256, -257 RS256).
     publicKey: str = Field(max_length=4000)
+    algorithm: int = -7
+
+
+class AuthorLink(BaseModel):
+    name: str = Field(default="", max_length=LINK_NAME_MAX)
+    url: str = Field(max_length=LINK_URL_MAX)
 
 
 class AccountFile(BaseModel):
@@ -90,6 +115,10 @@ class AccountFile(BaseModel):
     passkeys: list[Passkey] = Field(default_factory=list, max_length=PASSKEYS_MAX)
     plan: AccountPlan = Field(default_factory=AccountPlan)
     createdAt: datetime = Field(default_factory=_utcnow)
+    # The author profile (U2): what readers and exports know the writer by.
+    penName: str = Field(default="", max_length=PEN_NAME_MAX)
+    bio: str = Field(default="", max_length=BIO_MAX)
+    links: list[AuthorLink] = Field(default_factory=list, max_length=LINKS_MAX)
 
 
 class Limits(BaseModel):
@@ -128,6 +157,11 @@ class AccountView(BaseModel):
     email: str
     picture: Optional[str]
     orgId: str
+    # The pen name, else the name: what the header card shows.
+    displayName: str
+    penName: str
+    bio: str
+    links: list[AuthorLink]
     hasPassword: bool
     passwordChangedAt: Optional[datetime]
     passkeys: list[PasskeyView]
@@ -146,6 +180,10 @@ class PlanLimitError(Exception):
 
 class PlanStepDownError(Exception):
     """A change of plan that would leave more than the new plan holds."""
+
+
+class AccountInputError(ValueError):
+    """A profile, picture, password or passkey the account refuses (the message says why)."""
 
 
 # ---- plans ----
@@ -303,7 +341,8 @@ def view(app_root: Path, projects_root: Path) -> AccountView:
     account = load(app_root, projects_root)
     roles = roles_of(app_root, account)
     return AccountView(
-        name=account.name, email=account.email, picture=account.picture, orgId=account.orgId,
+        name=account.name, email=account.email, picture=account.picture, orgId=account.orgId, displayName=display_name(account),
+        penName=account.penName, bio=account.bio, links=account.links,
         hasPassword=account.password is not None, passwordChangedAt=account.password.changedAt if account.password else None,
         passkeys=[PasskeyView(id=p.id, name=p.name, addedAt=p.addedAt) for p in account.passkeys],
         plan=account.plan, planName=plan_name(account.plan), roles=roles, opens=opens_of(account.plan, roles), learning=services_of(account.plan),
@@ -322,6 +361,136 @@ def set_plan(app_root: Path, projects_root: Path, plan: AccountPlan) -> AccountV
         account.plan = plan
         _save(app_root, account)
     return view(app_root, projects_root)
+
+
+# ---- the author profile, the picture, the password and passkeys (U2) ----
+
+def display_name(account: AccountFile) -> str:
+    return account.penName.strip() or account.name
+
+
+def _mutate(app_root: Path, projects_root: Path, change) -> AccountView:
+    with _lock:
+        account = load(app_root, projects_root)
+        change(account)
+        _save(app_root, account)
+    return view(app_root, projects_root)
+
+
+def set_profile(app_root: Path, projects_root: Path, name: str, email: str, pen_name: str, bio: str, links: list[AuthorLink]) -> AccountView:
+    name, email, pen_name, bio = name.strip(), email.strip(), pen_name.strip(), bio.strip()
+    if not name:
+        raise AccountInputError("The name can't be empty.")
+    if email and (" " in email or "@" not in email.strip("@")):
+        raise AccountInputError("That doesn't look like an email address.")
+    kept = [AuthorLink(name=link.name.strip(), url=link.url.strip()) for link in links if link.url.strip()]
+
+    def change(account: AccountFile) -> None:
+        account.name, account.email, account.penName, account.bio, account.links = name, email, pen_name, bio, kept[:LINKS_MAX]
+
+    return _mutate(app_root, projects_root, change)
+
+
+def set_picture(app_root: Path, projects_root: Path, picture: Optional[str]) -> AccountView:
+    if picture is not None and (len(picture) > PICTURE_MAX or not PICTURE_PREFIX.match(picture)):
+        raise AccountInputError("A picture is a PNG, JPEG or WebP image of at most 300 KB.")
+
+    def change(account: AccountFile) -> None:
+        account.picture = picture
+
+    return _mutate(app_root, projects_root, change)
+
+
+def _hash(password: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), PBKDF2_ROUNDS).hex()
+
+
+def password_matches(account: AccountFile, password: str) -> bool:
+    return account.password is not None and secrets.compare_digest(_hash(password, account.password.salt), account.password.hash)
+
+
+def set_password(app_root: Path, projects_root: Path, current: Optional[str], new: str) -> AccountView:
+    """Set the password, or change it (the current one is asked for once there is one)."""
+    if not PASSWORD_MIN <= len(new) <= PASSWORD_MAX:
+        raise AccountInputError(f"A password has {PASSWORD_MIN} to {PASSWORD_MAX} characters.")
+
+    def change(account: AccountFile) -> None:
+        if account.password is not None and not password_matches(account, current or ""):
+            raise AccountInputError("The current password isn't right.")
+        salt = secrets.token_hex(16)
+        account.password = Password(hash=_hash(new, salt), salt=salt, changedAt=_utcnow())
+
+    return _mutate(app_root, projects_root, change)
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _unb64url(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+# The challenges given out for new passkeys, each good for a few minutes (kept in memory: a restart asks for a new one).
+_challenges: dict[str, float] = {}
+
+
+class PasskeyChallenge(BaseModel):
+    challenge: str
+    rpName: str
+    userId: str
+    userName: str
+    userDisplayName: str
+    excludeCredentialIds: list[str]
+
+
+def passkey_challenge(app_root: Path, projects_root: Path) -> PasskeyChallenge:
+    account = load(app_root, projects_root)
+    now = time.monotonic()
+    for c, at in list(_challenges.items()):
+        if now - at > CHALLENGE_SECONDS:
+            del _challenges[c]
+    challenge = _b64url(secrets.token_bytes(32))
+    _challenges[challenge] = now
+    return PasskeyChallenge(
+        challenge=challenge, rpName="Scriblr", userId=_b64url(f"{account.orgId}:{account.staffId}".encode("utf-8")),
+        userName=account.email or account.name, userDisplayName=account.name, excludeCredentialIds=[p.credentialId for p in account.passkeys],
+    )
+
+
+def add_passkey(app_root: Path, projects_root: Path, name: str, credential_id: str, public_key: str, algorithm: int, client_data: str) -> AccountView:
+    """Keep a passkey the browser made for a challenge this store gave out (its client data says so)."""
+    try:
+        data = json.loads(_unb64url(client_data))
+    except (ValueError, TypeError) as exc:
+        raise AccountInputError("The passkey's data could not be read.") from exc
+    challenge = data.get("challenge") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or data.get("type") != "webauthn.create" or challenge not in _challenges:
+        raise AccountInputError("That passkey wasn't made for this account just now: try again.")
+    del _challenges[challenge]
+    if not credential_id or not public_key:
+        raise AccountInputError("The passkey came without its key: this browser can't add one here.")
+    label = name.strip()[:80] or "A passkey"
+
+    def change(account: AccountFile) -> None:
+        if len(account.passkeys) >= PASSKEYS_MAX:
+            raise AccountInputError(f"An account keeps at most {PASSKEYS_MAX} passkeys.")
+        if any(p.credentialId == credential_id for p in account.passkeys):
+            raise AccountInputError("That passkey is kept already.")
+        account.passkeys.append(Passkey(
+            id=project_store.new_id("key"), name=label, addedAt=_utcnow(), credentialId=credential_id[:1000], publicKey=public_key[:4000], algorithm=algorithm,
+        ))
+
+    return _mutate(app_root, projects_root, change)
+
+
+def remove_passkey(app_root: Path, projects_root: Path, passkey_id: str) -> AccountView:
+    def change(account: AccountFile) -> None:
+        if not any(p.id == passkey_id for p in account.passkeys):
+            raise AccountInputError("No such passkey.")
+        account.passkeys = [p for p in account.passkeys if p.id != passkey_id]
+
+    return _mutate(app_root, projects_root, change)
 
 
 # ---- limits on adding ----

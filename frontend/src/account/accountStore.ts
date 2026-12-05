@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react'
-import { getAccount, putAccountPlan } from '../api/accountApi'
-import type { AccountPlan, AccountService, AccountView, TrainingContent } from '../api/types'
+import {
+  deletePasskey, getAccount, postPasskey, postPasskeyChallenge, putAccountPassword, putAccountPicture, putAccountPlan, putAccountProfile,
+} from '../api/accountApi'
+import type { AccountPlan, AccountProfile, AccountService, AccountView, TrainingContent } from '../api/types'
+import { CURRENT_USER } from '../userSeed'
+import { makePasskey } from './passkey'
 
 // The local account (UUI U1), read once as the app starts and shared by every interface: its name and picture (the header card), its roles
 // (Admin and Helper), what its plan opens (an interface it does not open is hidden) and which Learning curricula it shows. While it loads, or when
@@ -50,6 +54,36 @@ export async function setAccountPlan(plan: AccountPlan): Promise<string | null> 
   } catch (err) {
     return message(err, 'The plan could not be changed.')
   }
+}
+
+// A change the account takes back whole (U2): the new account is kept; null when it was made, else why not (the backend's reason).
+async function change(put: () => Promise<AccountView>, fallback: string): Promise<string | null> {
+  try {
+    set({ account: await put(), status: 'ready', error: null })
+    return null
+  } catch (err) {
+    return message(err, fallback)
+  }
+}
+
+export const setAccountProfile = (profile: AccountProfile) => change(() => putAccountProfile(profile), 'The profile could not be saved.')
+export const setAccountPicture = (picture: string | null) => change(() => putAccountPicture(picture), 'The picture could not be saved.')
+export const setAccountPassword = (current: string | null, next: string) => change(() => putAccountPassword(current, next), 'The password could not be changed.')
+export const removeAccountPasskey = (id: string) => change(() => deletePasskey(id), 'The passkey could not be removed.')
+
+// Add a passkey: the backend gives a challenge, the browser (Windows Hello, a phone, a security key) makes a key for it, and the backend keeps it.
+export const addAccountPasskey = (name: string) => change(async () => {
+  const challenge = await postPasskeyChallenge()
+  return postPasskey({ name, ...(await makePasskey(challenge)) })
+}, 'The passkey could not be added.')
+
+// The name the account goes by: the pen name, else the name (the header card, the name a helper sees on a chat, a feedback's author); before
+// the account is read, the seeded user's.
+export const accountDisplayName = (): string => data.account?.displayName || data.account?.name || CURRENT_USER.displayName
+
+// For tests: take this account as read.
+export function __setAccountForTests(account: AccountView | null): void {
+  set({ status: account ? 'ready' : 'idle', account, error: null })
 }
 
 // For tests: forget the account (test/setup.ts calls it after each test).

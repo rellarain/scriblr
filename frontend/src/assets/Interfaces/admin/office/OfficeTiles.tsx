@@ -13,6 +13,7 @@ import { changeRoster, loadRoster, useRoster } from '../../../../staff/rosterSto
 import { useStaffChats, userId } from '../../../../support/supportStores'
 import WeekTable from '../../../../support/WeekTable'
 import { CURRENT_USER } from '../../../../userSeed'
+import { useAccount } from '../../../../account/accountStore'
 import RoleAssignment from '../RoleAssignment'
 import { ChannelManagementPage, ExplicationPage, TonePage, VotingPage } from './StatementPages'
 import InboxSection from './inbox/InboxSection'
@@ -279,7 +280,8 @@ export function StaffTile({ host }: Host) {
 // The users the app knows: the writer, and whoever has asked for support in a chat.
 function useUsers(): OfficeSubject[] {
   const { view } = useStaffChats()
-  const seen = new Map<string, string>([[userId(), CURRENT_USER.displayName]])
+  const { account } = useAccount()
+  const seen = new Map<string, string>([[userId(), account?.displayName || CURRENT_USER.displayName]])
   for (const c of [...view.waiting, ...view.mine, ...view.others, ...view.closed]) if (c.userId && !seen.has(c.userId)) seen.set(c.userId, c.userName || c.userId)
   return [...seen].map(([id, name]) => ({ id, name }))
 }

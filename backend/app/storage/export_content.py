@@ -104,12 +104,25 @@ class Book:
 
 
 @dataclass
+class AboutAuthor:
+    """The About the author page (UUI U2): from the account's author profile."""
+
+    name: str
+    bio: str
+    links: list[tuple[str, str]]  # (name, address)
+
+
+@dataclass
 class ExportDoc:
     project_id: str
     project_title: str
     scope: ExportScope
     title: str  # what the file is called and its title page says: the project's, the book's or the chapter's title
     books: list[Book]
+    # The author the title page and the metadata name ('' = none), and the About the author page and where it goes.
+    author: str = ""
+    about: AboutAuthor | None = None
+    about_at: str = "none"  # 'front' (after the title page), 'end' (after the last chapter) or 'none'
 
 
 def _children(nodes: list[OutlineNode]) -> dict[str | None, list[OutlineNode]]:

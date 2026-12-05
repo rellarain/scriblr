@@ -15,7 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from .export_content import Chapter, ExportDoc, MarginFlag, OutlineNodeNotFoundError, collect
+from .export_content import AboutAuthor, Chapter, ExportDoc, MarginFlag, OutlineNodeNotFoundError, collect
 from .schema import PreviewFormat
 
 if TYPE_CHECKING:  # fpdf2 (with its font and image libraries) takes about 300 ms to import: only an export needs it
@@ -307,6 +307,8 @@ def build_pdf(doc: ExportDoc, options: PdfOptions | None = None) -> bytes:
     pdf.body_family = first.fontFamily
     _add_fonts(pdf, doc, opts.flags)
     pdf.set_title(doc.title or "Untitled")
+    if doc.author:
+        pdf.set_author(doc.author)
     pdf.set_creator("Scriblr")
     pdf.set_lang("en")
 
@@ -320,6 +322,12 @@ def build_pdf(doc: ExportDoc, options: PdfOptions | None = None) -> bytes:
             pdf.ln(6)
             pdf.set_font(pdf.body_family, "", 14)
             pdf.multi_cell(0, 8, subtitle, align="C", new_x="LMARGIN", new_y="NEXT")
+        if doc.author:
+            pdf.ln(14)
+            pdf.set_font(pdf.body_family, "", 13)
+            pdf.multi_cell(0, 8, doc.author, align="C", new_x="LMARGIN", new_y="NEXT")
+    if doc.about is not None and doc.about_at == "front":
+        _about_page(pdf, doc.about)
 
     chapters = sum(len(b.chapters) for b in doc.books)
     fresh = False  # whether the cursor is on an empty page already (the contents placeholder leaves it so)
@@ -350,9 +358,31 @@ def build_pdf(doc: ExportDoc, options: PdfOptions | None = None) -> bytes:
             fresh = False
             pdf.body_family = book.format.fontFamily
             _chapter(pdf, chapter, book.format, level, opts.footnotes, opts.flags, book.hue)
+    if doc.about is not None and doc.about_at == "end":
+        _about_page(pdf, doc.about)
     if pdf.page == 0:
         pdf.add_page()
     return bytes(pdf.output())
+
+
+def _about_page(pdf, about: AboutAuthor) -> None:
+    """About the author: the name, the bio and the links, on a page of their own."""
+    pdf.add_page()
+    pdf.set_y(pdf.h * 0.2)
+    pdf.set_font(pdf.body_family, "B", 16)
+    pdf.multi_cell(0, 9, "About the author", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(6)
+    pdf.set_font(pdf.body_family, "B", 12)
+    pdf.multi_cell(0, 7, about.name, align="C", new_x="LMARGIN", new_y="NEXT")
+    if about.bio:
+        pdf.ln(4)
+        pdf.set_font(pdf.body_family, "", 11)
+        pdf.multi_cell(0, 6, about.bio, new_x="LMARGIN", new_y="NEXT")
+    if about.links:
+        pdf.ln(4)
+        pdf.set_font(pdf.body_family, "", 10)
+        for name, url in about.links:
+            pdf.multi_cell(0, 6, f"{name}: {url}" if name else url, new_x="LMARGIN", new_y="NEXT")
 
 
 def build_book_pdf(root: Path, project_id: str, book_id: str) -> tuple[bytes, str]:

@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExportTool, slug } from './ExportTool'
+import { __setAccountForTests } from '../../../../account/accountStore'
+import { mockAccount } from '../../../../designSystem/mockAccount'
 
 // The Preview's Export tool: what to export (the project, this book, this chapter), the format (PDF, EPUB, JSON), that format's options,
 // and the file it saves; the export itself is the backend's (GET /api/projects/{id}/export).
@@ -28,6 +30,13 @@ function tool(props: Partial<Parameters<typeof ExportTool>[0]> = {}) {
 const asked = () => {
   const url = new URL(fetchMock.mock.calls.at(-1)?.[0] as string, 'http://x')
   return { path: url.pathname, ...Object.fromEntries(url.searchParams) }
+}
+
+// The same tool, again, once the account (no author profile) is read.
+function cleanupAndShow() {
+  cleanup()
+  __setAccountForTests(mockAccount())
+  tool()
 }
 
 async function exportIt() {
@@ -136,5 +145,36 @@ describe('a file name from a title', () => {
     expect(slug('नमस्ते दुनिया')).toBe('नमस्ते-दुनिया')
     expect(slug('한국어 제목')).toBe('한국어-제목')
     expect(slug('  ?!  ')).toBe('untitled')
+  })
+
+  it('names the author and places the About the author page, asked each time (UUI U2)', async () => {
+    __setAccountForTests({ ...mockAccount(), penName: 'J. E. Harrow', displayName: 'J. E. Harrow', bio: 'Writes about harbours.' })
+    const { unmount } = tool()
+    const author = screen.getByLabelText('Author') as HTMLSelectElement
+    expect([...author.options].map(o => o.text)).toEqual(['J. E. Harrow (pen name)', 'Jordan Ellis', 'No author'])
+    const page = screen.getByRole('group', { name: 'About the author page' })
+    expect(screen.getByRole('button', { name: 'At the end' }).getAttribute('aria-pressed')).toBe('true') // a bio: at the end to begin with
+    await exportIt()
+    expect(asked()).toMatchObject({ format: 'pdf', author: 'pen', about: 'end' })
+    fireEvent.change(author, { target: { value: 'name' } })
+    fireEvent.click(screen.getByRole('button', { name: 'In the front matter' }))
+    fireEvent.click(screen.getByRole('button', { name: /^EPUB/ }))
+    await exportIt()
+    expect(asked()).toMatchObject({ format: 'epub', author: 'name', about: 'front' })
+    expect(page).toBeTruthy()
+    unmount()
+    tool() // the author is remembered; the page is asked again
+    expect((screen.getByLabelText('Author') as HTMLSelectElement).value).toBe('name')
+    expect(screen.getByRole('button', { name: 'At the end' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: /^JSON/ }))
+    expect(screen.queryByLabelText('Author')).toBeNull()
+  })
+
+  it('has no author choices before the account is read, and none for a profile with no bio or links to begin with', () => {
+    tool()
+    expect(screen.queryByLabelText('Author')).toBeNull()
+    cleanupAndShow()
+    expect([...(screen.getByLabelText('Author') as HTMLSelectElement).options].map(o => o.text)).toEqual(['Jordan Ellis', 'No author'])
+    expect(screen.getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true')
   })
 })

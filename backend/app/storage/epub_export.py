@@ -138,9 +138,25 @@ def build_epub(doc: ExportDoc, options: EpubOptions | None = None, lang: str = "
         cover_body = '<div class="cover"><img src="cover.svg" alt="Cover"/></div>'
         files.append(("cover", "cover.xhtml", "application/xhtml+xml", _page("Cover", cover_body, lang, "cover")))
         spine.append("cover")
-    title_body = f'<div class="title"><h1>{_x(doc.title or "Untitled")}</h1>' + (f"<p>{_x(subtitle)}</p>" if subtitle else "") + "</div>"
+    title_body = (
+        f'<div class="title"><h1>{_x(doc.title or "Untitled")}</h1>' + (f"<p>{_x(subtitle)}</p>" if subtitle else "")
+        + (f'<p class="author">{_x(doc.author)}</p>' if doc.author else "") + "</div>"
+    )
     files.append(("titlepage", "title.xhtml", "application/xhtml+xml", _page(doc.title or "Untitled", title_body, lang)))
     spine.append("titlepage")
+    about_page = None
+    if doc.about is not None and doc.about_at in ("front", "end"):
+        links = "".join(f"<li>{_x(f'{n}: {u}' if n else u)}</li>" for n, u in doc.about.links)
+        about_body = (
+            '<section epub:type="appendix" class="about"><h2>About the author</h2>'
+            f"<p><strong>{_x(doc.about.name)}</strong></p>" + (f"<p>{_x(doc.about.bio)}</p>" if doc.about.bio else "")
+            + (f"<ul>{links}</ul>" if links else "") + "</section>"
+        )
+        about_page = ("about", "about.xhtml", "application/xhtml+xml", _page("About the author", about_body, lang))
+    if about_page is not None and doc.about_at == "front":
+        files.append(about_page)
+        spine.append("about")
+        toc.append((0, "About the author", "about.xhtml"))
 
     for bi, book in enumerate(doc.books):
         level = 0
@@ -158,12 +174,17 @@ def build_epub(doc: ExportDoc, options: EpubOptions | None = None, lang: str = "
             spine.append(f"b{bi + 1}c{chapter.number}")
             toc.append((level, label, href))
 
+    if about_page is not None and doc.about_at == "end":
+        files.append(about_page)
+        spine.append("about")
+        toc.append((0, "About the author", "about.xhtml"))
     nav_items = _nav_list(toc)
+    start = next((href for _, _, href in toc if href != "about.xhtml"), None)
     landmarks = (
         '<nav epub:type="landmarks" hidden="hidden"><ol>'
         + ('<li><a epub:type="cover" href="cover.xhtml">Cover</a></li>' if opts.cover else "")
         + '<li><a epub:type="titlepage" href="title.xhtml">Title page</a></li>'
-        + (f'<li><a epub:type="bodymatter" href="{toc[0][2]}">Start</a></li>' if toc else "")
+        + (f'<li><a epub:type="bodymatter" href="{start}">Start</a></li>' if start else "")
         + "</ol></nav>"
     )
     nav_body = f'<nav epub:type="toc" id="toc"><h1>Contents</h1>{nav_items}</nav>\n{landmarks}'
@@ -188,7 +209,8 @@ def build_epub(doc: ExportDoc, options: EpubOptions | None = None, lang: str = "
         f'    <dc:identifier id="book-id">{book_id}</dc:identifier>\n'
         f"    <dc:title>{_x(doc.title or 'Untitled')}</dc:title>\n"
         f"    <dc:language>{lang}</dc:language>\n"
-        f'    <meta property="dcterms:modified">{stamp}</meta>\n'
+        + (f"    <dc:creator>{_x(doc.author)}</dc:creator>\n" if doc.author else "")
+        + f'    <meta property="dcterms:modified">{stamp}</meta>\n'
         + ('    <meta name="cover" content="cover-image"/>\n' if opts.cover else "")
         + "  </metadata>\n"
         f"  <manifest>\n{manifest}\n  </manifest>\n"

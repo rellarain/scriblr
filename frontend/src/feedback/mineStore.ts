@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { CURRENT_USER } from '../userSeed'
+import { accountDisplayName } from '../account/accountStore'
 import { userFeedbackApi } from './feedbackApi'
 import type { MineView, SendInput, Tone, VerbCategory } from './feedbackTypes'
 import { FEEDBACK_CHANGED, refreshStaff } from './staffStore'
@@ -43,7 +44,7 @@ export async function loadMine(): Promise<void> {
 }
 
 export async function sendFeedback(input: { text: string; senderTone: Tone | null; channelId: string; verbId: string; fromChannel: string | null }): Promise<boolean> {
-  const body: SendInput = { ...input, author: CURRENT_USER.displayName, authorId: authorId() }
+  const body: SendInput = { ...input, author: accountDisplayName(), authorId: authorId() }
   try {
     await userFeedbackApi.send(body)
     set({ error: null })

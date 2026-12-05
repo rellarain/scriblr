@@ -589,12 +589,21 @@ export type AccountService = 'user' | 'writer' | 'reader'
 export type AccountRole = 'writer' | 'reader' | 'helper' | 'admin'
 export interface AccountLimits { shelves: number; maps: number; characters: number; items: number; creditsPerMonth: number; creditsKept: number }
 export interface ProjectUse { projectId: string; title: string; maps: number; characters: number; items: number }
+// The author profile (U2): a link the About the author page and HUI's Chat › User show.
+export interface AuthorLink { name: string; url: string }
 export interface AccountView {
   name: string; email: string; picture: string | null; orgId: string
+  // The pen name, else the name (the header card); the author profile (exports, HUI's Chat › User).
+  displayName: string; penName: string; bio: string; links: AuthorLink[]
   hasPassword: boolean; passwordChangedAt: string | null; passkeys: Array<{ id: string; name: string; addedAt: string }>
   plan: AccountPlan; planName: string; roles: AccountRole[]; opens: AccountInterface[]; learning: AccountService[]
   limits: AccountLimits; usage: { projects: number; perProject: ProjectUse[] }
 }
+export interface AccountProfile { name: string; email: string; penName: string; bio: string; links: AuthorLink[] }
+// What the browser needs to make a passkey (WebAuthn), from `POST /api/account/passkeys/challenge`; good for five minutes.
+export interface PasskeyChallenge { challenge: string; rpName: string; userId: string; userName: string; userDisplayName: string; excludeCredentialIds: string[] }
+// A passkey the browser made, as it is kept: its id, public key (base64url) and algorithm, and the client data that names the challenge.
+export interface NewPasskey { name: string; credentialId: string; publicKey: string; algorithm: number; clientDataJSON: string }
 
 // ---- characters (the cast) ----
 // A character looks the way its look from the character creator says (`CreatorLook`, below); no image is stored. The older portrait card's choices (the portrait builder,

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { __resetSettingsForTests } from '../../settings/settingsStore'
 import UUI from './UUI'
 import { mockFetch } from '../../test/mockFetch'
+import { mockAccount } from '../../designSystem/mockAccount'
 
 // The Account tile shows the flag settings, which read the reader and the library.
 const calls: { url: string; method: string; body: unknown }[] = []
@@ -15,7 +16,7 @@ function stubApi() {
       calls.push({ url, method, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
       const reader = { plan: { extraCredits: 0 }, planPriceCents: 600, creditsPerMonth: 1, balance: 1, ledger: [], holdings: [], toRead: [], wishlist: [], progress: {}, activity: {}, flagClasses: {}, notifications: [], levels: {}, criteriaNames: [], reviews: [], notes: [], following: [], joinedClubs: [], reports: [], blocked: [] }
       const book = { id: 'b1', title: 'B', authorId: 'a', authorName: 'A', type: 'novel', genres: [], tags: [], tropes: [], flags: [{ key: 'grief', name: 'Grief', detail: '', defaultClass: 'marked' }], wordCount: 1, rating: 0, ratings: 0, readers: 0, popularity: 0, series: null, hue: 1, blurb: '', buyPriceCents: 100, editions: 1, publishedAt: null, source: 'seed', projectId: null, bookId: null }
-      const data = url === '/api/reader' ? reader : url.startsWith('/api/library/books?') ? { total: 1, books: [book] } : url.startsWith('/api/reader/flag-classes/') ? { ...reader, flagClasses: { grief: 'spoiler' } } : []
+      const data = url === '/api/account' ? mockAccount() : url === '/api/reader' ? reader : url.startsWith('/api/library/books?') ? { total: 1, books: [book] } : url.startsWith('/api/reader/flag-classes/') ? { ...reader, flagClasses: { grief: 'spoiler' } } : []
       return { ok: true, status: 200, json: async () => data }
     }))
 }
@@ -36,7 +37,9 @@ describe('UUI (the User panel as tiles)', () => {
     const top = Array.from(document.querySelectorAll('[data-tile-id]')).map(t => t.getAttribute('data-tile-id')).filter(id => ['dashboard', 'account', 'training', 'settings', 'help'].includes(id!))
     expect(top).toEqual(['dashboard', 'account', 'settings', 'help']) // Learning is an interface of its own now (LUI)
     expect(within(tile('dashboard')).getByText('Activity Log')).toBeTruthy()
-    expect(within(tile('account')).getByText('Manage your profile details here.')).toBeTruthy()
+    // Account › Profile and Author profile (U2) read the account.
+    expect(await within(tile('profile')).findByLabelText('Name')).toBeTruthy()
+    expect(await within(tile('authorProfile')).findByLabelText('Pen name')).toBeTruthy()
     // Settings and Help are not tiles of a section: they are the panel's own consoles.
     expect(within(tile('dashboard')).queryByText(/using the Dashboard console/)).toBeNull()
     expect(await within(tile('help')).findByText(/using the Dashboard console/)).toBeTruthy()

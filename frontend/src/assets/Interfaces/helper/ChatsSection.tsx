@@ -13,6 +13,9 @@ import { chatAction, clearStaffChatError, sendStaffMessage, useStaffChats } from
 import type { Chat, ChatEvent } from '../../../support/supportTypes'
 import { EVENT_LABEL, STAGES, STAGE_LABEL } from '../../../support/supportTypes'
 import type { HelperChats } from './useHelperChats'
+import { useAccount } from '../../../account/accountStore'
+import { AccountPicture } from '../user/ProfileConsole'
+import '../user/profile.scss'
 import './chat.scss'
 
 // The Helper panel's Conversation tile: the chat chosen in the sidebar, from the support store. It shows the writer's messages and
@@ -100,6 +103,38 @@ function Composer({ chat }: { chat: Chat }) {
   )
 }
 
+// Chat › User (UUI U2): who the chat is with. When it is this computer's account, its author profile (the picture, the pen name and the name,
+// the plan, the bio and the links); anyone else, the name and id the chat gave. How much of a writer's project a helper sees is HUI's own round.
+function ChatUser({ chat }: { chat: Chat }) {
+  const { account } = useAccount()
+  const mine = account !== null && chat.userId === account.orgId
+  return (
+    <details className="scFocal scUser" open={mine}>
+      <summary>User: {mine ? account.displayName : chat.userName || chat.userId || 'a writer'}</summary>
+      {mine ? (
+        <div className="scUserCard" aria-label="The user's profile">
+          <div className="uProfileRow">
+            <AccountPicture account={account} size="small" />
+            <div className="uProfileCol">
+              <b>{account.displayName}</b>
+              <span className="fbMuted">{account.penName && account.penName !== account.name ? `${account.name} · ` : ''}{account.orgId}</span>
+              <span className="fbMuted">Plan: {account.planName}</span>
+            </div>
+          </div>
+          {account.bio && <p className="scUserBio">{account.bio}</p>}
+          {account.links.length > 0 && (
+            <ul className="uProfileChips scUserLinks" aria-label="Links">
+              {account.links.map((l, i) => <li key={i} className="uProfileChip" title={l.url}>{l.name || l.url}</li>)}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <p className="fbMuted">{chat.userId ? `Id ${chat.userId}` : 'No id'}: only the name and id the chat gave.</p>
+      )}
+    </details>
+  )
+}
+
 function Conversation({ chat, onBack }: { chat: Chat; onBack: () => void }) {
   const { index } = useChannels()
   const [queue, setQueue] = useState('')
@@ -118,6 +153,7 @@ function Conversation({ chat, onBack }: { chat: Chat; onBack: () => void }) {
         <summary>Feature: {labelOf(index, chat.focal)}</summary>
         <ChannelPicker value={chat.focal} onChange={id => void chatAction(chat.id, { action: 'focal', nodeId: id })} label="The focal feature" />
       </details>
+      <ChatUser chat={chat} />
       <div className="scLog" role="log" aria-label="Conversation">
         {chat.events.map(e => <Line key={e.id} event={e} />)}
       </div>

@@ -7,6 +7,8 @@ import type { ResourceNode } from '../../../api/types'
 import { getStaffChats, setQueueSwitch, startChat, useUserChats } from '../../../support/supportStores'
 import { feedbackBackend } from '../../../test/feedbackBackend'
 import ChatsSection from './ChatsSection'
+import { __setAccountForTests } from '../../../account/accountStore'
+import { mockAccount } from '../../../designSystem/mockAccount'
 import { useHelperChats } from './useHelperChats'
 
 beforeEach(async () => {
@@ -78,5 +80,23 @@ describe('Helper > Conversation', () => {
     fireEvent.change(within(form).getByLabelText('The feedback'), { target: { value: 'Pasting freezes.' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Draft it for the writer to confirm' }))
     expect(await within(chat).findByText('Feedback drafted: Writer > Draft > Draft')).toBeInTheDocument()
+  })
+
+  it("shows the author profile beside a chat with this computer's account (UUI U2)", async () => {
+    render(<Harness />)
+    await waitFor(() => expect(screen.getByTestId('waiting')).toHaveTextContent('1'))
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    const chat = await screen.findByLabelText(/Chat with/)
+    expect(within(chat).getByText('User: Jordan Ellis')).toBeInTheDocument()
+    expect(within(chat).getByText(/only the name and id the chat gave/)).toBeInTheDocument() // the account is not read yet
+    act(() => __setAccountForTests({
+      ...mockAccount(), penName: 'J. E. Harrow', displayName: 'J. E. Harrow', bio: 'Writes about harbours.', links: [{ name: 'Site', url: 'https://example.org' }],
+    }))
+    const card = within(chat).getByLabelText("The user's profile")
+    expect(within(chat).getByText('User: J. E. Harrow')).toBeInTheDocument()
+    expect(within(card).getByText('Jordan Ellis · ORG-4471')).toBeInTheDocument()
+    expect(within(card).getByText('Plan: Both: Writer+ and Reader')).toBeInTheDocument()
+    expect(within(card).getByText('Writes about harbours.')).toBeInTheDocument()
+    expect(within(card).getByText('Site')).toHaveAttribute('title', 'https://example.org')
   })
 })
