@@ -44,6 +44,14 @@ Everything in the WUI section of the feature inventory ([`scrilbrPlan.md`](../..
 - **Story links**: places linked to plotlines, plotpoints and moments, on the existing world links (`backend/app/storage/world_links.py`).
 - **Generated maps**: a starting map made for the writer to edit.
 
+**Maps v1, what it means now (2026-12-05)**, against what was already built (layers with a lock each, whole-map versions true from a point, character journeys, the ruler and a day's travel, world links):
+- **Regions become shapes; lines stay.** The Region pen goes: a nation, a state or province, a municipality, a territory, water, a forest, a danger zone or a nebula is a shape (placed from the templates and libraries, or drawn point by point) whose outline style and fill say what it is. Rivers, roads, trails, borders, walls, fences and space routes keep a simple line tool. Regions drawn before are kept as shapes.
+- **One lock for the environment**: the land, the water and the biomes (the Base, biome areas and water) lock together from the bar, so roads, buildings, markers and labels can be drawn over them without moving them.
+- **Each place keeps its own history.** A place (a named marker, area, region or line) is saved at points of the story: built, changed (a new shape or path), ruined, gone. The one map shows every place as it is at the point chosen. Whole-map versions stay for big changes.
+- **Named routes, by mode**: a route is a line between two places, with travel times worked out from the map's scale for a few modes (on foot, on horseback, by cart, by ship; their speeds can be changed per map). A character's journey can follow a route.
+- **Story links**: a place links to plotlines, plotpoints and moments (the world links already link plot nodes and characters).
+- **Generated maps from a seed**: choose the map's level, its size and a few sliders (land and water, how rough the coast is, mountains, rivers); it makes the coastlines, biomes, rivers and a few sites from a seed, *Roll again* until it fits, and then it is an ordinary map to edit. Offline: no service is asked.
+
 ## The character creator (interview, 2026-12-04)
 
 The character designer of slice 9 (9a–9f-5, with the 9f-6 light boards) was dropped on 2026-12-04. The user: "the character builder is completely wrong. we need to start over". In the interview it was:
