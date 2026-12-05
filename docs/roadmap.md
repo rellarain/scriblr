@@ -56,7 +56,7 @@ WUI, UUI, VUI, HUI and AUI completely built out with their version 1 functionali
 
 Tasks:
 - [x] Version 1 interviews: WUI (four rounds) and the phase 1 round for UUI, VUI, HUI and AUI.
-- [ ] Each interface's own round, before its mockup: UUI, VUI, HUI, AUI (their open questions are in their requirements).
+- [ ] Each interface's own round, before its mockup: UUI (done 2026-12-05), VUI, HUI, AUI (their open questions are in their requirements).
 
 WUI (mockup first):
 - [x] Take Dash > Readers, Project > Items and Outline > Publish out of v1 behind the `V2_FEATURES` switch (they return in WUI v2), with what only works with them: the chapter's Publish and published versions, For readers, the Footnote tool's content flags, item links and carried items.
@@ -108,13 +108,15 @@ WUI (mockup first):
   - [x] M5 Story links to moments: a place links to plotlines, plotpoints and moments.
   - [x] M6 Generated maps from a seed: level, size and sliders (land and water, coast, mountains, rivers), Roll again, then an ordinary map.
 
-UUI (mockup first):
-- [ ] The local account record (account details, plan) that Profile, Subscription and VUI use.
-- [ ] Dashboard > Activity Log: every role's activity by day, with a role filter.
-- [ ] Dashboard > Schedule: one calendar of every role, all editable; HUI's Workweek and Workday fold into it.
-- [ ] Account > Profile: account details and an author profile (pen name, bio, links).
-- [ ] Account > Subscription: the local plan flow, no charge.
-- [ ] Account > Portfolio: books and their progress, and learning progress.
+UUI (mockup first; the UUI round's decisions are in `uui-v1.md`):
+- [ ] U0 The mockup: the account and plans, Profile, Subscription, Portfolio, Notifications, the Activity Log and the Schedule (UUI's every-role view and a role's view), the header card and the course-shelf choice; approved before code.
+- [ ] U1 The local account and its plan: name, email, picture, sign-in, roles; plans Free, Reader, Writer, Both with Reader and Writer steps (credits a month, rolled over up to three months; 3 shelves a Writer step, worldbuilding limits by step); interfaces a plan does not open are hidden; Learning follows the service; the owner starts on Both.
+- [ ] U2 Account > Profile and the author profile: account details, pen name, bio, links; the header card (picture, pen name else name), HUI's Chat > User, and exports' About the author page (end, front matter or none, asked per export).
+- [ ] U3 Account > Subscription: the plans and steps, the one chosen, what it opens and its limits with what is used, and changing it (no charge).
+- [ ] U4 Dashboard > Notifications: feedback replies, schedule reminders, requests and answers, goals and streaks; an unread count on the header card, read and dismiss, open the source, each kind on or off.
+- [ ] U5 The Schedule as one console: UUI edits every role; WUI writing, HUI helper time (new), AUI admin work (plan items, Desk items due, own blocks), RUI reading, LUI learning.
+- [ ] U6 Dashboard > Activity Log: every role by day, a summary line per role opening to the day's events, a role filter.
+- [ ] U7 Account > Portfolio: learning progress only: what each course built (a writing course's project shelf, a reading course's annotated text), courses, exams, certificates, time learning; a finished course's project takes an empty shelf, or the writer clears a shelf, clears the course project or buys another shelf.
 
 VUI (mockup first):
 - [ ] Welcome: Writer Services and Reader Services, with plans, the training curriculum and live read-only demos on sample data.
@@ -235,3 +237,4 @@ More items will be added.
 - 2026-12-05: M4 done: named routes by mode, as the board has it. The **Plan a route** tool draws a line from one place to another (dashed, named for its ends, `route` on the line); **Routes** lists each with its ends, its length at the point the map is shown at (a route can change over the story) and how long it takes on foot, by cart, on horseback and by ship (chips turn the ways on or off; a new route goes by land); a character's journey can follow a route (its points become stops). The Map panel has a day's travel by cart, on horseback and by ship beside on foot (`travel`; unset, about 4/3, 2 and 4 times a walker's).
 - 2026-12-05: M5 done: story links to moments. The world links already joined places to plot nodes (categories, plotlines and plotpoints) and to chapters and scenes; the Link to… picker now offers the outline's moments too ("Chapters, scenes and moments"), each labelled under the nearest chapter or scene above it, on every page that links (places, characters, items). The backend already took any outline node as a link's end.
 - 2026-12-05: M6 done, and with it Finish Maps: generated maps from a seed, as the Generate board has it. **Generate a map** (beside Save) opens a dialog: level and size, land and water (10-90%), land masses 1/2/3/Many, a smooth or rough coast, the biomes to use (grassland, forest, hills, marsh, mountains, desert), rivers (0-8) and a seed with a roll button, beside a preview that follows them. **Make the map** makes a new map over saltwater with every shape on its Environment layer (land masses, patches, hills and mountains as heights, rivers as thin freshwater areas, since lines cannot sit there); nothing goes on Built. Offline and seeded: the same settings and seed make the same map. The Maps chips (and the new primary button) now beat the Writer's button reset, so they look as the design system shows them.
+- 2026-12-05: The UUI round (seven rounds of questions), recorded in `uui-v1.md`. Plans open interfaces and set limits: Free (UUI, VUI, HUI, AUI), Reader, Writer and Both, with Reader steps adding borrowing credits a month (rolled over up to three months) and Writer steps adding 3 project shelves each and raising worldbuilding limits; Both picks a step of each; a closed interface is hidden; Learning follows the service; the owner starts on Both. The Schedule is one console: UUI edits every role, each interface its own (HUI gets helper time, AUI keeps admin work as a view). Notifications gather four kinds with an unread count; the Activity Log is a summary per role per day; Portfolio is learning progress only, and a finished course's project takes a shelf. The author profile shows in the header card, HUI's Chat > User and exports. UUI's slices are U0 (the mockup) to U7.

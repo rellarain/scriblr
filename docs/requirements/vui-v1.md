@@ -25,7 +25,7 @@ Left out of phase 1: **Service Reviews** and the **Translator preview** (see Ope
 | Tile | Version 1 |
 |---|---|
 | Reader Registration, Writer Registration | Sign up as a reader, a writer or both |
-| Subscription Payment | Pick a plan; no charge in phase 1 |
+| Subscription Payment | Pick a plan (Free, Reader, Writer, Both, with Reader and Writer steps; `uui-v1.md`, The account and its plan); no charge in phase 1 |
 | Account Creation | Make the local account, with a password or a passkey |
 
 ## Login console

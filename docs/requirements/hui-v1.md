@@ -17,9 +17,9 @@ What the Helper UI must do to be complete for phase 1 (see the [roadmap](../road
 |---|---|---|
 | Queue | built | as built |
 | Chat › Conversation (responses, check in, hold, escalate, transfer, close), Help Tool (send a feature's guide), feedback drafts | built | as built |
-| Chat › User | not built | **The user and their context**: their profile, their current project, book and word count, their earlier chats and their feedback |
+| Chat › User | not built | **The user and their context**: their profile (with the author profile: picture, pen name, bio, links; UUI round), their plan, their current project, book and word count, their earlier chats and their feedback |
 | Outbox | built | as built |
-| Settings › Workweek, Workday | not built | **Fold into UUI's Schedule** (one calendar of every role) |
+| Settings › Workweek, Workday | not built | **Become HUI's Schedule** (UUI round, 2026-12-05): the one Schedule console, showing and editing **helper time** only (the week's shifts, within the hours the Office allots); UUI's Schedule edits every role at once, and AUI's no longer edits helper time |
 | Settings (queue and chat settings) | built | as built |
 | Inbox (Toning, Sorting, Explicating) | moved | in the Office's Desk, in AUI |
 | **Dispatch** (new), for leads: managers, directors, channel support | not built | **Live helper status** (active, idle, inactive) by department and by queue; **moving helpers between queues**; **performance**. The Office's performance tabs show the same figures |

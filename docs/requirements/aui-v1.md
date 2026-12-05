@@ -20,7 +20,7 @@ The plan's levels map onto the roles that exist, and AUI names them so. Only the
 | Console › tile | Today | Version 1 |
 |---|---|---|
 | Dashboard › Notifications | filler text | **Requests**, such as applications, schedule changes and promotions |
-| Dashboard › Schedule | built | as built (see UUI's question about one calendar) |
+| Dashboard › Schedule | built (helper shifts) | **Stays, as a view of the one Schedule console for admin work** (UUI round, 2026-12-05): Project Plan items with dates, the Desk's action items that are due, and admin blocks of your own; helper time moves to HUI's Schedule |
 | Project Plan | built | as built |
 | Office › Desk | Inbox, Voting, Toning, Explication | plus the **action items**: plan items due or late, escalated chats, and staff requests to act on. A request arrives as a notification; acting on it is on the Desk |
 | Office › the "soon" tabs | eleven "soon" tabs | **all built**: Site › Site analytics; Department › Analytics; Team › Performance, Applications; Channel › Queue analytics, Resource analytics; Admin/Helper › Performance, Activity, Flags; User › Engagement, Learning |
