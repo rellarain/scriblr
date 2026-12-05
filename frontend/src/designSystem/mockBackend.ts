@@ -391,20 +391,23 @@ export function installMockBackend(): ReturnType<typeof createMockBackend> {
 }
 
 // The character creator's library (/api/character-library): the starter set for writers, and for the Designer's preview the editor's view with a draft in which the
-// blazer's two shadows are named (a part changed since it was published, as the mockup shows it).
+// blazer's two shadows are named and the lantern's shapes are (a part and a picture changed since they were published, as the mockups show them).
 let previewLibrary: CharacterLibrary | null = null
+const LANTERN_NAMES = ['Handle', 'Cap', 'Cap, its shadow', 'Glass', 'Glass, its shadow', 'Frame bar, left', 'Frame bar, right', 'Frame bar, middle', 'Base', 'Base, its shadow', 'Flame']
 function characterLibraryRoute(rest: string[], body: unknown): unknown {
   const library = (previewLibrary ??= starterLibrary())
   if (rest[0] === 'draft') return body
   if (rest[0] === 'editor' || rest[0] === 'publish' || rest[0] === 'discard') {
     const blazer = library.parts.find(p => p.id === 'outer.blazer')
+    const lantern = library.items.find(i => i.id === 'item.lantern')
     const names = ['Down the right side', 'Under the lapels']
     let n = 0
     const draft: CreatorLayer = {
       parts: blazer ? [{ ...blazer, shapes: blazer.shapes.map(s => (s.tone === 'shadow' && n < names.length ? { ...s, name: names[n++] } : s)) }] : [],
-      items: [], poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [],
+      items: lantern ? [{ ...lantern, shapes: lantern.shapes.map((s, i) => ({ ...s, name: LANTERN_NAMES[i] ?? s.name })) }] : [],
+      poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [], kinds: null,
     }
-    return { library, draft, publishedAt: '2026-12-04T12:00:00Z' }
+    return { library, kinds: mockItemKinds().kinds, draft, publishedAt: '2026-12-04T12:00:00Z' }
   }
   return library
 }

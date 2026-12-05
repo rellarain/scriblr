@@ -4050,11 +4050,7 @@ class ItemDoc(BaseModel):
         return self
 
 
-class ItemKind(BaseModel):
-    """A kind of item in the admin's list (weapon, tool, ...): its id, which items keep, and the name writers see."""
-
-    id: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
-    name: str = Field(min_length=1, max_length=60)
+# ItemKind (a kind of item in the admin's list) is kept with the character creator's library, whose editor keeps the list (character_library_schema.py).
 
 
 WORLD_LINK_REF = re.compile(r"^(plot|char|place|item|scene):[A-Za-z0-9_/-]{1,160}$")

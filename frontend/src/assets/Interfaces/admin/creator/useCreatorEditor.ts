@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { discardLibraryChanges, getLibraryEditor, publishLibrary, putLibraryDraft } from '../../../../api/characterLibraryApi'
-import type { CharacterLibrary, CreatorExpression, CreatorLayer, CreatorPart, CreatorPose, LibraryEditor, LibraryPick } from '../../../../api/types'
+import type { CharacterLibrary, CreatorExpression, CreatorItemPicture, CreatorLayer, CreatorPart, CreatorPose, ItemKind, LibraryEditor, LibraryPick } from '../../../../api/types'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 import { useUndoHistory } from '../../../../lib/useUndoHistory'
 import { reloadCharacterLibrary } from '../../writer/characters/creator/libraryStore'
+import { reloadItemKinds } from '../../writer/items/itemKinds'
+import { DEFAULT_KINDS } from '../../writer/items/itemModel'
 import { EMPTY_LAYER, applyLayer, withEntry, withoutEntry, type LayerKind } from './editorModel'
+import { sameKinds } from './itemPictureModel'
 
 type LoadStatus = 'loading' | 'ready' | 'error'
 const message = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback)
 
-// The Designer's state, one for all its tabs (parts, poses and expressions), so their edits make one draft: the library as published, the draft (the admin's
-// changes not published yet) and the library the editor shows (the draft over the published one). Edits autosave as the other admin pages' do and are undone one
+// The Designer's state, one for all its tabs (parts, poses, expressions and items), so their edits make one draft: the library as published, the draft (the
+// admin's changes not published yet) and the library the editor shows (the draft over the published one); and the list of item kinds, as published and as shown. Edits autosave as the other admin pages' do and are undone one
 // step at a time (a name typed is one step); Publish and Put back save what is waiting first, and a publish has every open creator read the library again.
 export function useCreatorEditor() {
   const [published, setPublished] = useState<CharacterLibrary | null>(null)
+  const [publishedKinds, setPublishedKinds] = useState<ItemKind[]>(DEFAULT_KINDS)
   const [draft, setDraft] = useState<CreatorLayer>(EMPTY_LAYER)
   const [publishedAt, setPublishedAt] = useState<string | null>(null)
   const [status, setStatus] = useState<LoadStatus>('loading')
@@ -24,6 +28,8 @@ export function useCreatorEditor() {
   ref.current = draft
   const pubRef = useRef(published)
   pubRef.current = published
+  const kindsRef = useRef(publishedKinds)
+  kindsRef.current = publishedKinds
   const history = useUndoHistory<CreatorLayer>()
 
   const save = useAutosave<CreatorLayer>({
@@ -35,6 +41,7 @@ export function useCreatorEditor() {
     const layer: CreatorLayer = { ...EMPTY_LAYER, ...editor.draft }
     const library: CharacterLibrary = { ...editor.library, poses: editor.library.poses ?? [], expressions: editor.library.expressions ?? [], items: editor.library.items ?? [] }
     setPublished(library)
+    setPublishedKinds(editor.kinds?.length ? editor.kinds : DEFAULT_KINDS)
     setDraft(layer)
     ref.current = layer
     setPublishedAt(editor.publishedAt ?? null)
@@ -73,6 +80,12 @@ export function useCreatorEditor() {
     if (pubRef.current) apply(withoutEntry(kind, ref.current, pubRef.current, id), false)
   }
 
+  // The list of item kinds as it is now (one the same as published again is no change).
+  function editKinds(kinds: ItemKind[], text = false) {
+    if (kinds.length === 0) return
+    apply({ ...ref.current, kinds: sameKinds(kinds, kindsRef.current) ? null : kinds }, text)
+  }
+
   const move = (value: CreatorLayer | undefined) => {
     if (!value) return
     ref.current = value
@@ -87,7 +100,7 @@ export function useCreatorEditor() {
       await save.flush()
       if (save.isPending()) throw new Error('The changes could not be saved first, so nothing was done.')
       take(await run())
-      if (publishes) void reloadCharacterLibrary()
+      if (publishes) { void reloadCharacterLibrary(); void reloadItemKinds() }
       return true
     } catch (err) {
       setActionError(message(err, 'That did not work.'))
@@ -98,14 +111,17 @@ export function useCreatorEditor() {
   }
 
   const library = useMemo(() => (published ? applyLayer(published, draft) : null), [published, draft])
+  const kinds = draft.kinds ?? publishedKinds
 
   return {
     published, draft, library, publishedAt, status, loadError, reload: load, busy, actionError,
+    kinds, publishedKinds, editKinds,
     editEntry, removeEntry,
     editPart: (part: CreatorPart, text = false) => editEntry('parts', part, text),
     removePart: (id: string) => removeEntry('parts', id),
     editPose: (pose: CreatorPose, text = false) => editEntry('poses', pose, text),
     editExpression: (expression: CreatorExpression, text = false) => editEntry('expressions', expression, text),
+    editItem: (item: CreatorItemPicture, text = false) => editEntry('items', item, text),
     publish: (pick: LibraryPick = {}) => act(() => publishLibrary(pick), true),
     discard: (pick: LibraryPick = {}) => act(() => discardLibraryChanges(pick)),
     history: { canUndo: history.canUndo, canRedo: history.canRedo, onUndo: () => move(history.undo()), onRedo: () => move(history.redo()) },

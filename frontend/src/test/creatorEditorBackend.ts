@@ -1,23 +1,25 @@
 import { vi } from 'vitest'
-import type { CharacterLibrary, CreatorLayer, LibraryPick } from '../api/types'
+import type { CharacterLibrary, CreatorLayer, ItemKind, LibraryPick } from '../api/types'
 import { EMPTY_LAYER, KINDS, applyLayer, changedIds, removedIn, type LayerKind } from '../assets/Interfaces/admin/creator/editorModel'
 import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
+import { DEFAULT_KINDS } from '../assets/Interfaces/writer/items/itemModel'
 
 // A stand-in for the character library's routes (backend/app/api/character_library.py), for the Designer's tests: the library as published, the admin's draft
-// over it, publish and put back, and the writers' library. `calls` lists each request as "METHOD /path".
+// over it, publish and put back, the writers' library and the item kinds. `calls` lists each request as "METHOD /path".
 export function creatorEditorBackend() {
   let library: CharacterLibrary = starterLibrary()
+  let kinds: ItemKind[] = DEFAULT_KINDS
   let draft: CreatorLayer = { ...EMPTY_LAYER }
   const calls: string[] = []
   const bodies: Array<{ call: string; body: unknown }> = []
   // As the server: a kind named is those ids, a kind not named is none of it, and nothing named is all of them.
-  const all = (pick: LibraryPick) => !pick.parts && !pick.items && !pick.poses && !pick.expressions
+  const all = (pick: LibraryPick) => !pick.parts && !pick.items && !pick.poses && !pick.expressions && pick.kinds === undefined
   const ids = (pick: LibraryPick, kind: LayerKind) => new Set(all(pick) ? changedIds(kind, draft) : pick[kind] ?? [])
   const keep = (pick: LibraryPick, kind: LayerKind) => {
     const chosen = ids(pick, kind)
     return { changed: (draft[kind] as Array<{ id: string }>).filter(x => !chosen.has(x.id)), removed: removedIn(kind, draft).filter(i => !chosen.has(i)), chosen }
   }
-  const editor = (publishedAt: string | null = null) => ({ library, draft, publishedAt })
+  const editor = (publishedAt: string | null = null) => ({ library, kinds, draft, publishedAt })
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = String(url).replace(/^\/api/, '')
@@ -38,12 +40,14 @@ export function creatorEditorBackend() {
         layer[removedKey] = removedIn(kind, draft).filter(i => chosen.has(i))
         next = { ...next, [kind]: changed, [removedKey]: removed }
       }
-      if (path === '/character-library/publish') library = applyLayer(library, layer)
-      draft = next
+      const withKinds = pick.kinds ?? all(pick)
+      if (path === '/character-library/publish') { library = applyLayer(library, layer); if (withKinds && draft.kinds) kinds = draft.kinds }
+      draft = withKinds ? { ...next, kinds: null } : next
       out = editor(path === '/character-library/publish' ? '2026-12-04T12:00:00Z' : null)
     } else if (path === '/character-library') out = library
+    else if (path === '/item-kinds') out = { kinds }
     return { ok: true, status: 200, json: async () => out, text: async () => JSON.stringify(out) }
   })
   vi.stubGlobal('fetch', fn)
-  return { fn, calls, bodies, get draft() { return draft }, get library() { return library } }
+  return { fn, calls, bodies, get draft() { return draft }, get library() { return library }, get kinds() { return kinds } }
 }

@@ -6,7 +6,7 @@ import { BODY_PRESETS, choose, defaultLook } from '../../writer/characters/creat
 // published yet) over it; the tree of the library; the names of the layers, the colour slots and the areas; and the looks the stage, the fit check and the
 // writers' tile draw.
 
-export const EMPTY_LAYER: CreatorLayer = { parts: [], items: [], poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [] }
+export const EMPTY_LAYER: CreatorLayer = { parts: [], items: [], poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [], kinds: null }
 
 // What a layer changes: each list of the library and the layer's ids taken out of it.
 export type LayerKind = 'parts' | 'items' | 'poses' | 'expressions'

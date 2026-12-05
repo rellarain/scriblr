@@ -1,6 +1,6 @@
-"""Global (not project-scoped) storage for the kinds of item writers choose from (weapon, tool, ...), at %APPDATA%\\Scriblr\\item-kinds.json beside presets.json.
-The admin keeps the list (the character creator's editor, WUI slice C4); until a list is saved, writers get the starting eight. An item keeps a kind the list has
-dropped: the list is what is offered, not what is allowed.
+"""The kinds of item writers choose from (weapon, tool, ...) before the admin publishes a list of their own: %APPDATA%\\Scriblr\\item-kinds.json beside
+presets.json when there is one, else the starting eight. The admin keeps the list in the Designer (WUI slice C4d) as part of the character creator's library
+(`character_library_store.item_kinds`, which writers get). An item keeps a kind the list has dropped: the list is what is offered, not what is allowed.
 """
 
 from pathlib import Path
@@ -8,9 +8,9 @@ from pathlib import Path
 from pydantic import BaseModel, Field, field_validator
 
 from . import project_store
-from .schema import ITEM_KINDS, ItemKind, _valid_items
+from .character_library_schema import ItemKind, item_kind_list
+from .schema import ITEM_KINDS
 
-ITEM_KINDS_MAX = 60
 _NAMES = {"weapon": "Weapon", "tool": "Tool", "clothing": "Clothing", "jewel": "Jewel", "document": "Document", "vehicle": "Vehicle", "treasure": "Treasure", "other": "Other"}
 
 
@@ -20,13 +20,7 @@ class ItemKindList(BaseModel):
     @field_validator("kinds", mode="before")
     @classmethod
     def _kinds(cls, value: object) -> object:
-        seen: set[str] = set()
-        out: list[ItemKind] = []
-        for kind in _valid_items(value, ItemKind):
-            if kind.id not in seen:
-                seen.add(kind.id)
-                out.append(kind)
-        return out[:ITEM_KINDS_MAX]
+        return item_kind_list(value)
 
 
 def default_kinds() -> list[ItemKind]:

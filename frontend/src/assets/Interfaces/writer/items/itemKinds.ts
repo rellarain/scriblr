@@ -27,6 +27,11 @@ function subscribe(listener: () => void): () => void {
   return () => { listeners.delete(listener) }
 }
 
+// Read the list again (the admin published a new one in the Designer).
+export function reloadItemKinds(): Promise<void> {
+  return load()
+}
+
 export function useItemKinds(): ItemKind[] {
   const current = useSyncExternalStore(subscribe, () => kinds)
   useEffect(() => { if (state === 'idle') void load() }, [])

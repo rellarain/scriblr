@@ -20,7 +20,7 @@ def test_the_library_is_the_starter_set_until_the_admin_publishes(client: TestCl
     assert len(client.get("/api/character-library").json()["parts"]) == len(seed.parts)
 
 
-EMPTY_LAYER = {"parts": [], "items": [], "poses": [], "expressions": [], "removedParts": [], "removedItems": [], "removedPoses": [], "removedExpressions": []}
+EMPTY_LAYER = {"parts": [], "items": [], "poses": [], "expressions": [], "removedParts": [], "removedItems": [], "removedPoses": [], "removedExpressions": [], "kinds": None}
 
 
 def _part(part_id: str, name: str, category: str = "outer") -> dict:
@@ -80,6 +80,45 @@ def test_the_admin_draft_of_item_pictures(client: TestClient) -> None:
     editor = client.post("/api/character-library/publish", json={"items": ["item.lamp", seed.items[1].id]}).json()
     ids = [i["id"] for i in editor["library"]["items"]]
     assert ids[-1] == "item.lamp" and seed.items[1].id not in ids and editor["draft"]["items"][0]["name"] == "Old key"
+
+
+def test_an_item_pictures_shapes_have_names(client: TestClient) -> None:
+    lamp = {"id": "item.lamp", "name": "Lamp", "kind": "tool", "colors": ["#c9a54a"], "shapes": [
+        {"name": "  Glass  ", "points": [[0.2, 0.2], [0.8, 0.2], [0.5, 0.9]], "color": "#F3D27A"},
+        {"name": "", "points": [[0.2, 0.2], [0.8, 0.2], [0.5, 0.9]], "tone": "shadow"},
+        {"name": "x" * 80, "points": [[0.2, 0.2], [0.8, 0.2], [0.5, 0.9]]},
+    ]}
+    shapes = client.put("/api/character-library/draft", json={"items": [lamp]}).json()["items"][0]["shapes"]
+    assert [s["name"] for s in shapes] == ["Glass", None, "x" * 40]
+    assert shapes[0]["color"] == "#f3d27a" and shapes[1]["tone"] == "shadow"
+
+
+def test_the_list_of_item_kinds_is_kept_in_the_draft_and_published_like_the_rest(client: TestClient, app_data_root: Path) -> None:
+    starting = [{"id": k, "name": k.capitalize()} for k in ITEM_KINDS]
+    editor = client.get("/api/character-library/editor").json()
+    assert editor["kinds"] == starting and editor["draft"]["kinds"] is None
+    # Reordered, one renamed, one added and one taken off: a draft writers do not get.
+    mine = [{"id": "tool", "name": "Tool"}, {"id": "weapon", "name": "Arms"}, {"id": "spell", "name": "Spell"}, *[k for k in starting if k["id"] not in ("tool", "weapon", "other")]]
+    draft = client.put("/api/character-library/draft", json={"kinds": [*mine, {"id": "spell", "name": "Again"}, {"id": "Bad id", "name": "x"}]}).json()
+    assert draft["kinds"] == mine
+    assert client.get("/api/item-kinds").json()["kinds"] == starting
+    # A publish that names only pictures leaves the list as a draft; one that names the kinds publishes it.
+    editor = client.post("/api/character-library/publish", json={"items": []}).json()
+    assert editor["draft"]["kinds"] == mine and editor["kinds"] == starting
+    editor = client.post("/api/character-library/publish", json={"kinds": True}).json()
+    assert editor["kinds"] == mine and editor["draft"]["kinds"] is None
+    assert client.get("/api/item-kinds").json()["kinds"] == mine
+    # A draft the same as the list published is no change; an empty one is none; and a put back forgets a change.
+    assert client.put("/api/character-library/draft", json={"kinds": mine}).json()["kinds"] is None
+    assert client.put("/api/character-library/draft", json={"kinds": []}).json()["kinds"] is None
+    client.put("/api/character-library/draft", json={"kinds": starting})
+    editor = client.post("/api/character-library/discard", json={"kinds": True}).json()
+    assert editor["draft"]["kinds"] is None and editor["kinds"] == mine
+    # Publishing the starting eight again is the same as none published.
+    client.put("/api/character-library/draft", json={"kinds": starting})
+    client.post("/api/character-library/publish", json={})
+    edits = json.loads((app_data_root / "character-library-edits.json").read_text(encoding="utf-8"))
+    assert edits["published"]["kinds"] is None and client.get("/api/item-kinds").json()["kinds"] == starting
 
 
 def test_every_starter_part_reads_whole() -> None:

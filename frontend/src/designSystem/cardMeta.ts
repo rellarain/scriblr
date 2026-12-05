@@ -82,7 +82,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'creator-editor', dir: 'CreatorEditor', title: "Designer: the character creator's library", group: 'Outline', height: 1000,
-    summary: "Admin > Designer (C4, C5), where the character creator's library is kept, in tabs: Parts (the library by group and category with each part's state, the part on the admin's grey base body with its widths, joints and points, drawn, pinned and edited, its fit on other bodies and the tile writers see) Poses (made by dragging the base body's joints) and Expressions (made by moving the face's landmarks, which the eyes, brows and mouths follow), saved as one draft and published one by one.",
+    summary: "Admin > Designer (C4, C5), where the character creator's library is kept, in tabs: Parts (the library by group and category with each part's state, the part on the admin's grey base body with its widths, joints and points, drawn, pinned and edited, its fit on other bodies and the tile writers see) Poses (made by dragging the base body's joints), Expressions (made by moving the face's landmarks, which the eyes, brows and mouths follow) and Items (the item pictures, drawn on their square, and the list of item kinds), saved as one draft and published one by one.",
   },
   {
     id: 'items', dir: 'Items', title: 'Items: the library of things that change hands', group: 'Outline', height: 700,

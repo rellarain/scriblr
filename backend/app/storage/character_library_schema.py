@@ -345,11 +345,19 @@ class CreatorBody(BaseModel):
 
 
 class CreatorItemShape(BaseModel):
-    """A shape of an item's picture: points on its square (0 to 1 across and down), the item's colour or a fixed one (`color`), as its base or its shadow."""
+    """A shape of an item's picture: points on its square (0 to 1 across and down), the item's colour or a fixed one (`color`), as its base or its shadow, and
+    a name in the editor (C4d: "Glass", "Flame")."""
 
     points: list[list[float]] = Field(default_factory=list)
     tone: Literal["base", "shadow"] = "base"
     color: Optional[str] = None
+    name: Optional[str] = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _shape_name(cls, value: Any) -> Any:
+        text = value.strip()[:40] if isinstance(value, str) else ""
+        return text or None
 
     @field_validator("points", mode="before")
     @classmethod
@@ -455,11 +463,34 @@ def _ids(value: Any, limit: int) -> list[str]:
 
 
 CREATOR_MAX_POSES = 200
+ITEM_KINDS_MAX = 60
+
+
+class ItemKind(BaseModel):
+    """A kind of item in the admin's list (weapon, tool, ...): its id, which items keep, and the name writers see."""
+
+    id: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
+    name: str = Field(min_length=1, max_length=60)
+
+
+def item_kind_list(value: Any) -> list[ItemKind]:
+    """The kinds of a list that read as one, the first of each id, at most ITEM_KINDS_MAX; one that does not read is dropped."""
+    out: list[ItemKind] = []
+    seen: set[str] = set()
+    for item in value if isinstance(value, list) else []:
+        try:
+            kind = ItemKind.model_validate(item)
+        except ValueError:
+            continue
+        if kind.id not in seen:
+            seen.add(kind.id)
+            out.append(kind)
+    return out[:ITEM_KINDS_MAX]
 
 
 class CreatorLayer(BaseModel):
     """A layer of the admin's changes: parts, item pictures, poses and expressions added or changed (by id; one listed again replaces it) and the ids of those
-    taken out."""
+    taken out; and the list of item kinds writers choose from, in order (C4d; none: as it was)."""
 
     parts: list[CreatorPart] = Field(default_factory=list)
     items: list[CreatorItemPicture] = Field(default_factory=list)
@@ -469,6 +500,13 @@ class CreatorLayer(BaseModel):
     removedItems: list[str] = Field(default_factory=list)
     removedPoses: list[str] = Field(default_factory=list)
     removedExpressions: list[str] = Field(default_factory=list)
+    kinds: Optional[list[ItemKind]] = None
+
+    @field_validator("kinds", mode="before")
+    @classmethod
+    def _kinds(cls, value: Any) -> Any:
+        # A list that keeps no kind is no list: writers can always choose one.
+        return (item_kind_list(value) or None) if value is not None else None
 
     @field_validator("poses", mode="before")
     @classmethod

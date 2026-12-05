@@ -13,8 +13,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from . import project_store
-from .character_library_schema import CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CREATOR_MAX_POSES, CharacterLibrary, CreatorEdits, CreatorLayer
+from . import item_kinds_store, project_store
+from .character_library_schema import CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CREATOR_MAX_POSES, CharacterLibrary, CreatorEdits, CreatorLayer, ItemKind
 from .schema import utcnow
 
 _lock = threading.RLock()
@@ -70,6 +70,12 @@ def load_library(root: Path) -> CharacterLibrary:
     return apply_layer(seed_library(), load_edits(root).published)
 
 
+def item_kinds(root: Path, edits: Optional[CreatorEdits] = None) -> list[ItemKind]:
+    """The kinds of item writers choose from: the list the admin published (C4d), else the older saved list or the starting eight."""
+    published = (edits or load_edits(root)).published.kinds
+    return list(published) if published else item_kinds_store.load_kinds(root)
+
+
 def _tidy(layer: CreatorLayer, under: CharacterLibrary) -> CreatorLayer:
     """A layer without the changes that change nothing over `under`: one the same as it is there, a removal of one that is not there."""
     out: dict = {}
@@ -83,8 +89,12 @@ def _tidy(layer: CreatorLayer, under: CharacterLibrary) -> CreatorLayer:
 
 def _save(root: Path, edits: CreatorEdits) -> CreatorEdits:
     seed = seed_library()
-    edits.published = _tidy(edits.published, seed)
-    edits.draft = _tidy(edits.draft, apply_layer(seed, edits.published))
+    # A list of kinds the same as the one under it is no change.
+    kinds = edits.published.kinds
+    published_kinds = kinds if kinds and kinds != item_kinds_store.load_kinds(root) else None
+    draft_kinds = edits.draft.kinds if edits.draft.kinds and edits.draft.kinds != (published_kinds or item_kinds_store.load_kinds(root)) else None
+    edits.published = _tidy(edits.published, seed).model_copy(update={"kinds": published_kinds})
+    edits.draft = _tidy(edits.draft, apply_layer(seed, edits.published)).model_copy(update={"kinds": draft_kinds})
     project_store._write_shard(root, _path(root), edits)
     return edits
 
@@ -112,13 +122,21 @@ def _pick_of(pick: Pick, key: str) -> Optional[list[str]]:
     return None if not any(v is not None for v in pick.values()) else []
 
 
+def _kinds_picked(pick: Pick, kinds: Optional[bool]) -> bool:
+    """Whether a publish or a put back acts on the list of item kinds: when it says so, or when nothing at all is named."""
+    return kinds if kinds is not None else not any(v is not None for v in pick.values())
+
+
 def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
-            expressions: Optional[list[str]] = None) -> CreatorEdits:
-    """Publish the draft's changes to these parts, items, poses and expressions (all of them when none are named): writers draw with them from now on."""
+            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None) -> CreatorEdits:
+    """Publish the draft's changes to these parts, items, poses and expressions, and the list of item kinds (all of them when none are named): writers draw
+    and choose with them from now on."""
     pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions}
     with _lock:
         edits = load_edits(root)
         d, p = edits.draft, edits.published
+        if _kinds_picked(pick, kinds) and d.kinds is not None:
+            p.kinds, d.kinds = d.kinds, None
 
         def move(changed: list, removed: list[str], pub: list, pub_removed: list[str], ids: set[str]) -> tuple[list, list[str], list, list[str]]:
             for x in changed:
@@ -143,12 +161,15 @@ def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[
 
 
 def discard(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
-            expressions: Optional[list[str]] = None) -> CreatorEdits:
-    """Forget the draft's changes to these parts, items, poses and expressions (all of them when none are named): they are as published again."""
+            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None) -> CreatorEdits:
+    """Forget the draft's changes to these parts, items, poses and expressions, and to the list of item kinds (all of them when none are named): they are as
+    published again."""
     pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions}
     with _lock:
         edits = load_edits(root)
         d = edits.draft
+        if _kinds_picked(pick, kinds):
+            d.kinds = None
         for key, removed, _limit in KINDS:
             ids = _picked(_pick_of(pick, key), getattr(d, key), getattr(d, removed))
             setattr(d, key, [x for x in getattr(d, key) if x.id not in ids])

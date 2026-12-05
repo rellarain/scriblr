@@ -717,8 +717,8 @@ export interface CreatorBody {
   landmarks: Record<string, [number, number]>
 }
 // An item's picture (C2d): shapes on a square (x across, y down, 0 to 1), each the item's colour (the writer's, from `colors`) or a fixed one, as its base or its one
-// shadow. Its kind is one of the admin's item kinds (the tiles an item of that kind is offered first).
-export interface CreatorItemShape { points: CreatorPoint[]; tone: 'base' | 'shadow'; color?: string }
+// shadow, with a name in the editor (C4d: "Glass", "Flame"). Its kind is one of the admin's item kinds (the tiles an item of that kind is offered first).
+export interface CreatorItemShape { points: CreatorPoint[]; tone: 'base' | 'shadow'; color?: string; name?: string }
 export interface CreatorItemPicture { id: string; name: string; kind: string; colors: string[]; shapes: CreatorItemShape[] }
 export interface CharacterLibrary {
   schemaVersion: number
@@ -731,14 +731,17 @@ export interface CharacterLibrary {
   items: CreatorItemPicture[]
 }
 // The admin's changes over the starter set (C4, C5; `CreatorLayer` in schema.py): parts, item pictures, poses and expressions added or changed (each whole, by id)
-// and the ids of the ones taken out. The editor's view is the library as published with the draft (the changes not published yet) over it.
+// and the ids of the ones taken out; and the list of item kinds writers choose from, in order (C4d; none: as it was). The editor's view is the library as
+// published with the draft (the changes not published yet) over it.
 export interface CreatorLayer {
   parts: CreatorPart[]; items: CreatorItemPicture[]; poses: CreatorPose[]; expressions: CreatorExpression[]
   removedParts: string[]; removedItems: string[]; removedPoses: string[]; removedExpressions: string[]
+  kinds?: ItemKind[] | null
 }
-export interface LibraryEditor { library: CharacterLibrary; draft: CreatorLayer; publishedAt?: string | null }
-// What to publish or put back, by id: a kind not named is none of it, and nothing named is all of them.
-export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[] }
+// `kinds`: the item kinds as published (the draft's replace them).
+export interface LibraryEditor { library: CharacterLibrary; kinds?: ItemKind[]; draft: CreatorLayer; publishedAt?: string | null }
+// What to publish or put back, by id (and whether the list of item kinds): a kind not named is none of it, and nothing named is all of them.
+export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[]; kinds?: boolean }
 // A character's look from the creator: the sliders, the part chosen in each category (several for accessories and marks; an empty list is none, a category left out its
 // default), the colour of each slot and a colour of their own for some parts (a garment's), the card's tile, the pose and the expression.
 export interface CreatorBodySliders {
