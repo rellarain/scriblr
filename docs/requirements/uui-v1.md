@@ -2,7 +2,7 @@
 
 What the User UI must do to be complete for phase 1 (see the [roadmap](../roadmap.md)). UUI lives in the header's drawer and holds what belongs to the user across every role: their activity, their schedule, their requests, and their account.
 
-**Interview**: the phase 1 round is done (2026-11-26), and the UUI round (seven rounds of questions, 2026-12-05) settled the open questions; its decisions are below. Next: the mockup, approved before any code. UUI is built after WUI.
+**Interview**: the phase 1 round is done (2026-11-26), and the UUI round (seven rounds of questions, 2026-12-05) settled the open questions; its decisions are below. The mockup (the WUI v1 mockup canvas, page UUI: User panel) was approved on 2026-12-05. UUI is built after WUI.
 
 ## Rules it follows
 
@@ -27,7 +27,9 @@ What the User UI must do to be complete for phase 1 (see the [roadmap](../roadma
 - **Borrowing credits** are granted each month; unused credits **roll over, capped at three months' worth**.
 - **An interface the plan does not open is hidden** (not in the header at all).
 - **Learning (LUI) follows the service**: writer courses with Writer or Both, reader courses with Reader or Both; user training on every plan.
-- The exact numbers (credits per step, worldbuilding per step) are set in the mockup.
+- **The numbers** (the mockup, approved 2026-12-05): a Reader step gives **10 credits a month** (kept up to 30, 60, 90 …); a Writer step adds **3 shelves** and, for each project, **5 maps, 30 characters and 100 items** (Writer: 3 shelves, 5, 30, 100; Writer+: 6, 10, 60, 200 …).
+- **A step down is refused** while you keep more than it allows (more projects than its shelves, or a project with more maps, characters or items than its limits): clear some first.
+- **Clearing a shelf** deletes the project on it (the dialog offers to export it first). A course project's dialog can also be put off: **Decide later** leaves the project waiting in Portfolio.
 
 ## Dashboard console
 
