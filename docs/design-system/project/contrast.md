@@ -261,6 +261,15 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Time and date on the sky, locked | 4.5:1 | 4.7 (4.6) | 4.6 (4.6) | 4.6 (4.6) | 6.1 (4.6) |
 | Name and time on the sky of a time of day that is off | 4.5:1 | 4.7 (4.6) | 5.6 (4.6) | 4.7 (4.6) | 5.9 (5.4) |
 
+## Schedule
+
+| Pair | Needs | Dawn | Day | Dusk | Night |
+|---|---|---|---|---|---|
+| A role's stripe or dot on its block (the recess) or on the panel, the worst role | 3:1 | 3.5 (3.4) | 3.8 (3.7) | 3.8 (3.8) | 4.2 (3.9) |
+| The lowest shade of an activity-grid day (the accent hue in OKLCH) on the console's tile, the worst hue | 3:1 | 3.4 (3.3) | 3.2 (3.1) | 3.2 (3.1) | 3.4 (3.2) |
+| A facet's line, dot, icon or bar on the console's tile, the worst facet hue | 3:1 | 5.0 (4.8) | 4.7 (4.6) | 4.7 (4.6) | 5.0 (4.7) |
+| White on a shift's block (the facet colour mixed into the card), the worst facet hue and state | 4.5:1 | 6.2 (6.1) | 6.1 (6.0) | 6.1 (6.0) | 6.2 (6.0) |
+
 ## Project outline
 
 | Pair | Needs | Dawn | Day | Dusk | Night |
@@ -268,14 +277,6 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Ink on a series card's tint, the worst series hue | 4.5:1 | 12.6 (12.0) | 13.9 (13.8) | 7.3 (6.1) | 9.3 (9.3) |
 | The ink at 90% (number, counts) on a series card's tint, the worst series hue | 4.5:1 | 10.8 (10.3) | 11.8 (11.7) | 6.3 (5.3) | 8.0 (8.0) |
 | Ink in a field or button (a recess) on a series card's tint, the worst series hue | 4.5:1 | 9.3 (8.9) | 10.3 (10.2) | 10.2 (8.9) | 12.3 (12.3) |
-
-## Schedule
-
-| Pair | Needs | Dawn | Day | Dusk | Night |
-|---|---|---|---|---|---|
-| The lowest shade of an activity-grid day (the accent hue in OKLCH) on the console's tile, the worst hue | 3:1 | 3.4 (3.3) | 3.2 (3.1) | 3.2 (3.1) | 3.4 (3.2) |
-| A facet's line, dot, icon or bar on the console's tile, the worst facet hue | 3:1 | 5.0 (4.8) | 4.7 (4.6) | 4.7 (4.6) | 5.0 (4.7) |
-| White on a shift's block (the facet colour mixed into the card), the worst facet hue and state | 4.5:1 | 6.2 (6.1) | 6.1 (6.0) | 6.1 (6.0) | 6.2 (6.0) |
 
 ## Hue slider
 

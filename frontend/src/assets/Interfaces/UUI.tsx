@@ -16,6 +16,7 @@ import ProfileConsole from './user/ProfileConsole'
 import AuthorProfile from './user/AuthorProfile'
 import SubscriptionConsole from './user/SubscriptionConsole'
 import NotificationKinds from './user/NotificationKinds'
+import UserSchedule from './user/UserSchedule'
 
 // The User panel (in the header drawer), per scrilbrPlan.md's "User Page (UUI)"
 // section, as tiles (the global tile, components/tiles/TileArea.tsx): the consoles are Dashboard and Account, each holding
@@ -47,7 +48,7 @@ const SECTIONS: UuiSection[] = [
     settings: () => <><NotificationKinds /><ThemeSettingsPanel /></>,
     pages: [
       { key: 'activityLog', label: 'Activity Log', Icon: BarChartIcon, body: 'View your activity log here.' },
-      { key: 'dashboardSchedule', label: 'Schedule', Icon: CalendarIcon, body: 'View and manage your schedule here.' },
+      { key: 'dashboardSchedule', label: 'Schedule', Icon: CalendarIcon, body: 'View and manage your schedule here.', Console: UserSchedule },
       { key: 'notifications', label: 'Notifications', Icon: EnvelopeIcon, body: 'View your notifications here.', Console: UserNotifications },
     ],
   },

@@ -8,6 +8,7 @@ import { getStaffChats, loadStaffChats, startChat, takeChat } from '../../../sup
 import { feedbackBackend } from '../../../test/feedbackBackend'
 import QueueSection from './QueueSection'
 import SettingsSection from './SettingsSection'
+import RoleSchedule from '../../../schedule/RoleSchedule'
 
 // The pretend store gives everyone with helper hours except Noor a block around now (designSystem/mockSupport.ts). Ari is a helper:
 // tier 2 on the Writer's consoles (promoted on the interface). Dana is an admin: channel support of Writer > Draft (tier 3), no hours.
@@ -62,26 +63,17 @@ describe('Queue console', () => {
   })
 })
 
-describe('Helper > Settings', () => {
-  it("shows this week's fixed hours and saves next week's within the allotment", async () => {
+describe('Helper > Settings and Schedule', () => {
+  it('points to Schedule, where the helper time is now (UUI U5)', () => {
     render(<SettingsSection />)
-    const thisWeek = await screen.findByRole('region', { name: 'This week' })
-    expect(thisWeek).toHaveTextContent('4 h')
-    const next = screen.getByRole('region', { name: 'Next week' })
-    const monday = within(next).getByRole('switch', { name: 'Work on Monday' })
-    if (monday.getAttribute('aria-checked') === 'true') fireEvent.click(monday)
-    fireEvent.click(within(next).getByRole('switch', { name: 'Work on Monday' }))
-    fireEvent.click(within(next).getByRole('button', { name: 'Raise Monday hours' }))
-    expect(within(next).getByRole('group', { name: 'Monday hours' })).toHaveTextContent('5 h')
-    fireEvent.click(within(next).getByRole('button', { name: 'Save next week' }))
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Next week' })).getByRole('button', { name: 'Save next week' })).toBeDisabled())
-    expect(screen.getByRole('region', { name: 'This week' })).toHaveTextContent('4 h')
+    expect(screen.getByText('Your helper time is in Schedule: the calendar button in the band.')).toBeInTheDocument()
   })
 
-  it('says so when no helper hours are allotted', async () => {
+  it('says so when no helper hours are allotted, and offers no helper shift', async () => {
     __resetStaffForTests('adm-dana')
     await act(async () => { await loadStaff() })
-    render(<SettingsSection />)
+    render(<RoleSchedule roles={['helper']} label="Helper time" />)
     expect(await screen.findByText('No helper hours are allotted to you.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Helper shift (next week)' })).toBeNull()
   })
 })

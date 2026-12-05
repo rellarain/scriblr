@@ -20,7 +20,7 @@ Code: `admin/office/OfficeTiles.tsx` (one component per tile), `admin/office/Tab
 - **Demote** lists what can lower them: a promotion taken back, admin to helper, and the teams they manage and departments they direct. Someone made a helper leads nothing, as someone who left does (the server clears it too).
 - **Term** marks someone as left (never deleted) or rehires them. The owner cannot be termed or made a helper: those buttons are off, with the reason as their title.
 - **Hire** makes the user picked a helper or an admin, in a team. A user already on the staff shows as such.
-- **Schedule** (Department and Team): everyone's helper time, read only, as each set it (helpers on Helper > Settings, admins on Admin > Dashboard > Schedule): a row per person with helper hours, a column per day ("9:00–13:00"), their hours, and **This week** / **Next week** chips (`aria-pressed`). The table scrolls sideways when narrow. See [Feedback](../Feedback/README.md), Helper > Settings.
+- **Schedule** (Department and Team): everyone's helper time, read only, as each set it (on the Schedule console: Helper > Schedule, or UUI's Dashboard > Schedule): a row per person with helper hours, a column per day ("9:00–13:00"), their hours, and **This week** / **Next week** chips (`aria-pressed`). The table scrolls sideways when narrow. See [Feedback](../Feedback/README.md), Helper > Settings.
 - Parts with no data in the app yet (the analytics, performance, activity, flags, engagement, a user's courses in Learning and applications) say in one line what they will hold. Users will apply in Learning once they pass its required exams.
 
 ## Tabs and picker

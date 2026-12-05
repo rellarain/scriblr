@@ -12,6 +12,7 @@ from .api import (
     analytics,
     book_progress,
     book_publishing,
+    calendar,
     character_library,
     draft,
     export,
@@ -158,6 +159,7 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
 
     app.include_router(account.router)
     app.include_router(notifications.router)
+    app.include_router(calendar.router)
     app.include_router(projects.router)
     app.include_router(outline.router)
     app.include_router(plot.router)

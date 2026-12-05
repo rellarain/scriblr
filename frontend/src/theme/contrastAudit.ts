@@ -6,7 +6,7 @@ import {
   BLACK, TEXT_TARGET, WHITE, mixRgb, oklchHueOf, oklchToRgb, over, ratioOf, ratioOfRgb, rgbOf, type RGB,
 } from './readable'
 import {
-  ANSWER_KIND_ALPHA, BLOCK_MIX, CAL_STEPS, DISLIKE_BAR_SATURATIONS, FACET_COLOR, INK_STRENGTH, LIFT_ALPHA, LIFT_ALPHA_LIGHTEST, LIKE_BAR_SATURATIONS, NAV_CHIP_INK_ALPHA, PAPER_LOOKS, PLOT_SUBTLE_ALPHA, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
+  ANSWER_KIND_ALPHA, BLOCK_MIX, CAL_STEPS, ROLE_COLOR, ROLE_HUES, DISLIKE_BAR_SATURATIONS, FACET_COLOR, INK_STRENGTH, LIFT_ALPHA, LIFT_ALPHA_LIGHTEST, LIKE_BAR_SATURATIONS, NAV_CHIP_INK_ALPHA, PAPER_LOOKS, PLOT_SUBTLE_ALPHA, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
   fillInk, pageTone, paperAccents, paperGrounds, paperInks, resolvePalette, shadeK, toneMarks, zoneInk,
 } from './zoneLooks'
 import type { ZoneKey, ZonePalette } from './types'
@@ -60,6 +60,19 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
       add(`ink-muted/${name}${suffix ? '/sunk' : ''}`, 'Theme surfaces', `Muted ink on surface-${name}${suffix}`, 'text', over(ink, strength.muted / 100, bg), bg)
       add(`ink-faint/${name}${suffix ? '/sunk' : ''}`, 'Theme surfaces', `Faint ink on surface-${name}${suffix}`, 'text', over(ink, strength.faint / 100, bg), bg)
     }
+  }
+
+  // ---- the Schedule console's role stripes and dots (UUI U5, schedule/roleSchedule.scss): each role's colour on a block (the base surface under the
+  // middle recess, --ov-sink-2) and on the panel (the base surface), the role's hue mixed toward the zone's ink so it reads on any theme; the worst role.
+  {
+    const base = rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l, 0, 100)))
+    const sunk = over(BLACK, SINK_ALPHAS[2] * shadeK(look.mode), base)
+    let worst = Infinity
+    for (const h of Object.values(ROLE_HUES)) {
+      const role = mixRgb(rgbOf({ h, s: ROLE_COLOR.s, l: ROLE_COLOR.l }), ROLE_COLOR.mix, ink)
+      worst = Math.min(worst, ratioOfRgb(role, sunk), ratioOfRgb(role, base))
+    }
+    out.push({ id: 'schedule/role-stripe', group: 'Schedule', label: "A role's stripe or dot on its block (the recess) or on the panel, the worst role", kind: 'ui', ratio: worst })
   }
 
   // ---- the Project outline's series card (ProjectOutline.tsx, .wrProjSeries): the series' colour at the theme's saturation (its quiet tier) and

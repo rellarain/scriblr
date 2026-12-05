@@ -25,6 +25,7 @@ import { __resetRosterForTests } from '../staff/rosterStore'
 import { __resetSupportForTests } from '../support/supportStores'
 import { __resetAccountForTests } from '../account/accountStore'
 import { __resetNotificationsForTests } from '../notifications/notificationStore'
+import { __resetCalendarForTests } from '../schedule/calendarStore'
 
 // What one test leaves behind must not reach the next: stubbed globals (fetch, ResizeObserver, ...), the browser storage the stores read,
 // and the settings store itself. (React Testing Library unmounts what a test rendered on its own.)
@@ -57,4 +58,5 @@ afterEach(() => {
   __resetSupportForTests()
   __resetAccountForTests()
   __resetNotificationsForTests()
+  __resetCalendarForTests()
 })

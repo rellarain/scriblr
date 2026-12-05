@@ -92,7 +92,7 @@ Every change is saved at once (`support.json`) and both sides read again, so a m
 One console per console queue of the channel list (`helper/QueueSection.tsx`, `helper/queue.scss`; the store `useQueues` in `support/supportStores.ts`; backend `storage/queues.py`), for two audiences.
 
 - **Support tiers** are per console ([Staff](../Staff/README.md)): 1 a helper promoted on it, 2 a helper promoted on its interface, 3 its channel support, 4 an admin with helper hours promoted on it. A chat starts at tier 1; escalating moves it up, to 4 at most.
-- **Helper time**: being inside one of this week's scheduled blocks (Helper > Settings, below).
+- **Helper time**: being inside one of this week's scheduled blocks (Helper > Schedule, below).
 - **Levels**: Low, Medium, High, Urgent, from how many users are waiting, by ranges the queue's channel support set (one default, and per queue). A temporary override raises a queue's level for 1 to 24 hours.
 - **For everyone, the switchboard**:
   - the staff member, On shift or Off shift, and their hours this week;
@@ -109,13 +109,12 @@ One console per console queue of the channel list (`helper/QueueSection.tsx`, `h
 
 The sidebar's queue meter counts the chats the staff member is in and those waiting for them, escalated and first-tier.
 
-## Helper > Settings: the schedule
+## Helper > Schedule: helper time
 
-Everyone with helper hours sets their own: helpers on Helper > Settings, admins on Admin > Dashboard > Schedule (the same editor, `support/ShiftEditor.tsx`). The Office's Department and Team tiles show everyone's on their **Schedule** tab (`support/WeekTable.tsx`, read only): a row per person with helper hours, a column per day ("9:00–13:00"), the hours, and a This week / Next week choice. The queue view gives admins everyone's weeks (`weeks`).
+Everyone with helper hours sets their own on the [Schedule console](../AppShell/README.md) (UUI U5): Helper > **Schedule** (a band button and a tile; Helper > Settings now points there) and UUI's every-role Schedule. Admin > Dashboard > Schedule shows admin work instead. The Office's Department and Team tiles show everyone's on their **Schedule** tab (`support/WeekTable.tsx`, read only): a row per person with helper hours, a column per day ("9:00–13:00"), the hours, and a This week / Next week choice. The queue view gives admins everyone's weeks (`weeks`).
 
 - **This week**: the blocks, fixed.
-- **Next week**: a row per day with a switch, the start (a stepper by the hour) and the hours (a stepper, 1 to 12, ending by midnight), the total against the allotment, and **Save next week** (`SaveIcon`). A week with no schedule of its own repeats the latest one.
-- Without helper hours it says so.
+- **Next week**: a block a day, added with **Helper shift (next week)** (on the first free day, at 9:00, as many hours as the allotment leaves, up to 4); opened, its start and hours (1 to 12, ending by midnight, never past the allotment, with a meter of the hours used) or **Remove the day**. A week with no schedule of its own repeats the latest one.
 
 ## Roles and the owner
 

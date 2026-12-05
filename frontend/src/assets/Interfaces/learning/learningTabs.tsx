@@ -1,8 +1,9 @@
 import {
-  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CatalogIcon, CheckIcon, CheckboxIcon, GearIcon, HelpIcon, NoteIcon, OutlineIcon, PageIcon, PlusIcon, QuestionIcon, RevisionIcon, StackIcon, TicketIcon,
+  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CalendarIcon, CatalogIcon, CheckIcon, CheckboxIcon, GearIcon, HelpIcon, NoteIcon, OutlineIcon, PageIcon, PlusIcon, QuestionIcon, RevisionIcon, StackIcon, TicketIcon,
 } from '../../icons'
 import type { TrainingCourse, TrainingLesson, TrainingModule } from '../../../api/types'
 import ThemeSettingsPanel from '../../../theme/ThemeSettingsPanel'
+import RoleSchedule from '../../../schedule/RoleSchedule'
 import HelpTile from '../../../components/help/HelpTile'
 import Markup from '../../../components/markup/Markup'
 import { HELP_TARGETS } from '../../../channels/helpTargets'
@@ -82,6 +83,8 @@ export function deskTabs(t: LearningState): LevelTab[] {
         </LearningPage>
       ),
     },
+    // Schedule (UUI U5): study sessions and deadlines, on the Schedule console every interface shares.
+    { id: 'schedule', label: 'Schedule', Icon: CalendarIcon, render: () => <RoleSchedule roles={['learning']} label="Learning" /> },
     { id: 'settings', label: 'Settings', Icon: GearIcon, end: true, surface: true, render: () => <ThemeSettingsPanel /> },
     { id: 'help', label: 'Help', Icon: HelpIcon, render: () => <HelpTile target={HELP_TARGETS.learningDesk} fallback={DESK_HELP} /> },
   ]

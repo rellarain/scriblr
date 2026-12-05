@@ -1,0 +1,65 @@
+// The Schedule console (UUI U5, RoleSchedule.tsx). Theme tokens only: the ink on the panel and its recesses (--ov-sink-*); the accent with its ink
+// for today's head and what is pressed; a role's colour (--rs-role: its fixed hue mixed half toward the zone's ink, so it reads on any theme;
+// audited as schedule/role-stripe) for the stripe on its blocks and its dot. A block names its role in words, so the colour is never the only sign.
+
+.rsConsole { display: flex; flex-direction: column; gap: 8px; min-height: 0; font-size: 12.5px; color: var(--ink); }
+.rsBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.rsBarGroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rsRange { font-weight: 700; min-width: 9em; text-align: center; }
+.rsSeg {
+  display: inline-flex; gap: 2px;
+  button {
+    padding: 4px 8px; border: 0; background: var(--ov-sink-1); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer;
+    &:hover { background: var(--ov-sink-2); }
+    &[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  }
+}
+.rsRoles { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.rsRole { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; input { margin: 0; width: 14px; height: 14px; appearance: auto; accent-color: var(--accent); } }
+.rsDot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--rs-role); flex: 0 0 auto; }
+.rsAdd { min-width: 9em; }
+
+.rsMain { display: flex; gap: 10px; min-height: 0; align-items: flex-start; }
+.rsCal { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 44px repeat(var(--rs-days), minmax(0, 1fr)); column-gap: 2px; row-gap: 2px; }
+.rsDayHead { display: flex; align-items: center; justify-content: center; height: 26px; font-size: 11px; font-weight: 700; background: var(--ov-sink-1); }
+.rsDayHead--today { background: var(--accent); color: var(--on-accent); }
+.rsDueHead { align-self: center; text-align: right; padding-right: 6px; font-size: 11px; color: var(--ink-muted); }
+.rsAllDay { display: flex; flex-direction: column; gap: 2px; min-height: 24px; padding: 2px; background: var(--ov-sink-1); min-width: 0; }
+.rsDue {
+  display: block; width: 100%; padding: 2px 5px; border: 0; border-left: 4px solid var(--rs-role); background: var(--ov-sink-2); color: var(--ink);
+  font: inherit; font-size: 11px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  &[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+.rsHours { position: relative; span { position: absolute; right: 6px; font-size: 10px; line-height: 12px; transform: translateY(-6px); color: var(--ink-muted); } }
+.rsDay {
+  position: relative; min-width: 0;
+  background-color: var(--ov-sink-1);
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--ink) 12%, transparent) 1px, transparent 1px);
+}
+.rsDay--today { background-color: var(--ov-sink-2); }
+.rsBlock {
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; overflow: hidden;
+  padding: 2px 4px 2px 6px; border: 0; border-left: 4px solid var(--rs-role); background: var(--ov-sink-3); color: var(--ink);
+  font: inherit; font-size: 11px; line-height: 13px; text-align: left; cursor: pointer;
+  b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  &[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 1; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+}
+
+.rsEditor { flex: 0 0 280px; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--ov-sink-1); border-top: 4px solid var(--rs-role); p { margin: 0; } }
+.rsEditorHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rsRoleName { display: inline-flex; align-items: center; gap: 6px; min-width: 0; b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.rsField { display: flex; flex-direction: column; gap: 3px; min-width: 0; > span { font-weight: 700; font-size: 12px; } }
+.rsTimes { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+.rsChip {
+  padding: 3px 7px; border: 0; background: var(--ov-sink-2); color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer;
+  &[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+.rsAllot { display: flex; flex-direction: column; gap: 4px; }
+.rsChips { display: flex; flex-wrap: wrap; gap: 4px; }
+.rsButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rsMeter { display: block; height: 8px; background: var(--ov-sink-2); overflow: hidden; i { display: block; height: 100%; background: var(--accent); } }

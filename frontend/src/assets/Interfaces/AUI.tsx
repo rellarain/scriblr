@@ -1,7 +1,7 @@
 import { ChannelTile, DepartmentTile, DeskTile, SiteTile, StaffTile, TeamTile, UserTile } from './admin/office/OfficeTiles'
 import { BoardPage, MyWorkPage, NodePlanPage, TimelinePage } from './admin/plan/PlanPages'
 import { SlaPage } from './admin/office/StaffPages'
-import ShiftEditor from '../../support/ShiftEditor'
+import RoleSchedule from '../../schedule/RoleSchedule'
 import HelpTile from '../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../channels/helpTargets'
 import { Suspense, lazy, useState, type ComponentType } from 'react'
@@ -94,7 +94,7 @@ const SECTIONS: AuiSectionDef[] = [
       { key: 'dashboardSchedule', label: 'Schedule', Icon: CalendarIcon,
         body: '' },
       { key: 'dashboardHelp', label: 'Help', Icon: HelpIcon,
-        body: 'Resources and assistance using the Dashboard console here.\n\nSchedule: your helper time. This week is fixed; set next week here, a block a day at most, within the hours the Office allots you. Everyone\'s shows on the Schedule tab of their department and team in the Office.' },
+        body: 'Resources and assistance using the Dashboard console here.\n\nSchedule: your admin work: the Project Plan items assigned to you on their start and due days, and blocks of your own (repeating or not). Your helper time is in Helper > Schedule; everyone\'s shows on the Schedule tab of their department and team in the Office.' },
     ],
   },
   {
@@ -203,7 +203,7 @@ function AUI({ mode = 'max' }: { mode?: AuiMode }) {
       titleExtras: OFFICE_TILES[page.key] ? <span ref={slots.ref(`office.${page.key}`)} className="gtRailSlot" />
         : page.key === 'designerLibrary' ? <span ref={slots.ref('designer.tabs')} className="gtRailSlot" /> : undefined,
       children: OFFICE_TILES[page.key] ? officeTile(page.key, slots.host(`office.${page.key}`))
-        : page.key === 'dashboardSchedule' ? <ShiftEditor label="Schedule" />
+        : page.key === 'dashboardSchedule' ? <RoleSchedule roles={['admin']} label="Admin work" />
         : page.key === 'projectNodePlan' ? <NodePlanPage />
         : page.key === 'projectMyWork' ? <MyWorkPage />
         : page.key === 'projectTimeline' ? <TimelinePage />

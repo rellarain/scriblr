@@ -1,4 +1,4 @@
-import { GearIcon, OutboxIcon, PlusIcon } from './assets/icons'
+import { CalendarIcon, GearIcon, OutboxIcon, PlusIcon } from './assets/icons'
 import { useStaff } from './feedback/staffStore'
 import type { HuiPanel } from './interfaceShellTypes'
 import type { HelperConversation } from './assets/Interfaces/helper/helperTypes'
@@ -33,6 +33,7 @@ function HuiMini({
   const totalChatCount = activeAdminCount + activeStandardCount + pendingAdminCount + pendingStandardCount
   const usesFixedWidth = totalChatCount < MAX_FIXED_USERS
   const isSettingsActive = expanded && panel === 'settings' && selectedChatId == null
+  const isScheduleActive = expanded && panel === 'schedule' && selectedChatId == null
   const isQueueActive = expanded && panel === 'queue' && selectedChatId == null
   const isOutboxActive = expanded && panel === 'outbox' && selectedChatId == null
   // Feedback writers confirmed in the staff member's chats, waiting to be completed and sent on.
@@ -109,6 +110,15 @@ function HuiMini({
       >
         <OutboxIcon size={21} />
         {toSend > 0 && <span className="bandBadge" aria-hidden="true">{toSend > 99 ? '99+' : toSend}</span>}
+      </button>
+
+      <button
+        type="button"
+        className={isScheduleActive ? 'bandToggle bandToggle--active' : 'bandToggle'}
+        aria-pressed={isScheduleActive} aria-label="Schedule" title="Schedule: your helper time"
+        onClick={() => onSelectPanel('schedule')}
+      >
+        <CalendarIcon size={21} />
       </button>
 
       <button

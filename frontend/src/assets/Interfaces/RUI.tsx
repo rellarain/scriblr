@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { CatalogBook } from '../../api/reader'
-import { BackIcon, BarChartIcon, BellIcon, BodyIcon, BookFaceIcon, CardIcon, CatalogIcon, CoverIcon, FaceIcon, FeedIcon, FlagIcon, FootnoteIcon, FrontIcon, GoalIcon, HeartIcon, HelpIcon, HistoryIcon, HomeIcon, JournalIcon, LibraryIcon, MapIcon, NoteIcon, PagesIcon, PlotIcon, RevisionIcon, ShelfIcon, ShelvesIcon, SlidersIcon, StackIcon, TeamIcon, TicketIcon, TreeIcon } from '../icons'
+import RoleSchedule from '../../schedule/RoleSchedule'
+import { BackIcon, BarChartIcon, BellIcon, CalendarIcon, BodyIcon, BookFaceIcon, CardIcon, CatalogIcon, CoverIcon, FaceIcon, FeedIcon, FlagIcon, FootnoteIcon, FrontIcon, GoalIcon, HeartIcon, HelpIcon, HistoryIcon, HomeIcon, JournalIcon, LibraryIcon, MapIcon, NoteIcon, PagesIcon, PlotIcon, RevisionIcon, ShelfIcon, ShelvesIcon, SlidersIcon, StackIcon, TeamIcon, TicketIcon, TreeIcon } from '../icons'
 import { fillColorCss } from '../../theme/bookColors'
 import { useThemeState } from '../../theme/useTheme'
 import { useStoredState } from './writer/storage'
@@ -34,7 +35,7 @@ import { HELP_TARGETS } from '../../channels/helpTargets'
 const PAGE_LABEL: Record<ReaderPage, string> = { nook: 'Nook', library: 'Library', book: 'Book', pages: 'Pages' }
 const PAGE_ICON = { nook: HomeIcon, library: LibraryIcon, book: BookFaceIcon, pages: PagesIcon }
 
-const NOOK_IDS = ['stack', 'journal', 'analytics', 'feed', 'help']
+const NOOK_IDS = ['stack', 'journal', 'analytics', 'feed', 'schedule', 'help']
 const NOOK_DEFAULTS: ConsoleStates = { stack: 'tile', journal: 'tile', analytics: 'tile' }
 const LIBRARY_IDS = ['catalog', 'shelves', 'shelf', 'history', 'help']
 const LIBRARY_DEFAULTS: ConsoleStates = { catalog: 'tile', shelves: 'tile' }
@@ -161,6 +162,8 @@ function NookPage({ loc, ctx, color, right }: PageProps) {
     { id: 'journal', label: 'Journal', Icon: JournalIcon, render: size => <JournalConsole ctx={ctx} size={size} /> },
     { id: 'analytics', label: 'Analytics', Icon: BarChartIcon, render: size => <AnalyticsConsole ctx={ctx} size={size} /> },
     { id: 'feed', label: 'Feed', Icon: FeedIcon, render: size => <FeedConsole ctx={ctx} size={size} /> },
+    // Schedule (UUI U5): reading sessions, book club meetings and when borrowed books are due, on the Schedule console every interface shares.
+    { id: 'schedule', label: 'Schedule', Icon: CalendarIcon, render: () => <RoleSchedule roles={['reading']} label="Reading" /> },
     helpConsole(HELP_TARGETS.readerNook),
   ]
   return <ReaderPanel gridId="reader.nook" title="Nook" Icon={HomeIcon} color={color} consoles={consoles} states={states} onStates={onStates} right={right} />

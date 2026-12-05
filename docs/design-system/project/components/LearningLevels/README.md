@@ -8,7 +8,7 @@ Code: `assets/Interfaces/LUI.tsx` (the page, `.lUI.wr`), `learning/LearningLevel
 
 | Level | Tabs | Holds |
 |---|---|---|
-| **Desk** | Courses, Catalog, Settings, Help | **Courses**: the ones enrolled in. **Catalog**: every course, grouped by **curriculum** (a curriculum is a collection of courses), each with an Enrol button. |
+| **Desk** | Courses, Catalog, Schedule, Settings, Help | **Courses**: the ones enrolled in. **Schedule** (UUI U5): study sessions and learning deadlines on the [Schedule console](../AppShell/README.md). **Catalog**: every course, grouped by **curriculum** (a curriculum is a collection of courses), each with an Enrol button. |
 | **Course** | Modules, Exams, Projects | One course's content: its modules (and, in them, the lessons), the exams (learning checks for the whole course) and the projects (a system of exercises that produces a working product). |
 | **Module** | Lessons, Tests | A collection of specific topics within a course; its tests check the module's content. |
 | **Lesson** | Material, Quizzes, Exercises | Focused learning material on one topic; its quizzes check it, to mark it complete; its exercises are repeated practice. |

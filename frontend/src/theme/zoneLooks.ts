@@ -107,6 +107,11 @@ export const PLOT_SUBTLE_ALPHA = 0.8
 // (a line, a dot or a bar, 3:1 on the tile). A shift's block is the facet colour mixed into the card behind it at these shares (`.wrSchedBlock` in _schedule.scss
 // says 14, 26, 20 and 20%), with the level's white ink as its text.
 export const FACET_COLOR = { s: 55, l: 78 }
+// The Schedule console's roles (UUI U5): a fixed hue each, at a middle lightness, for the stripe on a role's block and its dot (the role is always
+// named in words too, so the colour is never the only sign).
+// `mix` is the share of the role's own colour; the rest is the zone's ink (`color-mix(in srgb, <role> 50%, var(--ink))`).
+export const ROLE_COLOR = { s: 60, l: 46, mix: 50 }
+export const ROLE_HUES = { writing: 32, reading: 200, learning: 140, helper: 300, admin: 260 } as const
 export const BLOCK_MIX = { base: 0.14, done: 0.26, partly: 0.2, inProgress: 0.2 }
 
 // Does the zone's ink (and its muted and faint tiers) read on every surface of a theme at this lightness?

@@ -66,6 +66,9 @@ export function __resetPlanForTests() {
   listeners.forEach(l => l())
 }
 
+// The plan as it stands, without loading it (the Schedule console loads it only when it shows admin work).
+export const usePlanSnapshot = (): PlanState => useSyncExternalStore(subscribePlan, getPlanState, getPlanState)
+
 export function usePlan(): PlanState {
   const snapshot = useSyncExternalStore(subscribePlan, getPlanState, getPlanState)
   useEffect(() => {
