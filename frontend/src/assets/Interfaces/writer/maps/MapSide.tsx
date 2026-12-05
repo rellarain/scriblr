@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
   MAP_MAX_HEIGHT_RANGE, MAP_MAX_PROJECT_BIOMES, MAP_MAX_SIDE, MAP_MAX_SLOPE, type MapBiome, type MapHeightMode, type MapLevel, type MapPolitical, type MapProfile, type MapUnits, type OutlineNode, type PlotNode, type MapSummary, type MapLayerKind,
-  type MapLineStyle, type MapOpeningKind, type MapPattern, type MapShape, type MapShapeType,
+  type MapLineStyle, type MapOpeningKind, type MapPattern, type MapPlaceState, type MapShape, type MapShapeType,
 } from '../../../../api/types'
+import { storyPoints } from '../characters/story'
+import { MAP_MAX_CHANGES, PLACE_STATES, addChange, changeText, changesInOrder, editChange, plainChange, removeChange, thereFromStart } from './mapHistory'
 import { ChevronDownIcon, ChevronUpIcon, CheckIcon, CloseIcon, EyeClosedIcon, EyeIcon, FolderPlusIcon, ImageIcon, LockIcon, MapIcon, PlusIcon, RestoreIcon, TrashIcon, UnlockIcon } from '../../../icons'
 import { ColourInput, CommitNumber, CommitText, Field } from './MapFields'
 import { EXPORT_SCALES, exportMapImage, exportSize, type ExportScale } from './mapExport'
@@ -311,7 +313,50 @@ function PlaceFields({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m
           <WorldLinks projectId={projectId} self={`place:${key}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} />
         </div>
       )}
+      {item.kind === 'shape' && <PlaceHistory m={m} draft={draft} shapeId={item.id} outline={outline ?? []} at={at} />}
     </>
+  )
+}
+
+// A place over the story (M3): how it is from the start, then each change at a point (built, changed, ruined, gone, with a few words), in the order of the
+// story. "A change from…" adds one at the point the map is shown at (or the first point): changed, with its shape there, so the map shown at that point
+// reshapes it there. A change keeps the place, so its scenes and links stay.
+function PlaceHistory({ m, draft, shapeId, outline, at }: { m: Maps; draft: MapDraft; shapeId: string; outline: OutlineNode[]; at: string }) {
+  const points = useMemo(() => storyPoints(outline), [outline])
+  const shape = draft.shapes.find(s => s.id === shapeId)
+  if (!shape || points.length === 0) return null
+  const set = (next: MapShape) => m.apply(replaceShape(draft, next))
+  const list = changesInOrder(shape, points)
+  const lost = (shape.history ?? []).filter(c => !points.some(p => p.id === c.at))
+  const from = at || points[0].id
+  return (
+    <section className="mapHistory" aria-label="Over the story">
+      <h4 className="mapSubTitle">Over the story</h4>
+      <ul className="mapChanges">
+        <li className="mapChange mapChange--start"><b>From the start</b><span>{thereFromStart(shape, points) ? 'There' : 'Not there yet'}</span></li>
+        {[...list, ...lost].map(c => (
+          <li key={c.id} className="mapChange" role="group" aria-label={changeText(c, points)}>
+            <select className="mapSelect" aria-label="From the point" value={c.at} onChange={e => set(editChange(shape, c.id, { at: e.target.value }))}>
+              {!points.some(p => p.id === c.at) && <option value={c.at}>A point the outline no longer has</option>}
+              {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+            <select className="mapSelect" aria-label="What happens" value={c.state} onChange={e => set(editChange(shape, c.id, { state: e.target.value as MapPlaceState }))}>
+              {/* (A biome area is the land itself: it is built, changed or gone, not ruined.) */}
+              {PLACE_STATES.filter(s => s.id !== 'ruined' || shape.type !== 'biome' || c.state === 'ruined').map(s => <option key={s.id} value={s.id} title={s.title}>{s.name}</option>)}
+            </select>
+            <CommitText label="What happened" value={c.note} max={200} onCommit={note => set(editChange(shape, c.id, { note }))} />
+            {c.points.length > 0 && <button type="button" className="mapChip" title="Draw it as before from this point (its own shape)" onClick={() => set(plainChange(shape, c.id))}>Its own shape</button>}
+            <button type="button" className="mapIconBtn" aria-label="Take the change away" title="Take the change away" onClick={() => set(removeChange(shape, c.id))}><TrashIcon size={14} /></button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button" className="mapChip" disabled={(shape.history?.length ?? 0) >= MAP_MAX_CHANGES}
+        title={`A change from ${points.find(p => p.id === from)?.title ?? 'that point'}: show the map at that point to reshape it there`}
+        onClick={() => set(addChange(shape, points, from, () => Math.random().toString(36).slice(2, 8)))}
+      ><PlusIcon size={14} />A change from {points.find(p => p.id === from)?.title}</button>
+      <p className="mapHint">A change keeps the place, so its scenes and links stay. Show the map at a change's point to reshape it there. Whole-map versions are still there for a map that changes everywhere.</p>
+    </section>
   )
 }
 

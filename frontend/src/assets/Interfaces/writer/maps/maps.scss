@@ -139,6 +139,14 @@
 // Versions of a map over the story, and the journeys of characters over it.
 .mapRowItem--version { .mapRowMain { color: var(--ink-muted); } &.mapRowItem--on .mapRowMain { color: var(--ink); } }
 .mapVersions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+// The map over the story (M3): the point it is shown at, Play, and a chip for each point where a place changes; and a place's changes in its panel.
+.mapStoryBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); .mapSelect { flex: 0 1 auto; width: auto; max-width: 280px; } }
+.mapStoryTitle { font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink-muted); }
+.mapMoments { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.mapHistory { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
+.mapChanges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); align-self: stretch; }
+.mapChange { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); background: var(--ov-sink-1); .mapSelect { min-width: 0; } }
+.mapChange--start { justify-content: space-between; font-size: var(--text-small); color: var(--ink); }
 .mapSelect--auto { width: auto; max-width: 220px; }
 button.mapSwatch { padding: 0; border: 0; border-radius: var(--radius-none); cursor: pointer; &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; } }
 .mapJourneyList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }

@@ -17,7 +17,9 @@ import { addStop, journeysOf, whereAt } from './mapJourneys'
 import type { JourneyView } from './mapDrawJourneys'
 import { MapSide } from './MapSide'
 import { addLabel, addLibraryShape, addOpening, addOrbit, addShape, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
-import { environmentLocked, layerLocked, mapPath } from './mapModel'
+import { environmentLocked, layerLocked, mapPath, metaEdit, type MapDraft } from './mapModel'
+import { builtAt, draftAt, draftFromAt, shapeFromAt } from './mapHistory'
+import { StoryBar } from './StoryBar'
 import { fitInBox, ownBox, shapeFromLibrary } from './mapLibrary'
 import { templatePoints } from './mapTemplates'
 import { cutShape, mergeShapes, splitShape, type CombineAction } from './mapCombine'
@@ -50,6 +52,7 @@ const TOOLS: Array<{ tool: MapTool; label: string; Icon: typeof CursorIcon }> = 
   { tool: 'hand', label: 'Move the view', Icon: HandIcon },
 ]
 const NEW_LABEL_SIZE = 1.5
+const newChangeId = () => Math.random().toString(36).slice(2, 8)
 
 // The view of a map, remembered on this computer for each map: its biomes, or its nations (planetary to regional maps).
 export type MapViewMode = 'biomes' | 'nations'
@@ -119,6 +122,12 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const [measured, setMeasured] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
   const { draft } = m
+  // The map at the point of the story chosen (M3): each place as it is then. The canvas shows it; what is changed on it goes back on the map as it is kept
+  // (a place's new shape to its change at that point). `dragBase` is the map as it was when a drag began.
+  const at = journey.atPoint
+  const shown = useMemo(() => (draft ? draftAt(draft, points, at) : null), [draft, points, at])
+  const dragBase = useRef<MapDraft | null>(null)
+  useEffect(() => { dragBase.current = null }, [m.openId, at])
 
   // The first map opens by itself.
   useEffect(() => {
@@ -202,12 +211,18 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     return true
   }
 
+  // A shape put on the map shown at a point is built there (M3): not there before it.
+  const builtHere = (r: { change: NonNullable<ReturnType<typeof addShape>>['change']; id: string }) => {
+    if (!at || !draft || !r.change) return r.change
+    const after = { ...r.change.draft, shapes: r.change.draft.shapes.map(s => (s.id === r.id ? builtAt(s, at, newChangeId) : s)) }
+    return { draft: after, edit: metaEdit(draft, after) }
+  }
   // A line that was drawn goes on the top shown, unlocked layer of shapes; it is chosen, so its points can be fixed straight away.
-  function finishShape(_type: 'line', points: Array<[number, number]>): boolean {
+  function finishShape(_type: 'line', clicked: Array<[number, number]>): boolean {
     if (!draft) return false
     setBlocked(false)
-    const r = addShape(draft, 'line', points, linePen)
-    if (!r || !m.apply(r.change)) return false
+    const r = addShape(draft, 'line', clicked, linePen)
+    if (!r || !m.apply(builtHere(r))) return false
     setPicked({ kind: 'shape', id: r.id })
     setFresh(null)
     return true
@@ -237,7 +252,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     const r = source.kind === 'library'
       ? addLibraryShape(draft, source.shape, made.lib!, draft.units)
       : addTemplateShape(draft, makeAs, made.points!, { biome: chosenBiome, look: areaLook, pen: regionPen })
-    if (!r || !m.apply(r.change)) return false
+    if (!r || !m.apply(builtHere(r))) return false
     setPicked({ kind: 'shape', id: r.id })
     setFresh(null)
     return true
@@ -369,12 +384,29 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                 </nav>
               )}
               <VersionBar m={m} draft={draft} points={points} />
+              <StoryBar draft={draft} points={points} at={at} onAt={pointId => setJourney(j => ({ ...j, atPoint: pointId }))} />
               <FloorBar m={m} draft={draft} />
               <MapCanvas
-                draft={draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={linePen} selected={selected} onSelect={setPicked}
+                draft={shown ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={linePen} selected={selected} onSelect={setPicked}
                 onPlace={place} onPlaceShape={(box, at) => placeShape(box, at)} previewShape={box => previewShape(box)} onPlaceOrbit={placeOrbit} onPlaceOpening={placeOpening}
                 picking={combineNow !== null} onPick={pickToCombine}
-                onFinishShape={finishShape} onPreview={m.preview} onCommitMove={m.commitMove} onChangeShape={shape => { m.apply(replaceShape(draft, shape)) }} onDelete={removeChosen}
+                onFinishShape={finishShape}
+                onPreview={next => {
+                  if (!at) { m.preview(next); return }
+                  const base = (dragBase.current ??= draft)
+                  m.preview(draftFromAt(base, next, points, at, newChangeId))
+                }}
+                onCommitMove={(before, after) => {
+                  if (!at) { m.commitMove(before, after); return }
+                  const base = dragBase.current ?? draft
+                  dragBase.current = null
+                  m.commitMove(base, draftFromAt(base, after, points, at, newChangeId))
+                }}
+                onChangeShape={shape => {
+                  const base = draft.shapes.find(s => s.id === shape.id)
+                  m.apply(replaceShape(draft, base && at ? shapeFromAt(base, shape, points, at) : shape))
+                }}
+                onDelete={removeChosen}
                 onOpenPlace={id => { void m.open(id) }} onMeasure={setMeasured}
                 onHover={(cell, at) => { setHover(cell); setHoverAt(at ?? null) }} onBlocked={() => setBlocked(true)}
                 journeys={journeyView} onAddStop={addJourneyStop} nations={nationsShown} itemCounts={itemCounts}

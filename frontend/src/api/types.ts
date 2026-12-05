@@ -475,7 +475,15 @@ export interface MapShape {
   orbit?: MapOrbitRef | null
   // A wall's doors, windows and arches (lines only), each on one piece of it.
   openings?: MapOpening[]
+  // Its changes over the story (M3): built, changed (a new shape from then on), ruined or gone, each from a point of the story.
+  history?: MapPlaceChange[]
+  // Drawn faded and broken: a ruined place on the map shown at a point (that view's only; never saved).
+  ruined?: boolean
 }
+// A change of a place at a point of the story (`at`, an outline chapter or scene): built there (not there before), changed (`points`, its shape from then on;
+// none = as before), ruined or gone; with a few words ("the fire").
+export type MapPlaceState = 'built' | 'changed' | 'ruined' | 'gone'
+export interface MapPlaceChange { id: string; at: string; state: MapPlaceState; note: string; points: MapShapePoint[] }
 // A door, a window or an arch in a wall: on piece `seg` (from point `seg` to the next), its middle `t` along it (0-1), `width` cells wide; a door swings to
 // one side of the wall or (`flip`) the other.
 export type MapOpeningKind = 'door' | 'window' | 'arch'

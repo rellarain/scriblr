@@ -410,10 +410,11 @@ function CreatorEditorCard({ view }: { view: string }) {
   )
 }
 
+// The Maps console, with the project's outline for the map over the story (M3).
 function MapsCard() {
   return (
     <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: 'var(--space-4)', background: 'var(--surface-side)', color: 'var(--ink)', overflow: 'hidden' }}>
-      <MapsConsole projectId={FIXTURE_PROJECT_ID} />
+      <WithWorkspace>{w => <MapsConsole projectId={FIXTURE_PROJECT_ID} outline={w.outlineNodes} />}</WithWorkspace>
     </div>
   )
 }

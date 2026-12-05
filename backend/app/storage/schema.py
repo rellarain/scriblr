@@ -2235,6 +2235,42 @@ class MapShapePoint(BaseModel):
         return self
 
 
+MAP_MAX_CHANGES = 50
+MapPlaceState = Literal["built", "changed", "ruined", "gone"]
+
+
+class MapPlaceChange(BaseModel):
+    """A change of a place at a point of the story (WUI slice M3; `at` is an outline chapter or scene): built there (not there before it), changed (`points`,
+    its shape from then on; none = as before), ruined or gone, with a few words."""
+
+    id: str = Field(min_length=1, max_length=40)
+    at: str = Field(min_length=1, max_length=80)
+    state: MapPlaceState = "changed"
+    note: str = Field(default="", max_length=200)
+    points: list[MapShapePoint] = Field(default_factory=list)
+
+    @field_validator("at", mode="before")
+    @classmethod
+    def _at(cls, value: Any) -> Any:
+        return value.strip()[:80] if isinstance(value, str) else value
+
+    @field_validator("state", mode="before")
+    @classmethod
+    def _state(cls, value: Any) -> Any:
+        return value if value in ("built", "changed", "ruined", "gone") else "changed"
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _note(cls, value: Any) -> Any:
+        return value.strip()[:200] if isinstance(value, str) else ""
+
+    @field_validator("points", mode="before")
+    @classmethod
+    def _points(cls, value: Any) -> Any:
+        points = _valid_items(value, MapShapePoint)[:MAP_MAX_SHAPE_POINTS]
+        return points if len(points) >= 2 else []
+
+
 class MapShape(BaseModel):
     """A line (a river, a road, a border, a wall, a fence), a region (a closed outline, filled, drawn over the land) or a biome shape (a closed outline
     on the biomes layer: the land itself, coloured by its biome and lifted or sunk by its height). A region or a biome shape with a name is a place."""
@@ -2276,6 +2312,21 @@ class MapShape(BaseModel):
     orbit: Optional[MapOrbitRef] = None
     # A wall's doors, windows and arches (lines only), each on one piece of it.
     openings: list[MapOpening] = Field(default_factory=list)
+    # Its changes over the story (M3), each from a point of the story; a change that does not read is dropped.
+    history: list[MapPlaceChange] = Field(default_factory=list)
+
+    @field_validator("history", mode="before")
+    @classmethod
+    def _history(cls, value: Any) -> Any:
+        out: list[MapPlaceChange] = []
+        seen: set[str] = set()
+        for item in _valid_items(value, MapPlaceChange):
+            if item.id not in seen:
+                seen.add(item.id)
+                out.append(item)
+            if len(out) >= MAP_MAX_CHANGES:
+                break
+        return out
 
     @field_validator("openings", mode="before")
     @classmethod
