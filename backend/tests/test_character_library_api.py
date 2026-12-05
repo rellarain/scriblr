@@ -123,6 +123,8 @@ def test_a_part_is_repaired_or_dropped_never_refused() -> None:
     assert shape.points == [[0, 0], [1, 0, 1], [0.5, 1], [40, 0]]
     assert (shape.tone, shape.slot, shape.side) == ("base", None, None)
     assert shape.pins == {"0": {"area": "torso", "u": 1, "v": 0.5}, "1": {"landmark": "mouthCorner", "du": 0.1, "dv": 0}}
+    follow = CreatorShape.model_validate({"points": [], "pins": {"0": {"follow": {"browIn": 0.7, "browOut": 1.4, "bad id!": 0.5, "lidUp": 0}}, "1": {"follow": {}}, "2": {"follow": "x"}}})
+    assert follow.pins == {"0": {"follow": {"browIn": 0.7, "browOut": 1}}}
     part = CreatorPart.model_validate({"id": "p", "category": "hair", "area": "head", "paired": "yes", "slot": "nope", "shapes": [{"points": [[0, 0], [1, 1]]}, shape.model_dump(), "junk"]})
     assert (part.paired, part.slot, len(part.shapes)) == (False, "skin", 1)
     seed = json.loads(character_library_store._seed_path().read_text(encoding="utf-8"))
@@ -140,7 +142,7 @@ def test_the_admin_draft_of_poses_and_expressions_is_published_by_kind(client: T
     blazer = next(p for p in seed.parts if p.id == "outer.blazer").model_dump(mode="json")
     draft = client.put("/api/character-library/draft", json={
         "poses": [{**hips, "angles": {**hips["angles"], "shoulderR": 40}}, {"id": "kneeling", "name": "Kneeling", "angles": {"hipR": 80, "kneeR": 0}, "reach": {"hipR": 0.4}}],
-        "expressions": [{"id": "happy", "name": "Happy", "moves": {"mouthCorner": [0.02, -0.03], "bad": [1]}}],
+        "expressions": [{"id": "smirk", "name": "Smirk", "moves": {"mouthCorner": [0.02, -0.03], "bad": [1]}}],
         "removedPoses": ["pointing"], "parts": [{**blazer, "name": "Long blazer"}],
     }).json()
     assert [p["id"] for p in draft["poses"]] == ["hips", "kneeling"] and draft["removedPoses"] == ["pointing"]
@@ -150,10 +152,10 @@ def test_the_admin_draft_of_poses_and_expressions_is_published_by_kind(client: T
     ids = [p["id"] for p in editor["library"]["poses"]]
     assert ids[-1] == "kneeling" and "pointing" not in ids
     assert [p["id"] for p in editor["draft"]["poses"]] == ["hips"] and [p["id"] for p in editor["draft"]["parts"]] == ["outer.blazer"]
-    assert [e["id"] for e in editor["draft"]["expressions"]] == ["happy"]
+    assert [e["id"] for e in editor["draft"]["expressions"]] == ["smirk"]
     editor = client.post("/api/character-library/discard", json={"poses": ["hips"]}).json()
     assert editor["draft"]["poses"] == [] and editor["draft"]["parts"] and editor["draft"]["expressions"]
     editor = client.post("/api/character-library/publish", json={}).json()
     assert editor["draft"] == EMPTY_LAYER
     writers = client.get("/api/character-library").json()
-    assert [e["id"] for e in writers["expressions"]][-1] == "happy"
+    assert [e["id"] for e in writers["expressions"]][-1] == "smirk"

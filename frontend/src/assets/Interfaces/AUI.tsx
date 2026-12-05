@@ -80,6 +80,7 @@ const DESIGNER_HELP = [
   'Parts: the library on the left, by group and category; + in a category makes a new part, and a search finds one by name. The stage shows the part on the base body, with its widths (dashed) and joints (rings), and its points: filled where a point is pinned to another area, dimmed on the side a mirrored part copies. Other parts shows the starter character wearing it; Close up shows where the part is; Preview body puts it on another build or age.',
   "The panel on the right is the part: its name, category and layer; its colour slot (writers pick the colour, and the shadow tone follows it); its shadow shapes; the area it follows; the fit on a slim, a heavy and a child's body; and the tile writers will see.",
   "Poses: drag the joint at a bone's end to turn the bone (the elbow turns the upper arm); the bones keep their lengths, those below turn with it, and each bends only as far as a body can; Mirror moves both sides at once. A bone picked has its bend in degrees and how long it looks where it comes toward the viewer; the arrow keys bend it a degree at a time.",
+  "Expressions: drag the face's landmarks (the brows' ends, the lids, the lids closing over the iris, the mouth's corners and lips); every eye, brow and mouth follows its landmarks by its pins, each by its weight. Mirror moves both sides alike; the arrow keys move the landmark picked. The expression shows on four starter faces.",
   "Changes are a draft until they are published: Publish to writers gives writers the part or the pose, Publish all every change of its tab, and Put back forgets its changes. A part or pose taken out stays for writers until that is published.",
 ].join('\n\n')
 
@@ -153,11 +154,11 @@ const SECTIONS: AuiSectionDef[] = [
     ],
   },
   {
-    // The character creator's library (admin/creator/): one tile with tabs in its title bar, its parts and its poses (the expressions come with C5b).
+    // The character creator's library (admin/creator/): one tile with tabs in its title bar, its parts, poses and expressions.
     key: 'designer', label: 'Designer', Icon: MannequinIcon,
     subSections: [
       { key: 'designerLibrary', label: 'Library', Icon: MannequinIcon,
-        body: 'Draw the parts writers pick from on the base body, make the poses, and publish them as tiles.' },
+        body: 'Draw the parts writers pick from on the base body, make the poses and the expressions, and publish them as tiles.' },
       { key: 'designerHelp', label: 'Help', Icon: HelpIcon,
         body: DESIGNER_HELP },
     ],

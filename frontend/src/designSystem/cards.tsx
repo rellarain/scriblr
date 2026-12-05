@@ -397,13 +397,13 @@ function MapBiomesCard() {
   )
 }
 
-// Admin > Designer: the Parts tab opened on the blazer (changed since it was published: its shadows have names), and the Poses tab.
-const DESIGNER_VIEWS = [{ id: 'parts', label: 'Parts' }, { id: 'poses', label: 'Poses' }]
+// Admin > Designer: the Parts tab opened on the blazer (changed since it was published: its shadows have names), the Poses tab and the Expressions tab.
+const DESIGNER_VIEWS = [{ id: 'parts', label: 'Parts' }, { id: 'poses', label: 'Poses' }, { id: 'expressions', label: 'Expressions' }]
 function CreatorEditorCard({ view }: { view: string }) {
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
       <div className="aUIPanel" style={{ height: '100%', boxSizing: 'border-box', padding: 14 }}>
-        <DesignerConsole startAt="outer.blazer" startTab={view === 'poses' ? 'poses' : 'parts'} />
+        <DesignerConsole startAt="outer.blazer" startTab={view === 'poses' || view === 'expressions' ? view : 'parts'} />
       </div>
     </div>
   )

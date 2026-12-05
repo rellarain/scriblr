@@ -44,11 +44,12 @@ export function moveShape(part: CreatorPart, index: number, by: -1 | 1): Creator
 function placed(shape: CreatorShape, i: number, at: Pt, area: CreatorArea, layout: Layout, k: 1 | -1): CreatorShape {
   const pin = shape.pins?.[String(i)]
   const corner = shape.points[i]?.[2] === 1
+  // A point that follows the face is where it is drawn (the editor shows the face without an expression), so it moves as any point does.
   if (pin && 'landmark' in pin) {
     const lm = layout.landmark(pin.landmark, k)
     const [u, v] = layout.unframe('head', k)(at[0], at[1])
     if (lm) return { ...shape, pins: { ...shape.pins, [String(i)]: { landmark: pin.landmark, du: r4(u - lm[0]), dv: r4(v - lm[1]) } } }
-  } else if (pin) {
+  } else if (pin && 'area' in pin) {
     const [u, v] = layout.unframe(pin.area, k)(at[0], at[1])
     return { ...shape, pins: { ...shape.pins, [String(i)]: { area: pin.area, u: r4(u), v: r4(v) } } }
   }
@@ -141,15 +142,31 @@ export function followArea(part: CreatorPart, area: CreatorArea, layout: Layout)
 export type PinTarget = { area: CreatorArea } | { landmark: string }
 export const LANDMARK_NAMES: Record<string, string> = {
   eye: 'Eye', lidUp: 'Upper lid', lidLo: 'Lower lid', browIn: 'Inner brow', browOut: 'Outer brow', noseTip: 'Nose tip', mouthCorner: 'Mouth corner',
-  lipUp: 'Upper lip', lipLo: 'Lower lip',
+  lipUp: 'Upper lip', lipLo: 'Lower lip', lidShut: 'Upper lid, closing', lidLoShut: 'Lower lid, closing',
 }
 export const landmarkName = (id: string) => LANDMARK_NAMES[id] ?? id
 
 // The points chosen pinned to a target, each at the place it has now (a point already pinned elsewhere moves its pin).
-export function pinPoints(part: CreatorPart, si: number, indices: number[], target: PinTarget, layout: Layout): CreatorPart {
+// With a weight, a point pinned to a landmark follows it by that much where it is drawn (a follow pin, C5b; following another landmark adds to the blend).
+export function pinPoints(part: CreatorPart, si: number, indices: number[], target: PinTarget, layout: Layout, weight?: number): CreatorPart {
   const shape = part.shapes[si]
   if (!shape || indices.length === 0) return part
   const k = sideOf(shape), area = areaOf(part, shape)
+  if ('landmark' in target && weight !== undefined) {
+    // A point pinned elsewhere is first let go where it is, then follows.
+    const free = unpinned(shape, indices.filter(i => { const p = shape.pins?.[String(i)]; return p && !('follow' in p) }), area, layout, k)
+    const pins: Record<string, CreatorPin> = { ...(free.pins ?? {}) }
+    const w = r4(Math.max(0, Math.min(1, weight)))
+    for (const i of indices) {
+      if (!free.points[i]) continue
+      const was = pins[String(i)]
+      const follow = { ...(was && 'follow' in was ? was.follow : {}), [target.landmark]: w }
+      if (w === 0) delete follow[target.landmark]
+      if (Object.keys(follow).length) pins[String(i)] = { follow }
+      else delete pins[String(i)]
+    }
+    return setShape(part, si, withPins(free, Object.keys(pins).length ? pins : undefined))
+  }
   // Pinned to its own area, a point is simply not pinned: its place is kept in the shape.
   if ('area' in target && target.area === area) return unpinPoints(part, si, indices, layout)
   const pins: Record<string, CreatorPin> = { ...(shape.pins ?? {}) }
@@ -176,7 +193,7 @@ function unpinned(shape: CreatorShape, indices: number[], area: CreatorArea, lay
   const un = layout.unframe(area, k)
   const points = shape.points.map((p, i) => {
     const pin = shape.pins?.[String(i)]
-    if (!indices.includes(i) || !pin) return p
+    if (!indices.includes(i) || !pin || 'follow' in pin) return p
     const at = layout.place(p, pin, area, k)
     const [u, v] = un(at[0], at[1])
     return pt(u, v, p[2] === 1)
@@ -190,23 +207,41 @@ export function unpinPoints(part: CreatorPart, si: number, indices: number[], la
   return setShape(part, si, unpinned(shape, indices, areaOf(part, shape), layout, sideOf(shape)))
 }
 
-// The pins of the whole part by where they are pinned to ("Thigh", "Eye"), with the points of each.
+// The pins of the whole part by where they are pinned to ("Thigh", "Eye"; a point that follows several landmarks is in each of their groups), with the points of each.
 export interface PinGroup { key: string; name: string; points: Array<{ shape: number; index: number }> }
 export function pinGroups(part: CreatorPart, areaName: (a: CreatorArea) => string): PinGroup[] {
   const groups = new Map<string, PinGroup>()
+  const add = (id: string, name: string, si: number, key: string) => {
+    const g = groups.get(id) ?? { key: id, name, points: [] }
+    g.points.push({ shape: si, index: Number(key) })
+    groups.set(id, g)
+  }
   part.shapes.forEach((s, si) => {
     for (const [key, pin] of Object.entries(s.pins ?? {})) {
-      const id = 'landmark' in pin ? `landmark:${pin.landmark}` : `area:${pin.area}`
-      const name = 'landmark' in pin ? `${landmarkName(pin.landmark)} (the face)` : areaName(pin.area)
-      const g = groups.get(id) ?? { key: id, name, points: [] }
-      g.points.push({ shape: si, index: Number(key) })
-      groups.set(id, g)
+      if ('follow' in pin) for (const lm of Object.keys(pin.follow)) add(`follow:${lm}`, `${landmarkName(lm)} (follows the face)`, si, key)
+      else if ('landmark' in pin) add(`landmark:${pin.landmark}`, `${landmarkName(pin.landmark)} (the face)`, si, key)
+      else add(`area:${pin.area}`, areaName(pin.area), si, key)
     }
   })
   return [...groups.values()]
 }
-// Every point of a group let go of its pin.
+// Every point of a group let go of its pin (of following that landmark, for a point that follows several).
 export function unpinGroup(part: CreatorPart, group: PinGroup, layout: Layout): CreatorPart {
+  if (group.key.startsWith('follow:')) {
+    const lm = group.key.slice(7)
+    let next = part
+    for (const { shape: si, index } of group.points) {
+      const shape = next.shapes[si]
+      const pin = shape?.pins?.[String(index)]
+      if (!shape || !pin || !('follow' in pin)) continue
+      const { [lm]: _gone, ...rest } = pin.follow
+      const pins = { ...(shape.pins ?? {}) }
+      if (Object.keys(rest).length) pins[String(index)] = { follow: rest }
+      else delete pins[String(index)]
+      next = setShape(next, si, withPins(shape, Object.keys(pins).length ? pins : undefined))
+    }
+    return next
+  }
   let next = part
   const byShape = new Map<number, number[]>()
   for (const p of group.points) byShape.set(p.shape, [...(byShape.get(p.shape) ?? []), p.index])

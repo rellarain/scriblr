@@ -105,8 +105,12 @@ function unframesOf(F: Figure, s: Side, k: 1 | -1): Record<CreatorArea, Unmapper
 function landmarkAt(F: Figure, moves: Record<string, [number, number]>, id: string, k: 1 | -1): Pt | null {
   const base = F.landmarks[id]
   if (!base) return null
-  const m = moves[`${id}.${k === 1 ? 'R' : 'L'}`] ?? moves[id] ?? [0, 0]
+  const m = moveOf(moves, id, k)
   return [base[0] + m[0], base[1] + m[1]]
+}
+// A landmark's move on one side (across away from the middle, and down, in the head's frame).
+function moveOf(moves: Record<string, [number, number]>, id: string, k: 1 | -1): [number, number] {
+  return moves[`${id}.${k === 1 ? 'R' : 'L'}`] ?? moves[id] ?? [0, 0]
 }
 
 // Where the parts of a look go: the figure the sliders make, its skeleton in the pose, each area's frame on each side and where a point of a shape is (pinned or not).
@@ -133,6 +137,19 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
     landmark: (id, k) => landmarkAt(F, moves, id, k),
     place: (p, pin, area, k) => {
       const fr = sides[k]
+      if (pin && 'follow' in pin) {
+        // Where it is drawn, moved by the blend of its landmarks' moves in the head's frame. A point of a part drawn once (a mouth) takes the moves of the side
+        // of the face it is on.
+        const at = fr[area](p[0], p[1])
+        const s: 1 | -1 = p[0] < 0 && area === 'head' && k === 1 ? -1 : 1
+        let du = 0, dv = 0
+        for (const [id, w] of Object.entries(pin.follow)) {
+          const m = moveOf(moves, id, s === -1 ? -1 : k)
+          du += w * m[0] * s
+          dv += w * m[1]
+        }
+        return [at[0] + k * du * F.head.half, at[1] + dv * (F.head.chin - F.head.top)]
+      }
       if (pin && 'landmark' in pin) {
         const lm = landmarkAt(F, moves, pin.landmark, k)
         return lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[area](p[0], p[1])

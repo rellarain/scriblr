@@ -662,8 +662,9 @@ export type CreatorCategory = typeof CREATOR_CATEGORIES[number]
 // A point of a shape in its area's frame: across (u: 0 the middle line of the area, 1 its edge, more outside it) and along (v: 0 its start, 1 its end). A third value 1 makes
 // it a corner; else the outline curves through it.
 export type CreatorPoint = [number, number] | [number, number, 1]
-// A point that follows something else: a place in another area's frame, or a face landmark with an offset (it moves with the expression).
-export type CreatorPin = { area: CreatorArea; u: number; v: number } | { landmark: string; du: number; dv: number }
+// A point that follows something else: a place in another area's frame, or a face landmark with an offset (it moves with the expression). Or (C5b) it stays where
+// it is drawn and follows the expression by a blend of landmarks' moves, each by its weight (0 to 1): a brow's middle half its inner end and half its outer end.
+export type CreatorPin = { area: CreatorArea; u: number; v: number } | { landmark: string; du: number; dv: number } | { follow: Record<string, number> }
 export interface CreatorShape {
   points: CreatorPoint[]
   // The flat style: a shape is the colour's base or its one shadow tone.

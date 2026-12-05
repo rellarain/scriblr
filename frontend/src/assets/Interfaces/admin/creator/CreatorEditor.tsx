@@ -413,6 +413,11 @@ function ShapeSection({ part, index, layout, point, onPoint, onShape, change, re
   )
 }
 
+// How much a point pinned to a landmark follows it: pinned (all its move, at an offset) or, where it is drawn, by part of its move (a follow pin, C5b).
+const FOLLOW_WEIGHTS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'All of it (pinned)' }, { value: '0.75', label: 'Three quarters' }, { value: '0.5', label: 'Half' }, { value: '0.25', label: 'A quarter' },
+]
+
 // ---- the Pin tool's row: the points chosen, where to pin them, and Pin or Unpin ----
 function PinRow({ part, shape, chosen, onChoose, layout, change }: {
   part: CreatorPart; shape: number | null; chosen: number[]; onChoose: (indices: number[]) => void; layout: Layout; change: (p: CreatorPart) => void
@@ -420,6 +425,7 @@ function PinRow({ part, shape, chosen, onChoose, layout, change }: {
   const s = shape !== null ? part.shapes[shape] : undefined
   const own = s ? s.area ?? part.area : part.area
   const [target, setTarget] = useState('')
+  const [weight, setWeight] = useState('')
   if (!s || shape === null) return <p className="crEdMuted crEdPinHint">Pick a shape, then click its points to choose them.</p>
   const value = target || `area:${CREATOR_AREAS.find(a => a !== own) ?? 'torso'}`
   const parsed: PinTarget = value.startsWith('landmark:') ? { landmark: value.slice(9) } : { area: value.slice(5) as CreatorArea }
@@ -433,8 +439,17 @@ function PinRow({ part, shape, chosen, onChoose, layout, change }: {
           <optgroup label="The face (moves with the expression)">{Object.keys(LANDMARK_NAMES).map(id => <option key={id} value={`landmark:${id}`}>{landmarkName(id)}</option>)}</optgroup>
         </select>
       </label>
+      {'landmark' in parsed && (
+        <label className="crEdRow"><span className="crEdLabel">Follows by</span>
+          <select className="crEdSelect" value={weight} onChange={e => setWeight(e.target.value)}>
+            {FOLLOW_WEIGHTS.map(w => <option key={w.value} value={w.value}>{w.label}</option>)}
+          </select>
+        </label>
+      )}
       <div className="crEdTools">
-        <button type="button" className="crEdBtn crEdBtn--primary" disabled={chosen.length === 0} onClick={() => { change(pinPoints(part, shape, chosen, parsed, layout)); onChoose([]) }}><PinIcon size={14} />Pin</button>
+        <button type="button" className="crEdBtn crEdBtn--primary" disabled={chosen.length === 0} onClick={() => {
+          change(pinPoints(part, shape, chosen, parsed, layout, 'landmark' in parsed && weight ? Number(weight) : undefined)); onChoose([])
+        }}><PinIcon size={14} />Pin</button>
         <button type="button" className="crEdBtn" disabled={pinnedChosen.length === 0} title="Let the chosen points go: they stay where they are" onClick={() => { change(unpinPoints(part, shape, pinnedChosen, layout)); onChoose([]) }}>Unpin</button>
         <button type="button" className="crEdBtn" onClick={() => onChoose(s.points.map((_, i) => i))}>Choose all</button>
       </div>

@@ -6,14 +6,15 @@ import { clipU, limbOutline, limbShadow, pt, round, shape, torsoGeo, torsoShadow
 import faceJson from './starterFace.json?raw'
 import itemsJson from './starterItems.json?raw'
 import { clothesParts } from './starterClothes'
+import { rigFace, starterExpressions } from './starterRig'
 
 // The starter set of the character creator's library, as Claude draws it (C2): the base body measured from the portrait builder's average adult and the C1 prototype's
 // proportions, and the parts drawn in their areas' frames. `npm run creator-seed` writes it to backend/app/seed/character_library.json, what a new install starts from.
 // C2a: the base body and the bare body's parts. C2b: the face and hair, taken from the portrait builder's drawings (starterFace.json: written by a converter of the
-// portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
+// portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C5b: the face rigged to the landmarks and the eight expressions. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
 // `npm run creator-items` from scripts/creator-seed/itemArt.ts).
 
-export const SEED_VERSION = 4
+export const SEED_VERSION = 5
 
 type P = CreatorPoint
 
@@ -61,6 +62,8 @@ export function baseBody(): CreatorBody {
     landmarks: {
       eye: land(eyeX, eyeY),
       lidUp: land(eyeX, eyeY - eyeHW * 0.45), lidLo: land(eyeX, eyeY + eyeHW * 0.45),
+      // C5b: the lids closing over the iris (they open by lidUp and lidLo).
+      lidShut: land(eyeX, eyeY - eyeHW * 0.45), lidLoShut: land(eyeX, eyeY + eyeHW * 0.45),
       browIn: land(100 + g.eyeCX - eyeHW * 0.95, g.browY), browOut: land(100 + g.eyeCX + eyeHW * 1.3, g.browY + 1),
       noseTip: land(100, g.noseY),
       mouthCorner: land(100 + g.W * 0.3, g.mouthY), lipUp: land(100, g.mouthY - 3), lipLo: land(100, g.mouthY + 4),
@@ -118,8 +121,9 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
 
 // ---- the face and hair ----
 // From the portrait builder (C2b): head shapes, ears, eyes, brows, noses, mouths, facial hair, marks and hairstyles, each a part in the head's frame.
-export function faceParts(): CreatorPart[] {
-  return JSON.parse(faceJson) as CreatorPart[]
+// The face rigged to the landmarks (C5b: starterRig.ts), so the expressions move it.
+export function faceParts(landmarks: Record<string, [number, number]> = baseBody().landmarks): CreatorPart[] {
+  return (JSON.parse(faceJson) as CreatorPart[]).map(p => rigFace(p, landmarks))
 }
 
 // ---- the item pictures ----
@@ -208,10 +212,10 @@ export function starterLibrary(): CharacterLibrary {
     schemaVersion: 1,
     seedVersion: SEED_VERSION,
     body,
-    parts: [...bareBody(body), ...faceParts(), ...clothesParts(body)],
+    parts: [...bareBody(body), ...faceParts(body.landmarks), ...clothesParts(body)],
     palettes: starterPalettes(),
     poses: starterPoses(body),
-    expressions: [{ id: 'neutral', name: 'Neutral', moves: {} }],
+    expressions: starterExpressions(),
     items: starterItems(),
   }
 }

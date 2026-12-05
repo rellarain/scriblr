@@ -29,6 +29,8 @@ CREATOR_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 # How far outside its area a point may be (a hem, a hairstyle's length, a cap), in the area's units.
 _REACH = 40.0
+# How many landmarks a point may follow.
+_MAX_FOLLOW = 6
 
 
 def _num(value: Any, default: float = 0.0, lo: float = -1e6, hi: float = 1e6) -> float:
@@ -80,7 +82,8 @@ class CreatorShape(BaseModel):
     tone: Literal["base", "shadow"] = "base"
     slot: Optional[str] = None
     z: Optional[float] = None
-    # Pinned points by index: {"area", "u", "v"} or {"landmark", "du", "dv"}.
+    # Pinned points by index: {"area", "u", "v"}, {"landmark", "du", "dv"}, or {"follow": {landmark: weight}} (C5b: the point stays where it is drawn and moves by
+    # the weighted sum of those landmarks' moves in the expression, so a brow or a lip bends rather than slides).
     pins: dict[str, dict[str, Any]] = Field(default_factory=dict)
     side: Optional[Literal["R", "L"]] = None
     # Else the part's area: a garment is one part with shapes on the torso, the arms and the legs.
@@ -135,6 +138,11 @@ class CreatorShape(BaseModel):
                 out[key] = {"area": pin["area"], "u": _num(pin.get("u"), 0, -_REACH, _REACH), "v": _num(pin.get("v"), 0, -_REACH, _REACH)}
             elif isinstance(pin.get("landmark"), str) and CREATOR_ID.match(pin["landmark"]):
                 out[key] = {"landmark": pin["landmark"], "du": _num(pin.get("du"), 0, -_REACH, _REACH), "dv": _num(pin.get("dv"), 0, -_REACH, _REACH)}
+            elif isinstance(pin.get("follow"), dict):
+                follow = {lm: _num(w, 0, 0, 1) for lm, w in list(pin["follow"].items())[:_MAX_FOLLOW] if isinstance(lm, str) and CREATOR_ID.match(lm)}
+                follow = {lm: w for lm, w in follow.items() if w > 0}
+                if follow:
+                    out[key] = {"follow": follow}
         return out
 
 

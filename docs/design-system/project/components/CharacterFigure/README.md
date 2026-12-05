@@ -39,4 +39,4 @@ Code: `writer/characters/creator/` (`render.ts` the renderer, `figure.ts` the bo
 ## Rules
 
 - The renderer is pure: the figure, the portrait, a tile and the character sheet all come from the same shapes.
-- New starter parts are drawn in `starterSet.ts` (raise `SEED_VERSION`, run `npm run creator-seed`); the admin's own are drawn in the Designer ([Designer: the character creator's parts](../CreatorEditor/README.md), C4) and kept as changes over the starter set.
+- New starter parts are drawn in `starterSet.ts` (raise `SEED_VERSION`, run `npm run creator-seed`); the admin's own are drawn in the Designer ([Designer: the character creator's library](../CreatorEditor/README.md), C4) and kept as changes over the starter set. The face is rigged to the landmarks (C5b, `starterRig.ts`), so the eight expressions move the eyes, brows and mouths.

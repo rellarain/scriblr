@@ -1,18 +1,20 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { BodyIcon, MannequinIcon, type IconProps } from '../../../icons'
+import { BodyIcon, FaceIcon, MannequinIcon, type IconProps } from '../../../icons'
 import { useStoredState } from '../../writer/storage'
 import { PartsEditor } from './CreatorEditor'
+import { ExpressionsEditor } from './ExpressionsEditor'
 import { PosesEditor } from './PosesEditor'
 import { useCreatorEditor } from './useCreatorEditor'
 
 // AUI > Designer: the character creator's library (C4, C5). One tile with its parts as tabs in its title bar (the Office tiles' look; the open one remembered on
-// this computer): Parts and Poses. Both edit the one draft (useCreatorEditor), so the library loads once and their edits save, undo and publish together.
+// this computer): Parts, Poses and Expressions. All edit the one draft (useCreatorEditor), so the library loads once and their edits save, undo and publish together.
 
-type Tab = 'parts' | 'poses'
+type Tab = 'parts' | 'poses' | 'expressions'
 const TABS: Array<{ id: Tab; label: string; Icon: (p: IconProps) => JSX.Element }> = [
   { id: 'parts', label: 'Parts', Icon: MannequinIcon },
   { id: 'poses', label: 'Poses', Icon: BodyIcon },
+  { id: 'expressions', label: 'Expressions', Icon: FaceIcon },
 ]
 
 // `host`: the slot in the tile's title bar (the tabs are drawn above the page until it is there). `startAt` and `startTab`: a part and a tab to open with (the
@@ -56,7 +58,7 @@ export default function DesignerConsole({ host = null, startAt = null, startTab 
     <div className="crEdConsole">
       {host ? createPortal(bar, host) : bar}
       <div className="crEdConsolePanel" role="tabpanel" id="crEd-panel" aria-labelledby={`crEd-tab-${tab}`}>
-        {tab === 'parts' ? <PartsEditor editor={editor} startAt={startAt} /> : <PosesEditor editor={editor} />}
+        {tab === 'parts' ? <PartsEditor editor={editor} startAt={startAt} /> : tab === 'poses' ? <PosesEditor editor={editor} /> : <ExpressionsEditor editor={editor} />}
       </div>
     </div>
   )
