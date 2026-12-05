@@ -677,6 +677,8 @@ export interface CreatorShape {
   side?: 'R' | 'L'
   // Else the part's area: a garment is one part with shapes on the torso, the arms and the legs (a paired part's torso shapes are its right half, mirrored).
   area?: CreatorArea
+  // What the admin calls it in the editor (a shadow "Down the right side"); none for most.
+  name?: string
 }
 export interface CreatorPart {
   id: string; name: string; category: CreatorCategory; area: CreatorArea
@@ -727,6 +729,12 @@ export interface CharacterLibrary {
   expressions: CreatorExpression[]
   items: CreatorItemPicture[]
 }
+// The admin's changes over the starter set (C4; `CreatorLayer` in schema.py): parts and item pictures added or changed (each whole, by id) and the ids of the ones
+// taken out. The editor's view is the library as published with the draft (the changes not published yet) over it.
+export interface CreatorLayer { parts: CreatorPart[]; items: CreatorItemPicture[]; removedParts: string[]; removedItems: string[] }
+export interface LibraryEditor { library: CharacterLibrary; draft: CreatorLayer; publishedAt?: string | null }
+// The parts and item pictures to publish or put back, by id (none named: all of them).
+export interface LibraryPick { parts?: string[]; items?: string[] }
 // A character's look from the creator: the sliders, the part chosen in each category (several for accessories and marks; an empty list is none, a category left out its
 // default), the colour of each slot and a colour of their own for some parts (a garment's), the card's tile, the pose and the expression.
 export interface CreatorBodySliders {

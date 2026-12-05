@@ -14,6 +14,7 @@ import {
   partsIn, presetOf, rollLook, setColour, setPartColour, slotColour, swatchesOf, widthText, withPreset, withWorn,
 } from './creator/look'
 import type { CreatorCrop } from './creator/render'
+import { tileCropOf, tileLook } from './creator/tiles'
 import { PortraitCard, roleAge } from './PortraitCard'
 import { lookAtPoint, withLookAt, type StoryPoint } from './story'
 
@@ -181,18 +182,6 @@ function Sec({ title, note, children, tools }: { title: string; note?: string; c
       {children}
     </section>
   )
-}
-
-// The look as a tile draws it: a picture of the head (the crop ends at the neck) leaves out the body below it and every garment, and keeps only what is worn on the
-// head (glasses), so a tab of many tiles draws quickly.
-const HEAD_CROPS: CreatorCrop[] = ['head', 'face', 'eyes', 'brows', 'nose', 'mouth', 'ears']
-function tileLook(library: CharacterLibrary, look: CreatorLook, crop: CreatorCrop): CreatorLook {
-  if (!HEAD_CROPS.includes(crop)) return look
-  const onHead = (look.parts.accessory ?? []).filter(id => library.parts.find(p => p.id === id)?.area === 'head')
-  return {
-    ...look, pose: 'standing',
-    parts: { ...look.parts, body: ['body.neck'], top: [], bottom: [], dress: [], outer: [], shoes: [], accessory: onHead },
-  }
 }
 
 // Picture tiles: the character with each choice (and none, where a category may be none), the chosen ones pressed.
@@ -368,7 +357,7 @@ function ClothesTab({ library, look, change, ties }: TabProps & { ties: Worn[] }
         <Sec key={r.category} title={r.title} note={r.note}>
           <Tiles
             library={library} look={look} category={r.category} crop={r.crop} onPick={id => pick(r.category, id)}
-            cropFor={r.category === 'accessory' ? p => (p.area === 'head' ? 'face' : p.id.includes('belt') ? 'waist' : 'torso') : undefined}
+            cropFor={r.category === 'accessory' ? tileCropOf : undefined}
           />
         </Sec>
       ))}

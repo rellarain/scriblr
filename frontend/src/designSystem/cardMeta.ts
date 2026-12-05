@@ -81,6 +81,10 @@ export const CARD_META: CardMeta[] = [
     summary: "The starter item pictures (C2d) in the character creator's flat look, by the admin's item kinds as an item's picture tiles offer them, each in its own colour; one picture in each of the colours it offers; and the sizes the Items library, an item and the lists draw them at.",
   },
   {
+    id: 'creator-editor', dir: 'CreatorEditor', title: "Designer: the character creator's parts", group: 'Outline', height: 1000,
+    summary: "Admin > Designer > Parts (C4), where the character creator's parts are kept: the library by group and category with each part's state, the part on the admin's grey base body with its widths, joints and points, and the part's name, category, layer, colour slot, shadow shapes, pinning, fit on other bodies and the tile writers see, saved as a draft and published part by part.",
+  },
+  {
     id: 'items', dir: 'Items', title: 'Items: the library of things that change hands', group: 'Outline', height: 700,
     summary: 'Project > Items, where the things that pass from hand to hand are kept: the library with who has each item at a chosen point, and the open item with its kind, whether it is counted, its states over the story, who has it from which chapter or scene on (characters together, a place, another item it is inside, or nobody known, with how many) and the links it belongs to, with the Save cluster.',
   },

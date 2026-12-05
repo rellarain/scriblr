@@ -8,7 +8,7 @@ import { Suspense, lazy, useState, type ComponentType } from 'react'
 import {
   LibraryIcon, PeopleIcon, BuildingIcon, BriefcaseIcon, HomeIcon, GanttIcon, GlobeIcon, FilterIcon, DeskIcon, ClipboardIcon, UserIcon,
   EnvelopeIcon, CalendarIcon, HelpIcon, ConfigurationIcon, InfoIcon, PlotIcon, MapIcon, GraduationCapIcon, TreeIcon, ListIcon, GridViewIcon, ClockIcon,
-  type IconProps,
+  MannequinIcon, type IconProps,
 } from '../icons'
 import TileArea, { type AreaTile } from '../../components/tiles/TileArea'
 import { consoleTile, useOneTile, useRailSlots } from '../../components/tiles/consoleTiles'
@@ -23,8 +23,9 @@ const PlotPresetsConsole = lazy(() => import('./admin/plot/PlotPresetsConsole'))
 const MapsConfigConsole = lazy(() => import('./admin/maps/MapsConfigConsole'))
 // The channel list's editor, loaded when Configuration > Channels is opened.
 const ChannelsConsole = lazy(() => import('./admin/channels/ChannelsConsole'))
-// The character designer was taken out on 2026-12-04 to be rebuilt as the character creator (docs/requirements/wui-v1.md); its editor comes back here as a console
-// of its own (roadmap slice C4).
+// The Designer: the character creator's library (docs/requirements/wui-v1.md, The character creator; roadmap slices C4 and C5), loaded when its console is opened.
+// The older character designer was taken out on 2026-12-04; the console came back with C4 as the creator's editor.
+const CreatorEditor = lazy(() => import('./admin/creator/CreatorEditor'))
 
 // The consoles of scrilbrPlan.md's "Admin Page (AUI)" section, as the user has since reshaped them (2026-11-15: the Manager and Director consoles merged
 // into Office, and a Project Plan console in place of the Processor; 2026-11-16: the Office's pages became seven tiles with tabs, Voting in its Desk and
@@ -37,7 +38,7 @@ const ChannelsConsole = lazy(() => import('./admin/channels/ChannelsConsole'))
 // sections (which didn't match the doc; the parts of that pipeline the
 // doc actually keeps, Tone/Sorting/Explicate, moved to HUI's Inbox
 // Console instead, since the doc assigns them there).
-type AuiSectionKey = 'dashboard' | 'projectPlan' | 'organizer' | 'office' | 'configuration' | 'resources'
+type AuiSectionKey = 'dashboard' | 'projectPlan' | 'organizer' | 'office' | 'configuration' | 'designer' | 'resources'
 
 type AuiSubSectionKey =
   | 'notifications' | 'dashboardSchedule' | 'dashboardHelp'
@@ -45,6 +46,7 @@ type AuiSubSectionKey =
   | 'bookclubManagement' | 'organizerHelp'
   | 'officeSite' | 'officeDepartment' | 'officeTeam' | 'officeChannel' | 'officeDesk' | 'officeStaff' | 'officeUser' | 'officeHelp'
   | 'configOverview' | 'configPlot' | 'configMaps' | 'configChannels' | 'configSla' | 'configHelp'
+  | 'designerParts' | 'designerHelp'
 
 interface AuiSubSection {
   key: AuiSubSectionKey
@@ -70,6 +72,14 @@ const OFFICE_HELP = [
   'Desk: the Inbox is where feedback arrives, from writers, and from helpers through their Outboxes: Check confirms or corrects what each message is about, what should happen and its tone, and checks it, so it goes into voting; Verbs keeps the verbs writers choose from. Voting gives a yes, no or pass with a note on each statement in voting (advice for the planner); Toning sets the tone of each message; Explication what it is about and what should happen.',
   'Admin/Helper: Training records the training a person finished on an interface or a console; Promote and Demote raise or lower their support tier on a console, make a helper an admin or an admin a helper (who then leads nothing), and make them the manager of their team or the director of their department; Term marks someone as left (never deleted) or rehires them; Allot hours gives them 5, 10, 20 or 30 helper hours a week.',
   'User: Hire makes the user picked a helper or an admin, in a team.',
+].join('\n\n')
+
+// The Designer's help: the editor shows few explanations of its own.
+const DESIGNER_HELP = [
+  "The Designer keeps the character creator's library: the parts writers pick from as tiles (faces, hair, clothes and accessories), each drawn on one grey base body that the writers' sliders stretch and the poses move.",
+  'Parts: the library on the left, by group and category; + in a category makes a new part, and a search finds one by name. The stage shows the part on the base body, with its widths (dashed) and joints (rings), and its points: filled where a point is pinned to another area, dimmed on the side a mirrored part copies. Other parts shows the starter character wearing it; Close up shows where the part is; Preview body puts it on another build or age.',
+  "The panel on the right is the part: its name, category and layer; its colour slot (writers pick the colour, and the shadow tone follows it); its shadow shapes; the area it follows; the fit on a slim, a heavy and a child's body; and the tile writers will see.",
+  "Changes are a draft until they are published: Publish to writers gives writers the part, Publish all every change, and Put back forgets a part's changes. A part taken out stays for writers until that is published.",
 ].join('\n\n')
 
 const SECTIONS: AuiSectionDef[] = [
@@ -141,6 +151,16 @@ const SECTIONS: AuiSectionDef[] = [
         body: 'Resources and assistance using the Configuration console here.' },
     ],
   },
+  {
+    // The character creator's library (admin/creator/): its parts for now; the poses and expressions come with C5.
+    key: 'designer', label: 'Designer', Icon: MannequinIcon,
+    subSections: [
+      { key: 'designerParts', label: 'Parts', Icon: MannequinIcon,
+        body: 'Draw the parts writers pick from on the base body, and publish them as tiles.' },
+      { key: 'designerHelp', label: 'Help', Icon: HelpIcon,
+        body: DESIGNER_HELP },
+    ],
+  },
 ]
 
 // Not one of the Section/subSection tiles above: Resources is a single tile, the article/quiz builder
@@ -188,6 +208,7 @@ function AUI({ mode = 'max' }: { mode?: AuiMode }) {
         : page.key === 'configMaps' ? <Suspense fallback={null}><MapsConfigConsole /></Suspense>
         : page.key === 'configChannels' ? <Suspense fallback={null}><ChannelsConsole /></Suspense>
         : page.key === 'configSla' ? <SlaPage />
+        : page.key === 'designerParts' ? <Suspense fallback={null}><CreatorEditor /></Suspense>
         : <p>{page.body}</p>,
     })),
   }))

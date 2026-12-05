@@ -17,6 +17,7 @@ import { createMockFeedback } from './mockFeedback'
 import { createMockSupport } from './mockSupport'
 import { createMockMapShapes } from './mockMapShapes'
 import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
+import type { CharacterLibrary, CreatorLayer } from '../api/types'
 import { createMockLearning, emptyProgress } from './mockLearning'
 import { facetsFixture, localDay, plannerFixture, ribbonFixture } from './scheduleFixtures'
 import type { Planner } from '../lib/facets'
@@ -252,7 +253,7 @@ export function createMockBackend() {
     if (parts[0] === 'presets') { const answer = presets.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'map-biomes') { const answer = biomes.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'item-kinds') return json(mockItemKinds())
-    if (parts[0] === 'character-library') return json(starterLibrary())
+    if (parts[0] === 'character-library') return json(characterLibraryRoute(parts.slice(1), body))
     if (parts[0] === 'map-shapes') { const answer = libraryShapes.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'my-map-shapes') { const answer = libraryShapes.myRoute(method, parts.slice(1), body); return answer.status === 204 ? new Response(null, { status: 204 }) : json(answer.body, answer.status) }
     if (parts[0] === 'reader') return socialRoute(method, parts.slice(1), body) ?? readerRoute(method, parts.slice(1), body)
@@ -387,4 +388,23 @@ export function installMockBackend(): ReturnType<typeof createMockBackend> {
     window.fetch = installed.fetch
   }
   return installed
+}
+
+// The character creator's library (/api/character-library): the starter set for writers, and for the Designer's preview the editor's view with a draft in which the
+// blazer's two shadows are named (a part changed since it was published, as the mockup shows it).
+let previewLibrary: CharacterLibrary | null = null
+function characterLibraryRoute(rest: string[], body: unknown): unknown {
+  const library = (previewLibrary ??= starterLibrary())
+  if (rest[0] === 'draft') return body
+  if (rest[0] === 'editor' || rest[0] === 'publish' || rest[0] === 'discard') {
+    const blazer = library.parts.find(p => p.id === 'outer.blazer')
+    const names = ['Down the right side', 'Under the lapels']
+    let n = 0
+    const draft: CreatorLayer = {
+      parts: blazer ? [{ ...blazer, shapes: blazer.shapes.map(s => (s.tone === 'shadow' && n < names.length ? { ...s, name: names[n++] } : s)) }] : [],
+      items: [], removedParts: [], removedItems: [],
+    }
+    return { library, draft, publishedAt: '2026-12-04T12:00:00Z' }
+  }
+  return library
 }

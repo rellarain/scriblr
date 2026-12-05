@@ -1,0 +1,133 @@
+// AUI > Designer > Parts (CreatorEditor.tsx): the character creator's parts library. Colours are the theme tokens (inside AUI --accent is the admin accent); the
+// part's own colours are data, drawn on the stage. The base body is grey: the ink mixed into the raised surface, a step darker for its shadow tone. Type is the
+// text tokens and space the space scale.
+
+.crEd {
+  --crEd-body: color-mix(in srgb, var(--ink) 16%, var(--surface-raised));
+  --crEd-body-shadow: color-mix(in srgb, var(--ink) 26%, var(--surface-raised));
+  container-type: inline-size;
+  display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 600px; min-width: 0; overflow-y: auto; color: var(--ink); font-size: var(--text-ui);
+  background: var(--surface-raised);
+}
+.crEdNote { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); margin: 0; padding: var(--space-4); font-size: var(--text-field); }
+.crEdMuted { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
+.crEdPad { padding: var(--space-4); }
+.crEdFault { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-field); background: var(--ov-sink-1); box-shadow: inset 3px 0 0 var(--alert); }
+
+.crEdBar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-4);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+.crEdTitle { margin-left: auto; font-weight: 700; }
+
+.crEdMain { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr) 320px; }
+
+// The library.
+.crEdTree, .crEdPanel { min-width: 0; overflow: auto; box-shadow: inset -1px 0 0 var(--hairline); }
+.crEdPanel { box-shadow: inset 1px 0 0 var(--hairline); }
+.crEdTree { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); box-sizing: border-box; }
+.crEdSearch { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); background: var(--ov-sink-1); color: var(--ink-muted); }
+.crEdSearch .crEdInput { flex: 1 1 auto; background: none; padding-left: 0; }
+.crEdChanges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); background: var(--ov-sink-1); box-shadow: inset 3px 0 0 var(--accent); }
+.crEdGroup { display: flex; flex-direction: column; gap: var(--space-1); }
+.crEdGroupName { margin: 0; font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink-muted); }
+.crEdList, .crEdParts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.crEdParts { padding-left: var(--space-5); }
+.crEdCat { display: flex; align-items: center; }
+.crEd button.crEdCatBtn, .crEd button.crEdPart {
+  display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-none);
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  &:hover { background: var(--ov-sink-1); }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+}
+.crEd button.crEdPart[aria-current='true'] { background: var(--ov-sink-2); box-shadow: inset 3px 0 0 var(--accent); font-weight: 700; }
+.crEdCatName, .crEdPartName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crEdCount { font-size: var(--text-small); color: var(--ink-muted); }
+.crEdRemoved { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); }
+.crEdTag {
+  flex: 0 0 auto; padding: 0 var(--space-2); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700;
+  background: var(--ov-sink-2); color: var(--ink);
+  &--new, &--changed { background: var(--accent); color: var(--on-accent); }
+  &--removed { box-shadow: inset 0 0 0 1px var(--alert); }
+}
+
+// The stage.
+.crEdStage { position: relative; min-width: 0; min-height: 0; background: var(--ov-sink-1); }
+.crEdStageSvg { position: absolute; inset: var(--space-3); width: calc(100% - 2 * var(--space-3)); height: calc(100% - 2 * var(--space-3)); }
+.crEdBody { fill: var(--crEd-body); }
+.crEdBodyShadow { fill: var(--crEd-body-shadow); }
+.crEdWidths { line { stroke: var(--ink); stroke-opacity: 0.4; stroke-dasharray: 2 2; } text { fill: var(--ink); } }
+.crEdJoints circle { fill: none; stroke: var(--ink); stroke-opacity: 0.7; }
+.crEdHit { fill: transparent; cursor: pointer; }
+.crEdPicked { fill: none; stroke: var(--accent); pointer-events: none; }
+.crEdPoints { pointer-events: none; }
+.crEdPoint { fill: var(--surface-raised); stroke: var(--accent); }
+.crEdPoint--pinned { fill: var(--accent); }
+.crEdPoint--mirror { opacity: 0.45; }
+.crEdPoint--picked { stroke-width: 2; }
+.crEdCallout {
+  position: absolute; left: var(--space-4); top: var(--space-4); max-width: 260px; margin: 0; padding: var(--space-2) var(--space-3);
+  background: var(--surface-raised); box-shadow: inset 3px 0 0 var(--accent); font-size: var(--text-small);
+}
+
+// The part.
+.crEdPanelBody { display: flex; flex-direction: column; }
+.crEdSec { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); box-shadow: inset 0 -1px 0 var(--hairline); }
+.crEdSecHead { display: flex; align-items: center; gap: var(--space-2); }
+.crEdSecT { margin: 0; font-size: var(--text-ui); font-weight: 700; }
+.crEdName { flex: 1 1 auto; font-weight: 700; }
+.crEdRow { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: var(--space-2); }
+.crEdLabel { font-size: var(--text-small); color: var(--ink-muted); }
+.crEdTools, .crEdChips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.crEdCard { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--ov-sink-1); }
+.crEdConfirm { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); background: var(--ov-sink-2); box-shadow: inset 3px 0 0 var(--alert); }
+.crEdFits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.crEdFit { margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); font-size: var(--text-small); }
+.crEdFitPic { display: block; width: 100%; height: 120px; background: var(--ov-sink-1); }
+.crEdTileRow { display: flex; align-items: center; gap: var(--space-3); }
+.crEdTile { display: block; flex: 0 0 auto; width: 72px; height: 72px; }
+
+// The stage's tools and view.
+.crEdView { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); box-shadow: inset 0 1px 0 var(--hairline); }
+.crEdGap { flex: 1 1 auto; }
+.crEdField { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-3); }
+
+// Fields and buttons, written as element and class so the panels' own button styles hold.
+.crEdInput, .crEdSelect {
+  min-width: 0; box-sizing: border-box; border: 0; border-radius: var(--radius-none); background: var(--ov-sink-1); color: var(--ink);
+  font: inherit; font-size: var(--text-field); padding: var(--space-2) var(--space-3); outline: none;
+  &:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
+}
+.crEdSelect { cursor: pointer; }
+.crEd button.crEdBtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-1) 9px; min-height: 28px; box-sizing: border-box;
+  border: 0; border-radius: var(--radius-button); background: var(--ov-sink-2); color: var(--ink); font: inherit; font-size: var(--text-ui); font-weight: 700; white-space: nowrap; cursor: pointer;
+  &:hover:not(:disabled) { background: var(--ov-sink-3); }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
+}
+.crEd button.crEdBtn--primary { background: var(--accent); color: var(--on-accent); &:hover:not(:disabled) { background: var(--accent-hover); } }
+.crEdNote button.crEdBtn { padding: var(--space-1) 9px; min-height: 28px; border: 0; border-radius: var(--radius-button); background: var(--ov-sink-2); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.crEd button.crEdIconBtn, .crEd button.crEdTool {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-button);
+  background: none; color: var(--ink); cursor: pointer; flex: 0 0 auto;
+  &:hover:not(:disabled) { background: var(--ov-sink-2); }
+  &:disabled { opacity: 0.35; cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
+}
+.crEd button.crEdTool { min-width: 32px; height: 32px; }
+.crEd button.crEdTool[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.crEd button.crEdChip {
+  padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-2); color: var(--ink-muted); font: inherit; font-size: var(--text-small); cursor: pointer;
+  &[aria-pressed='true'] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
+}
+
+// Narrow (the Admin panel beside the Writer): the library, the stage and the part one above the other, the page scrolling.
+@container (max-width: 940px) {
+  .crEdMain { flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  .crEdTree { max-height: 280px; box-shadow: inset 0 -1px 0 var(--hairline); }
+  .crEdPanel { box-shadow: inset 0 1px 0 var(--hairline); }
+  .crEdStage { min-height: 480px; }
+}

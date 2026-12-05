@@ -8,22 +8,75 @@ from app.storage.character_library_schema import CREATOR_LIMBS, CharacterLibrary
 from app.storage.schema import ITEM_KINDS
 
 
-def test_the_library_is_the_starter_set_until_the_admin_keeps_one(client: TestClient, app_data_root: Path) -> None:
+def test_the_library_is_the_starter_set_until_the_admin_publishes(client: TestClient, app_data_root: Path) -> None:
     lib = client.get("/api/character-library").json()
     seed = character_library_store.seed_library()
     assert lib["seedVersion"] == seed.seedVersion >= 1
     assert set(lib["body"]["limbs"]) == set(CREATOR_LIMBS)
     assert {p["category"] for p in lib["parts"]} >= {"body", "head"}
     assert any(p["slot"] == "skin" and p["swatches"] for p in lib["palettes"])
-    # A kept library of the same seed is what is served; one that cannot be read, or made from an older seed, gives way to the seed.
-    kept = seed.model_copy(deep=True)
-    kept.parts = kept.parts[:1]
-    (app_data_root / "character-library.json").write_text(kept.model_dump_json(), encoding="utf-8")
-    assert len(client.get("/api/character-library").json()["parts"]) == 1
-    (app_data_root / "character-library.json").write_text(kept.model_copy(update={"seedVersion": seed.seedVersion - 1}).model_dump_json(), encoding="utf-8")
+    # A file of the admin's changes that cannot be read is set aside, and writers get the starter set.
+    (app_data_root / "character-library-edits.json").write_text("{ not json", encoding="utf-8")
     assert len(client.get("/api/character-library").json()["parts"]) == len(seed.parts)
-    (app_data_root / "character-library.json").write_text("{ not json", encoding="utf-8")
-    assert len(client.get("/api/character-library").json()["parts"]) == len(seed.parts)
+
+
+def _part(part_id: str, name: str, category: str = "outer") -> dict:
+    return {"id": part_id, "name": name, "category": category, "area": "torso", "slot": "cloth3", "z": 11, "shapes": [{"points": [[0, 0], [1, 0], [1, 1]], "tone": "base"}]}
+
+
+def test_the_admin_keeps_a_draft_and_publishes_it_part_by_part(client: TestClient, app_data_root: Path) -> None:
+    seed = character_library_store.seed_library()
+    editor = client.get("/api/character-library/editor").json()
+    assert [p["id"] for p in editor["library"]["parts"]] == [p.id for p in seed.parts]
+    assert editor["draft"] == {"parts": [], "items": [], "removedParts": [], "removedItems": []} and editor["publishedAt"] is None
+    blazer = next(p for p in seed.parts if p.id == "outer.blazer").model_dump(mode="json")
+    untouched = next(p for p in seed.parts if p.id == "outer.coat").model_dump(mode="json")
+    draft = client.put("/api/character-library/draft", json={
+        "parts": [_part("outer.cape", "Cape"), {**blazer, "name": "Long blazer"}, untouched],
+        "removedParts": ["hair.buzz", "not.a.part", "bad id!"],
+    }).json()
+    # A part the same as published, or a removal of one there is not, changes nothing and is not kept.
+    assert [p["id"] for p in draft["parts"]] == ["outer.cape", "outer.blazer"]
+    assert draft["removedParts"] == ["hair.buzz"]
+    # Writers do not see a draft.
+    writers = client.get("/api/character-library").json()
+    assert "outer.cape" not in {p["id"] for p in writers["parts"]} and "hair.buzz" in {p["id"] for p in writers["parts"]}
+    # Publishing one part: writers get it (a new part after the others), and the rest of the draft waits.
+    editor = client.post("/api/character-library/publish", json={"parts": ["outer.cape"]}).json()
+    assert editor["library"]["parts"][-1]["name"] == "Cape" and editor["publishedAt"]
+    assert [p["id"] for p in editor["draft"]["parts"]] == ["outer.blazer"] and editor["draft"]["removedParts"] == ["hair.buzz"]
+    assert client.get("/api/character-library").json()["parts"][-1]["id"] == "outer.cape"
+    # Putting one back: it is as published again.
+    editor = client.post("/api/character-library/discard", json={"parts": ["outer.blazer"]}).json()
+    assert editor["draft"]["parts"] == [] and editor["draft"]["removedParts"] == ["hair.buzz"]
+    # Publishing the rest (none named is all of it): a starter part taken out is gone for writers; a changed one keeps its place.
+    client.put("/api/character-library/draft", json={"parts": [{**blazer, "name": "Long blazer"}], "removedParts": ["hair.buzz"]})
+    editor = client.post("/api/character-library/publish", json={}).json()
+    ids = [p["id"] for p in editor["library"]["parts"]]
+    assert "hair.buzz" not in ids and ids.index("outer.blazer") == [p.id for p in seed.parts if p.id != "hair.buzz"].index("outer.blazer")
+    assert editor["draft"] == {"parts": [], "items": [], "removedParts": [], "removedItems": []}
+    writers = client.get("/api/character-library").json()
+    assert next(p for p in writers["parts"] if p["id"] == "outer.blazer")["name"] == "Long blazer" and "hair.buzz" not in {p["id"] for p in writers["parts"]}
+    # A part taken out and drawn again under its id is back.
+    client.put("/api/character-library/draft", json={"parts": [_part("hair.buzz", "Buzz again", "hair")]})
+    editor = client.post("/api/character-library/publish", json={"parts": ["hair.buzz"]}).json()
+    assert next(p for p in editor["library"]["parts"] if p["id"] == "hair.buzz")["name"] == "Buzz again"
+    # Only the changes are kept, so a newer starter set comes in under them.
+    edits = character_library_store.load_edits(app_data_root)
+    newer = seed.model_copy(update={"parts": [*seed.parts, CreatorPart.model_validate(_part("outer.poncho", "Poncho"))]})
+    merged = character_library_store.apply_layer(newer, edits.published)
+    assert {"outer.poncho", "outer.cape"} <= {p.id for p in merged.parts}
+    assert next(p for p in merged.parts if p.id == "outer.blazer").name == "Long blazer"
+
+
+def test_the_admin_draft_of_item_pictures(client: TestClient) -> None:
+    seed = character_library_store.seed_library()
+    first = seed.items[0].model_dump(mode="json")
+    draft = client.put("/api/character-library/draft", json={"items": [{**first, "name": "Old key"}, {"id": "item.lamp", "name": "Lamp", "kind": "tool", "colors": ["#c9a54a"], "shapes": [{"points": [[0.2, 0.2], [0.8, 0.2], [0.5, 0.9]]}]}], "removedItems": [seed.items[1].id]}).json()
+    assert [i["id"] for i in draft["items"]] == [first["id"], "item.lamp"] and draft["removedItems"] == [seed.items[1].id]
+    editor = client.post("/api/character-library/publish", json={"items": ["item.lamp", seed.items[1].id]}).json()
+    ids = [i["id"] for i in editor["library"]["items"]]
+    assert ids[-1] == "item.lamp" and seed.items[1].id not in ids and editor["draft"]["items"][0]["name"] == "Old key"
 
 
 def test_every_starter_part_reads_whole() -> None:
@@ -61,7 +114,8 @@ def test_a_part_is_repaired_or_dropped_never_refused() -> None:
         "points": [[0, 0], [1, 0, 1], ["x", 2], [0.5, float("inf")], [0.5, 1, 7], [99, 0]], "tone": "glow", "slot": "nope", "side": "M",
         "pins": {"0": {"area": "torso", "u": 1, "v": 0.5}, "1": {"landmark": "mouthCorner", "du": 0.1}, "2": {"area": "tail"}, "x": {"area": "neck"}}, "area": "tail",
     })
-    assert shape.area is None
+    assert shape.area is None and shape.name is None
+    assert CreatorShape.model_validate({"points": [], "name": "  Down the right side  "}).name == "Down the right side"
     assert CreatorShape.model_validate({"points": [[0, 0], [1, 0], [1, 1]], "area": "thigh"}).area == "thigh"
     assert shape.points == [[0, 0], [1, 0, 1], [0.5, 1], [40, 0]]
     assert (shape.tone, shape.slot, shape.side) == ("base", None, None)

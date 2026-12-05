@@ -8,6 +8,7 @@ pose it. Mirrored in `frontend/src/api/types.ts` (Creator*). Like the rest of th
 
 import math
 import re
+from datetime import datetime
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -84,11 +85,19 @@ class CreatorShape(BaseModel):
     side: Optional[Literal["R", "L"]] = None
     # Else the part's area: a garment is one part with shapes on the torso, the arms and the legs.
     area: Optional[str] = None
+    # What the admin calls it in the editor (a shadow "Down the right side"); none for most.
+    name: Optional[str] = None
 
     @field_validator("points", mode="before")
     @classmethod
     def _points(cls, value: Any) -> Any:
         return _point_list(value)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _shape_name(cls, value: Any) -> Any:
+        text = value.strip()[:40] if isinstance(value, str) else ""
+        return text or None
 
     @field_validator("tone", mode="before")
     @classmethod
@@ -419,6 +428,65 @@ class CharacterLibrary(BaseModel):
     @classmethod
     def _expressions(cls, value: Any) -> Any:
         return _models(value, CreatorExpression, 200)
+
+
+# ---- the admin's changes (C4) ----
+# The admin's editor keeps its changes over the starter set, not a copy of it: the parts and item pictures they added or changed (each whole), and the ids of
+# the ones they took out. Published changes are what writers draw with; the draft holds the changes not published yet, over those. So a newer starter set
+# (a later build) comes in under the admin's changes without a merge.
+
+
+def _ids(value: Any, limit: int) -> list[str]:
+    out: list[str] = []
+    for i in value if isinstance(value, list) else []:
+        if isinstance(i, str) and CREATOR_ID.match(i) and i not in out:
+            out.append(i)
+        if len(out) >= limit:
+            break
+    return out
+
+
+class CreatorLayer(BaseModel):
+    """A layer of the admin's changes: parts and item pictures added or changed (by id; one listed again replaces it) and the ids of those taken out."""
+
+    parts: list[CreatorPart] = Field(default_factory=list)
+    items: list[CreatorItemPicture] = Field(default_factory=list)
+    removedParts: list[str] = Field(default_factory=list)
+    removedItems: list[str] = Field(default_factory=list)
+
+    @field_validator("parts", mode="before")
+    @classmethod
+    def _parts(cls, value: Any) -> Any:
+        return _models(value, CreatorPart, CREATOR_MAX_PARTS)
+
+    @field_validator("items", mode="before")
+    @classmethod
+    def _items(cls, value: Any) -> Any:
+        return _models(value, CreatorItemPicture, CREATOR_MAX_ITEMS)
+
+    @field_validator("removedParts", mode="before")
+    @classmethod
+    def _removed_parts(cls, value: Any) -> Any:
+        return _ids(value, CREATOR_MAX_PARTS)
+
+    @field_validator("removedItems", mode="before")
+    @classmethod
+    def _removed_items(cls, value: Any) -> Any:
+        return _ids(value, CREATOR_MAX_ITEMS)
+
+
+class CreatorEdits(BaseModel):
+    """`character-library-edits.json`: the admin's published changes and their draft, and when they last published."""
+
+    schemaVersion: int = 1
+    published: CreatorLayer = Field(default_factory=CreatorLayer)
+    draft: CreatorLayer = Field(default_factory=CreatorLayer)
+    publishedAt: Optional[datetime] = None
+
+    @field_validator("published", "draft", mode="before")
+    @classmethod
+    def _layer(cls, value: Any) -> Any:
+        return value if isinstance(value, (dict, CreatorLayer)) else {}
 
 
 # ---- a character's look (C3) ----

@@ -22,6 +22,8 @@ vi.mock('./admin/resources/ResourcesConsole', () => ({ default: () => <div>resou
 vi.mock('./admin/instructor/InstructorConsole', () => ({ default: () => <div>instructor console</div> }))
 vi.mock('./admin/plot/PlotPresetsConsole', () => ({ default: () => <div>plot presets console</div> }))
 vi.mock('./admin/channels/ChannelsConsole', () => ({ default: () => <div>channels console</div> }))
+// The Designer's parts editor is covered by admin/creator/CreatorEditor.test.tsx.
+vi.mock('./admin/creator/CreatorEditor', () => ({ default: () => <div>creator editor</div> }))
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -31,10 +33,10 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement
-const SECTIONS = ['dashboard', 'projectPlan', 'organizer', 'office', 'configuration', 'resources', 'instructor']
+const SECTIONS = ['dashboard', 'projectPlan', 'organizer', 'office', 'configuration', 'designer', 'resources', 'instructor']
 
 describe('AUI (the Admin panel as tiles)', () => {
-  it('shows the seven sections as consoles with their pages as tiles, and every section Help text in the Help console', async () => {
+  it('shows the eight sections as consoles with their pages as tiles, and every section Help text in the Help console', async () => {
     render(<AUI />)
     expect(SECTIONS.map(id => tile(id)?.getAttribute('data-tile-id'))).toEqual(SECTIONS)
     expect(within(tile('office')).getByText('Desk')).toBeTruthy()
@@ -102,10 +104,14 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(await within(channels).findByText('channels console')).toBeTruthy()
   })
 
-  it('has no Designer while the character creator is rebuilt (2026-12-04)', () => {
+  it("shows the Designer, beside Configuration, with the character creator's parts editor and its help (C4)", async () => {
     render(<AUI />)
-    expect(tile('designer')).toBeNull()
-    expect(screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' }).querySelector('[aria-label="Designer"]')).toBeNull()
+    const rail = screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
+    const names = within(rail).getAllByRole('button').map(b => b.getAttribute('aria-label'))
+    expect(names.indexOf('Designer')).toBe(names.indexOf('Configuration') + 1)
+    const parts = within(tile('designer')).getByRole('region', { name: 'Parts' })
+    expect(await within(parts).findByText('creator editor')).toBeTruthy()
+    expect(within(tile('help')).getByText(/The Designer keeps the character creator's library/)).toBeTruthy()
   })
 
   it('shows Resources as the article/quiz builder', async () => {
@@ -152,7 +158,7 @@ describe("AUI's modes (lib/auiSize.ts)", () => {
     expect(tile('officeDesk')).toBeNull()
     // Turn every console but the Office off in AUI's rail.
     const rail = screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
-    for (const name of ['Dashboard', 'Project Plan', 'Organizer', 'Configuration', 'Resources', 'Instructor', 'Help']) {
+    for (const name of ['Dashboard', 'Project Plan', 'Organizer', 'Configuration', 'Designer', 'Resources', 'Instructor', 'Help']) {
       await user.click(within(rail).getByRole('button', { name }))
     }
     expect(SECTIONS.filter(id => tile(id))).toEqual(['office'])

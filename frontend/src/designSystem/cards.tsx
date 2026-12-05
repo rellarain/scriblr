@@ -23,6 +23,7 @@ import { PlotpointTile } from '../assets/Interfaces/writer/PlotpointTile'
 import { PlotNav } from '../assets/Interfaces/writer/PlotNav'
 import PlotPresetsConsole from '../assets/Interfaces/admin/plot/PlotPresetsConsole'
 import MapsConfigConsole from '../assets/Interfaces/admin/maps/MapsConfigConsole'
+import CreatorEditor from '../assets/Interfaces/admin/creator/CreatorEditor'
 import ChannelsConsole from '../assets/Interfaces/admin/channels/ChannelsConsole'
 import { ChannelManagementPage, VotingPage } from '../assets/Interfaces/admin/office/StatementPages'
 import InboxSection from '../assets/Interfaces/admin/office/inbox/InboxSection'
@@ -396,6 +397,17 @@ function MapBiomesCard() {
   )
 }
 
+// Admin > Designer > Parts, opened on the blazer (changed since it was published: its shadows have names).
+function CreatorEditorCard() {
+  return (
+    <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
+      <div className="aUIPanel" style={{ height: '100%', boxSizing: 'border-box', padding: 14 }}>
+        <CreatorEditor startAt="outer.blazer" />
+      </div>
+    </div>
+  )
+}
+
 function MapsCard() {
   return (
     <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: 'var(--space-4)', background: 'var(--surface-side)', color: 'var(--ink)', overflow: 'hidden' }}>
@@ -611,6 +623,7 @@ export const CARDS: CardDef[] = [
   card('instructor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <InstructorCard /> }),
   card('characters', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharactersCard /> }),
   card('character-figure', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharacterFigureCard /> }),
+  card('creator-editor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CreatorEditorCard /> }),
   card('items', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemsCard /> }),
   card('item-pictures', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemPicturesCard /> }),
   card('maps', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <MapsCard /> }),

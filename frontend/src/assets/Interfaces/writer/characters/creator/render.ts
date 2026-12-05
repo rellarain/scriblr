@@ -10,7 +10,7 @@ import { lerp, naturalLips, outline, shade, type OutlinePoint, type Pt } from '.
 // A paired part is drawn on both sides (the left mirrored). A shape may be in another area than its part's (a garment's sleeves and legs). A pinned point follows another
 // area, or a face landmark that the expression moves.
 
-export interface DrawnShape { d: string; fill: string; z: number; part: string }
+export interface DrawnShape { d: string; fill: string; z: number; part: string; tone: 'base' | 'shadow' }
 export interface Box { x: number; y: number; w: number; h: number }
 export interface Drawing { shapes: DrawnShape[]; box: Box; portrait: Box; figure: Figure; skeleton: Skeleton }
 
@@ -49,7 +49,7 @@ export function partsOf(lib: Pick<CharacterLibrary, 'parts'>, look: Pick<Creator
   return out
 }
 
-type Mapper = (u: number, v: number) => Pt
+export type Mapper = (u: number, v: number) => Pt
 
 function segment(a: Pt, b: Pt, widths: Width[], k: 1 | -1): Mapper {
   const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1
@@ -81,25 +81,45 @@ function landmarkAt(F: Figure, moves: Record<string, [number, number]>, id: stri
   return [base[0] + m[0], base[1] + m[1]]
 }
 
-export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
+// Where the parts of a look go: the figure the sliders make, its skeleton in the pose, each area's frame on each side and where a point of a shape is (pinned or not).
+// The renderer draws with it, and the admin's editor shows the points of a part with it.
+export interface Layout {
+  figure: Figure
+  skeleton: Skeleton
+  frame: (area: CreatorArea, k: 1 | -1) => Mapper
+  place: (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1) => Pt
+}
+export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' | 'pose' | 'expression'>): Layout {
   const F = figureOf(lib.body, look.body)
   const sk = skeletonOf(F, lib.poses.find(p => p.id === look.pose))
   const moves = lib.expressions.find(e => e.id === look.expression)?.moves ?? {}
   const sides = { 1: framesOf(F, sk.R, 1), [-1]: framesOf(F, sk.L, -1) } as Record<1 | -1, Record<CreatorArea, Mapper>>
+  return {
+    figure: F, skeleton: sk,
+    frame: (area, k) => sides[k][area],
+    place: (p, pin, area, k) => {
+      const fr = sides[k]
+      if (pin && 'landmark' in pin) {
+        const lm = landmarkAt(F, moves, pin.landmark, k)
+        return lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[area](p[0], p[1])
+      }
+      if (pin) return fr[pin.area](pin.u, pin.v)
+      return fr[area](p[0], p[1])
+    },
+  }
+}
+
+export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
+  const layout = layoutOf(lib, look)
+  const F = layout.figure, sk = layout.skeleton
   const drawn: Array<DrawnShape & { order: number }> = []
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   let order = 0
 
   for (const part of partsOf(lib, look)) {
     for (const k of (part.paired ? [1, -1] : [1]) as Array<1 | -1>) {
-      const fr = sides[k]
       const place = (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea): OutlinePoint => {
-        let at: Pt
-        if (pin && 'landmark' in pin) {
-          const lm = landmarkAt(F, moves, pin.landmark, k)
-          at = lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[area](p[0], p[1])
-        } else if (pin) at = fr[pin.area](pin.u, pin.v)
-        else at = fr[area](p[0], p[1])
+        const at = layout.place(p, pin, area, k)
         x0 = Math.min(x0, at[0]); x1 = Math.max(x1, at[0]); y0 = Math.min(y0, at[1]); y1 = Math.max(y1, at[1])
         return p[2] ? [at[0], at[1], 1] : at
       }
@@ -109,7 +129,7 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
         // A shape in the part's own slot takes the part's own colour when the look gives it one (a garment's); a shape in another slot (a buckle's metal) keeps that slot's.
         const own = !shape.slot || shape.slot === part.slot ? look.partColours?.[part.id] : undefined
         const colour = own ?? colourOf(lib, look, shape.slot ?? part.slot)
-        drawn.push({ d: outline(pts), fill: shape.tone === 'shadow' ? shade(colour) : colour, z: shape.z ?? part.z, part: part.id, order: order++ })
+        drawn.push({ d: outline(pts), fill: shape.tone === 'shadow' ? shade(colour) : colour, z: shape.z ?? part.z, part: part.id, tone: shape.tone, order: order++ })
       }
     }
   }
