@@ -1,4 +1,4 @@
-import type { CharacterLibrary, CreatorArea, CreatorCategory, CreatorLayer, CreatorLook, CreatorPart, CreatorSlot } from '../../../../api/types'
+import type { CharacterLibrary, CreatorArea, CreatorCategory, CreatorLayer, CreatorLook, CreatorPart, CreatorSlot, LibraryPick } from '../../../../api/types'
 import { AVERAGE_BODY } from '../../writer/characters/creator/figure'
 import { BODY_PRESETS, choose, defaultLook } from '../../writer/characters/creator/look'
 
@@ -6,7 +6,13 @@ import { BODY_PRESETS, choose, defaultLook } from '../../writer/characters/creat
 // published yet) over it; the tree of the library; the names of the layers, the colour slots and the areas; and the looks the stage, the fit check and the
 // writers' tile draw.
 
-export const EMPTY_LAYER: CreatorLayer = { parts: [], items: [], removedParts: [], removedItems: [] }
+export const EMPTY_LAYER: CreatorLayer = { parts: [], items: [], poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [] }
+
+// What a layer changes: each list of the library and the layer's ids taken out of it.
+export type LayerKind = 'parts' | 'items' | 'poses' | 'expressions'
+export const KINDS: LayerKind[] = ['parts', 'items', 'poses', 'expressions']
+const REMOVED = { parts: 'removedParts', items: 'removedItems', poses: 'removedPoses', expressions: 'removedExpressions' } as const
+type Entry<K extends LayerKind> = CharacterLibrary[K][number]
 
 // ---- the library with a layer of changes over it (as the server does, character_library_store.apply_layer) ----
 function merged<T extends { id: string }>(base: T[], changed: T[], removed: string[]): T[] {
@@ -16,39 +22,50 @@ function merged<T extends { id: string }>(base: T[], changed: T[], removed: stri
   return [...out, ...changed.filter(x => fresh.has(x.id) && !gone.has(x.id))]
 }
 export function applyLayer(base: CharacterLibrary, layer: CreatorLayer): CharacterLibrary {
-  return { ...base, parts: merged(base.parts, layer.parts, layer.removedParts), items: merged(base.items, layer.items, layer.removedItems) }
+  const out = { ...base }
+  for (const k of KINDS) (out as Record<LayerKind, unknown>)[k] = merged<{ id: string }>(base[k], layer[k] ?? [], layer[REMOVED[k]] ?? [])
+  return out
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-// A part as it is now, in the draft: put in its place (a new one after the rest). A part made the same as it is published again is no change.
-export function withPart(draft: CreatorLayer, published: CharacterLibrary, part: CreatorPart): CreatorLayer {
-  const was = published.parts.find(p => p.id === part.id)
-  const rest = draft.parts.filter(p => p.id !== part.id)
-  const listed = draft.parts.some(p => p.id === part.id)
-  const parts = was && same(was, part) ? rest : listed ? draft.parts.map(p => (p.id === part.id ? part : p)) : [...draft.parts, part]
-  return { ...draft, parts, removedParts: draft.removedParts.filter(id => id !== part.id) }
+// An entry (a part, a pose…) as it is now, in the draft: put in its place (a new one after the rest). One made the same as it is published again is no change.
+export function withEntry<K extends LayerKind>(kind: K, draft: CreatorLayer, published: CharacterLibrary, entry: Entry<K>): CreatorLayer {
+  const list = draft[kind] as Array<{ id: string }>
+  const was = (published[kind] as Array<{ id: string }>).find(p => p.id === entry.id)
+  const rest = list.filter(p => p.id !== entry.id)
+  const listed = list.some(p => p.id === entry.id)
+  const next = was && same(was, entry) ? rest : listed ? list.map(p => (p.id === entry.id ? entry : p)) : [...list, entry]
+  return { ...draft, [kind]: next, [REMOVED[kind]]: draft[REMOVED[kind]].filter(id => id !== entry.id) }
 }
-
-// A part taken out: a published one stays for writers until the change is published.
-export function withoutPart(draft: CreatorLayer, published: CharacterLibrary, id: string): CreatorLayer {
-  const removed = published.parts.some(p => p.id === id) && !draft.removedParts.includes(id) ? [...draft.removedParts, id] : draft.removedParts
-  return { ...draft, parts: draft.parts.filter(p => p.id !== id), removedParts: removed }
+// An entry taken out: a published one stays for writers until the change is published.
+export function withoutEntry(kind: LayerKind, draft: CreatorLayer, published: CharacterLibrary, id: string): CreatorLayer {
+  const gone = draft[REMOVED[kind]]
+  const removed = (published[kind] as Array<{ id: string }>).some(p => p.id === id) && !gone.includes(id) ? [...gone, id] : gone
+  return { ...draft, [kind]: (draft[kind] as Array<{ id: string }>).filter(p => p.id !== id), [REMOVED[kind]]: removed }
 }
-
-// Where a part stands: published as it is, changed since (or taken out), or new (never published).
+// Where an entry stands: published as it is, changed since (or taken out), or new (never published).
 export type PartStatus = 'published' | 'changed' | 'new' | 'removed'
-export function statusOf(draft: CreatorLayer, published: CharacterLibrary, id: string): PartStatus {
-  if (draft.removedParts.includes(id)) return 'removed'
-  if (!draft.parts.some(p => p.id === id)) return 'published'
-  return published.parts.some(p => p.id === id) ? 'changed' : 'new'
+export function statusIn(kind: LayerKind, draft: CreatorLayer, published: CharacterLibrary, id: string): PartStatus {
+  if (draft[REMOVED[kind]].includes(id)) return 'removed'
+  if (!(draft[kind] as Array<{ id: string }>).some(p => p.id === id)) return 'published'
+  return (published[kind] as Array<{ id: string }>).some(p => p.id === id) ? 'changed' : 'new'
 }
+// The ids a kind's changes touch (to publish them all, or put them all back).
+export const changedIds = (kind: LayerKind, draft: CreatorLayer): string[] => [...(draft[kind] as Array<{ id: string }>).map(x => x.id), ...draft[REMOVED[kind]]]
+export const removedIn = (kind: LayerKind, draft: CreatorLayer): string[] => draft[REMOVED[kind]]
+// A pick of one kind only.
+export const pickOf = (kind: LayerKind, ids: string[]): LibraryPick => ({ [kind]: ids })
+
+export const withPart = (draft: CreatorLayer, published: CharacterLibrary, part: CreatorPart) => withEntry('parts', draft, published, part)
+export const withoutPart = (draft: CreatorLayer, published: CharacterLibrary, id: string) => withoutEntry('parts', draft, published, id)
+export const statusOf = (draft: CreatorLayer, published: CharacterLibrary, id: string) => statusIn('parts', draft, published, id)
 export const STATUS_NAMES: Record<PartStatus, string> = { published: 'Published', changed: 'Changed', new: 'Draft', removed: 'Taken out' }
 export function statusText(status: PartStatus): string {
   return status === 'published' ? 'published' : status === 'changed' ? 'changed · not published' : status === 'new' ? 'draft · not published' : 'taken out · not published'
 }
 // How many changes wait to be published.
-export const changeCount = (draft: CreatorLayer) => draft.parts.length + draft.removedParts.length + draft.items.length + draft.removedItems.length
+export const changeCount = (draft: CreatorLayer, kinds: LayerKind[] = KINDS) => kinds.reduce((n, k) => n + changedIds(k, draft).length, 0)
 
 // ---- the tree of the library ----
 export interface TreeGroup { id: string; name: string; categories: Array<{ id: CreatorCategory; name: string }> }

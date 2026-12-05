@@ -402,7 +402,7 @@ function characterLibraryRoute(rest: string[], body: unknown): unknown {
     let n = 0
     const draft: CreatorLayer = {
       parts: blazer ? [{ ...blazer, shapes: blazer.shapes.map(s => (s.tone === 'shadow' && n < names.length ? { ...s, name: names[n++] } : s)) }] : [],
-      items: [], removedParts: [], removedItems: [],
+      items: [], poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [],
     }
     return { library, draft, publishedAt: '2026-12-04T12:00:00Z' }
   }

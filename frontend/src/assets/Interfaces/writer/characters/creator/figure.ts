@@ -97,7 +97,7 @@ export interface Side { shoulder: Pt; elbow: Pt; wrist: Pt; fingertips: Pt; hip:
 export interface Skeleton { R: Side; L: Side }
 
 // Standing: the arms hang a little out from the body, the legs straight.
-const STANDING: Record<string, number> = { shoulder: 9, elbow: 5, wrist: 3, hip: -3.2, knee: -0.6, ankle: 0 }
+export const STANDING: Record<string, number> = { shoulder: 9, elbow: 5, wrist: 3, hip: -3.2, knee: -0.6, ankle: 0 }
 
 const go = (a: Pt, len: number, deg: number, k: number): Pt => {
   const rad = (deg * Math.PI) / 180

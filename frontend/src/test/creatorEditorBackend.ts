@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type { CharacterLibrary, CreatorLayer, LibraryPick } from '../api/types'
-import { EMPTY_LAYER, applyLayer } from '../assets/Interfaces/admin/creator/editorModel'
+import { EMPTY_LAYER, KINDS, applyLayer, changedIds, removedIn, type LayerKind } from '../assets/Interfaces/admin/creator/editorModel'
 import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
 
 // A stand-in for the character library's routes (backend/app/api/character_library.py), for the Designer's tests: the library as published, the admin's draft
@@ -10,7 +10,13 @@ export function creatorEditorBackend() {
   let draft: CreatorLayer = { ...EMPTY_LAYER }
   const calls: string[] = []
   const bodies: Array<{ call: string; body: unknown }> = []
-  const picked = (pick: LibraryPick) => new Set(pick.parts ?? [...draft.parts.map(p => p.id), ...draft.removedParts])
+  // As the server: a kind named is those ids, a kind not named is none of it, and nothing named is all of them.
+  const all = (pick: LibraryPick) => !pick.parts && !pick.items && !pick.poses && !pick.expressions
+  const ids = (pick: LibraryPick, kind: LayerKind) => new Set(all(pick) ? changedIds(kind, draft) : pick[kind] ?? [])
+  const keep = (pick: LibraryPick, kind: LayerKind) => {
+    const chosen = ids(pick, kind)
+    return { changed: (draft[kind] as Array<{ id: string }>).filter(x => !chosen.has(x.id)), removed: removedIn(kind, draft).filter(i => !chosen.has(i)), chosen }
+  }
   const editor = (publishedAt: string | null = null) => ({ library, draft, publishedAt })
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
@@ -21,15 +27,20 @@ export function creatorEditorBackend() {
     let out: unknown = {}
     if (path === '/character-library/editor') out = editor()
     else if (path === '/character-library/draft' && method === 'PUT') { draft = body as CreatorLayer; out = draft }
-    else if (path === '/character-library/publish') {
-      const ids = picked(body as LibraryPick)
-      library = applyLayer(library, { ...EMPTY_LAYER, parts: draft.parts.filter(p => ids.has(p.id)), removedParts: draft.removedParts.filter(i => ids.has(i)) })
-      draft = { ...draft, parts: draft.parts.filter(p => !ids.has(p.id)), removedParts: draft.removedParts.filter(i => !ids.has(i)) }
-      out = editor('2026-12-04T12:00:00Z')
-    } else if (path === '/character-library/discard') {
-      const ids = picked(body as LibraryPick)
-      draft = { ...draft, parts: draft.parts.filter(p => !ids.has(p.id)), removedParts: draft.removedParts.filter(i => !ids.has(i)) }
-      out = editor()
+    else if (path === '/character-library/publish' || path === '/character-library/discard') {
+      const pick = body as LibraryPick
+      const layer: CreatorLayer = { ...EMPTY_LAYER }
+      let next: CreatorLayer = { ...draft }
+      for (const kind of KINDS) {
+        const { changed, removed, chosen } = keep(pick, kind)
+        const removedKey = `removed${kind[0].toUpperCase()}${kind.slice(1)}` as 'removedParts'
+        ;(layer as unknown as Record<string, unknown>)[kind] = (draft[kind] as Array<{ id: string }>).filter(x => chosen.has(x.id))
+        layer[removedKey] = removedIn(kind, draft).filter(i => chosen.has(i))
+        next = { ...next, [kind]: changed, [removedKey]: removed }
+      }
+      if (path === '/character-library/publish') library = applyLayer(library, layer)
+      draft = next
+      out = editor(path === '/character-library/publish' ? '2026-12-04T12:00:00Z' : null)
     } else if (path === '/character-library') out = library
     return { ok: true, status: 200, json: async () => out, text: async () => JSON.stringify(out) }
   })

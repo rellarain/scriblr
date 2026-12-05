@@ -20,6 +20,9 @@ def test_the_library_is_the_starter_set_until_the_admin_publishes(client: TestCl
     assert len(client.get("/api/character-library").json()["parts"]) == len(seed.parts)
 
 
+EMPTY_LAYER = {"parts": [], "items": [], "poses": [], "expressions": [], "removedParts": [], "removedItems": [], "removedPoses": [], "removedExpressions": []}
+
+
 def _part(part_id: str, name: str, category: str = "outer") -> dict:
     return {"id": part_id, "name": name, "category": category, "area": "torso", "slot": "cloth3", "z": 11, "shapes": [{"points": [[0, 0], [1, 0], [1, 1]], "tone": "base"}]}
 
@@ -28,7 +31,7 @@ def test_the_admin_keeps_a_draft_and_publishes_it_part_by_part(client: TestClien
     seed = character_library_store.seed_library()
     editor = client.get("/api/character-library/editor").json()
     assert [p["id"] for p in editor["library"]["parts"]] == [p.id for p in seed.parts]
-    assert editor["draft"] == {"parts": [], "items": [], "removedParts": [], "removedItems": []} and editor["publishedAt"] is None
+    assert editor["draft"] == EMPTY_LAYER and editor["publishedAt"] is None
     blazer = next(p for p in seed.parts if p.id == "outer.blazer").model_dump(mode="json")
     untouched = next(p for p in seed.parts if p.id == "outer.coat").model_dump(mode="json")
     draft = client.put("/api/character-library/draft", json={
@@ -54,7 +57,7 @@ def test_the_admin_keeps_a_draft_and_publishes_it_part_by_part(client: TestClien
     editor = client.post("/api/character-library/publish", json={}).json()
     ids = [p["id"] for p in editor["library"]["parts"]]
     assert "hair.buzz" not in ids and ids.index("outer.blazer") == [p.id for p in seed.parts if p.id != "hair.buzz"].index("outer.blazer")
-    assert editor["draft"] == {"parts": [], "items": [], "removedParts": [], "removedItems": []}
+    assert editor["draft"] == EMPTY_LAYER
     writers = client.get("/api/character-library").json()
     assert next(p for p in writers["parts"] if p["id"] == "outer.blazer")["name"] == "Long blazer" and "hair.buzz" not in {p["id"] for p in writers["parts"]}
     # A part taken out and drawn again under its id is back.
@@ -129,3 +132,28 @@ def test_a_part_is_repaired_or_dropped_never_refused() -> None:
     lib = CharacterLibrary.model_validate(seed)
     assert len(lib.parts) == len(seed["parts"]) - 2
     assert all(s.color.startswith("#") for s in lib.palettes[0].swatches)
+
+
+def test_the_admin_draft_of_poses_and_expressions_is_published_by_kind(client: TestClient) -> None:
+    seed = character_library_store.seed_library()
+    hips = next(p for p in seed.poses if p.id == "hips").model_dump(mode="json")
+    blazer = next(p for p in seed.parts if p.id == "outer.blazer").model_dump(mode="json")
+    draft = client.put("/api/character-library/draft", json={
+        "poses": [{**hips, "angles": {**hips["angles"], "shoulderR": 40}}, {"id": "kneeling", "name": "Kneeling", "angles": {"hipR": 80, "kneeR": 0}, "reach": {"hipR": 0.4}}],
+        "expressions": [{"id": "happy", "name": "Happy", "moves": {"mouthCorner": [0.02, -0.03], "bad": [1]}}],
+        "removedPoses": ["pointing"], "parts": [{**blazer, "name": "Long blazer"}],
+    }).json()
+    assert [p["id"] for p in draft["poses"]] == ["hips", "kneeling"] and draft["removedPoses"] == ["pointing"]
+    assert draft["expressions"][0]["moves"] == {"mouthCorner": [0.02, -0.03]}
+    # Naming only poses publishes those poses, and nothing of the other kinds.
+    editor = client.post("/api/character-library/publish", json={"poses": ["kneeling", "pointing"]}).json()
+    ids = [p["id"] for p in editor["library"]["poses"]]
+    assert ids[-1] == "kneeling" and "pointing" not in ids
+    assert [p["id"] for p in editor["draft"]["poses"]] == ["hips"] and [p["id"] for p in editor["draft"]["parts"]] == ["outer.blazer"]
+    assert [e["id"] for e in editor["draft"]["expressions"]] == ["happy"]
+    editor = client.post("/api/character-library/discard", json={"poses": ["hips"]}).json()
+    assert editor["draft"]["poses"] == [] and editor["draft"]["parts"] and editor["draft"]["expressions"]
+    editor = client.post("/api/character-library/publish", json={}).json()
+    assert editor["draft"] == EMPTY_LAYER
+    writers = client.get("/api/character-library").json()
+    assert [e["id"] for e in writers["expressions"]][-1] == "happy"

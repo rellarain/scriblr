@@ -446,13 +446,36 @@ def _ids(value: Any, limit: int) -> list[str]:
     return out
 
 
+CREATOR_MAX_POSES = 200
+
+
 class CreatorLayer(BaseModel):
-    """A layer of the admin's changes: parts and item pictures added or changed (by id; one listed again replaces it) and the ids of those taken out."""
+    """A layer of the admin's changes: parts, item pictures, poses and expressions added or changed (by id; one listed again replaces it) and the ids of those
+    taken out."""
 
     parts: list[CreatorPart] = Field(default_factory=list)
     items: list[CreatorItemPicture] = Field(default_factory=list)
+    poses: list[CreatorPose] = Field(default_factory=list)
+    expressions: list[CreatorExpression] = Field(default_factory=list)
     removedParts: list[str] = Field(default_factory=list)
     removedItems: list[str] = Field(default_factory=list)
+    removedPoses: list[str] = Field(default_factory=list)
+    removedExpressions: list[str] = Field(default_factory=list)
+
+    @field_validator("poses", mode="before")
+    @classmethod
+    def _poses(cls, value: Any) -> Any:
+        return _models(value, CreatorPose, CREATOR_MAX_POSES)
+
+    @field_validator("expressions", mode="before")
+    @classmethod
+    def _expressions(cls, value: Any) -> Any:
+        return _models(value, CreatorExpression, CREATOR_MAX_POSES)
+
+    @field_validator("removedPoses", "removedExpressions", mode="before")
+    @classmethod
+    def _removed_moves(cls, value: Any) -> Any:
+        return _ids(value, CREATOR_MAX_POSES)
 
     @field_validator("parts", mode="before")
     @classmethod

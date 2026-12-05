@@ -25,7 +25,7 @@ const MapsConfigConsole = lazy(() => import('./admin/maps/MapsConfigConsole'))
 const ChannelsConsole = lazy(() => import('./admin/channels/ChannelsConsole'))
 // The Designer: the character creator's library (docs/requirements/wui-v1.md, The character creator; roadmap slices C4 and C5), loaded when its console is opened.
 // The older character designer was taken out on 2026-12-04; the console came back with C4 as the creator's editor.
-const CreatorEditor = lazy(() => import('./admin/creator/CreatorEditor'))
+const DesignerConsole = lazy(() => import('./admin/creator/DesignerConsole'))
 
 // The consoles of scrilbrPlan.md's "Admin Page (AUI)" section, as the user has since reshaped them (2026-11-15: the Manager and Director consoles merged
 // into Office, and a Project Plan console in place of the Processor; 2026-11-16: the Office's pages became seven tiles with tabs, Voting in its Desk and
@@ -46,7 +46,7 @@ type AuiSubSectionKey =
   | 'bookclubManagement' | 'organizerHelp'
   | 'officeSite' | 'officeDepartment' | 'officeTeam' | 'officeChannel' | 'officeDesk' | 'officeStaff' | 'officeUser' | 'officeHelp'
   | 'configOverview' | 'configPlot' | 'configMaps' | 'configChannels' | 'configSla' | 'configHelp'
-  | 'designerParts' | 'designerHelp'
+  | 'designerLibrary' | 'designerHelp'
 
 interface AuiSubSection {
   key: AuiSubSectionKey
@@ -79,7 +79,8 @@ const DESIGNER_HELP = [
   "The Designer keeps the character creator's library: the parts writers pick from as tiles (faces, hair, clothes and accessories), each drawn on one grey base body that the writers' sliders stretch and the poses move.",
   'Parts: the library on the left, by group and category; + in a category makes a new part, and a search finds one by name. The stage shows the part on the base body, with its widths (dashed) and joints (rings), and its points: filled where a point is pinned to another area, dimmed on the side a mirrored part copies. Other parts shows the starter character wearing it; Close up shows where the part is; Preview body puts it on another build or age.',
   "The panel on the right is the part: its name, category and layer; its colour slot (writers pick the colour, and the shadow tone follows it); its shadow shapes; the area it follows; the fit on a slim, a heavy and a child's body; and the tile writers will see.",
-  "Changes are a draft until they are published: Publish to writers gives writers the part, Publish all every change, and Put back forgets a part's changes. A part taken out stays for writers until that is published.",
+  "Poses: drag the joint at a bone's end to turn the bone (the elbow turns the upper arm); the bones keep their lengths, those below turn with it, and each bends only as far as a body can; Mirror moves both sides at once. A bone picked has its bend in degrees and how long it looks where it comes toward the viewer; the arrow keys bend it a degree at a time.",
+  "Changes are a draft until they are published: Publish to writers gives writers the part or the pose, Publish all every change of its tab, and Put back forgets its changes. A part or pose taken out stays for writers until that is published.",
 ].join('\n\n')
 
 const SECTIONS: AuiSectionDef[] = [
@@ -152,11 +153,11 @@ const SECTIONS: AuiSectionDef[] = [
     ],
   },
   {
-    // The character creator's library (admin/creator/): its parts for now; the poses and expressions come with C5.
+    // The character creator's library (admin/creator/): one tile with tabs in its title bar, its parts and its poses (the expressions come with C5b).
     key: 'designer', label: 'Designer', Icon: MannequinIcon,
     subSections: [
-      { key: 'designerParts', label: 'Parts', Icon: MannequinIcon,
-        body: 'Draw the parts writers pick from on the base body, and publish them as tiles.' },
+      { key: 'designerLibrary', label: 'Library', Icon: MannequinIcon,
+        body: 'Draw the parts writers pick from on the base body, make the poses, and publish them as tiles.' },
       { key: 'designerHelp', label: 'Help', Icon: HelpIcon,
         body: DESIGNER_HELP },
     ],
@@ -197,7 +198,8 @@ function AUI({ mode = 'max' }: { mode?: AuiMode }) {
     pages: section.subSections.filter(s => s.label !== 'Help').map(page => ({
       id: page.key, label: page.label, Icon: page.Icon,
       // an Office tile's tabs go in its title bar
-      titleExtras: OFFICE_TILES[page.key] ? <span ref={slots.ref(`office.${page.key}`)} className="gtRailSlot" /> : undefined,
+      titleExtras: OFFICE_TILES[page.key] ? <span ref={slots.ref(`office.${page.key}`)} className="gtRailSlot" />
+        : page.key === 'designerLibrary' ? <span ref={slots.ref('designer.tabs')} className="gtRailSlot" /> : undefined,
       children: OFFICE_TILES[page.key] ? officeTile(page.key, slots.host(`office.${page.key}`))
         : page.key === 'dashboardSchedule' ? <ShiftEditor label="Schedule" />
         : page.key === 'projectNodePlan' ? <NodePlanPage />
@@ -208,7 +210,7 @@ function AUI({ mode = 'max' }: { mode?: AuiMode }) {
         : page.key === 'configMaps' ? <Suspense fallback={null}><MapsConfigConsole /></Suspense>
         : page.key === 'configChannels' ? <Suspense fallback={null}><ChannelsConsole /></Suspense>
         : page.key === 'configSla' ? <SlaPage />
-        : page.key === 'designerParts' ? <Suspense fallback={null}><CreatorEditor /></Suspense>
+        : page.key === 'designerLibrary' ? <Suspense fallback={null}><DesignerConsole host={slots.host('designer.tabs')} /></Suspense>
         : <p>{page.body}</p>,
     })),
   }))

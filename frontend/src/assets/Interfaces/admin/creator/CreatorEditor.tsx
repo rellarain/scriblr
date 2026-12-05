@@ -19,9 +19,9 @@ import {
 import { EditorStage, type StageTool, type StageView } from './EditorStage'
 import {
   AREA_NAMES, FITS, GROUPS, LAYERS, PREVIEW_BODIES, SLOT_NAMES, STATUS_NAMES, categoryName, changeCount, copyOf, fitLook, followsText, layerName, newPart,
-  partsByCategory, slotNote, stageLook, statusOf, statusText, writerTab,
+  changedIds, partsByCategory, pickOf, slotNote, stageLook, statusOf, statusText, writerTab,
 } from './editorModel'
-import { useCreatorEditor, type CreatorEditorState } from './useCreatorEditor'
+import type { CreatorEditorState } from './useCreatorEditor'
 import './creatorEditor.scss'
 
 // AUI > Designer > Parts: the character creator's parts library (C4). The library on the left, by group and category, with each part's state (a draft, changed,
@@ -39,9 +39,8 @@ const TOOLS: Array<{ id: StageTool; name: string; title: string; Icon: typeof Cu
   { id: 'shadow', name: 'Shadow', title: 'Shadow: draw a shape of the shadow tone, as with Draw', Icon: BrushIcon },
 ]
 
-// `startAt`: a part to open with (the design system's preview).
-function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
-  const editor = useCreatorEditor()
+// The Parts tab of the Designer (DesignerConsole.tsx holds the editor's one state). `startAt`: a part to open with (the design system's preview).
+export function PartsEditor({ editor, startAt = null }: { editor: CreatorEditorState; startAt?: string | null }) {
   const { ui } = useSettings()
   const [picked, setPicked] = useState<string | null>(startAt)
   const [shape, setShapeIndex] = useState<number | null>(null)
@@ -77,7 +76,7 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
     setView(v => ({ ...v, closeUp: !!p && p.area === 'head' }))
   }
   const status = part ? statusOf(draft, published, part.id) : null
-  const changes = changeCount(draft)
+  const changes = changeCount(draft, ['parts'])
   const edit = (change: Partial<CreatorPart>, text = false) => { if (part) editor.editPart({ ...part, ...change }, text) }
 
   return (
@@ -179,8 +178,8 @@ function LibraryTree({ editor, picked, onPick, changes }: { editor: CreatorEdito
       {changes > 0 && (
         <div className="crEdChanges" role="group" aria-label="Changes not published">
           <span className="crEdMuted">{changes === 1 ? '1 change' : `${changes} changes`} not published</span>
-          <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.publish()}>Publish all</button>
-          <button type="button" className="crEdBtn" disabled={editor.busy} title="Forget every change since the last publish" onClick={() => void editor.discard()}>Put all back</button>
+          <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.publish(pickOf('parts', changedIds('parts', draft)))}>Publish all</button>
+          <button type="button" className="crEdBtn" disabled={editor.busy} title="Forget every change to the parts since the last publish" onClick={() => void editor.discard(pickOf('parts', changedIds('parts', draft)))}>Put all back</button>
         </div>
       )}
       {GROUPS.map(g => (
@@ -443,4 +442,3 @@ function PinRow({ part, shape, chosen, onChoose, layout, change }: {
   )
 }
 
-export default CreatorEditor

@@ -729,12 +729,15 @@ export interface CharacterLibrary {
   expressions: CreatorExpression[]
   items: CreatorItemPicture[]
 }
-// The admin's changes over the starter set (C4; `CreatorLayer` in schema.py): parts and item pictures added or changed (each whole, by id) and the ids of the ones
-// taken out. The editor's view is the library as published with the draft (the changes not published yet) over it.
-export interface CreatorLayer { parts: CreatorPart[]; items: CreatorItemPicture[]; removedParts: string[]; removedItems: string[] }
+// The admin's changes over the starter set (C4, C5; `CreatorLayer` in schema.py): parts, item pictures, poses and expressions added or changed (each whole, by id)
+// and the ids of the ones taken out. The editor's view is the library as published with the draft (the changes not published yet) over it.
+export interface CreatorLayer {
+  parts: CreatorPart[]; items: CreatorItemPicture[]; poses: CreatorPose[]; expressions: CreatorExpression[]
+  removedParts: string[]; removedItems: string[]; removedPoses: string[]; removedExpressions: string[]
+}
 export interface LibraryEditor { library: CharacterLibrary; draft: CreatorLayer; publishedAt?: string | null }
-// The parts and item pictures to publish or put back, by id (none named: all of them).
-export interface LibraryPick { parts?: string[]; items?: string[] }
+// What to publish or put back, by id: a kind not named is none of it, and nothing named is all of them.
+export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[] }
 // A character's look from the creator: the sliders, the part chosen in each category (several for accessories and marks; an empty list is none, a category left out its
 // default), the colour of each slot and a colour of their own for some parts (a garment's), the card's tile, the pose and the expression.
 export interface CreatorBodySliders {

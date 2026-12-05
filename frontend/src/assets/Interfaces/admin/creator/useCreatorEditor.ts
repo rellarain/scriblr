@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { discardLibraryChanges, getLibraryEditor, publishLibrary, putLibraryDraft } from '../../../../api/characterLibraryApi'
-import type { CharacterLibrary, CreatorLayer, CreatorPart, LibraryEditor, LibraryPick } from '../../../../api/types'
+import type { CharacterLibrary, CreatorExpression, CreatorLayer, CreatorPart, CreatorPose, LibraryEditor, LibraryPick } from '../../../../api/types'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 import { useUndoHistory } from '../../../../lib/useUndoHistory'
 import { reloadCharacterLibrary } from '../../writer/characters/creator/libraryStore'
-import { EMPTY_LAYER, applyLayer, withPart, withoutPart } from './editorModel'
+import { EMPTY_LAYER, applyLayer, withEntry, withoutEntry, type LayerKind } from './editorModel'
 
 type LoadStatus = 'loading' | 'ready' | 'error'
 const message = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback)
 
-// The Designer's state: the library as published, the draft (the admin's changes not published yet) and the library the editor shows (the draft over the
-// published one). Edits autosave as the other admin pages' do and are undone one step at a time (a name typed is one step); Publish and Put back save what is
-// waiting first, and a publish has every open creator read the library again.
+// The Designer's state, one for all its tabs (parts, poses and expressions), so their edits make one draft: the library as published, the draft (the admin's
+// changes not published yet) and the library the editor shows (the draft over the published one). Edits autosave as the other admin pages' do and are undone one
+// step at a time (a name typed is one step); Publish and Put back save what is waiting first, and a publish has every open creator read the library again.
 export function useCreatorEditor() {
   const [published, setPublished] = useState<CharacterLibrary | null>(null)
   const [draft, setDraft] = useState<CreatorLayer>(EMPTY_LAYER)
@@ -31,11 +31,14 @@ export function useCreatorEditor() {
   })
 
   const take = (editor: LibraryEditor) => {
-    setPublished(editor.library)
-    setDraft(editor.draft)
-    ref.current = editor.draft
+    // Every list of the layer, even one the server left out.
+    const layer: CreatorLayer = { ...EMPTY_LAYER, ...editor.draft }
+    const library: CharacterLibrary = { ...editor.library, poses: editor.library.poses ?? [], expressions: editor.library.expressions ?? [], items: editor.library.items ?? [] }
+    setPublished(library)
+    setDraft(layer)
+    ref.current = layer
     setPublishedAt(editor.publishedAt ?? null)
-    history.reset(editor.draft)
+    history.reset(layer)
   }
 
   async function load() {
@@ -62,12 +65,12 @@ export function useCreatorEditor() {
     save.schedule(next)
   }
 
-  // Change a part (a name typed is `text`: a burst of it is one step of undo). A part the same as published again is no change.
-  function editPart(part: CreatorPart, text = false) {
-    if (pubRef.current) apply(withPart(ref.current, pubRef.current, part), text)
+  // Change a part, a pose or an expression (a name typed is `text`: a burst of it is one step of undo). One made the same as published again is no change.
+  function editEntry<K extends LayerKind>(kind: K, entry: CharacterLibrary[K][number], text = false) {
+    if (pubRef.current) apply(withEntry(kind, ref.current, pubRef.current, entry), text)
   }
-  function removePart(id: string) {
-    if (pubRef.current) apply(withoutPart(ref.current, pubRef.current, id), false)
+  function removeEntry(kind: LayerKind, id: string) {
+    if (pubRef.current) apply(withoutEntry(kind, ref.current, pubRef.current, id), false)
   }
 
   const move = (value: CreatorLayer | undefined) => {
@@ -98,7 +101,11 @@ export function useCreatorEditor() {
 
   return {
     published, draft, library, publishedAt, status, loadError, reload: load, busy, actionError,
-    editPart, removePart,
+    editEntry, removeEntry,
+    editPart: (part: CreatorPart, text = false) => editEntry('parts', part, text),
+    removePart: (id: string) => removeEntry('parts', id),
+    editPose: (pose: CreatorPose, text = false) => editEntry('poses', pose, text),
+    editExpression: (expression: CreatorExpression, text = false) => editEntry('expressions', expression, text),
     publish: (pick: LibraryPick = {}) => act(() => publishLibrary(pick), true),
     discard: (pick: LibraryPick = {}) => act(() => discardLibraryChanges(pick)),
     history: { canUndo: history.canUndo, canRedo: history.canRedo, onUndo: () => move(history.undo()), onRedo: () => move(history.redo()) },

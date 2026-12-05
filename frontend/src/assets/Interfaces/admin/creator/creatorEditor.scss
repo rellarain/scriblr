@@ -142,6 +142,19 @@
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
 }
 
+// The Designer's one tile: its tabs (Parts, Poses) in the title bar, the page below filling it.
+.crEdConsole { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; }
+.crEdConsole > .crEdTabs { flex: 0 0 auto; }
+.crEdConsolePanel { flex: 1 1 auto; min-height: 0; display: flex; }
+.crEdParts--flat { padding-left: 0; }
+
+// The pose stage: the bones in the accent, the shoulders and hips (fixed) as rings, the joints that turn a bone as handles, the one picked filled and named.
+.crEdBones { pointer-events: none; line { stroke: var(--accent); stroke-opacity: 0.75; stroke-linecap: round; } }
+.crEdBoneRoot { fill: var(--surface-raised); stroke: var(--accent); }
+.crEdJointHandle { fill: var(--surface-raised); stroke: var(--accent); cursor: grab; touch-action: none; }
+.crEdJointHandle--on { fill: var(--accent); stroke: var(--on-accent); }
+.crEdJointLabel { pointer-events: none; rect { fill: var(--accent); } text { fill: var(--on-accent); font-weight: 700; } }
+
 // Narrow (the Admin panel beside the Writer): the library, the stage and the part one above the other, the page scrolling.
 @container (max-width: 940px) {
   .crEdMain { flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }

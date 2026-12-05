@@ -22,8 +22,8 @@ vi.mock('./admin/resources/ResourcesConsole', () => ({ default: () => <div>resou
 vi.mock('./admin/instructor/InstructorConsole', () => ({ default: () => <div>instructor console</div> }))
 vi.mock('./admin/plot/PlotPresetsConsole', () => ({ default: () => <div>plot presets console</div> }))
 vi.mock('./admin/channels/ChannelsConsole', () => ({ default: () => <div>channels console</div> }))
-// The Designer's parts editor is covered by admin/creator/CreatorEditor.test.tsx.
-vi.mock('./admin/creator/CreatorEditor', () => ({ default: () => <div>creator editor</div> }))
+// The Designer is covered by admin/creator/CreatorEditor.test.tsx and PosesEditor.test.tsx.
+vi.mock('./admin/creator/DesignerConsole', () => ({ default: () => <div>creator editor</div> }))
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -109,7 +109,7 @@ describe('AUI (the Admin panel as tiles)', () => {
     const rail = screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
     const names = within(rail).getAllByRole('button').map(b => b.getAttribute('aria-label'))
     expect(names.indexOf('Designer')).toBe(names.indexOf('Configuration') + 1)
-    const parts = within(tile('designer')).getByRole('region', { name: 'Parts' })
+    const parts = within(tile('designer')).getByRole('region', { name: 'Library' })
     expect(await within(parts).findByText('creator editor')).toBeTruthy()
     expect(within(tile('help')).getByText(/The Designer keeps the character creator's library/)).toBeTruthy()
   })

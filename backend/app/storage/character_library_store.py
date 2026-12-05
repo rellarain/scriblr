@@ -1,8 +1,8 @@
 """Global (not project-scoped) storage for the character creator's library: the starter set with the admin's changes over it.
 
 The starter set is `app/seed/character_library.json`, which the front end's `npm run creator-seed` writes from `writer/characters/creator/starterSet.ts`. The
-admin's editor (AUI > Designer, WUI slice C4) keeps its changes in %APPDATA%\\Scriblr\\character-library-edits.json: the parts and item pictures they added
-or changed, and the ones they took out, as published (what writers draw with) and as a draft over that (not published yet). Since only the changes are kept, a
+admin's editor (AUI > Designer, WUI slices C4 and C5) keeps its changes in %APPDATA%\\Scriblr\\character-library-edits.json: the parts, item pictures, poses
+and expressions they added or changed, and the ones they took out, as published (what writers draw with) and as a draft over that (not published yet). Since only the changes are kept, a
 newer starter set comes in under them. A file that cannot be read is set aside and counts as no changes, so writers can always draw a character.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import project_store
-from .character_library_schema import CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CharacterLibrary, CreatorEdits, CreatorLayer
+from .character_library_schema import CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CREATOR_MAX_POSES, CharacterLibrary, CreatorEdits, CreatorLayer
 from .schema import utcnow
 
 _lock = threading.RLock()
@@ -45,12 +45,14 @@ def _merged(base: list, changed: list, removed: list[str], limit: int) -> list:
     return out[:limit]
 
 
+# What a layer changes: each list of the library, the layer's ids taken out of it, and how many it may hold.
+KINDS = (("parts", "removedParts", CREATOR_MAX_PARTS), ("items", "removedItems", CREATOR_MAX_ITEMS), ("poses", "removedPoses", CREATOR_MAX_POSES),
+         ("expressions", "removedExpressions", CREATOR_MAX_POSES))
+
+
 def apply_layer(base: CharacterLibrary, layer: CreatorLayer) -> CharacterLibrary:
     """The library with a layer of the admin's changes over it."""
-    return base.model_copy(update={
-        "parts": _merged(base.parts, layer.parts, layer.removedParts, CREATOR_MAX_PARTS),
-        "items": _merged(base.items, layer.items, layer.removedItems, CREATOR_MAX_ITEMS),
-    })
+    return base.model_copy(update={key: _merged(getattr(base, key), getattr(layer, key), getattr(layer, removed), limit) for key, removed, limit in KINDS})
 
 
 def load_edits(root: Path) -> CreatorEdits:
@@ -69,18 +71,14 @@ def load_library(root: Path) -> CharacterLibrary:
 
 
 def _tidy(layer: CreatorLayer, under: CharacterLibrary) -> CreatorLayer:
-    """A layer without the changes that change nothing over `under`: a part or an item the same as it is there, a removal of one that is not there."""
-    parts = {p.id: p for p in under.parts}
-    items = {i.id: i for i in under.items}
-    kept_parts = [p for p in layer.parts if parts.get(p.id) != p]
-    kept_items = [i for i in layer.items if items.get(i.id) != i]
-    listed_parts = {p.id for p in layer.parts}
-    listed_items = {i.id for i in layer.items}
-    return CreatorLayer(
-        parts=kept_parts, items=kept_items,
-        removedParts=[i for i in layer.removedParts if i in parts and i not in listed_parts],
-        removedItems=[i for i in layer.removedItems if i in items and i not in listed_items],
-    )
+    """A layer without the changes that change nothing over `under`: one the same as it is there, a removal of one that is not there."""
+    out: dict = {}
+    for key, removed, _limit in KINDS:
+        there = {x.id: x for x in getattr(under, key)}
+        listed = {x.id for x in getattr(layer, key)}
+        out[key] = [x for x in getattr(layer, key) if there.get(x.id) != x]
+        out[removed] = [i for i in getattr(layer, removed) if i in there and i not in listed]
+    return CreatorLayer(**out)
 
 
 def _save(root: Path, edits: CreatorEdits) -> CreatorEdits:
@@ -103,8 +101,21 @@ def _picked(ids: Optional[list[str]], changed: list, removed: list[str]) -> set[
     return set(ids) if ids is not None else {x.id for x in changed} | set(removed)
 
 
-def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None) -> CreatorEdits:
-    """Publish the draft's changes to these parts and items (all of them when none are named): writers draw with them from now on."""
+# What a publish or a put back names: the ids of each kind, or none of a kind (left out: all of them, when nothing at all is named).
+Pick = dict[str, Optional[list[str]]]
+
+
+def _pick_of(pick: Pick, key: str) -> Optional[list[str]]:
+    """The ids of a kind to act on: those named; none when another kind is named and this one is not; all of them when nothing is named."""
+    if pick.get(key) is not None:
+        return pick[key]
+    return None if not any(v is not None for v in pick.values()) else []
+
+
+def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
+            expressions: Optional[list[str]] = None) -> CreatorEdits:
+    """Publish the draft's changes to these parts, items, poses and expressions (all of them when none are named): writers draw with them from now on."""
+    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions}
     with _lock:
         edits = load_edits(root)
         d, p = edits.draft, edits.published
@@ -120,20 +131,26 @@ def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[
                     pub_removed = [*pub_removed, i] if i not in pub_removed else pub_removed
             return [x for x in changed if x.id not in ids], [i for i in removed if i not in ids], pub, pub_removed
 
-        d.parts, d.removedParts, p.parts, p.removedParts = move(d.parts, d.removedParts, p.parts, p.removedParts, _picked(parts, d.parts, d.removedParts))
-        d.items, d.removedItems, p.items, p.removedItems = move(d.items, d.removedItems, p.items, p.removedItems, _picked(items, d.items, d.removedItems))
+        for key, removed, _limit in KINDS:
+            ids = _picked(_pick_of(pick, key), getattr(d, key), getattr(d, removed))
+            dc, dr, pc, pr = move(getattr(d, key), getattr(d, removed), getattr(p, key), getattr(p, removed), ids)
+            setattr(d, key, dc)
+            setattr(d, removed, dr)
+            setattr(p, key, pc)
+            setattr(p, removed, pr)
         edits.publishedAt = utcnow()
         return _save(root, edits)
 
 
-def discard(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None) -> CreatorEdits:
-    """Forget the draft's changes to these parts and items (all of them when none are named): they are as published again."""
+def discard(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
+            expressions: Optional[list[str]] = None) -> CreatorEdits:
+    """Forget the draft's changes to these parts, items, poses and expressions (all of them when none are named): they are as published again."""
+    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions}
     with _lock:
         edits = load_edits(root)
         d = edits.draft
-        pick_parts, pick_items = _picked(parts, d.parts, d.removedParts), _picked(items, d.items, d.removedItems)
-        d.parts = [x for x in d.parts if x.id not in pick_parts]
-        d.removedParts = [i for i in d.removedParts if i not in pick_parts]
-        d.items = [x for x in d.items if x.id not in pick_items]
-        d.removedItems = [i for i in d.removedItems if i not in pick_items]
+        for key, removed, _limit in KINDS:
+            ids = _picked(_pick_of(pick, key), getattr(d, key), getattr(d, removed))
+            setattr(d, key, [x for x in getattr(d, key) if x.id not in ids])
+            setattr(d, removed, [i for i in getattr(d, removed) if i not in ids])
         return _save(root, edits)

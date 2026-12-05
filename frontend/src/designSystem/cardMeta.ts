@@ -81,8 +81,8 @@ export const CARD_META: CardMeta[] = [
     summary: "The starter item pictures (C2d) in the character creator's flat look, by the admin's item kinds as an item's picture tiles offer them, each in its own colour; one picture in each of the colours it offers; and the sizes the Items library, an item and the lists draw them at.",
   },
   {
-    id: 'creator-editor', dir: 'CreatorEditor', title: "Designer: the character creator's parts", group: 'Outline', height: 1000,
-    summary: "Admin > Designer > Parts (C4), where the character creator's parts are kept: the library by group and category with each part's state, the part on the admin's grey base body with its widths, joints and points, and the part's name, category, layer, colour slot, shadow shapes, pinning, fit on other bodies and the tile writers see, saved as a draft and published part by part.",
+    id: 'creator-editor', dir: 'CreatorEditor', title: "Designer: the character creator's library", group: 'Outline', height: 1000,
+    summary: "Admin > Designer (C4, C5), where the character creator's library is kept, in tabs: Parts (the library by group and category with each part's state, the part on the admin's grey base body with its widths, joints and points, drawn, pinned and edited, its fit on other bodies and the tile writers see) and Poses (made by dragging the base body's joints), saved as one draft and published one by one.",
   },
   {
     id: 'items', dir: 'Items', title: 'Items: the library of things that change hands', group: 'Outline', height: 700,

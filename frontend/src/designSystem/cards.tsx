@@ -23,7 +23,7 @@ import { PlotpointTile } from '../assets/Interfaces/writer/PlotpointTile'
 import { PlotNav } from '../assets/Interfaces/writer/PlotNav'
 import PlotPresetsConsole from '../assets/Interfaces/admin/plot/PlotPresetsConsole'
 import MapsConfigConsole from '../assets/Interfaces/admin/maps/MapsConfigConsole'
-import CreatorEditor from '../assets/Interfaces/admin/creator/CreatorEditor'
+import DesignerConsole from '../assets/Interfaces/admin/creator/DesignerConsole'
 import ChannelsConsole from '../assets/Interfaces/admin/channels/ChannelsConsole'
 import { ChannelManagementPage, VotingPage } from '../assets/Interfaces/admin/office/StatementPages'
 import InboxSection from '../assets/Interfaces/admin/office/inbox/InboxSection'
@@ -397,12 +397,13 @@ function MapBiomesCard() {
   )
 }
 
-// Admin > Designer > Parts, opened on the blazer (changed since it was published: its shadows have names).
-function CreatorEditorCard() {
+// Admin > Designer: the Parts tab opened on the blazer (changed since it was published: its shadows have names), and the Poses tab.
+const DESIGNER_VIEWS = [{ id: 'parts', label: 'Parts' }, { id: 'poses', label: 'Poses' }]
+function CreatorEditorCard({ view }: { view: string }) {
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
       <div className="aUIPanel" style={{ height: '100%', boxSizing: 'border-box', padding: 14 }}>
-        <CreatorEditor startAt="outer.blazer" />
+        <DesignerConsole startAt="outer.blazer" startTab={view === 'poses' ? 'poses' : 'parts'} />
       </div>
     </div>
   )
@@ -623,7 +624,7 @@ export const CARDS: CardDef[] = [
   card('instructor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <InstructorCard /> }),
   card('characters', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharactersCard /> }),
   card('character-figure', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharacterFigureCard /> }),
-  card('creator-editor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CreatorEditorCard /> }),
+  card('creator-editor', { frame: 'plain', views: DESIGNER_VIEWS, defaults: { view: 'parts', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <CreatorEditorCard key={view} view={view} /> }),
   card('items', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemsCard /> }),
   card('item-pictures', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <ItemPicturesCard /> }),
   card('maps', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <MapsCard /> }),

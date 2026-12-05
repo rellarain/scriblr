@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { __resetSettingsForTests } from '../../../../settings/settingsStore'
 import { creatorEditorBackend } from '../../../../test/creatorEditorBackend'
 import { __resetCharacterLibraryForTests } from '../../writer/characters/creator/libraryStore'
-import CreatorEditor from './CreatorEditor'
+import CreatorEditor from './DesignerConsole'
 
 // jsdom has no PointerEvent: a mouse event with a pointer id stands in, so the stage gets where the pointer is (and Shift).
 beforeAll(() => {

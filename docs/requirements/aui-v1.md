@@ -27,7 +27,7 @@ The plan's levels map onto the roles that exist, and AUI names them so. Only the
 | Organizer › Bookclub Management | filler text | **Phase 2**, with RUI. The Organizer console is hidden in phase 1, since that is its only tile |
 | Configuration › Overview | filler text | **Site-wide settings** (the app name, the default theme, the switches for later-version features) and a **summary** of each Configuration page |
 | Configuration › Plot, Maps, Channels, SLA | built | as built |
-| Designer | the Parts tile (C4a, 2026-12-04): the library, the part on the base body and its panel, saved as a draft and published part by part; drawing, pinning, items and kinds to come (C4b to C4d), poses and expressions with C5 | **the character creator's editor** (WUI's slices C4 and C5, `wui-v1.md`, The character creator): draw parts on one stretchable base body, pin them, give them a colour slot and a shadow shape, publish them as tiles; drag the joints into poses and move the face's landmarks into expressions; draw item pictures and keep the list of item kinds (`wui-v1.md`, Items) |
+| Designer | one tile with tabs over one draft (2026-12-04): Parts (C4a to C4c: the library, drawing and pinning on the base body, published part by part) and Poses (C5a: dragging the joints); items and kinds (C4d) and expressions (C5b) to come | **the character creator's editor** (WUI's slices C4 and C5, `wui-v1.md`, The character creator): draw parts on one stretchable base body, pin them, give them a colour slot and a shadow shape, publish them as tiles; drag the joints into poses and move the face's landmarks into expressions; draw item pictures and keep the list of item kinds (`wui-v1.md`, Items) |
 | Resources, Instructor, Help | built | as built |
 
 ## Open questions (AUI round)

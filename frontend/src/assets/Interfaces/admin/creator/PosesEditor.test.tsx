@@ -1,0 +1,114 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { __resetSettingsForTests } from '../../../../settings/settingsStore'
+import { creatorEditorBackend } from '../../../../test/creatorEditorBackend'
+import { __resetCharacterLibraryForTests } from '../../writer/characters/creator/libraryStore'
+import DesignerConsole from './DesignerConsole'
+
+// jsdom has no PointerEvent: a mouse event with a pointer id stands in.
+beforeAll(() => {
+  if (!('PointerEvent' in window)) {
+    class PointerEventStandIn extends MouseEvent {
+      pointerId: number
+      constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerId = init.pointerId ?? 1 }
+    }
+    Object.defineProperty(window, 'PointerEvent', { value: PointerEventStandIn, configurable: true, writable: true })
+  }
+})
+beforeEach(() => {
+  window.localStorage.clear()
+  __resetSettingsForTests()
+  __resetCharacterLibraryForTests()
+})
+
+const panel = () => within(screen.getByRole('complementary', { name: 'Pose' }))
+const list = () => within(screen.getByRole('complementary', { name: 'Poses' }))
+// The stage at ten pixels a unit from the page's corner.
+function stage() {
+  const svg = screen.getByRole('img', { name: /on the base body|on the starter character/ }) as unknown as SVGSVGElement
+  const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '0 0 1 1').split(' ').map(Number)
+  svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: w * 10, height: h * 10, right: w * 10, bottom: h * 10, x: 0, y: 0, toJSON: () => ({}) })
+  return { svg, client: (fx: number, fy: number) => ({ clientX: (fx - x) * 10, clientY: (fy - y) * 10 }), within: within(svg as unknown as HTMLElement) }
+}
+async function openPoses(user: ReturnType<typeof userEvent.setup>) {
+  render(<DesignerConsole />)
+  await user.click(await screen.findByRole('tab', { name: 'Poses' }))
+  return list()
+}
+
+describe('AUI > Designer > Poses (C5a)', () => {
+  it('lists the poses, opens one, and remembers the tab', async () => {
+    creatorEditorBackend()
+    const user = userEvent.setup()
+    const poses = await openPoses(user)
+    expect(poses.getAllByRole('button').filter(b => b.classList.contains('crEdPart')).map(b => b.textContent)).toEqual(['Standing', 'Sitting', 'Walking', 'Arms crossed', 'Hands on hips', 'Pointing'])
+    expect(screen.getByRole('tab', { name: 'Poses' }).getAttribute('aria-selected')).toBe('true')
+    await user.click(poses.getByRole('button', { name: 'Hands on hips' }))
+    expect((panel().getByRole('textbox', { name: 'Pose name' }) as HTMLInputElement).value).toBe('Hands on hips')
+    expect(panel().getByText(/^Both upper arms, both forearms, both hands, both thighs, both shins/)).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Hands on hips on the base body' })).toBeTruthy()
+    expect(panel().getByRole('img', { name: 'Hands on hips on a heavy body' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Elbow, the (right|left)/ })).toHaveLength(2)
+    expect(window.localStorage.getItem('scriblr.aui.designer.tab')).toContain('poses')
+  }, 20000)
+
+  it('turns a bone by dragging its joint (one step of undo), with the mirror moving both sides, and publishes the pose', async () => {
+    const backend = creatorEditorBackend()
+    const user = userEvent.setup()
+    await openPoses(user)
+    const s = stage()
+    const elbow = s.within.getByRole('button', { name: 'Elbow, the right (turns the upper arm)' })
+    const sx = Number(screen.getAllByRole('img')[0] && elbow.getAttribute('cx'))
+    // Drag the right elbow straight out from the shoulder: the upper arm swings out.
+    const shoulder = s.svg.querySelectorAll('.crEdBoneRoot')[0]
+    const [shx, shy] = [Number(shoulder.getAttribute('cx')), Number(shoulder.getAttribute('cy'))]
+    fireEvent.pointerDown(elbow, { ...s.client(sx, Number(elbow.getAttribute('cy'))), pointerId: 1 })
+    fireEvent.pointerMove(s.svg, { ...s.client(shx + 60, shy), pointerId: 1 })
+    fireEvent.pointerUp(s.svg, { ...s.client(shx + 60, shy), pointerId: 1 })
+    expect(panel().getByText('Changed')).toBeTruthy()
+    expect(within(panel().getByRole('region', { name: 'Bone' })).getByRole('heading').textContent).toBe('The right upper arm (and the left)')
+    expect((panel().getByRole('spinbutton', { name: 'Bend in degrees' }) as HTMLInputElement).value).toBe('90')
+    expect(panel().getByText(/^Both upper arms/)).toBeTruthy()
+    expect(s.svg.querySelector('.crEdJointLabel text')?.textContent).toBe('Elbow · 90°')
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(panel().getByText('Nothing: it is standing.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    // Without the mirror, one side; the bend typed; how long it looks.
+    await user.click(panel().getByRole('button', { name: 'Both sides at once' }))
+    const bend = panel().getByRole('spinbutton', { name: 'Bend in degrees' })
+    fireEvent.change(bend, { target: { value: '45' } })
+    expect(panel().getByText(/^Both upper arms/)).toBeTruthy()
+    fireEvent.change(panel().getByRole('slider', { name: 'Seen length' }), { target: { value: '0.5' } })
+    expect(panel().getByText(/^50% of its length/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Publish to writers' }))
+    await waitFor(() => expect(panel().getByText('Published')).toBeTruthy())
+    expect(backend.bodies.find(b => b.call === 'POST /character-library/publish')?.body).toEqual({ poses: ['standing'] })
+    const standing = backend.library.poses.find(p => p.id === 'standing')
+    expect(standing?.angles).toMatchObject({ shoulderR: 45, shoulderL: 90 })
+    expect(standing?.reach).toEqual({ shoulderR: 0.5 })
+  }, 20000)
+
+  it('makes a new pose, bends a bone with the arrow keys, stands it again and takes it out', async () => {
+    creatorEditorBackend()
+    const user = userEvent.setup()
+    const poses = await openPoses(user)
+    await user.click(poses.getByRole('button', { name: 'New pose' }))
+    expect((panel().getByRole('textbox', { name: 'Pose name' }) as HTMLInputElement).value).toBe('New pose')
+    expect(panel().getByText('Draft')).toBeTruthy()
+    const s = stage()
+    fireEvent.pointerDown(s.within.getByRole('button', { name: 'Knee, the left (turns the thigh)' }), { pointerId: 1 })
+    fireEvent.pointerUp(s.svg, { pointerId: 1 })
+    fireEvent.keyDown(s.svg, { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyDown(s.svg, { key: 'ArrowRight' })
+    expect((panel().getByRole('spinbutton', { name: 'Bend in degrees' }) as HTMLInputElement).value).toBe('3')
+    expect(panel().getByText('Both thighs')).toBeTruthy()
+    await user.click(panel().getByRole('button', { name: 'Standing' }))
+    expect(panel().getByText('Nothing: it is standing.')).toBeTruthy()
+    await user.click(panel().getByRole('button', { name: 'Take out' }))
+    await user.click(panel().getByRole('button', { name: 'Confirm take out' }))
+    expect(list().getAllByRole('button').filter(b => b.classList.contains('crEdPart')).map(b => b.textContent)).not.toContain('New poseDraft')
+    expect((panel().getByRole('textbox', { name: 'Pose name' }) as HTMLInputElement).value).toBe('Standing')
+    expect(panel().queryByRole('button', { name: 'Take out' })).toBeNull()
+  }, 20000)
+})
