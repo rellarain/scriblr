@@ -2,14 +2,13 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { Planner, Shift } from '../lib/facets'
 import { addDays } from '../lib/projection'
 import { editShift, type EditScope } from '../lib/shiftEdit'
-import { ROLE_COLOR, ROLE_HUES } from '../theme/zoneLooks'
 import { saveSchedule } from '../support/supportStores'
 import type { ScheduleBlock } from '../support/supportTypes'
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ForwardIcon, PlusIcon, TrashIcon } from '../assets/icons'
 import { saveBlocks } from './calendarStore'
 import {
   KINDS_OF, KIND_LABEL, ROLE_LABEL, SLOTS_A_DAY, blockEntries, editBlock, helperEntries, hoursOf, lanesOf, mondayOf, planEntries, readingDues,
-  removeBlock, slotOfTime, timeOfSlot, weekDays, weeklyOn, writingEntries,
+  removeBlock, roleVars, slotOfTime, timeOfSlot, weekDays, weeklyOn, writingEntries,
   type BlockKind, type CalendarRole, type Entry, type RoleBlock, type RoleKey,
 } from './roleCalendar'
 import { ACCOUNT_OWNER, useRoleSources } from './useRoleSources'
@@ -25,7 +24,6 @@ const SLOT_PX = HOUR_PX / 6
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const dayName = (d: string, long = false) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, long ? { weekday: 'long', day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' })
 const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 10)}`
-const roleVars = (role: RoleKey): CSSProperties => ({ '--rs-role': `color-mix(in srgb, hsl(${ROLE_HUES[role]} ${ROLE_COLOR.s}% ${ROLE_COLOR.l}%) ${ROLE_COLOR.mix}%, var(--ink))` }) as CSSProperties
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 type AddChoice = { role: RoleKey; kind?: BlockKind; label: string }

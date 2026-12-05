@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Holding } from '../api/reader'
 import type { Planner, Shift } from '../lib/facets'
 import { addDays, weekOf } from '../lib/projection'
@@ -6,6 +7,7 @@ import type { EditScope } from '../lib/shiftEdit'
 import { editShift } from '../lib/shiftEdit'
 import type { PlanItem } from '../plan/planTypes'
 import type { ScheduleBlock, ScheduleWeek } from '../support/supportTypes'
+import { ROLE_COLOR, ROLE_HUES } from '../theme/zoneLooks'
 
 // The Schedule console's calendar (UUI U5): every role's time in one week, worked out from where each role keeps it. Writing from the planners
 // (each project's and the account's: sessions, as the Writer's Agenda has them); helper time from the support queues' weeks (this week fixed,
@@ -15,6 +17,9 @@ import type { ScheduleBlock, ScheduleWeek } from '../support/supportTypes'
 export type RoleKey = 'writing' | 'reading' | 'learning' | 'helper' | 'admin'
 export const ROLES: RoleKey[] = ['writing', 'reading', 'learning', 'helper', 'admin']
 export const ROLE_LABEL: Record<RoleKey, string> = { writing: 'Writing', reading: 'Reading', learning: 'Learning', helper: 'Helper', admin: 'Admin' }
+// A role's colour (its hue, mixed toward the ink so it holds 3:1 on the panel; audited as schedule/role-stripe), as `--rs-role` for its stripe or dot.
+export const roleVars = (role: RoleKey): CSSProperties =>
+  ({ '--rs-role': `color-mix(in srgb, hsl(${ROLE_HUES[role]} ${ROLE_COLOR.s}% ${ROLE_COLOR.l}%) ${ROLE_COLOR.mix}%, var(--ink))` }) as CSSProperties
 
 export type CalendarRole = 'reading' | 'learning' | 'admin'
 export type BlockKind = 'session' | 'club' | 'study' | 'deadline' | 'block'

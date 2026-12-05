@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
-import { outlineNode, projectIndex, standInBackend } from '../../../test/workspaceBackend'
+import { announceProjectsChanged } from '../../../api/projectsApi'
+import { outlineNode, projectIndex, standInBackend, type StandInProject } from '../../../test/workspaceBackend'
 import { useWriterWorkspace } from './useWriterWorkspace'
 
 // Moving through the Writer's levels: the project, a book, a chapter's outline and draft. What each step selects, which console it shows,
@@ -35,6 +36,16 @@ async function opened(bookId?: string) {
 }
 
 describe('useWriterWorkspace: opening a project', () => {
+  it('reads the shelves again when a project is made elsewhere (Portfolio’s course shelf)', async () => {
+    const projects: Record<string, StandInProject> = { p1: PROJECTS.p1 }
+    standInBackend(projects)
+    const { result } = renderHook(() => useWriterWorkspace())
+    await waitFor(() => expect(result.current.projects).toHaveLength(1))
+    projects.p2 = { index: projectIndex('p2', 'Lighthouse Exercises'), outline: [] }
+    act(() => { announceProjectsChanged() })
+    await waitFor(() => expect(result.current.projects.map(p => p.title)).toEqual(['First', 'Lighthouse Exercises']))
+  })
+
   it('starts on the shelves, with no project open', async () => {
     standInBackend(PROJECTS)
     const { result } = renderHook(() => useWriterWorkspace())

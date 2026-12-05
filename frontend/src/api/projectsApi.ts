@@ -20,6 +20,10 @@ export function updateProject(projectId: string, patch: { title?: string; timeSy
   return api.patch<ProjectIndex>(`/projects/${encodeURIComponent(projectId)}`, patch)
 }
 
+// A project made or deleted outside the Writer (UUI Portfolio's course shelf): the Writer reads its shelves again.
+export const PROJECTS_CHANGED = 'scriblr:projects-changed'
+export const announceProjectsChanged = (): void => { window.dispatchEvent(new Event(PROJECTS_CHANGED)) }
+
 export function deleteProject(projectId: string): Promise<void> {
   return api.delete<void>(`/projects/${encodeURIComponent(projectId)}`)
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { FacetActivityData } from '../lib/facets'
 import { addDays } from '../lib/projection'
@@ -7,8 +7,7 @@ import { loadLearning, useLearning } from '../assets/Interfaces/learning/learnin
 import { loadPlan, usePlanSnapshot } from '../plan/projectPlanStore'
 import { useStaff } from '../feedback/staffStore'
 import { useQueues, useStaffChats } from '../support/supportStores'
-import { ROLE_LABEL, mondayOf, weekDays, type RoleKey } from '../schedule/roleCalendar'
-import { ROLE_COLOR, ROLE_HUES } from '../theme/zoneLooks'
+import { ROLE_LABEL, mondayOf, roleVars, weekDays, type RoleKey } from '../schedule/roleCalendar'
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from '../assets/icons'
 import { adminDay, helperDay, learningDay, readingDay, writingDay, type ProjectActivity, type RoleDay } from './roleActivity'
 import '../feedback/feedback.scss'
@@ -21,7 +20,6 @@ import './activityLog.scss'
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })
 const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-const roleVars = (role: RoleKey): CSSProperties => ({ '--rs-role': `color-mix(in srgb, hsl(${ROLE_HUES[role]} ${ROLE_COLOR.s}% ${ROLE_COLOR.l}%) ${ROLE_COLOR.mix}%, var(--ink))` }) as CSSProperties
 
 interface ProjectRef { projectId: string; title?: string }
 

@@ -1,0 +1,86 @@
+// UUI Account › Portfolio (U7). Theme tokens only: the ink on the panel and its recesses (--ov-sink-*), the accent (and the ink on it) for a
+// project on a shelf and the chosen answer; a course's colour is its service's role colour (--rs-role, as on the Schedule, audited as
+// schedule/role-stripe) for its dot, its shelf's spines and the week bars. The certificate is on the Writer's paper (--paper and its ink).
+
+.pfPortfolio { position: relative; display: flex; flex-direction: column; gap: 14px; min-height: 100%; font-size: 12.5px; color: var(--ink); p { margin: 0; } }
+.pfSec { display: flex; flex-direction: column; gap: 6px; min-width: 0; h3 { margin: 0; } }
+.pfSecHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.pfGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+.pfCol { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pfButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+// What the courses built: a card a project, its shelf of spines (one an exercise, filled when done).
+.pfBuiltList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.pfBuilt { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--ov-sink-2); min-width: 0; }
+.pfBuiltHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; b { overflow-wrap: anywhere; } }
+.pfChip { flex: 0 0 auto; padding: 1px 6px; font-size: 11px; background: var(--ov-sink-3); color: var(--ink);
+  &--on { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+}
+.pfShelf {
+  display: flex; align-items: flex-end; gap: 3px; height: 44px; padding: 0 6px; box-shadow: inset 0 -4px 0 var(--ink-muted);
+  i { display: block; flex: 0 0 10px; height: 70%; margin-bottom: 4px; box-shadow: inset 0 0 0 2px var(--rs-role); }
+  i:nth-child(3n + 1) { height: 82%; }
+  i:nth-child(3n + 2) { height: 64%; }
+  .pfSpine--done { background: var(--rs-role); }
+}
+
+// The tables.
+.pfTable {
+  border-collapse: collapse; width: 100%; font-size: 12px;
+  th, td { padding: 4px 8px; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+  th { font-size: 11px; font-weight: 700; }
+  .rsMeter { min-width: 60px; i { background: var(--rs-role); } }
+}
+.pfNum { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pfRole { display: inline-flex; align-items: center; gap: 6px; }
+
+// Certificates and the weeks.
+.pfCerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pfCertRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: var(--ov-sink-1); }
+.pfWeeks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; height: 110px; }
+.pfWeek {
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px; min-width: 0;
+  i { display: block; min-height: 2px; background: var(--rs-role); }
+  span { font-size: 10px; line-height: 12px; text-align: center; color: var(--ink-muted); white-space: nowrap; overflow: hidden; }
+}
+
+// The dialogs (the course shelf, a certificate): over the Portfolio, the dialog kept in view as it scrolls.
+.pfScrim { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: center; padding: 18px 12px; background: var(--scrim); }
+.pfDialog {
+  position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; width: min(560px, 100%); box-sizing: border-box; padding: 14px 16px;
+  background: var(--surface-base); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline), 0 8px 24px rgb(0 0 0 / 0.35);
+  font-size: 13px; line-height: 1.45;
+  &--cert { width: min(640px, 100%); }
+}
+.pfDialogHead { margin: 0; font-size: 14px; font-weight: 700; }
+.pfDialogFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pfChoices { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; legend { padding: 0 0 4px; } }
+.pfChoice { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--ov-sink-1); box-shadow: inset 0 0 0 2px transparent;
+  &--on { background: var(--ov-sink-2); box-shadow: inset 0 0 0 2px var(--accent); }
+}
+.pfChoiceHead { display: flex; align-items: center; gap: 8px; cursor: pointer; input { margin: 0; accent-color: var(--accent); } }
+.pfChoiceBody { display: flex; flex-direction: column; gap: 6px; padding-left: 22px; }
+.pfLink { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+// The certificate: the Writer's paper and its ink.
+.pfCert {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 24px; text-align: center;
+  background: var(--paper); color: var(--paper-ink); box-shadow: inset 0 0 0 6px var(--paper-line);
+  font-family: Georgia, 'Times New Roman', serif; font-size: 14px;
+  p { margin: 0; }
+}
+.pfCertKicker { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--paper-label); }
+.pfCertTitle { margin: 4px 0 10px; font-size: 22px; font-weight: 600; }
+.pfCertName { font-size: 24px; font-style: italic; }
+.pfCertCourse { font-size: 19px; font-weight: 600; }
+.pfCertMuted { color: var(--paper-muted); }
+
+// Saving a certificate as a PDF prints it alone.
+.pfPrintSheet { display: none; }
+@media print {
+  body.pfPrinting > *:not(.pfPrintSheet) { display: none !important; }
+  body.pfPrinting .pfPrintSheet { display: block; }
+  .pfPrintSheet .pfCert { min-height: 90vh; justify-content: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

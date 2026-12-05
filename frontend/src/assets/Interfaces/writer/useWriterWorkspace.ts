@@ -9,6 +9,7 @@ import {
   deleteProject as apiDeleteProject,
   getProject as apiGetProject,
   getProjectsOverview as apiGetProjectsOverview,
+  PROJECTS_CHANGED,
   updateProject as apiUpdateProject,
 } from '../../../api/projectsApi'
 import { putOutline as apiPutOutline } from '../../../api/outlineApi'
@@ -483,6 +484,12 @@ export function useWriterWorkspace() {
     }
   }
   useEffect(() => { void loadProjects() }, [])
+  // A project made or cleared elsewhere (Portfolio's course shelf) shows on the shelves at once.
+  useEffect(() => {
+    const onChanged = () => { void loadProjects() }
+    window.addEventListener(PROJECTS_CHANGED, onChanged)
+    return () => window.removeEventListener(PROJECTS_CHANGED, onChanged)
+  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // `onCreated` is told the new project's id before it is opened (to give it a plan from the template, say).
   async function createProject(title: string, onCreated?: (projectId: string) => void) {
