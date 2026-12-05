@@ -68,7 +68,7 @@ WUI (mockup first):
 - [x] Outline templates, the writer's own: save a book's or a chapter's outline shape and start a new one from it.
 - [x] The Scratchpad converts a note into an outline node, a plotpoint, draft text or a revision flag.
 - [x] Project > History as one timeline (activity, outline and plot snapshots, chapter revisions) with restore where allowed.
-- [ ] Items back in v1, improved, from the interview of 2026-12-04 (`wui-v1.md`, Items), mockup first; before the character creator's C2, whose library brings the item pictures:
+- [x] Items back in v1, improved, from the interview of 2026-12-04 (`wui-v1.md`, Items), mockup first; before the character creator's C2, whose library brings the item pictures:
   - [x] I0 Record and the mockup: the decisions written down; the mockup approved before code.
   - [x] I1 Items back on, and the new model: Project > Items, the *Link to…* picker and carried items leave `V2_FEATURES`; a holding names one or more characters, a place, another item (it moves with its container) or nobody, with an amount; an item's states from a chapter or scene on; kinds from a list the admin keeps (the eight of today to start).
   - [x] I2 Items near writing: a scene's items in the Outline, the Draft's list of the chapter's items and item names linked in the text, a character's carried items (with what is inside), a place's items on Maps.
