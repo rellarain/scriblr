@@ -2237,6 +2237,43 @@ class MapShapePoint(BaseModel):
 
 MAP_MAX_CHANGES = 50
 MapPlaceState = Literal["built", "changed", "ruined", "gone"]
+MAP_TRAVEL_MODES = ("foot", "cart", "horse", "ship")
+
+
+class MapRoute(BaseModel):
+    """A line that is a route (WUI slice M4): the ids of the places (shapes of the map) at its ends ("" = none) and the ways it can be travelled."""
+
+    start: str = Field(default="", max_length=40)
+    end: str = Field(default="", max_length=40)
+    modes: list[str] = Field(default_factory=lambda: ["foot", "cart", "horse"])
+
+    @field_validator("start", "end", mode="before")
+    @classmethod
+    def _end(cls, value: Any) -> Any:
+        return value.strip()[:40] if isinstance(value, str) else ""
+
+    @field_validator("modes", mode="before")
+    @classmethod
+    def _modes(cls, value: Any) -> Any:
+        listed = [m for m in value if m in MAP_TRAVEL_MODES] if isinstance(value, list) else []
+        # In the order of the ways, each once; a route keeps one.
+        out = [m for m in MAP_TRAVEL_MODES if m in listed]
+        return out or ["foot"]
+
+
+class MapTravel(BaseModel):
+    """How far each way of travel goes in a day, in the map's unit, beside the day's travel on foot (`pace`); none = about so many times a walker's."""
+
+    cart: Optional[float] = None
+    horse: Optional[float] = None
+    ship: Optional[float] = None
+
+    @field_validator("cart", "horse", "ship", mode="before")
+    @classmethod
+    def _speed(cls, value: Any) -> Any:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            return None
+        return min(float(value), 1_000_000.0)
 
 
 class MapPlaceChange(BaseModel):
@@ -2314,6 +2351,13 @@ class MapShape(BaseModel):
     openings: list[MapOpening] = Field(default_factory=list)
     # Its changes over the story (M3), each from a point of the story; a change that does not read is dropped.
     history: list[MapPlaceChange] = Field(default_factory=list)
+    # A line that is a route (M4); none for any other shape.
+    route: Optional[MapRoute] = None
+
+    @field_validator("route", mode="before")
+    @classmethod
+    def _route(cls, value: Any) -> Any:
+        return value if isinstance(value, (dict, MapRoute)) else None
 
     @field_validator("history", mode="before")
     @classmethod
@@ -2616,8 +2660,15 @@ class MapDoc(BaseModel):
     # What one cell is, in `unit` (miles, paces, feet ...).
     cellSize: float = Field(default=1.0, gt=0, le=1_000_000)
     unit: str = Field(default="cells", max_length=20)
-    # How far a traveller goes in a day, in `unit` (none = not set): the Measure tool turns a distance into days with it.
+    # How far a traveller goes in a day, in `unit` (none = not set): the Measure tool turns a distance into days with it. On foot; and (M4) by cart, on
+    # horseback and by ship, for the routes.
     pace: Optional[float] = None
+    travel: Optional[MapTravel] = None
+
+    @field_validator("travel", mode="before")
+    @classmethod
+    def _travel(cls, value: Any) -> Any:
+        return value if isinstance(value, (dict, MapTravel)) else None
     terrains: list[MapTerrain] = Field(default_factory=list)
     layers: list[MapLayer] = Field(default_factory=list)
     # The terrain of every cell, row by row, as run pairs [index into `terrains`, how many cells, ...].

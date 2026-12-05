@@ -15,9 +15,10 @@ import { cellAt, fitView, measureText, panBy, pathLength, zoomAt, type MapView }
 import { moveStop, stopNear } from './mapJourneys'
 
 // Only a line is drawn point by point (M1): a biome area or a region is a shape placed with the Place a shape tool and reshaped by its points.
-export type MapTool = 'select' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'measure' | 'hand' | 'journey'
+// The Plan a route tool (M4) draws a line too, from one place to another.
+export type MapTool = 'select' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'route' | 'measure' | 'hand' | 'journey'
 type DrawTool = 'line'
-const drawsShape = (tool: MapTool): tool is DrawTool => tool === 'line'
+const drawsShape = (tool: MapTool): boolean => tool === 'line' || tool === 'route'
 
 export interface MapCanvasProps {
   draft: MapDraft
@@ -181,7 +182,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       const ctx = el.getContext('2d')
       if (!ctx) return
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
-      const pendingType = drawsShape(d.tool) ? d.tool : null
+      const pendingType = drawsShape(d.tool) ? 'line' as const : null
       drawMap(ctx, {
         width: size.width, height: size.height, dpr: window.devicePixelRatio || 1, view: viewRef.current, draft: d.draft, biomes: d.biomes,
         showGrid: d.showGrid, ink, selected: d.selected, selectedNode: nodeRef.current, journeys: d.journeys, itemCounts: d.itemCounts,

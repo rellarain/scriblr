@@ -7,7 +7,8 @@ import { hasPending, usePendingOpen } from '../links/worldNav'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
-import { FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, OrbitIcon, PathIcon, RedoIcon, RulerIcon, StampIcon, TextSizeIcon } from '../../../icons'
+import { FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, OrbitIcon, PathIcon, RedoIcon, RouteIcon, RulerIcon, StampIcon, TextSizeIcon } from '../../../icons'
+import { asRoute } from './mapRoutes'
 import MapCanvas, { type MapTool } from './MapCanvas'
 import { MapList } from './MapList'
 import { VersionBar } from './VersionBar'
@@ -47,12 +48,15 @@ const TOOLS: Array<{ tool: MapTool; label: string; Icon: typeof CursorIcon }> = 
   { tool: 'opening', label: 'Put a door or window in a wall', Icon: DoorIcon },
   { tool: 'label', label: 'Place a label', Icon: TextSizeIcon },
   { tool: 'line', label: 'Draw a line', Icon: PathIcon },
+  { tool: 'route', label: 'Plan a route', Icon: RouteIcon },
   { tool: 'measure', label: 'Measure a distance', Icon: RulerIcon },
   { tool: 'journey', label: 'Add a stop to a journey', Icon: FollowIcon },
   { tool: 'hand', label: 'Move the view', Icon: HandIcon },
 ]
 const NEW_LABEL_SIZE = 1.5
 const newChangeId = () => Math.random().toString(36).slice(2, 8)
+// What a route is drawn with (M4): a dashed way in the ink of the map, its points curves.
+const ROUTE_PEN: Pen = { style: 'dashed', color: null, width: 0.2, smooth: true, fill: null, opacity: 1, pattern: 'solid', political: null }
 
 // The view of a map, remembered on this computer for each map: its biomes, or its nations (planetary to regional maps).
 export type MapViewMode = 'biomes' | 'nations'
@@ -221,7 +225,11 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   function finishShape(_type: 'line', clicked: Array<[number, number]>): boolean {
     if (!draft) return false
     setBlocked(false)
-    const r = addShape(draft, 'line', clicked, linePen)
+    const made = addShape(draft, 'line', clicked, tool === 'route' ? ROUTE_PEN : linePen)
+    // A route runs from the place at its first point to the place at its last (M4).
+    const r = made && tool === 'route' && made.change
+      ? { ...made, change: { ...made.change, draft: { ...made.change.draft, shapes: made.change.draft.shapes.map(s => (s.id === made.id ? asRoute(shown ?? draft, s) : s)) } } }
+      : made
     if (!r || !m.apply(builtHere(r))) return false
     setPicked({ kind: 'shape', id: r.id })
     setFresh(null)
@@ -319,6 +327,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const path = draft ? mapPath(m.maps, draft.id) : []
   const hint = combineNow ? ({ merge: ' · pick the shape to merge with, Esc stops', cut: ' · pick the shape to cut out, Esc stops', split: ' · pick the line to split along, Esc stops' } as const)[combineNow.action]
     : tool === 'line' ? ' · click to add points, double-click or Enter to finish, Esc to cancel'
+      : tool === 'route' ? ' · click from a place along the way to another place; double-click or Enter to finish'
       : tool === 'shape' ? ' · drag a box to place the shape, or click to place it at its own size; then drag its points to reshape it'
         : tool === 'orbit' ? ' · press on a star and drag out to draw an orbit round it (a click: 4 cells round); planets dropped on it go round on it'
           : tool === 'opening' ? ` · click on a wall to put a ${openingKind} in it` : ''
@@ -387,7 +396,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
               <StoryBar draft={draft} points={points} at={at} onAt={pointId => setJourney(j => ({ ...j, atPoint: pointId }))} />
               <FloorBar m={m} draft={draft} />
               <MapCanvas
-                draft={shown ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={linePen} selected={selected} onSelect={setPicked}
+                draft={shown ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={tool === 'route' ? ROUTE_PEN : linePen} selected={selected} onSelect={setPicked}
                 onPlace={place} onPlaceShape={(box, at) => placeShape(box, at)} previewShape={box => previewShape(box)} onPlaceOrbit={placeOrbit} onPlaceOpening={placeOpening}
                 picking={combineNow !== null} onPick={pickToCombine}
                 onFinishShape={finishShape}
@@ -423,7 +432,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
               opening={{ kind: openingKind, width: openingWidth }} onOpening={next => { if (next.kind) setOpeningKind(next.kind); if (next.width !== undefined) setOpeningWidth(next.width); setTool('opening') }}
               pen={linePen} onPen={patch => setLinePen(old => ({ ...old, ...patch }))} onPreset={next => { setLinePen(next); setTool('line') }}
               regionPen={regionPen} onRegionPen={patch => setRegionPen(old => ({ ...old, ...patch }))} onRegionPreset={next => { setRegionPen(next); makeTemplates('region') }}
-              selected={selected} fresh={selected !== null && fresh === selected.id} onDeleted={() => setPicked(null)}
+              selected={selected} fresh={selected !== null && fresh === selected.id} onDeleted={() => setPicked(null)} onPick={ref => { setPicked(ref); setFresh(null) }}
               scenes={scenes} onSetLocation={onSetLocation}
               points={points} cast={cast} journey={journey} onJourney={patch => setJourney(j => ({ ...j, ...patch }))} onJourneyTool={() => setTool('journey')}
             />

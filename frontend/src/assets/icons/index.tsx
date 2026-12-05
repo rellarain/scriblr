@@ -1055,6 +1055,15 @@ export function OrbitIcon(props: IconProps) {
   </IconBase>
 }
 
+// Two places joined by a dashed way: plan a route (M4).
+export function RouteIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M6 17c4 0 4-10 9-10" strokeDasharray="2.5 2.5" />
+    <circle cx="6" cy="17" r="2.4" />
+    <path d="M18 3.5a3 3 0 0 1 3 3c0 2.2-3 5-3 5s-3-2.8-3-5a3 3 0 0 1 3-3z" />
+  </IconBase>
+}
+
 // A curved line with a point at each end: draw a line.
 export function PathIcon(props: IconProps) {
   return <IconBase {...props}>

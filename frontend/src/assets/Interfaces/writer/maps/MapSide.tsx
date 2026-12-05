@@ -16,6 +16,8 @@ import { ORBIT_RADIUS, ORBIT_TURN } from './mapOrbits'
 import { OPENING_KINDS, OPENING_WIDTH, editOpening, isWall, withoutOpening } from './mapOpenings'
 import { FLOOR_NAME_MAX, FLOOR_RANGE, floorName } from './mapFloors'
 import { ShapeTools, ShapesPanel, type ShapeSource } from './ShapesPanel'
+import { RoutesPanel } from './RoutesPanel'
+import { TRAVEL_MODES, speedsOf } from './mapRoutes'
 import type { CombineAction } from './mapCombine'
 import { markerName } from './mapShapeSeed'
 import { looksLikePlaceKey } from './placesStore'
@@ -26,7 +28,7 @@ import { LEVELS, defaultsFor, heightRangeOf, levelDef, levelsBelow, nextLevelDow
 import { formatHeight, heightUnit, roundNice, unitsOf, type ConvertMode } from './mapUnits'
 import {
   LAYER_NAMES, MAP_TITLE_MAX, addLayer, moveLayer, removeLayer, renameLayer, resize, setScale, setTitle,
-  descendantIds, environmentLocked, setAppliesFrom, setBase, setFloor, setHeightRange, setLevel, setOverlay, setPace, setParent, setUnits, toggleLayer, type MapDraft,
+  descendantIds, environmentLocked, setAppliesFrom, setBase, setFloor, setHeightRange, setLevel, setOverlay, setPace, setParent, setTravel, setUnits, toggleLayer, type MapDraft,
 } from './mapModel'
 import type { Maps } from './useMaps'
 import { ForReadersPanel } from './ForReadersPanel'
@@ -97,10 +99,11 @@ export interface MapSideProps {
   regionPen: Pen
   onRegionPen: (patch: Partial<Pen>) => void
   onRegionPreset: (pen: Pen) => void
-  // The chosen symbol or label (null = none); `fresh` is true for one that was just made (its text takes the cursor).
+  // The chosen symbol or label (null = none); `fresh` is true for one that was just made (its text takes the cursor); and choosing one (a route from Routes).
   selected: ItemRef | null
   fresh: boolean
   onDeleted: () => void
+  onPick: (ref: ItemRef) => void
   // The scenes of the project, and how to give one another location (for the places and the old-locations tool).
   scenes: ScenePlace[]
   onSetLocation?: (sceneId: string, location: string) => void
@@ -120,6 +123,7 @@ export function MapSide(p: MapSideProps) {
       <LinesPanel pen={pen} onPen={onPen} onPreset={onPreset} level={draft.level} />
       {levelDef(draft.level).drawn === 'materials' && <OpeningsPanel value={p.opening} onChange={p.onOpening} />}
       <LayerPanel m={m} draft={draft} />
+      <RoutesPanel m={m} draft={draft} points={points} at={journey.atPoint} cast={cast} onPick={p.onPick} />
       <JourneysPanel m={m} draft={draft} points={points} cast={cast} state={journey} onState={onJourney} onTool={onJourneyTool} />
       <MapFieldsPanel m={m} draft={draft} points={points} />
       <ExportPanel draft={draft} biomes={p.biomes} />
@@ -903,9 +907,21 @@ function MapFieldsPanel({ m, draft, points }: { m: Maps; draft: MapDraft; points
         <Field label="A day's travel" short>
           <span className="mapRow">
             <CommitNumber label="How far a traveller goes in a day" value={draft.pace ?? 0} min={0} max={1_000_000} step="any" onCommit={n => m.apply(setPace(draft, n > 0 ? n : null))} />
-            <span className="mapHint">{draft.unit} (0: not set)</span>
+            <span className="mapHint">{draft.unit} on foot (0: not set)</span>
           </span>
         </Field>
+        {/* The other ways of travel, for the routes (M4); 0 = about so many times a walker's. */}
+        {TRAVEL_MODES.filter(t => t.id !== 'foot').map(t => {
+          const mode = t.id as 'cart' | 'horse' | 'ship'
+          return (
+            <Field key={mode} label={t.name} short>
+              <span className="mapRow">
+                <CommitNumber label={`How far a traveller goes in a day ${t.short}`} value={draft.travel?.[mode] ?? 0} min={0} max={1_000_000} step="any" onCommit={n => m.apply(setTravel(draft, mode, n > 0 ? n : null))} />
+                <span className="mapHint">{draft.travel?.[mode] ? draft.unit : speedsOf(draft)[mode] !== null ? `about ${speedsOf(draft)[mode]} ${draft.unit}` : draft.unit}</span>
+              </span>
+            </Field>
+          )
+        })}
         {levelDef(draft.level).drawn === 'biomes' && (
           <Field label={`Height range (${heightUnit(draft.units)})`} short>
             <span className="mapRow">

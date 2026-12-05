@@ -479,7 +479,14 @@ export interface MapShape {
   history?: MapPlaceChange[]
   // Drawn faded and broken: a ruined place on the map shown at a point (that view's only; never saved).
   ruined?: boolean
+  // A line that is a route (M4): the places it runs from and to, and the ways it can be travelled.
+  route?: MapRoute | null
 }
+// The ways to travel a route, and a route: the ids of the places (shapes of the map) at its start and end ('' = none) and the ways it can be travelled (one at least).
+export type MapTravelMode = 'foot' | 'cart' | 'horse' | 'ship'
+export interface MapRoute { start: string; end: string; modes: MapTravelMode[] }
+// How far each way goes in a day, in the map's unit, beside the day's travel on foot (`pace`); none = about so many times a walker's.
+export interface MapTravel { cart?: number | null; horse?: number | null; ship?: number | null }
 // A change of a place at a point of the story (`at`, an outline chapter or scene): built there (not there before), changed (`points`, its shape from then on;
 // none = as before), ruined or gone; with a few words ("the fire").
 export type MapPlaceState = 'built' | 'changed' | 'ruined' | 'gone'
@@ -525,8 +532,9 @@ export interface MapDoc {
   // What one cell is, in `unit` (km, mi, m, ft, or a custom unit such as paces).
   cellSize: number
   unit: string
-  // How far a traveller goes in a day, in `unit` (null = not set).
+  // How far a traveller goes in a day, in `unit` (null = not set): on foot; and by cart, on horseback and by ship (M4).
   pace: number | null
+  travel?: MapTravel | null
   layers: MapLayer[]
   labels: MapLabel[]
   shapes: MapShape[]

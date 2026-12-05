@@ -107,6 +107,13 @@ export function setPace(draft: MapDraft, pace: number | null): Change {
   return next === draft.pace ? null : change(draft, { pace: next })
 }
 
+// How far a way of travel goes in a day (M4: by cart, on horseback, by ship; null = about so many times a walker's).
+export function setTravel(draft: MapDraft, mode: 'cart' | 'horse' | 'ship', value: number | null): Change {
+  const next = value !== null && Number.isFinite(value) && value > 0 ? Math.min(value, 1_000_000) : null
+  if ((draft.travel?.[mode] ?? null) === next) return null
+  return change(draft, { travel: { ...(draft.travel ?? {}), [mode]: next } })
+}
+
 // A floor's place among the floors of its building and its name (a map that is not a floor has none).
 export function setFloor(draft: MapDraft, patch: Partial<MapFloor>): Change {
   if (!draft.floor) return null
