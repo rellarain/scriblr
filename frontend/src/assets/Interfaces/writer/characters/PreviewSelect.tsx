@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronDownIcon } from '../../../icons'
-import type { Option } from './portrait/library'
+
+// A choice: an id and its name.
+export interface Option { id: string; name: string }
 
 // A dropdown whose choices are pictures: the button shows the chosen one (its picture and its name) and opens a grid of every choice drawn as it would be, each beside its name.
 // It is a listbox: the arrow keys move over the choices (a row at a time too, when they lie in a grid), Home and End go to the first and the last, Enter or Space chooses, Escape

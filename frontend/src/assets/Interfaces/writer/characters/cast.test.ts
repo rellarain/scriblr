@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { CharacterDoc } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
-import { defaultPortrait } from './portrait/defaults'
 import { buildCharacterFile, importCharacters, importRows, parseCharacterFile } from './charFile'
+import { defaultLook } from './creator/look'
 import { SHEET_H, SHEET_W, sheetFileName, sheetSvg, wrapText } from './sheet'
 
 const person = (id: string, name: string, over: Partial<CharacterDoc> = {}): CharacterDoc => ({ ...newCharacter(id, { name }, 0), ...over })
@@ -20,26 +20,28 @@ describe('character files', () => {
     expect(buildCharacterFile(cast).characters).toHaveLength(3)
   })
 
-  it('are read back, with the portrait repaired', () => {
-    const text = JSON.stringify({ ...buildCharacterFile(cast), characters: [{ ...cast[0], portrait: { skin: 'red', hairStyle: 'twists', eyeSize: 9 } }, { id: '', name: 'x' }, 'bad'] })
+  it('are read back, the characters that read and their looks and older portraits as they were', () => {
+    const look = { ...defaultLook(), pose: 'sitting' }
+    const text = JSON.stringify({ ...buildCharacterFile(cast), characters: [{ ...cast[0], creatorLook: look, portrait: { hairStyle: 'twists' } }, { id: '', name: 'x' }, 'bad'] })
     const parsed = parseCharacterFile(text)
     expect(parsed.ok).toBe(true)
     if (parsed.ok) {
       expect(parsed.file.characters).toHaveLength(1)
-      expect(parsed.file.characters[0].portrait).toMatchObject({ skin: defaultPortrait().skin, hairStyle: 'twists', eyeSize: 1.3 })
+      expect(parsed.file.characters[0].creatorLook).toEqual(look)
+      expect(parsed.file.characters[0].portrait).toEqual({ hairStyle: 'twists' })
     }
   })
 
-  it('carry the portrait, and a file from before portraits gets the default one and keeps its old look', () => {
+  it('carry the look, and a file from before looks keeps its old portrait and look', () => {
     const made = person('a', 'Ada')
-    made.portrait = { ...made.portrait, hairLength: 'knee', hairTexture: '4A', tileColor: '#cfe0dc' }
+    made.creatorLook = { ...defaultLook(), tile: '#cfe0dc' }
     const file = buildCharacterFile([made])
-    expect(file.characters[0].portrait).toMatchObject({ hairLength: 'knee', hairTexture: '4A', tileColor: '#cfe0dc' })
+    expect(file.characters[0].creatorLook?.tile).toBe('#cfe0dc')
     const old = JSON.stringify({ format: 'scriblr-characters', version: 1, exportedAt: '', characters: [{ id: 'z', name: 'Zed', look: { hair: 'braid' } }] })
     const parsed = parseCharacterFile(old)
     expect(parsed.ok).toBe(true)
     if (parsed.ok) {
-      expect(parsed.file.characters[0].portrait).toEqual(defaultPortrait())
+      expect(parsed.file.characters[0].portrait).toEqual({})
       expect(parsed.file.characters[0].look).toEqual({ hair: 'braid' })
     }
   })
@@ -54,7 +56,7 @@ describe('character files', () => {
 
   it('import as new characters, with the links between them on the new ids, or replace one that clashes', async () => {
     const file = buildCharacterFile(cast, ['a', 'b'])
-    const existing = [{ id: 'b', name: 'Bram', order: 0, updatedAt: '', portrait: defaultPortrait() }]
+    const existing = [{ id: 'b', name: 'Bram', order: 0, updatedAt: '' }]
     expect(importRows(file, existing).map(r => !!r.clash)).toEqual([false, true])
     const created: string[] = []
     const put: CharacterDoc[] = []

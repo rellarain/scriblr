@@ -1,7 +1,5 @@
 import type { CreatorBody, CreatorPart, CreatorPin, CreatorPoint, CreatorShape } from '../../../../../api/types'
-import { defaultPortrait } from '../portrait/defaults'
-import { drawnOf } from '../portrait/scene'
-import { rigOf } from '../portrait/rig'
+import { BASE_RIG } from './baseRig'
 import { clamp, lerp } from './geometry'
 import { clipU, limbHalf, limbOutline, limbShadow, pt, shape, torsoGeo, torsoShadow, type LimbId, type TorsoGeo } from './starterGeo'
 
@@ -289,7 +287,7 @@ function scarf(T: TorsoGeo): CreatorPart {
 
 // Glasses: a frame round each eye (an outline round and back inside, so the eye shows through), the arms to the ears and the bridge, on the portrait builder's adult face.
 function glasses(body: CreatorBody, id: string, name: string, square: boolean): CreatorPart {
-  const g = rigOf(drawnOf(defaultPortrait()))
+  const g = BASE_RIG
   const hp = (x: number, y: number, corner = false) => pt((x - 100) / body.head.half, (y - body.head.top) / (body.head.chin - body.head.top), corner)
   const ew = g.eyeHW * 1.45, eh = g.eyeHW * 1.02, t = 1.5, n = square ? 4 : 2
   const ring = (cx: number, cy: number) => {

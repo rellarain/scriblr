@@ -1,7 +1,5 @@
 import type { CharacterLibrary, CreatorBody, CreatorItemPicture, CreatorPalette, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorShape } from '../../../../../api/types'
-import { defaultPortrait } from '../portrait/defaults'
-import { drawnOf } from '../portrait/scene'
-import { rigOf } from '../portrait/rig'
+import { BASE_RIG } from './baseRig'
 import { figureOf, torsoWidth } from './figure'
 import { lerp, type Pt } from './geometry'
 import { clipU, limbOutline, limbShadow, pt, round, shape, torsoGeo, torsoShadow } from './starterGeo'
@@ -11,8 +9,8 @@ import { clothesParts } from './starterClothes'
 
 // The starter set of the character creator's library, as Claude draws it (C2): the base body measured from the portrait builder's average adult and the C1 prototype's
 // proportions, and the parts drawn in their areas' frames. `npm run creator-seed` writes it to backend/app/seed/character_library.json, what a new install starts from.
-// C2a: the base body and the bare body's parts. C2b: the face and hair, taken from the portrait builder's drawings (starterFace.json, written by
-// `npm run creator-portrait` from scripts/creator-seed/fromPortrait.ts), and the six poses. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
+// C2a: the base body and the bare body's parts. C2b: the face and hair, taken from the portrait builder's drawings (starterFace.json: written by a converter of the
+// portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
 // `npm run creator-items` from scripts/creator-seed/itemArt.ts).
 
 export const SEED_VERSION = 4
@@ -21,7 +19,7 @@ type P = CreatorPoint
 
 // ---- the base body ----
 export function baseBody(): CreatorBody {
-  const g = rigOf(drawnOf(defaultPortrait()))
+  const g = BASE_RIG
   const H = g.chin - g.top
   const heads = 7.5
   const below = g.H * heads - H

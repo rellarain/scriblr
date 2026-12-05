@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter } from '../../../../api/charactersApi'
-import type { CharacterDoc, CharacterPortrait, CharacterSummary, CreatorLook, LegacyLook } from '../../../../api/types'
+import type { CharacterDoc, CharacterSummary, CreatorLook, LegacyLook, LegacyPortrait } from '../../../../api/types'
+import { defaultLook, lookOf } from './creator/look'
 import { notifyCastChanged } from './castStore'
 import { buildCharacterFile, importCharacters, type CharacterChoice, type CharacterFile, type CharacterImportResult } from './charFile'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
@@ -94,13 +95,13 @@ export function useCharacters(projectId: string | null) {
     }
   }, [projectId, show])
 
-  // A new character (from a portrait and a look, to copy one or to keep an aged one). It is opened.
-  const create = useCallback(async (name?: string, start?: { portrait?: CharacterPortrait; look?: LegacyLook; creatorLook?: CreatorLook | null }): Promise<string | null> => {
+  // A new character (with the default look, or from another's look, to copy one or to keep an aged one; an older portrait and look are kept with a copy). It is opened.
+  const create = useCallback(async (name?: string, start?: { portrait?: LegacyPortrait; look?: LegacyLook; creatorLook?: CreatorLook | null }): Promise<string | null> => {
     if (!projectId) return null
     setNotice(undefined)
     try {
       await autosaveRef.current.flush()
-      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look, creatorLook: start?.creatorLook ?? null })
+      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look, creatorLook: start?.creatorLook ?? defaultLook() })
       setCast(list => [...list, summaryOf(d)])
       const mine = ++token.current
       const session = startSession(d)
@@ -118,7 +119,7 @@ export function useCharacters(projectId: string | null) {
     try {
       await autosaveRef.current.flush()
       const source = sessions.current.get(id)?.doc ?? (await getCharacter(projectId, id))
-      return await create(`${source.name} (copy)`.slice(0, 120), { portrait: source.portrait, look: source.look, creatorLook: source.creatorLook ?? null })
+      return await create(`${source.name} (copy)`.slice(0, 120), { portrait: source.portrait, look: source.look, creatorLook: lookOf(source) })
     } catch (err) {
       setNotice(message(err, 'The character could not be copied.'))
       return null
@@ -199,10 +200,6 @@ export function useCharacters(projectId: string | null) {
     touched(next)
   }, [touched])
 
-  // A change of the portrait: `patch` is merged into it.
-  const setPortrait = useCallback((patch: Partial<CharacterPortrait> | ((portrait: CharacterPortrait) => CharacterPortrait), group: string | null = null) => {
-    edit(d => ({ ...d, portrait: typeof patch === 'function' ? patch(d.portrait) : { ...d.portrait, ...patch } }), group)
-  }, [edit])
   const rename = useCallback((name: string) => edit(d => (name.trim() === '' || name === d.name ? d : { ...d, name: name.trim().slice(0, 120) }), 'name'), [edit])
 
   const undo = useCallback(() => {
@@ -227,11 +224,11 @@ export function useCharacters(projectId: string | null) {
 
   return useMemo(() => ({
     status, loadError, reload: load, cast, openId, doc, rev, notice,
-    open, create, duplicate, remove, exportFile, importFile, edit, setPortrait, rename, undo, redo, canUndo, canRedo,
+    open, create, duplicate, remove, exportFile, importFile, edit, rename, undo, redo, canUndo, canRedo,
     saveStatus: combineSaveStatus(autosave),
     saveCountdown: combineCountdown(autosave),
     saveNow: autosave.flush,
-  }), [status, loadError, load, cast, openId, doc, rev, notice, open, create, duplicate, remove, exportFile, importFile, edit, setPortrait, rename, undo, redo, canUndo, canRedo, autosave])
+  }), [status, loadError, load, cast, openId, doc, rev, notice, open, create, duplicate, remove, exportFile, importFile, edit, rename, undo, redo, canUndo, canRedo, autosave])
 }
 
 export type Characters = ReturnType<typeof useCharacters>

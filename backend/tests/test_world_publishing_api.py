@@ -272,3 +272,20 @@ def test_no_warning_when_the_reveal_is_in_time(client: TestClient) -> None:
 
 def test_other_books_have_no_extras(client: TestClient) -> None:
     assert client.get("/api/reader/books/nope/extras").status_code == 404
+
+
+def test_the_look_is_frozen_with_the_edition_and_given_to_the_readers_card(client: TestClient) -> None:
+    w = _world(client)
+    look = {"parts": {"hair": ["hair.afro"], "top": ["top.tank"]}, "colours": {"skin": "#8d5524"}, "tile": "#cfe0dc"}
+    ada = _share_character(client, w["pid"], "Ada", {"published": True}, creatorLook=look)
+    plain = _share_character(client, w["pid"], "Bram", {"published": True})
+    _publish(client, w)
+    # changed after publishing: the next edition shows it, this one does not
+    ada_doc = client.get(f"/api/projects/{w['pid']}/characters/{ada.id}").json()
+    ada_doc["creatorLook"]["parts"]["hair"] = ["hair.crop"]
+    client.put(f"/api/projects/{w['pid']}/characters/{ada.id}", json=ada_doc)
+    _read_to(client, w, 1)
+    cards = {c["name"]: c for c in _extras(client, w)["characters"]}
+    assert cards["Ada"]["creatorLook"]["parts"]["hair"] == ["hair.afro"] and cards["Ada"]["creatorLook"]["tile"] == "#cfe0dc"
+    # a character whose look was never made has none: the reader draws the look its portrait becomes
+    assert cards["Bram"]["creatorLook"] is None and cards["Bram"]["portrait"] and plain.creatorLook is None

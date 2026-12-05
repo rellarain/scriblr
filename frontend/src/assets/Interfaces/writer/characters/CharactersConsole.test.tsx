@@ -6,7 +6,7 @@ import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { charactersBackend } from '../../../../test/charactersBackend'
 import CharactersConsole from './CharactersConsole'
 import { lookOfPortrait } from './creator/look'
-import { readableInk } from './portrait/colour'
+import { readableInk } from './creator/geometry'
 import { LIST_WIDTH_KEY } from './listWidth'
 import { __resetSettingsForTests } from '../../../../settings/settingsStore'
 

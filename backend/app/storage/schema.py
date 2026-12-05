@@ -3828,8 +3828,10 @@ class EditionCharacter(BaseModel):
     name: str
     revealAt: Optional[int] = None
     look: CharacterLook
-    # How the card is drawn; an edition made before portraits has none (the reader's view then draws the default portrait).
+    # How the card is drawn: the look (C3; an edition made before looks has none) and the older portrait, the look's source until it is made (an edition made before
+    # portraits has none: the reader's view then draws the default look).
     portrait: Optional[CharacterPortrait] = None
+    creatorLook: Optional[CreatorLook] = None
     fields: list[EditionCharacterField] = Field(default_factory=list)
     relationships: list[EditionRelationship] = Field(default_factory=list)
     relationshipsRevealAt: Optional[int] = None
@@ -3838,6 +3840,11 @@ class EditionCharacter(BaseModel):
     @classmethod
     def _edition_portrait(cls, value: Any) -> Any:
         return _portrait_or_none(value)
+
+    @field_validator("creatorLook", mode="before")
+    @classmethod
+    def _edition_look(cls, value: Any) -> Any:
+        return creator_look_or_none(value)
 
 
 

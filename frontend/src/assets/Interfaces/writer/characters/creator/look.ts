@@ -1,8 +1,7 @@
-import type { CharacterLibrary, CharacterPortrait, CreatorBodySliders, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot } from '../../../../../api/types'
+import type { CharacterLibrary, CreatorBodySliders, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot, LegacyPortrait } from '../../../../../api/types'
 import { AGES, AVERAGE_BODY } from './figure'
 import { clamp, naturalLips } from './geometry'
 import { HAIRSTYLES } from './hairstyles'
-import { normalizePortrait } from '../portrait/defaults'
 
 // A character's look in the creator: the look a new character starts with, the writer's choices (a part of a category, the body's presets and sliders, a colour), the
 // words beside the sliders, a roll of the dice, and the look an old portrait becomes (the portrait builder's choices, which the starter set was drawn from).
@@ -182,6 +181,35 @@ export function rollLook(lib: CharacterLibrary, look: CreatorLook, rnd: () => nu
 }
 
 // ---- an old portrait ----
+// The older portrait card's choices (the portrait builder, taken out in C3c), read from the file as they were: an id or a colour that is not one is the portrait's
+// default. A character whose look has not been made yet is drawn in the look its portrait becomes.
+export interface OldPortrait {
+  age: string; build: string; chest: string; headShape: string; ears: string; eyes: string; brows: string; nose: string; mouth: string; facialHair: string
+  hairLength: string; hairTexture: string; hairStyle: string; hairFront: string; hairline: string; top: string
+  skin: string; hairColor: string; eyeColor: string; lipColor: string | null; topColor: string; tileColor: string
+  shoulderWidth: number; neckWidth: number
+}
+export const OLD_PORTRAIT: OldPortrait = {
+  age: 'adult', build: 'average', chest: 'average', headShape: 'oval', ears: 'average', eyes: 'almond', brows: 'soft', nose: 'straight', mouth: 'medium', facialHair: 'none',
+  hairLength: 'short', hairTexture: '1B', hairStyle: 'plain', hairFront: 'none', hairline: 'rounded', top: 'crew',
+  skin: '#d9a07a', hairColor: '#3a2a20', eyeColor: '#5a3a24', lipColor: null, topColor: '#2f4a5a', tileColor: '#e6d6c3',
+  shoulderWidth: 1, neckWidth: 1,
+}
+const HEX = /^#[0-9a-fA-F]{6}$/
+const ID = /^[a-z0-9]{1,40}$/i
+export function readOldPortrait(raw: LegacyPortrait | null | undefined): OldPortrait {
+  const p = raw ?? {}
+  const out = { ...OLD_PORTRAIT } as Record<string, unknown>
+  for (const [k, d] of Object.entries(OLD_PORTRAIT)) {
+    const v = p[k]
+    if (typeof d === 'number') out[k] = typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0.5, 1.5) : d
+    else if (k === 'lipColor') out[k] = typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : null
+    else if (/Color$|^skin$/.test(k)) out[k] = typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : d
+    else out[k] = typeof v === 'string' && ID.test(v.trim()) ? v.trim() : d
+  }
+  return out as unknown as OldPortrait
+}
+
 const LENGTH_ORDER = ['bald', 'buzzed', 'short', 'chin', 'shoulder', 'chest', 'stomach', 'hip', 'knee', 'body', 'rapunzel']
 // The portrait's tops (by their neckline) as the starter set's.
 const TOP_OF: Record<string, string> = {
@@ -192,7 +220,7 @@ const BUILD_OF: Record<string, Partial<CreatorBodySliders>> = { average: {}, sli
 
 // The hairstyle of the starter set nearest the portrait's hair: the same length counts most, then the style, the texture (its number, then its letter), the front and
 // the hairline. Bald is none.
-export function hairOfPortrait(p: Pick<CharacterPortrait, 'hairLength' | 'hairTexture' | 'hairStyle' | 'hairFront' | 'hairline'>): string | null {
+export function hairOfPortrait(p: Pick<OldPortrait, 'hairLength' | 'hairTexture' | 'hairStyle' | 'hairFront' | 'hairline'>): string | null {
   if (p.hairLength === 'bald') return null
   const li = LENGTH_ORDER.indexOf(p.hairLength)
   let best: string | null = null, score = -Infinity
@@ -209,15 +237,18 @@ export function hairOfPortrait(p: Pick<CharacterPortrait, 'hairLength' | 'hairTe
 }
 
 // The look a character is drawn in: the creator's, else the one its portrait becomes.
-export function lookOf(c: { portrait?: CharacterPortrait | null; creatorLook?: CreatorLook | null }): CreatorLook {
-  return c.creatorLook ?? lookOfPortrait(normalizePortrait(c.portrait))
+export function lookOf(c: { portrait?: LegacyPortrait | null; creatorLook?: CreatorLook | null }): CreatorLook {
+  return c.creatorLook ?? lookOfPortrait(c.portrait)
 }
 
 // The colour of a character's tile (their card in the cast list is that colour).
-export const tileOf = (c: { portrait?: CharacterPortrait | null; creatorLook?: CreatorLook | null }): string =>
-  (c.creatorLook ? c.creatorLook.tile : c.portrait?.tileColor) || DEFAULT_TILE
+export const tileOf = (c: { portrait?: LegacyPortrait | null; creatorLook?: CreatorLook | null }): string =>
+  (c.creatorLook ? c.creatorLook.tile : readOldPortrait(c.portrait).tileColor) || DEFAULT_TILE
 
-export function lookOfPortrait(p: CharacterPortrait): CreatorLook {
+// The look an old portrait becomes: the same head shape, ears, eyes, brows, nose, mouth and facial hair (the starter set was drawn from them), the nearest hairstyle, the
+// build, the age, the colours, a top of its neckline in its colour with trousers and shoes, and its tile.
+export function lookOfPortrait(raw: LegacyPortrait | null | undefined): CreatorLook {
+  const p = readOldPortrait(raw)
   const hair = hairOfPortrait(p)
   const top = p.top && p.top !== 'none' ? TOP_OF[p.top] ?? 'tee' : null
   const look: CreatorLook = {

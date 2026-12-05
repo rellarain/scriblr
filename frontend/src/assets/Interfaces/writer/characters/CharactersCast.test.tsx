@@ -7,7 +7,7 @@ import { charactersBackend } from '../../../../test/charactersBackend'
 import { SceneCast } from './SceneCast'
 import CharactersConsole from './CharactersConsole'
 import { buildCharacterFile } from './charFile'
-import { lookOfPortrait } from './creator/look'
+import { lookOf, lookOfPortrait } from './creator/look'
 
 const saved = vi.hoisted(() => vi.fn())
 vi.mock('../maps/mapExport', async importOriginal => ({ ...(await importOriginal<typeof import('../maps/mapExport')>()), saveBlob: saved }))
@@ -75,7 +75,7 @@ describe('the cast section', () => {
     await user.click(age.getByRole('button', { name: 'Make a copy at this age' }))
     await waitFor(() => expect(bodies(backend, 'POST').at(-1)?.name).toBe('Ada, elderly'))
     // the copy has the look at that age (the rest of it as Ada's), and her portrait as it was
-    expect(bodies(backend, 'POST').at(-1).creatorLook).toMatchObject({ body: { age: 'elderly' }, colours: { skin: trio()[0].portrait.skin } })
+    expect(bodies(backend, 'POST').at(-1).creatorLook).toMatchObject({ body: { age: 'elderly' }, colours: { skin: lookOf(trio()[0]).colours.skin } })
     expect(bodies(backend, 'POST').at(-1).portrait).toEqual(trio()[0].portrait)
   })
 

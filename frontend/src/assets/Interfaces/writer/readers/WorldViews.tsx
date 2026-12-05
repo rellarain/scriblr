@@ -38,7 +38,7 @@ export function MapView({ doc, biomes }: { doc: MapDoc; biomes?: Record<string, 
 export function CharacterCard({ card, onOpen, shown, focused = false }: { card: ReaderCharacter; onOpen?: (id: string) => void; shown?: ReadonlySet<string>; focused?: boolean }) {
   return (
     <article className={focused ? 'wvCard wvCard--focus' : 'wvCard'} id={`wvCard-${card.id}`} aria-label={card.name}>
-      <div className="wvCardArt"><CharacterArt portrait={card.portrait} crop="bust" label={`${card.name}, portrait`} className="wvArt" /></div>
+      <div className="wvCardArt"><CharacterArt portrait={card.portrait} look={card.creatorLook} crop="bust" label={`${card.name}, portrait`} className="wvArt" /></div>
       <div className="wvCardBody">
         <h4 className="wvCardName">{card.name}</h4>
         {card.fields.length === 0 && <p className="rvHint">Nothing more is told yet.</p>}

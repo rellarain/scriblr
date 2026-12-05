@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { CharacterPortrait, CreatorLook } from '../../../../api/types'
+import type { CreatorLook, LegacyPortrait } from '../../../../api/types'
 import { CheckIcon, CloseIcon, CopyIcon, ExportIcon, ImportIcon, PlusIcon, TrashIcon } from '../../../icons'
 import SideResizer from '../levels/SideResizer'
 import { saveBlob } from '../maps/mapExport'
@@ -9,14 +9,14 @@ import { clampListWidth, LIST_DEFAULT_W, LIST_WIDTH_KEY, listVars } from './list
 import { tileOf } from './CharacterArt'
 import { DEFAULT_TILE } from './creator/look'
 import { PortraitCard } from './PortraitCard'
-import { readableInk } from './portrait/colour'
+import { readableInk } from './creator/geometry'
 import type { Characters } from './useCharacters'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 
 // The colours a character's card is drawn in: the colour of their tile as the background, and an ink that can be read on it (the tile can be any colour at all). They
 // are the character's own, so they are set on the card itself and the stylesheet only refers to them.
-function cardColours(c: { portrait?: CharacterPortrait | null; creatorLook?: CreatorLook | null }): CSSProperties {
+function cardColours(c: { portrait?: LegacyPortrait | null; creatorLook?: CreatorLook | null }): CSSProperties {
   const wanted = tileOf(c)
   const tile = HEX.test(wanted) ? wanted : DEFAULT_TILE
   return { '--cardBg': tile, '--cardInk': readableInk(tile) } as CSSProperties

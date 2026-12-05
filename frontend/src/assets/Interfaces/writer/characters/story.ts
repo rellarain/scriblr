@@ -3,7 +3,6 @@ import { CHARACTER_MAX_STATES } from '../../../../api/types'
 import { buildChildIndex } from '../outlineTree'
 import { lookOf, lookOfPortrait } from './creator/look'
 import { lookDiff } from './creator/words'
-import { normalizePortrait } from './portrait/defaults'
 
 // Pure helpers for the profile, the relationships and the story of a character: where in the book a state or a change sits, what is true at a point, how they look at a
 // point and how a look differs from the one before, and the family tree. The story points are the chapters and scenes of the outline, in book order.
@@ -77,7 +76,7 @@ export function relationshipAt(rel: CharacterRelationship, points: StoryPoint[],
 // ---- how they look through the story ----
 // The look a state holds: the creator's look captured there, else the one an older captured portrait becomes; none = not captured.
 export function stateLook(s: CharacterState): CreatorLook | null {
-  return s.creatorLook ?? (s.portrait ? lookOfPortrait(normalizePortrait(s.portrait)) : null)
+  return s.creatorLook ?? (s.portrait ? lookOfPortrait(s.portrait) : null)
 }
 
 // How the character looks at a point: the look of the last state at or before it that holds one (a look holds until the next), else their look from the start (`from` is

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { CreatorLook } from '../../../../../api/types'
-import { defaultPortrait } from '../portrait/defaults'
 import { AGES } from './figure'
 import { HAIRSTYLES } from './hairstyles'
 import {
-  BODY_PRESETS, DEFAULT_TILE, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, defaultLook, hairOfPortrait, heightText, lookOfPortrait, presetOf,
-  rollLook, setColour, setPartColour, widthText, withPreset,
+  BODY_PRESETS, DEFAULT_TILE, OLD_PORTRAIT, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, defaultLook, hairOfPortrait, heightText, lookOfPortrait, presetOf,
+  readOldPortrait, rollLook, setColour, setPartColour, widthText, withPreset,
 } from './look'
 import { starterLibrary } from './starterSet'
 
@@ -120,7 +119,7 @@ describe('a roll of the dice', () => {
 
 describe('an old portrait as a look', () => {
   it('takes the face, the build, the age and the colours the portrait chose', () => {
-    const p = { ...defaultPortrait(), age: 'older', build: 'broad', headShape: 'heart', ears: 'large', eyes: 'monolid', brows: 'bushy', nose: 'roman', mouth: 'thin', facialHair: 'goatee', skin: '#8d5524', hairColor: '#9a958f', eyeColor: '#3f6b9a', lipColor: null, tileColor: '#d9d0ec', shoulderWidth: 1.1 }
+    const p = { ...OLD_PORTRAIT, age: 'older', build: 'broad', headShape: 'heart', ears: 'large', eyes: 'monolid', brows: 'bushy', nose: 'roman', mouth: 'thin', facialHair: 'goatee', skin: '#8d5524', hairColor: '#9a958f', eyeColor: '#3f6b9a', lipColor: null, tileColor: '#d9d0ec', shoulderWidth: 1.1 }
     const look = lookOfPortrait(p)
     expect(look.parts).toMatchObject({ head: ['head.heart'], ears: ['ears.large'], eyes: ['eyes.monolid'], brows: ['brows.bushy'], nose: ['nose.roman'], mouth: ['mouth.thin'], facialHair: ['facial.goatee'] })
     for (const [cat, chosen] of Object.entries(look.parts)) for (const id of chosen ?? []) expect(ids(cat).has(id), id).toBe(true)
@@ -132,19 +131,28 @@ describe('an old portrait as a look', () => {
   })
 
   it('dresses it in the top of the portrait\'s neckline, in its colour, with trousers and shoes', () => {
-    const look = lookOfPortrait({ ...defaultPortrait(), top: 'turtle', topColor: '#2f4a5a' })
+    const look = lookOfPortrait({ ...OLD_PORTRAIT, top: 'turtle', topColor: '#2f4a5a' })
     expect(look.parts).toMatchObject({ top: ['top.turtleneck'], bottom: ['bottom.trousers'], shoes: ['shoes.sneakers'] })
     expect(look.partColours).toEqual({ 'top.turtleneck': '#2f4a5a' })
-    expect(lookOfPortrait({ ...defaultPortrait(), top: 'sweetheart' }).parts.top).toEqual(['top.scoop'])
+    expect(lookOfPortrait({ ...OLD_PORTRAIT, top: 'sweetheart' }).parts.top).toEqual(['top.scoop'])
+  })
+
+  it('reads an old portrait as it was, an id or a colour that is not one as the default', () => {
+    expect(readOldPortrait(undefined)).toEqual(OLD_PORTRAIT)
+    expect(readOldPortrait({ skin: 'red', hairColor: '#ABCDEF', eyes: 'x'.repeat(60), age: 3, shoulderWidth: 9, lipColor: 'no' })).toMatchObject({
+      skin: OLD_PORTRAIT.skin, hairColor: '#abcdef', eyes: OLD_PORTRAIT.eyes, age: 'adult', shoulderWidth: 1.5, lipColor: null,
+    })
+    // the look an empty portrait becomes is a whole face with the usual clothes
+    expect(lookOfPortrait({}).parts).toMatchObject({ head: ['head.oval'], eyes: ['eyes.almond'], hair: ['hair.crop'], top: ['top.tee'] })
   })
 
   it('finds the nearest hairstyle: each of the starter set as itself, bald as none', () => {
     for (const [id, , h] of HAIRSTYLES) {
       expect(hairOfPortrait({ hairStyle: 'plain', hairFront: 'none', hairline: 'rounded', ...h }), id).toBe(`hair.${id}`)
     }
-    expect(hairOfPortrait({ ...defaultPortrait(), hairLength: 'bald' })).toBeNull()
-    expect(hairOfPortrait({ ...defaultPortrait() })).toBe('hair.crop')
+    expect(hairOfPortrait({ ...OLD_PORTRAIT, hairLength: 'bald' })).toBeNull()
+    expect(hairOfPortrait({ ...OLD_PORTRAIT })).toBe('hair.crop')
     // a length the starter set does not have takes the nearest
-    expect(hairOfPortrait({ ...defaultPortrait(), hairLength: 'knee', hairTexture: '1A' })).toBe('hair.verylong')
+    expect(hairOfPortrait({ ...OLD_PORTRAIT, hairLength: 'knee', hairTexture: '1A' })).toBe('hair.verylong')
   })
 })

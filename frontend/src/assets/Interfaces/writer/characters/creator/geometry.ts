@@ -1,5 +1,5 @@
 // The character creator's small geometry and colour helpers: numbers, a smooth closed outline through points (with corners), and the one shadow tone of a colour.
-// The outline and the shade are the portrait builder's (portrait/paths.ts, portrait/colour.ts), so the starter set drawn from it looks the same.
+// The outline and the shade were the portrait builder's (taken out in C3c), so the starter set drawn from it looks the same.
 
 export type Pt = [number, number]
 // A point of an outline in the figure's units; a third value 1 makes it a corner.
@@ -70,6 +70,26 @@ export function mix(a: string, b: string, t: number): string {
   const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255] }
   const x = rgb(a), y = rgb(b)
   return `#${x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join('')}`
+}
+
+// The relative luminance of a colour (WCAG), 0 for black and 1 for white; and the contrast of two colours, from 1 (the same) to 21 (black on white).
+export function luminance(h: string): number {
+  const [r, g, b] = hexRgb(h).map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+export function contrast(a: string, b: string): number {
+  const x = luminance(a), y = luminance(b)
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+// A colour to write on `bg` that can be read there: a very dark or a very light tone of the background's own hue (whichever contrasts more), and, for the mid-tones where
+// such a tone is not enough (only black or white reach 4.5 to 1 there), black or white. The text of a card that takes the character's tile colour, which can be any colour.
+export function readableInk(bg: string): string {
+  const [hu, s] = toHsl(bg)
+  const dark = fromHsl(hu, Math.min(s, 0.45), 0.08), light = fromHsl(hu, Math.min(s, 0.45) * 0.5, 0.96)
+  const best = contrast(dark, bg) >= contrast(light, bg) ? dark : light
+  if (contrast(best, bg) >= 4.5) return best
+  return contrast('#000000', bg) >= contrast('#ffffff', bg) ? '#000000' : '#ffffff'
 }
 
 // Lips that follow the skin (the portrait builder's natural lips): the skin a little darker, mixed a third of the way to a rose.

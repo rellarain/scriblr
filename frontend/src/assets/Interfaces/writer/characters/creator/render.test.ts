@@ -226,3 +226,13 @@ describe('a part\'s own colour, the lips and the crops (C3)', () => {
     expect(cropOf(d, 'portrait')).toEqual(d.portrait)
   })
 })
+
+describe('a face part the library does not have', () => {
+  it('draws the first of its category, and none stays none', () => {
+    const s = starterLibrary()
+    const firstEyes = s.parts.find(p => p.category === 'eyes')!.id
+    expect(partsOf(s, look({ parts: { eyes: ['eyes.from-a-newer-library'] } })).filter(p => p.category === 'eyes').map(p => p.id)).toEqual([firstEyes])
+    expect(partsOf(s, look({ parts: { brows: [] } })).some(p => p.category === 'brows')).toBe(false)
+    expect(partsOf(s, look({ parts: { hair: ['hair.gone'] } })).some(p => p.category === 'hair')).toBe(false)
+  })
+})

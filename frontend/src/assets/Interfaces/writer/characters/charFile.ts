@@ -1,5 +1,4 @@
 import type { CharacterCreate, CharacterDoc, CharacterSummary } from '../../../../api/types'
-import { normalizePortrait } from './portrait/defaults'
 import { emptyStory } from './story'
 
 // Characters as a file, to move to another project or keep: JSON with the characters as the project holds them, except that the relationships to characters that are not in
@@ -25,7 +24,8 @@ const withoutFigure = <T extends object>(o: T): T => { const { figure: _f, scene
 export type ParsedCharacterFile = { ok: true; file: CharacterFile } | { ok: false; error: string }
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-// A file's text: it must be a Scriblr character file of a version this app knows, with at least one character that has an id and a name (a portrait is repaired; a file from before portraits gets the default one, and keeps the old look as it was).
+// A file's text: it must be a Scriblr character file of a version this app knows, with at least one character that has an id and a name (its look and an older portrait
+// or look are kept as they are; the server repairs the look).
 export function parseCharacterFile(text: string): ParsedCharacterFile {
   let raw: unknown
   try { raw = JSON.parse(text) } catch { return { ok: false, error: 'This is not a character file: it is not readable JSON.' } }
@@ -37,7 +37,7 @@ export function parseCharacterFile(text: string): ParsedCharacterFile {
   for (const item of raw.characters) {
     if (!isRecord(item) || typeof item.id !== 'string' || item.id === '' || typeof item.name !== 'string' || seen.has(item.id)) continue
     seen.add(item.id)
-    const doc = withoutFigure({ ...emptyStory(), ...(item as unknown as CharacterDoc), portrait: normalizePortrait(item.portrait), appearances: [] })
+    const doc = withoutFigure({ ...emptyStory(), ...(item as unknown as CharacterDoc), portrait: isRecord(item.portrait) ? item.portrait : {}, appearances: [] })
     characters.push({ ...doc, states: (Array.isArray(doc.states) ? doc.states : []).map(withoutFigure) })
   }
   if (characters.length === 0) return { ok: false, error: 'None of the characters in this file can be read.' }

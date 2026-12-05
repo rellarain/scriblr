@@ -1,10 +1,8 @@
-import type { CharacterPortrait, CharacterProfile } from '../../../../api/types'
-import { optionName } from './portrait/registry'
-import { drawnOf } from './portrait/scene'
+import type { CharacterProfile } from '../../../../api/types'
 
-// The portrait in words. A character's appearance is written down as text (the fields below, kept in the profile); this turns the choices of the portrait (what the card is drawn
-// from) into a first draft of that text, so the author starts from something and changes it. The height, the voice and the distinguishing marks are the author's own: the
-// portrait has nothing to say about them. Pure; the console only decides which fields it fills.
+// The appearance in words. A character's appearance is written down as text (the fields below, kept in the profile); the creator's look gives a first draft of that text
+// (`creator/words.ts`, `describeLook`), so the author starts from something and changes it. This holds the fields, colours named as an author would name them, and the
+// word tables the draft uses. Pure; the console only decides which fields it fills.
 
 export const APPEARANCE_KEYS = ['height', 'build', 'skin', 'hair', 'eyes', 'face', 'voice', 'bearing', 'style', 'marks'] as const
 export type AppearanceKey = (typeof APPEARANCE_KEYS)[number]
@@ -111,7 +109,6 @@ export const AGE_WORDS: Record<string, string> = {
   infant: 'an infant', toddler: 'a toddler', child: 'a child', teen: 'a teenager', young: 'a young adult', adult: 'an adult', middle: 'a middle-aged person', older: 'an older person',
   elderly: 'an elderly person',
 }
-const BUILD_WORDS: Record<string, string> = { slight: 'slight build', average: 'average build', broad: 'broad build, broad through the shoulders', heavy: 'heavy build with a thick neck' }
 export const LENGTH_WORDS: Record<string, string> = {
   buzzed: 'buzzed', short: 'short', chin: 'chin-length', shoulder: 'shoulder-length', chest: 'chest-length', stomach: 'stomach-length', hip: 'hip-length', knee: 'knee-length',
   body: 'body-length', rapunzel: 'Rapunzel-length',
@@ -126,42 +123,6 @@ export const STYLE_WORDS: Record<string, string> = {
   topknot: 'in a top knot', halfup: 'worn half up', highpony: 'in a high ponytail', lowpony: 'in a low ponytail', pigtails: 'in pigtails', undercut: 'in an undercut',
   shavedside: 'with one side shaved', mohawk: 'in a mohawk', fade: 'in a fade', quiff: 'in a quiff', slicked: 'slicked back',
 }
-// Where hair that hangs lies is said as you look at the portrait (the left of the picture), since that is what the author sees.
-const PLACEMENT_WORDS: Record<string, string> = {
-  allleft: 'all brought forward on the left of the portrait', allright: 'all brought forward on the right of the portrait',
-  left: 'forward on the left of the portrait and behind on the right', right: 'forward on the right of the portrait and behind on the left', behind: 'all behind the shoulders',
-}
-const ENDS_WORDS: Record<string, string> = { in: 'with the ends curving in', out: 'with the ends curving out' }
-const TOP_WORDS: Record<string, string> = {
-  crew: 'crew-neck top', vneck: 'V-neck top', deepv: 'top with a deep V neckline', scoop: 'scoop-neck top', widescoop: 'top with a wide scoop neckline', boat: 'boat-neck top',
-  square: 'square-neck top', sweetheart: 'top with a sweetheart neckline', henley: 'henley', polo: 'polo shirt', mock: 'mock-neck top', turtle: 'turtleneck', cowl: 'cowl-neck top',
-  offshoulder: 'off-the-shoulder top', strapless: 'strapless top',
-}
-const FANTASY_EAR_WORDS: Record<string, string> = {
-  pointed: 'pointed ears', elf: 'elf ears', longelf: 'long elf ears swept up', goblin: 'large goblin ears', bat: 'tall bat-like ears', fin: 'finned ears',
-}
-const HORN_WORDS: Record<string, string> = {
-  nubs: 'small horns', devil: 'curved horns', ram: 'ram horns curled by the ears', bull: 'bull horns', long: 'long swept-back horns', unicorn: 'a single spiralled horn on the forehead',
-  antlers: 'small antlers', stag: 'stag antlers', brow: 'a row of spikes over the brow',
-}
-const HOOD_WORDS: Record<string, string> = {
-  hood: 'a hood drawn up', deep: 'a deep hood pulled low', pointed: 'a pointed hood', cowl: 'a loose cowl', down: 'a hood hanging down behind the neck',
-}
-const CROWN_WORDS: Record<string, string> = {
-  circlet: 'a circlet', gem: 'a gem circlet', diadem: 'a diadem', tiara: 'a tiara', laurel: 'a laurel wreath', flowers: 'a crown of flowers', spikes: 'a spiked crown', royal: 'a royal crown',
-}
-const NECKLACE_WORDS: Record<string, string> = {
-  chain: 'a fine chain', choker: 'a choker', beads: 'a string of beads', pearls: 'a pearl necklace', pendant: 'a round pendant on a chain', amulet: 'a gem amulet', locket: 'a locket',
-  medallion: 'a medallion', torc: 'a torc',
-}
-const ITEM_WORDS: Record<string, string> = {
-  staff: 'a staff', crook: 'a crooked staff', crystal: 'a crystal-topped staff', wand: 'a wand', book: 'a closed book', openbook: 'an open book', scroll: 'a scroll', lantern: 'a lantern',
-  torch: 'a lit torch', candle: 'a lit candle', goblet: 'a goblet', flower: 'a flower', quill: 'a quill',
-}
-const EYE_COUNT_WORDS: Record<string, string> = {
-  third: 'a third eye in the middle of the forehead', four: 'a second pair of eyes above the first', six: 'six eyes in all: a pair above, the usual pair and a pair on the cheeks',
-  cheeks: 'an extra pair of eyes on the cheeks', temples: 'an extra pair of eyes at the temples',
-}
 export const FRONT_WORDS: Record<string, string> = { none: '', centre: 'with a centre part', side: 'with a side part', back: 'swept back', bangs: 'with straight bangs', curtain: 'with curtain bangs', sidebangs: 'with side-swept bangs' }
 export const HAIRLINE_WORDS: Record<string, string> = {
   widow: 'a widow\u2019s peak', mshape: 'an M-shaped hairline', uneven: 'an uneven hairline', mature: 'a mature hairline', receding: 'a receding hairline', deep: 'a deeply receding hairline',
@@ -172,66 +133,6 @@ export const EXPRESSION_WORDS: Record<string, string> = {
   surprised: 'surprised', sleepy: 'sleepy', thoughtful: 'thoughtful',
 }
 
-function buildWords(p: CharacterPortrait): string {
-  const base = BUILD_WORDS[p.build] ?? `${lower(optionName('build', p.build))} build`
-  // The shoulders and the neck, when they are not the build's own.
-  const extras = [
-    p.shoulderWidth > 1.1 ? 'wide shoulders' : p.shoulderWidth < 0.9 ? 'narrow shoulders' : '',
-    p.neckWidth > 1.15 ? 'a thick neck' : p.neckWidth < 0.88 ? 'a slender neck' : '',
-  ].filter(Boolean)
-  return extras.length > 0 ? `${base}, with ${listed(extras)}` : base
-}
-
-const skinWords = (p: CharacterPortrait): string => `${cap(colourName(p.skin, 'skin'))} skin${p.age === 'older' || p.age === 'elderly' ? ', lined with age' : ''}`
-
-function hairWords(p: CharacterPortrait): string {
-  const drawn = drawnOf(p)
-  const young = ['infant', 'toddler', 'child'].includes(p.age)
-  const beard = p.facialHair === 'none' || young ? '' : `${article(optionName('facialHair', p.facialHair))} ${lower(optionName('facialHair', p.facialHair))}`
-  if (p.hairLength === 'bald') return ['Bald', beard].filter(Boolean).join('; ')
-  const colour = colourName(drawn.hairColor, 'hair')
-  const length = LENGTH_WORDS[p.hairLength] ?? lower(optionName('hairLength', p.hairLength))
-  const texture = p.hairLength === 'buzzed' ? '' : `${TEXTURE_WORDS[p.hairTexture] ?? lower(optionName('hairTexture', p.hairTexture))} `
-  const extras = [
-    STYLE_WORDS[p.hairStyle] ?? '', FRONT_WORDS[p.hairFront] ?? '', HAIRLINE_WORDS[p.hairline] ?? '',
-    PLACEMENT_WORDS[p.hairPlacement] ?? '', ENDS_WORDS[p.hairEnds] ?? '',
-    p.highlightColor ? `${colourName(p.highlightColor, 'hair')} highlights` : '',
-  ].filter(Boolean)
-  // The length, the texture and the colour are one phrase; the style, the front and the hairline follow it ("Chest-length wavy black hair, in two braids, with a side part").
-  const hair = `${cap(length)} ${texture}${colour} hair${extras.length > 0 ? `, ${extras.join(', ')}` : ''}`
-  return [hair, beard].filter(Boolean).join('; ')
-}
-
-function eyesWords(p: CharacterPortrait): string {
-  const size = p.eyeSize > 1.12 ? 'large ' : p.eyeSize < 0.88 ? 'small ' : ''
-  const set = p.eyeSpacing > 1.08 ? ', set wide apart' : p.eyeSpacing < 0.92 ? ', set close together' : ''
-  const colour = colourName(p.eyeColor, 'eye'), shape = `${size}${lower(optionName('eyes', p.eyes))}`
-  if (p.eyeCount === 'one') return `${cap(p.eyeStyle === 'blank' ? 'blank white' : colour)}, a single great eye in the middle of the face${p.eyeStyle === 'glowing' ? ', glowing' : ''}`
-  // The style of the eyes, then the extra ones.
-  const main = (() => {
-    switch (p.eyeStyle) {
-      case 'glowing': return `Glowing ${colour}, ${shape} eyes`
-      case 'solid': return `Solid ${colour}, ${shape} eyes with no whites`
-      case 'twocolour': return `${cap(colour)} and ${colourName(p.eyeColor2, 'eye')}, ${shape} eyes, one of each colour`
-      case 'slit': return `${cap(colour)}, ${shape} eyes with slit pupils`
-      case 'goat': return `${cap(colour)}, ${shape} eyes with horizontal pupils like a goat's`
-      case 'blank': return `Blank white, ${shape} eyes`
-      default: return `${cap(colour)}, ${shape} eyes`
-    }
-  })()
-  const more = EYE_COUNT_WORDS[p.eyeCount]
-  return `${main}${set}${more ? `, and ${more}` : ''}`
-}
-
-function faceWords(p: CharacterPortrait): string {
-  const head = optionName('headShape', p.headShape)
-  const brows = p.brows === 'none' ? 'no brows' : `${lower(optionName('brows', p.brows))} brows`
-  const nose = lower(optionName('nose', p.nose)), mouth = lower(optionName('mouth', p.mouth))
-  const fantasy = [FANTASY_EAR_WORDS[p.fantasyEars], HORN_WORDS[p.horns]].filter(Boolean)
-  const ears = fantasy.length > 0 ? `; ${fantasy.join(', ')}` : p.ears === 'protruding' ? '; ears that stick out' : ''
-  return `${cap(head === 'Pointed chin' ? 'pointed-chin' : lower(head))} face with ${brows}, ${article(nose)} ${nose} nose and ${article(mouth)} ${mouth} mouth${ears}`
-}
-
 // A metal in words: gold, silver, iron, copper (or the colour of cloth when it is none of these).
 export function metalName(hex: string): string {
   const [h, s, l] = hsl(hex)
@@ -239,38 +140,6 @@ export function metalName(hex: string): string {
   if (h >= 36 && h < 62 && s > 0.35) return 'gold'
   if (h >= 14 && h < 36 && s > 0.35 && l < 0.58) return 'copper'
   return colourName(hex, 'cloth')
-}
-
-function styleWords(p: CharacterPortrait): string {
-  const colour = colourName(p.topColor, 'cloth')
-  const worn = [`${article(colour)} ${colour} ${TOP_WORDS[p.top] ?? `${lower(optionName('top', p.top))} top`}`]
-  if (HOOD_WORDS[p.hood]) worn.push(`${colourName(p.hoodColor, 'cloth')} ${HOOD_WORDS[p.hood].replace(/^an? /, '')}`)
-  if (CROWN_WORDS[p.crown]) worn.push(`${metalName(p.crownColor)} ${CROWN_WORDS[p.crown].replace(/^an? /, '')}`)
-  if (NECKLACE_WORDS[p.necklace]) worn.push(`${metalName(p.necklaceColor)} ${NECKLACE_WORDS[p.necklace].replace(/^an? /, '')}`)
-  const sentence = `Wears ${listed(worn)}`
-  const held = ITEM_WORDS[p.heldItem]
-  return held ? `${sentence}; holds ${held} in the hand on the ${p.heldSide === 'left' ? 'left' : 'right'} of the portrait` : sentence
-}
-
-const bearingWords = (p: CharacterPortrait): string => `Usually looks ${EXPRESSION_WORDS[p.expression] ?? lower(optionName('expression', p.expression))}`
-
-// Every field of the portrait in words (an empty text where the portrait has nothing to say). `appearance` is the paragraph that joins the parts.
-export function describePortrait(p: CharacterPortrait): Record<AppearanceField, string> {
-  const parts: Record<AppearanceKey, string> = {
-    height: '',
-    build: cap(buildWords(p)),
-    skin: skinWords(p),
-    hair: hairWords(p),
-    eyes: eyesWords(p),
-    face: faceWords(p),
-    voice: '',
-    bearing: bearingWords(p),
-    style: styleWords(p),
-    marks: '',
-  }
-  const hair = lower(parts.hair.split(';')[0])
-  const sentence = `${cap(AGE_WORDS[p.age] ?? 'a person')}, with a ${lower(parts.build)}. ${parts.skin}, ${hair}, and ${lower(parts.eyes)}.`
-  return { appearance: sentence, ...parts }
 }
 
 // The appearance as one text: the paragraph the author wrote, or, when there is none, the pieces they wrote joined into sentences (empty when nothing is written).
@@ -289,5 +158,3 @@ export function writeFromWords(profile: CharacterProfile, words: Record<Appearan
   return next
 }
 
-// The same from the portrait.
-export const writeFromPortrait = (profile: CharacterProfile, portrait: CharacterPortrait, keys: AppearanceField[]): CharacterProfile => writeFromWords(profile, describePortrait(portrait), keys)

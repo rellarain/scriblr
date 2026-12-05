@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CharacterDoc, CharacterRelationship, CharacterState, OutlineNode } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
-import { defaultPortrait } from './portrait/defaults'
-import { portraitDiff } from './portrait/diff'
 import { choose, defaultLook, lookOfPortrait } from './creator/look'
 import { starterLibrary } from './creator/starterSet'
 import { appearanceGaps, familyTree, lookAtPoint, nextId, relationshipAt, stateAt, stateLook, statesInOrder, storyPoints, webLinks, withLookAt } from './story'
@@ -57,29 +55,6 @@ describe('a relationship over the story', () => {
   })
 })
 
-describe('how a portrait differs', () => {
-  it('lists the parts, colours and sliders that changed', () => {
-    const a = defaultPortrait()
-    const b = { ...a, hairStyle: 'twobraids', hairLength: 'chest', hairColor: '#ff0000', eyeSize: 1.2, expression: 'sad', top: 'vneck', browColor: '#111111', tileColor: '#000000' }
-    const lines = portraitDiff(a, b)
-    expect(lines).toContain('Hair length: Short > Chest')
-    expect(lines).toContain('Hair style: Plain > 2 braids')
-    expect(lines).toContain('Hair colour: dark brown > red')
-    expect(lines).toContain('Eye size: 100% > 120%')
-    expect(lines).toContain('Expression: Neutral > Sad')
-    expect(lines).toContain('Top: Crew neck > V-neck')
-    expect(lines.find(l => l.startsWith('Brow colour'))).toMatch(/like the hair > black/)
-    // The tile is the card's colour, not a difference of the person.
-    expect(lines.some(l => /tile/i.test(l))).toBe(false)
-    expect(portraitDiff(a, a)).toEqual([])
-  })
-  it('says a slider only when it moved by a tenth, and the tilt of the eyes by three degrees', () => {
-    const a = defaultPortrait()
-    expect(portraitDiff(a, { ...a, noseSize: 1.05, eyeTilt: 2 })).toEqual([])
-    expect(portraitDiff(a, { ...a, eyeTilt: 4 })).toEqual(['Eye tilt: 0° > 4°'])
-  })
-})
-
 describe('looks through the story', () => {
   const lib = starterLibrary()
   const base = defaultLook()
@@ -87,7 +62,7 @@ describe('looks through the story', () => {
   const doc = (states: CharacterState[]): CharacterDoc => ({ ...newCharacter('c', { name: 'Ada' }, 0), creatorLook: base, states })
 
   it('is found between states that hold a look, in book order: a captured look, or the look an older captured portrait becomes', () => {
-    const a = defaultPortrait()
+    const a = { skin: '#8d5524' }
     const gaps = appearanceGaps([state('b', 's3', { creatorLook: bun }), state('n', 's2'), state('a', 'c1', { portrait: a })], POINTS, lib)
     expect(gaps).toHaveLength(1)
     expect(gaps[0].from.id).toBe('a')

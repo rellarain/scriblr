@@ -9,6 +9,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from .book_publishing import chapters_in_order, latest_publication
+from .character_library_schema import CreatorLook
 from .schema import (
     CHARACTER_SHARE_FIELDS,
     CharacterDoc,
@@ -55,6 +56,8 @@ class ReaderCharacter(BaseModel):
     id: str
     name: str
     portrait: CharacterPortrait
+    # The look the card is drawn in (none: the look the portrait becomes).
+    creatorLook: Optional[CreatorLook] = None
     fields: list[ReaderCharacterField] = Field(default_factory=list)
     relationships: list[ReaderCharacterLink] = Field(default_factory=list)
 
@@ -139,6 +142,7 @@ def freeze_character(doc: CharacterDoc) -> EditionCharacter:
         revealAt=share.revealAt,
         look=doc.look,
         portrait=doc.portrait.model_copy(deep=True),
+        creatorLook=doc.creatorLook.model_copy(deep=True) if doc.creatorLook else None,
         fields=_character_fields(doc),
         relationships=links,
         relationshipsRevealAt=share.reveals.get("relationships"),
@@ -212,6 +216,7 @@ def extras_view(
             id=c.characterId,
             name=c.name,
             portrait=c.portrait or CharacterPortrait(),
+            creatorLook=c.creatorLook,
             fields=[ReaderCharacterField(key=f.key, label=f.label, value=f.value) for f in c.fields if shown(f.revealAt, reach)],
             relationships=(
                 [ReaderCharacterLink(targetId=r.targetId, targetName=names[r.targetId], label=r.label, description=r.description) for r in c.relationships if r.targetId in names and r.targetId != c.characterId]

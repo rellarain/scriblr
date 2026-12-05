@@ -13,7 +13,6 @@
     "design-system": "vite-node scripts/design-system/main.ts",
     "map-shapes": "vite-node scripts/map-shapes/run.ts",
     "creator-seed": "vite-node scripts/creator-seed/run.ts",
-    "creator-portrait": "vite-node scripts/creator-seed/portrait.ts",
     "creator-items": "vite-node scripts/creator-seed/items.ts",
     "typecheck": "tsc --noEmit",
     "test:coverage": "vitest run --coverage",

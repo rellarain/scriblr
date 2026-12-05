@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { CharacterPortrait, CreatorLook } from '../../../../api/types'
+import type { CreatorLook, LegacyPortrait } from '../../../../api/types'
 import { CreatorArt } from './creator/CreatorArt'
 import { useCharacterLibrary } from './creator/libraryStore'
 import { DEFAULT_TILE, lookOf } from './creator/look'
@@ -13,7 +13,7 @@ export type ArtCrop = 'card' | 'bust' | 'head' | 'figure'
 export { lookOf, tileOf } from './creator/look'
 
 export function CharacterArt({ portrait, look, crop = 'card', label, className }: {
-  portrait?: CharacterPortrait | null
+  portrait?: LegacyPortrait | null
   look?: CreatorLook | null
   crop?: ArtCrop
   label: string

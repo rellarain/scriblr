@@ -397,7 +397,7 @@ export interface ExtrasWarning { kind: 'map' | 'place' | 'character'; targetId: 
 export interface BookExtrasInfo { bookId: string; title: string; chapters: ExtrasChapter[]; warnings: ExtrasWarning[] }
 export interface ReaderCharacterField { key: string; label: string; value: string }
 export interface ReaderCharacterLink { targetId: string; targetName: string; label: string; description: string }
-export interface ReaderCharacter { id: string; name: string; portrait: CharacterPortrait; fields: ReaderCharacterField[]; relationships: ReaderCharacterLink[] }
+export interface ReaderCharacter { id: string; name: string; portrait?: LegacyPortrait; creatorLook?: CreatorLook | null; fields: ReaderCharacterField[]; relationships: ReaderCharacterLink[] }
 // `biomes` are the biomes the shown maps are drawn with.
 export interface BookExtras {
   bookId: string; reach: number; maps: MapDoc[]; characters: ReaderCharacter[]; biomes?: Record<string, MapBiome>
@@ -562,35 +562,11 @@ export interface MapCreate { title?: string; level?: MapLevel; units?: MapUnits;
 export const MAP_MAX_SIDE = 512
 
 // ---- characters (the cast) ----
-// A character looks the way its portrait says: the choices a head-and-shoulders card is drawn from (ids of the portrait library, colours and a few sliders). No images are stored.
-// The look of the old figure is kept in the file as it was, but nothing draws it any more: it is passed back to the server untouched.
+// A character looks the way its look from the character creator says (`CreatorLook`, below); no image is stored. The older portrait card's choices (the portrait builder,
+// taken out in C3c) and the look of the figure before it are kept in the file as they were and passed back untouched: a character whose look has not been made yet is
+// drawn in the look its portrait becomes (`lookOfPortrait`).
 export type LegacyLook = Record<string, unknown>
-// The portrait: how a character looks, drawn as a head-and-shoulders card from these choices (front view, flat colour; no images are stored). An id names an entry of the
-// portrait library (an id this build does not know is kept, and the library draws a default for it); a colour is #rrggbb, and a null one follows the hair (the brows, the
-// facial hair) or the skin (the lips); a slider is a number within its range (`PORTRAIT_RANGES`, the same as the server's).
-export interface CharacterPortrait {
-  version: number
-  age: string; build: string; chest: string
-  headShape: string; headWidth: number; ears: string; skin: string; expression: string
-  eyes: string; eyeColor: string; eyeSize: number; eyeSpacing: number; eyeTilt: number
-  brows: string; browColor: string | null
-  nose: string; noseSize: number; noseWidth: number
-  mouth: string; mouthSize: number; lipColor: string | null
-  // How wide the shoulders and the neck are (1 is the build's own).
-  shoulderWidth: number; neckWidth: number
-  hairLength: string; hairTexture: string; hairStyle: string; hairFront: string; hairline: string; hairlineHeight: string; hairEdges: string; hairEnds: string; hairPlacement: string
-  hairColor: string; highlightColor: string | null; greying: string
-  facialHair: string; facialHairColor: string | null
-  top: string; topColor: string; tileColor: string
-  // Jewellery worn at the neck.
-  necklace: string; necklaceColor: string
-  // The fantasy elements: ears, horns, the style of the eyes (and the colour of the second) and how many there are, a crown, a hood, and a thing held in a hand raised at the
-  // shoulder (on the picture's left or right).
-  fantasyEars: string; horns: string; hornColor: string
-  eyeStyle: string; eyeColor2: string; eyeCount: string
-  crown: string; crownColor: string; hood: string; hoodColor: string
-  heldItem: string; heldSide: string; itemColor: string
-}
+export type LegacyPortrait = Record<string, unknown>
 export const CHARACTER_MAX_FIELDS = 30
 export const CHARACTER_MAX_RELATIONSHIPS = 80
 export const CHARACTER_MAX_STATES = 300
@@ -617,16 +593,16 @@ export interface CharacterRelationship { id: string; targetId: string; kind: Rel
 // What is true of the character from a point of the story until the next state.
 export interface CharacterState {
   id: string; at: string; storyTime: string; mood: string; goal: string; where: string; note: string; inventory: string[]
-  // The old look captured with the state (no longer shown), and how the character looks in this state: a copy of the portrait (none = not captured).
+  // The oldest look captured with the state (no longer shown), and an older captured portrait (read as the look it becomes).
   snapshot?: LegacyLook | null
-  portrait?: CharacterPortrait | null
+  portrait?: LegacyPortrait | null
   // How the character looks from this point, in the character creator (a copy of the look; none = not captured).
   creatorLook?: CreatorLook | null
 }
 export interface ArcStage { id: string; name: string; note: string; at: string | null }
 export interface LifeEvent { id: string; when: string; title: string; note: string }
 export interface CharacterDoc {
-  schemaVersion: number; id: string; name: string; order: number; portrait: CharacterPortrait
+  schemaVersion: number; id: string; name: string; order: number; portrait?: LegacyPortrait
   // How the character looks, made in the character creator (none until it is made: it starts from the portrait).
   creatorLook?: CreatorLook | null
   look?: LegacyLook; updatedAt: string
@@ -636,7 +612,7 @@ export interface CharacterDoc {
   // What readers may see of the character (absent = nothing).
   reader?: ReaderShare
 }
-export interface CharacterSummary { id: string; name: string; order: number; updatedAt: string; portrait: CharacterPortrait; creatorLook?: CreatorLook | null }
+export interface CharacterSummary { id: string; name: string; order: number; updatedAt: string; portrait?: LegacyPortrait; creatorLook?: CreatorLook | null }
 
 // ---- items (the library of things that change hands) ----
 // The kinds an item starts with; writers choose from the admin's list (`/api/item-kinds`), and an item keeps a kind the list has dropped.
@@ -668,7 +644,7 @@ export interface ItemDoc {
 }
 export interface ItemSummary { id: string; name: string; kind: string; order: number; updatedAt: string }
 export interface ItemCreate { name?: string; kind?: string }
-export interface CharacterCreate { name?: string; portrait?: CharacterPortrait; look?: LegacyLook; creatorLook?: CreatorLook | null }
+export interface CharacterCreate { name?: string; portrait?: LegacyPortrait; look?: LegacyLook; creatorLook?: CreatorLook | null }
 
 
 // ---- the character creator's library (CharacterLibrary in schema.py; app-level, `/api/character-library`) ----
