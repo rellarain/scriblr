@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CharacterDoc, MapDoc, MapPlace, PlotNode, WorldLink } from '../../../../api/types'
+import type { CharacterDoc, MapDoc, MapPlace, OutlineNode, PlotNode, WorldLink } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { markerOf, newMap } from '../../../../designSystem/mockMaps'
 import { charactersBackend } from '../../../../test/charactersBackend'
@@ -11,6 +11,7 @@ import CharactersConsole from '../characters/CharactersConsole'
 import MapsConsole from '../maps/MapsConsole'
 import { idOf, kindOf, linkedTo, refOf } from './linkStore'
 import { requestOpen } from './worldNav'
+import { outlineTargets } from './WorldLinks'
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null) })
 
@@ -56,6 +57,24 @@ describe('link refs', () => {
     expect(linkedTo(links, 'char:c1')).toEqual(['plot:p1', 'char:c2'])
     expect(linkedTo(links, 'plot:p1')).toEqual(['char:c1'])
     expect(linkedTo(links, 'nothing')).toEqual([])
+  })
+})
+
+describe('the outline\'s ends of a link (M5)', () => {
+  const o = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number, title: string): OutlineNode => ({
+    id, kind, parentId, order, title, synopsis: '', draftRef: null, flag: null, color: null, chapterCountTarget: null, plotlineIds: [], wordCountGoal: null,
+  })
+  it('offers chapters, scenes and moments, each a moment under the nearest chapter or scene above it', () => {
+    const outline = [
+      o('b1', 'book', null, 0, 'Book'), o('c1', 'chapter', 'b1', 0, 'The flood'), o('s1', 'scene', 'c1', 0, 'At the mill'), o('m1', 'moment', 's1', 0, 'The mill burns'),
+      o('a1', 'act', 'c1', 1, 'Act'), o('m2', 'moment', 'a1', 0, '  '),
+    ]
+    expect(outlineTargets(outline)).toEqual([
+      { id: 'c1', label: 'Book > The flood' },
+      { id: 's1', label: 'Book > The flood > At the mill' },
+      { id: 'm1', label: 'Book > The flood > At the mill > The mill burns' },
+      { id: 'm2', label: 'Book > The flood > Untitled moment' },
+    ])
   })
 })
 

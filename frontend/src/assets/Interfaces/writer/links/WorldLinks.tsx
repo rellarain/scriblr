@@ -12,8 +12,25 @@ import './links.scss'
 
 interface Target { ref: string; kind: LinkKind; label: string }
 
-// Every thing a link can end at: the project's plot nodes (by their place in the plot), characters, places (by the maps they are inside), items and, when the outline is
-// given, chapters and scenes (by where they are in the book).
+// The chapters, scenes and moments of the outline a link can end at (moments since M5), each labelled by where it is in the book ("Book > The flood > The mill
+// burns"): a moment under the nearest chapter or scene above it.
+export function outlineTargets(outline: OutlineNode[]): Array<{ id: string; label: string }> {
+  const points = storyPoints(outline)
+  const labels = new Map(points.map(p => [p.id, p.label]))
+  const byId = new Map(outline.map(n => [n.id, n]))
+  const out = points.map(p => ({ id: p.id, label: p.label }))
+  for (const n of outline) {
+    if (n.kind !== 'moment') continue
+    let up = n.parentId ? byId.get(n.parentId) : undefined
+    while (up && !labels.has(up.id)) up = up.parentId ? byId.get(up.parentId) : undefined
+    const title = n.title.trim() || 'Untitled moment'
+    out.push({ id: n.id, label: up ? `${labels.get(up.id)} > ${title}` : title })
+  }
+  return out
+}
+
+// Every thing a link can end at: the project's plot nodes (by their place in the plot: plotlines and plotpoints among them), characters, places (by the maps
+// they are inside), items and, when the outline is given, chapters, scenes and moments (by where they are in the book).
 export function useLinkTargets(projectId: string | null, plotNodes: PlotNode[], outline: OutlineNode[] = []): Target[] {
   const { cast } = useCast(projectId)
   const { places } = usePlaces(projectId)
@@ -25,7 +42,7 @@ export function useLinkTargets(projectId: string | null, plotNodes: PlotNode[], 
       ...cast.map(c => ({ ref: refOf('char', c.id), kind: 'char' as const, label: c.name })),
       ...places.map((p: MapPlace) => ({ ref: refOf('place', p.key), kind: 'place' as const, label: p.path || p.name })),
       ...items.map(i => ({ ref: refOf('item', i.id), kind: 'item' as const, label: i.name })),
-      ...storyPoints(outline).map(p => ({ ref: refOf('scene', p.id), kind: 'scene' as const, label: p.label })),
+      ...outlineTargets(outline).map(p => ({ ref: refOf('scene', p.id), kind: 'scene' as const, label: p.label })),
     ]
   }, [plotNodes, cast, places, items, outline])
 }

@@ -3,13 +3,13 @@ import { addWorldLink, listWorldLinks, removeWorldLink } from '../../../../api/w
 import type { WorldLink } from '../../../../api/types'
 
 // Links between a plot node, a character, a place, an item and a chapter or scene. A link is one record for both ends (backend: storage/world_links.py), so it reads the same from either; a ref
-// names the end: "plot:<node id>", "char:<character id>", "place:<map id>/<symbol id>", "item:<item id>" or "scene:<outline node id>". The links of the open project are held in an external store, loaded when
+// names the end: "plot:<node id>", "char:<character id>", "place:<map id>/<symbol id>", "item:<item id>" or "scene:<outline node id>" (a chapter, a scene or a moment). The links of the open project are held in an external store, loaded when
 // something that shows them appears and again a moment after anything is saved (a character or a place may have gone), like the places (maps/placesStore.ts).
 
 export type LinkKind = 'plot' | 'char' | 'place' | 'item' | 'scene'
 export const LINK_KINDS: LinkKind[] = ['plot', 'char', 'place', 'item', 'scene']
 export const KIND_NAME: Record<LinkKind, string> = { plot: 'Plot', char: 'Character', place: 'Place', item: 'Item', scene: 'Scene' }
-export const KIND_HEADING: Record<LinkKind, string> = { plot: 'Plot nodes', char: 'Characters', place: 'Places', item: 'Items', scene: 'Chapters and scenes' }
+export const KIND_HEADING: Record<LinkKind, string> = { plot: 'Plot nodes', char: 'Characters', place: 'Places', item: 'Items', scene: 'Chapters, scenes and moments' }
 
 export const refOf = (kind: LinkKind, id: string) => `${kind}:${id}`
 export function kindOf(ref: string): LinkKind {
