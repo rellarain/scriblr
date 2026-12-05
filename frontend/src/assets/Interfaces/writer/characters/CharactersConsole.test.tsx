@@ -275,13 +275,13 @@ describe('the width of the cast list', () => {
 
 // A tab draws a tile for each choice (the Face tab some eighty), so these take longer than most under a full run.
 describe('the look: the character creator', () => {
-  it('draws the whole figure and the portrait cropped from it, with the inventory beside them, and four tabs', async () => {
+  it('draws the whole figure and the portrait cropped from it, with the inventory beside them, and five tabs', async () => {
     await open()
     expect(await screen.findByRole('img', { name: 'Ada, the whole figure' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Ada, portrait' })).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'The look' })).getByRole('region', { name: 'Inventory' })).toBeInTheDocument()
     const tabs = within(screen.getByRole('tablist', { name: 'What to change' })).getAllByRole('tab')
-    expect(tabs.map(t => t.textContent)).toEqual(['Body', 'Face', 'Hair and colours', 'Clothes and accessories'])
+    expect(tabs.map(t => t.textContent)).toEqual(['Body', 'Face', 'Hair and colours', 'Clothes and accessories', 'Pose and expression'])
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
   })
@@ -293,7 +293,7 @@ describe('the look: the character creator', () => {
     expect(screen.getByRole('tab', { name: 'Face' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'Face' })).toHaveFocus()
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
-    expect(screen.getByRole('tab', { name: 'Clothes and accessories' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Pose and expression' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('starts from the look the portrait becomes, and the first change makes it the character\'s own', async () => {
@@ -424,7 +424,8 @@ describe('the look: the character creator', () => {
     const doc = ada()
     doc.creatorLook = { ...lookOfPortrait(doc.portrait), body: { ...lookOfPortrait(doc.portrait).body, age: 'elderly' }, tile: '#cfe0dc' }
     const { backend, user } = await open([doc])
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Pose' }), 'walking')
+    await tab(user, 'Pose and expression')
+    await user.click(tile('pose', 'Walking'))
     await user.click(screen.getByRole('button', { name: 'Roll a new look' }))
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
@@ -434,6 +435,27 @@ describe('the look: the character creator', () => {
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(2))
     expect(lastPut(backend).creatorLook).toEqual({ ...doc.creatorLook, pose: 'walking' })
+  })
+
+  it('picks the pose and the expression from tiles, the character in each (C5c)', async () => {
+    const { backend, user } = await open([ada()])
+    expect(screen.queryByRole('combobox', { name: 'Pose' })).toBeNull()
+    await tab(user, 'Pose and expression')
+    expect(tiles('pose').getAllByRole('button').map(b => b.textContent)).toEqual(['Standing', 'Sitting', 'Walking', 'Arms crossed', 'Hands on hips', 'Pointing'])
+    expect(tiles('expression').getAllByRole('button')).toHaveLength(8)
+    expect(tile('pose', 'Standing')).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('expression', 'Neutral')).toHaveAttribute('aria-pressed', 'true')
+    // Each tile draws the character: the poses whole, the expressions as the face.
+    expect(tile('pose', 'Sitting').querySelector('svg')).toBeTruthy()
+    expect(tile('expression', 'Angry').querySelector('svg')).toBeTruthy()
+    await user.click(tile('pose', 'Hands on hips'))
+    await user.click(tile('expression', 'Angry'))
+    expect(tile('pose', 'Hands on hips')).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('expression', 'Angry')).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('expression', 'Neutral')).toHaveAttribute('aria-pressed', 'false')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook).toMatchObject({ pose: 'hips', expression: 'angry' })
   })
 
   it('lets the creator scroll on its own beside the stage: the stylesheet gives each its own scroll', async () => {

@@ -134,7 +134,7 @@
 .charPortraitArt { display: block; width: 100%; height: auto; aspect-ratio: 1; }
 .charDice { width: 36px; height: 36px; }
 .charCreatorPanel { flex: 0 1 460px; min-width: 300px; min-height: 0; padding: 0; gap: 0; }
-// The tabs: words, as the mockup has them (the four parts of a look are not things an icon says); the chosen one is underlined in the accent.
+// The tabs: words, as the mockup has them (the parts of a look are not things an icon says); the chosen one is underlined in the accent.
 .charCreatorTabs { display: flex; flex-wrap: wrap; box-shadow: inset 0 -1px 0 var(--hairline); }
 .charCreator button.charCreatorTab {
   flex: 1 1 auto; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-none); background: none; color: var(--ink); font: inherit; font-size: var(--text-ui); cursor: pointer;

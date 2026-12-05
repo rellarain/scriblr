@@ -20,15 +20,16 @@ import { lookAtPoint, withLookAt, type StoryPoint } from './story'
 
 // Project > Characters > Look: the character creator (C3). Beside the cast, the stage: the point of the story the look is at (from the start, or a chapter or scene),
 // the whole figure as the look draws it, the portrait cropped from it on the character's tile, their inventory then (from the Items library; a list, not drawn on the
-// figure) and the look in words. Beside it the creator: four tabs (Body, Face, Hair and colours, Clothes and accessories) of picture tiles, colour swatches and a few
-// sliders. Each tile is the character with that choice, cropped to where it is. At a point, a change keeps the look from that point on (the state there holds it, or a
+// figure) and the look in words. Beside it the creator: five tabs (Body, Face, Hair and colours, Clothes and accessories, Pose and expression) of picture tiles, colour
+// swatches and a few sliders. Each tile is the character with that choice, cropped to where it is. At a point, a change keeps the look from that point on (the state there holds it, or a
 // new one); Capture keeps the look shown there without a change, and Forget lets the earlier look hold again. A character whose look has not been made yet starts from
 // the look their portrait becomes, and the first change makes it theirs. Every change is one step of the character's undo (a slider or a colour moved several times in
 // a row is one step).
 
-type Tab = 'body' | 'face' | 'hair' | 'clothes'
+type Tab = 'body' | 'face' | 'hair' | 'clothes' | 'pose'
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'body', label: 'Body' }, { id: 'face', label: 'Face' }, { id: 'hair', label: 'Hair and colours' }, { id: 'clothes', label: 'Clothes and accessories' },
+  { id: 'pose', label: 'Pose and expression' },
 ]
 const FACE_ROWS: Array<{ category: CreatorCategory; title: string; crop: CreatorCrop; note?: string }> = [
   { category: 'head', title: 'Face shape', crop: 'head' },
@@ -78,7 +79,6 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
   const pointName = (id: string) => points.find(p => p.id === id)?.label ?? ''
 
   if (!library) return <p className="charNote" role="status">Loading the character creator…</p>
-  const poses = library.poses, expressions = library.expressions
   // The look as it is drawn here: with the worn items on, and those they do not have off.
   const drawn = withWorn(library, look, worn)
   const words = describeLook(library, drawn, doc.name)
@@ -101,23 +101,6 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
               {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </label>
-          {poses.length > 1 && (
-            <label className="charField charField--short">
-              <span className="charLabel">Pose</span>
-              <select className="charSelect charSelect--auto" aria-label="Pose" value={look.pose} onChange={e => change(l => ({ ...l, pose: e.target.value }))}>
-                {poses.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                {!poses.some(p => p.id === look.pose) && <option value={look.pose}>Standing</option>}
-              </select>
-            </label>
-          )}
-          {expressions.length > 1 && (
-            <label className="charField charField--short">
-              <span className="charLabel">Expression</span>
-              <select className="charSelect charSelect--auto" aria-label="Expression" value={look.expression} onChange={e => change(l => ({ ...l, expression: e.target.value }))}>
-                {expressions.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select>
-            </label>
-          )}
           <button
             type="button" className="charIconBtn charDice" aria-label="Roll a new look" title="Roll a new look: a face, hair, colours and clothes at random (the age and the tile stay)"
             onClick={() => change(l => rollLook(library, l))}
@@ -166,6 +149,7 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
           {tab === 'face' && <FaceTab library={library} look={look} change={change} />}
           {tab === 'hair' && <HairTab library={library} look={look} change={change} />}
           {tab === 'clothes' && <ClothesTab library={library} look={look} change={change} ties={worn} />}
+          {tab === 'pose' && <PoseTab library={library} look={look} change={change} />}
         </div>
       </section>
     </div>
@@ -307,6 +291,40 @@ function HairTab({ library, look, change }: TabProps) {
       <Sec title="Eyes">{colour('eyes', 'Eyes', 'creator.eyes')}</Sec>
       <Sec title="Card" note="The tile behind the portrait">
         <Colour label="Tile" value={look.tile || DEFAULT_TILE} swatches={TILES} onChange={v => { if (v) change(l => ({ ...l, tile: v }), 'creator.tile') }} />
+      </Sec>
+    </>
+  )
+}
+
+// ---- Pose and expression (C5c): the library's poses, each the whole character in it, and its expressions, each the face; part of the look at a point ----
+function PoseTab({ library, look, change }: TabProps) {
+  const tile = look.tile || DEFAULT_TILE
+  const pose = library.poses.some(p => p.id === look.pose) ? look.pose : 'standing'
+  const expression = library.expressions.some(x => x.id === look.expression) ? look.expression : 'neutral'
+  const poseLooks = useMemo(() => library.poses.map(p => ({ p, look: { ...look, pose: p.id } })), [library, look])
+  const faceLooks = useMemo(() => library.expressions.map(x => ({ x, look: tileLook(library, { ...look, expression: x.id }, 'face') })), [library, look])
+  return (
+    <>
+      <Sec title="Pose" note={`${library.poses.length} in the library`}>
+        <div className="charTiles charTiles--tall" role="group" aria-label="pose choices">
+          {poseLooks.map(({ p, look: l }) => (
+            <button key={p.id} type="button" className="charTile" aria-pressed={pose === p.id} onClick={() => change(x => ({ ...x, pose: p.id }))}>
+              <CreatorArt library={library} look={l} crop="figure" label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
+              <span className="charTileCap">{p.name}</span>
+            </button>
+          ))}
+        </div>
+      </Sec>
+      <Sec title="Expression" note={`${library.expressions.length} in the library`}>
+        <div className="charTiles" role="group" aria-label="expression choices">
+          {faceLooks.map(({ x, look: l }) => (
+            <button key={x.id} type="button" className="charTile" aria-pressed={expression === x.id} onClick={() => change(y => ({ ...y, expression: x.id }))}>
+              <CreatorArt library={library} look={l} crop="face" label="" className="charTilePic" tile={tile} />
+              <span className="charTileCap">{x.name}</span>
+            </button>
+          ))}
+        </div>
+        <p className="charHint">The pose and the expression are part of the look at a story point, like the clothes: a change at a point keeps them from that point on.</p>
       </Sec>
     </>
   )
