@@ -30,8 +30,8 @@ function course(key: string, role: string): TrainingCourse {
 const fixture = (): TrainingContent => ({
   schemaVersion: 1,
   curricula: [
-    { id: 'writer', title: 'Writer Training', description: '', hue: 200, courseIds: ['writer-c1'] },
-    { id: 'reader', title: 'Reader Training', description: '', hue: null, courseIds: ['reader-c1'] },
+    { id: 'writer', title: 'Writer Training', description: '', hue: 200, service: 'writer', courseIds: ['writer-c1'] },
+    { id: 'reader', title: 'Reader Training', description: '', hue: null, service: 'reader', courseIds: ['reader-c1'] },
   ],
   courses: [course('writer', 'Writer'), course('reader', 'Reader'), course('extra', 'Extra')],
 })
@@ -76,6 +76,16 @@ describe('the Instructor console: loading', () => {
 })
 
 describe('the Instructor console: editing and saving', () => {
+  it('sets the service a curriculum belongs to, which the plans follow (UUI U1)', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    const service = editor('Curriculum').getByRole('combobox', { name: 'Service' })
+    expect(service).toHaveValue('writer')
+    await user.selectOptions(service, 'user')
+    await user.click(save())
+    await waitFor(() => expect(backend.state.content.curricula.find(c => c.id === 'writer')!.service).toBe('user'))
+  })
+
   it('renames a course and describes it, and Save sends the courses once, which Learning then shows', async () => {
     const user = userEvent.setup()
     const backend = await open()

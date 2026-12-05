@@ -4,6 +4,7 @@ import { BagIcon, BookmarkIcon, CloseIcon, HistoryIcon, TicketIcon } from '../..
 import { Card, Chip, CoverBlock } from './ReaderBits'
 import type { ReaderCtx } from './readerContext'
 import { dollars, months, plural, shortDate } from './readerFormat'
+import { useAccount } from '../../../account/accountStore'
 
 // Dialogs open over the Reader: the plan and the credit ledger, and borrowing or buying a book. All money here is simulated.
 
@@ -40,8 +41,15 @@ export const SPLITS = {
 
 export function PlanDialog({ ctx, onClose }: { ctx: ReaderCtx; onClose: () => void }) {
   const { reader } = ctx.data
+  const { account } = useAccount()
   const [error, setError] = useState<string | null>(null)
   if (!reader) return null
+  // Since UUI U1 the credits are the account's Reader step: its credits a month, kept up to three months' worth.
+  const step = account?.plan.readerStep ?? 0
+  const setStep = async (n: number) => {
+    setError(null)
+    try { await ctx.data.actions.setReaderStep(n) } catch (e) { setError(e instanceof Error ? e.message : 'Could not change the plan.') }
+  }
   const setExtra = async (n: number) => {
     setError(null)
     try { await ctx.data.actions.setPlan(n) } catch (e) { setError(e instanceof Error ? e.message : 'Could not change the plan.') }
@@ -50,6 +58,21 @@ export function PlanDialog({ ctx, onClose }: { ctx: ReaderCtx; onClose: () => vo
   return (
     <ReaderDialog title="Your plan and credits" Icon={TicketIcon} onClose={onClose}>
       <div className="rdGrid2">
+        {reader.creditsKept != null && account ? (
+          <Card title="Plan" Icon={TicketIcon}>
+            <div className="rdRow">
+              <span className="rdGrow">Reader step: <b>{`Reader${'+'.repeat(step)}`}</b></span>
+              <button type="button" className="rdBtn" aria-label="A smaller Reader step" disabled={step <= 0} onClick={() => void setStep(step - 1)}>−</button>
+              <button type="button" className="rdBtn" aria-label="A bigger Reader step" onClick={() => void setStep(step + 1)}>+</button>
+            </div>
+            <div className="rdRow"><h3 className="rdCardTitle rdGrow">Credits</h3><b className="rdBig">{plural(reader.creditsPerMonth, 'credit')} a month</b></div>
+            <p className="rdMuted">
+              You have {plural(reader.balance, 'credit')} now. Unused credits roll over, up to {reader.creditsKept} (three months&rsquo; worth); a change starts
+              with next month&rsquo;s credits. The plan is your account&rsquo;s ({account.planName}), changed in the User panel too. No money moves.
+            </p>
+            {error && <p className="rdError" role="alert">{error}</p>}
+          </Card>
+        ) : (
         <Card title="Plan" Icon={TicketIcon}>
           <div className="rdRow"><span className="rdGrow">Base: 1 borrow credit a month</span><b>{dollars(600)}</b></div>
           <div className="rdRow">
@@ -65,6 +88,7 @@ export function PlanDialog({ ctx, onClose }: { ctx: ReaderCtx; onClose: () => vo
           </p>
           {error && <p className="rdError" role="alert">{error}</p>}
         </Card>
+        )}
         <Card title="Where a borrow's money goes" Icon={BagIcon}>
           <div className="rdRow"><span className="rdGrow">Base borrow</span><span>Scriblr {dollars(SPLITS.base.scriblr)} · Author {dollars(SPLITS.base.author)} · Lender or Scriblr {dollars(SPLITS.base.lender)}</span></div>
           <div className="rdRow"><span className="rdGrow">Each extra borrow ({dollars(200)})</span><span>Scriblr {dollars(SPLITS.extra.scriblr)} · Author {dollars(SPLITS.extra.author)} · Lender or Scriblr {dollars(SPLITS.extra.lender)}</span></div>

@@ -5,8 +5,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..deps import get_storage_root
-from ..storage import map_markers, map_trace
+from ..deps import get_app_data_storage_root, get_storage_root
+from ..storage import account_store, map_markers, map_trace
 from ..storage import project_store as store
 from ..storage.schema import (
     LEVEL_OF_KIND,
@@ -90,8 +90,9 @@ def list_maps(project_id: str, root: Path = Depends(get_storage_root)) -> list[d
 
 
 @router.post("", response_model=MapDoc, status_code=201)
-def create_map(project_id: str, body: MapCreate, root: Path = Depends(get_storage_root)) -> MapDoc:
+def create_map(project_id: str, body: MapCreate, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root)) -> MapDoc:
     with store.transaction(root, project_id):
+        account_store.check_add_to_project(app_root, root, project_id, "maps")
         parents = store.map_parents(root, project_id)
         if len(parents) >= MAP_MAX_PER_PROJECT:
             raise HTTPException(status_code=422, detail=f"a project holds at most {MAP_MAX_PER_PROJECT} maps")

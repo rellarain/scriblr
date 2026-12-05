@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import * as api from '../../../api/reader'
+import { accountSnapshot, setAccountPlan } from '../../../account/accountStore'
 import type { BookCard, BookDetail, CatalogBook, ClubView, FeedItem, FlagClass, ReaderLevel, ReaderProfile, ReaderSettings, ReaderState, Recommendation, ReportKind, ReviewDraft } from '../../../api/reader'
 
 // The Reader's data, shared by every console: the library's books, the reader's account (credits, holdings, wishlist, activity), the Display
@@ -72,6 +73,14 @@ async function social(call: () => Promise<ReaderState>): Promise<ReaderState> {
 
 export const readerActions = {
   setPlan: (extra: number) => act(() => api.putPlan(extra)),
+  // The account's Reader step (UUI U1): the plan changes, then the credits are read again.
+  setReaderStep: async (step: number) => {
+    const account = accountSnapshot().account
+    if (!account) throw new Error('The account could not be read.')
+    const refused = await setAccountPlan({ ...account.plan, readerStep: step })
+    if (refused) throw new Error(refused)
+    return act(() => api.getReader())
+  },
   borrow: (bookId: string, credits: number) => act(() => api.postBorrow(bookId, credits)),
   buy: (bookId: string) => act(() => api.postBuy(bookId)),
   open: (holdingId: string) => act(() => api.postOpen(holdingId)),

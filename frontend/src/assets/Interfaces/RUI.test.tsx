@@ -6,6 +6,8 @@ import type { BookCard, BookDetail, BookText, CatalogBook, ChapterText, ClubView
 import { __resetSettingsForTests } from '../../settings/settingsStore'
 import RUI from './RUI'
 import { __resetReaderForTests } from './reader/readerStore'
+import { loadAccount } from '../../account/accountStore'
+import { mockAccount } from '../../designSystem/mockAccount'
 
 const book = (over: Partial<CatalogBook>): CatalogBook => ({
   id: 'cold-harbor', title: 'Cold Harbor', authorId: 'mara-quill', authorName: 'Mara Quill', type: 'novel', genres: ['Literary'], tags: [], tropes: ['Slow burn'],
@@ -184,6 +186,33 @@ describe('the Reader', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await screen.findByText('In your stack')).toBeTruthy()
     expect(screen.getByRole('button', { name: /0 credits/ })).toBeTruthy()
+  })
+
+  it("shows the account's Reader step and its credits, kept up to three months, and steps it up (UUI U1)", async () => {
+    const user = userEvent.setup()
+    let plan = { kind: 'both' as const, writerStep: 1, readerStep: 0 }
+    reader = state({ creditsPerMonth: 10, creditsKept: 30, balance: 10 })
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/account/plan') {
+        plan = JSON.parse(String(init?.body))
+        reader = state({ creditsPerMonth: 20, creditsKept: 60, balance: 10 })
+        return { ok: true, status: 200, json: async () => mockAccount(plan) }
+      }
+      if (input === '/api/account') return { ok: true, status: 200, json: async () => mockAccount(plan) }
+      return inner(input, init)
+    }))
+    await loadAccount()
+    open('/read')
+    await user.click(await screen.findByRole('button', { name: /10 credits/ }))
+    const dialog = await screen.findByRole('dialog', { name: /plan and credits/i })
+    expect(within(dialog).getByText('10 credits a month')).toBeTruthy()
+    expect(within(dialog).getByText(/roll over, up to 30/)).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'A smaller Reader step' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'A bigger Reader step' }))
+    expect(await within(dialog).findByText('20 credits a month')).toBeTruthy()
+    expect(plan).toEqual({ kind: 'both', writerStep: 1, readerStep: 1 })
+    expect(within(dialog).getByText('Reader+')).toBeTruthy()
   })
 
   it('shows the plan, and changes the extra credits ($2 each)', async () => {

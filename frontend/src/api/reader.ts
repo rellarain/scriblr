@@ -172,6 +172,8 @@ export interface ReaderState {
   plan: Plan
   planPriceCents: number
   creditsPerMonth: number
+  // How many credits are kept at most: the account's plan (UUI U1, three months' worth); null while the Reader's own plan counts.
+  creditsKept?: number | null
   balance: number
   ledger: LedgerEntry[]
   holdings: Holding[]

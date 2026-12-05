@@ -69,7 +69,8 @@ def default_content() -> TrainingContent:
     courses: list[Course] = []
     for key, role, hue in _SEED_CURRICULA:
         c, m, lesson = f"{key}-c1", f"{key}-c1-m1", f"{key}-c1-m1-l1"
-        curricula.append(Curriculum(id=key, title=f"{role} Training", description=f"Access {role.lower()} training resources here.", hue=hue, courseIds=[c]))
+        service = key if key in ("writer", "reader") else "user"
+        curricula.append(Curriculum(id=key, title=f"{role} Training", description=f"Access {role.lower()} training resources here.", hue=hue, service=service, courseIds=[c]))
         courses.append(Course(
             id=c, title=f"{role} Course 1", description=f"The first {role.lower()} course.",
             modules=[Module(

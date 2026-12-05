@@ -1,4 +1,4 @@
-import type { TrainingAttempt, TrainingContent, TrainingContentDraft, TrainingCourse, TrainingProgress, TrainingState } from '../api/types'
+import type { CurriculumService, TrainingAttempt, TrainingContent, TrainingContentDraft, TrainingCourse, TrainingProgress, TrainingState } from '../api/types'
 import { COMPLETABLE, indexOf } from '../assets/Interfaces/learning/learningContent'
 import type { MockAnswer } from './mockPresets'
 
@@ -30,7 +30,7 @@ export function seedContent(): TrainingContent {
       projects: [{ id: `${c}-p1`, title: 'Project 1', description: 'Placeholder project.', exerciseIds: [`${l}-e1`] }],
       exams: [{ id: `${c}-x1`, title: 'Exam 1', description: 'Placeholder exam.', passMark: 70, text: '' }],
     })
-    return { id: key, title: `${role} Training`, description: `Access ${role.toLowerCase()} training resources here.`, hue, courseIds: [c] }
+    return { id: key, title: `${role} Training`, description: `Access ${role.toLowerCase()} training resources here.`, hue, service: (key === 'writer' || key === 'reader' ? key : 'user') as CurriculumService, courseIds: [c] }
   })
   return { schemaVersion: 2, curricula, courses }
 }

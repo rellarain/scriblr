@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { TrainingCourse, TrainingCurriculum, TrainingLesson, TrainingProject } from '../../../../api/types'
+import type { CurriculumService, TrainingCourse, TrainingCurriculum, TrainingLesson, TrainingProject } from '../../../../api/types'
 import DragGap from '../../../../components/DragGap'
 import MarkupEditor from '../../../../components/markup/MarkupEditor'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, GripIcon, PlusIcon, TrashIcon, UndoIcon } from '../../../icons'
@@ -224,6 +224,14 @@ export function InstructorEditor({ draft, ins, id, focusTitle, onAdded, onRemove
       {kind === 'curriculum' && (
         <>
           <div className="instField"><span className="instLabel">Colour</span><HueField label="Curriculum colour" hue={typed.hue as number | null} parentHue={null} onChange={h => ins.edit(id, { hue: h }, true)} /></div>
+          <label className="instField">
+            <span className="instLabel">Service</span>
+            <select className="instSelect" aria-label="Service" value={(typed.service as CurriculumService | undefined) ?? 'user'} onChange={e => ins.edit(id, { service: e.target.value as CurriculumService }, true)}>
+              <option value="user">User training: every plan</option>
+              <option value="writer">Writer: the Writer and Both plans</option>
+              <option value="reader">Reader: the Reader and Both plans</option>
+            </select>
+          </label>
           <CurriculumCourses curriculum={found.item as unknown as TrainingCurriculum} draft={draft} ins={ins} />
         </>
       )}

@@ -6,6 +6,9 @@ interface NavSwitcherProps {
   active: MainInterface
   onSelect: (next: MainInterface) => void
   vuiOpen: boolean
+  // The pages the account's plan opens (UUI U1: one it does not open is not shown), and whether the Helper interface is open to it.
+  pages?: MainInterface[]
+  helperOpen?: boolean
   // The side interfaces: AUI (admins only) and HUI, each on or off on its own.
   isAdmin: boolean
   auiOn: boolean
@@ -24,7 +27,7 @@ const PAGES: Array<{ key: MainInterface; label: string; Icon: ComponentType<Icon
 
 // The header's one container for every interface toggle, beside the sky toggle: the side interfaces (AUI, HUI), which open
 // beside the page and the band under the header, then the pages (WUI, RUI, LUI), one of which is the page.
-function NavSwitcher({ active, onSelect, vuiOpen, isAdmin, auiOn, onToggleAui, huiOn, onToggleHui, waitingChats }: NavSwitcherProps) {
+function NavSwitcher({ active, onSelect, vuiOpen, pages, helperOpen = true, isAdmin, auiOn, onToggleAui, huiOn, onToggleHui, waitingChats }: NavSwitcherProps) {
   const waiting = !huiOn && waitingChats > 0 ? waitingChats : 0
   return (
     <nav className="navSwitcher" aria-label="Interfaces">
@@ -39,7 +42,7 @@ function NavSwitcher({ active, onSelect, vuiOpen, isAdmin, auiOn, onToggleAui, h
             <BriefcaseIcon size={21} />
           </button>
         )}
-        <button
+        {helperOpen && (<button
           type="button"
           className={huiOn ? 'navSwitcherBtn navSwitcherBtn--active' : 'navSwitcherBtn'}
           aria-pressed={huiOn}
@@ -49,11 +52,11 @@ function NavSwitcher({ active, onSelect, vuiOpen, isAdmin, auiOn, onToggleAui, h
         >
           <ChatBubblesIcon size={21} />
           {waiting > 0 && <span className="navSwitcherBadge" aria-hidden="true">{waiting > 99 ? '99+' : waiting}</span>}
-        </button>
+        </button>)}
       </div>
       <span className="navSwitcherRule" aria-hidden="true" />
       <div className="navSwitcherGroup" role="group" aria-label="Pages">
-        {PAGES.map(({ key, label, Icon }) => {
+        {PAGES.filter(p => !pages || pages.includes(p.key)).map(({ key, label, Icon }) => {
           // VUI is showing in place of whichever page is "active" -- drop the accent highlight in that state, since no page is
           // actually on screen right now.
           const isActive = key === active && !vuiOpen

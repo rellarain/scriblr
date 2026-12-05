@@ -362,7 +362,9 @@ export interface TrainingCourse {
   hue: number | null
   modules: TrainingModule[]; projects: TrainingProject[]; exams: TrainingAssessment[]
 }
-export interface TrainingCurriculum { id: string; title: string; description: string; hue: number | null; courseIds: string[] }
+// `service`: Learning follows the plan (UUI U1): writer curricula show with Writer or Both, reader ones with Reader or Both, user ones on every plan.
+export type CurriculumService = 'user' | 'writer' | 'reader'
+export interface TrainingCurriculum { id: string; title: string; description: string; hue: number | null; service: CurriculumService; courseIds: string[] }
 export interface TrainingContent { schemaVersion: number; curricula: TrainingCurriculum[]; courses: TrainingCourse[] }
 // What a save of the courses sends.
 export type TrainingContentDraft = Pick<TrainingContent, 'curricula' | 'courses'>
@@ -576,6 +578,23 @@ export interface MapSummary {
 }
 export interface MapCreate { title?: string; level?: MapLevel; units?: MapUnits; width?: number; height?: number; cellSize?: number; unit?: string; parentId?: string | null; base?: MapBase; floor?: MapFloor | null }
 export const MAP_MAX_SIDE = 512
+
+// ---- the local account (UUI U1) ----
+// A plan opens interfaces and sets limits (backend account_store.py): Free, Reader, Writer or Both, with a Writer step (0 = Writer, 1 = Writer+ …:
+// 3 project shelves a step, and 5 maps, 30 characters and 100 items a project) and a Reader step (10 borrowing credits a month, kept up to 3 months).
+export type PlanKind = 'free' | 'reader' | 'writer' | 'both'
+export interface AccountPlan { kind: PlanKind; writerStep: number; readerStep: number }
+export type AccountInterface = 'uui' | 'vui' | 'lui' | 'wui' | 'rui' | 'hui' | 'aui'
+export type AccountService = 'user' | 'writer' | 'reader'
+export type AccountRole = 'writer' | 'reader' | 'helper' | 'admin'
+export interface AccountLimits { shelves: number; maps: number; characters: number; items: number; creditsPerMonth: number; creditsKept: number }
+export interface ProjectUse { projectId: string; title: string; maps: number; characters: number; items: number }
+export interface AccountView {
+  name: string; email: string; picture: string | null; orgId: string
+  hasPassword: boolean; passwordChangedAt: string | null; passkeys: Array<{ id: string; name: string; addedAt: string }>
+  plan: AccountPlan; planName: string; roles: AccountRole[]; opens: AccountInterface[]; learning: AccountService[]
+  limits: AccountLimits; usage: { projects: number; perProject: ProjectUse[] }
+}
 
 // ---- characters (the cast) ----
 // A character looks the way its look from the character creator says (`CreatorLook`, below); no image is stored. The older portrait card's choices (the portrait builder,

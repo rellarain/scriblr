@@ -8,7 +8,7 @@ test and an exam are the same thing (an assessment with a pass mark) in a lesson
 course complete. List order is the display order. Ids are chosen by whoever writes the courses and are unique across the whole document."""
 
 from datetime import datetime
-from typing import Annotated, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -90,6 +90,11 @@ class Course(BaseModel):
     exams: list[Assessment] = Field(default_factory=list, max_length=MAX_ASSESSMENTS)
 
 
+# The service a curriculum belongs to (UUI U1): Learning follows the plan, so writer curricula show with Writer or Both, reader curricula with
+# Reader or Both, and user curricula (user training, and any other) on every plan.
+CurriculumService = Literal["user", "writer", "reader"]
+
+
 class Curriculum(BaseModel):
     """A collection of courses, in order."""
 
@@ -97,7 +102,16 @@ class Curriculum(BaseModel):
     title: Title
     description: Description = ""
     hue: Optional[Hue] = None
+    service: CurriculumService = "user"
     courseIds: list[Id] = Field(default_factory=list, max_length=MAX_COURSES)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _service_of_old(cls, value: Any) -> Any:
+        # A curriculum saved before services: the seeded Writer and Reader curricula (ids "writer" and "reader") are theirs; the rest are user.
+        if isinstance(value, dict) and "service" not in value and value.get("id") in ("writer", "reader"):
+            return {**value, "service": value["id"]}
+        return value
 
 
 def _ids_of(course: Course) -> list[str]:

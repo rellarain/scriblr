@@ -483,6 +483,8 @@ class ReaderState(BaseModel):
     plan: Plan
     planPriceCents: int
     creditsPerMonth: int
+    # How many credits are kept at most (the account's plan: three months' worth); None while the Reader's own plan counts (no cap).
+    creditsKept: Optional[int] = None
     balance: int
     ledger: list[LedgerEntry]
     holdings: list[Holding]

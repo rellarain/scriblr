@@ -17,7 +17,8 @@ import { createMockFeedback } from './mockFeedback'
 import { createMockSupport } from './mockSupport'
 import { createMockMapShapes } from './mockMapShapes'
 import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
-import type { CharacterLibrary, CreatorLayer } from '../api/types'
+import type { AccountPlan, CharacterLibrary, CreatorLayer } from '../api/types'
+import { mockAccount } from './mockAccount'
 import { createMockLearning, emptyProgress } from './mockLearning'
 import { facetsFixture, localDay, plannerFixture, ribbonFixture } from './scheduleFixtures'
 import type { Planner } from '../lib/facets'
@@ -196,6 +197,7 @@ export function createMockBackend() {
   const projects = new Map<string, FixtureProject>([[FIXTURE_PROJECT_ID, buildProject(FIXTURE_PROJECT_ID)]])
   // The Reader's account: borrowing, buying and the plan change it; the rest of its actions answer with it as it stands.
   let reader: ReaderState = readerFixture()
+  let account = mockAccount()
   const socialRoute = createMockSocial(() => reader, next => { reader = next })
   // The plot presets the admin page edits and the Plot sidebar's "+ Preset" offers.
   const presets = createMockPresets(previewPresets())
@@ -241,6 +243,11 @@ export function createMockBackend() {
   async function handle(method: string, path: string, body: unknown, headers: Headers = new Headers()): Promise<Response> {
     const [bare, search = ''] = path.split('?')
     const parts = bare.split('/').filter(Boolean).map(decodeURIComponent)
+    // The local account (UUI U1): the owner on Both, every interface open; a change of plan is taken as it is.
+    if (parts[0] === 'account') {
+      if (method === 'PUT' && parts[1] === 'plan') account = mockAccount(body as AccountPlan)
+      return json(account)
+    }
     if (parts[0] === 'user-settings') return json({ theme: previewTheme(), ui: DEFAULT_UI_SETTINGS, kv: {}, migratedFromLocal: true })
     if (parts[0] === 'resources') { const answer = channels.resources(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'channels') { const answer = channels.channels(); return json(answer.body, answer.status) }

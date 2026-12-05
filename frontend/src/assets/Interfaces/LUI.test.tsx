@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { loadAccount } from '../../account/accountStore'
+import { mockAccount } from '../../designSystem/mockAccount'
 import { getKv, setKv } from '../../settings/settingsStore'
 import { emptyProgress, seedContent, learningBackend } from '../../test/learningBackend'
 import LUI from './LUI'
@@ -78,6 +80,21 @@ describe('Learning (LUI)', () => {
     await user.click(catalog.getByRole('button', { name: 'Leave Writer Course 1' }))
     await waitFor(() => expect(screen.queryByRole('list', { name: 'Enrolled courses' })).toBeNull())
     expect(backend.state.progress.enrolled).toEqual({})
+  })
+
+  it("follows the plan: a Reader plan's Learning has no writer curriculum (UUI U1)", async () => {
+    const user = userEvent.setup()
+    learningBackend()
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => (
+      input === '/api/account' ? { ok: true, status: 200, json: async () => mockAccount({ kind: 'reader', writerStep: 0, readerStep: 0 }) } : inner(input, init)
+    )))
+    await loadAccount()
+    render(<LUI />)
+    await desk()
+    await user.click(tab('Learning Desk (max)', 'Catalog'))
+    const groups = screen.getAllByRole('region').filter(r => r.classList.contains('lrGroup'))
+    expect(groups.map(g => g.querySelector('.lrGroupTitle')?.textContent)).toEqual(['User Training', 'Reader Training', 'Translator Training', 'Admin Training'])
   })
 
   it('shows the courses enrolled in, with how far through each is', async () => {
@@ -249,7 +266,7 @@ describe('Learning (LUI): what the courses hold', () => {
   it('shows a curriculum with no courses, and courses that are in no curriculum', async () => {
     const user = userEvent.setup()
     const content = seedContent()
-    content.curricula.push({ id: 'empty', title: 'Empty Training', description: 'Nothing in it yet.', hue: null, courseIds: [] })
+    content.curricula.push({ id: 'empty', title: 'Empty Training', description: 'Nothing in it yet.', hue: null, service: 'user', courseIds: [] })
     content.courses.push({ id: 'loose-1', title: 'A Loose Course', description: 'In no curriculum.', hue: 120, modules: [], projects: [], exams: [] })
     learningBackend(content)
     render(<LUI />)

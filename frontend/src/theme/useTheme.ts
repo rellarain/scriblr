@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import { CURRENT_USER } from '../userSeed'
+import { useAccount } from '../account/accountStore'
 import { getSettings, subscribeSettings, useSettings } from '../settings/settingsStore'
 import { applyVars, zoneVars } from './applyTheme'
 import { clockZone, msUntilNextBoundary } from './zones'
@@ -83,7 +84,9 @@ export function useThemeState(): ThemeState {
   const { theme, ui } = useSettings()
   const forced = useContext(ThemeZoneContext)
   const clock = useClockZone()
-  const role = CURRENT_USER.role
+  // The account's role once it is read (UUI U1: an admin on the Office's roster), the seeded user's until then.
+  const { account } = useAccount()
+  const role: Role = account ? (account.roles.includes('admin') ? 'admin' : 'user') : CURRENT_USER.role
   const activeZone = forced?.zone ?? theme.override ?? clock
   const settings = useMemo<ThemeSettings>(() => {
     if (!forced?.palette) return theme

@@ -42,7 +42,7 @@ describe('looking things up', () => {
 describe('curricula, which collect courses', () => {
   it('lists the curricula a course is in, in their order, and the courses that are in none', () => {
     const c = content()
-    c.curricula.push({ id: 'craft', title: 'Craft', description: '', hue: 90, courseIds: ['writer-c1'] })
+    c.curricula.push({ id: 'craft', title: 'Craft', description: '', hue: 90, service: 'writer' as const, courseIds: ['writer-c1'] })
     c.courses.push({ id: 'loose', title: 'Loose', description: '', hue: null, modules: [], projects: [], exams: [] })
     expect(curriculaOf(c, 'writer-c1').map(x => x.id)).toEqual(['writer', 'craft'])
     expect(curriculaOf(c, 'loose')).toEqual([])
@@ -54,7 +54,7 @@ describe('curricula, which collect courses', () => {
     expect(courseHue(c, writer())).toBe(30)
     c.courses.find(x => x.id === 'writer-c1')!.hue = 200
     expect(courseHue(c, courseById(c, 'writer-c1'))).toBe(200)
-    const hueless = { id: 'h', title: 'H', description: '', hue: null, courseIds: ['reader-c1'] }
+    const hueless = { id: 'h', title: 'H', description: '', hue: null, service: 'reader' as const, courseIds: ['reader-c1'] }
     c.curricula.unshift(hueless)
     expect(courseHue(c, courseById(c, 'reader-c1'))).toBe(280) // skips the curriculum with no hue
     c.curricula = [hueless]

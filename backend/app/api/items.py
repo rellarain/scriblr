@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..deps import get_app_data_storage_root, get_storage_root
-from ..storage import character_library_store
+from ..storage import account_store, character_library_store
 from ..storage import project_store as store
 from ..storage.character_library_schema import ItemKind
 from ..storage.schema import ITEM_MAX_PER_PROJECT, ItemDoc, utcnow
@@ -50,8 +50,9 @@ def all_items(project_id: str, root: Path = Depends(get_storage_root)) -> list[I
 
 
 @router.post("", response_model=ItemDoc, status_code=201)
-def create_item(project_id: str, body: ItemCreate, root: Path = Depends(get_storage_root)) -> ItemDoc:
+def create_item(project_id: str, body: ItemCreate, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root)) -> ItemDoc:
     with store.transaction(root, project_id):
+        account_store.check_add_to_project(app_root, root, project_id, "items")
         existing = store.list_items(root, project_id)
         if len(existing) >= ITEM_MAX_PER_PROJECT:
             raise HTTPException(status_code=422, detail=f"a project holds at most {ITEM_MAX_PER_PROJECT} items")

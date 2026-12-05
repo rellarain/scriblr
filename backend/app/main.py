@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from .api import (
+    account,
     activity,
     admin_config,
     analytics,
@@ -44,6 +45,7 @@ from .api import (
     training,
     user_settings,
 )
+from .storage.account_store import PlanLimitError, PlanStepDownError
 from .storage.ids import InvalidIdError
 from .storage.backup import ensure_pre_migration_backup
 from .storage.paths import get_app_data_root, get_projects_root
@@ -88,6 +90,15 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    # The plan's limits (UUI U1): adding past them is forbidden; a change of plan that would leave more than it holds is a conflict.
+    @app.exception_handler(PlanLimitError)
+    async def _plan_limit(_: Request, exc: PlanLimitError) -> JSONResponse:
+        return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+    @app.exception_handler(PlanStepDownError)
+    async def _plan_step_down(_: Request, exc: PlanStepDownError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @app.exception_handler(ProjectNotFoundError)
     async def _project_not_found(_: Request, exc: ProjectNotFoundError) -> JSONResponse:
@@ -144,6 +155,7 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     async def _outline_node_not_found(_: Request, exc: OutlineNodeNotFoundError) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
 
+    app.include_router(account.router)
     app.include_router(projects.router)
     app.include_router(outline.router)
     app.include_router(plot.router)

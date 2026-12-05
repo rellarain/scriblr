@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { TrainingState } from '../../../api/types'
 import { RedoIcon } from '../../icons'
 import { sideVars, useSidebar } from '../writer/sidebarState'
@@ -12,6 +12,7 @@ import { levelsOf, sizesFor, type LearningLevel, type LearningPath } from './lea
 import { courseLine, courseTabs, deskLine, doneAction, deskTabs, lessonTabs, moduleTabs, useLearningTabs } from './learningTabs'
 import { loadLearning, useLearning } from './learningStore'
 import { useLearningState } from './useLearningState'
+import { learningFor, useAccount } from '../../../account/accountStore'
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
@@ -50,7 +51,11 @@ function LearningLevels({ startAt }: { startAt?: LearningPath }) {
   )
 }
 
-function ReadyLevels({ training, actionError, startAt }: { training: TrainingState; actionError: string | null; startAt?: LearningPath }) {
+function ReadyLevels({ training: all, actionError, startAt }: { training: TrainingState; actionError: string | null; startAt?: LearningPath }) {
+  // Learning follows the plan (UUI U1): the curricula of the services the account's plan holds (all of them until the account is read).
+  const { account } = useAccount()
+  const services = account?.learning
+  const training = useMemo(() => (services ? { ...all, content: learningFor(all.content, services) } : all), [all, services])
   const t = useLearningState(training, startAt)
   const { path, content } = t
   const shown = levelsOf(path)

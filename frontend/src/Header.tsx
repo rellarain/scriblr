@@ -14,6 +14,9 @@ interface HeaderProps {
   drawerOpen: boolean
   onToggleDrawer: () => void
   currentUser: CurrentUser
+  // The pages the account's plan opens (UUI U1), and whether the Helper interface is open to it.
+  pages: MainInterface[]
+  helperOpen: boolean
   isAdmin: boolean
   auiOn: boolean
   onToggleAui: () => void
@@ -37,7 +40,7 @@ interface HeaderProps {
 //   at the very bottom of the screen. Collapsing never resizes or
 //   unmounts UUI, just slides it out of the visible window.
 function Header({
-  active, onSelect, vuiOpen, drawerOpen, onToggleDrawer, currentUser,
+  active, onSelect, vuiOpen, drawerOpen, onToggleDrawer, currentUser, pages, helperOpen,
   isAdmin, auiOn, onToggleAui, huiOn, onToggleHui, waitingChats,
 }: HeaderProps) {
   return (
@@ -50,7 +53,7 @@ function Header({
           </div>
           <div className="headerNavRight">
             <NavSwitcher
-              active={active} onSelect={onSelect} vuiOpen={vuiOpen}
+              active={active} onSelect={onSelect} vuiOpen={vuiOpen} pages={pages} helperOpen={helperOpen}
               isAdmin={isAdmin} auiOn={auiOn} onToggleAui={onToggleAui}
               huiOn={huiOn} onToggleHui={onToggleHui} waitingChats={waitingChats}
             />

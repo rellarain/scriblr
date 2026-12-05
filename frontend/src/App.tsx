@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './App.scss'
 import WUI from './assets/Interfaces/WUI'
@@ -14,6 +14,8 @@ import { useHelperChats } from './assets/Interfaces/helper/useHelperChats'
 import { useQueueMeter } from './support/supportStores'
 import { useStoredState } from './assets/Interfaces/writer/storage'
 import { CURRENT_USER } from './userSeed'
+import type { CurrentUser } from './userTypes'
+import { loadAccount, openPages, opensHelper, useAccount } from './account/accountStore'
 import { useSettings } from './settings/settingsStore'
 import { useThemeEngine } from './theme/useTheme'
 
@@ -47,10 +49,14 @@ export function mainOf(pathname: string): MainInterface {
   if (pathname === '/learn' || pathname.startsWith('/learn/') || isOldLearningPath(pathname)) return 'learning'
   return 'writer'
 }
-// Where an address that is not a page's own goes: the bare address to the Writer, Learning's old one to its new one.
-export function redirectOf(pathname: string): string | null {
-  if (pathname === '/') return MAIN_PATH.writer
+const ALL_PAGES: MainInterface[] = ['writer', 'reader', 'learning']
+// Where an address that is not a page's own goes: the bare address to the first page the plan opens (the Writer, on a plan with it), Learning's
+// old one to its new one, and a page the plan does not open (UUI U1) to the first that it does.
+export function redirectOf(pathname: string, pages: MainInterface[] = ALL_PAGES): string | null {
+  const first = MAIN_PATH[pages[0] ?? 'learning']
+  if (pathname === '/') return first
   if (isOldLearningPath(pathname)) return MAIN_PATH.learning + pathname.slice('/train'.length)
+  if (!pages.includes(mainOf(pathname))) return first
   return null
 }
 
@@ -58,10 +64,20 @@ function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const activeMain = mainOf(location.pathname)
+  // The local account (UUI U1): the pages its plan opens (one it does not open is hidden, and its address goes to the first that is), its roles
+  // and the header card. Until it is read, everything is open.
+  const { account } = useAccount()
+  useEffect(() => { void loadAccount() }, [])
+  const pages = useMemo(() => openPages(account), [account])
+  const pageOpen = pages.includes(activeMain)
   useEffect(() => {
-    const to = redirectOf(location.pathname)
+    const to = redirectOf(location.pathname, pages)
     if (to) navigate(to, { replace: true })
-  }, [location.pathname, navigate])
+  }, [location.pathname, navigate, pages])
+  const helperOpen = opensHelper(account)
+  const currentUser: CurrentUser = account
+    ? { displayName: account.name, orgId: account.orgId, role: account.roles.includes('admin') ? 'admin' : 'user', photoUrl: account.picture ?? undefined }
+    : CURRENT_USER
   const [showVUI, setShowVUI] = useState<boolean>(false)
   const { ui } = useSettings()
   const handedness = ui.handedness
@@ -144,6 +160,7 @@ function App() {
   // instead of re-selecting it -- same toggle convention as the sidebar.
   // Clicking a different icon always switches page and hides VUI again.
   function handleSelectMain(next: MainInterface) {
+    if (!pages.includes(next)) return
     if (next === activeMain) {
       setShowVUI(v => !v)
       return
@@ -153,7 +170,7 @@ function App() {
   }
 
   function renderMainscreen() {
-    if (showVUI) return null
+    if (showVUI || !pageOpen) return null
     switch (activeMain) {
       case 'reader': return <RUI />
       case 'learning': return <LUI />
@@ -164,7 +181,9 @@ function App() {
   // The sidebar, below the header and the band, has up to two columns: AUI's panel (outermost) and HUI's own panel
   // (innermost, Mainscreen edge); their console buttons are in the band. AUI's width follows its mode in the room HUI's panel
   // leaves: mini is no panel, max all of it (an admin takeover: Mainscreen's own width collapses to 0 via --sidebar-w below).
-  const huiPanelOpen = huiOn && huiExpanded
+  // HUI is open to a person with helper time (the account's roles): without it, it stays off.
+  const huiShown = huiOn && helperOpen
+  const huiPanelOpen = huiShown && huiExpanded
   const huiPx = huiPanelOpen ? SIDEBAR_PANEL_W : 0
   const auiRoom = Math.max(0, windowWidth - huiPx)
   const auiOn = auiOpen && isAdmin
@@ -172,7 +191,7 @@ function App() {
   const huiWidthExpr = `${huiPx}px`
   const auiWidthExpr = `${auiPx}px`
   const sidebarWidthExpr = `calc(${auiWidthExpr} + ${huiWidthExpr})`
-  const bandOpen = huiOn || auiOn
+  const bandOpen = huiShown || auiOn
 
   const shellVars = {
     '--sidebar-w': sidebarWidthExpr,
@@ -189,11 +208,13 @@ function App() {
         vuiOpen={showVUI}
         drawerOpen={drawerOpen}
         onToggleDrawer={() => setDrawerOpen(v => !v)}
-        currentUser={CURRENT_USER}
+        currentUser={currentUser}
+        pages={pages}
+        helperOpen={helperOpen}
         isAdmin={isAdmin}
         auiOn={auiOpen && isAdmin}
         onToggleAui={handleToggleAui}
-        huiOn={huiOn}
+        huiOn={huiShown}
         onToggleHui={handleToggleHui}
         waitingChats={pendingAdminCount + pendingStandardCount}
       />
@@ -201,7 +222,7 @@ function App() {
       {bandOpen && (
         <ShellBand>
           {auiOn && <AuiMini />}
-          {huiOn && (
+          {huiShown && (
             <HuiMini
               conversations={helper.conversations}
               selectedChatId={helper.selectedChatId}

@@ -84,4 +84,19 @@ describe('redirectOf', () => {
     expect(redirectOf('/read')).toBeNull()
     expect(redirectOf('/trainer')).toBeNull()
   })
+  it('sends a page the plan does not open, and the bare address, to the first page it does (UUI U1)', () => {
+    expect(redirectOf('/', ['reader', 'learning'])).toBe('/read')
+    expect(redirectOf('/write', ['reader', 'learning'])).toBe('/read')
+    expect(redirectOf('/write/anything', ['learning'])).toBe('/learn')
+    expect(redirectOf('/read', ['writer', 'learning'])).toBe('/write')
+    expect(redirectOf('/read', ['reader', 'learning'])).toBeNull()
+    expect(redirectOf('/learn', ['learning'])).toBeNull()
+  })
+})
+
+describe('NavSwitcher and the plan (UUI U1)', () => {
+  it('shows only the pages the plan opens, and Helper only to a person with helper time', () => {
+    render(<NavSwitcher {...props} pages={['reader', 'learning']} helperOpen={false} />)
+    expect(screen.getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Admin', 'Reader', 'Learning'])
+  })
 })

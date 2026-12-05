@@ -2,9 +2,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends
 
-from ..deps import get_storage_root
+from ..deps import get_app_data_storage_root, get_storage_root
 from ..models import CreateProjectRequest, ProjectOverview, ProjectSummaryResponse, UpdateProjectRequest
-from ..storage import book_progress, facet_activity
+from ..storage import account_store, book_progress, facet_activity
 from ..storage import project_store as store
 from ..storage import settings_log
 from ..storage.schema import ProjectIndex, SettingsLogEntry, utcnow
@@ -27,7 +27,10 @@ def projects_overview(root: Path = Depends(get_storage_root)) -> list[ProjectOve
 
 
 @router.post("", response_model=ProjectIndex)
-def create_project(body: CreateProjectRequest, root: Path = Depends(get_storage_root)) -> ProjectIndex:
+def create_project(
+    body: CreateProjectRequest, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root),
+) -> ProjectIndex:
+    account_store.check_add_project(app_root, root)  # a shelf of the plan's (UUI U1)
     return store.create_project(root, body.title)
 
 

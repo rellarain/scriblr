@@ -1,4 +1,4 @@
-import type { TrainingContent, TrainingContentDraft, TrainingCourse, TrainingCurriculum, TrainingLesson, TrainingModule } from '../../../../api/types'
+import type { CurriculumService, TrainingContent, TrainingContentDraft, TrainingCourse, TrainingCurriculum, TrainingLesson, TrainingModule } from '../../../../api/types'
 import { indexOf, type LearningItemKind } from '../../learning/learningContent'
 import { assignQuestionIds } from '../../../../lib/markup/questionIds'
 import { moveBefore, nudge } from '../plot/presetModel'
@@ -128,7 +128,7 @@ export function add(draft: Draft, kind: Kind, parentId: string | null, random: M
   const next = clone(draft)
   const id = newId(kind, takenIds(next), random)
   const title = `New ${KIND_LABEL[kind].toLowerCase()}`
-  if (kind === 'curriculum') next.curricula.push({ id, title, description: '', hue: null, courseIds: [] })
+  if (kind === 'curriculum') next.curricula.push({ id, title, description: '', hue: null, service: 'user', courseIds: [] })
   else if (kind === 'course') {
     next.courses.push({ id, title, description: '', hue: null, modules: [], projects: [], exams: [] })
     const curriculum = parentId ? next.curricula.find(c => c.id === parentId) : undefined
@@ -166,7 +166,7 @@ export function withQuestionIds(draft: Draft, random?: MakeRandom): Draft {
   return changed ? { ...draft, courses } : draft
 }
 
-export interface Fields { title: string; description: string; hue: number | null; body: string; passMark: number; text: string }
+export interface Fields { title: string; description: string; hue: number | null; service: CurriculumService; body: string; passMark: number; text: string }
 
 export function patch(draft: Draft, id: string, fields: Partial<Fields>): Draft {
   const next = clone(draft)
