@@ -14,6 +14,7 @@ import { HELP_TARGETS } from '../../channels/helpTargets'
 import UserNotifications from './user/UserNotifications'
 import ProfileConsole from './user/ProfileConsole'
 import AuthorProfile from './user/AuthorProfile'
+import SubscriptionConsole from './user/SubscriptionConsole'
 
 // The User panel (in the header drawer), per scrilbrPlan.md's "User Page (UUI)"
 // section, as tiles (the global tile, components/tiles/TileArea.tsx): the consoles are Dashboard and Account, each holding
@@ -56,7 +57,7 @@ const SECTIONS: UuiSection[] = [
     pages: [
       { key: 'profile', label: 'Profile', Icon: UserIcon, body: 'Manage your profile details here.', Console: ProfileConsole },
       { key: 'authorProfile', label: 'Author profile', Icon: PencilIcon, body: 'Your pen name, bio and links.', Console: AuthorProfile },
-      { key: 'subscription', label: 'Subscription', Icon: CalendarIcon, body: 'Manage your subscription here.' },
+      { key: 'subscription', label: 'Subscription', Icon: CalendarIcon, body: 'Manage your subscription here.', Console: SubscriptionConsole },
       { key: 'portfolio', label: 'Portfolio', Icon: BarChartIcon, body: 'View your portfolio here.' },
       { key: 'flags', label: 'Flags', Icon: FlagIcon, body: 'Choose how each content flag is shown to you: hidden, marked, highlight or spoiler.', Console: FlagSettings },
     ],

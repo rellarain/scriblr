@@ -1,0 +1,40 @@
+// UUI Account › Subscription (U3). Theme tokens only: the ink on the panel and its recesses (--ov-sink-*), the accent (and the ink on it) for
+// what is chosen and your plan's badge, the alert colour for a meter past its limit.
+
+.uSubPlans { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.uSubPlan {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; text-align: left; cursor: pointer;
+  border: 2px solid transparent; background: var(--ov-sink-1); color: var(--ink); font: inherit; font-size: 12.5px;
+  &:hover { background: var(--ov-sink-2); }
+  &[aria-checked='true'] { border-color: var(--accent); background: var(--ov-sink-2); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+.uSubPlanHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; b { font-size: 15px; } }
+.uSubMine { padding: 1px 6px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; }
+
+.uSubGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.uSubSteps { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-x: auto; }
+.uSubStepsHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.uSubTable {
+  border-collapse: collapse; width: 100%; font-size: 12px;
+  th, td { padding: 4px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 11px; font-weight: 700; }
+}
+.uSubRow--mine td { background: var(--ov-sink-1); font-weight: 700; }
+.uSubRow--picked td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+.uSubStep {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+  &::before { content: ''; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); flex: 0 0 auto; }
+  &[aria-checked='true']::before { background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+.uSubPanel { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; p { margin: 0; } }
+.uSubUse { display: grid; grid-template-columns: minmax(100px, max-content) minmax(60px, 1fr) max-content; gap: 6px 10px; align-items: center; font-size: 12.5px; }
+.uSubOf { text-align: right; font-variant-numeric: tabular-nums; }
+.uSubBar {
+  display: block; height: 8px; background: var(--ov-sink-2); overflow: hidden;
+  i { display: block; height: 100%; background: var(--accent); }
+  &--over i { background: var(--alert); }
+}
