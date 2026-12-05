@@ -21,10 +21,10 @@ import type { ScenePlace } from './MapsConsole'
 import { LINE_PRESETS, LINE_STYLES, PATTERNS, REGION_PRESETS, SHAPE_WIDTH_RANGE, setAllSmooth, type Pen } from './mapShapes'
 import { biomeCounts, offeredBiomes, ownBiomeId, resolveBiome, saveOwnBiomes, type BiomesView } from './mapBiomes'
 import { LEVELS, defaultsFor, heightRangeOf, levelDef, levelsBelow, nextLevelDown } from './mapLevels'
-import { heightUnit, roundNice, unitsOf, type ConvertMode } from './mapUnits'
+import { formatHeight, heightUnit, roundNice, unitsOf, type ConvertMode } from './mapUnits'
 import {
   LAYER_NAMES, MAP_TITLE_MAX, addLayer, moveLayer, removeLayer, renameLayer, resize, setScale, setTitle,
-  descendantIds, setAppliesFrom, setBase, setFloor, setHeightRange, setLevel, setOverlay, setPace, setParent, setUnits, toggleLayer, type MapDraft,
+  descendantIds, environmentLocked, setAppliesFrom, setBase, setFloor, setHeightRange, setLevel, setOverlay, setPace, setParent, setUnits, toggleLayer, type MapDraft,
 } from './mapModel'
 import type { Maps } from './useMaps'
 import { ForReadersPanel } from './ForReadersPanel'
@@ -72,6 +72,8 @@ export interface MapSideProps {
   biomes: BiomesView
   biome: string
   onBiome: (id: string) => void
+  // Whether the environment (the biomes layer and the Base) is locked (M2).
+  envLocked: boolean
   // What a new biome area does to the height.
   areaLook: AreaLook
   onAreaLook: (patch: AreaLook) => void
@@ -111,8 +113,8 @@ export function MapSide(p: MapSideProps) {
     <aside className="mapSide" aria-label="Map details">
       {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} />}
       <OldLocations m={m} draft={draft} scenes={scenes} onSetLocation={onSetLocation} />
-      <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} />
-      <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} regions={<RegionKinds pen={p.regionPen} onPen={p.onRegionPen} onPreset={p.onRegionPreset} level={draft.level} />} />
+      <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} locked={p.envLocked} />
+      <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} envLocked={p.envLocked} regions={<RegionKinds pen={p.regionPen} onPen={p.onRegionPen} onPreset={p.onRegionPreset} level={draft.level} />} />
       <LinesPanel pen={pen} onPen={onPen} onPreset={onPreset} level={draft.level} />
       {levelDef(draft.level).drawn === 'materials' && <OpeningsPanel value={p.opening} onChange={p.onOpening} />}
       <LayerPanel m={m} draft={draft} />
@@ -606,7 +608,7 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
 // The biomes: what lies under everything (the base, a biome and its height), the biomes the map's level offers (choosing one draws a biome area in it),
 // and the project's own biomes (added here, renamed and recoloured; one a map still uses is kept, no longer offered, when it is removed). The admin's
 // biomes and their colours are set in Configuration > Maps.
-function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook }: { projectId: string; m: Maps; draft: MapDraft; biomes: BiomesView; biome: string; onBiome: (id: string) => void; look: AreaLook; onLook: (patch: AreaLook) => void }) {
+function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook, locked }: { projectId: string; m: Maps; draft: MapDraft; biomes: BiomesView; biome: string; onBiome: (id: string) => void; look: AreaLook; onLook: (patch: AreaLook) => void; locked: boolean }) {
   const offered = offeredBiomes(biomes.index, draft.level)
   const counts = useMemo(() => biomeCounts(draft), [draft])
   const own = biomes.own.filter(b => !b.retired)
@@ -640,15 +642,19 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook
         <Field label="Base">
           <span className="mapRow">
             <span className="mapSwatch" style={{ background: base.color }} aria-hidden="true" />
-            <select className="mapSelect" aria-label="Biome under everything" value={draft.base.biome} onChange={e => m.apply(setBase(draft, { biome: e.target.value }))}>
-              {!offered.some(b => b.id === base.id) && <option value={base.id}>{base.name}</option>}
-              {offered.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
+            {locked ? <span className="mapLockedValue" aria-label="Biome under everything (the environment is locked)">{base.name}</span> : (
+              <select className="mapSelect" aria-label="Biome under everything" value={draft.base.biome} onChange={e => m.apply(setBase(draft, { biome: e.target.value }))}>
+                {!offered.some(b => b.id === base.id) && <option value={base.id}>{base.name}</option>}
+                {offered.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
           </span>
         </Field>
         {levelDef(draft.level).drawn === 'biomes' && (
           <Field label={`Base height (${unit})`} short>
-            <CommitNumber label={`Height of the base in ${unit === 'm' ? 'metres' : 'feet'}`} value={draft.base.height} min={-HEIGHT_LIMIT} max={HEIGHT_LIMIT} step={unit === 'm' ? 50 : 100} onCommit={height => m.apply(setBase(draft, { height }))} />
+            {locked ? <span className="mapLockedValue">{formatHeight(draft.base.height, draft.units)}</span> : (
+              <CommitNumber label={`Height of the base in ${unit === 'm' ? 'metres' : 'feet'}`} value={draft.base.height} min={-HEIGHT_LIMIT} max={HEIGHT_LIMIT} step={unit === 'm' ? 50 : 100} onCommit={height => m.apply(setBase(draft, { height }))} />
+            )}
           </Field>
         )}
       </div>
@@ -656,8 +662,8 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook
         {offered.map(b => (
           <li key={b.id}>
             <button
-              type="button" className={`mapTerrain${b.id === biome ? ' mapTerrain--on' : ''}`} aria-pressed={b.id === biome} aria-label={`Place with ${b.name}`}
-              title={`Place biome areas of ${b.name}: choose a template or a shape, then click or drag on the map`} onClick={() => onBiome(b.id)}
+              type="button" className={`mapTerrain${b.id === biome ? ' mapTerrain--on' : ''}`} aria-pressed={b.id === biome} aria-label={`Place with ${b.name}`} disabled={locked}
+              title={locked ? 'The environment is locked: unlock it in Layers to place land or water' : `Place biome areas of ${b.name}: choose a template or a shape, then click or drag on the map`} onClick={() => onBiome(b.id)}
             >
               <span className="mapSwatch" style={{ background: b.color }} aria-hidden="true" />
               <span className="mapTerrainName">{b.name}{b.id.startsWith('own_') ? ' (this project)' : ''}</span>
@@ -729,17 +735,23 @@ function LayerPanel({ m, draft }: { m: Maps; draft: MapDraft }) {
         </span>
       </header>
       <ul className="mapLayers">
-        {rows.map((layer, row) => (
+        {rows.map((layer, row) => {
+          // The biomes layer is the environment (M2): the land, the water and the biome areas, with the Base under them, locked in one.
+          const env = layer.kind === 'terrain'
+          return (
           <li key={layer.id} className={`mapLayer${layer.visible ? '' : ' mapLayer--hidden'}`}>
             <button
               type="button" className="mapIconBtn" aria-pressed={layer.visible} aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`}
               title={layer.visible ? 'Hide' : 'Show'} onClick={() => m.apply(toggleLayer(draft, layer.id, 'visible'))}
             >{layer.visible ? <EyeIcon size={16} /> : <EyeClosedIcon size={16} />}</button>
             <button
-              type="button" className="mapIconBtn" aria-pressed={layer.locked} aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`}
-              title={layer.locked ? 'Unlock' : 'Lock'} onClick={() => m.apply(toggleLayer(draft, layer.id, 'locked'))}
+              type="button" className="mapIconBtn" aria-pressed={layer.locked} aria-label={env ? `${layer.locked ? 'Unlock' : 'Lock'} the environment` : `${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`}
+              title={env ? (layer.locked ? 'Unlock the environment: the land, the water and the biomes can be changed again' : 'Lock the environment: the land, the water, the biomes and the Base can\'t be moved or changed by accident') : layer.locked ? 'Unlock' : 'Lock'}
+              onClick={() => m.apply(toggleLayer(draft, layer.id, 'locked'))}
             >{layer.locked ? <LockIcon size={16} /> : <UnlockIcon size={16} />}</button>
-            <CommitText label={`Name of the ${layer.name} layer`} value={layer.name} max={40} className="mapInput mapInput--layer" onCommit={name => m.apply(renameLayer(draft, layer.id, name))} />
+            {env ? (
+              <span className="mapLayerEnv"><span className="mapLayerEnvName"><b>Environment</b>{layer.locked && <span className="mapTag">Locked</span>}</span><span className="mapHint">land, water, biomes</span></span>
+            ) : <CommitText label={`Name of the ${layer.name} layer`} value={layer.name} max={40} className="mapInput mapInput--layer" onCommit={name => m.apply(renameLayer(draft, layer.id, name))} />}
             <button
               type="button" className="mapIconBtn" aria-label={`Move ${layer.name} up`} title="Move up" disabled={row === 0}
               onClick={() => m.apply(moveLayer(draft, layer.id, 1))}
@@ -753,9 +765,11 @@ function LayerPanel({ m, draft }: { m: Maps; draft: MapDraft }) {
               disabled={layer.kind === 'terrain'} onClick={() => m.apply(removeLayer(draft, layer.id))}
             ><TrashIcon size={16} /></button>
           </li>
-        ))}
+          )
+        })}
       </ul>
-      <p className="mapHint">Things are placed on the top layer of their kind that is shown and not locked. A line or region goes on the top shown, unlocked layer of regions and lines; a biome area on the biomes layer.</p>
+      {environmentLocked(draft) && <p className="mapEnvNote" role="status">The environment is locked: new shapes go on the layer of regions and lines, and the land, the water and the Base can't be moved by accident.</p>}
+      <p className="mapHint">Things are placed on the top layer of their kind that is shown and not locked. A line or region goes on the top shown, unlocked layer of regions and lines; a biome area on the environment. Lock the environment before drawing roads, buildings and the rest over it.</p>
     </section>
   )
 }

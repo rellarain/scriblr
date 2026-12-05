@@ -47,7 +47,9 @@ describe('the Maps console', () => {
     expect(biomes.queryByRole('button', { name: 'Place with Carpet' })).not.toBeInTheDocument()
     expect(biomes.getByRole('combobox', { name: 'Biome under everything' })).toHaveValue('saltwater')
     const layers = within(screen.getByRole('region', { name: 'Layers' }))
-    expect(layers.getByRole('textbox', { name: 'Name of the Biomes layer' })).toBeInTheDocument()
+    // The biomes layer is the environment (M2), named for what it holds.
+    expect(layers.getByText('Environment')).toBeInTheDocument()
+    expect(layers.getByRole('button', { name: 'Lock the environment' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Map title' })).toHaveValue('Known World')
   })
 
@@ -266,15 +268,42 @@ describe('the Maps console', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
-  it('draws no biome area while the biomes layer is locked', async () => {
+  it('locks the environment in one (M2): the land, the water, the biome areas and the Base; new shapes go over it as regions', async () => {
     const user = userEvent.setup()
-    await open()
-    await screen.findByRole('img', { name: /Known World/ })
-    await user.click(screen.getByRole('button', { name: 'Lock Biomes' }))
-    const canvas = screen.getByRole('img', { name: /Known World/ })
-    pointer(canvas, 'pointerdown', { button: 0, clientX: 400, clientY: 260 })
-    // (jsdom has no pointer coordinates to paint at, so the warning is only shown where a cell is hit.)
-    expect(canvas).toBeInTheDocument()
+    const backend = await open()
+    const canvas = await screen.findByRole('img', { name: /Known World/ })
+    // A biome area placed while it is open is chosen…
+    await user.click(within(screen.getByRole('region', { name: 'Biomes' })).getByRole('button', { name: 'Place with Desert' }))
+    click(canvas, 3, 3)
+    expect(await screen.findByRole('region', { name: 'Chosen biome area' })).toBeInTheDocument()
+    const layers = () => within(screen.getByRole('region', { name: 'Layers' }))
+    await user.click(layers().getByRole('button', { name: 'Lock the environment' }))
+    // …and let go once it is locked.
+    expect(screen.queryByRole('region', { name: 'Chosen biome area' })).not.toBeInTheDocument()
+    expect(layers().getByText('Locked')).toBeInTheDocument()
+    expect(layers().getByText(/The environment is locked: new shapes go on the layer of regions and lines/)).toBeInTheDocument()
+    const biomes = within(screen.getByRole('region', { name: 'Biomes' }))
+    expect(biomes.queryByRole('combobox', { name: 'Biome under everything' })).not.toBeInTheDocument()
+    expect(biomes.getByLabelText('Biome under everything (the environment is locked)')).toHaveTextContent('Saltwater')
+    expect(biomes.getByRole('button', { name: 'Place with Desert' })).toBeDisabled()
+    const shapes = within(screen.getByRole('region', { name: 'Shapes' }))
+    expect(within(shapes.getByRole('group', { name: 'Templates make' })).getByRole('button', { name: 'Biome areas' })).toBeDisabled()
+    expect(within(shapes.getByRole('group', { name: 'Templates make' })).getByRole('button', { name: 'Regions' })).toHaveAttribute('aria-pressed', 'true')
+    expect(shapes.getByRole('group', { name: 'Kinds of region' })).toBeInTheDocument()
+    // A click with Place a shape now places a region, not land.
+    click(canvas, 6, 3)
+    expect(await screen.findByRole('region', { name: 'Chosen region' })).toBeInTheDocument()
+    // The area on the locked environment cannot be picked.
+    await user.click(screen.getByRole('button', { name: 'Select and move' }))
+    click(canvas, 3, 3)
+    expect(screen.queryByRole('region', { name: 'Chosen biome area' })).not.toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const saved = lastPut(backend)
+    expect(saved.shapes.map(s => [s.type, s.layerId])).toEqual([['biome', 'terrain'], ['region', 'shapes']])
+    expect(saved.layers.find(l => l.kind === 'terrain')?.locked).toBe(true)
+    await user.click(layers().getByRole('button', { name: 'Unlock the environment' }))
+    expect(biomes.getByRole('combobox', { name: 'Biome under everything' })).toBeInTheDocument()
   })
 
   // jsdom has no layout: the canvas takes its fallback size (800 by 520), so the 8 x 6 map is fitted at the largest zoom, 64 px a cell, from (144, 68), and a point of

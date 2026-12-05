@@ -36,13 +36,14 @@ export function ShapeThumb({ shape, size = 28 }: { shape: Pick<MapLibraryShape, 
 // The Shapes panel: templates (a circle, an ellipse, a rectangle, a polygon, a blob, a ridge: made as a biome area or a region, and when regions, of the kind
 // chosen in `regions`), the admin's default shapes for the map's level by category, and My shapes by the project each came from. Choosing one picks the Place
 // a shape tool. There are no pens for areas (M1): a region or a biome area is placed, then reshaped by its points.
-export function ShapesPanel({ draft, source, onSource, regions }: { draft: MapDraft; source: ShapeSource | null; onSource: (s: ShapeSource) => void; regions?: ReactNode }) {
+export function ShapesPanel({ draft, source, onSource, regions, envLocked = false }: { draft: MapDraft; source: ShapeSource | null; onSource: (s: ShapeSource) => void; regions?: ReactNode; envLocked?: boolean }) {
   const lib = useShapeLibrary()
   const biomesLevel = levelDef(draft.level).drawn === 'biomes'
   const [makeAs, setMakeAs] = useState<'biome' | 'region'>(biomesLevel ? 'biome' : 'region')
   const [sides, setSides] = useState(6)
   // What the templates make: as the template chosen says (choosing a biome or a kind of region sets it), else as chosen here.
-  const asNow = biomesLevel ? (source?.kind === 'template' ? source.makeAs : makeAs) : 'region'
+  // (With the environment locked, they make regions: new shapes go over the land.)
+  const asNow = biomesLevel && !envLocked ? (source?.kind === 'template' ? source.makeAs : makeAs) : 'region'
   const offered = lib.published.filter(s => offeredAt(s, draft.level))
   const [category, setCategory] = useState<MapShapeCategory | null>(null)
   const categories = CATEGORIES.filter(c => offered.some(s => s.category === c.id))
@@ -60,7 +61,8 @@ export function ShapesPanel({ draft, source, onSource, regions }: { draft: MapDr
         <div className="mapSizes" role="group" aria-label="Templates make">
           {(['biome', 'region'] as const).map(k => (
             <button
-              key={k} type="button" className="mapChip" aria-pressed={asNow === k}
+              key={k} type="button" className="mapChip" aria-pressed={asNow === k} disabled={k === 'biome' && envLocked}
+              title={k === 'biome' && envLocked ? 'The environment is locked: unlock it in Layers to place land or water' : undefined}
               onClick={() => { setMakeAs(k); if (source?.kind === 'template') onSource({ ...source, makeAs: k }) }}
             >{k === 'biome' ? 'Biome areas' : 'Regions'}</button>
           ))}

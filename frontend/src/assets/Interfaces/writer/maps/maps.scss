@@ -88,6 +88,12 @@
 .mapTerrainCount { flex: 0 0 auto; font-size: var(--text-small); color: var(--ink-muted); }
 .mapEdit { display: flex; flex-direction: column; gap: var(--space-2); .mapRow { align-items: center; } }
 .mapLayer { display: flex; align-items: center; gap: 0; &:hover { background: var(--ov-sink-1); } &--hidden .mapInput--layer { opacity: 0.55; } }
+// The environment's row (M2): the biomes layer named for what it holds, with a tag while it is locked; a note under the layers says what the lock does.
+.mapLayerEnv { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: var(--space-1) var(--space-2); .mapHint { margin: 0; } }
+.mapLayerEnvName { display: flex; align-items: center; gap: var(--space-2); }
+.mapTag { flex: 0 0 auto; padding: 0 var(--space-2); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; background: var(--accent); color: var(--on-accent); }
+.mapEnvNote { margin: 0; padding: var(--space-2) var(--space-3); background: var(--ov-sink-1); box-shadow: inset 3px 0 0 var(--accent); font-size: var(--text-small); color: var(--ink); }
+.mapLockedValue { font-size: var(--text-field); color: var(--ink); }
 .mapFields { display: flex; flex-direction: column; gap: var(--space-3); }
 
 // ---- a narrow console: the parts stack ----

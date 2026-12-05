@@ -193,6 +193,12 @@ export function removeLayer(draft: MapDraft, id: string): Change {
   return change(draft, { layers: draft.layers.filter(l => l.id !== id), labels: draft.labels.filter(i => i.layerId !== id), shapes: draft.shapes.filter(i => i.layerId !== id) })
 }
 
+// Whether the environment (the biomes layer: the land, the water and the biome areas, and the Base under them) is locked (M2): nothing of it can be picked,
+// moved or placed, and the Base stays as it is.
+export const environmentLocked = (draft: Pick<MapDraft, 'layers'>): boolean => draft.layers.some(l => l.kind === 'terrain' && l.locked)
+// Whether a layer is locked (an item on it cannot be chosen).
+export const layerLocked = (draft: Pick<MapDraft, 'layers'>, id: string): boolean => draft.layers.some(l => l.id === id && l.locked)
+
 // The biomes layer, when biome shapes can be drawn on it now (it is shown and not locked).
 export function biomeLayer(draft: Pick<MapDraft, 'layers'>): MapLayer | null {
   const layer = draft.layers.find(l => l.kind === 'terrain')

@@ -17,7 +17,7 @@ import { addStop, journeysOf, whereAt } from './mapJourneys'
 import type { JourneyView } from './mapDrawJourneys'
 import { MapSide } from './MapSide'
 import { addLabel, addLibraryShape, addOpening, addOrbit, addShape, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
-import { mapPath } from './mapModel'
+import { environmentLocked, layerLocked, mapPath } from './mapModel'
 import { fitInBox, ownBox, shapeFromLibrary } from './mapLibrary'
 import { templatePoints } from './mapTemplates'
 import { cutShape, mergeShapes, splitShape, type CombineAction } from './mapCombine'
@@ -147,7 +147,11 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // The chosen biome stays one the map's level offers, and the chosen item one that is still on it (an undo can take it away).
   const offered = draft ? offeredBiomes(biomes.index, draft.level) : []
   const chosenBiome = offered.some(b => b.id === biome) ? biome : offered[0]?.id ?? biome
-  const selected = draft && picked && findItem(draft, picked) ? picked : null
+  // (An item on a layer that was locked is let go: a locked layer cannot be changed.)
+  const chosenItem = draft && picked ? findItem(draft, picked) : undefined
+  const selected = draft && picked && chosenItem && !layerLocked(draft, chosenItem.layerId) ? picked : null
+  // The environment locked (M2): templates make regions on the layer of shapes, and the biomes and the Base stay as they are.
+  const envLocked = draft ? environmentLocked(draft) : false
   // Combining stops when the shape it was for is no longer the chosen one.
   const combineNow = combining && selected?.kind === 'shape' && selected.id === combining.id ? combining : null
 
@@ -211,14 +215,14 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
 
   // What the Place a shape tool places: the chosen source, or a circle to begin with (a biome area on a map of land, else a region).
   const biomesLevel = draft ? levelDef(draft.level).drawn === 'biomes' : false
-  const source: ShapeSource = shapeSource ?? { kind: 'template', template: 'circle', sides: 6, makeAs: biomesLevel ? 'biome' : 'region' }
+  const source: ShapeSource = shapeSource ?? { kind: 'template', template: 'circle', sides: 6, makeAs: biomesLevel && !envLocked ? 'biome' : 'region' }
   // Choosing a biome or a kind of region makes the templates make that, and picks the Place a shape tool (the template chosen stays).
   const makeTemplates = (makeAs: 'biome' | 'region') => {
     const t = source.kind === 'template' ? source : { kind: 'template' as const, template: 'circle' as const, sides: 6 }
     setShapeSource({ ...t, makeAs })
     setTool('shape')
   }
-  const makeAs = source.kind === 'template' && source.makeAs === 'biome' && biomesLevel ? 'biome' : 'region'
+  const makeAs = source.kind === 'template' && source.makeAs === 'biome' && biomesLevel && !envLocked ? 'biome' : 'region'
   // The box a template fills for a click (no box dragged): four cells, centred.
   const clickBox = (x: number, y: number): Rect => ({ x0: x - 2, y0: y - 2, x1: x + 2, y1: y + 2 })
   // The shape a source makes in a box (none when it cannot be made), without putting it on the map: for the preview, and what is placed.
@@ -379,7 +383,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
             </div>
             <MapSide
               projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft}
-              biomes={biomes} biome={chosenBiome} onBiome={id => { setBiome(id); makeTemplates('biome') }}
+              biomes={biomes} biome={chosenBiome} onBiome={id => { setBiome(id); makeTemplates('biome') }} envLocked={envLocked}
               areaLook={areaLook} onAreaLook={patch => setAreaLook(old => ({ ...old, ...patch }))}
               shapeSource={shapeSource} onShapeSource={next => { setShapeSource(next); setTool('shape') }}
               combining={combineNow?.action ?? null} onCombine={action => { setCombineNote(null); setCombining(action && selected?.kind === 'shape' ? { action, id: selected.id } : null) }}
