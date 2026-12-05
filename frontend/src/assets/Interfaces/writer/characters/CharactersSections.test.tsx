@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { CharacterDoc, OutlineNode } from '../../../../api/types'
+import type { CharacterDoc, ItemDoc, OutlineNode } from '../../../../api/types'
+import { newItem } from '../../../../designSystem/mockItems'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { charactersBackend } from '../../../../test/charactersBackend'
 import CharactersConsole from './CharactersConsole'
@@ -231,5 +232,29 @@ describe('the look at a point of the story', () => {
     await user.click(words.getByRole('button', { name: 'Copy the description' }))
     expect(written).toHaveBeenCalledWith(expect.stringMatching(/^Ada is an adult/))
     expect(await words.findByText('Copied')).toBeInTheDocument()
+  })
+}, 20000)
+
+describe('worn items in the look', () => {
+  it('wears an item tied to an accessory while they have it, and not once it is given away', async () => {
+    const bag: ItemDoc = {
+      ...newItem('i_bag', { name: "Courier's satchel" }, 0), wornAs: 'accessory.bag', color: '#4a3121',
+      holdings: [{ id: 'h1', holders: ['char:chr_a'], at: '', note: '', amount: null }, { id: 'h2', holders: ['char:chr_b'], at: 'c2', note: '', amount: null }],
+    }
+    charactersBackend([ada(), bram(), cleo()], path => (path.endsWith('/items/all') || path.endsWith('/items') ? [bag] : {}))
+    render(<CharactersConsole projectId="p1" outline={OUTLINE} />)
+    const user = userEvent.setup()
+    await screen.findByRole('textbox', { name: 'Name of the character' })
+    await goto(user, 'Look')
+    await user.click(await screen.findByRole('tab', { name: 'Clothes and accessories' }))
+    const worn = within(await screen.findByRole('region', { name: 'Worn items' }))
+    expect(await worn.findByText("The shoulder bag is Courier's satchel: worn here, while they have it.")).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Description' })).getByText(/shoulder bag/)).toBeInTheDocument()
+    // at the first chapter the inventory has it, tagged as worn
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Look at' }), 'c1')
+    expect(await within(screen.getByRole('region', { name: 'Inventory' })).findByText('Worn')).toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Look at' }), 'c2')
+    expect(await worn.findByText("The shoulder bag is Courier's satchel: not worn here, since they do not have it.")).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Description' })).queryByText(/shoulder bag/)).toBeNull()
   })
 }, 20000)

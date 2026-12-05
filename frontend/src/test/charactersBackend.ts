@@ -17,7 +17,7 @@ export interface CharactersBackend {
   failNext(path: string, status: number, detail: unknown): void
 }
 
-export function charactersBackend(initial: CharacterDoc[] = []): CharactersBackend {
+export function charactersBackend(initial: CharacterDoc[] = [], other: (path: string) => unknown = () => ({})): CharactersBackend {
   const mock = createMockCharacters(initial)
   const failures = new Map<string, { status: number; detail: unknown }>()
   const calls: string[] = []
@@ -31,8 +31,8 @@ export function charactersBackend(initial: CharacterDoc[] = []): CharactersBacke
     if (failure) { failures.delete(path); return reply(failure.status, { detail: failure.detail }) }
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
     if (parts[0] === 'character-library') return reply(200, (library ??= starterLibrary()))
-    // /projects/{id}/characters[/{characterId}]; anything else the page asks for (settings) is answered with an empty document.
-    if (parts[0] !== 'projects' || parts[2] !== 'characters') return reply(200, {})
+    // /projects/{id}/characters[/{characterId}]; anything else the page asks for (settings, items) is `other`'s answer, an empty document unless a test gives one.
+    if (parts[0] !== 'projects' || parts[2] !== 'characters') return reply(200, other(path))
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
     const answer = mock.route(method, parts.slice(3), body)
     return reply(answer.status, answer.body)

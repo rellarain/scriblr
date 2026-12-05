@@ -3971,6 +3971,9 @@ class ItemDoc(BaseModel):
     color: str = ""
     # Its picture: an item picture of the character creator's library, picked from tiles (empty = none).
     picture: str = ""
+    # Worn: an accessory or a garment of the character creator's library this item is (the satchel is the Shoulder bag); a character's figure wears it while they have
+    # the item, from the point they get it until they give it away (empty = not worn).
+    wornAs: str = ""
     # Whether it is a number of things (30 silver coins): each holding then says how many.
     counted: bool = False
     holdings: list[ItemHolding] = Field(default_factory=list)
@@ -4015,6 +4018,11 @@ class ItemDoc(BaseModel):
     @field_validator("picture", mode="before")
     @classmethod
     def _picture(cls, value: Any) -> Any:
+        return value if isinstance(value, str) and ITEM_PICTURE_ID.match(value) else ""
+
+    @field_validator("wornAs", mode="before")
+    @classmethod
+    def _worn_as(cls, value: Any) -> Any:
         return value if isinstance(value, str) and ITEM_PICTURE_ID.match(value) else ""
 
     @field_validator("holdings", mode="before")

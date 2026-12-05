@@ -53,6 +53,10 @@ def test_an_item_is_repaired_never_refused() -> None:
     assert ItemDoc.model_validate({"id": "i4", "picture": "not an id!"}).picture == ""
     assert ItemDoc.model_validate({"id": "i5", "states": [{"id": "s1", "picture": "item.brokencutlass"}, {"id": "s2", "picture": 7}]}).states[0].picture == "item.brokencutlass"
     assert ItemDoc.model_validate({"id": "i6", "states": [{"id": "s2", "picture": 7}]}).states[0].picture == ""
+    # Worn as: an accessory or a garment of the creator's library (an id), kept as it is; anything else is not worn.
+    assert ItemDoc.model_validate({"id": "i7", "wornAs": "accessory.bag"}).wornAs == "accessory.bag"
+    assert ItemDoc.model_validate({"id": "i8", "wornAs": ["accessory.bag"]}).wornAs == ""
+    assert ItemDoc.model_validate({"id": "i9"}).wornAs == ""
     many = ItemDoc.model_validate({"id": "i3", "holdings": [{"id": f"h{n}"} for n in range(ITEM_MAX_HOLDINGS + 20)]})
     assert len(many.holdings) == ITEM_MAX_HOLDINGS
 

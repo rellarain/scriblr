@@ -634,6 +634,8 @@ export interface ItemDoc {
   color: string
   // Its picture: an item picture of the character creator's library (empty or missing: none).
   picture?: string
+  // Worn: an accessory or a garment of the creator's library this item is (the satchel is the Shoulder bag); a character wears it while they have the item (empty: not worn).
+  wornAs?: string
   // A number of things (30 silver coins): each holding then says how many.
   counted: boolean
   holdings: ItemHolding[]

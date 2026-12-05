@@ -4,7 +4,7 @@ import { newItem } from '../../../../designSystem/mockItems'
 import { storyPoints } from '../characters/story'
 import {
   contentsAt, countsAtPlaces, findMentions, holderAt, holderKind, holdingsAt, holdingsInOrder, itemsAtPlace, itemsEverHeldBy, itemsHeldBy, itemsInScene, itemsInScenes, kindName, DEFAULT_KINDS,
-  lookAt, nameKeys, namesOf, nextPointAfter, quoteAround, spottedIn, stateAt, whereAt, whoHasIt,
+  lookAt, nameKeys, namesOf, nextPointAfter, quoteAround, spottedIn, stateAt, whereAt, whoHasIt, wornAt,
 } from './itemModel'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number): OutlineNode => ({ id, kind, parentId, order, title: id } as OutlineNode)
@@ -218,5 +218,20 @@ describe('words', () => {
 
   it('list names the way a writer would', () => {
     expect([namesOf([]), namesOf(['Ada']), namesOf(['Ada', 'Bram']), namesOf(['Ada', 'Bram', 'Cole'])]).toEqual(['', 'Ada', 'Ada and Bram', 'Ada, Bram and Cole'])
+  })
+})
+
+describe('worn items', () => {
+  it("say which parts a holder wears from the items they have at a point, the start of the story too, in the item's colour there", () => {
+    const bag = withHoldings([h('h1', 'char:x', ''), h('h2', 'char:y', 'c2')], {
+      id: 'bag', wornAs: 'accessory.bag', color: '#4a3121', states: [{ id: 's1', at: 'c3', text: 'Torn', color: '#2f2c2b', picture: '' }],
+    })
+    const key = withHoldings([h('h3', 'char:x', '')], { id: 'key' })
+    const at = (p: string) => wornAt([bag, key], 'char:x', points, p).map(w => [w.part, w.held, w.colour])
+    expect(at('')).toEqual([['accessory.bag', true, '#4a3121']])
+    expect(at('c1')).toEqual([['accessory.bag', true, '#4a3121']])
+    expect(at('c2')).toEqual([['accessory.bag', false, '#4a3121']])
+    expect(wornAt([bag], 'char:y', points, 'c3')).toEqual([expect.objectContaining({ held: true, colour: '#2f2c2b' })])
+    expect(wornAt([key], 'char:x', points, 'c1')).toEqual([])
   })
 })

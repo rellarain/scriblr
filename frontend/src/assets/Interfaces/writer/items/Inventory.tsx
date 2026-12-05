@@ -71,6 +71,7 @@ export function Inventory({ projectId, characterId, outline, start }: { projectI
                 <button type="button" className="itemCarriedOpen" aria-label={`Open ${item.name}`} title={`Open ${item.name} in Items`} onClick={() => openItem(item.id)}>
                   <ItemPicture {...lookAt(item, world.points, pointId)} size={20} />
                   <span>{item.name}{amount(item, me)}</span>
+                  {item.wornAs && <span className="itemKind" title="Worn: drawn on the figure while they have it">Worn</span>}
                 </button>
                 {pointId && tools(item)}
               </div>

@@ -149,6 +149,8 @@
   .charHint { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
 }
 .charCreatorSecT > button.charCreatorReset { margin-left: auto; }
+// The worn items: a line each, the part and the item it is.
+.charCreatorWorn { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-small); }
 // The sliders' words are longer than a number (170 cm · 5′7″, Middle-aged): a wider column for them.
 .charCreatorScroll .charSlider { grid-template-columns: 84px minmax(0, 1fr) 104px; }
 // Picture tiles: the character with each choice, cropped to where it is; the chosen ones pressed as a chip is.

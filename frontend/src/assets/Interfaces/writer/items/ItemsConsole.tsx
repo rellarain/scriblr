@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { CreatorItemPicture, ItemDoc, ItemHolding, ItemKind, OutlineNode, PlotNode } from '../../../../api/types'
+import type { CreatorCategory, CreatorItemPicture, ItemDoc, ItemHolding, ItemKind, OutlineNode, PlotNode } from '../../../../api/types'
+import { useCharacterLibrary } from '../characters/creator/libraryStore'
 import { ITEM_MAX_AMOUNT, ITEM_MAX_HOLDERS, ITEM_MAX_HOLDINGS, ITEM_MAX_STATES } from '../../../../api/types'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
@@ -199,6 +200,7 @@ function ItemPanel({ doc, edit, rename, kinds }: { doc: ItemDoc; edit: Edit; ren
               </select>
             </Field>
           </div>
+          <WornAs doc={doc} edit={edit} />
         </div>
       </div>
       <div className="itemPicSection">
@@ -218,6 +220,26 @@ function ItemPanel({ doc, edit, rename, kinds }: { doc: ItemDoc; edit: Edit; ren
       <TextField label="Description" multiline rows={4} max={4000} value={doc.description} onChange={v => edit(d => ({ ...d, description: v }), 'description')} />
       <TextField label="Notes" multiline rows={3} max={4000} value={doc.notes} onChange={v => edit(d => ({ ...d, notes: v }), 'notes')} />
     </section>
+  )
+}
+
+// Worn as: an accessory or a garment of the character creator's library this item is (the satchel is the Shoulder bag). A character's figure wears it while they have
+// the item; giving it away takes it off from that point.
+const WORN_CATEGORIES: Array<[CreatorCategory, string]> = [['accessory', 'Accessories'], ['outer', 'Outer'], ['top', 'Tops'], ['dress', 'Dresses'], ['bottom', 'Bottoms'], ['shoes', 'Shoes']]
+function WornAs({ doc, edit }: { doc: ItemDoc; edit: Edit }) {
+  const library = useCharacterLibrary()
+  const parts = library?.parts ?? []
+  const value = doc.wornAs ?? ''
+  return (
+    <Field label="Worn as">
+      <select className="charSelect charSelect--auto" aria-label="Worn as" value={value} onChange={e => edit(d => ({ ...d, wornAs: e.target.value }), 'wornAs')}>
+        <option value="">Not worn</option>
+        {WORN_CATEGORIES.map(([cat, name]) => (
+          <optgroup key={cat} label={name}>{parts.filter(p => p.category === cat).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+        ))}
+        {value && !parts.some(p => p.id === value) && <option value={value}>{library ? 'A part that is gone' : 'Loading…'}</option>}
+      </select>
+    </Field>
   )
 }
 

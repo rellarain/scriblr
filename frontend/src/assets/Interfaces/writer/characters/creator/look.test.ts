@@ -4,7 +4,7 @@ import { AGES } from './figure'
 import { HAIRSTYLES } from './hairstyles'
 import {
   BODY_PRESETS, DEFAULT_TILE, OLD_PORTRAIT, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, defaultLook, hairOfPortrait, heightText, lookOfPortrait, presetOf,
-  readOldPortrait, rollLook, setColour, setPartColour, widthText, withPreset,
+  readOldPortrait, rollLook, setColour, setPartColour, widthText, withPreset, withWorn,
 } from './look'
 import { starterLibrary } from './starterSet'
 
@@ -154,5 +154,19 @@ describe('an old portrait as a look', () => {
     expect(hairOfPortrait({ ...OLD_PORTRAIT })).toBe('hair.crop')
     // a length the starter set does not have takes the nearest
     expect(hairOfPortrait({ ...OLD_PORTRAIT, hairLength: 'knee', hairTexture: '1A' })).toBe('hair.verylong')
+  })
+})
+
+describe('worn items', () => {
+  it('wears the parts of the items they have, in the item colour, and takes off those of items they do not have', () => {
+    const look = choose(defaultLook(), 'accessory', 'accessory.bag')
+    expect(withWorn(lib, look, [{ part: 'accessory.bag', held: false, colour: '' }]).parts.accessory).toEqual([])
+    const worn = withWorn(lib, choose(defaultLook(), 'outer', 'outer.blazer'), [{ part: 'accessory.bag', held: true, colour: '#4a3121' }, { part: 'outer.longcoat', held: true, colour: '' }])
+    expect(worn.parts.accessory).toEqual(['accessory.bag'])
+    expect(worn.parts.outer).toEqual(['outer.longcoat'])
+    expect(worn.partColours?.['accessory.bag']).toBe('#4a3121')
+    // a part two items are tied to is worn while either is had
+    expect(withWorn(lib, look, [{ part: 'accessory.bag', held: false, colour: '' }, { part: 'accessory.bag', held: true, colour: '' }]).parts.accessory).toEqual(['accessory.bag'])
+    expect(withWorn(lib, look, [])).toBe(look)
   })
 })

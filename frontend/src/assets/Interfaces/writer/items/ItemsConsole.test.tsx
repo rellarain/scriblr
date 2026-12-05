@@ -150,6 +150,24 @@ describe('the Items console', () => {
     expect(list.getByRole('button', { name: 'Open Sunblade' }).querySelectorAll('svg path').length).toBeGreaterThan(3)
   })
 
+  it('ties an item to an accessory or a garment it is worn as, or to none', async () => {
+    const backend = itemsBackend([sword(), letter()], path => (path.endsWith('/characters/all') ? [ada(), bram()] : path.endsWith('/character-library') ? starterLibrary() : []))
+    render(<ItemsConsole projectId="p1" outline={outline} />)
+    const user = userEvent.setup()
+    const worn = await screen.findByRole('combobox', { name: 'Worn as' })
+    expect(worn).toHaveValue('')
+    await waitFor(() => expect(within(worn).getByRole('option', { name: 'Shoulder bag' })).toBeInTheDocument())
+    expect(within(worn).getAllByRole('group').map(g => g.getAttribute('label'))).toEqual(['Accessories', 'Outer', 'Tops', 'Dresses', 'Bottoms', 'Shoes'])
+    await user.selectOptions(worn, 'accessory.bag')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).wornAs).toBe('accessory.bag')
+    await user.selectOptions(worn, '')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(2))
+    expect(lastPut(backend).wornAs).toBe('')
+  })
+
   it('shows who has what at a chosen point', async () => {
     const moved = { ...sword(), holdings: [...sword().holdings, { id: 'h2', holders: ['char:chr_b'], at: 'c2', note: '', amount: null }] }
     const { user } = open([moved])

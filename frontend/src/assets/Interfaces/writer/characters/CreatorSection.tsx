@@ -2,6 +2,8 @@ import { useId, useMemo, useState } from 'react'
 import type { CharacterDoc, CharacterLibrary, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot, OutlineNode } from '../../../../api/types'
 import { CopyIcon, DiceIcon } from '../../../icons'
 import { Inventory } from '../items/Inventory'
+import { wornAt, type Worn } from '../items/itemModel'
+import { useItemWorld } from '../items/useItemWorld'
 import { Colour, Slider } from './CharFields'
 import { CreatorArt } from './creator/CreatorArt'
 import { AGES } from './creator/figure'
@@ -9,7 +11,7 @@ import { describeLook } from './creator/words'
 import { useCharacterLibrary } from './creator/libraryStore'
 import {
   BODY_PRESETS, DEFAULT_TILE, MULTI, OPTIONAL, TILES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, heightText, naturalLips,
-  partsIn, presetOf, rollLook, setColour, setPartColour, slotColour, swatchesOf, widthText, withPreset,
+  partsIn, presetOf, rollLook, setColour, setPartColour, slotColour, swatchesOf, widthText, withPreset, withWorn,
 } from './creator/look'
 import type { CreatorCrop } from './creator/render'
 import { PortraitCard, roleAge } from './PortraitCard'
@@ -64,6 +66,9 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
   const at = points.some(p => p.id === wanted) ? wanted : ''
   const shown = useMemo(() => lookAtPoint(doc, points, at), [doc, points, at])
   const look = shown.look
+  // The items worn as parts of the look (the satchel is the shoulder bag): drawn while they have them at this point, not while they do not.
+  const world = useItemWorld(projectId, outline)
+  const worn = useMemo(() => wornAt(world.items, `char:${doc.id}`, points, at), [world.items, doc.id, points, at])
   const ownHere = !!at && shown.from?.at === at
   const [tab, setTab] = useState<Tab>('body')
   const [copied, setCopied] = useState(false)
@@ -73,7 +78,9 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
 
   if (!library) return <p className="charNote" role="status">Loading the character creator…</p>
   const poses = library.poses, expressions = library.expressions
-  const words = describeLook(library, look, doc.name)
+  // The look as it is drawn here: with the worn items on, and those they do not have off.
+  const drawn = withWorn(library, look, worn)
+  const words = describeLook(library, drawn, doc.name)
   const status = !at
     ? 'Their look from the start. Pick a chapter or scene to see or change how they look there.'
     : ownHere ? 'The look kept at this point: it holds until the next look.'
@@ -123,9 +130,9 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
           )}
         </div>
         <div className="charCreatorView">
-          <div className="charCreatorFig"><CreatorArt library={library} look={look} crop="figure" label={`${doc.name}, the whole figure`} className="charCreatorFigArt" /></div>
+          <div className="charCreatorFig"><CreatorArt library={library} look={drawn} crop="figure" label={`${doc.name}, the whole figure`} className="charCreatorFigArt" /></div>
           <div className="charCreatorSide">
-            <PortraitCard portrait={doc.portrait} look={look} crop="card" name={doc.name} caption={roleAge(doc.profile)} label={`${doc.name}, portrait`} className="charPortraitCard charPortraitCard--big" />
+            <PortraitCard portrait={doc.portrait} look={drawn} crop="card" name={doc.name} caption={roleAge(doc.profile)} label={`${doc.name}, portrait`} className="charPortraitCard charPortraitCard--big" />
             <p className="charHint">The portrait is cropped from the figure. The name and the role and age under it come from Profile.</p>
             <Inventory key={`${doc.id}:${at}`} projectId={projectId} characterId={doc.id} outline={outline} start={at || undefined} />
           </div>
@@ -157,7 +164,7 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
           {tab === 'body' && <BodyTab library={library} look={look} change={change} />}
           {tab === 'face' && <FaceTab library={library} look={look} change={change} />}
           {tab === 'hair' && <HairTab library={library} look={look} change={change} />}
-          {tab === 'clothes' && <ClothesTab library={library} look={look} change={change} />}
+          {tab === 'clothes' && <ClothesTab library={library} look={look} change={change} ties={worn} />}
         </div>
       </section>
     </div>
@@ -317,7 +324,7 @@ function HairTab({ library, look, change }: TabProps) {
 }
 
 // ---- Clothes and accessories: the colour of what is worn, then each kind of garment ----
-function ClothesTab({ library, look, change }: TabProps) {
+function ClothesTab({ library, look, change, ties }: TabProps & { ties: Worn[] }) {
   const worn = GARMENTS.flatMap(cat => chosenIn(library, look, cat).map(id => library.parts.find(p => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p))
   const [picked, setPicked] = useState<string | null>(null)
   const garment = worn.find(p => p.id === picked) ?? worn[0]
@@ -346,6 +353,17 @@ function ClothesTab({ library, look, change }: TabProps) {
           </>
         )}
       </Sec>
+      {ties.length > 0 && (
+        <Sec title="Worn items" note="From the Items library">
+          <ul className="charCreatorWorn">
+            {ties.map(w => (
+              <li key={`${w.item.id}:${w.part}`}>
+                The {(library.parts.find(p => p.id === w.part)?.name ?? w.part).toLowerCase()} is {w.item.name}: {w.held ? 'worn here, while they have it.' : 'not worn here, since they do not have it.'}
+              </li>
+            ))}
+          </ul>
+        </Sec>
+      )}
       {CLOTHES_ROWS.map(r => (
         <Sec key={r.category} title={r.title} note={r.note}>
           <Tiles

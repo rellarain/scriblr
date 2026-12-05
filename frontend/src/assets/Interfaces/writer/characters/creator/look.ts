@@ -117,6 +117,24 @@ export function chestText(v: number): string {
   return v <= -0.6 ? 'Pecs' : v < -0.15 ? 'Light pecs' : v <= 0.15 ? 'Flat' : v <= 0.45 ? 'Small breasts' : v <= 0.75 ? 'Breasts' : 'Full breasts'
 }
 
+// ---- worn items ----
+// The look as it is drawn with the items worn as its parts (`wornAt`): a part tied to an item the character does not have is taken off (it is that item), and one they
+// have is put on (as a choice of its category, so a worn coat replaces the outer layer chosen) in the item's colour.
+export function withWorn(lib: Pick<CharacterLibrary, 'parts'>, look: CreatorLook, worn: Array<{ part: string; held: boolean; colour: string }>): CreatorLook {
+  if (worn.length === 0) return look
+  const on = new Set(worn.filter(w => w.held).map(w => w.part))
+  const off = new Set(worn.filter(w => !w.held && !on.has(w.part)).map(w => w.part))
+  let next: CreatorLook = { ...look, parts: Object.fromEntries(Object.entries(look.parts).map(([cat, ids]) => [cat, (ids ?? []).filter(id => !off.has(id))])) }
+  for (const w of worn) {
+    if (!w.held) continue
+    const part = lib.parts.find(p => p.id === w.part)
+    if (!part) continue
+    if (!chosenIn(lib, next, part.category).includes(w.part)) next = choose(next, part.category, w.part)
+    if (w.colour) next = setPartColour(next, w.part, w.colour)
+  }
+  return next
+}
+
 // ---- colours ----
 // The colour a slot is drawn in, and a chosen part's own (else its slot's).
 export function slotColour(lib: Pick<CharacterLibrary, 'palettes'>, look: CreatorLook, slot: CreatorSlot): string {

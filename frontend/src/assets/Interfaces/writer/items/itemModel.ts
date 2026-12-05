@@ -68,6 +68,17 @@ export function itemsHeldBy(items: ItemDoc[], holder: string, points: StoryPoint
   return items.filter(i => holdingsAt(i, points, pointId).some(h => h.holders.includes(holder)))
 }
 
+// The items worn as parts of a character's look (`wornAs`) and whether the holder has each at a point of the story (an empty id: the start of the story, before any
+// chapter), with its colour there: a part tied to an item is worn while they have it, and not while they do not.
+export interface Worn { item: ItemDoc; part: string; held: boolean; colour: string }
+export function wornAt(items: ItemDoc[], holder: string, points: StoryPoint[], pointId: string): Worn[] {
+  const tied = items.filter(i => i.wornAs)
+  const held = (i: ItemDoc) => (pointId
+    ? holdingsAt(i, points, pointId).some(h => h.holders.includes(holder))
+    : (i.counted ? i.holdings.filter(h => h.at === '' && h.amount !== 0) : i.holdings.filter(h => h.at === '').slice(-1)).some(h => h.holders.includes(holder)))
+  return tied.map(i => ({ item: i, part: i.wornAs as string, held: held(i), colour: (pointId ? lookAt(i, points, pointId).colour : i.color) || '' }))
+}
+
 // What is inside an item at a point.
 export function contentsAt(items: ItemDoc[], containerId: string, points: StoryPoint[], pointId: string | null): ItemDoc[] {
   return itemsHeldBy(items, `item:${containerId}`, points, pointId).filter(i => i.id !== containerId)
