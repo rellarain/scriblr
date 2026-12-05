@@ -2,10 +2,11 @@
 // itself (its terrains) are the author's data and are set inline. Type is the text tokens and space the space scale. Flat and square.
 
 .mapPage {
-  container-type: inline-size;
+  container-type: inline-size; position: relative;
   display: flex; flex-direction: column; gap: var(--space-4); width: 100%; height: 100%; min-height: 520px; min-width: 0; color: var(--ink); font-size: var(--text-ui);
 }
 .mapBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); }
+.mapBarEnd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .mapBarTitle { margin: 0; font-size: var(--text-title); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
 .mapNote {
   display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); margin: 0; font-size: var(--text-field); color: var(--ink);
@@ -43,7 +44,8 @@
 .mapStatic { font-size: var(--text-field); }
 .mapHint { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
 .mapConfirm { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); background: var(--ov-sink-2); box-shadow: inset 3px 0 0 var(--alert); }
-.mapChip {
+// (Written with the page and the element: the Writer's button reset, `.wUI.wr :where(button)`, would otherwise strip a single class.)
+.mapPage button.mapChip, .mapChip {
   padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-1); color: var(--ink); font: inherit; font-size: var(--text-small); cursor: pointer;
   &[aria-pressed='true'] { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
@@ -95,6 +97,27 @@
 .mapEnvNote { margin: 0; padding: var(--space-2) var(--space-3); background: var(--ov-sink-1); box-shadow: inset 3px 0 0 var(--accent); font-size: var(--text-small); color: var(--ink); }
 .mapLockedValue { font-size: var(--text-field); color: var(--ink); }
 .mapFields { display: flex; flex-direction: column; gap: var(--space-3); }
+
+// ---- generate a map (M6): a dialog over the console, the settings beside a preview ----
+.mapPage button.mapPrimary, .mapPrimary { background: var(--accent); color: var(--on-accent); opacity: 1; &:hover:not(:disabled) { background: var(--accent-hover); } }
+.mapGenScrim { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: center; padding: var(--space-7) var(--space-4); overflow: auto; background: var(--scrim); }
+.mapGen {
+  width: min(820px, 100%); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-5); padding: var(--space-5);
+  background: var(--surface-raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.mapGenFields { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.mapGenTitle { margin: 0; font-size: var(--text-title); font-weight: 600; }
+.mapGenPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.mapGenRange { display: flex; align-items: center; gap: var(--space-3); }
+.mapRange { flex: 1 1 auto; min-width: 0; margin: 0; appearance: auto; -webkit-appearance: auto; accent-color: var(--accent); cursor: pointer; }
+.mapGenSeed { flex-wrap: nowrap; align-items: center; .mapInput { flex: 1 1 auto; min-width: 0; } }
+.mapGenActions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.mapGenPreview { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.mapGenSvg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; box-shadow: 0 0 0 1px var(--hairline); }
+.mapGenHills { fill: var(--ink); fill-opacity: 0.14; }
+@container (max-width: 699px) {
+  .mapGen, .mapGenPair { grid-template-columns: minmax(0, 1fr); }
+}
 
 // ---- a narrow console: the parts stack ----
 @container (max-width: 859px) {

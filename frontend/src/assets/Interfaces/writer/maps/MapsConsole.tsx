@@ -7,7 +7,8 @@ import { hasPending, usePendingOpen } from '../links/worldNav'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
-import { FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, OrbitIcon, PathIcon, RedoIcon, RouteIcon, RulerIcon, StampIcon, TextSizeIcon } from '../../../icons'
+import { FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, OrbitIcon, PathIcon, RedoIcon, RouteIcon, RulerIcon, SparkleIcon, StampIcon, TextSizeIcon } from '../../../icons'
+import { GenerateDialog } from './GenerateDialog'
 import { asRoute } from './mapRoutes'
 import MapCanvas, { type MapTool } from './MapCanvas'
 import { MapList } from './MapList'
@@ -125,6 +126,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // What the Measure tool says of its path.
   const [measured, setMeasured] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
+  // The Generate a map dialog (M6) is open.
+  const [generating, setGenerating] = useState(false)
   const { draft } = m
   // The map at the point of the story chosen (M3): each place as it is then. The canvas shows it; what is changed on it goes back on the map as it is kept
   // (a place's new shape to its change at that point). `dragBase` is the map as it was when a drag began.
@@ -366,11 +369,14 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
             )}
           </div>
         )}
-        <SaveCluster
-          status={m.saveStatus} onSave={() => { void m.saveNow() }} scope=".mapPage"
-          history={{ canUndo: m.canUndo, canRedo: m.canRedo, onUndo: m.undo, onRedo: m.redo }}
-          autosave={{ mode: autosaveModeOf(ui), onChange: setAutosaveMode, nextSaveAt: m.saveCountdown.nextSaveAt, wait: m.saveCountdown.wait }}
-        />
+        <div className="mapBarEnd">
+          <button type="button" className="mapIconBtn" aria-haspopup="dialog" onClick={() => setGenerating(true)}><SparkleIcon size={16} />Generate a map</button>
+          <SaveCluster
+            status={m.saveStatus} onSave={() => { void m.saveNow() }} scope=".mapPage"
+            history={{ canUndo: m.canUndo, canRedo: m.canRedo, onUndo: m.undo, onRedo: m.redo }}
+            autosave={{ mode: autosaveModeOf(ui), onChange: setAutosaveMode, nextSaveAt: m.saveCountdown.nextSaveAt, wait: m.saveCountdown.wait }}
+          />
+        </div>
       </div>
       {m.saveStatus.error && <p className="mapNote mapNote--error" role="alert">{m.saveStatus.error}</p>}
       {m.notice && <p className="mapNote mapNote--error" role="alert">{m.notice}</p>}
@@ -438,9 +444,10 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
             />
           </>
         ) : (
-          <p className="mapNote mapEmpty">{m.maps.length === 0 ? 'Make a map to start: a star system, a planet, a nation, a town or a building.' : 'Pick a map in the list to open it.'}</p>
+          <p className="mapNote mapEmpty">{m.maps.length === 0 ? 'Make a map to start: a star system, a planet, a nation, a town or a building, or generate one.' : 'Pick a map in the list to open it.'}</p>
         )}
       </div>
+      {generating && <GenerateDialog m={m} level={draft?.level} units={draft?.units ?? 'metric'} biomes={biomes.index} onClose={() => setGenerating(false)} />}
     </div>
   )
 }

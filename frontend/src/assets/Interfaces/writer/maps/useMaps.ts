@@ -93,13 +93,23 @@ export function useMaps(projectId: string | null) {
     }
   }, [projectId, show])
 
-  // A new map. It is opened, unless `open` is false (a map made for a place of the map that is open, which stays open).
-  const create = useCallback(async (body: MapCreate, open = true): Promise<string | null> => {
+  // A new map. It is opened, unless `open` is false (a map made for a place of the map that is open, which stays open). `fill` gives it what it is made
+  // with (a generated map's shapes, M6), saved with it straight away; when that cannot be saved, the new map is taken away again.
+  const create = useCallback(async (body: MapCreate, open = true, fill?: (doc: MapDoc) => MapDoc): Promise<string | null> => {
     if (!projectId) return null
     setNotice(undefined)
     try {
       await autosaveRef.current.flush()
-      const doc = await createMap(projectId, body)
+      const made = await createMap(projectId, body)
+      let doc = made
+      if (fill) {
+        try {
+          doc = await putMap(projectId, fill(made))
+        } catch (err) {
+          await deleteMap(projectId, made.id).catch(() => undefined)
+          throw err
+        }
+      }
       setMaps(list => [...list, summaryOf(doc)])
       if (!open) return doc.id
       const mine = ++token.current
