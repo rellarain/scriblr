@@ -7,7 +7,7 @@ import { hasPending, usePendingOpen } from '../links/worldNav'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
-import { FollowIcon, BiomeIcon, ChevronLeftIcon, CursorIcon, DoorIcon, GridLinesIcon, HandIcon, OrbitIcon, PathIcon, PolygonIcon, RedoIcon, RulerIcon, StampIcon, TextSizeIcon } from '../../../icons'
+import { FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, OrbitIcon, PathIcon, RedoIcon, RulerIcon, StampIcon, TextSizeIcon } from '../../../icons'
 import MapCanvas, { type MapTool } from './MapCanvas'
 import { MapList } from './MapList'
 import { VersionBar } from './VersionBar'
@@ -16,7 +16,7 @@ import type { MapOpeningKind } from '../../../../api/types'
 import { addStop, journeysOf, whereAt } from './mapJourneys'
 import type { JourneyView } from './mapDrawJourneys'
 import { MapSide } from './MapSide'
-import { addBiomeShape, addLabel, addLibraryShape, addOpening, addOrbit, addShape, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
+import { addLabel, addLibraryShape, addOpening, addOrbit, addShape, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
 import { mapPath } from './mapModel'
 import { fitInBox, ownBox, shapeFromLibrary } from './mapLibrary'
 import { templatePoints } from './mapTemplates'
@@ -36,15 +36,15 @@ import { countsAtPlaces } from '../items/itemModel'
 import { useItemStore } from '../items/itemStore'
 import './maps.scss'
 
-const TOOLS: Array<{ tool: MapTool; label: string; Icon: typeof BiomeIcon }> = [
+// The tools: no pens for areas (M1). A biome area or a region is placed as a shape and reshaped by its points; only a line (a river, a road, a wall) is drawn
+// point by point.
+const TOOLS: Array<{ tool: MapTool; label: string; Icon: typeof CursorIcon }> = [
   { tool: 'select', label: 'Select and move', Icon: CursorIcon },
-  { tool: 'biome', label: 'Draw a biome area', Icon: BiomeIcon },
   { tool: 'shape', label: 'Place a shape', Icon: StampIcon },
   { tool: 'orbit', label: 'Draw an orbit', Icon: OrbitIcon },
   { tool: 'opening', label: 'Put a door or window in a wall', Icon: DoorIcon },
   { tool: 'label', label: 'Place a label', Icon: TextSizeIcon },
   { tool: 'line', label: 'Draw a line', Icon: PathIcon },
-  { tool: 'region', label: 'Draw a region', Icon: PolygonIcon },
   { tool: 'measure', label: 'Measure a distance', Icon: RulerIcon },
   { tool: 'journey', label: 'Add a stop to a journey', Icon: FollowIcon },
   { tool: 'hand', label: 'Move the view', Icon: HandIcon },
@@ -62,9 +62,9 @@ function keepView(mapId: string, mode: MapViewMode) {
 }
 
 // Project > Maps: the maps of the setting, each of a level (intergalactic down to interior). A list of maps (nested ones under the map they are in), the open
-// map as a canvas to draw biome areas, lines and regions on, to place shapes from templates and libraries (markers too) and labels on (pan and zoom, a pointer
-// that picks and moves things, undo), and beside it the biomes, the shapes, the pens, the layers and the map's own fields (its level, units, the scale bar,
-// compass and legend). Edits
+// map as a canvas to place shapes on from templates and libraries (biome areas, regions and markers), to draw lines and to place labels on (pan and zoom, a
+// pointer that picks and moves things and their points, undo), and beside it the biomes, the shapes, the lines, the layers and the map's own fields (its
+// level, units, the scale bar, compass and legend). Edits
 // save the way the Writer's do: the Save button, and autosave when the user has turned it on.
 // A scene of the project, for the places: its location is the key of a place (or old text, from before there were places).
 export interface ScenePlace { id: string; title: string; location: string }
@@ -93,10 +93,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const placeCounts = useMemo(() => countsAtPlaces(items, points, journey.atPoint || null), [items, points, journey.atPoint])
   const { ui } = useSettings()
   const [tool, setTool] = useState<MapTool>('select')
-  // The biome a new biome area is made in (one the map's level offers; the first it offers when this one is not).
+  // The biome a new biome area is made in (one the map's level offers; the first it offers when this one is not), and what new areas do to the height.
   const [biome, setBiome] = useState('forest')
-  // New biome areas have curved points (smooth outlines) unless this is off, and what they do to the height.
-  const [biomeSmooth, setBiomeSmooth] = useState(true)
   const [areaLook, setAreaLook] = useState<AreaLook>({ heightMode: 'none', height: 500, profile: 'hill', slope: 0 })
   // The Biomes or Nations view of the open map.
   const [viewMode, setViewMode] = useState<MapViewMode>('biomes')
@@ -110,7 +108,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const [openingKind, setOpeningKind] = useState<MapOpeningKind>('door')
   const [openingWidth, setOpeningWidth] = useState(1)
   const [openingNote, setOpeningNote] = useState<string | null>(null)
-  // What new lines and regions are drawn with, one pen for each.
+  // What new lines are drawn with (the line tool's pen), and what new regions are made with (the Shapes panel's kind of region).
   const [linePen, setLinePen] = useState<Pen>(DEFAULT_LINE_PEN)
   const [regionPen, setRegionPen] = useState<Pen>(DEFAULT_REGION_PEN)
   const [picked, setPicked] = useState<ItemRef | null>(null)
@@ -178,8 +176,6 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   }
   if (m.status === 'loading') return <p className="mapNote" role="status">Loading the maps…</p>
 
-  const penType = tool === 'region' ? 'region' : 'line'
-  const pen = tool === 'biome' ? { ...regionPen, smooth: biomeSmooth } : penType === 'region' ? regionPen : linePen
   // The land under the pointer: the topmost biome area there with a biome, or the base, and the height there (none on a map of space or a building).
   const nationsShown = Boolean(draft && POLITICAL_LEVELS.includes(draft.level) && viewMode === 'nations')
   const under = (() => {
@@ -202,12 +198,11 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     return true
   }
 
-  // A shape that was drawn: a biome area goes on the biomes layer, a line or region on the top shown, unlocked layer of shapes; it is chosen, so its points
-  // can be fixed straight away.
-  function finishShape(type: 'line' | 'region' | 'biome', points: Array<[number, number]>): boolean {
+  // A line that was drawn goes on the top shown, unlocked layer of shapes; it is chosen, so its points can be fixed straight away.
+  function finishShape(_type: 'line', points: Array<[number, number]>): boolean {
     if (!draft) return false
     setBlocked(false)
-    const r = type === 'biome' ? addBiomeShape(draft, points, chosenBiome, biomeSmooth, undefined, areaLook) : addShape(draft, type, points, type === 'region' ? regionPen : linePen)
+    const r = addShape(draft, 'line', points, linePen)
     if (!r || !m.apply(r.change)) return false
     setPicked({ kind: 'shape', id: r.id })
     setFresh(null)
@@ -217,6 +212,12 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // What the Place a shape tool places: the chosen source, or a circle to begin with (a biome area on a map of land, else a region).
   const biomesLevel = draft ? levelDef(draft.level).drawn === 'biomes' : false
   const source: ShapeSource = shapeSource ?? { kind: 'template', template: 'circle', sides: 6, makeAs: biomesLevel ? 'biome' : 'region' }
+  // Choosing a biome or a kind of region makes the templates make that, and picks the Place a shape tool (the template chosen stays).
+  const makeTemplates = (makeAs: 'biome' | 'region') => {
+    const t = source.kind === 'template' ? source : { kind: 'template' as const, template: 'circle' as const, sides: 6 }
+    setShapeSource({ ...t, makeAs })
+    setTool('shape')
+  }
   const makeAs = source.kind === 'template' && source.makeAs === 'biome' && biomesLevel ? 'biome' : 'region'
   // The box a template fills for a click (no box dragged): four cells, centred.
   const clickBox = (x: number, y: number): Rect => ({ x0: x - 2, y0: y - 2, x1: x + 2, y1: y + 2 })
@@ -298,8 +299,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
 
   const path = draft ? mapPath(m.maps, draft.id) : []
   const hint = combineNow ? ({ merge: ' · pick the shape to merge with, Esc stops', cut: ' · pick the shape to cut out, Esc stops', split: ' · pick the line to split along, Esc stops' } as const)[combineNow.action]
-    : tool === 'line' || tool === 'region' || tool === 'biome' ? ' · click to add points, double-click or Enter to finish, Esc to cancel'
-      : tool === 'shape' ? ' · drag a box to place the shape, or click to place it at its own size'
+    : tool === 'line' ? ' · click to add points, double-click or Enter to finish, Esc to cancel'
+      : tool === 'shape' ? ' · drag a box to place the shape, or click to place it at its own size; then drag its points to reshape it'
         : tool === 'orbit' ? ' · press on a star and drag out to draw an orbit round it (a click: 4 cells round); planets dropped on it go round on it'
           : tool === 'opening' ? ` · click on a wall to put a ${openingKind} in it` : ''
   const shapeKind = (id: string) => {
@@ -366,7 +367,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
               <VersionBar m={m} draft={draft} points={points} />
               <FloorBar m={m} draft={draft} />
               <MapCanvas
-                draft={draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={pen} selected={selected} onSelect={setPicked}
+                draft={draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={linePen} selected={selected} onSelect={setPicked}
                 onPlace={place} onPlaceShape={(box, at) => placeShape(box, at)} previewShape={box => previewShape(box)} onPlaceOrbit={placeOrbit} onPlaceOpening={placeOpening}
                 picking={combineNow !== null} onPick={pickToCombine}
                 onFinishShape={finishShape} onPreview={m.preview} onCommitMove={m.commitMove} onChangeShape={shape => { m.apply(replaceShape(draft, shape)) }} onDelete={removeChosen}
@@ -378,15 +379,14 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
             </div>
             <MapSide
               projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft}
-              biomes={biomes} biome={chosenBiome} onBiome={id => { setBiome(id); setTool('biome') }} biomeSmooth={biomeSmooth} onBiomeSmooth={setBiomeSmooth}
+              biomes={biomes} biome={chosenBiome} onBiome={id => { setBiome(id); makeTemplates('biome') }}
               areaLook={areaLook} onAreaLook={patch => setAreaLook(old => ({ ...old, ...patch }))}
               shapeSource={shapeSource} onShapeSource={next => { setShapeSource(next); setTool('shape') }}
               combining={combineNow?.action ?? null} onCombine={action => { setCombineNote(null); setCombining(action && selected?.kind === 'shape' ? { action, id: selected.id } : null) }}
               projectTitle={projectTitle}
               opening={{ kind: openingKind, width: openingWidth }} onOpening={next => { if (next.kind) setOpeningKind(next.kind); if (next.width !== undefined) setOpeningWidth(next.width); setTool('opening') }}
-              pen={pen} penType={penType}
-              onPen={patch => (penType === 'region' ? setRegionPen : setLinePen)(old => ({ ...old, ...patch }))}
-              onPreset={(type, next) => { (type === 'region' ? setRegionPen : setLinePen)(next); setTool(type) }}
+              pen={linePen} onPen={patch => setLinePen(old => ({ ...old, ...patch }))} onPreset={next => { setLinePen(next); setTool('line') }}
+              regionPen={regionPen} onRegionPen={patch => setRegionPen(old => ({ ...old, ...patch }))} onRegionPreset={next => { setRegionPen(next); makeTemplates('region') }}
               selected={selected} fresh={selected !== null && fresh === selected.id} onDeleted={() => setPicked(null)}
               scenes={scenes} onSetLocation={onSetLocation}
               points={points} cast={cast} journey={journey} onJourney={patch => setJourney(j => ({ ...j, ...patch }))} onJourneyTool={() => setTool('journey')}

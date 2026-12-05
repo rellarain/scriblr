@@ -68,12 +68,10 @@ export interface MapSideProps {
   onOpenScene?: (nodeId: string) => void
   m: Maps
   draft: MapDraft
-  // The biomes of the project (the admin's and its own), the one a new biome area is made in, and whether new biome areas have curved points.
+  // The biomes of the project (the admin's and its own), and the one a placed biome area is made in (choosing one picks the Place a shape tool).
   biomes: BiomesView
   biome: string
   onBiome: (id: string) => void
-  biomeSmooth: boolean
-  onBiomeSmooth: (on: boolean) => void
   // What a new biome area does to the height.
   areaLook: AreaLook
   onAreaLook: (patch: AreaLook) => void
@@ -87,11 +85,14 @@ export interface MapSideProps {
   // What the opening tool puts in a wall (buildings), and a change to it (it picks the tool).
   opening: { kind: MapOpeningKind; width: number }
   onOpening: (patch: Partial<{ kind: MapOpeningKind; width: number }>) => void
-  // What new lines and regions are drawn with (the pen of the line tool or the region tool, whichever is in use), a change to it, and a preset (it picks the tool).
+  // What new lines are drawn with (the line tool's pen), a change to it, and a kind of line (it picks the tool).
   pen: Pen
-  penType: MapShapeType
   onPen: (patch: Partial<Pen>) => void
-  onPreset: (type: 'line' | 'region', pen: Pen) => void
+  onPreset: (pen: Pen) => void
+  // What new regions are made with (the templates, when they make regions), a change to it, and a kind of region (it picks the Place a shape tool).
+  regionPen: Pen
+  onRegionPen: (patch: Partial<Pen>) => void
+  onRegionPreset: (pen: Pen) => void
   // The chosen symbol or label (null = none); `fresh` is true for one that was just made (its text takes the cursor).
   selected: ItemRef | null
   fresh: boolean
@@ -104,15 +105,15 @@ export interface MapSideProps {
 // The right-hand side of the Maps console: what is chosen on the map, the biomes to draw with, the shapes to place, the layers, and the map's own fields.
 export function MapSide(p: MapSideProps) {
   const { projectId, points, cast, journey, onJourney, onJourneyTool, plotNodes, onOpenPlot, outline, onOpenScene, m, draft } = p
-  const { pen, penType, onPen, onPreset, selected, fresh, onDeleted, scenes, onSetLocation } = p
+  const { pen, onPen, onPreset, selected, fresh, onDeleted, scenes, onSetLocation } = p
   const tools = { projectId, projectTitle: p.projectTitle, combining: p.combining, onCombine: p.onCombine }
   return (
     <aside className="mapSide" aria-label="Map details">
       {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} />}
       <OldLocations m={m} draft={draft} scenes={scenes} onSetLocation={onSetLocation} />
-      <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} smooth={p.biomeSmooth} onSmooth={p.onBiomeSmooth} look={p.areaLook} onLook={p.onAreaLook} />
-      <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} />
-      <PenPanel pen={pen} penType={penType} onPen={onPen} onPreset={onPreset} level={draft.level} />
+      <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} />
+      <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} regions={<RegionKinds pen={p.regionPen} onPen={p.onRegionPen} onPreset={p.onRegionPreset} level={draft.level} />} />
+      <LinesPanel pen={pen} onPen={onPen} onPreset={onPreset} level={draft.level} />
       {levelDef(draft.level).drawn === 'materials' && <OpeningsPanel value={p.opening} onChange={p.onOpening} />}
       <LayerPanel m={m} draft={draft} />
       <JourneysPanel m={m} draft={draft} points={points} cast={cast} state={journey} onState={onJourney} onTool={onJourneyTool} />
@@ -185,25 +186,39 @@ function ProfileFields({ value, onChange }: { value: AreaLook; onChange: (patch:
   )
 }
 
-// The pen: what a new line or region is drawn with. A preset sets it and picks the tool; the fields below change it.
-function PenPanel({ pen, penType, onPen, onPreset, level }: { pen: Pen; penType: MapShapeType; onPen: (patch: Partial<Pen>) => void; onPreset: (type: 'line' | 'region', pen: Pen) => void; level: MapLevel }) {
-  // The kinds the map's level offers: rivers and roads on land, routes and nebulae in space.
+// The line tool's pen: what a new line (a river, a road, a wall) is drawn with. A kind of line sets it and picks the tool; the fields below change it.
+function LinesPanel({ pen, onPen, onPreset, level }: { pen: Pen; onPen: (patch: Partial<Pen>) => void; onPreset: (pen: Pen) => void; level: MapLevel }) {
+  // The kinds the map's level offers: rivers and roads on land, routes in space.
   const drawn = levelDef(level).drawn
   return (
-    <section className="mapPanel" aria-label="Lines and regions">
-      <header className="mapPanelHead"><h3 className="mapPanelTitle">Lines and regions</h3></header>
+    <section className="mapPanel" aria-label="Lines">
+      <header className="mapPanelHead"><h3 className="mapPanelTitle">Lines</h3></header>
       <div className="mapSizes" role="group" aria-label="Kinds of line">
-        {LINE_PRESETS.filter(pr => pr.drawn.includes(drawn)).map(pr => <button key={pr.id} type="button" className="mapChip" title={`Draw a ${pr.name.toLowerCase()}`} onClick={() => onPreset('line', pr.pen)}>{pr.name}</button>)}
+        {LINE_PRESETS.filter(pr => pr.drawn.includes(drawn)).map(pr => <button key={pr.id} type="button" className="mapChip" title={`Draw a ${pr.name.toLowerCase()}`} onClick={() => onPreset(pr.pen)}>{pr.name}</button>)}
       </div>
-      <div className="mapSizes" role="group" aria-label="Kinds of region">
-        {REGION_PRESETS.filter(pr => pr.drawn.includes(drawn)).map(pr => <button key={pr.id} type="button" className="mapChip" title={`Draw a ${pr.name.toLowerCase()} region`} onClick={() => onPreset('region', pr.pen)}>{pr.name}</button>)}
-      </div>
-      <h4 className="mapSubTitle">New {penType === 'region' ? 'regions' : 'lines'}</h4>
-      <ShapeFields type={penType} value={pen} onChange={onPen} />
-      {penType === 'region' && <PoliticalField value={pen.political ?? null} onChange={political => onPen({ political })} />}
+      <h4 className="mapSubTitle">New lines</h4>
+      <ShapeFields type="line" value={pen} onChange={onPen} />
       <label className="mapCheck"><input type="checkbox" checked={pen.smooth} onChange={e => onPen({ smooth: e.target.checked })} />Curve the points</label>
       <p className="mapHint">Click to add points; double-click or Enter finishes, Escape cancels. Points snap to grid corners and cell centres; Alt: no snapping.</p>
     </section>
+  )
+}
+
+// The kinds of region (in the Shapes panel, when the templates make regions): a nation, a forest, a danger zone… each sets the outline and the fill of the
+// regions placed next, and picks the Place a shape tool; the fields below change them. A region is a shape: placed, then reshaped by its points.
+function RegionKinds({ pen, onPen, onPreset, level }: { pen: Pen; onPen: (patch: Partial<Pen>) => void; onPreset: (pen: Pen) => void; level: MapLevel }) {
+  const drawn = levelDef(level).drawn
+  const same = (a: Pen, b: Pen) => a.style === b.style && a.color === b.color && a.fill === b.fill && a.pattern === b.pattern && a.opacity === b.opacity && (a.political ?? null) === (b.political ?? null)
+  return (
+    <div className="mapFields" role="group" aria-label="New regions">
+      <div className="mapSizes" role="group" aria-label="Kinds of region">
+        {REGION_PRESETS.filter(pr => pr.drawn.includes(drawn)).map(pr => (
+          <button key={pr.id} type="button" className="mapChip" aria-pressed={same(pen, pr.pen)} title={`Place a ${pr.name.toLowerCase()} region`} onClick={() => onPreset(pr.pen)}>{pr.name}</button>
+        ))}
+      </div>
+      <ShapeFields type="region" value={pen} onChange={onPen} />
+      <PoliticalField value={pen.political ?? null} onChange={political => onPen({ political })} />
+    </div>
   )
 }
 
@@ -591,7 +606,7 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
 // The biomes: what lies under everything (the base, a biome and its height), the biomes the map's level offers (choosing one draws a biome area in it),
 // and the project's own biomes (added here, renamed and recoloured; one a map still uses is kept, no longer offered, when it is removed). The admin's
 // biomes and their colours are set in Configuration > Maps.
-function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, smooth, onSmooth, look, onLook }: { projectId: string; m: Maps; draft: MapDraft; biomes: BiomesView; biome: string; onBiome: (id: string) => void; smooth: boolean; onSmooth: (on: boolean) => void; look: AreaLook; onLook: (patch: AreaLook) => void }) {
+function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook }: { projectId: string; m: Maps; draft: MapDraft; biomes: BiomesView; biome: string; onBiome: (id: string) => void; look: AreaLook; onLook: (patch: AreaLook) => void }) {
   const offered = offeredBiomes(biomes.index, draft.level)
   const counts = useMemo(() => biomeCounts(draft), [draft])
   const own = biomes.own.filter(b => !b.retired)
@@ -641,8 +656,8 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, smooth, onSm
         {offered.map(b => (
           <li key={b.id}>
             <button
-              type="button" className={`mapTerrain${b.id === biome ? ' mapTerrain--on' : ''}`} aria-pressed={b.id === biome} aria-label={`Draw with ${b.name}`}
-              title={`Draw a biome area of ${b.name}`} onClick={() => onBiome(b.id)}
+              type="button" className={`mapTerrain${b.id === biome ? ' mapTerrain--on' : ''}`} aria-pressed={b.id === biome} aria-label={`Place with ${b.name}`}
+              title={`Place biome areas of ${b.name}: choose a template or a shape, then click or drag on the map`} onClick={() => onBiome(b.id)}
             >
               <span className="mapSwatch" style={{ background: b.color }} aria-hidden="true" />
               <span className="mapTerrainName">{b.name}{b.id.startsWith('own_') ? ' (this project)' : ''}</span>
@@ -676,7 +691,6 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, smooth, onSm
           {confirming === mine.id && <p className="mapHint">Maps that use it keep its colour; it is no longer offered.</p>}
         </div>
       )}
-      <label className="mapCheck"><input type="checkbox" checked={smooth} onChange={e => onSmooth(e.target.checked)} />Curve the points of new areas</label>
       {levelDef(draft.level).drawn === 'biomes' && (
         <div className="mapFields" role="group" aria-label="What new areas do to the height">
           <Field label="New areas">
@@ -694,7 +708,7 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, smooth, onSm
           )}
         </div>
       )}
-      <p className="mapHint">Choose a biome, then click on the map to draw its outline; double-click or Enter finishes. Later areas lie over earlier ones. Higher land is drawn lighter, lower land darker.</p>
+      <p className="mapHint">Choose a biome, then place a shape (a template or one of the land shapes): a click places it at its own size, a drag fills a box; drag its points to reshape it, double-click its outline to put a point in. Later areas lie over earlier ones. Higher land is drawn lighter, lower land darker.</p>
     </section>
   )
 }

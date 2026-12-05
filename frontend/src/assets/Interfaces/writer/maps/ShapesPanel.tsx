@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { MAP_MAX_ROUGH, type MapLevel, type MapLibraryShape, type MapShape, type MapShapeCategory, type MapShapePoint } from '../../../../api/types'
 import { CheckIcon, CloseIcon, SaveIcon, TrashIcon } from '../../../icons'
 import { CommitNumber, CommitText, Field } from './MapFields'
@@ -33,14 +33,16 @@ export function ShapeThumb({ shape, size = 28 }: { shape: Pick<MapLibraryShape, 
   )
 }
 
-// The Shapes panel: templates (a circle, an ellipse, a rectangle, a polygon, a blob, a ridge: made as a biome area or a region), the admin's default shapes
-// for the map's level by category, and My shapes by the project each came from. Choosing one picks the Place a shape tool.
-export function ShapesPanel({ draft, source, onSource }: { draft: MapDraft; source: ShapeSource | null; onSource: (s: ShapeSource) => void }) {
+// The Shapes panel: templates (a circle, an ellipse, a rectangle, a polygon, a blob, a ridge: made as a biome area or a region, and when regions, of the kind
+// chosen in `regions`), the admin's default shapes for the map's level by category, and My shapes by the project each came from. Choosing one picks the Place
+// a shape tool. There are no pens for areas (M1): a region or a biome area is placed, then reshaped by its points.
+export function ShapesPanel({ draft, source, onSource, regions }: { draft: MapDraft; source: ShapeSource | null; onSource: (s: ShapeSource) => void; regions?: ReactNode }) {
   const lib = useShapeLibrary()
   const biomesLevel = levelDef(draft.level).drawn === 'biomes'
   const [makeAs, setMakeAs] = useState<'biome' | 'region'>(biomesLevel ? 'biome' : 'region')
   const [sides, setSides] = useState(6)
-  const asNow = biomesLevel ? makeAs : 'region'
+  // What the templates make: as the template chosen says (choosing a biome or a kind of region sets it), else as chosen here.
+  const asNow = biomesLevel ? (source?.kind === 'template' ? source.makeAs : makeAs) : 'region'
   const offered = lib.published.filter(s => offeredAt(s, draft.level))
   const [category, setCategory] = useState<MapShapeCategory | null>(null)
   const categories = CATEGORIES.filter(c => offered.some(s => s.category === c.id))
@@ -69,6 +71,7 @@ export function ShapesPanel({ draft, source, onSource }: { draft: MapDraft; sour
           <button key={t.id} type="button" className="mapChip" aria-pressed={source?.kind === 'template' && source.template === t.id} title={t.title} onClick={() => pickTemplate(t.id)}>{t.name}</button>
         ))}
       </div>
+      {asNow === 'region' && regions}
       {source?.kind === 'template' && source.template === 'polygon' && (
         <Field label="Sides" short>
           <CommitNumber label="Sides of the polygon" value={sides} min={POLYGON_SIDES.min} max={POLYGON_SIDES.max} step={1} onCommit={n => { setSides(n); onSource({ ...source, sides: n }) }} />

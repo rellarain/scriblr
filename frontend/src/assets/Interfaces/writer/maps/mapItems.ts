@@ -108,7 +108,7 @@ function heldShape(draft: Pick<MapDraft, 'width' | 'height'>, shape: MapShape): 
   return { ...shape, points: shape.points.map(at), ...(shape.holes ? { holes: shape.holes.map(r => r.map(at)) } : {}) }
 }
 
-// A template made into a biome area (in a biome, with what new areas do to the height) or a region (with the region pen).
+// A template made into a biome area (in a biome, with what new areas do to the height) or a region (of the kind chosen in the Shapes panel).
 export function addTemplateShape(
   draft: MapDraft, type: 'biome' | 'region', points: MapShapePoint[], opts: { biome?: string | null; look?: AreaLook; pen?: Pen }, makeId: MakeId = randomId,
 ): { change: NonNullable<Change>; id: string } | null {

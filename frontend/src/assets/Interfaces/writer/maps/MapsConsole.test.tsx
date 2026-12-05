@@ -41,10 +41,10 @@ describe('the Maps console', () => {
     expect(list.getAllByRole('button', { name: /^Open / }).map(b => b.textContent)).toEqual(['Known WorldPlanetary', 'Port VeyraLocal'])
     expect(await screen.findByRole('img', { name: 'Known World, a map 8 by 6 cells' })).toBeInTheDocument()
     const biomes = within(screen.getByRole('region', { name: 'Biomes' }))
-    expect(biomes.getByRole('button', { name: 'Draw with Saltwater' })).toBeInTheDocument()
-    expect(biomes.getByRole('button', { name: 'Draw with Forest' })).toHaveAttribute('aria-pressed', 'true')
+    expect(biomes.getByRole('button', { name: 'Place with Saltwater' })).toBeInTheDocument()
+    expect(biomes.getByRole('button', { name: 'Place with Forest' })).toHaveAttribute('aria-pressed', 'true')
     // A planetary map offers land and water, not floor materials.
-    expect(biomes.queryByRole('button', { name: 'Draw with Carpet' })).not.toBeInTheDocument()
+    expect(biomes.queryByRole('button', { name: 'Place with Carpet' })).not.toBeInTheDocument()
     expect(biomes.getByRole('combobox', { name: 'Biome under everything' })).toHaveValue('saltwater')
     const layers = within(screen.getByRole('region', { name: 'Layers' }))
     expect(layers.getByRole('textbox', { name: 'Name of the Biomes layer' })).toBeInTheDocument()
@@ -114,7 +114,7 @@ describe('the Maps console', () => {
     await screen.findByRole('img', { name: /Known World/ })
     const panel = () => within(screen.getByRole('region', { name: 'Biomes' }))
     await user.click(panel().getByRole('button', { name: 'Add a biome of this project' }))
-    expect(await panel().findByRole('button', { name: 'Draw with New biome' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await panel().findByRole('button', { name: 'Place with New biome' })).toHaveAttribute('aria-pressed', 'true')
     const name = panel().getByRole('textbox', { name: 'Name of New biome' })
     await user.clear(name)
     await user.type(name, 'Salt flats')
@@ -129,7 +129,7 @@ describe('the Maps console', () => {
     expect(panel().getByText(/Maps that use it keep its colour/)).toBeInTheDocument()
     await user.click(panel().getByRole('button', { name: 'Confirm remove' }))
     await waitFor(() => expect(backend.biomes.own.get('p1')).toEqual([]))
-    expect(panel().queryByRole('button', { name: 'Draw with Salt flats' })).not.toBeInTheDocument()
+    expect(panel().queryByRole('button', { name: 'Place with Salt flats' })).not.toBeInTheDocument()
   })
 
   it('sets the biome and the height under everything', async () => {
@@ -147,14 +147,15 @@ describe('the Maps console', () => {
     expect(lastPut(backend).base).toEqual({ biome: 'plain', height: 120 })
   })
 
-  it('draws a biome area in the chosen biome on the biomes layer, and edits its biome and height', async () => {
+  it('places a biome area in the chosen biome on the biomes layer (no pen: a biome picks Place a shape), and edits its biome and height', async () => {
     const user = userEvent.setup()
     const backend = await open()
     const canvas = await screen.findByRole('img', { name: /Known World/ })
-    await user.click(within(screen.getByRole('region', { name: 'Biomes' })).getByRole('button', { name: 'Draw with Desert' }))
-    expect(screen.getByRole('button', { name: 'Draw a biome area' })).toHaveAttribute('aria-pressed', 'true')
-    for (const [x, y] of [[1, 1], [4, 1], [3, 4]] as const) pointer(canvas, 'pointerdown', at(x, y))
-    fireEvent.keyDown(canvas, { key: 'Enter' })
+    expect(screen.queryByRole('button', { name: 'Draw a biome area' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Draw a region' })).not.toBeInTheDocument()
+    await user.click(within(screen.getByRole('region', { name: 'Biomes' })).getByRole('button', { name: 'Place with Desert' }))
+    expect(screen.getByRole('button', { name: 'Place a shape' })).toHaveAttribute('aria-pressed', 'true')
+    click(canvas, 3, 3)
     const chosen = () => within(screen.getByRole('region', { name: 'Chosen biome area' }))
     expect(chosen().getByRole('combobox', { name: 'Biome of the area' })).toHaveValue('desert')
     await user.selectOptions(chosen().getByRole('combobox', { name: 'What the area does to the height' }), 'raise')
@@ -166,7 +167,8 @@ describe('the Maps console', () => {
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
     const [area] = lastPut(backend).shapes
     expect(area).toMatchObject({ type: 'biome', layerId: 'terrain', biome: 'desert', heightMode: 'raise', height: 1500 })
-    expect(area.points).toHaveLength(3)
+    // A circle, the template to begin with: eight smooth points, four cells across.
+    expect(area.points).toHaveLength(8)
   })
 
   it('shows, locks, moves, adds and deletes layers', async () => {
@@ -523,11 +525,11 @@ describe('the Maps console', () => {
     expect(screen.queryByRole('button', { name: 'Draw an orbit' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Open Aster' }))
     expect(await screen.findByRole('button', { name: 'Draw an orbit' })).toBeInTheDocument()
-    // Space presets: routes and nebulae, no rivers.
-    const pens = within(screen.getByRole('region', { name: 'Lines and regions' }))
+    // Space kinds: routes for lines, no rivers; nebulae among the kinds of region (a map of space always makes regions).
+    const pens = within(screen.getByRole('region', { name: 'Lines' }))
     expect(pens.getByRole('button', { name: 'Route' })).toBeInTheDocument()
-    expect(pens.getByRole('button', { name: 'Nebula' })).toBeInTheDocument()
     expect(pens.queryByRole('button', { name: 'River' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Kinds of region' })).getByRole('button', { name: 'Nebula' })).toBeInTheDocument()
   })
 
   it('draws an orbit round a star, catches a planet dropped on its path, and takes it along when the orbit grows', async () => {
@@ -603,7 +605,7 @@ describe('the Maps console', () => {
     const user = userEvent.setup()
     const backend = await open([newMap('map_inn', { title: 'Inn', level: 'architectural', width: 8, height: 6 }, 0)])
     const canvas = await screen.findByRole('img', { name: /^Inn,/ })
-    await user.click(within(screen.getByRole('region', { name: 'Lines and regions' })).getByRole('button', { name: 'Wall' }))
+    await user.click(within(screen.getByRole('region', { name: 'Lines' })).getByRole('button', { name: 'Wall' }))
     pointer(canvas, 'pointerdown', at(1.3, 1.2))
     pointer(canvas, 'pointerdown', at(6.4, 1.3))
     fireEvent.keyDown(canvas, { key: 'Enter' })
@@ -738,6 +740,14 @@ describe('the Maps console', () => {
     else fireEvent.doubleClick(canvas, at(...points[points.length - 1]))
   }
   const shapes = (b: ReturnType<typeof mapsBackend>) => lastPut(b).shapes
+  // Place a region of a kind (M1: a region is a shape): the templates make regions, the kind sets its outline and fill, and a click places a circle there.
+  async function placeRegion(user: ReturnType<typeof userEvent.setup>, canvas: Element, kind: string, x = 3, y = 3) {
+    const panel = within(screen.getByRole('region', { name: 'Shapes' }))
+    const makes = panel.queryByRole('group', { name: 'Templates make' })
+    if (makes) await user.click(within(makes).getByRole('button', { name: 'Regions' }))
+    await user.click(within(panel.getByRole('group', { name: 'Kinds of region' })).getByRole('button', { name: kind }))
+    click(canvas, x, y)
+  }
 
   it('draws a river: the preset picks the line tool, the points snap to the grid, Enter finishes, and the line is chosen', async () => {
     const user = userEvent.setup()
@@ -764,19 +774,21 @@ describe('the Maps console', () => {
     expect(shapes(backend)[0]).toMatchObject({ style: 'dashed', color: null })
   })
 
-  it('draws a region with its fill and pattern, and needs three points', async () => {
+  it('places a region as a shape of the kind chosen in Shapes, with its fill and pattern (the kind picks Place a shape)', async () => {
     const user = userEvent.setup()
     const backend = await open()
     const canvas = await screen.findByRole('img', { name: /Known World/ })
-    await draw(user, canvas, 'Forest', [[1, 1], [4, 1]])
-    expect(screen.queryByRole('region', { name: 'Chosen region' })).not.toBeInTheDocument()
-    for (const [x, y] of [[1, 1], [4, 1], [4, 4]]) pointer(canvas, 'pointerdown', at(x, y))
-    fireEvent.keyDown(canvas, { key: 'Enter' })
+    const panel = within(screen.getByRole('region', { name: 'Shapes' }))
+    // The kinds of region show when the templates make regions.
+    expect(panel.queryByRole('group', { name: 'Kinds of region' })).not.toBeInTheDocument()
+    await placeRegion(user, canvas, 'Forest')
+    expect(screen.getByRole('button', { name: 'Place a shape' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(panel.getByRole('group', { name: 'Kinds of region' })).getByRole('button', { name: 'Forest' })).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByRole('region', { name: 'Chosen region' })).toBeInTheDocument()
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(shapes(backend)[0]).toMatchObject({ type: 'region', fill: '#4f8a4a', pattern: 'dots', opacity: 0.4 })
-    expect(shapes(backend)[0].points).toHaveLength(3)
+    expect(shapes(backend)[0]).toMatchObject({ type: 'region', layerId: 'shapes', fill: '#4f8a4a', pattern: 'dots', opacity: 0.4 })
+    expect(shapes(backend)[0].points).toHaveLength(8)
   })
 
   it('takes the last point back with Backspace, and cancels the whole line with Escape', async () => {
@@ -832,7 +844,7 @@ describe('the Maps console', () => {
     const backend = await open()
     const canvas = await screen.findByRole('img', { name: /Known World/ })
     await user.click(screen.getByRole('button', { name: 'Fence' }))
-    const pen = () => within(screen.getByRole('region', { name: 'Lines and regions' }))
+    const pen = () => within(screen.getByRole('region', { name: 'Lines' }))
     expect(pen().getByRole('combobox', { name: 'Line style' })).toHaveValue('fence')
     await user.selectOptions(pen().getByRole('combobox', { name: 'Line style' }), 'wall')
     const width = pen().getByRole('spinbutton', { name: 'Width of the line in cells' })
@@ -978,7 +990,8 @@ describe('the Maps console', () => {
     const user = userEvent.setup()
     const backend = await open()
     const canvas = await screen.findByRole('img', { name: /Known World/ })
-    await draw(user, canvas, 'Water', [[1, 1], [5, 1], [5, 4]])
+    await placeRegion(user, canvas, 'Water')
+    await screen.findByRole('region', { name: 'Chosen region' })
     const panel = () => within(screen.getByRole('region', { name: 'Chosen region' }))
     await user.selectOptions(panel().getByRole('combobox', { name: 'Pattern of the fill' }), 'cross')
     const solid = panel().getByRole('spinbutton', { name: 'How solid the fill is, in percent' })
@@ -1032,9 +1045,8 @@ describe('the Maps console', () => {
     await user.tab()
     await user.click(within(biomes.getByRole('group', { name: 'Profile of the height' })).getByRole('button', { name: 'Peak' }))
     expect(biomes.queryByRole('spinbutton', { name: /slope reaches/ })).not.toBeInTheDocument()
-    await user.click(biomes.getByRole('button', { name: 'Draw with Rocky' }))
-    for (const [x, y] of [[1, 1], [4, 1], [3, 4]] as const) pointer(canvas, 'pointerdown', at(x, y))
-    fireEvent.keyDown(canvas, { key: 'Enter' })
+    await user.click(biomes.getByRole('button', { name: 'Place with Rocky' }))
+    click(canvas, 3, 3)
     const chosen = within(screen.getByRole('region', { name: 'Chosen biome area' }))
     expect(within(chosen.getByRole('group', { name: 'Profile of the height' })).getByRole('button', { name: 'Peak' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(chosen.getByRole('group', { name: 'Profile of the height' })).getByRole('button', { name: 'Hill' }))
@@ -1090,11 +1102,11 @@ describe('the Maps console', () => {
     expect(screen.queryByRole('group', { name: 'View of the map' })).not.toBeInTheDocument()
   })
 
-  it('draws a nation with the Nation pen, and makes a chosen region a political area or not', async () => {
+  it('places a nation (the Nation kind of region), and makes a chosen region a political area or not', async () => {
     const user = userEvent.setup()
     const backend = await open()
     const canvas = await screen.findByRole('img', { name: /Known World/ })
-    await draw(user, canvas, 'Nation', [[1, 1], [4, 1], [4, 4]])
+    await placeRegion(user, canvas, 'Nation')
     const chosen = within(await screen.findByRole('region', { name: 'Chosen region' }))
     expect(chosen.getByRole('combobox', { name: 'Political area' })).toHaveValue('nation')
     await user.selectOptions(chosen.getByRole('combobox', { name: 'Political area' }), 'municipality')

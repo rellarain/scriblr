@@ -14,9 +14,10 @@ import { boxFrom } from './mapTemplates'
 import { cellAt, fitView, measureText, panBy, pathLength, zoomAt, type MapView } from './mapView'
 import { moveStop, stopNear } from './mapJourneys'
 
-export type MapTool = 'select' | 'biome' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'region' | 'measure' | 'hand' | 'journey'
-type DrawTool = 'line' | 'region' | 'biome'
-const drawsShape = (tool: MapTool): tool is DrawTool => tool === 'line' || tool === 'region' || tool === 'biome'
+// Only a line is drawn point by point (M1): a biome area or a region is a shape placed with the Place a shape tool and reshaped by its points.
+export type MapTool = 'select' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'measure' | 'hand' | 'journey'
+type DrawTool = 'line'
+const drawsShape = (tool: MapTool): tool is DrawTool => tool === 'line'
 
 export interface MapCanvasProps {
   draft: MapDraft
@@ -25,7 +26,7 @@ export interface MapCanvasProps {
   biome: string
   tool: MapTool
   showGrid: boolean
-  // What new lines and regions are drawn with (and whether the points of a new biome area are curves).
+  // What a new line is drawn with (the line tool's pen).
   pen: Pen
   // The chosen label or shape (the Select tool picks one, and moves it).
   selected: ItemRef | null
@@ -90,7 +91,7 @@ type Drag =
 
 const clampTo = (draft: Pick<MapDraft, 'width' | 'height'>, x: number, y: number): [number, number] => [Math.min(draft.width, Math.max(0, x)), Math.min(draft.height, Math.max(0, y))]
 
-// The map as a canvas: draw biome areas, lines and regions, stamp symbols and place text with the pointer, pick and move things with the Select tool (a chosen
+// The map as a canvas: place shapes (biome areas, regions, markers) and draw lines, stamp symbols and place text with the pointer, pick and move things with the Select tool (a chosen
 // shape shows its points and handles to drag; double-click a point to curve or straighten it, a line to put a point in; double-click a place to open its
 // map), wheel to zoom at the pointer, drag with the Hand tool (or the middle or right button) to pan. The Measure tool adds up the pieces of a path (and says
 // how long it takes at the map's day's travel). Arrow keys move the chosen item (or point) by a cell, Delete removes it, Escape lets go of it.
@@ -253,7 +254,7 @@ export default function MapCanvas(p: MapCanvasProps) {
   }
 
   function finishDrawing() {
-    const type: DrawTool = p.tool === 'region' || p.tool === 'biome' ? p.tool : 'line'
+    const type: DrawTool = 'line'
     const points = pending
     setPending([]); setCursor(null)
     if (points.length >= MIN_POINTS[type] && !p.onFinishShape(type, points)) p.onBlocked()
