@@ -2,6 +2,7 @@ import type { CharacterLibrary, CharacterPortrait, CreatorBodySliders, CreatorCa
 import { AGES, AVERAGE_BODY } from './figure'
 import { clamp, naturalLips } from './geometry'
 import { HAIRSTYLES } from './hairstyles'
+import { normalizePortrait } from '../portrait/defaults'
 
 // A character's look in the creator: the look a new character starts with, the writer's choices (a part of a category, the body's presets and sliders, a colour), the
 // words beside the sliders, a roll of the dice, and the look an old portrait becomes (the portrait builder's choices, which the starter set was drawn from).
@@ -206,6 +207,15 @@ export function hairOfPortrait(p: Pick<CharacterPortrait, 'hairLength' | 'hairTe
   }
   return best ? `hair.${best}` : null
 }
+
+// The look a character is drawn in: the creator's, else the one its portrait becomes.
+export function lookOf(c: { portrait?: CharacterPortrait | null; creatorLook?: CreatorLook | null }): CreatorLook {
+  return c.creatorLook ?? lookOfPortrait(normalizePortrait(c.portrait))
+}
+
+// The colour of a character's tile (their card in the cast list is that colour).
+export const tileOf = (c: { portrait?: CharacterPortrait | null; creatorLook?: CreatorLook | null }): string =>
+  (c.creatorLook ? c.creatorLook.tile : c.portrait?.tileColor) || DEFAULT_TILE
 
 export function lookOfPortrait(p: CharacterPortrait): CreatorLook {
   const hair = hairOfPortrait(p)

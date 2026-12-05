@@ -40,20 +40,22 @@ describe('the Appearance section', () => {
     expect(lastPut(backend).profile).toMatchObject({ hair: 'Black, cropped', voice: 'Low and dry' })
   })
 
-  it('writes the empty fields from the portrait and leaves what is already written', async () => {
+  it('writes the empty fields from the look and leaves what is already written', async () => {
     const doc = ada()
     doc.profile = { ...doc.profile, eyes: 'Grey as slate' }
     const { user } = await open(doc)
-    await user.click(screen.getByRole('button', { name: 'Write the empty fields from the portrait' }))
+    const write = screen.getByRole('button', { name: 'Write the empty fields from the look' })
+    await waitFor(() => expect(write).toBeEnabled())
+    await user.click(write)
     expect(field('Eyes')).toHaveValue('Grey as slate')
     expect((field('Hair') as HTMLTextAreaElement).value).toMatch(/hair/i)
-    expect((field('In a paragraph') as HTMLTextAreaElement).value).not.toBe('')
+    expect((field('In a paragraph') as HTMLTextAreaElement).value).toMatch(/^Ada is an adult, /)
+    expect(field('Height')).toHaveValue('Of average height, about 170 cm')
+    // What a look cannot say (a voice, marks it does not have) stays the author's.
     expect(field('Voice')).toHaveValue('')
-    // What a portrait cannot say (a height, a voice, marks) stays the author's.
-    expect(field('Height')).toHaveValue('')
     expect(field('Distinguishing marks')).toHaveValue('')
-    // Everything the portrait can say is there now: nothing is left to write.
-    expect(screen.getByRole('button', { name: 'Write the empty fields from the portrait' })).toBeDisabled()
+    // Everything the look can say is there now: nothing is left to write.
+    expect(screen.getByRole('button', { name: 'Write the empty fields from the look' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(field('Hair')).toHaveValue('')
   })
@@ -62,11 +64,13 @@ describe('the Appearance section', () => {
     const doc = ada()
     doc.profile = { ...doc.profile, eyes: 'Grey as slate' }
     const { user } = await open(doc)
-    await user.click(screen.getByRole('button', { name: 'Write every field again from the portrait' }))
+    const again = screen.getByRole('button', { name: 'Write every field again from the look' })
+    await waitFor(() => expect(again).toBeEnabled())
+    await user.click(again)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(field('Eyes')).toHaveValue('Grey as slate')
-    await user.click(screen.getByRole('button', { name: 'Write every field again from the portrait' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm: write every field from the portrait' }))
+    await user.click(screen.getByRole('button', { name: 'Write every field again from the look' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm: write every field from the look' }))
     expect(field('Eyes')).not.toHaveValue('Grey as slate')
     expect((field('Eyes') as HTMLInputElement).value).toMatch(/eyes/i)
   })
@@ -95,14 +99,16 @@ describe('the Appearance section', () => {
     expect(field('Hair')).toBeInTheDocument()
   })
 
-  it('writes the words from the portrait that was made, not from a default', async () => {
+  it('writes the words from the look the character has: the one made, or the one their portrait becomes', async () => {
     const doc = ada()
     doc.portrait = { ...doc.portrait, age: 'elderly', hairColor: '#e2e0dc', hairLength: 'chest', hairTexture: '4C', build: 'heavy' }
     const { user } = await open(doc)
-    await user.click(screen.getByRole('button', { name: 'Write the empty fields from the portrait' }))
+    const write = screen.getByRole('button', { name: 'Write the empty fields from the look' })
+    await waitFor(() => expect(write).toBeEnabled())
+    await user.click(write)
     const hair = (field('Hair') as HTMLTextAreaElement).value
     expect(hair).toMatch(/chest/i)
-    expect(hair).toMatch(/tightly coiled/)
+    expect(hair).toMatch(/coil/)
     expect(hair).toMatch(/white|silver/)
     expect((field('In a paragraph') as HTMLTextAreaElement).value).toMatch(/elderly|old/i)
   })

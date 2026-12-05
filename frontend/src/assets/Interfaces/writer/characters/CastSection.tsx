@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import type { CharacterDoc, CreatorLook } from '../../../../api/types'
 import { CharacterArt, lookOf } from './CharacterArt'
 import { AGES } from './creator/figure'
+import { useCharacterLibrary } from './creator/libraryStore'
 import { ageText } from './creator/look'
+import { lookDiff } from './creator/words'
 import { appearanceText } from './describe'
 import { PortraitCard, roleAge } from './PortraitCard'
 import { PreviewSelect } from './PreviewSelect'
-import { portraitDiff } from './portrait/diff'
 import type { Characters } from './useCharacters'
 
 // The cast as a whole: every character at a glance, two characters side by side (with what differs in how they look and who they are), and a tool to show the open character
@@ -47,7 +48,8 @@ function Compare({ cast, openId }: { cast: CharacterDoc[]; openId: string }) {
   const [b, setB] = useState('')
   const left = cast.find(x => x.id === a) ?? cast[0]
   const right = cast.find(x => x.id === b && x.id !== left?.id) ?? cast.find(x => x.id !== left?.id)
-  const diffs = useMemo(() => (left && right ? portraitDiff(left.portrait, right.portrait) : []), [left, right])
+  const library = useCharacterLibrary()
+  const diffs = useMemo(() => (library && left && right ? lookDiff(library, lookOf(left), lookOf(right)) : []), [library, left, right])
   const who = left && right ? (['role', 'age', 'occupation', 'height', 'build', 'skin', 'hair', 'eyes'] as const).filter(k => left.profile[k] !== right.profile[k]).map(k => `${k[0].toUpperCase()}${k.slice(1)}: ${left.profile[k] || 'none'} > ${right.profile[k] || 'none'}`) : []
   return (
     <section className="charPanel charWide" aria-label="Compare two characters">

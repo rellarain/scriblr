@@ -77,6 +77,9 @@ export function colourName(hex: string, kind: ColourKind): string {
   if (l < 0.1) return 'black'
   if (kind === 'eye' && h >= 40 && h < 62 && s > 0.55 && l > 0.4) return 'gold'
   if (kind === 'eye' && (h < 20 || h >= 340) && s > 0.5 && l >= 0.2) return l < 0.42 ? 'deep red' : 'red'
+  // Cloth of an orange-red or a dull yellow-green has a name of its own (a rust jacket, an olive top).
+  if (kind === 'cloth' && h >= 8 && h < 20 && l >= 0.25 && l < 0.5) return 'rust'
+  if (kind === 'cloth' && h >= 50 && h < 90 && s < 0.55 && l < 0.45) return 'olive'
   if (h < 20 || h >= 340) {
     if (kind === 'cloth') return l > 0.7 ? 'pink' : l < 0.25 ? 'maroon' : 'red'
     return l < 0.2 ? 'dark brown' : s > 0.5 && l < 0.42 ? 'auburn' : s > 0.5 ? 'red' : 'brown'
@@ -98,26 +101,26 @@ export function colourName(hex: string, kind: ColourKind): string {
   return l > 0.65 ? 'pink' : 'magenta'
 }
 
-const lower = (text: string) => text.toLowerCase()
-const cap = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text)
-const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a')
-const listed = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`)
+export const lower = (text: string) => text.toLowerCase()
+export const cap = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text)
+export const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a')
+export const listed = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`)
 
-// ---- the parts in words ----
-const AGE_WORDS: Record<string, string> = {
+// ---- the parts in words (the tables the creator's words share, creator/words.ts) ----
+export const AGE_WORDS: Record<string, string> = {
   infant: 'an infant', toddler: 'a toddler', child: 'a child', teen: 'a teenager', young: 'a young adult', adult: 'an adult', middle: 'a middle-aged person', older: 'an older person',
   elderly: 'an elderly person',
 }
 const BUILD_WORDS: Record<string, string> = { slight: 'slight build', average: 'average build', broad: 'broad build, broad through the shoulders', heavy: 'heavy build with a thick neck' }
-const LENGTH_WORDS: Record<string, string> = {
+export const LENGTH_WORDS: Record<string, string> = {
   buzzed: 'buzzed', short: 'short', chin: 'chin-length', shoulder: 'shoulder-length', chest: 'chest-length', stomach: 'stomach-length', hip: 'hip-length', knee: 'knee-length',
   body: 'body-length', rapunzel: 'Rapunzel-length',
 }
-const TEXTURE_WORDS: Record<string, string> = {
+export const TEXTURE_WORDS: Record<string, string> = {
   '1A': 'fine straight', '1B': 'straight', '1C': 'coarse straight', '2A': 'fine wavy', '2B': 'wavy', '2C': 'coarse wavy', '3A': 'fine curly', '3B': 'curly', '3C': 'tightly curled',
   '4A': 'fine coily', '4B': 'coily', '4C': 'tightly coiled',
 }
-const STYLE_WORDS: Record<string, string> = {
+export const STYLE_WORDS: Record<string, string> = {
   plain: '', onebraid: 'in one braid', twobraids: 'in two braids', boxbraids: 'in full braids', trianglebraids: 'in triangle-part braids', locs: 'in locs', twists: 'in two-strand twists',
   cornrows: 'in cornrows', bantu: 'in Bantu knots', triangle: 'cut in a triangle shape', puff: 'in a puff', topbun: 'in a top bun', lowbun: 'in a low bun', spacebuns: 'in space buns',
   topknot: 'in a top knot', halfup: 'worn half up', highpony: 'in a high ponytail', lowpony: 'in a low ponytail', pigtails: 'in pigtails', undercut: 'in an undercut',
@@ -159,12 +162,12 @@ const EYE_COUNT_WORDS: Record<string, string> = {
   third: 'a third eye in the middle of the forehead', four: 'a second pair of eyes above the first', six: 'six eyes in all: a pair above, the usual pair and a pair on the cheeks',
   cheeks: 'an extra pair of eyes on the cheeks', temples: 'an extra pair of eyes at the temples',
 }
-const FRONT_WORDS: Record<string, string> = { none: '', centre: 'with a centre part', side: 'with a side part', back: 'swept back', bangs: 'with straight bangs', curtain: 'with curtain bangs', sidebangs: 'with side-swept bangs' }
-const HAIRLINE_WORDS: Record<string, string> = {
+export const FRONT_WORDS: Record<string, string> = { none: '', centre: 'with a centre part', side: 'with a side part', back: 'swept back', bangs: 'with straight bangs', curtain: 'with curtain bangs', sidebangs: 'with side-swept bangs' }
+export const HAIRLINE_WORDS: Record<string, string> = {
   widow: 'a widow\u2019s peak', mshape: 'an M-shaped hairline', uneven: 'an uneven hairline', mature: 'a mature hairline', receding: 'a receding hairline', deep: 'a deeply receding hairline',
   thinning: 'thinning on top',
 }
-const EXPRESSION_WORDS: Record<string, string> = {
+export const EXPRESSION_WORDS: Record<string, string> = {
   neutral: 'calm', soft: 'gently amused', smile: 'cheerful', grin: 'delighted', laugh: 'ready to laugh', smirk: 'smug', stern: 'stern', angry: 'angry', sad: 'sad', worried: 'worried',
   surprised: 'surprised', sleepy: 'sleepy', thoughtful: 'thoughtful',
 }

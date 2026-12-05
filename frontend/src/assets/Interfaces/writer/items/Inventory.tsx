@@ -14,14 +14,15 @@ import './items.scss'
 // A character's inventory at a point of the story (the last scene they are tagged in, to start with): what they have then, alone or with others, and what is inside it. Each
 // item can be handed over from that point as one action: given (to characters, or a share of a counted item), dropped at the scene's place, lost (nobody known) or put
 // into another item they have; what is inside can be taken out. A name typed under the list takes an item from the library or makes a new one, held by them from then.
-export function Inventory({ projectId, characterId, outline }: { projectId: string; characterId: string; outline: OutlineNode[] }) {
+// `start` is the point it opens at instead (the Look section's point of the story).
+export function Inventory({ projectId, characterId, outline, start }: { projectId: string; characterId: string; outline: OutlineNode[]; start?: string }) {
   const world = useItemWorld(projectId, outline)
   const { cast } = useCast(projectId)
   const me = `char:${characterId}`
   const name = cast.find(c => c.id === characterId)?.name ?? 'them'
   const tagged = cast.find(c => c.id === characterId)?.appearances ?? []
   const lastTagged = [...world.points].reverse().find(p => tagged.includes(p.id))?.id ?? ''
-  const [chosen, setChosen] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<string | null>(start ?? null)
   const at = chosen ?? lastTagged
   const actions = useItemActions(projectId)
   const [form, setForm] = useState<{ id: string; mode: 'give' | 'putIn' } | null>(null)

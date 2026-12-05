@@ -7,6 +7,7 @@ import { charactersBackend } from '../../../../test/charactersBackend'
 import { SceneCast } from './SceneCast'
 import CharactersConsole from './CharactersConsole'
 import { buildCharacterFile } from './charFile'
+import { lookOfPortrait } from './creator/look'
 
 const saved = vi.hoisted(() => vi.fn())
 vi.mock('../maps/mapExport', async importOriginal => ({ ...(await importOriginal<typeof import('../maps/mapExport')>()), saveBlob: saved }))
@@ -46,14 +47,15 @@ describe('the cast section', () => {
 
   it('compares two characters and says what differs', async () => {
     const bram = person('chr_b', 'Bram', 1)
-    bram.portrait = { ...bram.portrait, hairStyle: 'twists', eyeSize: 1.2, skin: '#46261a' }
+    const look = lookOfPortrait(bram.portrait)
+    bram.creatorLook = { ...look, parts: { ...look.parts, hair: ['hair.twists'] }, colours: { ...look.colours, skin: '#46261a' }, body: { ...look.body, waist: 1.2 } }
     bram.profile = { ...bram.profile, role: 'Mate' }
     const { user } = await openConsole([person('chr_a', 'Ada', 0), bram, person('chr_c', 'Cleo', 2)])
     await goto(user, 'The cast')
     const compare = within(await screen.findByRole('region', { name: 'Compare two characters' }))
     await user.selectOptions(compare.getByRole('combobox', { name: 'Second character' }), 'chr_b')
-    expect(compare.getByText('Hair style: Plain > Two-strand twists')).toBeInTheDocument()
-    expect(compare.getByText('Eye size: 100% > 120%')).toBeInTheDocument()
+    expect(await compare.findByText('Hair: Short crop > Twists')).toBeInTheDocument()
+    expect(compare.getByText('Waist: Average > +20 %')).toBeInTheDocument()
     expect(compare.getByText(/^Skin: .* > /)).toBeInTheDocument()
     expect(compare.getByText('Role: none > Mate')).toBeInTheDocument()
     expect(compare.getByRole('img', { name: 'Bram, portrait' })).toBeInTheDocument()

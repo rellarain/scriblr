@@ -53,6 +53,8 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
     return doc && !rest.some(d => d.id === doc.id) ? [...rest, doc] : rest
   }, [store.cast, doc])
   const [sheetNote, setSheetNote] = useState('')
+  // The point of the story the Look section shows (empty: from the start); the Story opens a state's look there.
+  const [lookAt, setLookAt] = useState('')
 
   // The first character opens by itself.
   useEffect(() => {
@@ -101,12 +103,12 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
         <div className="charSplit">
           <CharacterList c={c} />
           {doc && section === 'appearance' && <AppearanceSection doc={doc} edit={c.edit} rename={c.rename} />}
-          {doc && section === 'portrait' && <CreatorSection projectId={projectId} doc={doc} edit={c.edit} outline={outline} />}
+          {doc && section === 'portrait' && <CreatorSection projectId={projectId} doc={doc} edit={c.edit} outline={outline} points={points} at={lookAt} onAt={setLookAt} />}
           {doc && section === 'profile' && <ProfileSection doc={doc} edit={c.edit} />}
           {doc && section === 'relationships' && <RelationshipsSection projectId={projectId} c={c} doc={doc} points={points} />}
           {doc && section === 'cast' && <CastSection c={c} cast={all} doc={doc} onOpen={id => { void c.open(id) }} />}
           {V2_FEATURES && doc && section === 'readers' && <ForReadersSection projectId={projectId} doc={doc} edit={c.edit} savedAt={c.saveStatus.lastSavedAt} />}
-          {doc && section === 'story' && <StorySection doc={doc} edit={c.edit} points={points} links={<><Inventory key={doc.id} projectId={projectId} characterId={doc.id} outline={outline} /><CarriedItems projectId={projectId} characterId={doc.id} outline={outline} /><WorldLinks projectId={projectId} self={`char:${doc.id}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} /></>} />}
+          {doc && section === 'story' && <StorySection doc={doc} edit={c.edit} points={points} onOpenLook={id => { setLookAt(id); setSection('portrait') }} links={<><Inventory key={doc.id} projectId={projectId} characterId={doc.id} outline={outline} /><CarriedItems projectId={projectId} characterId={doc.id} outline={outline} /><WorldLinks projectId={projectId} self={`char:${doc.id}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} /></>} />}
           {doc ? null : (
             <p className="charNote charEmpty">{c.cast.length === 0 ? 'Make a character to start: a name, a portrait and the words about them.' : 'Pick a character in the list to open it.'}</p>
           )}

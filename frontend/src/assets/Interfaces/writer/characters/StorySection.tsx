@@ -4,7 +4,8 @@ import { CHARACTER_MAX_EVENTS, CHARACTER_MAX_STAGES, CHARACTER_MAX_STATES } from
 import { PlusIcon, TrashIcon } from '../../../icons'
 import { TextField } from './CharFields'
 import { CharacterArt } from './CharacterArt'
-import { appearanceGaps, nextId, stateAt, statesInOrder, type StoryPoint } from './story'
+import { useCharacterLibrary } from './creator/libraryStore'
+import { appearanceGaps, lookAtPoint, newState, nextId, stateAt, stateLook, statesInOrder, type StoryPoint } from './story'
 
 // Names separated by commas, kept as typed (the comma and the space after it are not lost while typing).
 function ListField({ label, items, onChange }: { label: string; items: string[]; onChange: (items: string[]) => void }) {
@@ -16,11 +17,14 @@ function ListField({ label, items, onChange }: { label: string; items: string[];
 }
 
 // The story of a character: their arc in stages, what is true of them from point to point of the book (a state carries forward until the next one), how they look at
-// those points and what changed between, and a life timeline in story time.
-export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; edit: (change: (d: CharacterDoc) => CharacterDoc, group?: string) => void; points: StoryPoint[]; links?: ReactNode }) {
+// those points (a look captured in a state holds until the next; `onOpenLook` shows it in the Look section) and what changed between, and a life timeline in story time.
+export function StorySection({ doc, edit, points, links, onOpenLook }: {
+  doc: CharacterDoc; edit: (change: (d: CharacterDoc) => CharacterDoc, group?: string) => void; points: StoryPoint[]; links?: ReactNode; onOpenLook?: (pointId: string) => void
+}) {
   const [at, setAt] = useState('')
+  const library = useCharacterLibrary()
   const ordered = statesInOrder(doc.states, points)
-  const gaps = appearanceGaps(doc.states, points)
+  const gaps = library ? appearanceGaps(doc.states, points, library) : []
   const here = at ? stateAt(doc.states, points, at) : null
   const pointName = (id: string) => points.find(p => p.id === id)?.label ?? 'A part of the book that is gone'
 
@@ -35,7 +39,7 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
   )
   function addState() {
     const free = points.find(p => !doc.states.some(s => s.at === p.id)) ?? points[0]
-    edit(d => ({ ...d, states: [...d.states, { id: nextId(d.states, 's'), at: free?.id ?? '', storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: null }] }), 'states')
+    edit(d => ({ ...d, states: [...d.states, newState(d.states, free?.id ?? '')] }), 'states')
   }
 
   return (
@@ -45,7 +49,7 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
           <h3 className="charPanelTitle">Where they are in the story</h3>
           <button type="button" className="charIconBtn" aria-label="Add a state" title="Add a state (from a chapter or scene on)" disabled={doc.states.length >= CHARACTER_MAX_STATES} onClick={addState}><PlusIcon size={16} /></button>
         </header>
-        <p className="charHint">A state is what is true of the character from a chapter or scene until the next state: how they feel, what they want, where they are, what they carry and, if you capture it, how they look (a copy of the portrait).</p>
+        <p className="charHint">A state is what is true of the character from a chapter or scene until the next state: how they feel, what they want, where they are, what they carry and, if you capture it, how they look (a copy of the look, which holds until the next).</p>
         {points.length === 0 && <p className="charHint">The outline has no chapters or scenes yet.</p>}
         {points.length > 0 && (
           <div className="charRow">
@@ -56,7 +60,7 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
         )}
         <ul className="charList2">
           {ordered.map((s, i) => {
-            const kept = !!s.portrait
+            const held = stateLook(s)
             return (
             <li key={s.id} className="charItem charItem--col" aria-label={`State ${i + 1}`}>
               <div className="charRow">
@@ -72,11 +76,12 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
               <ListField label={`Carrying in state ${s.id} (separate with commas)`} items={s.inventory} onChange={v => setState(s.id, { inventory: v })} />
               <TextField label={`Notes of state ${s.id}`} multiline rows={2} value={s.note} max={2000} onChange={v => setState(s.id, { note: v })} />
               <div className="charRow">
-                {kept && <span className="charStateHead"><CharacterArt portrait={s.portrait} look={s.creatorLook} crop="head" label={`Portrait kept for state ${i + 1}`} className="charPortraitArt" /></span>}
-                <button type="button" className="charChip" onClick={() => setState(s.id, { portrait: structuredClone(doc.portrait) })}>{kept ? 'Capture the portrait again' : 'Capture the portrait now'}</button>
-                {kept && <button type="button" className="charChip" onClick={() => setState(s.id, { portrait: null })}>Forget the portrait</button>}
-                {kept && <span className="charHint">A portrait is kept for this state.</span>}
-                {!kept && s.snapshot && <span className="charHint">An older look is kept with this state; capture the portrait to compare.</span>}
+                {held && <span className="charStateHead"><CharacterArt look={held} crop="head" label={`Look kept for state ${i + 1}`} className="charPortraitArt" /></span>}
+                {!held && <button type="button" className="charChip" onClick={() => setState(s.id, { creatorLook: structuredClone(lookAtPoint(doc, points, s.at).look) })}>Capture the look here</button>}
+                {held && onOpenLook && s.at !== '' && <button type="button" className="charChip" onClick={() => onOpenLook(s.at)}>Change the look here</button>}
+                {held && <button type="button" className="charChip" onClick={() => setState(s.id, { creatorLook: null, portrait: null })}>Forget the look</button>}
+                {held && <span className="charHint">A look is kept for this state.</span>}
+                {!held && s.snapshot && <span className="charHint">An older look is kept with this state; capture the look to compare.</span>}
               </div>
             </li>
             )
@@ -85,11 +90,14 @@ export function StorySection({ doc, edit, points, links }: { doc: CharacterDoc; 
       </section>
       <section className="charPanel" aria-label="Changes of appearance">
         <h3 className="charPanelTitle">How they look, point to point</h3>
-        {gaps.length === 0 ? <p className="charHint">Capture the portrait in two states to see what changed between them.</p> : (
+        {gaps.length === 0 ? <p className="charHint">Capture the look in two states to see what changed between them.</p> : (
           <ol className="charGaps">
             {gaps.map(g => (
               <li key={`${g.from.id}-${g.to.id}`}>
-                <strong>{pointName(g.from.at)} to {pointName(g.to.at)}</strong>
+                <span className="charGapHead">
+                  <span className="charStateHead"><CharacterArt look={stateLook(g.to)} crop="head" label="" className="charPortraitArt" /></span>
+                  <strong>{pointName(g.from.at)} to {pointName(g.to.at)}</strong>
+                </span>
                 {g.changes.length === 0 ? <span className="charHint"> No change.</span> : <ul>{g.changes.map(line => <li key={line}>{line}</li>)}</ul>}
               </li>
             ))}

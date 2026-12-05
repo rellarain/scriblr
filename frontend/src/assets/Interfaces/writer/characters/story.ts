@@ -1,9 +1,12 @@
-import type { CharacterDoc, CharacterPortrait, CharacterProfile, CharacterRelationship, CharacterState, OutlineNode, RelationshipKind } from '../../../../api/types'
+import type { CharacterDoc, CharacterLibrary, CharacterProfile, CharacterRelationship, CharacterState, CreatorLook, OutlineNode, RelationshipKind } from '../../../../api/types'
+import { CHARACTER_MAX_STATES } from '../../../../api/types'
 import { buildChildIndex } from '../outlineTree'
-import { portraitDiff } from './portrait/diff'
+import { lookOf, lookOfPortrait } from './creator/look'
+import { lookDiff } from './creator/words'
+import { normalizePortrait } from './portrait/defaults'
 
-// Pure helpers for the profile, the relationships and the story of a character: where in the book a state or a change sits, what is true at a point, how a portrait differs
-// from another, and the family tree. The story points are the chapters and scenes of the outline, in book order.
+// Pure helpers for the profile, the relationships and the story of a character: where in the book a state or a change sits, what is true at a point, how they look at a
+// point and how a look differs from the one before, and the family tree. The story points are the chapters and scenes of the outline, in book order.
 
 export const emptyProfile = (): CharacterProfile => ({
   role: '', age: '', occupation: '', aliases: '', summary: '', personality: '', goal: '', motivation: '', fear: '', flaw: '', strength: '', background: '',
@@ -71,16 +74,49 @@ export function relationshipAt(rel: CharacterRelationship, points: StoryPoint[],
   return { label, note }
 }
 
-// ---- how a portrait differs ----
-// (`portraitDiff`, in portrait/diff.ts, lists the differences between two portraits as lines: "Hair style: Plain > Full braids".)
+// ---- how they look through the story ----
+// The look a state holds: the creator's look captured there, else the one an older captured portrait becomes; none = not captured.
+export function stateLook(s: CharacterState): CreatorLook | null {
+  return s.creatorLook ?? (s.portrait ? lookOfPortrait(normalizePortrait(s.portrait)) : null)
+}
 
-// What changed in how the character looks from one state with a captured portrait to the next (states with none are skipped). The character creator's looks take the
-// portrait's place here (roadmap slice C3).
+// How the character looks at a point: the look of the last state at or before it that holds one (a look holds until the next), else their look from the start (`from` is
+// null). No point (an empty id): their look from the start.
+export function lookAtPoint(doc: Pick<CharacterDoc, 'states' | 'creatorLook' | 'portrait'>, points: StoryPoint[], pointId: string): { look: CreatorLook; from: CharacterState | null } {
+  const here = pointId ? indexOf(points, pointId) : -1
+  let from: CharacterState | null = null
+  let fromAt = -1
+  if (here >= 0) {
+    for (const s of doc.states) {
+      const i = indexOf(points, s.at)
+      if (i >= 0 && i <= here && i >= fromAt && stateLook(s)) { from = s; fromAt = i }
+    }
+  }
+  return { look: (from && stateLook(from)) ?? lookOf(doc), from }
+}
+
+// A new state at a point (nothing in it yet).
+export const newState = (states: CharacterState[], at: string): CharacterState => ({
+  id: nextId(states, 's'), at, storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: null, creatorLook: null,
+})
+
+// Change the look at a point: from the start (no point), the character's own look; at a point, the look of the state there (the one whose look is shown, else the first
+// state at that point, else a new state, when there is room for one), starting from the look shown there. So a change at a point keeps it from that point on.
+export function withLookAt(doc: CharacterDoc, points: StoryPoint[], pointId: string, change: (look: CreatorLook) => CreatorLook): CharacterDoc {
+  if (!pointId) return { ...doc, creatorLook: change(lookOf(doc)) }
+  const { look, from } = lookAtPoint(doc, points, pointId)
+  const target = from && from.at === pointId ? from : doc.states.find(s => s.at === pointId)
+  if (target) return { ...doc, states: doc.states.map(s => (s.id === target.id ? { ...s, creatorLook: change(stateLook(s) ?? look) } : s)) }
+  if (doc.states.length >= CHARACTER_MAX_STATES) return doc
+  return { ...doc, states: [...doc.states, { ...newState(doc.states, pointId), creatorLook: change(look) }] }
+}
+
+// What changed in how the character looks from one state that holds a look to the next (states with none are skipped), as `lookDiff` lines.
 export interface AppearanceGap { from: CharacterState; to: CharacterState; changes: string[] }
-export function appearanceGaps(states: CharacterState[], points: StoryPoint[]): AppearanceGap[] {
-  const shown = statesInOrder(states, points).filter((s): s is CharacterState & { portrait: CharacterPortrait } => !!s.portrait)
+export function appearanceGaps(states: CharacterState[], points: StoryPoint[], lib: Pick<CharacterLibrary, 'parts' | 'palettes'>): AppearanceGap[] {
+  const shown = statesInOrder(states, points).map(s => ({ s, look: stateLook(s) })).filter((x): x is { s: CharacterState; look: CreatorLook } => !!x.look)
   const out: AppearanceGap[] = []
-  for (let i = 1; i < shown.length; i += 1) out.push({ from: shown[i - 1], to: shown[i], changes: portraitDiff(shown[i - 1].portrait, shown[i].portrait) })
+  for (let i = 1; i < shown.length; i += 1) out.push({ from: shown[i - 1].s, to: shown[i].s, changes: lookDiff(lib, shown[i - 1].look, shown[i].look) })
   return out
 }
 

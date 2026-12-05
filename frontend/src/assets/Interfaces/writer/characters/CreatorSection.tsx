@@ -1,11 +1,11 @@
 import { useId, useMemo, useState } from 'react'
 import type { CharacterDoc, CharacterLibrary, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot, OutlineNode } from '../../../../api/types'
-import { DiceIcon } from '../../../icons'
+import { CopyIcon, DiceIcon } from '../../../icons'
 import { Inventory } from '../items/Inventory'
-import { lookOf } from './CharacterArt'
 import { Colour, Slider } from './CharFields'
 import { CreatorArt } from './creator/CreatorArt'
 import { AGES } from './creator/figure'
+import { describeLook } from './creator/words'
 import { useCharacterLibrary } from './creator/libraryStore'
 import {
   BODY_PRESETS, DEFAULT_TILE, MULTI, OPTIONAL, TILES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, heightText, naturalLips,
@@ -13,12 +13,15 @@ import {
 } from './creator/look'
 import type { CreatorCrop } from './creator/render'
 import { PortraitCard, roleAge } from './PortraitCard'
+import { lookAtPoint, withLookAt, type StoryPoint } from './story'
 
-// Project > Characters > Portrait: the character creator (C3). Beside the cast, the stage: the whole figure as the look draws it, the portrait cropped from it on the
-// character's tile, and their inventory (from the Items library; a list, not drawn on the figure). Beside it the creator: four tabs (Body, Face, Hair and colours,
-// Clothes and accessories) of picture tiles, colour swatches and a few sliders. Each tile is the character with that choice, cropped to where it is. A character whose
-// look has not been made yet starts from the look their portrait becomes, and the first change makes it theirs. Every change is one step of the character's undo (a
-// slider or a colour moved several times in a row is one step).
+// Project > Characters > Look: the character creator (C3). Beside the cast, the stage: the point of the story the look is at (from the start, or a chapter or scene),
+// the whole figure as the look draws it, the portrait cropped from it on the character's tile, their inventory then (from the Items library; a list, not drawn on the
+// figure) and the look in words. Beside it the creator: four tabs (Body, Face, Hair and colours, Clothes and accessories) of picture tiles, colour swatches and a few
+// sliders. Each tile is the character with that choice, cropped to where it is. At a point, a change keeps the look from that point on (the state there holds it, or a
+// new one); Capture keeps the look shown there without a change, and Forget lets the earlier look hold again. A character whose look has not been made yet starts from
+// the look their portrait becomes, and the first change makes it theirs. Every change is one step of the character's undo (a slider or a colour moved several times in
+// a row is one step).
 
 type Tab = 'body' | 'face' | 'hair' | 'clothes'
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -47,24 +50,49 @@ const CATEGORY_NAMES: Partial<Record<CreatorCategory, string>> = { top: 'Top', b
 // Change the open character's look: `change` gets the look as it is now (the character's, or the one their portrait becomes) and gives the new one.
 type Change = (change: (look: CreatorLook) => CreatorLook, group?: string) => void
 
-export function CreatorSection({ projectId, doc, edit, outline }: {
+export function CreatorSection({ projectId, doc, edit, outline, points, at: wanted, onAt }: {
   projectId: string
   doc: CharacterDoc
   edit: (change: (d: CharacterDoc) => CharacterDoc, group?: string) => void
   outline: OutlineNode[]
+  points: StoryPoint[]
+  // The point of the story the look is at (empty: from the start), kept by the console so the Story can open a state's look here.
+  at: string
+  onAt: (pointId: string) => void
 }) {
   const library = useCharacterLibrary()
-  const look = useMemo(() => lookOf(doc), [doc])
+  const at = points.some(p => p.id === wanted) ? wanted : ''
+  const shown = useMemo(() => lookAtPoint(doc, points, at), [doc, points, at])
+  const look = shown.look
+  const ownHere = !!at && shown.from?.at === at
   const [tab, setTab] = useState<Tab>('body')
+  const [copied, setCopied] = useState(false)
   const uid = useId().replace(/[^A-Za-z0-9]/g, '')
-  const change: Change = (f, group) => edit(d => ({ ...d, creatorLook: f(lookOf(d)) }), group)
+  const change: Change = (f, group) => edit(d => withLookAt(d, points, at, f), group)
+  const pointName = (id: string) => points.find(p => p.id === id)?.label ?? ''
 
   if (!library) return <p className="charNote" role="status">Loading the character creator…</p>
   const poses = library.poses, expressions = library.expressions
+  const words = describeLook(library, look, doc.name)
+  const status = !at
+    ? 'Their look from the start. Pick a chapter or scene to see or change how they look there.'
+    : ownHere ? 'The look kept at this point: it holds until the next look.'
+      : shown.from ? `The look from ${pointName(shown.from.at)}. A change here keeps it from this point on.` : 'Their look from the start. A change here keeps it from this point on.'
+  const copy = () => {
+    setCopied(false)
+    void navigator.clipboard?.writeText(words.appearance).then(() => setCopied(true), () => undefined)
+  }
   return (
     <div className="charCreator">
       <section className="charPanel charCreatorStage" aria-label="The look">
         <div className="charRow charCreatorBar">
+          <label className="charField charCreatorAt">
+            <span className="charLabel">Look at</span>
+            <select className="charSelect" aria-label="Look at" value={at} onChange={e => { setCopied(false); onAt(e.target.value) }}>
+              <option value="">From the start</option>
+              {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
           {poses.length > 1 && (
             <label className="charField charField--short">
               <span className="charLabel">Pose</span>
@@ -87,14 +115,29 @@ export function CreatorSection({ projectId, doc, edit, outline }: {
             onClick={() => change(l => rollLook(library, l))}
           ><DiceIcon size={20} /></button>
         </div>
+        <div className="charRow charCreatorPoint">
+          <span className="charHint" role="status">{status}</span>
+          {at && !ownHere && <button type="button" className="charChip" onClick={() => change(l => l)}>Capture this look</button>}
+          {ownHere && shown.from && (
+            <button type="button" className="charChip" onClick={() => edit(d => ({ ...d, states: d.states.map(s => (s.id === shown.from!.id ? { ...s, creatorLook: null, portrait: null } : s)) }))}>Forget this look</button>
+          )}
+        </div>
         <div className="charCreatorView">
           <div className="charCreatorFig"><CreatorArt library={library} look={look} crop="figure" label={`${doc.name}, the whole figure`} className="charCreatorFigArt" /></div>
           <div className="charCreatorSide">
             <PortraitCard portrait={doc.portrait} look={look} crop="card" name={doc.name} caption={roleAge(doc.profile)} label={`${doc.name}, portrait`} className="charPortraitCard charPortraitCard--big" />
             <p className="charHint">The portrait is cropped from the figure. The name and the role and age under it come from Profile.</p>
-            <Inventory key={doc.id} projectId={projectId} characterId={doc.id} outline={outline} />
+            <Inventory key={`${doc.id}:${at}`} projectId={projectId} characterId={doc.id} outline={outline} start={at || undefined} />
           </div>
         </div>
+        <section className="charCreatorWords" aria-label="Description">
+          <h4 className="charCreatorSecT">
+            <span>{at ? `Description at ${points.find(p => p.id === at)?.title ?? ''}` : 'Description'}</span>
+            {copied && <span className="charHint" role="status">Copied</span>}
+            <button type="button" className="charIconBtn" aria-label="Copy the description" title="Copy the description (a first draft in words; Appearance keeps the author's own)" onClick={copy}><CopyIcon size={16} /></button>
+          </h4>
+          <p className="charCreatorQuote">{words.appearance}</p>
+        </section>
       </section>
       <section className="charPanel charCreatorPanel" aria-label="Creator">
         <div className="charCreatorTabs" role="tablist" aria-label="What to change">

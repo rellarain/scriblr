@@ -1,0 +1,153 @@
+import type { CharacterLibrary, CreatorCategory, CreatorLook, CreatorPart } from '../../../../../api/types'
+import {
+  AGE_WORDS, EXPRESSION_WORDS, FRONT_WORDS, HAIRLINE_WORDS, LENGTH_WORDS, STYLE_WORDS, TEXTURE_WORDS, article, cap, colourName, listed, lower, metalName,
+  type AppearanceField, type AppearanceKey,
+} from '../describe'
+import { HAIRSTYLES } from './hairstyles'
+import { ageText, bodyOf, buildText, chestText, chosenIn, heightText, slotColour, widthText, WIDTHS, WIDTH_NAMES } from './look'
+
+// A look in words: a first draft of the Appearance fields (`describeLook`), and what differs between two looks, as lines (`lookDiff`: "Hair: Shoulder curls > Short
+// crop"). Pure. The part names are the library's; the colours are named as an author would (`colourName`). No pronoun is guessed: the paragraph starts with the name.
+
+type Lib = Pick<CharacterLibrary, 'parts' | 'palettes'>
+const CHILD = ['infant', 'toddler', 'child']
+
+const partOf = (lib: Lib, id: string): CreatorPart | undefined => lib.parts.find(p => p.id === id)
+const nameOf = (lib: Lib, id: string): string => partOf(lib, id)?.name ?? id.replace(/^[^.]*\./, '')
+const first = (lib: Lib, look: CreatorLook, cat: CreatorCategory): string | null => chosenIn(lib, look, cat)[0] ?? null
+// A part's colour: its own, else its slot's.
+const colourOfPart = (lib: Lib, look: CreatorLook, id: string): string => {
+  const part = partOf(lib, id)
+  return look.partColours?.[id] ?? slotColour(lib, look, part?.slot ?? 'cloth1')
+}
+// A garment in words: "a rust cropped jacket" (metal as a metal: "silver round glasses").
+function garment(lib: Lib, look: CreatorLook, id: string): string {
+  const part = partOf(lib, id)
+  const colour = part?.slot === 'metal' ? metalName(colourOfPart(lib, look, id)) : colourName(colourOfPart(lib, look, id), 'cloth')
+  const name = lower(nameOf(lib, id))
+  const plural = /s$/.test(name) && !/dress$/.test(name)
+  return plural ? `${colour} ${name}` : `${article(colour)} ${colour} ${name}`
+}
+// A mark in words: plural names as they are ("freckles", "crow's feet"), one thing with an article ("a scar").
+const markWords = (name: string) => (/s$|feet$/.test(lower(name)) ? lower(name) : `${article(name)} ${lower(name)}`)
+
+export function heightWords(look: CreatorLook): string {
+  const b = bodyOf(look)
+  const cm = heightText(b).split(' · ')[0]
+  const tall = b.height > 0.6 ? 'Tall' : b.height > 0.2 ? 'A little taller than most' : b.height < -0.6 ? 'Short' : b.height < -0.2 ? 'A little shorter than most' : 'Of average height'
+  return `${tall}, about ${cm}`
+}
+
+function hairWords(lib: Lib, look: CreatorLook): string {
+  const b = bodyOf(look)
+  const facial = first(lib, look, 'facialHair')
+  const beard = facial && !CHILD.includes(b.age) ? `${article(nameOf(lib, facial))} ${lower(nameOf(lib, facial))}` : ''
+  const style = first(lib, look, 'hair')
+  if (!style) return ['Bald', beard].filter(Boolean).join('; ')
+  const colour = colourName(slotColour(lib, look, 'hair'), 'hair')
+  const fields = HAIRSTYLES.find(([id]) => `hair.${id}` === style)?.[2]
+  if (!fields) return [`${cap(lower(nameOf(lib, style)))} ${colour} hair`, beard].filter(Boolean).join('; ')
+  const length = LENGTH_WORDS[fields.hairLength] ?? fields.hairLength
+  const texture = fields.hairLength === 'buzzed' ? '' : `${TEXTURE_WORDS[fields.hairTexture] ?? ''} `
+  const extras = [STYLE_WORDS[fields.hairStyle ?? 'plain'] ?? '', FRONT_WORDS[fields.hairFront ?? 'none'] ?? '', HAIRLINE_WORDS[fields.hairline ?? ''] ?? ''].filter(Boolean)
+  return [`${cap(length)} ${texture}${colour} hair${extras.length > 0 ? `, ${extras.join(', ')}` : ''}`, beard].filter(Boolean).join('; ')
+}
+
+function faceWords(lib: Lib, look: CreatorLook): string {
+  const pick = (cat: CreatorCategory) => { const id = first(lib, look, cat); return id ? lower(nameOf(lib, id)) : '' }
+  const head = pick('head'), brows = pick('brows'), nose = pick('nose'), mouth = pick('mouth')
+  const shape = head === 'pointed chin' ? 'pointed-chin' : head || 'oval'
+  const parts = [brows ? `${brows} brows` : 'no brows', nose && `${article(nose)} ${nose} nose`, mouth && `${article(mouth)} ${mouth} mouth`].filter(Boolean)
+  const ears = first(lib, look, 'ears') === 'ears.protruding' ? '; ears that stick out' : ''
+  return `${cap(article(shape))} ${shape} face with ${listed(parts)}${ears}`
+}
+
+function styleWords(lib: Lib, look: CreatorLook): string {
+  const one = (cat: CreatorCategory) => { const id = first(lib, look, cat); return id ? garment(lib, look, id) : '' }
+  const top = one('dress') || one('top'), outer = one('outer')
+  const main = outer && top ? `${outer} over ${top}` : outer || top
+  const rest = [main, one('bottom'), one('shoes')].filter(Boolean)
+  const accessories = chosenIn(lib, look, 'accessory').map(id => garment(lib, look, id))
+  if (rest.length === 0 && accessories.length === 0) return ''
+  return `Wears ${rest.length > 0 ? listed(rest) : listed(accessories)}${rest.length > 0 && accessories.length > 0 ? `, with ${listed(accessories)}` : ''}`
+}
+
+// Every field of the look in words (an empty text where the look has nothing to say: the voice). `appearance` is the paragraph that joins them, starting with the name.
+export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<AppearanceField, string> {
+  const b = bodyOf(look)
+  const eyesShape = first(lib, look, 'eyes')
+  const eyes = `${cap(colourName(slotColour(lib, look, 'eyes'), 'eye'))}${eyesShape ? `, ${lower(nameOf(lib, eyesShape))}` : ''} eyes`
+  const extras = [
+    b.shoulders > 1.1 ? 'wide shoulders' : b.shoulders < 0.9 ? 'narrow shoulders' : '',
+    b.hips > 1.1 ? 'wide hips' : '', b.waist < 0.9 ? 'a narrow waist' : '',
+    b.neck > 1.12 ? 'a thick neck' : b.neck < 0.88 ? 'a slender neck' : '',
+  ].filter(Boolean)
+  const build = `${cap(lower(buildText(b.build)))} build${extras.length > 0 ? `, with ${listed(extras)}` : ''}`
+  const marks = chosenIn(lib, look, 'marks').map(id => markWords(nameOf(lib, id)))
+  const parts: Record<AppearanceKey, string> = {
+    height: heightWords(look),
+    build,
+    skin: `${cap(colourName(slotColour(lib, look, 'skin'), 'skin'))} skin${b.age === 'older' || b.age === 'elderly' ? ', lined with age' : ''}`,
+    hair: hairWords(lib, look),
+    eyes,
+    face: faceWords(lib, look),
+    voice: '',
+    bearing: `Usually looks ${EXPRESSION_WORDS[look.expression] ?? 'calm'}`,
+    style: styleWords(lib, look),
+    marks: marks.length > 0 ? cap(listed(marks)) : '',
+  }
+  const who = name.trim() ? `${name.trim()} is ${AGE_WORDS[b.age] ?? 'an adult'}` : cap(AGE_WORDS[b.age] ?? 'an adult')
+  const shape = [lower(buildText(b.build)) === 'average' ? '' : lower(buildText(b.build)), b.height > 0.2 || b.height < -0.2 ? lower(parts.height.split(',')[0]) : ''].filter(Boolean)
+  const first1 = `${who}${shape.length > 0 ? `, ${shape.join(' and ')}` : ''}, with ${lower(parts.skin.split(',')[0])}, ${lower(eyes)} and ${lower(parts.hair.split(';')[0])}.`
+  const appearance = [first1, parts.style ? `${parts.style}.` : '', parts.marks ? `${parts.marks}.` : ''].filter(Boolean).join(' ')
+  return { appearance, ...parts }
+}
+
+// ---- what differs ----
+const CATEGORY_LABELS: Array<[CreatorCategory, string]> = [
+  ['head', 'Face shape'], ['ears', 'Ears'], ['eyes', 'Eyes'], ['brows', 'Brows'], ['nose', 'Nose'], ['mouth', 'Mouth'], ['marks', 'Marks'], ['hair', 'Hair'], ['facialHair', 'Facial hair'],
+  ['top', 'Top'], ['bottom', 'Bottoms'], ['dress', 'Dress'], ['outer', 'Outer'], ['shoes', 'Shoes'], ['accessory', 'Accessories'],
+]
+const SEVERAL: CreatorCategory[] = ['marks', 'accessory']
+const GARMENT: CreatorCategory[] = ['top', 'bottom', 'dress', 'outer', 'shoes', 'accessory']
+
+// How two looks differ, as lines: the age, the size and the widths that moved, each category whose choice is another (a part of several put on, +, or taken off, −), a
+// garment of another colour, and the colours of the skin, the hair, the eyes and the lips (as words, or as the colours when the words are the same), and the
+// expression. The pose and the tile are not a difference of the person.
+export function lookDiff(lib: Lib, a: CreatorLook, b: CreatorLook): string[] {
+  const lines: string[] = []
+  const x = bodyOf(a), y = bodyOf(b)
+  if (x.age !== y.age) lines.push(`Age: ${ageText(x.age)} > ${ageText(y.age)}`)
+  if (Math.abs(x.height - y.height) >= 0.1 || x.age !== y.age && heightText(x) !== heightText(y)) lines.push(`Height: ${heightText(x)} > ${heightText(y)}`)
+  if (Math.abs(x.build - y.build) >= 0.1) lines.push(`Build: ${buildText(x.build)} > ${buildText(y.build)}`)
+  for (const k of WIDTHS) if (Math.abs(x[k] - y[k]) >= 0.05) lines.push(`${WIDTH_NAMES[k]}: ${widthText(x[k])} > ${widthText(y[k])}`)
+  if (Math.abs(x.chest - y.chest) >= 0.1) lines.push(`Chest: ${chestText(x.chest)} > ${chestText(y.chest)}`)
+  for (const [cat, label] of CATEGORY_LABELS) {
+    const p = chosenIn(lib, a, cat), q = chosenIn(lib, b, cat)
+    if (SEVERAL.includes(cat)) {
+      for (const id of q) if (!p.includes(id)) lines.push(`${label}: + ${lower(nameOf(lib, id))}`)
+      for (const id of p) if (!q.includes(id)) lines.push(`${label}: − ${lower(nameOf(lib, id))}`)
+    } else if (p[0] !== q[0]) {
+      lines.push(`${label}: ${p[0] ? nameOf(lib, p[0]) : 'none'} > ${q[0] ? nameOf(lib, q[0]) : 'none'}`)
+      continue
+    }
+    if (GARMENT.includes(cat)) {
+      for (const id of q.filter(i => p.includes(i))) {
+        const c = colourOfPart(lib, a, id), d = colourOfPart(lib, b, id)
+        if (c === d) continue
+        const n = colourName(c, 'cloth'), m = colourName(d, 'cloth')
+        lines.push(`${cap(lower(nameOf(lib, id)))} colour: ${n === m ? `${c} > ${d}` : `${n} > ${m}`}`)
+      }
+    }
+  }
+  for (const [slot, label, kind] of [['skin', 'Skin', 'skin'], ['hair', 'Hair colour', 'hair'], ['eyes', 'Eye colour', 'eye'], ['lips', 'Lips', 'cloth']] as const) {
+    const c = slotColour(lib, a, slot), d = slotColour(lib, b, slot)
+    const own = slot === 'lips' ? [a.colours.lips, b.colours.lips] : null
+    if (own ? own[0] === own[1] : c === d) continue
+    const n = own && !own[0] ? 'natural' : colourName(c, kind), m = own && !own[1] ? 'natural' : colourName(d, kind)
+    lines.push(`${label}: ${n === m ? `${own?.[0] ?? c} > ${own?.[1] ?? d}` : `${n} > ${m}`}`)
+  }
+  if (a.expression !== b.expression) lines.push(`Expression: ${cap(a.expression)} > ${cap(b.expression)}`)
+  return lines
+}
+

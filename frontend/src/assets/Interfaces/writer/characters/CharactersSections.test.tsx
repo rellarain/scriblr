@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CharacterDoc, OutlineNode } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { charactersBackend } from '../../../../test/charactersBackend'
@@ -132,29 +132,42 @@ describe('the story', () => {
     expect(lastPut(backend).states[0]).toMatchObject({ at: 'c1', mood: 'Calm', inventory: ['rope', 'lamp'] })
   })
 
-  it('shows what changed in how they look between two states that captured the portrait', async () => {
-    const { user } = await open()
-    await goto(user, 'Story')
-    await user.click(screen.getByRole('button', { name: 'Add a state' }))
-    await user.click(screen.getByRole('button', { name: 'Capture the portrait now' }))
-    expect(screen.getByRole('img', { name: 'Portrait kept for state 1' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Add a state' }))
-    await user.click(screen.getAllByRole('button', { name: 'Capture the portrait now' })[0])
-    expect(await screen.findByText(/No change/)).toBeInTheDocument()
-    // (A change between two looks, and capturing the creator's look, come with C3b.)
-  })
-
-  it('forgets a captured portrait, and leaves the old look of a state alone', async () => {
+  it('captures the look in two states, shows what changed between them, and opens a state\'s look in Look', async () => {
     const { backend, user } = await open()
     await goto(user, 'Story')
     await user.click(screen.getByRole('button', { name: 'Add a state' }))
-    await user.click(screen.getByRole('button', { name: 'Capture the portrait now' }))
-    await user.click(screen.getByRole('button', { name: 'Forget the portrait' }))
-    expect(screen.queryByRole('img', { name: 'Portrait kept for state 1' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Capture the portrait now' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Capture the look here' }))
+    expect(screen.getByRole('img', { name: 'Look kept for state 1' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add a state' }))
+    await user.click(screen.getByRole('button', { name: 'Capture the look here' }))
+    expect(await screen.findByText(/No change/)).toBeInTheDocument()
+    // the second state's look, changed in Look at its point, shows as a change
+    const second = screen.getAllByRole('button', { name: 'Change the look here' })[1]
+    await user.click(second)
+    expect(await screen.findByRole('combobox', { name: 'Look at' })).toHaveValue('s1')
+    await user.click(screen.getByRole('tab', { name: 'Hair and colours' }))
+    await user.click(within(screen.getByRole('group', { name: 'hair choices' })).getByRole('button', { name: 'Afro' }))
+    await goto(user, 'Story')
+    const gaps = within(screen.getByRole('region', { name: 'Changes of appearance' }))
+    expect(await gaps.findByText('Hair: Short crop > Afro')).toBeInTheDocument()
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).states[0].portrait).toBeNull()
+    const saved = lastPut(backend)
+    expect(saved.states.find(s => s.at === 's1')?.creatorLook?.parts.hair).toEqual(['hair.afro'])
+    expect(saved.creatorLook ?? null).toBeNull()
+  })
+
+  it('forgets a captured look, and leaves the old look of a state alone', async () => {
+    const { backend, user } = await open()
+    await goto(user, 'Story')
+    await user.click(screen.getByRole('button', { name: 'Add a state' }))
+    await user.click(screen.getByRole('button', { name: 'Capture the look here' }))
+    await user.click(screen.getByRole('button', { name: 'Forget the look' }))
+    expect(screen.queryByRole('img', { name: 'Look kept for state 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Capture the look here' })).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).states[0]).toMatchObject({ portrait: null, creatorLook: null })
   })
 
   it('has an arc in stages and a life timeline', async () => {
@@ -175,3 +188,48 @@ describe('the story', () => {
     expect(screen.queryByRole('textbox', { name: 'Name of arc stage 1' })).not.toBeInTheDocument()
   })
 })
+
+describe('the look at a point of the story', () => {
+  it('captures and forgets the look at a point, and a change there keeps it from that point on', async () => {
+    const { backend, user } = await open()
+    await goto(user, 'Look')
+    const at = await screen.findByRole('combobox', { name: 'Look at' })
+    expect(at).toHaveValue('')
+    expect(screen.getByText(/^Their look from the start\. Pick a chapter or scene/)).toBeInTheDocument()
+    await user.selectOptions(at, 'c1')
+    expect(screen.getByText('Their look from the start. A change here keeps it from this point on.')).toBeInTheDocument()
+    // the inventory opens at the same point
+    expect(screen.getByRole('combobox', { name: 'Inventory at' })).toHaveValue('c1')
+    await user.click(screen.getByRole('button', { name: 'Capture this look' }))
+    expect(screen.getByText('The look kept at this point: it holds until the next look.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Forget this look' }))
+    expect(screen.getByRole('button', { name: 'Capture this look' })).toBeInTheDocument()
+    // a change at the second chapter: a state there holds it; the look from the start is as it was
+    await user.selectOptions(at, 'c2')
+    await user.click(screen.getByRole('tab', { name: 'Face' }))
+    await user.click(within(screen.getByRole('group', { name: 'head choices' })).getByRole('button', { name: 'Round' }))
+    expect(screen.getByText('The look kept at this point: it holds until the next look.')).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const saved = lastPut(backend)
+    expect(saved.states.find(s => s.at === 'c2')?.creatorLook?.parts.head).toEqual(['head.round'])
+    expect(saved.states.find(s => s.at === 'c1')).toMatchObject({ creatorLook: null })
+    expect(saved.creatorLook ?? null).toBeNull()
+    // from the start, the face is as it was
+    await user.selectOptions(at, '')
+    expect(within(screen.getByRole('group', { name: 'head choices' })).getByRole('button', { name: 'Oval' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('writes the look in words under the stage, and copies them', async () => {
+    const { user } = await open()
+    // (after user-event's own clipboard is set up)
+    const written = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: written }, configurable: true })
+    await goto(user, 'Look')
+    const words = within(await screen.findByRole('region', { name: 'Description' }))
+    expect(words.getByText(/^Ada is an adult, with .* skin, .* eyes and .* hair\. Wears /)).toBeInTheDocument()
+    await user.click(words.getByRole('button', { name: 'Copy the description' }))
+    expect(written).toHaveBeenCalledWith(expect.stringMatching(/^Ada is an adult/))
+    expect(await words.findByText('Copied')).toBeInTheDocument()
+  })
+}, 20000)

@@ -119,6 +119,12 @@
 .charCreator { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: var(--space-5); }
 .charCreatorStage { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; }
 .charCreatorBar { justify-content: flex-end; align-items: flex-end; }
+// The point of the story the look is at takes the bar's room; under it, what the look there is, with Capture or Forget.
+.charCreatorAt { flex: 1 1 200px; }
+.charCreatorPoint { min-height: 28px; }
+// The look in words, under the stage, in the page's serif (it is a draft of prose).
+.charCreatorWords { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--hairline); }
+.charCreatorQuote { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-field); line-height: 1.5; }
 .charCreatorView { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); min-width: 0; }
 // The figure and the side (the portrait and the inventory) side by side where the stage has room, else the side under the figure.
 .charCreatorFig { flex: 1 1 180px; min-width: 0; display: flex; justify-content: center; }
@@ -224,6 +230,8 @@
 .charTreePeople { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .charTreeUnit { display: flex; align-items: center; gap: var(--space-2); }
 .charGaps { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--text-field); ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); } }
+// Each change of look starts with the head as it is after it.
+.charGapHead { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 // ---- the cast, compare, files and who is in a scene ----
 .charOverview { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-3); }
