@@ -17,6 +17,7 @@ from .api import (
     export,
     facets,
     feedback,
+    notifications,
     project_plan,
     staff,
     support,
@@ -156,6 +157,7 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
 
     app.include_router(account.router)
+    app.include_router(notifications.router)
     app.include_router(projects.router)
     app.include_router(outline.router)
     app.include_router(plot.router)

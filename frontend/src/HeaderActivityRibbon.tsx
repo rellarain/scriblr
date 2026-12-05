@@ -5,6 +5,8 @@ import { shiftOccurrences, type ShiftOccurrence } from './lib/recurrence'
 import { ribbonSlots, slotOfDate } from './lib/ribbon'
 import { getKv, subscribeKv } from './settings/settingsStore'
 import { useThemeState } from './theme/useTheme'
+import { DEFAULT_LEAD_MINUTES, scheduleNotices } from './notifications/notices'
+import { postNotices } from './notifications/notificationStore'
 
 // Row 2 of the header: today in 144 ten-minute slots, drawn from the account's real activity (every project added together) and its scheduled
 // shifts. A slot with activity is the accent hue, shaded by how today compares with the usual in that slot (the last 28 days' average): in the
@@ -56,8 +58,19 @@ export function useRibbon(): { data: RibbonData | null; shifts: ShiftOccurrence[
   return { data, shifts, nowSlot }
 }
 
+// Schedule reminders (UUI U4) from the same shifts and today's activity: a session starting within the account's reminder lead (15 minutes
+// unless set), and one that went by with nothing done, each posted once.
+function useScheduleNotices(data: RibbonData | null, shifts: ShiftOccurrence[], nowSlot: number) {
+  useEffect(() => {
+    if (!data) return
+    const lead = getKv<Planner>(ACCOUNT_PLANNER)?.reminderLeadMinutes ?? DEFAULT_LEAD_MINUTES
+    void postNotices(scheduleNotices(shifts, data, nowSlot, lead))
+  }, [data, shifts, nowSlot])
+}
+
 function HeaderActivityRibbon() {
   const { data, shifts, nowSlot } = useRibbon()
+  useScheduleNotices(data, shifts, nowSlot)
   const { activeZone } = useThemeState()
   const ground = activeZone === 'dawn' || activeZone === 'day' ? 'light' : 'dark'
   const slots = ribbonSlots(data, shifts, nowSlot)

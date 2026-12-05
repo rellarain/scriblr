@@ -1,6 +1,7 @@
 import type { CurrentUser } from './userTypes'
 import { BuildingIcon } from './assets/icons'
 import { initialsOf } from './lib/initials'
+import { useNotifications } from './notifications/notificationStore'
 
 interface HeaderUserCardProps {
   user: CurrentUser
@@ -13,12 +14,14 @@ interface HeaderUserCardProps {
 // redesign. Its own click toggles the header drawer (replacing the old
 // lone Customize-toggle button that used to live inside NavSwitcher).
 function HeaderUserCard({ user, open, onToggle }: HeaderUserCardProps) {
+  // The unread notifications (UUI U4), counted on the card.
+  const unread = useNotifications().view?.unread ?? 0
   return (
     <button
       type="button"
       className={open ? 'headerUserCard headerUserCard--active' : 'headerUserCard'}
       aria-pressed={open}
-      aria-label="Open user panel"
+      aria-label={unread ? `Open user panel: ${unread} unread ${unread === 1 ? 'notification' : 'notifications'}` : 'Open user panel'}
       title={user.displayName}
       onClick={onToggle}
     >
@@ -29,6 +32,7 @@ function HeaderUserCard({ user, open, onToggle }: HeaderUserCardProps) {
         <span className="headerUserCardName">{user.displayName}</span>
         <span className="headerUserCardOrg"><BuildingIcon size={12} /> {user.orgId}</span>
       </span>
+      {unread > 0 && <span className="headerUserCardBadge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
     </button>
   )
 }

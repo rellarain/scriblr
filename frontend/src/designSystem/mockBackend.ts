@@ -19,6 +19,7 @@ import { createMockMapShapes } from './mockMapShapes'
 import { starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
 import type { AccountPlan, AccountProfile, CharacterLibrary, CreatorLayer } from '../api/types'
 import { mockAccount, profileOf } from './mockAccount'
+import { createMockNotifications } from './mockNotices'
 import { createMockLearning, emptyProgress } from './mockLearning'
 import { facetsFixture, localDay, plannerFixture, ribbonFixture } from './scheduleFixtures'
 import type { Planner } from '../lib/facets'
@@ -198,6 +199,7 @@ export function createMockBackend() {
   // The Reader's account: borrowing, buying and the plan change it; the rest of its actions answer with it as it stands.
   let reader: ReaderState = readerFixture()
   let account = mockAccount()
+  const notices = createMockNotifications()
   const socialRoute = createMockSocial(() => reader, next => { reader = next })
   // The plot presets the admin page edits and the Plot sidebar's "+ Preset" offers.
   const presets = createMockPresets(previewPresets())
@@ -256,6 +258,8 @@ export function createMockBackend() {
       if (parts[1] === 'passkeys') return json({ detail: 'No passkeys in the design system.' }, 422)
       return json(account)
     }
+    // The notifications (UUI U4): a few of each kind, read and dismissed in place; the kinds turned on or off.
+    if (parts[0] === 'notifications') { const answer = notices.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'user-settings') return json({ theme: previewTheme(), ui: DEFAULT_UI_SETTINGS, kv: {}, migratedFromLocal: true })
     if (parts[0] === 'resources') { const answer = channels.resources(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'channels') { const answer = channels.channels(); return json(answer.body, answer.status) }

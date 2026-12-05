@@ -43,7 +43,7 @@ export function MyMessageCard({ message }: { message: MyMessage }) {
   const { index } = useChannels()
   const last = message.steps[message.steps.length - 1]
   return (
-    <article className="fbMessage" aria-label={`${message.verbName} ${labelOf(index, message.channelId)}`}>
+    <article id={`fb-mine-${message.id}`} className="fbMessage" aria-label={`${message.verbName} ${labelOf(index, message.channelId)}`}>
       <div className="fbMeta">
         <span className="fbSubject"><strong>{message.verbName}</strong> {labelOf(index, message.channelId)}</span>
         <span>{shortDate(message.submittedAt)}</span>

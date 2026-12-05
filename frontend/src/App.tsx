@@ -16,6 +16,8 @@ import { useStoredState } from './assets/Interfaces/writer/storage'
 import { CURRENT_USER } from './userSeed'
 import type { CurrentUser } from './userTypes'
 import { loadAccount, openPages, opensHelper, useAccount } from './account/accountStore'
+import { loadNotifications } from './notifications/notificationStore'
+import type { NoticeOpen } from './notifications/notices'
 import { useSettings } from './settings/settingsStore'
 import { useThemeEngine } from './theme/useTheme'
 
@@ -96,6 +98,33 @@ function App() {
   const [huiPanel, setHuiPanel] = useState<HuiPanel>('queue')
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false)
   const helper = useHelperChats()
+
+  // The notifications (UUI U4): read as the app starts and every minute (the backend works out the feedback ones as they are read). A notice
+  // opens its page: one of the main pages, or the Helper or Admin interface, closing the account drawer it was opened from.
+  useEffect(() => {
+    void loadNotifications()
+    const poll = setInterval(() => { void loadNotifications() }, 60_000)
+    return () => clearInterval(poll)
+  }, [])
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const { page } = (e as CustomEvent<NoticeOpen>).detail
+      if (page === 'writer' || page === 'reader' || page === 'learning') {
+        if (!pages.includes(page)) return
+        navigate(MAIN_PATH[page])
+        setShowVUI(false)
+      } else if (page === 'helper') {
+        if (!helperOpen) return
+        setHuiOn(true)
+      } else if (page === 'admin') {
+        if (!isAdmin) return
+        setAuiOpen(true)
+      } else return
+      setDrawerOpen(false)
+    }
+    window.addEventListener('scriblr:open-notice', onOpen)
+    return () => window.removeEventListener('scriblr:open-notice', onOpen)
+  }, [pages, navigate, helperOpen, isAdmin])
 
   // Re-clicking whatever's already open folds HUI's panel instead of
   // re-selecting it -- applies uniformly to Settings/Queue and every

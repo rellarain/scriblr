@@ -1,0 +1,24 @@
+// UUI Dashboard › Notifications (U4) and the Dashboard settings' kinds. Theme tokens only: the ink on the panel's recesses (--ov-sink-*); an unread
+// notice in bold with a dot in the alert colour (the word "unread" is read out too, so the dot is not the only sign); the accent with its ink on a
+// chip that is on.
+
+.uNotes { display: flex; flex-direction: column; gap: 8px; }
+.uNotesBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.uNoteChip {
+  padding: 3px 8px; border: 0; background: var(--ov-sink-1); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer;
+  &:hover { background: var(--ov-sink-2); }
+  &[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+.uNotesList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.uNote { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; background: var(--ov-sink-1); font-size: 12.5px; color: var(--ink); }
+.uNote--unread { background: var(--ov-sink-2); .uNoteText { font-weight: 700; } .uNoteDot { background: var(--alert); } }
+.uNoteDot { flex: 0 0 auto; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; }
+.uNoteBody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.uNoteText { line-height: 1.35; overflow-wrap: anywhere; }
+.uNoteSr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+// Settings › Dashboard: the kinds of notice, each on or off.
+.uNoteKinds { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 0; border: 0; legend { padding: 0; margin-bottom: 4px; } }
+.uNoteKind { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); appearance: auto; } }
+

@@ -6,6 +6,8 @@ import { carryForward, endedItems } from '../../../../lib/carryForward'
 import { toIcs } from '../../../../lib/ics'
 import { migrateLegacy } from '../../../../lib/legacySchedule'
 import { getKv } from '../../../../settings/settingsStore'
+import { goalNotices } from '../../../../notifications/notices'
+import { postNotices } from '../../../../notifications/notificationStore'
 import { addDays, weekOf } from '../../../../lib/projection'
 import { shiftOccurrences } from '../../../../lib/recurrence'
 import { slotOfDate } from '../../../../lib/ribbon'
@@ -168,6 +170,16 @@ export default function ScheduleConsole({ scope, projectIds, titles, titleSlot, 
       { value: `${b} ${b === 1 ? 'day' : 'days'}`, label: 'best streak' },
     ]
   }, [daily, today])
+
+  // Goals and streaks (UUI U4): at the Dash, a goal reached, a deadline near, an estimate slipping past its deadline, and a streak at risk, posted
+  // as notices (each once).
+  useEffect(() => {
+    if (scope !== 'dash' || schedule.loading) return
+    const owner = (id: string) => (id === ACCOUNT_OWNER ? null : owners.find(o => o.id === id)?.label ?? 'A project')
+    const active = (d: string) => FACETS.some(f => dayValue(daily[d], f) > 0)
+    const labelled = progress.map(x => ({ ...x, owner: owner(x.ownerId) }))
+    void postNotices(goalNotices(labelled, { today, week: weekOf(today), streak: streakUntil(active, today), todayActive: active(today), hour: new Date().getHours() }))
+  }, [scope, schedule.loading, progress, owners, daily, today])
 
   // ---- what the pickers offer ----
   const single = scope === 'project' ? facts[0] : undefined
