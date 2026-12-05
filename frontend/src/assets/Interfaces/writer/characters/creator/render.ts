@@ -73,6 +73,34 @@ function framesOf(F: Figure, s: Side, k: 1 | -1): Record<CreatorArea, Mapper> {
   }
 }
 
+// The inverse of each frame on one side: a place on the figure as across (u) and along (v) the area.
+type Unmapper = (x: number, y: number) => Pt
+function unsegment(a: Pt, b: Pt, widths: Width[], k: 1 | -1): Unmapper {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1
+  const nx = (k * dy) / len, ny = (-k * dx) / len
+  return (x, y) => {
+    const v = ((x - a[0]) * dx + (y - a[1]) * dy) / (len * len)
+    const w = (x - a[0]) * nx + (y - a[1]) * ny
+    return [w / (widthAt(widths, v) || 1), v]
+  }
+}
+function unframesOf(F: Figure, s: Side, k: 1 | -1): Record<CreatorArea, Unmapper> {
+  const L = F.limbs
+  const across = (x: number, half: number) => (x - 100) / (k * (half || 1))
+  const along = (y: number, a: number, b: number) => (y - a) / ((b - a) || 1)
+  return {
+    head: (x, y) => [across(x, F.head.half), along(y, F.head.top, F.head.chin)],
+    neck: (x, y) => [across(x, F.neck.half), along(y, F.neck.top, F.neck.base)],
+    torso: (x, y) => [across(x, torsoWidth(F, y)), along(y, F.neck.base, F.crotch)],
+    upperArm: unsegment(s.shoulder, s.elbow, L.upperArm.widths, k),
+    foreArm: unsegment(s.elbow, s.wrist, L.foreArm.widths, k),
+    hand: unsegment(s.wrist, s.fingertips, L.hand.widths, k),
+    thigh: unsegment(s.hip, s.knee, L.thigh.widths, k),
+    shin: unsegment(s.knee, s.ankle, L.shin.widths, k),
+    foot: unsegment(s.ankle, s.toe, L.foot.widths, k),
+  }
+}
+
 // Where a landmark is on one side, with the expression's move (keyed by the landmark, or by it and the side: "mouthCorner.L").
 function landmarkAt(F: Figure, moves: Record<string, [number, number]>, id: string, k: 1 | -1): Pt | null {
   const base = F.landmarks[id]
@@ -87,7 +115,11 @@ export interface Layout {
   figure: Figure
   skeleton: Skeleton
   frame: (area: CreatorArea, k: 1 | -1) => Mapper
+  // The other way: a place on the figure in an area's frame on one side (the admin's editor draws with it).
+  unframe: (area: CreatorArea, k: 1 | -1) => (x: number, y: number) => Pt
   place: (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1) => Pt
+  // A landmark on one side, in the head's frame, with the expression's move.
+  landmark: (id: string, k: 1 | -1) => Pt | null
 }
 export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' | 'pose' | 'expression'>): Layout {
   const F = figureOf(lib.body, look.body)
@@ -97,6 +129,8 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
   return {
     figure: F, skeleton: sk,
     frame: (area, k) => sides[k][area],
+    unframe: (area, k) => unframesOf(F, k === 1 ? sk.R : sk.L, k)[area],
+    landmark: (id, k) => landmarkAt(F, moves, id, k),
     place: (p, pin, area, k) => {
       const fr = sides[k]
       if (pin && 'landmark' in pin) {

@@ -4,11 +4,16 @@ import { CREATOR_AREAS, CREATOR_SLOTS } from '../../../../api/types'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CopyIcon, CursorIcon, ExportIcon, FlipAcrossIcon, PlusIcon, SearchIcon, TrashIcon } from '../../../icons'
+import {
+  BrushIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, CopyIcon, CursorIcon, ExportIcon, FlipAcrossIcon, PencilIcon, PlusIcon, PolygonIcon,
+  SearchIcon, TrashIcon,
+} from '../../../icons'
 import { CreatorArt } from '../../writer/characters/creator/CreatorArt'
 import { DEFAULT_TILE } from '../../writer/characters/creator/look'
+import { layoutOf, type Layout } from '../../writer/characters/creator/render'
 import { HEAD_CROPS, partTileLook, tileCropOf } from '../../writer/characters/creator/tiles'
-import { EditorStage, type StageView } from './EditorStage'
+import { followArea, moveShape, moveToArea, removePoint, removeShape, setShape, toggleCorner } from './drawModel'
+import { EditorStage, type StageTool, type StageView } from './EditorStage'
 import {
   AREA_NAMES, FITS, GROUPS, LAYERS, PREVIEW_BODIES, SLOT_NAMES, STATUS_NAMES, categoryName, changeCount, copyOf, fitLook, followsText, layerName, newPart,
   partsByCategory, slotNote, stageLook, statusOf, statusText, writerTab,
@@ -19,23 +24,36 @@ import './creatorEditor.scss'
 // AUI > Designer > Parts: the character creator's parts library (C4). The library on the left, by group and category, with each part's state (a draft, changed,
 // or as published); the stage in the middle, the part on the admin's grey base body; and the part on the right: its name, category, layer, colour slot, shadow
 // shapes and pinning, the fit check on other bodies and the tile writers will see. Edits save as a draft; Publish to writers gives writers the part (or all the
-// changes) and Put back forgets a part's changes. The drawing tools (draw, points, pin, shadow) come with C4b and C4c.
+// changes) and Put back forgets a part's changes. The stage's tools (C4b): Select, Draw, Points and Shadow, and Mirror; a shape picked shows its own section
+// (name, tone, the area it is drawn in, its colour, its order, its points). Pinning points elsewhere comes with C4c.
+
+const TOOLS: Array<{ id: StageTool; name: string; title: string; Icon: typeof CursorIcon }> = [
+  { id: 'select', name: 'Select', title: 'Select: pick a shape of the part, and drag it to move it', Icon: CursorIcon },
+  { id: 'draw', name: 'Draw', title: 'Draw: click the points of a new shape (Shift for a corner); click the first point, press Enter or double-click to close it', Icon: PencilIcon },
+  { id: 'points', name: 'Points', title: 'Points: drag the points of the shape picked; double-click one for a corner; + puts one in; Delete takes the one picked out', Icon: PolygonIcon },
+  { id: 'shadow', name: 'Shadow', title: 'Shadow: draw a shape of the shadow tone, as with Draw', Icon: BrushIcon },
+]
 
 // `startAt`: a part to open with (the design system's preview).
 function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
   const editor = useCreatorEditor()
   const { ui } = useSettings()
   const [picked, setPicked] = useState<string | null>(startAt)
-  const [shape, setShape] = useState<number | null>(null)
+  const [shape, setShapeIndex] = useState<number | null>(null)
+  const [point, setPoint] = useState<number | null>(null)
+  const [tool, setTool] = useState<StageTool>('select')
+  const [drawOn, setDrawOn] = useState<CreatorArea | ''>('')
   const [view, setView] = useState<StageView>({ widths: true, joints: true, others: false, closeUp: false })
   const [bodyId, setBodyId] = useState('average')
   const { library, published, draft } = editor
   const part = library?.parts.find(p => p.id === picked) ?? null
   const body = (PREVIEW_BODIES.find(b => b.id === bodyId) ?? PREVIEW_BODIES[0]).body
   const look = useMemo(() => (library ? stageLook(library, part, body, view.others) : null), [library, part, body, view.others])
+  const layout = useMemo(() => (library && look ? layoutOf(library, look) : null), [library, look])
+  const pickShape = (i: number | null) => { setShapeIndex(i); setPoint(null) }
 
   if (editor.status === 'loading') return <p className="crEdNote" role="status">Loading the library…</p>
-  if (editor.status === 'error' || !library || !published || !look) {
+  if (editor.status === 'error' || !library || !published || !look || !layout) {
     return (
       <div className="crEdNote" role="alert">
         <p>{editor.loadError ?? 'The library could not be loaded.'}</p>
@@ -46,7 +64,8 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
 
   const pick = (id: string | null) => {
     setPicked(id)
-    setShape(null)
+    pickShape(null)
+    setDrawOn('')
     const p = library.parts.find(x => x.id === id)
     // A part of the head is drawn close up; the rest on the whole body.
     setView(v => ({ ...v, closeUp: !!p && p.area === 'head' }))
@@ -76,24 +95,41 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
       <div className="crEdMain">
         <LibraryTree editor={editor} picked={picked} onPick={pick} changes={changes} />
         <div className="crEdStage">
-          <EditorStage library={library} look={look} part={part} view={view} selectedShape={shape} onSelectShape={setShape} />
+          <EditorStage
+            library={library} look={look} part={part} view={view} tool={tool} drawOn={drawOn || undefined}
+            selectedShape={shape} onSelectShape={pickShape} selectedPoint={point} onSelectPoint={setPoint} onChange={p => editor.editPart(p)}
+          />
           {!part && <p className="crEdCallout">Pick a part in the library to see it on the base body, or make a new one with + in its category.</p>}
         </div>
         <aside className="crEdPanel" aria-label="Part">
           {part ? (
             <PartPanel
-              editor={editor} part={part} status={status ?? 'published'} shape={shape} onShape={setShape} edit={edit} onPick={pick}
+              editor={editor} part={part} status={status ?? 'published'} shape={shape} onShape={pickShape} edit={edit} onPick={pick}
+              layout={layout} point={point} onPoint={setPoint} onDraw={t => { setTool(t); pickShape(null) }}
             />
           ) : <p className="crEdMuted crEdPad">No part picked.</p>}
         </aside>
       </div>
       <div className="crEdView" role="toolbar" aria-label="Stage">
-        <button type="button" className="crEdTool" aria-pressed="true" aria-label="Select" title="Select: pick a shape of the part"><CursorIcon size={18} /></button>
+        {TOOLS.map(t => (
+          <button
+            key={t.id} type="button" className="crEdTool" aria-pressed={tool === t.id} aria-label={t.name} title={t.title} disabled={!part && t.id !== 'select'}
+            onClick={() => setTool(t.id)}
+          ><t.Icon size={18} /></button>
+        ))}
         <button
           type="button" className="crEdTool" aria-pressed={part?.paired ?? false} aria-label="Mirror" disabled={!part}
           title={part?.paired ? 'Mirrored: the left side follows the right (turn off to draw one side only)' : 'Mirror: draw the right side and the left follows'}
           onClick={() => { if (part) edit({ paired: !part.paired }) }}
         ><FlipAcrossIcon size={18} /></button>
+        {part && (tool === 'draw' || tool === 'shadow') && (
+          <label className="crEdMuted crEdField">
+            Draw on
+            <select className="crEdSelect" value={drawOn || part.area} onChange={e => setDrawOn(e.target.value as CreatorArea)}>
+              {CREATOR_AREAS.map(a => <option key={a} value={a}>{AREA_NAMES[a]}{a === part.area ? ' (the part’s)' : ''}</option>)}
+            </select>
+          </label>
+        )}
         <span className="crEdGap" />
         <span className="crEdMuted">Show</span>
         {([['widths', 'Widths'], ['joints', 'Joints'], ['others', 'Other parts'], ['closeUp', 'Close up']] as const).map(([k, name]) => (
@@ -196,7 +232,7 @@ function LibraryTree({ editor, picked, onPick, changes }: { editor: CreatorEdito
 }
 
 // ---- the part: what it is, its colour, its shadow, its pinning, how it fits and its tile ----
-function PartPanel({ editor, part, status, shape, onShape, edit, onPick }: {
+function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout, point, onPoint, onDraw }: {
   editor: CreatorEditorState
   part: CreatorPart
   status: ReturnType<typeof statusOf>
@@ -204,6 +240,10 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick }: {
   onShape: (i: number | null) => void
   edit: (change: Partial<CreatorPart>, text?: boolean) => void
   onPick: (id: string | null) => void
+  layout: Layout
+  point: number | null
+  onPoint: (i: number | null) => void
+  onDraw: (tool: StageTool) => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const library = editor.library
@@ -243,6 +283,9 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick }: {
           {status === 'changed' && <button type="button" className="crEdBtn" disabled={editor.busy} title="Forget the changes: as published" onClick={() => void editor.discard({ parts: [part.id] })}>Put back</button>}
         </div>
       </section>
+      {shape !== null && part.shapes[shape] && (
+        <ShapeSection part={part} index={shape} layout={layout} point={point} onPoint={onPoint} onShape={onShape} change={p => editor.editPart(p)} rename={p => editor.editPart(p, true)} />
+      )}
       <section className="crEdSec" aria-label="Colour">
         <h4 className="crEdSecT">Colour</h4>
         <label className="crEdRow"><span className="crEdLabel">Colour slot</span>
@@ -254,19 +297,18 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick }: {
       </section>
       <section className="crEdSec" aria-label="Shadow">
         <h4 className="crEdSecT">Shadow</h4>
-        {shadows.length === 0 ? <p className="crEdMuted">No shadow shapes yet.</p> : (
-          <div className="crEdChips" role="group" aria-label="Shadow shapes">
-            {shadows.map(({ s, i }, n) => (
-              <button key={i} type="button" className="crEdChip" aria-pressed={shape === i} onClick={() => onShape(shape === i ? null : i)}>{s.name ?? `Shadow ${n + 1}`}</button>
-            ))}
-          </div>
-        )}
+        <div className="crEdChips" role="group" aria-label="Shadow shapes">
+          {shadows.map(({ s, i }, n) => (
+            <button key={i} type="button" className="crEdChip" aria-pressed={shape === i} onClick={() => onShape(shape === i ? null : i)}>{s.name ?? `Shadow ${n + 1}`}</button>
+          ))}
+          <button type="button" className="crEdChip" title="Draw a shape of the shadow tone on the stage" onClick={() => onDraw('shadow')}><PlusIcon size={12} />Draw</button>
+        </div>
         <p className="crEdMuted">One tone, drawn as shapes: the side away from the light, and where one part lies over another.</p>
       </section>
       <section className="crEdSec" aria-label="Pinning">
         <h4 className="crEdSecT">Pinning</h4>
         <label className="crEdRow"><span className="crEdLabel">Follows</span>
-          <select className="crEdSelect" value={part.area} onChange={e => edit({ area: e.target.value as CreatorArea })}>
+          <select className="crEdSelect" value={part.area} onChange={e => editor.editPart(followArea(part, e.target.value as CreatorArea, layout))}>
             {CREATOR_AREAS.map(a => <option key={a} value={a}>{AREA_NAMES[a]}</option>)}
           </select>
         </label>
@@ -297,6 +339,63 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick }: {
         )}
       </section>
     </div>
+  )
+}
+
+// ---- the shape picked: its name, tone, area, colour and order, and the point picked ----
+function ShapeSection({ part, index, layout, point, onPoint, onShape, change, rename }: {
+  part: CreatorPart; index: number; layout: Layout; point: number | null
+  onPoint: (i: number | null) => void; onShape: (i: number | null) => void
+  change: (p: CreatorPart) => void; rename: (p: CreatorPart) => void
+}) {
+  const shape = part.shapes[index]
+  const area = shape.area ?? part.area
+  const p = point !== null ? shape.points[point] : undefined
+  const fallback = shape.tone === 'shadow' ? `Shadow ${part.shapes.slice(0, index + 1).filter(s => s.tone === 'shadow').length}` : `Shape ${index + 1}`
+  return (
+    <section className="crEdSec crEdSec--shape" aria-label="Shape">
+      <div className="crEdSecHead">
+        <h4 className="crEdSecT">Shape {index + 1} of {part.shapes.length}</h4>
+        <button type="button" className="crEdIconBtn" aria-label="Let the shape go" title="Let the shape go" onClick={() => onShape(null)}><CloseIcon size={14} /></button>
+      </div>
+      <input
+        className="crEdInput" aria-label="Shape name" maxLength={40} placeholder={fallback} value={shape.name ?? ''}
+        onChange={e => rename(setShape(part, index, e.target.value ? { ...shape, name: e.target.value } : (({ name: _n, ...rest }) => rest)(shape)))}
+      />
+      <div className="crEdRow"><span className="crEdLabel">Tone</span>
+        <div className="crEdChips" role="group" aria-label="Tone">
+          {(['base', 'shadow'] as const).map(t => (
+            <button key={t} type="button" className="crEdChip" aria-pressed={shape.tone === t} onClick={() => change(setShape(part, index, { ...shape, tone: t }))}>{t === 'base' ? 'Base' : 'Shadow'}</button>
+          ))}
+        </div>
+      </div>
+      <label className="crEdRow"><span className="crEdLabel">Drawn on</span>
+        <select className="crEdSelect" value={area} onChange={e => change(moveToArea(part, index, e.target.value as CreatorArea, layout))}>
+          {CREATOR_AREAS.map(a => <option key={a} value={a}>{AREA_NAMES[a]}{a === part.area ? ' (the part’s)' : ''}</option>)}
+        </select>
+      </label>
+      <label className="crEdRow"><span className="crEdLabel">Colour</span>
+        <select
+          className="crEdSelect" value={shape.slot ?? ''}
+          onChange={e => change(setShape(part, index, e.target.value ? { ...shape, slot: e.target.value as CreatorSlot } : (({ slot: _s, ...rest }) => rest)(shape)))}
+        >
+          <option value="">The part’s ({SLOT_NAMES[part.slot].toLowerCase()})</option>
+          {CREATOR_SLOTS.filter(s => s !== part.slot).map(s => <option key={s} value={s}>{SLOT_NAMES[s]}</option>)}
+        </select>
+      </label>
+      <div className="crEdTools">
+        <button type="button" className="crEdBtn" disabled={index === part.shapes.length - 1} title="Draw it over the next shape" onClick={() => { change(moveShape(part, index, 1)); onShape(index + 1) }}><ChevronUpIcon size={14} />Forward</button>
+        <button type="button" className="crEdBtn" disabled={index === 0} title="Draw it under the shape before" onClick={() => { change(moveShape(part, index, -1)); onShape(index - 1) }}><ChevronDownIcon size={14} />Back</button>
+        <button type="button" className="crEdBtn" onClick={() => { change(removeShape(part, index)); onShape(null) }}><TrashIcon size={14} />Delete shape</button>
+      </div>
+      <p className="crEdMuted">{shape.points.length} points{p ? ` · point ${point! + 1} picked` : ''}. Pick one with the Points tool.</p>
+      {p && point !== null && (
+        <div className="crEdTools" role="group" aria-label={`Point ${point + 1}`}>
+          <button type="button" className="crEdChip" aria-pressed={p[2] === 1} title="The outline turns sharply at a corner, and curves through a smooth point" onClick={() => change(toggleCorner(part, index, point))}>Corner</button>
+          <button type="button" className="crEdBtn" disabled={shape.points.length <= 3} title={shape.points.length <= 3 ? 'A shape keeps at least three points' : 'Take the point out'} onClick={() => { change(removePoint(part, index, point)); onPoint(null) }}>Delete point</button>
+        </div>
+      )}
+    </section>
   )
 }
 

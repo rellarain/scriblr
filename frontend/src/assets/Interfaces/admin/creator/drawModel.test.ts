@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import type { CreatorArea, CreatorPart } from '../../../../api/types'
+import { CREATOR_AREAS } from '../../../../api/types'
+import { defaultLook } from '../../writer/characters/creator/look'
+import { layoutOf } from '../../writer/characters/creator/render'
+import { starterLibrary } from '../../writer/characters/creator/starterSet'
+import { addShape, followArea, insertPoint, moveShape, movePoint, moveToArea, moveWhole, removePoint, removeShape, shapeFrom, toggleCorner } from './drawModel'
+
+const lib = starterLibrary()
+const layout = layoutOf(lib, defaultLook())
+// Points are kept to ten-thousandths of their frame, so a place on the figure comes back within a hundredth or two of a unit.
+const near = (a: number[], b: number[], d = 1) => { expect(a[0]).toBeCloseTo(b[0], d); expect(a[1]).toBeCloseTo(b[1], d) }
+const part = (extra: Partial<CreatorPart> = {}): CreatorPart => ({ id: 'top.new', name: 'New part', category: 'top', area: 'torso', paired: true, z: 10.6, slot: 'cloth1', shapes: [], ...extra })
+const tri = (area: CreatorArea = 'torso') => ({ points: [[0.2, 0.2], [0.8, 0.2], [0.5, 0.8]] as Array<[number, number]>, tone: 'base' as const, ...(area === 'torso' ? {} : { area }) })
+const placeOf = (p: CreatorPart, si: number, i: number, k: 1 | -1 = 1) => layout.place(p.shapes[si].points[i], p.shapes[si].pins?.[String(i)], p.shapes[si].area ?? p.area, k)
+
+describe("the Designer's drawing (C4b)", () => {
+  it('turns a place on the figure into an area’s frame and back, on either side', () => {
+    for (const area of CREATOR_AREAS) {
+      for (const k of [1, -1] as const) {
+        const at = layout.frame(area, k)(0.4, 0.3)
+        near(layout.unframe(area, k)(at[0], at[1]), [0.4, 0.3], 6)
+      }
+    }
+  })
+
+  it('draws a shape from places on the figure, in the area chosen, with its corners; on the left of a mirrored part, for the left only', () => {
+    const at = (u: number, v: number) => layout.frame('upperArm', 1)(u, v)
+    const shape = shapeFrom([{ at: at(0, 0.1), corner: true }, { at: at(1, 0.5), corner: false }, { at: at(-1, 0.9), corner: false }], 'upperArm', part(), layout, 'shadow')
+    expect(shape).toMatchObject({ tone: 'shadow', area: 'upperArm' })
+    expect(shape.points.map(p => p.length)).toEqual([3, 2, 2])
+    near(shape.points[1], [1, 0.5], 2)
+    expect(shapeFrom([{ at: [110, 200], corner: false }, { at: [120, 200], corner: false }, { at: [115, 220], corner: false }], 'torso', part(), layout, 'base').area).toBeUndefined()
+    const left = layout.frame('thigh', -1)
+    const l = shapeFrom([0.1, 0.5, 0.9].map(v => ({ at: left(0.5, v), corner: false })), 'thigh', part(), layout, 'base', -1)
+    expect(l.side).toBe('L')
+    near(l.points[0], [0.5, 0.1], 2)
+  })
+
+  it('moves a point, a pinned point (in the frame it is pinned to) and a whole shape', () => {
+    let p = addShape(part(), tri())
+    p = movePoint(p, 0, 1, [130, 210], layout)
+    near(placeOf(p, 0, 1), [130, 210])
+    const pinned = addShape(part(), { ...tri(), pins: { '0': { area: 'thigh', u: 0, v: 0.1 }, '2': { landmark: 'eye', du: 0, dv: 0 } } })
+    const moved = movePoint(movePoint(pinned, 0, 0, [140, 400], layout), 0, 2, [104, 70], layout)
+    expect(moved.shapes[0].points[0]).toEqual(pinned.shapes[0].points[0])
+    near(placeOf(moved, 0, 0), [140, 400])
+    near(placeOf(moved, 0, 2), [104, 70])
+    expect(moved.shapes[0].pins?.['2']).toMatchObject({ landmark: 'eye' })
+    const before = [0, 1, 2].map(i => placeOf(p, 0, i))
+    const whole = moveWhole(p, 0, 5, -3, layout)
+    before.forEach((b, i) => near(placeOf(whole, 0, i), [b[0] + 5, b[1] - 3]))
+  })
+
+  it('puts a point in halfway and takes one out, keeping the pins on their points; a shape keeps three', () => {
+    const p = addShape(part(), { ...tri(), pins: { '2': { area: 'neck', u: 0, v: 1 } } })
+    const more = insertPoint(p, 0, 0)
+    expect(more.shapes[0].points).toHaveLength(4)
+    near(more.shapes[0].points[1], [0.5, 0.2], 2)
+    expect(Object.keys(more.shapes[0].pins ?? {})).toEqual(['3'])
+    const less = removePoint(more, 0, 1)
+    expect(less.shapes[0].points).toEqual(p.shapes[0].points)
+    expect(less.shapes[0].pins).toEqual({ '2': { area: 'neck', u: 0, v: 1 } })
+    expect(removePoint(p, 0, 0)).toBe(p)
+    const unpinned = removePoint(insertPoint(p, 0, 1), 0, 3)
+    expect(unpinned.shapes[0].pins).toBeUndefined()
+    expect(toggleCorner(p, 0, 1).shapes[0].points[1]).toEqual([0.8, 0.2, 1])
+    expect(toggleCorner(toggleCorner(p, 0, 1), 0, 1).shapes[0].points[1]).toEqual([0.8, 0.2])
+  })
+
+  it('moves a shape to another area, or the part to follow another, keeping the drawing where it is', () => {
+    const p = addShape(addShape(part(), tri()), tri('thigh'))
+    const before = [0, 1, 2].map(i => placeOf(p, 0, i))
+    const onArm = moveToArea(p, 0, 'upperArm', layout)
+    expect(onArm.shapes[0].area).toBe('upperArm')
+    before.forEach((b, i) => near(placeOf(onArm, 0, i), b))
+    expect(moveToArea(onArm, 0, 'torso', layout).shapes[0].area).toBeUndefined()
+    const followsNeck = followArea(p, 'neck', layout)
+    expect(followsNeck.area).toBe('neck')
+    before.forEach((b, i) => near(placeOf(followsNeck, 0, i), b))
+    expect(followsNeck.shapes[1]).toEqual(p.shapes[1])
+  })
+
+  it('orders and deletes shapes', () => {
+    const p = addShape(addShape(part(), { ...tri(), name: 'a' }), { ...tri(), name: 'b' })
+    expect(moveShape(p, 0, 1).shapes.map(s => s.name)).toEqual(['b', 'a'])
+    expect(moveShape(p, 1, 1)).toBe(p)
+    expect(removeShape(p, 0).shapes.map(s => s.name)).toEqual(['b'])
+  })
+})

@@ -65,6 +65,18 @@
 .crEdPoint--pinned { fill: var(--accent); }
 .crEdPoint--mirror { opacity: 0.45; }
 .crEdPoint--picked { stroke-width: 2; }
+.crEdStageSvg:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+.crEdStageSvg:focus { outline: none; }
+.crEdStageSvg--draw, .crEdStageSvg--shadow { cursor: crosshair; }
+.crEdStageSvg--select .crEdHit { cursor: move; }
+.crEdPoint--on { fill: var(--accent); stroke: var(--on-accent); }
+// The Points tool's handles: a wide ring to grab each point by, and + between two to put one in.
+.crEdGrab { fill: transparent; cursor: grab; touch-action: none; }
+.crEdMid { cursor: copy; circle { fill: var(--surface-raised); stroke: var(--accent); } path { stroke: var(--accent); } }
+// A shape being drawn: its points and the line through them, and its outline once it has three.
+.crEdPending { pointer-events: none; polyline { fill: none; stroke: var(--accent); stroke-dasharray: 3 2; } circle { fill: var(--surface-raised); stroke: var(--accent); } }
+.crEdPendingFill { fill: var(--accent); fill-opacity: 0.18; stroke: none; }
+.crEd .crEdPending circle.crEdPendingCorner { fill: var(--accent); }
 .crEdCallout {
   position: absolute; left: var(--space-4); top: var(--space-4); max-width: 260px; margin: 0; padding: var(--space-2) var(--space-3);
   background: var(--surface-raised); box-shadow: inset 3px 0 0 var(--accent); font-size: var(--text-small);
@@ -73,6 +85,7 @@
 // The part.
 .crEdPanelBody { display: flex; flex-direction: column; }
 .crEdSec { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); box-shadow: inset 0 -1px 0 var(--hairline); }
+.crEdSec--shape { background: var(--ov-sink-1); box-shadow: inset 3px 0 0 var(--accent), inset 0 -1px 0 var(--hairline); }
 .crEdSecHead { display: flex; align-items: center; gap: var(--space-2); }
 .crEdSecT { margin: 0; font-size: var(--text-ui); font-weight: 700; }
 .crEdName { flex: 1 1 auto; font-weight: 700; }
@@ -118,7 +131,7 @@
 .crEd button.crEdTool { min-width: 32px; height: 32px; }
 .crEd button.crEdTool[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 .crEd button.crEdChip {
-  padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-2); color: var(--ink-muted); font: inherit; font-size: var(--text-small); cursor: pointer;
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-2); color: var(--ink-muted); font: inherit; font-size: var(--text-small); cursor: pointer;
   &[aria-pressed='true'] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
