@@ -13,18 +13,19 @@ import { baseIds } from './editorModel'
 // The tools (C4b): Select picks a shape and drags it whole; Draw and Shadow put down the points of a new shape (Shift for a corner) and close it on its first point,
 // with Enter or a double-click (Escape lets it go, Backspace takes the last point back); Points drags the points of the shape picked (a double-click makes a
 // corner or a smooth point, + between two puts one in, Delete takes the point picked out). A drag shows as it goes and is one step of undo when it ends.
+// Pin (C4c) chooses points of the shape picked, a click each (the panel pins them to another area or a face landmark).
 
 const LIMBS = ['upperArm', 'foreArm', 'hand', 'thigh', 'shin', 'foot'] as const
 // The widths named down the torso (the others, close to these, are drawn without a name).
 const STATION_NAMES: Record<string, string> = { shoulders: 'Shoulders', bust: 'Chest', waist: 'Waist', hips: 'Hips', crotch: 'Crotch' }
 
 export interface StageView { widths: boolean; joints: boolean; others: boolean; closeUp: boolean }
-export type StageTool = 'select' | 'draw' | 'points' | 'shadow'
+export type StageTool = 'select' | 'draw' | 'points' | 'pin' | 'shadow'
 
 // A drag of a whole shape or of one of its points (the shape kept by its index, so a drag that picks it goes on before the stage draws it picked).
 type Drag = { kind: 'shape'; shape: number; from: Pt; moved: boolean } | { kind: 'point'; shape: number; index: number; moved: boolean }
 
-export const EditorStage = memo(function EditorStage({ library, look, part, view, tool = 'select', drawOn, selectedShape, onSelectShape, selectedPoint = null, onSelectPoint, onChange }: {
+export const EditorStage = memo(function EditorStage({ library, look, part, view, tool = 'select', drawOn, selectedShape, onSelectShape, selectedPoint = null, onSelectPoint, chosen = [], onChoose, onChange }: {
   library: CharacterLibrary
   look: CreatorLook
   part: CreatorPart | null
@@ -36,6 +37,9 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
   onSelectShape: (index: number | null) => void
   selectedPoint?: number | null
   onSelectPoint?: (index: number | null) => void
+  // The points of the shape picked that the Pin tool has chosen.
+  chosen?: number[]
+  onChoose?: (indices: number[]) => void
   // A change to the part made on the stage (one step of undo).
   onChange?: (part: CreatorPart) => void
 }) {
@@ -95,6 +99,7 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
       return
     }
     if (tool === 'points') onSelectPoint?.(null)
+    else if (tool === 'pin') onChoose?.([])
     else onSelectShape(null)
   }
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
@@ -218,11 +223,11 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
         {points.map((p, i) => (
           <circle
             key={i} cx={p.at[0]} cy={p.at[1]} r={unit * (p.mirror ? 2.6 : 3.2)} strokeWidth={unit * 1.2}
-            className={`${p.pinned ? 'crEdPoint crEdPoint--pinned' : 'crEdPoint'}${p.mirror ? ' crEdPoint--mirror' : ''}${p.shape === selectedShape ? ' crEdPoint--picked' : ''}${p.shape === selectedShape && p.index === selectedPoint && !p.mirror ? ' crEdPoint--on' : ''}`}
+            className={`${p.pinned ? 'crEdPoint crEdPoint--pinned' : 'crEdPoint'}${p.mirror ? ' crEdPoint--mirror' : ''}${p.shape === selectedShape ? ' crEdPoint--picked' : ''}${p.shape === selectedShape && p.index === selectedPoint && !p.mirror && tool === 'points' ? ' crEdPoint--on' : ''}${p.shape === selectedShape && chosen.includes(p.index) && !p.mirror && tool === 'pin' ? ' crEdPoint--chosen' : ''}`}
           />
         ))}
       </g>
-      {tool === 'points' && shown && selectedShape !== null && (
+      {(tool === 'points' || tool === 'pin') && shown && selectedShape !== null && (
         <g className="crEdHandles">
           {mids.map((m, i) => (
             <g
@@ -233,7 +238,17 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
               <path d={`M${m.at[0] - unit * 1.4} ${m.at[1]}h${unit * 2.8}M${m.at[0]} ${m.at[1] - unit * 1.4}v${unit * 2.8}`} strokeWidth={unit * 0.8} />
             </g>
           ))}
-          {points.filter(p => p.shape === selectedShape && !p.mirror).map(p => (
+          {tool === 'pin' && points.filter(p => p.shape === selectedShape && !p.mirror).map(p => (
+            <circle
+              key={`c${p.index}`} className="crEdGrab crEdGrab--choose" role="button" aria-label={`Point ${p.index + 1}`} aria-pressed={chosen.includes(p.index)}
+              cx={p.at[0]} cy={p.at[1]} r={unit * 6}
+              onPointerDown={e => {
+                e.stopPropagation()
+                onChoose?.(chosen.includes(p.index) ? chosen.filter(i => i !== p.index) : [...chosen, p.index].sort((a, b) => a - b))
+              }}
+            />
+          ))}
+          {tool === 'points' && points.filter(p => p.shape === selectedShape && !p.mirror).map(p => (
             <circle
               key={`h${p.index}`} className="crEdGrab" role="button" aria-label={`Point ${p.index + 1}`} cx={p.at[0]} cy={p.at[1]} r={unit * 6}
               onPointerDown={e => {

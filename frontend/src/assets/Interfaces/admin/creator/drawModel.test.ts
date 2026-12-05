@@ -4,7 +4,10 @@ import { CREATOR_AREAS } from '../../../../api/types'
 import { defaultLook } from '../../writer/characters/creator/look'
 import { layoutOf } from '../../writer/characters/creator/render'
 import { starterLibrary } from '../../writer/characters/creator/starterSet'
-import { addShape, followArea, insertPoint, moveShape, movePoint, moveToArea, moveWhole, removePoint, removeShape, shapeFrom, toggleCorner } from './drawModel'
+import {
+  addShape, followArea, insertPoint, moveShape, movePoint, moveToArea, moveWhole, pinGroups, pinPoints, removePoint, removeShape, shapeFrom, toggleCorner, unpinGroup,
+  unpinPoints,
+} from './drawModel'
 
 const lib = starterLibrary()
 const layout = layoutOf(lib, defaultLook())
@@ -86,5 +89,30 @@ describe("the Designer's drawing (C4b)", () => {
     expect(moveShape(p, 0, 1).shapes.map(s => s.name)).toEqual(['b', 'a'])
     expect(moveShape(p, 1, 1)).toBe(p)
     expect(removeShape(p, 0).shapes.map(s => s.name)).toEqual(['b'])
+  })
+
+  it('pins chosen points to another area or a face landmark where they are, and lets them go where they are (C4c)', () => {
+    const p = addShape(part(), tri())
+    const before = [0, 1, 2].map(i => placeOf(p, 0, i))
+    const toThigh = pinPoints(p, 0, [0, 2], { area: 'thigh' }, layout)
+    expect(toThigh.shapes[0].pins?.['0']).toMatchObject({ area: 'thigh' })
+    expect(toThigh.shapes[0].pins?.['2']).toMatchObject({ area: 'thigh' })
+    before.forEach((b, i) => near(placeOf(toThigh, 0, i), b))
+    const toEye = pinPoints(toThigh, 0, [1], { landmark: 'eye' }, layout)
+    expect(toEye.shapes[0].pins?.['1']).toMatchObject({ landmark: 'eye' })
+    near(placeOf(toEye, 0, 1), before[1])
+    const groups = pinGroups(toEye, a => (a === 'thigh' ? 'Thigh' : a))
+    expect(groups.map(g => [g.name, g.points.length])).toEqual([['Thigh', 2], ['Eye (the face)', 1]])
+    // Pinned to its own area, a point is not pinned at all.
+    const own = pinPoints(toEye, 0, [0], { area: 'torso' }, layout)
+    expect(own.shapes[0].pins?.['0']).toBeUndefined()
+    near(placeOf(own, 0, 0), before[0])
+    // Let go, each stays where it is, in the shape's frame.
+    const free = unpinGroup(toEye, groups[0], layout)
+    expect(Object.keys(free.shapes[0].pins ?? {})).toEqual(['1'])
+    before.forEach((b, i) => near(placeOf(free, 0, i), b))
+    const none = unpinPoints(free, 0, [1], layout)
+    expect(none.shapes[0].pins).toBeUndefined()
+    before.forEach((b, i) => near(placeOf(none, 0, i), b))
   })
 })

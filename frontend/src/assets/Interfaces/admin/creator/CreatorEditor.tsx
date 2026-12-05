@@ -5,14 +5,17 @@ import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
 import {
-  BrushIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, CopyIcon, CursorIcon, ExportIcon, FlipAcrossIcon, PencilIcon, PlusIcon, PolygonIcon,
-  SearchIcon, TrashIcon,
+  BrushIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, CopyIcon, CursorIcon, ExportIcon, FlipAcrossIcon, PencilIcon, PinIcon, PlusIcon,
+  PolygonIcon, SearchIcon, TrashIcon,
 } from '../../../icons'
 import { CreatorArt } from '../../writer/characters/creator/CreatorArt'
 import { DEFAULT_TILE } from '../../writer/characters/creator/look'
 import { layoutOf, type Layout } from '../../writer/characters/creator/render'
 import { HEAD_CROPS, partTileLook, tileCropOf } from '../../writer/characters/creator/tiles'
-import { followArea, moveShape, moveToArea, removePoint, removeShape, setShape, toggleCorner } from './drawModel'
+import {
+  LANDMARK_NAMES, followArea, landmarkName, moveShape, moveToArea, pinGroups, pinPoints, removePoint, removeShape, setShape, toggleCorner, unpinGroup, unpinPoints,
+  type PinTarget,
+} from './drawModel'
 import { EditorStage, type StageTool, type StageView } from './EditorStage'
 import {
   AREA_NAMES, FITS, GROUPS, LAYERS, PREVIEW_BODIES, SLOT_NAMES, STATUS_NAMES, categoryName, changeCount, copyOf, fitLook, followsText, layerName, newPart,
@@ -25,12 +28,14 @@ import './creatorEditor.scss'
 // or as published); the stage in the middle, the part on the admin's grey base body; and the part on the right: its name, category, layer, colour slot, shadow
 // shapes and pinning, the fit check on other bodies and the tile writers will see. Edits save as a draft; Publish to writers gives writers the part (or all the
 // changes) and Put back forgets a part's changes. The stage's tools (C4b): Select, Draw, Points and Shadow, and Mirror; a shape picked shows its own section
-// (name, tone, the area it is drawn in, its colour, its order, its points). Pinning points elsewhere comes with C4c.
+// (name, tone, the area it is drawn in, its colour, its order, its points). The Pin tool (C4c) chooses points of the shape picked, and the Pinning section pins them
+// to another area or a face landmark, or lets them go.
 
 const TOOLS: Array<{ id: StageTool; name: string; title: string; Icon: typeof CursorIcon }> = [
   { id: 'select', name: 'Select', title: 'Select: pick a shape of the part, and drag it to move it', Icon: CursorIcon },
   { id: 'draw', name: 'Draw', title: 'Draw: click the points of a new shape (Shift for a corner); click the first point, press Enter or double-click to close it', Icon: PencilIcon },
   { id: 'points', name: 'Points', title: 'Points: drag the points of the shape picked; double-click one for a corner; + puts one in; Delete takes the one picked out', Icon: PolygonIcon },
+  { id: 'pin', name: 'Pin', title: 'Pin: click points of the shape picked to choose them, then pin them in the panel to another area or the face', Icon: PinIcon },
   { id: 'shadow', name: 'Shadow', title: 'Shadow: draw a shape of the shadow tone, as with Draw', Icon: BrushIcon },
 ]
 
@@ -41,6 +46,7 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
   const [picked, setPicked] = useState<string | null>(startAt)
   const [shape, setShapeIndex] = useState<number | null>(null)
   const [point, setPoint] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<number[]>([])
   const [tool, setTool] = useState<StageTool>('select')
   const [drawOn, setDrawOn] = useState<CreatorArea | ''>('')
   const [view, setView] = useState<StageView>({ widths: true, joints: true, others: false, closeUp: false })
@@ -50,7 +56,7 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
   const body = (PREVIEW_BODIES.find(b => b.id === bodyId) ?? PREVIEW_BODIES[0]).body
   const look = useMemo(() => (library ? stageLook(library, part, body, view.others) : null), [library, part, body, view.others])
   const layout = useMemo(() => (library && look ? layoutOf(library, look) : null), [library, look])
-  const pickShape = (i: number | null) => { setShapeIndex(i); setPoint(null) }
+  const pickShape = (i: number | null) => { setShapeIndex(i); setPoint(null); setChosen([]) }
 
   if (editor.status === 'loading') return <p className="crEdNote" role="status">Loading the library…</p>
   if (editor.status === 'error' || !library || !published || !look || !layout) {
@@ -97,7 +103,8 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
         <div className="crEdStage">
           <EditorStage
             library={library} look={look} part={part} view={view} tool={tool} drawOn={drawOn || undefined}
-            selectedShape={shape} onSelectShape={pickShape} selectedPoint={point} onSelectPoint={setPoint} onChange={p => editor.editPart(p)}
+            selectedShape={shape} onSelectShape={pickShape} selectedPoint={point} onSelectPoint={setPoint} chosen={chosen} onChoose={setChosen}
+            onChange={p => editor.editPart(p)}
           />
           {!part && <p className="crEdCallout">Pick a part in the library to see it on the base body, or make a new one with + in its category.</p>}
         </div>
@@ -105,7 +112,7 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
           {part ? (
             <PartPanel
               editor={editor} part={part} status={status ?? 'published'} shape={shape} onShape={pickShape} edit={edit} onPick={pick}
-              layout={layout} point={point} onPoint={setPoint} onDraw={t => { setTool(t); pickShape(null) }}
+              layout={layout} point={point} onPoint={setPoint} onDraw={t => { setTool(t); pickShape(null) }} tool={tool} chosen={chosen} onChoose={setChosen}
             />
           ) : <p className="crEdMuted crEdPad">No part picked.</p>}
         </aside>
@@ -114,7 +121,7 @@ function CreatorEditor({ startAt = null }: { startAt?: string | null } = {}) {
         {TOOLS.map(t => (
           <button
             key={t.id} type="button" className="crEdTool" aria-pressed={tool === t.id} aria-label={t.name} title={t.title} disabled={!part && t.id !== 'select'}
-            onClick={() => setTool(t.id)}
+            onClick={() => { setTool(t.id); setChosen([]) }}
           ><t.Icon size={18} /></button>
         ))}
         <button
@@ -232,7 +239,7 @@ function LibraryTree({ editor, picked, onPick, changes }: { editor: CreatorEdito
 }
 
 // ---- the part: what it is, its colour, its shadow, its pinning, how it fits and its tile ----
-function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout, point, onPoint, onDraw }: {
+function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout, point, onPoint, onDraw, tool, chosen, onChoose }: {
   editor: CreatorEditorState
   part: CreatorPart
   status: ReturnType<typeof statusOf>
@@ -244,12 +251,15 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
   point: number | null
   onPoint: (i: number | null) => void
   onDraw: (tool: StageTool) => void
+  tool: StageTool
+  chosen: number[]
+  onChoose: (indices: number[]) => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const library = editor.library
   if (!library) return null
   const shadows = part.shapes.map((s, i) => ({ s, i })).filter(x => x.s.tone === 'shadow')
-  const pins = pinGroups(part)
+  const pins = pinGroups(part, a => AREA_NAMES[a])
   const crop = tileCropOf(part)
   const fitCrop = HEAD_CROPS.includes(crop) ? crop : 'figure'
   const layers = LAYERS.some(l => l.z === part.z) ? LAYERS : [...LAYERS, { z: part.z, name: layerName(part.z) }].sort((a, b) => a.z - b.z)
@@ -314,9 +324,14 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
         </label>
         <p className="crEdMuted">{followsText(part)}</p>
         {pins.map(g => (
-          <div key={g.target} className="crEdCard"><span>{g.count === 1 ? '1 point' : `${g.count} points`}</span><span className="crEdMuted">→ {g.target}</span></div>
+          <div key={g.key} className="crEdCard">
+            <span>{g.points.length === 1 ? '1 point' : `${g.points.length} points`}</span>
+            <span className="crEdMuted crEdGap">→ {g.name}</span>
+            <button type="button" className="crEdBtn" aria-label={`Unpin the points pinned to ${g.name}`} title="Let them go: they stay where they are, following the part" onClick={() => editor.editPart(unpinGroup(part, g, layout))}>Unpin</button>
+          </div>
         ))}
-        <p className="crEdMuted">A part follows one body area; chosen points can be pinned to another where needed.</p>
+        {tool === 'pin' && <PinRow part={part} shape={shape} chosen={chosen} onChoose={onChoose} layout={layout} change={p => editor.editPart(p)} />}
+        <p className="crEdMuted">A part follows one body area; chosen points can be pinned to another where needed{tool === 'pin' ? '' : ' (the Pin tool)'}.</p>
       </section>
       <section className="crEdSec" aria-label="Check the fit">
         <h4 className="crEdSecT">Check the fit</h4>
@@ -399,16 +414,33 @@ function ShapeSection({ part, index, layout, point, onPoint, onShape, change, re
   )
 }
 
-// The part's pinned points, by where they are pinned ("3 points → Thigh").
-function pinGroups(part: CreatorPart): Array<{ target: string; count: number }> {
-  const counts = new Map<string, number>()
-  for (const s of part.shapes) {
-    for (const pin of Object.values(s.pins ?? {})) {
-      const target = 'landmark' in pin ? `the face (${pin.landmark})` : AREA_NAMES[pin.area]
-      counts.set(target, (counts.get(target) ?? 0) + 1)
-    }
-  }
-  return [...counts].map(([target, count]) => ({ target, count }))
+// ---- the Pin tool's row: the points chosen, where to pin them, and Pin or Unpin ----
+function PinRow({ part, shape, chosen, onChoose, layout, change }: {
+  part: CreatorPart; shape: number | null; chosen: number[]; onChoose: (indices: number[]) => void; layout: Layout; change: (p: CreatorPart) => void
+}) {
+  const s = shape !== null ? part.shapes[shape] : undefined
+  const own = s ? s.area ?? part.area : part.area
+  const [target, setTarget] = useState('')
+  if (!s || shape === null) return <p className="crEdMuted crEdPinHint">Pick a shape, then click its points to choose them.</p>
+  const value = target || `area:${CREATOR_AREAS.find(a => a !== own) ?? 'torso'}`
+  const parsed: PinTarget = value.startsWith('landmark:') ? { landmark: value.slice(9) } : { area: value.slice(5) as CreatorArea }
+  const pinnedChosen = chosen.filter(i => s.pins?.[String(i)])
+  return (
+    <div className="crEdPinRow" role="group" aria-label="Pin the points chosen">
+      <span className="crEdMuted">{chosen.length === 0 ? 'No points chosen: click them on the stage.' : chosen.length === 1 ? '1 point chosen' : `${chosen.length} points chosen`}</span>
+      <label className="crEdRow"><span className="crEdLabel">Pin to</span>
+        <select className="crEdSelect" value={value} onChange={e => setTarget(e.target.value)}>
+          <optgroup label="Body areas">{CREATOR_AREAS.filter(a => a !== own).map(a => <option key={a} value={`area:${a}`}>{AREA_NAMES[a]}</option>)}</optgroup>
+          <optgroup label="The face (moves with the expression)">{Object.keys(LANDMARK_NAMES).map(id => <option key={id} value={`landmark:${id}`}>{landmarkName(id)}</option>)}</optgroup>
+        </select>
+      </label>
+      <div className="crEdTools">
+        <button type="button" className="crEdBtn crEdBtn--primary" disabled={chosen.length === 0} onClick={() => { change(pinPoints(part, shape, chosen, parsed, layout)); onChoose([]) }}><PinIcon size={14} />Pin</button>
+        <button type="button" className="crEdBtn" disabled={pinnedChosen.length === 0} title="Let the chosen points go: they stay where they are" onClick={() => { change(unpinPoints(part, shape, pinnedChosen, layout)); onChoose([]) }}>Unpin</button>
+        <button type="button" className="crEdBtn" onClick={() => onChoose(s.points.map((_, i) => i))}>Choose all</button>
+      </div>
+    </div>
+  )
 }
 
 export default CreatorEditor

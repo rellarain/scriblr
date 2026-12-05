@@ -135,3 +135,81 @@ export function followArea(part: CreatorPart, area: CreatorArea, layout: Layout)
   })
   return { ...part, area, shapes }
 }
+
+// ---- pinning (C4c) ----
+// What a point can be pinned to: another area (it follows that area, at its place there) or a face landmark (it moves with the expression).
+export type PinTarget = { area: CreatorArea } | { landmark: string }
+export const LANDMARK_NAMES: Record<string, string> = {
+  eye: 'Eye', lidUp: 'Upper lid', lidLo: 'Lower lid', browIn: 'Inner brow', browOut: 'Outer brow', noseTip: 'Nose tip', mouthCorner: 'Mouth corner',
+  lipUp: 'Upper lip', lipLo: 'Lower lip',
+}
+export const landmarkName = (id: string) => LANDMARK_NAMES[id] ?? id
+
+// The points chosen pinned to a target, each at the place it has now (a point already pinned elsewhere moves its pin).
+export function pinPoints(part: CreatorPart, si: number, indices: number[], target: PinTarget, layout: Layout): CreatorPart {
+  const shape = part.shapes[si]
+  if (!shape || indices.length === 0) return part
+  const k = sideOf(shape), area = areaOf(part, shape)
+  // Pinned to its own area, a point is simply not pinned: its place is kept in the shape.
+  if ('area' in target && target.area === area) return unpinPoints(part, si, indices, layout)
+  const pins: Record<string, CreatorPin> = { ...(shape.pins ?? {}) }
+  for (const i of indices) {
+    const p = shape.points[i]
+    if (!p) continue
+    const at = layout.place(p, shape.pins?.[String(i)], area, k)
+    if ('area' in target) {
+      const [u, v] = layout.unframe(target.area, k)(at[0], at[1])
+      pins[String(i)] = { area: target.area, u: r4(u), v: r4(v) }
+    } else {
+      const lm = layout.landmark(target.landmark, k)
+      if (!lm) continue
+      const [u, v] = layout.unframe('head', k)(at[0], at[1])
+      pins[String(i)] = { landmark: target.landmark, du: r4(u - lm[0]), dv: r4(v - lm[1]) }
+    }
+  }
+  return setShape(part, si, withPins(shape, pins))
+}
+
+// Points let go of their pins: each stays where it is, in its shape's own frame.
+function unpinned(shape: CreatorShape, indices: number[], area: CreatorArea, layout: Layout, k: 1 | -1): CreatorShape {
+  if (!indices.some(i => shape.pins?.[String(i)])) return shape
+  const un = layout.unframe(area, k)
+  const points = shape.points.map((p, i) => {
+    const pin = shape.pins?.[String(i)]
+    if (!indices.includes(i) || !pin) return p
+    const at = layout.place(p, pin, area, k)
+    const [u, v] = un(at[0], at[1])
+    return pt(u, v, p[2] === 1)
+  })
+  const pins = Object.fromEntries(Object.entries(shape.pins ?? {}).filter(([key]) => !indices.includes(Number(key))))
+  return withPins({ ...shape, points }, Object.keys(pins).length ? pins : undefined)
+}
+export function unpinPoints(part: CreatorPart, si: number, indices: number[], layout: Layout): CreatorPart {
+  const shape = part.shapes[si]
+  if (!shape) return part
+  return setShape(part, si, unpinned(shape, indices, areaOf(part, shape), layout, sideOf(shape)))
+}
+
+// The pins of the whole part by where they are pinned to ("Thigh", "Eye"), with the points of each.
+export interface PinGroup { key: string; name: string; points: Array<{ shape: number; index: number }> }
+export function pinGroups(part: CreatorPart, areaName: (a: CreatorArea) => string): PinGroup[] {
+  const groups = new Map<string, PinGroup>()
+  part.shapes.forEach((s, si) => {
+    for (const [key, pin] of Object.entries(s.pins ?? {})) {
+      const id = 'landmark' in pin ? `landmark:${pin.landmark}` : `area:${pin.area}`
+      const name = 'landmark' in pin ? `${landmarkName(pin.landmark)} (the face)` : areaName(pin.area)
+      const g = groups.get(id) ?? { key: id, name, points: [] }
+      g.points.push({ shape: si, index: Number(key) })
+      groups.set(id, g)
+    }
+  })
+  return [...groups.values()]
+}
+// Every point of a group let go of its pin.
+export function unpinGroup(part: CreatorPart, group: PinGroup, layout: Layout): CreatorPart {
+  let next = part
+  const byShape = new Map<number, number[]>()
+  for (const p of group.points) byShape.set(p.shape, [...(byShape.get(p.shape) ?? []), p.index])
+  for (const [si, indices] of byShape) next = unpinPoints(next, si, indices, layout)
+  return next
+}

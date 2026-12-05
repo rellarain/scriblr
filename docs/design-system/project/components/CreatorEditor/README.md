@@ -16,10 +16,10 @@ Code: `admin/creator/` (`CreatorEditor.tsx`, `EditorStage.tsx`, `useCreatorEdito
   - **Colour**: the **Colour slot** (skin, hair, eyes, lips, three clothes colours, accent, metal, and the fixed white and dark) and what writers pick it from ("Writers pick the colour from the clothes swatches; the shadow tone follows it.");
   - **Shadow**: the part's shadow shapes as chips (their names, else "Shadow 1"…); a chip picks the shape on the stage; **+ Draw** takes the Shadow tool;
   - **Shape** (`.crEdSec--shape`, on a sunk ground with the accent bar, while a shape is picked): "Shape 2 of 5" and **Let the shape go**; its **name** (40 characters, "Shadow 1" or "Shape 2" as its placeholder); **Tone** (Base or Shadow); **Drawn on** (the area its points are in: moving it keeps the drawing where it is); **Colour** (the part's slot, or another: a buckle's metal); **Forward** and **Back** (drawn over the next shape or under the one before); **Delete shape**; how many points it has and the one picked, with **Corner** (pressed for a corner) and **Delete point** (a shape keeps three);
-  - **Pinning**: **Follows** (the area the part is drawn in; choosing another keeps the drawing where it is, now following that area), the areas in words ("Torso, both arms"), and the pinned points by where they are pinned ("2 points → Neck");
+  - **Pinning**: **Follows** (the area the part is drawn in; choosing another keeps the drawing where it is, now following that area), the areas in words ("Torso, both arms"), and the pinned points by where they are pinned (cards: "2 points → Neck", "1 point → Mouth corner (the face)", each with **Unpin**, which lets them go where they are). With the Pin tool on, a row (`.crEdPinRow`, the accent bar) says how many points are chosen, and offers **Pin to** (the other body areas, and the face's landmarks: eye, upper and lower lid, inner and outer brow, nose tip, mouth corner, upper and lower lip, which move with the expression), **Pin**, **Unpin** (the chosen points that are pinned) and **Choose all**;
   - **Check the fit**: the part on the starter character with a slim, a heavy and a child's body (the face's parts close up);
   - **Writers' tile**: the tile writers will see (the part on the starter character, cropped as the creator crops its category, on the default card tile) and which tab of the creator it is on. A part of the base body has no tile.
-- **Tools and view** (`.crEdView`, a toolbar "Stage"): the tools (pressed in the accent), **Mirror** (the part drawn on both sides, the left following the right; it is the part's `paired`), **Draw on** (the area a new shape is drawn in, the part's own first) while drawing, then **Show**: **Widths**, **Joints**, **Other parts** (the starter character wearing the part, faded around it), **Close up** (the part's own square; on by itself for a part of the head), and **Preview body** (Average, the writers' body presets, a child, an elderly body). The Pin tool comes with C4c.
+- **Tools and view** (`.crEdView`, a toolbar "Stage"): the tools (pressed in the accent), **Mirror** (the part drawn on both sides, the left following the right; it is the part's `paired`), **Draw on** (the area a new shape is drawn in, the part's own first) while drawing, then **Show**: **Widths**, **Joints**, **Other parts** (the starter character wearing the part, faded around it), **Close up** (the part's own square; on by itself for a part of the head), and **Preview body** (Average, the writers' body presets, a child, an elderly body). **Pin** (the pin) chooses points of the shape picked (C4c).
 
 ## Drawing (C4b)
 
@@ -30,6 +30,10 @@ A point of a shape is kept in the frame of its area (or of the area or landmark 
 - **Points** (the polygon): the points of the shape picked can be dragged (each a wide ring to grab, the picked one filled); a double-click makes a point a corner or smooth again; the small **+** between two points puts one in; **Delete** takes the picked point out.
 
 A drag shows as it goes and is one step of undo when it ends; the stage holds still while it goes.
+
+## Pinning (C4c)
+
+A part follows one area (Follows); a point of it can be pinned elsewhere where it must: a jacket's hem to the thighs, a collar to the neck, a brow's inner end to the inner brow, so it moves with the expression. With the **Pin** tool, click points of the shape picked to choose them (each a ringed point, `aria-pressed`; a click on the stage clears them), choose where in **Pin to** and press **Pin**: each point is pinned where it is now (to an area, at its place in that area's frame; to a landmark, as an offset from it in the head's frame). Pinned to its own area, a point is simply not pinned. **Unpin** (or a card's Unpin) lets points go where they are, back in their shape's frame. Pinned points are filled on the stage, and dragging one with Points moves its pin.
 
 ## Saving and publishing
 
@@ -45,4 +49,5 @@ Surfaces `surface-raised`, `ov-sink-1`, `ov-sink-2`, `ov-sink-3`, `hairline`; te
 - Don't give a part a fixed colour: give it a colour slot (only the eye whites and pupils are fixed), and let its shadow follow.
 - Don't publish a part without a shape.
 - Don't draw a garment's sleeve on the torso: draw it on the arm (Draw on), so it bends with the elbow.
+- Don't pin a whole shape elsewhere: draw it on that area instead, and pin only the points that must follow something else.
 - Don't copy the starter set into the admin's file: keep only the changes, so a later starter set still comes in.

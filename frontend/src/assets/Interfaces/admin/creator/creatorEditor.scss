@@ -70,6 +70,9 @@
 .crEdStageSvg--draw, .crEdStageSvg--shadow { cursor: crosshair; }
 .crEdStageSvg--select .crEdHit { cursor: move; }
 .crEdPoint--on { fill: var(--accent); stroke: var(--on-accent); }
+// A point the Pin tool has chosen: ringed in the accent.
+.crEdPoint--chosen { stroke: var(--accent); stroke-width: 2.5; paint-order: stroke; }
+.crEdGrab--choose { cursor: pointer; }
 // The Points tool's handles: a wide ring to grab each point by, and + between two to put one in.
 .crEdGrab { fill: transparent; cursor: grab; touch-action: none; }
 .crEdMid { cursor: copy; circle { fill: var(--surface-raised); stroke: var(--accent); } path { stroke: var(--accent); } }
@@ -92,7 +95,9 @@
 .crEdRow { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: var(--space-2); }
 .crEdLabel { font-size: var(--text-small); color: var(--ink-muted); }
 .crEdTools, .crEdChips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.crEdCard { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--ov-sink-1); }
+.crEdCard { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--ov-sink-1); }
+// The Pin tool's row in the Pinning section.
+.crEdPinRow { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--ov-sink-1); box-shadow: inset 3px 0 0 var(--accent); }
 .crEdConfirm { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); background: var(--ov-sink-2); box-shadow: inset 3px 0 0 var(--alert); }
 .crEdFits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .crEdFit { margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); font-size: var(--text-small); }
