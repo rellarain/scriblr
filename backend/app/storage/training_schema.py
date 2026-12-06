@@ -156,6 +156,10 @@ class Project(BaseModel):
     description: Description = ""
 
 
+StaffRole = Literal["helper", "admin", "instructor", "designer", "organizer", "manager", "director", "planner"]
+MAX_RECERTIFY_MONTHS = 60
+
+
 class Course(BaseModel):
     id: Id
     title: Title
@@ -171,6 +175,15 @@ class Course(BaseModel):
     modules: list[Module] = Field(default_factory=list, max_length=MAX_MODULES)
     projects: list[Project] = Field(default_factory=list, max_length=MAX_PROJECTS)
     exams: list[Assessment] = Field(default_factory=list, max_length=MAX_ASSESSMENTS)
+    # The staff roles it is needed for (LUI L8: being made one needs it complete), and how long it lasts for them in months (0: for good; past
+    # that the holder recertifies by passing the post-test again).
+    roles: list[StaffRole] = Field(default_factory=list, max_length=8)
+    recertifyMonths: int = Field(default=0, ge=0, le=MAX_RECERTIFY_MONTHS)
+
+    @model_validator(mode="after")
+    def _roles_once(self) -> "Course":
+        self.roles = list(dict.fromkeys(self.roles))
+        return self
 
 
 # The service a curriculum belongs to (UUI U1): Learning follows the plan, so writer curricula show with Writer or Both, reader curricula with

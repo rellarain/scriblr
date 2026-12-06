@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CurriculumService, PracticeArea, TrainingCourse, TrainingCurriculum, TrainingPractice } from '../../../../api/types'
+import type { CurriculumService, PracticeArea, StaffRole, TrainingCourse, TrainingCurriculum, TrainingPractice } from '../../../../api/types'
+import { ROLES, ROLE_WORD } from '../../../../staff/roleGates'
 import { parseCached } from '../../../../lib/markup/parse'
 import DragGap from '../../../../components/DragGap'
 import MarkupEditor from '../../../../components/markup/MarkupEditor'
@@ -359,6 +360,23 @@ export function InstructorEditor({ draft, ins, id, focusTitle, onAdded, onRemove
           <NumberField
             label="Wait after a failed test or exam" value={typed.waitHours as number} max={WAIT_MAX} suffix="hours"
             note="0: the next try opens at once. Quizzes always open again at once." onChange={waitHours => ins.edit(id, { waitHours })}
+          />
+          <fieldset className="instField instChecks">
+            <legend className="instLabel">Needed for these staff roles</legend>
+            {ROLES.map(role => {
+              const roles = (typed.roles as StaffRole[] | undefined) ?? []
+              return (
+                <label key={role} className="instCheck">
+                  <input type="checkbox" checked={roles.includes(role)} onChange={e => ins.edit(id, { roles: e.target.checked ? [...roles, role] : roles.filter(r => r !== role) }, true)} />
+                  <span>{ROLE_WORD[role]}</span>
+                </label>
+              )
+            })}
+            <span className="instNote">Being made one of these roles on the Office roster needs this course complete.</span>
+          </fieldset>
+          <NumberField
+            label="Recertify after" value={(typed.recertifyMonths as number | undefined) ?? 0} max={60} suffix="months"
+            note="Only a role’s course: 0, it lasts; past it, the holder passes the post-test again to keep the role." onChange={recertifyMonths => ins.edit(id, { recertifyMonths })}
           />
         </>
       )}

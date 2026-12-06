@@ -247,6 +247,17 @@ export function createMockFeedback(opts: { planSeed?: boolean; isTrainable?: (no
       admins.push({ id: pid, name, roles: {} })
       return staffView()
     }
+    if (what === 'people' && method === 'PUT' && parts[2] === 'courses') {
+      // a Learning course the person finished, recorded by hand (as staff.set_course; the pretend API does not check the course)
+      const pp = people.find(x => x.id === id)
+      if (!pp) throw new Refused(404, `No staff member ${id}`)
+      if (pp.id === OWNER) throw new Refused(400, "The owner's courses come from Learning.")
+      const courses = { ...(pp.courses ?? {}) }
+      if (body.finished === false) delete courses[parts[3]]
+      else courses[parts[3]] = new Date().toISOString()
+      pp.courses = courses
+      return staffView()
+    }
     if (what === 'people' && method === 'PUT' && (parts[2] === 'training' || parts[2] === 'promotion')) {
       const pp = people.find(x => x.id === id)
       if (!pp) throw new Refused(404, `No staff member ${id}`)

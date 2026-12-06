@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 
 from ..deps import get_app_data_storage_root
 from ..storage import feedback as store
-from ..storage import resources
+from ..storage import resources, role_gates
+from ..storage import staff as staff_store
 
 # The feedback pipeline. A user sends feedback from a Help tile (a subject and a verb) and follows it in "mine"; staff
 # check it (Helper > Inbox), vote on and correct statements (Office > Voting, Channel Management) and decide them
@@ -222,6 +223,15 @@ def put_roles(
     admin_id: str = Depends(current_admin), root: Path = Depends(get_app_data_storage_root),
 ) -> dict:
     scopes = _scopes(root)
+    if "planner" in body.roles:
+        # being made a planner needs the Planner role's courses (LUI L8), unless they are one already
+        held = any("planner" in roles for roles in next((a.roles for a in store.load(root).admins if a.id == target_id), {}).values())
+        person = next((p for p in staff_store.load(root).people if p.id == target_id), None)
+        if person is not None and not held:
+            try:
+                role_gates.require(root, person.id, person.courses, "planner", f"Making {person.name} a planner")
+            except role_gates.RoleGateError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _run(root, admin_id, lambda f: store.set_roles(f, admin_id, target_id, body.scope, body.roles, scopes))
 
 

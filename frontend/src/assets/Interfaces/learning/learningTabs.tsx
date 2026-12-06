@@ -14,11 +14,12 @@ import { CourseHome } from './CourseHome'
 import { ExamPanel } from './ExamPanel'
 import { PracticeChecks, ProjectPanel } from './ProjectPanel'
 import { TimeThisWeek } from './TimePanel'
+import { rolesText } from '../../../staff/roleGates'
 import { courseMinutes, timeText } from './learningTime'
 import { LearningExercises, whenText } from './LearningCheck'
 import { reviewItems } from './learningSitting'
 import {
-  STATE_LABEL, continueOrder, courseNeeds, coursePercent, itemNeeds, itemState, lengthText, needsText, nextStep, suggestedCourses, testedOut,
+  STATE_LABEL, continueOrder, courseNeeds, coursePercent, itemNeeds, itemState, lengthText, needsText, nextStep, recertDue, suggestedCourses, testedOut,
 } from './learningPlan'
 import { courseProgress, looseCourses, progressText } from './learningContent'
 import { LEARNING_PAGES } from './learningPages'
@@ -43,7 +44,8 @@ const doneAction = (t: LearningState, id: string, title: string): DoneAction => 
 // A course in Continue: its next step and how far along it is; Continue goes straight to the step, the title opens its Home.
 const continueRow = (t: LearningState, c: TrainingCourse): LearningRow => {
   const complete = t.isDone(c.id)
-  const step = complete ? null : nextStep(c, t.progress)
+  // a complete course has no next step, unless a staff role's course is due to be recertified (L8)
+  const step = nextStep(c, t.progress)
   const pct = coursePercent(c, t.progress)
   const review = reviewItems(c, t.progress).length
   const toReview = review > 0 ? ` · ${review} to review` : ''
@@ -51,7 +53,7 @@ const continueRow = (t: LearningState, c: TrainingCourse): LearningRow => {
   const time = minutes > 0 ? ` · ${timeText(minutes)}` : ''
   return {
     id: c.id, title: c.title,
-    detail: (complete ? `Complete${time}` : step ? `Next: ${step.words} · ${pct}%${time}` : `Everything in it is done · ${pct}%${time}`) + toReview,
+    detail: (complete ? (step ? `Complete · recertify: retake the post-test${time}` : `Complete${time}`) : step ? `Next: ${step.words} · ${pct}%${time}` : `Everything in it is done · ${pct}%${time}`) + toReview,
     onOpen: () => t.openCourse(c.id),
     actions: step ? [{ label: `Continue ${c.title}`, title: `Continue: ${step.words}`, Icon: PlayIcon, onClick: () => t.goTo(step) }] : [],
   }
@@ -64,11 +66,11 @@ const catalogRow = (t: LearningState, c: TrainingCourse, suggested: Set<string>)
   const required = c.requires.flatMap(id => t.content.courses.filter(x => x.id === id))
   const needs = courseNeeds(t.content, t.progress, c).map(x => x.title)
   const requires = required.length === 0 ? '' : needs.length ? `Needs: ${needsText(needs)}` : `Requires ${and(required.map(r => r.title))} (complete)`
-  const badge = t.isDone(c.id) ? 'Complete' : enrolled ? `Enrolled · ${coursePercent(c, t.progress)}%` : needs.length ? 'Locked' : suggested.has(c.id) ? 'Suggested next' : undefined
+  const badge = t.isDone(c.id) ? (recertDue(c, t.progress) ? 'Recertify' : 'Complete') : enrolled ? `Enrolled · ${coursePercent(c, t.progress)}%` : needs.length ? 'Locked' : suggested.has(c.id) ? 'Suggested next' : undefined
   return {
     id: c.id, title: c.title,
     about: c.description,
-    detail: [lengthText(c), requires].filter(Boolean).join(' · '),
+    detail: [lengthText(c), rolesText(c), requires].filter(Boolean).join(' · '),
     badge,
     onOpen: () => t.openCourse(c.id),
     actions: [enrolled

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, ChevronDownIcon, PlusIcon, RestoreIcon, TrashIcon, CloseIcon } from '../../../icons'
 import { useChannels } from '../../../../channels/channelStore'
 import { childrenOf, labelOf } from '../../../../channels/channelTree'
@@ -8,6 +8,8 @@ import { staffApi } from '../../../../staff/staffApi'
 import type { Person, PersonKind, Priority, StaffView } from '../../../../staff/staffTypes'
 import { changeRoster, clearRosterError, loadRoster, useRoster } from '../../../../staff/rosterStore'
 import { setBreakRate, useQueues } from '../../../../support/supportStores'
+import { ROLE_WORD, finishedOf, standing } from '../../../../staff/roleGates'
+import { loadLearning, useLearning } from '../../learning/learningStore'
 import './staff.scss'
 
 // Admin > Office's staff pages (Department Roster, Department Details, Allotment, Hire/Term Admin, Monitor Training) and
@@ -328,10 +330,14 @@ export function SlaPage() {
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
 
 // Training finished on interfaces and consoles, recorded per person, and the director's promotion that gives the tier (until Training
-// keeps records per staff member, finishing is recorded here by hand).
+// keeps records per staff member, finishing is recorded here by hand). Under it, the Learning courses the staff roles need (LUI L8): when each
+// person finished them (the owner's from this machine's Learning), recorded or taken back here, and which have lapsed and need recertifying.
 export function TrainingPage({ personId }: { personId?: string } = {}) {
   const { index } = useChannels()
   const { adminId } = useStaff()
+  const { training } = useLearning()
+  useEffect(() => { void loadLearning() }, [])
+  const roleCourses = training ? training.content.courses.filter(c => (c.roles ?? []).length > 0) : []
   const [picks, setPicks] = useState<Record<string, string>>({})
   const places = childrenOf(index, null).flatMap(i => [i, ...childrenOf(index, i.id)])
   return (
@@ -382,6 +388,34 @@ export function TrainingPage({ personId }: { personId?: string } = {}) {
                     </select>
                     <button type="button" className="fbIconBtn" disabled={!pick} aria-label={`Record ${p.name}'s finished training`} title="Record the finished training" onClick={() => { void changeRoster(a => staffApi.setTraining(a, p.id, pick, true)); setPicks(prev => ({ ...prev, [p.id]: '' })) }}><PlusIcon size={12} /></button>
                   </div>
+                  {training && roleCourses.length > 0 && (
+                    <table className="stTable" aria-label={`Learning courses of ${p.name}`}>
+                      <thead><tr><th scope="col">Course</th><th scope="col">For</th><th scope="col">Finished</th><th scope="col"><span className="stHidden">Changes</span></th></tr></thead>
+                      <tbody>
+                        {roleCourses.map(c => {
+                          const at = finishedOf(p, training.progress)[c.id]
+                          const lapsed = standing(c, at) === 'lapsed'
+                          return (
+                            <tr key={c.id}>
+                              <th scope="row">{c.title}</th>
+                              <td>{(c.roles ?? []).map(r => ROLE_WORD[r]).join(', ')}</td>
+                              <td>{!at ? <span className="fbMuted">Not yet</span> : lapsed ? `${day(at)}, lapsed: recertify` : day(at)}</td>
+                              <td className="stActions">
+                                {p.id === OWNER_ID
+                                  ? <span className="fbMuted">From Learning</span>
+                                  : (
+                                    <>
+                                      {(!at || lapsed) && <button type="button" className="fbIconBtn" aria-label={`Record ${p.name} finished ${c.title}${lapsed ? ' again' : ''}`} title={lapsed ? 'Record the recertification' : 'Record the finished course'} onClick={() => void changeRoster(a => staffApi.setCourse(a, p.id, c.id, true))}><PlusIcon size={12} /></button>}
+                                      {at && <button type="button" className="fbIconBtn" aria-label={`Take back ${p.name}'s ${c.title}`} title="Not finished after all" onClick={() => void changeRoster(a => staffApi.setCourse(a, p.id, c.id, false))}><TrashIcon size={12} /></button>}
+                                    </>
+                                  )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  )}
                 </section>
               )
             })}

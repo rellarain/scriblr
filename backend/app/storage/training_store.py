@@ -638,7 +638,11 @@ def record_attempt(root: Path, assessment_id: str, score: float, answers: list[A
         if passed:
             parent = index[assessment_id][1]
             if parent is not None:
-                progress.completed.setdefault(parent, now)
+                course = _course_of(content, index, assessment_id)
+                if index[assessment_id][0] == "exam" and course is not None and course.recertifyMonths > 0 and parent in progress.completed:
+                    progress.completed[parent] = now  # a role course's post-test passed again: recertified (LUI L8)
+                else:
+                    progress.completed.setdefault(parent, now)
     return _mutate(root, change)
 
 

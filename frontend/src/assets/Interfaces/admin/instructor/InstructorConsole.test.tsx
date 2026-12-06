@@ -495,3 +495,17 @@ describe('the Instructor console: Figures and who writes courses (LUI L7)', () =
     expect(screen.queryByRole('heading', { name: 'Instructor' })).toBeNull()
   })
 })
+
+describe('the Instructor console: a staff role’s course (LUI L8)', () => {
+  it('names the roles a course is needed for and how long it lasts, and saves them', async () => {
+    const backend = await open()
+    fireEvent.click(row('Writer Course'))
+    const course = editor('Course')
+    const recert = course.getByRole('spinbutton', { name: 'Recertify after' })
+    expect(recert).toHaveValue(0)
+    fireEvent.click(course.getByRole('checkbox', { name: 'Instructor' }))
+    fireEvent.change(recert, { target: { value: '12' } })
+    fireEvent.click(save())
+    await waitFor(() => expect(stored(backend, 'writer-c1')).toMatchObject({ roles: ['instructor'], recertifyMonths: 12 }))
+  })
+})

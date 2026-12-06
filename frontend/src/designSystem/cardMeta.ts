@@ -10,7 +10,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
-    summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning; the exam as the pre-test and the post-test, and the certificate; the course project, each practice checked on it (Met or Not yet) and Open in the Writer; the time learned, and the Desk’s Time this week against the study sessions; disputing an answer marked wrong.',
+    summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning; the exam as the pre-test and the post-test, and the certificate; the course project, each practice checked on it (Met or Not yet) and Open in the Writer; the time learned, and the Desk’s Time this week against the study sessions; disputing an answer marked wrong; staff courses and recertifying them.',
   },
   {
     id: 'split-tiles', dir: 'SplitTiles', title: 'Tiles, split grid and dividers', group: 'Layout', height: 520,
@@ -38,7 +38,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'instructor', dir: 'Instructor', title: 'Instructor: the Learning builder', group: 'Outline', height: 700,
-    summary: 'Admin > Instructor, where the Learning curricula and courses are written: a tree of courses, modules, lessons, articles (with their exercises and practice) and their quiz, test and exam, beside the open item: requirements, waits, banks and their draw, what each question covers and practice checks, with the Save cluster; Figures: a course’s question statistics, progress and qualified helpers.',
+    summary: 'Admin > Instructor, where the Learning curricula and courses are written: a tree of courses, modules, lessons, articles (with their exercises and practice) and their quiz, test and exam, beside the open item: requirements, waits, banks and their draw, what each question covers and practice checks, with the Save cluster; a course’s staff roles and recertification; Figures: a course’s question statistics, progress and qualified helpers.',
   },
   {
     id: 'maps', dir: 'Maps', title: 'Maps: the setting builder', group: 'Outline', height: 700,
@@ -62,7 +62,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'staff', dir: 'Staff', title: 'Staff: roster, organisation and SLA', group: 'Feedback', height: 640,
-    summary: 'Admin > Office and Configuration > SLA: one roster by department and support tier, departments and teams with their directors and managers, helper hours, instructors, hiring and terming, and the time plan work has per priority before it goes up.',
+    summary: 'Admin > Office and Configuration > SLA: one roster by department and support tier, departments and teams with their directors and managers, helper hours, instructors, role gates and the courses each person finished, hiring and terming, and the time plan work has per priority before it goes up.',
   },
   {
     id: 'office', dir: 'Office', title: 'Office: seven tiles with tabs', group: 'Feedback', height: 640,

@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import {
   BarChartIcon, BriefcaseIcon, BuildingIcon, CalendarIcon, ChevronDownIcon, ChevronUpIcon, ClockIcon, CloseIcon, EnvelopeIcon, ExplicatingIcon,
   FlagIcon, GraduationCapIcon, HistoryIcon, InboxIcon, InfoIcon, LibraryIcon, LineChartIcon, PeopleIcon, PlusIcon, QueueIcon, HeartIcon, RestoreIcon,
@@ -9,6 +9,9 @@ import { childrenOf, labelOf } from '../../../../channels/channelTree'
 import { OWNER_ID } from '../../../../feedback/staffStore'
 import { staffApi } from '../../../../staff/staffApi'
 import type { Person, StaffView } from '../../../../staff/staffTypes'
+import type { StaffRole } from '../../../../api/types'
+import { needsWords, roleGaps } from '../../../../staff/roleGates'
+import { loadLearning, useLearning } from '../../learning/learningStore'
 import { changeRoster, loadRoster, useRoster } from '../../../../staff/rosterStore'
 import { useStaffChats, userId } from '../../../../support/supportStores'
 import WeekTable from '../../../../support/WeekTable'
@@ -194,8 +197,10 @@ interface Move { key: string; label: string; action: string; Icon: ComponentType
 
 // What can raise (`up`) or lower a person: a support tier on a console (the promotion their finished training allows), helper and admin, and
 // leading a team or a department.
-function moves(view: StaffView, p: Person, up: boolean, label: (id: string) => string): Move[] {
+function moves(view: StaffView, p: Person, up: boolean, label: (id: string) => string, gaps: (role: StaffRole) => string[] = () => []): Move[] {
   const out: Move[] = []
+  // being made a role needs that role's courses complete and current (LUI L8): the move is off, saying what is needed
+  const gate = (role: StaffRole) => { const g = gaps(role); return g.length ? needsWords(role, g) : undefined }
   for (const r of p.training) {
     if (up === !r.promotedBy) {
       const where = label(r.nodeId)
@@ -203,15 +208,15 @@ function moves(view: StaffView, p: Person, up: boolean, label: (id: string) => s
     }
   }
   // Instructor (LUI L7): writes Learning's courses and judges its disputes; the owner always is one.
-  if (up && !p.instructor) out.push({ key: 'instructor', label: 'Instructor', action: `Make ${p.name} an instructor`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { instructor: true })) })
+  if (up && !p.instructor) out.push({ key: 'instructor', label: 'Instructor', action: `Make ${p.name} an instructor`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { instructor: true })), disabled: gate('instructor') })
   if (!up && p.instructor) out.push({ key: 'instructor', label: 'Instructor', action: `${p.name} is no longer an instructor`, Icon: ChevronDownIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { instructor: false })), disabled: p.id === OWNER_ID ? 'The owner stays an instructor' : undefined })
-  if (up && p.kind === 'helper') out.push({ key: 'kind', label: 'Helper to admin', action: `Make ${p.name} an admin`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { kind: 'admin' })) })
+  if (up && p.kind === 'helper') out.push({ key: 'kind', label: 'Helper to admin', action: `Make ${p.name} an admin`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { kind: 'admin' })), disabled: gate('admin') })
   if (!up && p.kind === 'admin') out.push({ key: 'kind', label: 'Admin to helper', action: `Make ${p.name} a helper`, Icon: ChevronDownIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { kind: 'helper' })), disabled: p.id === OWNER_ID ? 'The owner stays an admin' : undefined })
   const team = view.teams.find(t => t.id === p.teamId)
   const dep = view.departments.find(d => d.id === (team?.departmentId ?? p.departmentId))
   if (up && p.kind === 'admin') {
-    if (team && team.managerId !== p.id) out.push({ key: `team:${team.id}`, label: `Manager of ${team.name}`, action: `Make ${p.name} the manager of ${team.name}`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editTeam(a, team.id, { managerId: p.id })) })
-    if (dep && dep.directorId !== p.id) out.push({ key: `dep:${dep.id}`, label: `Director of ${dep.name}`, action: `Make ${p.name} the director of ${dep.name}`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editDepartment(a, dep.id, { directorId: p.id })) })
+    if (team && team.managerId !== p.id) out.push({ key: `team:${team.id}`, label: `Manager of ${team.name}`, action: `Make ${p.name} the manager of ${team.name}`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editTeam(a, team.id, { managerId: p.id })), disabled: gate('manager') })
+    if (dep && dep.directorId !== p.id) out.push({ key: `dep:${dep.id}`, label: `Director of ${dep.name}`, action: `Make ${p.name} the director of ${dep.name}`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editDepartment(a, dep.id, { directorId: p.id })), disabled: gate('director') })
   }
   if (!up) {
     for (const t of view.teams.filter(x => x.managerId === p.id)) out.push({ key: `team:${t.id}`, label: `Manager of ${t.name}`, action: `${p.name} no longer manages ${t.name}`, Icon: ChevronDownIcon, run: () => changeRoster(a => staffApi.editTeam(a, t.id, { managerId: null })) })
@@ -222,8 +227,10 @@ function moves(view: StaffView, p: Person, up: boolean, label: (id: string) => s
 
 function Moves({ view, person, up }: { view: StaffView; person: Person; up: boolean }) {
   const { index } = useChannels()
+  const { training } = useLearning()
+  useEffect(() => { void loadLearning() }, [])
   if (!person.active) return <p className="fbMuted">{person.name} has left.</p>
-  const list = moves(view, person, up, id => labelOf(index, id))
+  const list = moves(view, person, up, id => labelOf(index, id), role => (training ? roleGaps(person, role, training.content, training.progress) : []))
   if (list.length === 0) return <p className="fbMuted">Nothing to {up ? 'promote' : 'demote'}.</p>
   return (
     <table className="stTable" aria-label={up ? `Promote ${person.name}` : `Demote ${person.name}`}>

@@ -103,7 +103,7 @@ def test_the_seed_is_stable_across_calls_and_processes(client: TestClient, app_d
 
 def test_a_course_in_the_new_shape_round_trips_and_is_kept(client: TestClient, course: dict, app_data_root: Path, storage_root: Path) -> None:
     saved = course["courses"][0]
-    assert saved == {**_course(), "covers": {}}
+    assert saved == {**_course(), "covers": {}, "roles": [], "recertifyMonths": 0}
     lesson = saved["modules"][0]["lessons"][0]
     assert lesson["intro"] == "A turn." and [a["id"] for a in lesson["articles"]] == ["scenes-a1", "scenes-a2"]
     assert lesson["articles"][0]["practice"]["checks"][0]["what"] == "chapter"

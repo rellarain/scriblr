@@ -1,6 +1,6 @@
 import type {
   CurriculumService, PracticeArea, PracticeCheck, TrainingArticle, TrainingAssessment, TrainingContent, TrainingContentDraft, TrainingCourse, TrainingCurriculum,
-  TrainingLesson, TrainingModule, TrainingPractice,
+  StaffRole, TrainingLesson, TrainingModule, TrainingPractice,
 } from '../../../../api/types'
 import { indexOf, type LearningItemKind } from '../../learning/learningContent'
 import { PRACTICE_WHAT } from '../../learning/practiceChecks'
@@ -151,7 +151,7 @@ export function add(draft: Draft, kind: Kind, parentId: string | null, random: M
   const title = `New ${KIND_LABEL[kind].toLowerCase()}`
   if (kind === 'curriculum') next.curricula.push({ id, title, description: '', hue: null, service: 'user', courseIds: [] })
   else if (kind === 'course') {
-    next.courses.push({ id, title, description: '', hue: null, requires: [], waitHours: 0, covers: {}, modules: [], projects: [], exams: [] })
+    next.courses.push({ id, title, description: '', hue: null, requires: [], waitHours: 0, covers: {}, modules: [], projects: [], exams: [], roles: [], recertifyMonths: 0 })
     const curriculum = parentId ? next.curricula.find(c => c.id === parentId) : undefined
     if (curriculum) curriculum.courseIds.push(id)
   } else {
@@ -195,6 +195,7 @@ export function withQuestionIds(draft: Draft, random?: MakeRandom): Draft {
 export interface Fields {
   title: string; description: string; hue: number | null; service: CurriculumService
   intro: string; body: string; passMark: number; text: string; draw: number; waitHours: number
+  roles: StaffRole[]; recertifyMonths: number
 }
 
 export function patch(draft: Draft, id: string, fields: Partial<Fields>): Draft {

@@ -72,6 +72,8 @@ class Person(BaseModel):
     training: list[Training] = Field(default_factory=list, max_length=TRAINING_MAX)
     # An instructor writes Learning's courses and judges its disputes (LUI L7); the owner always is one.
     instructor: bool = False
+    # Learning courses this person finished (course id -> when), recorded by hand (LUI L8); the owner's come from this machine's Learning.
+    courses: dict[str, datetime] = Field(default_factory=dict)
 
 
 class Department(BaseModel):
@@ -362,6 +364,10 @@ def edit_person(file: StaffFile, root: Path, pid: str, changes: dict) -> None:
         raise StaffError("The owner stays an admin.")
     if p.id == feedback.OWNER_ID and changes.get("instructor") is False:
         raise StaffError("The owner stays an instructor.")
+    if changes.get("instructor") and not p.instructor:
+        _gate(root, p, "instructor", f"Making {p.name} an instructor")
+    if changes.get("kind") == "admin" and p.kind != "admin":
+        _gate(root, p, "admin", f"Making {p.name} an admin")
     if "instructor" in changes:
         p.instructor = bool(changes["instructor"])
     if "name" in changes:
@@ -434,7 +440,32 @@ def add_department(file: StaffFile, name: str) -> Department:
     return d
 
 
-def edit_department(file: StaffFile, did: str, changes: dict) -> None:
+def _gate(root: Optional[Path], p: Person, role: str, what: str) -> None:
+    """Refuse making someone a role whose courses they have not all completed, or whose certification has lapsed (LUI L8)."""
+    if root is None:
+        return
+    from . import role_gates  # (role_gates reads Learning, which this module does not otherwise need)
+    try:
+        role_gates.require(root, p.id, p.courses, role, what)
+    except role_gates.RoleGateError as exc:
+        raise StaffError(str(exc)) from exc
+
+
+def set_course(file: StaffFile, root: Path, pid: str, course_id: str, finished: bool) -> None:
+    """Record (or take back) a Learning course a person finished (LUI L8). The owner's come from this machine's Learning."""
+    p = person(file, pid)
+    if p.id == feedback.OWNER_ID:
+        raise StaffError("The owner's courses come from Learning.")
+    from . import training_store
+    if not any(c.id == course_id for c in training_store.load_content(root).courses):
+        raise NotFound(f"No course {course_id}.")
+    if finished:
+        p.courses[course_id] = utcnow()
+    else:
+        p.courses.pop(course_id, None)
+
+
+def edit_department(file: StaffFile, did: str, changes: dict, root: Optional[Path] = None) -> None:
     d = department(file, did)
     if "name" in changes:
         d.name = _name(changes["name"], "A department")
@@ -443,6 +474,8 @@ def edit_department(file: StaffFile, did: str, changes: dict) -> None:
             p = person(file, changes["directorId"])
             if not p.active:
                 raise StaffError(f"{p.name} has left.")
+            if d.directorId != p.id:
+                _gate(root, p, "director", f"Making {p.name} the director of {d.name}")
         d.directorId = changes["directorId"] or None
 
 
@@ -460,7 +493,7 @@ def add_team(file: StaffFile, name: str, department_id: str) -> Team:
     return t
 
 
-def edit_team(file: StaffFile, tid: str, changes: dict) -> None:
+def edit_team(file: StaffFile, tid: str, changes: dict, root: Optional[Path] = None) -> None:
     t = team(file, tid)
     if "name" in changes:
         t.name = _name(changes["name"], "A team")
@@ -475,6 +508,8 @@ def edit_team(file: StaffFile, tid: str, changes: dict) -> None:
             p = person(file, changes["managerId"])
             if not p.active:
                 raise StaffError(f"{p.name} has left.")
+            if t.managerId != p.id:
+                _gate(root, p, "manager", f"Making {p.name} the manager of {t.name}")
         t.managerId = changes["managerId"] or None
 
 

@@ -47,6 +47,10 @@ A quiz, test or exam is taken in its tab (`LearningCheck`, in place of the list,
 **An article's exercises** (`LearningExercises`, the Exercises tab) are all its questions, unshuffled: "1 of 3 answered" above them; **Check my answers** keeps the ones with an answer (`POST /api/training/exercises/{id}`), a question answered right (or, for free writing, written) stays answered and shows as such, and **Try again** opens the ones not right. **Free writing** is kept and can be revised (the pencil on it). Once every question is answered the article is done.
 
 
+## Staff courses and recertification (L8)
+
+A course can be needed for staff roles (the Instructor sets them). Its **Catalog** row says so (*Needed for the Helper and Admin roles · recertify every 12 months*), and its Home's details add **For staff** with the same words. Past its recertification time, a complete role course asks to be recertified: the Catalog chip is **Recertify**, the Continue row *Complete · recertify: retake the post-test* with **Continue** to the course's Exam, and the Home's certificate *· recertification due: retake the post-test* (before that, *· recertify by Dec 5, 15:00*). Passing the post-test again recertifies it (its completion moves to then).
+
 ## Disputes (L7)
 
 Under a checked question whose typed answer was marked wrong or earned only part (a fill-in or short answer; not a choice, check boxes, a keyword check or free writing, and not in the pre-test), a learner enrolled in the course can **dispute** it (`DisputeBox.tsx`): **Dispute question 2** (`FlagIcon`) opens *Why “overcome” should count* (a text box) with **Send to the instructors** (`OutboxIcon`, enabled once there is a reason) and **Cancel**. Sent, the question says *Disputed: waiting for an instructor.*; decided, *Your dispute was accepted: “overcome” now earns half credit.* (with the rationale) or *Your dispute was declined:* and why (`.lrDisputeState`, a rule in the level's line, the ink once decided). It is judged in the Office Inbox's Disputes ([Feedback](../Feedback/README.md)).

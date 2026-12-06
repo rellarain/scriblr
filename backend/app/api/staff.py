@@ -84,6 +84,16 @@ def patch_person(person_id: str, body: PersonPatch, admin_id: str = Depends(feed
     return _run(root, admin_id, lambda f: store.edit_person(f, root, person_id, body.model_dump(exclude_unset=True)))
 
 
+class CourseBody(BaseModel):
+    finished: bool = True
+
+
+@router.put("/people/{person_id}/courses/{course_id}")
+def put_course(person_id: str, course_id: str, body: CourseBody, admin_id: str = Depends(feedback_api.current_admin), root: Path = Depends(get_app_data_storage_root)) -> dict:
+    """Record (or take back) a Learning course a person finished (LUI L8): what their role's courses ask of them."""
+    return _run(root, admin_id, lambda f: store.set_course(f, root, person_id, course_id, body.finished))
+
+
 @router.put("/people/{person_id}/training")
 def put_training(person_id: str, body: TrainingBody, admin_id: str = Depends(feedback_api.current_admin), root: Path = Depends(get_app_data_storage_root)) -> dict:
     return _run(root, admin_id, lambda f: store.set_training(f, root, person_id, body.nodeId, body.finished))
@@ -101,7 +111,7 @@ def post_department(body: NameBody, admin_id: str = Depends(feedback_api.current
 
 @router.patch("/departments/{department_id}")
 def patch_department(department_id: str, body: GroupPatch, admin_id: str = Depends(feedback_api.current_admin), root: Path = Depends(get_app_data_storage_root)) -> dict:
-    return _run(root, admin_id, lambda f: store.edit_department(f, department_id, body.model_dump(exclude_unset=True)))
+    return _run(root, admin_id, lambda f: store.edit_department(f, department_id, body.model_dump(exclude_unset=True), root))
 
 
 @router.delete("/departments/{department_id}")
@@ -118,7 +128,7 @@ def post_team(body: NameBody, admin_id: str = Depends(feedback_api.current_admin
 
 @router.patch("/teams/{team_id}")
 def patch_team(team_id: str, body: GroupPatch, admin_id: str = Depends(feedback_api.current_admin), root: Path = Depends(get_app_data_storage_root)) -> dict:
-    return _run(root, admin_id, lambda f: store.edit_team(f, team_id, body.model_dump(exclude_unset=True)))
+    return _run(root, admin_id, lambda f: store.edit_team(f, team_id, body.model_dump(exclude_unset=True), root))
 
 
 @router.delete("/teams/{team_id}")

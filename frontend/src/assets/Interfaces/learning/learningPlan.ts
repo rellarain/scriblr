@@ -1,6 +1,7 @@
 import type { TrainingContent, TrainingCourse, TrainingProgress } from '../../../api/types'
 import { assessmentResult, practicesOf } from './learningContent'
 import type { LearningLevel, LearningPath } from './learningPath'
+import { lapsesAt } from '../../../staff/roleGates'
 
 // What a learner can do in a course, from its prerequisites and their progress (LUI L2, L4): what is locked and what it needs, each module's and
 // lesson's state, the next step (Continue), how far along the course is, which course was worked on last, what the Catalog suggests next, and the
@@ -117,8 +118,23 @@ export interface Step {
 
 // The first thing in the course not done yet: the pre-test while it is due; then, in reading order, skipping what is locked, each lesson's articles,
 // then its quiz; each module's test after its lessons; then the practice not met; then the post-test. None: everything is done.
-export function nextStep(course: TrainingCourse, progress: TrainingProgress): Step | null {
-  if (done(progress, course.id)) return null
+// When a complete staff role course must be recertified (its months after completion), or null when it lasts (LUI L8).
+export function recertBy(course: TrainingCourse, progress: TrainingProgress): Date | null {
+  const at = progress.completed[course.id]
+  return at && (course.roles ?? []).length > 0 ? lapsesAt(course, at) : null
+}
+export const recertDue = (course: TrainingCourse, progress: TrainingProgress, now: Date = new Date()): boolean => {
+  const by = recertBy(course, progress)
+  return by !== null && by.getTime() <= now.getTime()
+}
+
+export function nextStep(course: TrainingCourse, progress: TrainingProgress, now: Date = new Date()): Step | null {
+  if (done(progress, course.id)) {
+    // a staff role's course past its time: recertify by passing the post-test again (LUI L8)
+    return recertDue(course, progress, now) && course.exams[0]
+      ? { kind: 'exam', id: course.exams[0].id, words: 'Recertify: the post-test', path: { courseId: course.id, moduleId: null, lessonId: null, articleId: null }, level: 'course', tab: 'exams' }
+      : null
+  }
   const at = (moduleId: string | null, lessonId: string | null = null, articleId: string | null = null): LearningPath => ({ courseId: course.id, moduleId, lessonId, articleId })
   if (pretestDue(course, progress)) return { kind: 'pretest', id: course.exams[0].id, words: 'the pre-test', path: at(null), level: 'course', tab: 'exams' }
   for (const m of course.modules) {

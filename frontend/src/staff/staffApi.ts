@@ -18,5 +18,7 @@ export const staffApi = {
   removeTeam: (a: string, tid: string) => api.delete<StaffView>(`/staff/teams/${id(tid)}`, as(a)),
   setSla: (a: string, sla: Partial<Record<Priority, number>>) => api.put<StaffView>('/staff/sla', sla, as(a)),
   setTraining: (a: string, pid: string, nodeId: string, finished: boolean) => api.put<StaffView>(`/staff/people/${id(pid)}/training`, { nodeId, finished }, as(a)),
+  // a Learning course the person finished, recorded by hand (LUI L8)
+  setCourse: (a: string, pid: string, courseId: string, finished: boolean) => api.put<StaffView>(`/staff/people/${id(pid)}/courses/${id(courseId)}`, { finished }, as(a)),
   promote: (a: string, pid: string, nodeId: string, promoted: boolean) => api.put<StaffView>(`/staff/people/${id(pid)}/promotion`, { nodeId, promoted }, as(a)),
 }

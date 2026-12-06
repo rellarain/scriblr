@@ -375,7 +375,10 @@ export interface TrainingCourse {
   // What a question covers where it isn't where it was written: `<owner id>#<question id>` -> articles, lessons or modules of this course.
   covers: Record<string, string[]>
   modules: TrainingModule[]; projects: TrainingProject[]; exams: TrainingAssessment[]
+  // The staff roles it is needed for (LUI L8), and how many months it lasts for them (0: for good; past it, the post-test passed again recertifies).
+  roles?: StaffRole[]; recertifyMonths?: number
 }
+export type StaffRole = 'helper' | 'admin' | 'instructor' | 'designer' | 'organizer' | 'manager' | 'director' | 'planner'
 // `service`: Learning follows the plan (UUI U1): writer curricula show with Writer or Both, reader ones with Reader or Both, user ones on every plan.
 export type CurriculumService = 'user' | 'writer' | 'reader'
 export interface TrainingCurriculum { id: string; title: string; description: string; hue: number | null; service: CurriculumService; courseIds: string[] }

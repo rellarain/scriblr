@@ -651,6 +651,30 @@ describe('Learning (LUI): the exam as pre-test and post-test (L4)', () => {
   })
 })
 
+describe('Learning (LUI): staff courses and recertification (L8)', () => {
+  it('says what a staff course is for, and asks to recertify it past its time by retaking the post-test', async () => {
+    const user = userEvent.setup()
+    const content = sampleContent()
+    const scenes = content.courses.find(c => c.id === 'scenes')!
+    scenes.roles = ['helper']
+    scenes.recertifyMonths = 12
+    learningBackend(content, { ...emptyProgress(), enrolled: { scenes: '2024-10-01T10:00:00Z' }, completed: { scenes: '2024-11-01T10:00:00Z' } })
+    render(<LUI />)
+    await desk()
+    const list = within(screen.getByRole('list', { name: 'Enrolled courses' }))
+    expect(list.getByText(detail(/^Complete · recertify: retake the post-test/))).toBeInTheDocument()
+    await user.click(list.getByRole('button', { name: 'Continue Scenes that turn' }))
+    expect(level('Scenes that turn (max)')).toBeInTheDocument()
+    expect(screen.getByText(/· recertification due: retake the post-test$/)).toBeInTheDocument() // the certificate on the Home
+    expect(screen.getByText('Needed for the Helper role · recertify every 12 months')).toBeInTheDocument() // For staff, in the details
+    await user.click(screen.getByRole('button', { name: 'Learning Desk', description: 'Open Learning Desk' }))
+    await user.click(tab('Learning Desk (max)', 'Catalog'))
+    const writer = within(screen.getByRole('list', { name: 'Courses of Writer Training' }))
+    expect(writer.getByText(detail(/Needed for the Helper role · recertify every 12 months/))).toBeInTheDocument()
+    expect(writer.getByText('Recertify')).toBeInTheDocument()
+  })
+})
+
 describe('Learning (LUI): disputes (L7)', () => {
   const toNeed = async (user: User) => {
     await toLesson(user)

@@ -8,8 +8,9 @@ import { LearningAbout, LearningFacts, LearningList, LearningPage, LearningSecti
 import { whenText } from './LearningCheck'
 import { reviewItems } from './learningSitting'
 import { curriculaOf, projectOf } from './learningContent'
-import { courseNeeds, coursePercent, homeCounts, lengthText, needsText, nextStep } from './learningPlan'
+import { courseNeeds, coursePercent, homeCounts, lengthText, needsText, nextStep, recertBy } from './learningPlan'
 import { courseMinutes, courseTimeText } from './learningTime'
+import { rolesText } from '../../../staff/roleGates'
 import type { LearningState } from './useLearningState'
 
 const and = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
@@ -31,6 +32,7 @@ export function CourseHome({ t, course, done }: { t: LearningState; course: Trai
     ...(curricula.length ? [['In', curricula.map(c => c.title).join(', ')] as [string, string]] : []),
     ['Length', lengthText(course)],
     ['Requires', requires],
+    ...(rolesText(course) ? [['For staff', rolesText(course)] as [string, string]] : []),
   ]
 
   return (
@@ -69,7 +71,10 @@ function ExamProjectCertificate({ t, course }: { t: LearningState; course: Train
     facts.push(['Post-test', posttestText(course, t.progress)])
   }
   if (project) facts.push(['Project', practice[1] > 0 ? `${project.title}: ${practice[0]} of ${practice[1]} practice met` : project.title])
-  facts.push(['Certificate', completedAt ? `Earned ${whenText(new Date(completedAt))}` : 'When the course is complete'])
+  // a staff role's course lasts its months: then it is recertified by passing the post-test again (L8)
+  const by = recertBy(course, t.progress)
+  const recert = !by ? '' : by.getTime() <= Date.now() ? ' · recertification due: retake the post-test' : ` · recertify by ${whenText(by)}`
+  facts.push(['Certificate', completedAt ? `Earned ${whenText(new Date(completedAt))}${recert}` : 'When the course is complete'])
   const curricula = curriculaOf(t.content, course.id).map(c => c.title)
   return (
     <LearningSection title="Exam, project and certificate">

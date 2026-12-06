@@ -234,7 +234,12 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       const attempt: TrainingAttempt = { score, passed: score >= mark, at: now, answers: (body as { answers?: TrainingAnswerIn[] }).answers ?? [] }
       state.progress.attempts[id] = [...(state.progress.attempts[id] ?? []), attempt].slice(-20)
       takeAnswers((body as { answers?: TrainingAnswerIn[] }).answers ?? [], id, now)
-      if (attempt.passed && found.parent) state.progress.completed[found.parent] ??= AT
+      if (attempt.passed && found.parent) {
+        // a staff role's course with a recertification time: its post-test passed again recertifies (as the server, LUI L8)
+        const course = found.kind === 'exam' ? state.content.courses.find(c => c.id === found.parent) : undefined
+        if (course && (course.recertifyMonths ?? 0) > 0 && state.progress.completed[found.parent]) state.progress.completed[found.parent] = now
+        else state.progress.completed[found.parent] ??= AT
+      }
       return ok(snapshot())
     }
     if (what === 'books' && method === 'PUT') {
