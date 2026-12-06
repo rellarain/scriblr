@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TrainingCourse } from '../api/types'
-import { announceProjectsChanged, createProject } from '../api/projectsApi'
+import { announceProjectsChanged, createProject, shelveProject } from '../api/projectsApi'
 import { accountDisplayName, loadAccount, useAccount } from '../account/accountStore'
 import { loadLearning, useLearning } from '../assets/Interfaces/learning/learningStore'
 import { curriculaOf } from '../assets/Interfaces/learning/learningContent'
@@ -37,7 +37,7 @@ function BuiltCard({ row, waiting, onFind }: { row: BuiltRow; waiting: boolean; 
   const note = row.state === 'placed' ? <>{from}, complete {shortDate(row.completeAt ?? '')}. Now on a shelf of your Writer.</>
     : row.state === 'cleared' ? <>{from}, complete {shortDate(row.completeAt ?? '')}. Its project was cleared; the course and its scores stay here.</>
     : row.state === 'pending' ? <>{from}, complete {shortDate(row.completeAt ?? '')}. It takes one of your shelves{waiting ? ' when you decide' : ''}.</>
-    : writing ? <>A project shelf {from}: {row.done} of {row.total} practice met. When the course is complete it takes one of your shelves.</>
+    : writing ? <>{row.courseProjectId ? 'A Writer project' : 'A project shelf'} {from}: {row.done} of {row.total} practice met. When the course is complete it takes one of your shelves.</>
     : row.service === 'reader' ? <>An annotated copy {from}: {row.done} of {row.total} practice met.</>
     : <>{from}: {row.done} of {row.total} practice met.</>
   return (
@@ -48,8 +48,8 @@ function BuiltCard({ row, waiting, onFind }: { row: BuiltRow; waiting: boolean; 
       </span>
       <span className="fbMuted">{note}</span>
       <span className="pfButtons">
-        {row.state === 'placed' && row.projectId && (
-          <button type="button" className="fbIconBtn" onClick={() => open({ page: 'writer', target: row.projectId ?? '', label: row.project.title })}>Open in the Writer</button>
+        {(row.state === 'placed' ? row.projectId : row.state !== 'cleared' && writing ? row.courseProjectId : null) && (
+          <button type="button" className="fbIconBtn" onClick={() => open({ page: 'writer', target: (row.state === 'placed' ? row.projectId : row.courseProjectId) ?? '', label: row.project.title })}>Open in the Writer</button>
         )}
         {row.state === 'pending' && <button type="button" className="fbIconBtn fbIconBtn--primary" onClick={onFind}>Find it a shelf</button>}
         {(row.state === 'building' || (!writing && row.completeAt)) && (
@@ -98,7 +98,8 @@ export default function Portfolio() {
       if (free > 0) {
         free -= 1
         placing.add(id)
-        void createProject(row.project.title)
+        // the Writer project made at enrolment takes the shelf (a course taken before L5 gets one made now)
+        void (row.courseProjectId ? shelveProject(row.courseProjectId) : createProject(row.project.title))
           .then(made => { record(id, made.projectId); announceProjectsChanged(); return loadAccount(true) })
           .catch(() => { if (!later.has(id)) setAsking(a => a ?? id) })
           .finally(() => { placing.delete(id) })

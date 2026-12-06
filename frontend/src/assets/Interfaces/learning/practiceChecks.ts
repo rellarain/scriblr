@@ -26,9 +26,9 @@ const NOUN: Record<string, [string, string]> = {
 
 export const whatLabel = (what: string): string => NOUN[what]?.[1] ?? what
 
-// Where `within` points, by area: a node of the outline, a plotline, the node the words or the revision are in, a chapter of the book.
+// Where `within` points, by area: a node of the outline, a plotline, the node the words or the revision are in, a chapter of the book (by number).
 export const WITHIN_LABEL: Record<PracticeArea, string> = {
-  outline: 'Under the node titled', plot: 'On the plotline titled', draft: 'In the node titled', world: '', reader: 'In the chapter titled',
+  outline: 'Under the node titled', plot: 'On the plotline titled', draft: 'In the node titled', world: '', reader: 'In chapter (a number)',
 }
 
 const list = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
@@ -39,6 +39,6 @@ export function describeCheck(c: PracticeCheck): string {
   const amount = c.what === 'words' ? `${c.count.toLocaleString()} ${c.count === 1 ? one : many}` : c.count === 1 ? `${/^[aeiou]/.test(one) ? 'An' : 'A'} ${one}` : `At least ${c.count} ${many}`
   const keywords = c.what === 'keyword' && c.fields.length ? ` ${list(c.fields.map(f => `“${f}”`))}` : ''
   const fields = c.area === 'world' && c.fields.length ? ` with ${list(c.fields)} filled` : ''
-  const within = c.within.trim() === '' ? '' : c.area === 'outline' ? ` under “${c.within}”` : c.area === 'plot' ? ` on “${c.within}”` : c.area === 'draft' ? ` in “${c.within}”` : c.area === 'reader' ? ` in “${c.within}”` : ''
+  const within = c.within.trim() === '' ? '' : c.area === 'outline' ? ` under “${c.within}”` : c.area === 'plot' ? ` on “${c.within}”` : c.area === 'draft' ? ` in “${c.within}”` : c.area === 'reader' ? ` in chapter ${c.within.replace(/^\D*/, '')}` : ''
   return `${amount}${keywords}${fields}${within}`
 }

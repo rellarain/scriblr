@@ -2,9 +2,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ..deps import get_app_data_storage_root
+from ..deps import get_app_data_storage_root, get_storage_root
 from ..storage import training_store as store
-from ..storage.training_schema import AttemptIn, ExercisesIn, PretestIn, TrainingContentDraft, TrainingState
+from ..storage.training_schema import AttemptIn, BookIn, ExercisesIn, PracticeOut, PretestIn, TrainingContentDraft, TrainingState
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 
@@ -36,9 +36,10 @@ def put_content(body: TrainingContentDraft, root: Path = Depends(get_app_data_st
 
 
 @router.put("/enrolments/{course_id}", response_model=TrainingState)
-def enrol(course_id: str, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+def enrol(course_id: str, root: Path = Depends(get_app_data_storage_root), projects_root: Path = Depends(get_storage_root)) -> TrainingState:
+    """Enrol in a course (a writing course's Writer project is made now, off the shelves until the course is complete)."""
     try:
-        return store.enrol(root, course_id)
+        return store.enrol(root, course_id, projects_root)
     except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:
         raise _refuse(exc)
 
@@ -76,6 +77,24 @@ def attempt(assessment_id: str, body: AttemptIn, root: Path = Depends(get_app_da
     try:
         return store.record_attempt(root, assessment_id, body.score, body.answers)
     except (store.UnknownItemError, store.InvalidItemError, store.WaitError, store.NewerTrainingSchemaError) as exc:
+        raise _refuse(exc)
+
+
+@router.put("/books/{course_id}", response_model=TrainingState)
+def set_book(course_id: str, body: BookIn, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+    """The Reader book a reading course's practice is checked on."""
+    try:
+        return store.set_book(root, course_id, body.bookId)
+    except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:
+        raise _refuse(exc)
+
+
+@router.post("/practice/{course_id}", response_model=PracticeOut)
+def check_practice(course_id: str, root: Path = Depends(get_app_data_storage_root), projects_root: Path = Depends(get_storage_root)) -> PracticeOut:
+    """Check a course's practice on its project or book; a practice whose checks are all met is marked done."""
+    try:
+        return store.check_practice(root, course_id, projects_root)
+    except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:
         raise _refuse(exc)
 
 

@@ -1,3 +1,4 @@
+import { useOpenProjectRequest } from './openProjectRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   BookProgress, FlagType, NodeFlag, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, ProjectIndex, TimeSystem,
@@ -1198,6 +1199,9 @@ export function useWriterWorkspace() {
     if (focusedPlotNodeId != null && removed.has(focusedPlotNodeId)) setFocusedPlotNodeId(null)
     setPlotSelection(prev => (prev.some(id => removed.has(id)) ? prev.filter(id => !removed.has(id)) : prev))
   }
+
+  // A project asked for from elsewhere (Learning, Portfolio) opens once the list has it.
+  useOpenProjectRequest(projects.map(p => p.projectId), id => { void openProject(id) })
 
   return {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress,

@@ -15,6 +15,8 @@ export interface LearningBackend {
   failNext(path: string, status: number, detail: unknown): void
   hold(): void
   release(): void
+  // What the pretend course project holds for a practice's check (`<practice id>#<check id>` -> how many): set it to have checks met.
+  practiceCounts: Record<string, number>
 }
 
 export function learningBackend(initial?: TrainingContent, progress?: TrainingProgress): LearningBackend {
@@ -47,5 +49,6 @@ export function learningBackend(initial?: TrainingContent, progress?: TrainingPr
     failNext: (path, status, detail) => { failures.set(path, { status, detail }) },
     hold: () => { gate = new Promise<void>(resolve => { open = resolve }) },
     release: () => { open?.(); gate = null; open = null },
+    practiceCounts: mock.practiceCounts,
   }
 }

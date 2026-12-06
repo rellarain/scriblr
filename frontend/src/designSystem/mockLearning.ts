@@ -89,11 +89,12 @@ export function sampleContent(): TrainingContent {
   return content
 }
 
-export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {} })
+export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {}, projects: {}, books: {} })
 
 const ASSESSMENT_KINDS = ['quiz', 'test', 'exam']
 
-export function createMockLearning(initial: TrainingContent = sampleContent(), progress: TrainingProgress = emptyProgress()) {
+// `practiceCounts`: what the pretend project holds for a practice's check (`<practice id>#<check id>` -> how many), since it has no real project.
+export function createMockLearning(initial: TrainingContent = sampleContent(), progress: TrainingProgress = emptyProgress(), practiceCounts: Record<string, number> = {}) {
   const state: TrainingState = { content: structuredClone(initial), progress: structuredClone(progress) }
   const snapshot = () => { settle(); return structuredClone(state) }
 
@@ -166,6 +167,9 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
           return fail(422, `${course.title} needs ${missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`} complete first`)
         }
         state.progress.enrolled[id] ??= AT
+        // as the server: a writing course with a project gets its Writer project (a pretend id here)
+        const writing = state.content.curricula.find(c => c.courseIds.includes(id))?.service === 'writer'
+        if (writing && course.projects.length && !state.progress.projects[id]) state.progress.projects[id] = `prj-${id}`
       } else if (method === 'DELETE') delete state.progress.enrolled[id]
       else return fail(405, 'method not allowed')
       return ok(snapshot())
@@ -199,6 +203,26 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       takeAnswers((body as { answers?: TrainingAnswerIn[] }).answers ?? [], id, now)
       if (attempt.passed && found.parent) state.progress.completed[found.parent] ??= AT
       return ok(snapshot())
+    }
+    if (what === 'books' && method === 'PUT') {
+      if (!found) return fail(404, `no course '${id}'`)
+      if (found.kind !== 'course') return fail(422, `'${id}' is a ${found.kind}, not a course`)
+      state.progress.books[id] = (body as { bookId: string }).bookId
+      return ok(snapshot())
+    }
+    if (what === 'practice' && method === 'POST') {
+      // the pretend API has no projects or books to count in: every check counts what `practiceCounts` says (nothing by default)
+      if (!found) return fail(404, `no course '${id}'`)
+      if (found.kind !== 'course') return fail(422, `'${id}' is a ${found.kind}, not a course`)
+      const course = state.content.courses.find(c => c.id === id)!
+      const results = course.modules.flatMap(m => m.lessons.flatMap(l => l.articles.flatMap(a => {
+        if (!a.practice) return []
+        const checks = a.practice.checks.map(c => { const have = practiceCounts[`${a.practice!.id}#${c.id}`] ?? 0; return { id: c.id, have, need: c.count, met: have >= c.count } })
+        const met = checks.length > 0 && checks.every(c => c.met)
+        if (met) state.progress.completed[a.practice.id] ??= AT
+        return [{ practiceId: a.practice.id, checks, met }]
+      })))
+      return ok({ state: snapshot(), results, projectId: state.progress.projects[id] ?? null, bookId: state.progress.books[id] ?? null })
     }
     if (what === 'pretests' && method === 'POST') {
       // as the server (training_store.record_pretest)
@@ -247,5 +271,5 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
     return fail(404, 'unknown training route')
   }
 
-  return { state, route }
+  return { state, route, practiceCounts }
 }

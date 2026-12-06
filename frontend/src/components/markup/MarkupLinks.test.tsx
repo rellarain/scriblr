@@ -23,7 +23,7 @@ const FILE: ResourcesFile = {
 }
 const TRAINING: TrainingState = {
   content: { schemaVersion: 3, curricula: [], courses: [{ id: 'c1', title: 'Plotting', description: '', hue: null, requires: [], waitHours: 0, covers: {}, projects: [], exams: [], modules: [{ id: 'm1', title: 'Acts', description: '', requires: [], tests: [], lessons: [{ id: 'l1', title: 'Three acts', description: 'About acts.', intro: '###### The middle\n\nThe long part.', requires: [], articles: [], quizzes: [] }] }] }] },
-  progress: { schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {} },
+  progress: { schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {}, projects: {}, books: {} },
 }
 const serve = () => {
   vi.spyOn(resourcesApi, 'getResources').mockResolvedValue(FILE)

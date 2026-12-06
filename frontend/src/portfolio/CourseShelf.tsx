@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AccountView, ProjectOverview } from '../api/types'
-import { announceProjectsChanged, createProject, deleteProject, getProjectsOverview } from '../api/projectsApi'
+import { announceProjectsChanged, createProject, deleteProject, getProjectsOverview, shelveProject } from '../api/projectsApi'
 import { exportFile } from '../api/export'
 import { loadAccount, setAccountPlan } from '../account/accountStore'
 import { limitsOf, planName } from '../lib/plans'
@@ -14,7 +14,8 @@ type Choice = 'clear' | 'drop' | 'more'
 interface Shelf { projectId: string; title: string; words: number; updatedAt: string }
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-const shelvesOf = (list: ProjectOverview[]): Shelf[] => list.map(p => ({
+// The projects on a shelf (a course project not shelved yet takes none).
+const shelvesOf = (list: ProjectOverview[]): Shelf[] => list.filter(p => p.index.shelved !== false).map(p => ({
   projectId: p.index.projectId,
   title: p.index.title || 'Untitled project',
   words: Object.values(p.progress ?? {}).reduce((sum, b) => sum + (b?.words?.done ?? 0), 0),
@@ -56,7 +57,7 @@ export default function CourseShelf({ row, account, onPlaced, onLater }: {
   const shelfCount = account?.limits.shelves ?? shelves?.length ?? 0
 
   const place = async () => {
-    const made = await createProject(title)
+    const made = await (row.courseProjectId ? shelveProject(row.courseProjectId) : createProject(title))
     onPlaced(made.projectId)
     announceProjectsChanged()
     await loadAccount(true)
@@ -65,7 +66,11 @@ export default function CourseShelf({ row, account, onPlaced, onLater }: {
     setBusy(true)
     setError(null)
     try {
-      if (choice === 'drop') onPlaced(null)
+      if (choice === 'drop') {
+        // the course project is cleared: deleted from the Writer (the course, its scores and its certificate stay)
+        if (row.courseProjectId) { await deleteProject(row.courseProjectId).catch(() => undefined); announceProjectsChanged() }
+        onPlaced(null)
+      }
       else if (choice === 'clear') {
         if (!target) throw new Error('Choose the shelf to clear.')
         await deleteProject(target.projectId)

@@ -34,6 +34,18 @@ def create_project(
     return store.create_project(root, body.title)
 
 
+@router.post("/{project_id}/shelve", response_model=ProjectIndex)
+def shelve_project(
+    project_id: str, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root),
+) -> ProjectIndex:
+    """Put a Learning course's project on a shelf once its course is complete (it needs a free shelf, as a new project does)."""
+    index = store.load_index(root, project_id)
+    if index.shelved:
+        return index
+    account_store.check_add_project(app_root, root)
+    return store.shelve_project(root, project_id)
+
+
 @router.get("/{project_id}", response_model=ProjectSummaryResponse)
 def get_project(project_id: str, root: Path = Depends(get_storage_root)) -> ProjectSummaryResponse:
     index = store.load_index(root, project_id)

@@ -240,6 +240,8 @@ def usage(projects_root: Path) -> Usage:
     per = [
         ProjectUse(projectId=pf.index.projectId, title=pf.index.title, maps=_maps_counted(pf), characters=len(pf.characters), items=len(pf.items))
         for pf in project_store.iter_project_files(projects_root)
+        # a Learning course's project takes no shelf until it is shelved (LUI L5)
+        if pf.index.shelved
     ]
     return Usage(projects=len(per), perProject=per)
 
@@ -506,7 +508,7 @@ def check_add_project(app_root: Path, projects_root: Path) -> None:
     if account is None:
         return
     limits = limits_of(account.plan)
-    if len(project_store.list_projects(projects_root)) >= limits.shelves:
+    if sum(1 for p in project_store.list_projects(projects_root) if p.shelved) >= limits.shelves:
         raise _refuse(limits, account.plan, "projects", limits.shelves)
 
 

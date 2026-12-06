@@ -214,6 +214,9 @@ export interface ProjectIndex {
   updatedAt: string
   settings: ProjectSettings
   manifest: ProjectManifest
+  // A Learning course's project (LUI L5): made at enrolment, off the plan's shelves until it is shelved once the course is complete.
+  courseId?: string | null
+  shelved?: boolean
 }
 
 export interface ProjectSummaryResponse {
@@ -403,7 +406,14 @@ export interface TrainingProgress {
   review: Record<string, TrainingReview>
   // Course id -> its pre-test (LUI L4).
   pretests: Record<string, TrainingPretest>
+  // A writing course's id -> its Writer project, made at enrolment; a reading course's id -> the Reader book its practice is on (LUI L5).
+  projects: Record<string, string>
+  books: Record<string, string>
 }
+// A course's practice checked on its project or book: each check's count against what it needs.
+export interface PracticeCheckResult { id: string; have: number; need: number; met: boolean }
+export interface PracticeResult { practiceId: string; checks: PracticeCheckResult[]; met: boolean }
+export interface PracticeOut { state: TrainingState; results: PracticeResult[]; projectId: string | null; bookId: string | null }
 export interface TrainingState { content: TrainingContent; progress: TrainingProgress }
 
 // ---- what readers see of maps and characters ----

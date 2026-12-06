@@ -1,3 +1,4 @@
+import { isProjectId, requestOpenProject } from './assets/Interfaces/writer/openProjectRequest'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './App.scss'
@@ -108,9 +109,11 @@ function App() {
   }, [])
   useEffect(() => {
     const onOpen = (e: Event) => {
-      const { page } = (e as CustomEvent<NoticeOpen>).detail
+      const { page, target } = (e as CustomEvent<NoticeOpen>).detail
       if (page === 'writer' || page === 'reader' || page === 'learning') {
         if (!pages.includes(page)) return
+        // a project to open in the Writer (a course project, a project from Portfolio)
+        if (page === 'writer' && isProjectId(target ?? '')) requestOpenProject(target)
         navigate(MAIN_PATH[page])
         setShowVUI(false)
       } else if (page === 'helper') {

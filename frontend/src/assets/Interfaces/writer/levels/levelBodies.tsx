@@ -59,7 +59,7 @@ export function ProjectTiles({ w }: { w: WriterWorkspace }) {
           <div key={p.projectId} className="wrProjectTile" data-project={p.projectId} style={{ '--wr-fill': fillColorCss(w.projectHueOf(p)) } as CSSProperties}>
             <Shelf
               label={p.title}
-              meta={`${bookCount} ${bookCount === 1 ? 'book' : 'books'}`}
+              meta={`${p.courseId && p.shelved === false ? 'Course project, on no shelf until the course is complete · ' : ''}${bookCount} ${bookCount === 1 ? 'book' : 'books'}`}
               groups={groups}
               projectHue={w.projectHueOf(p)}
               progress={w.projectProgress[p.projectId]}

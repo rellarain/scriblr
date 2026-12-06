@@ -39,6 +39,8 @@ export interface BuiltRow {
   state: BuiltState
   projectId: string | null
   completeAt: string | null
+  // A writing course's Writer project, made at enrolment (LUI L5): it is put on a shelf once the course is complete. None for a course taken before.
+  courseProjectId: string | null
 }
 
 // Each enrolled course's projects: being built while the course runs; once it is complete a writing course's project waits for a shelf, then is
@@ -51,7 +53,7 @@ export function builtRows(state: TrainingState, placements: Placements): BuiltRo
     const placed = placements[project.id]
     const service = serviceOf(state, course)
     const built: BuiltState = placed ? (placed.projectId ? 'placed' : 'cleared') : completeAt && service === 'writer' ? 'pending' : 'building'
-    return { course, project, service, done, total: practice.length, state: built, projectId: placed?.projectId ?? null, completeAt }
+    return { course, project, service, done, total: practice.length, state: built, projectId: placed?.projectId ?? null, completeAt, courseProjectId: state.progress.projects?.[course.id] ?? null }
   }))
 }
 

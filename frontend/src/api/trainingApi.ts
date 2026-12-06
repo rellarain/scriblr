@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { TrainingAnswerIn, TrainingContentDraft, TrainingState } from './types'
+import type { PracticeOut, TrainingAnswerIn, TrainingContentDraft, TrainingState } from './types'
 
 // Training: the courses and one learner's progress. Every call answers with the whole state.
 export function getTraining(): Promise<TrainingState> {
@@ -37,6 +37,16 @@ export function recordAttempt(assessmentId: string, score: number, answers: Trai
 // A course's pre-test (once, before the first article), or skipping it: what it answers right is tested out of, what it half knows is to refresh.
 export function recordPretest(courseId: string, body: { skip: boolean; score?: number; answers?: TrainingAnswerIn[] }): Promise<TrainingState> {
   return api.post<TrainingState>(`/training/pretests/${encodeURIComponent(courseId)}`, { skip: body.skip, score: body.score ?? 0, answers: body.answers ?? [] })
+}
+
+// The Reader book a reading course's practice is checked on.
+export function setBook(courseId: string, bookId: string): Promise<TrainingState> {
+  return api.put<TrainingState>(`/training/books/${encodeURIComponent(courseId)}`, { bookId })
+}
+
+// Checks a course's practice on its project (or book); a practice whose checks are all met is marked done.
+export function checkPractice(courseId: string): Promise<PracticeOut> {
+  return api.post<PracticeOut>(`/training/practice/${encodeURIComponent(courseId)}`, {})
 }
 
 // Keeps answers to an article's exercises; `done` (every question answered) marks the article done.

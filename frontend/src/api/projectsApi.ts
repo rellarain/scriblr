@@ -24,6 +24,11 @@ export function updateProject(projectId: string, patch: { title?: string; timeSy
 export const PROJECTS_CHANGED = 'scriblr:projects-changed'
 export const announceProjectsChanged = (): void => { window.dispatchEvent(new Event(PROJECTS_CHANGED)) }
 
+// Puts a Learning course's project on a shelf (it needs a free one).
+export function shelveProject(projectId: string): Promise<ProjectIndex> {
+  return api.post<ProjectIndex>(`/projects/${encodeURIComponent(projectId)}/shelve`, {})
+}
+
 export function deleteProject(projectId: string): Promise<void> {
   return api.delete<void>(`/projects/${encodeURIComponent(projectId)}`)
 }

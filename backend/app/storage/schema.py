@@ -189,6 +189,10 @@ class ProjectIndex(BaseModel):
     updatedAt: datetime
     settings: ProjectSettings = Field(default_factory=ProjectSettings)
     manifest: ProjectManifest = Field(default_factory=ProjectManifest)
+    # A Learning course's project (LUI L5): made when the learner enrols in a writing course, for its practice. It takes no shelf of the plan's until it
+    # is shelved, once the course is complete (UUI U7's rule). Every other project is on a shelf.
+    courseId: Optional[str] = None
+    shelved: bool = True
 
 
 # The kinds of flag, on a draft passage, on the project, or on an outline or plot node (WUI v1). Before it there were four kinds: "edit" is

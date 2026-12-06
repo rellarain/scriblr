@@ -265,8 +265,7 @@ describe('Learning (LUI): what the courses hold', () => {
     await user.click(tab('The want (max)', 'Practice'))
     expect(article.getByText('Give your hero a want of their own.')).toBeInTheDocument()
     expect(within(article.getByRole('list', { name: 'Checks of the practice of The want' })).getByText('A character with Goal filled')).toBeInTheDocument()
-    await user.click(article.getByRole('button', { name: 'Mark the practice of The want complete' }))
-    await waitFor(() => expect(backend.state.progress.completed['scenes-a1-pr']).toBeTruthy())
+    expect(article.queryByRole('button', { name: 'Mark the practice of The want complete' })).toBeNull() // its checks on the project decide it (L5)
   })
 
   it('gathers every article’s practice in the course’s Project, each opening its article', async () => {
@@ -646,6 +645,68 @@ describe('Learning (LUI): the exam as pre-test and post-test (L4)', () => {
     const home = within(level('Scenes that turn (max)'))
     expect(await home.findByText(/^Earned \w{3} \d+, \d\d:\d\d$/)).toBeInTheDocument()
     expect(home.getByRole('button', { name: 'Save the certificate for Scenes that turn as a PDF' })).toBeInTheDocument()
+  })
+})
+
+describe('Learning (LUI): practice and the course project (L5)', () => {
+  it('makes a writing course’s Writer project at enrolment, and opens it in the Writer from the Project', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend()
+    render(<LUI />)
+    await desk()
+    await openFromCatalog(user, 'Scenes that turn')
+    await user.click(within(level('Scenes that turn (max)')).getByRole('button', { name: 'Enrol in Scenes that turn' }))
+    await waitFor(() => expect(backend.state.progress.projects).toEqual({ scenes: 'prj-scenes' }))
+    await user.click(tab('Scenes that turn (max)', 'Project'))
+    expect(await screen.findByText('Lighthouse Exercises')).toBeInTheDocument()
+    expect(screen.getByText(/: a Writer project made when you enrolled; it takes a shelf when the course is complete\.$/)).toBeInTheDocument()
+    const opened = vi.fn()
+    window.addEventListener('scriblr:open-notice', opened)
+    await user.click(screen.getByRole('button', { name: 'Open Lighthouse Exercises in the Writer' }))
+    window.removeEventListener('scriblr:open-notice', opened)
+    expect((opened.mock.calls[0][0] as CustomEvent).detail).toEqual({ page: 'writer', target: 'prj-scenes', label: 'Lighthouse Exercises' })
+  })
+
+  it('checks every practice on the project when the Project opens, and a practice whose checks are met is done', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, { ...emptyProgress(), enrolled: { scenes: 'a' }, projects: { scenes: 'prj-scenes' }, completed: { 'scenes-m1': 'a' } })
+    render(<LUI />)
+    await desk()
+    await openFromCatalog(user, 'Scenes that turn')
+    await user.click(tab('Scenes that turn (max)', 'Project'))
+    const list = within(await screen.findByRole('list', { name: 'Practice of Scenes that turn' }))
+    expect(await list.findByText(detail('Give your hero a want of their own. · Wants and needs · 0 of 1 check met'))).toBeInTheDocument()
+    expect(list.getAllByRole('listitem').map(li => li.querySelector('.lrBadge')?.textContent)).toEqual(['Not yet', 'Not yet'])
+    expect(backend.calls).toContain('POST /training/practice/scenes')
+    // a character with a goal on the project: checked again, the practice of The want is met
+    backend.practiceCounts['scenes-a1-pr#c1'] = 1
+    await user.click(screen.getByRole('button', { name: 'Check the practice again' }))
+    expect(await list.findByText(detail('Give your hero a want of their own. · Wants and needs · 1 of 1 check met'))).toBeInTheDocument()
+    expect(list.getAllByRole('listitem').map(li => li.querySelector('.lrBadge')?.textContent)).toEqual(['Met', 'Not yet'])
+    expect(backend.state.progress.completed['scenes-a1-pr']).toBeTruthy()
+    // an article's Practice shows each check against the project
+    await user.click(list.getByRole('button', { name: 'Open When they collide' }))
+    await user.click(tab('When they collide (max)', 'Practice'))
+    const checks = within(await screen.findByRole('list', { name: 'Checks of the practice of When they collide' }))
+    expect(checks.getAllByText('0 of 2 on the project').length + checks.getAllByText('0 of 300 on the project').length).toBe(2)
+    expect(screen.queryByRole('button', { name: 'Mark the practice of When they collide complete' })).toBeNull() // checks decide it
+  })
+
+  it('lets a reading course’s practice be put on a book of the Reader, and says when there is none', async () => {
+    const user = userEvent.setup()
+    learningBackend(undefined, { ...emptyProgress(), enrolled: { close: 'a' } })
+    const content = sampleContent()
+    content.courses.find(c => c.id === 'close')!.modules[0].lessons[0].articles[0].practice = { id: 'close-a1-pr', text: 'Highlight the doubts.', checks: [{ id: 'c1', area: 'reader', what: 'highlight', count: 2, within: '3', fields: [] }] }
+    learningBackend(content, { ...emptyProgress(), enrolled: { close: 'a' } })
+    render(<LUI />)
+    await desk()
+    await openFromCatalog(user, 'Close reading')
+    await user.click(tab('Close reading (max)', 'Project'))
+    expect(await screen.findByRole('combobox', { name: 'The book your practice is on' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'No book in your Reader yet' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open Unreliable narrators' }))
+    await user.click(tab('Unreliable narrators (max)', 'Practice'))
+    expect(await screen.findByText('At least 2 highlights in chapter 3')).toBeInTheDocument()
   })
 })
 

@@ -14,14 +14,19 @@ interface Call { method: string; url: string; body: unknown }
 let calls: Call[] = []
 let account: AccountView
 
-function backend(projects: number) {
+function backend(projects: number, courseProjects: Record<string, string> = {}) {
   account = { ...mockAccount({ kind: 'writer', writerStep: 1, readerStep: 0 }), displayName: 'Mara Quill', usage: { projects, perProject: [] } }
   calls = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) : null
     calls.push({ method, url, body })
-    if (url === '/api/training') return reply(200, portfolioTraining())
+    if (url === '/api/training') { const t = portfolioTraining(); t.progress.projects = courseProjects; return reply(200, t) }
+    if (/^\/api\/projects\/p-course-[a-z]+\/shelve$/.test(url) && method === 'POST') {
+      account = { ...account, usage: { ...account.usage, projects: account.usage.projects + 1 } }
+      return reply(200, { projectId: url.split('/')[3], title: 'Story Basics Workbook', shelved: true })
+    }
+    if (/^\/api\/projects\/p-course-[a-z]+$/.test(url) && method === 'DELETE') return reply(204, null)
     if (url === '/api/account' && method === 'GET') return reply(200, account)
     if (url === '/api/account/plan' && method === 'PUT') {
       const plan = body as AccountPlan
@@ -53,6 +58,27 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-05T12:00:00'))
 })
 afterEach(() => { vi.useRealTimers() })
+
+describe('the Portfolio: course projects made at enrolment (LUI L5)', () => {
+  it('puts the Writer project made at enrolment on the free shelf, instead of making one', async () => {
+    backend(5, { basics: 'p-course-basics' })
+    await initSettings()
+    render(<Portfolio />)
+    await waitFor(() => expect(within(card('Story Basics Workbook')).getByText('On a shelf')).toBeTruthy())
+    expect(changes()).toEqual(['POST /api/projects/p-course-basics/shelve'])
+  })
+
+  it('clears the course project from the Writer when that is chosen', async () => {
+    backend(6, { basics: 'p-course-basics' })
+    await initSettings()
+    render(<Portfolio />)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Clear the course project/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Clear Story Basics Workbook/ }))
+    await waitFor(() => expect(within(card('Story Basics Workbook')).getByText('Cleared')).toBeTruthy())
+    expect(changes()).toEqual(['DELETE /api/projects/p-course-basics'])
+  })
+})
 
 describe('the Portfolio', () => {
   it('puts a finished writing course’s project on a free shelf, and shows the courses, scores, certificates and weeks', async () => {

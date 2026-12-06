@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
-from . import markup_migration, project_store
+from . import markup_migration, project_store, reader_store, training_practice
 from .schema import utcnow
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -25,6 +25,9 @@ from .training_schema import (
     Answer,
     Assessment,
     Attempt,
+    CheckResult,
+    PracticeOut,
+    PracticeResult,
     Curriculum,
     Pretest,
     Review,
@@ -291,6 +294,8 @@ def _prune(progress: TrainingProgress, index: Index) -> None:
     progress.answers = {k: a for k, a in progress.answers.items() if index.get(k.split("#", 1)[0], ("",))[0] in QUESTION_OWNERS}
     progress.review = {i: r for i, r in progress.review.items() if index.get(i, ("",))[0] in REVIEWABLE}
     progress.pretests = {i: p for i, p in progress.pretests.items() if index.get(i, ("",))[0] == "course"}
+    progress.projects = {i: p for i, p in progress.projects.items() if index.get(i, ("",))[0] == "course"}
+    progress.books = {i: b for i, b in progress.books.items() if index.get(i, ("",))[0] == "course"}
 
 
 def save_content(root: Path, draft: TrainingContentDraft) -> TrainingState:
@@ -326,11 +331,18 @@ def _require(index: Index, item_id: str, kinds: tuple[str, ...], what: str) -> N
         raise InvalidItemError(f"{item_id!r} is a {found[0]}, not a {what}")
 
 
-def enrol(root: Path, course_id: str) -> TrainingState:
-    """Enrol in a course. A course that requires others opens once they are complete (a course already enrolled in stays so)."""
+def service_of(content: TrainingContent, course_id: str) -> str:
+    """A course's service: its first curriculum's (writing, reading or user training)."""
+    return next((c.service for c in content.curricula if course_id in c.courseIds), "user")
+
+
+def enrol(root: Path, course_id: str, projects_root: Path | None = None) -> TrainingState:
+    """Enrol in a course. A course that requires others opens once they are complete (a course already enrolled in stays so). A writing course with a
+    project gets its Writer project now (LUI L5), off the shelves until the course is complete; one kept from an earlier enrolment is used again."""
     def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
         _require(index, course_id, ("course",), "course")
         if course_id in progress.enrolled:
+            _course_project(content, progress, course_id, projects_root)
             return
         course = next(c for c in content.courses if c.id == course_id)
         titles = {c.id: c.title for c in content.courses}
@@ -338,7 +350,69 @@ def enrol(root: Path, course_id: str) -> TrainingState:
         if missing:
             raise InvalidItemError(f"{course.title} needs {_and(missing)} complete first")
         progress.enrolled[course_id] = _now()
+        _course_project(content, progress, course_id, projects_root)
     return _mutate(root, change)
+
+
+def _course_project(content: TrainingContent, progress: TrainingProgress, course_id: str, projects_root: Path | None) -> None:
+    """Make a writing course's project if it has none (or its project is gone)."""
+    course = next(c for c in content.courses if c.id == course_id)
+    if projects_root is None or not course.projects or service_of(content, course_id) != "writer":
+        return
+    known = {p.projectId for p in project_store.list_projects(projects_root)}
+    if progress.projects.get(course_id) in known:
+        return
+    made = project_store.create_project(projects_root, course.projects[0].title, course_id=course_id)
+    progress.projects[course_id] = made.projectId
+
+
+def set_book(root: Path, course_id: str, book_id: str) -> TrainingState:
+    """The Reader book a reading course's practice is checked on."""
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+        _require(index, course_id, ("course",), "course")
+        progress.books[course_id] = book_id
+    return _mutate(root, change)
+
+
+def check_practice(root: Path, course_id: str, projects_root: Path) -> PracticeOut:
+    """Check every practice of a course on its project (a writing course's Writer project) or its book (a reading course's notes and highlights in the
+    book chosen for it). A practice whose checks are all met is marked done (it stays done)."""
+    results: list[PracticeResult] = []
+    found: dict[str, str | None] = {"projectId": None, "bookId": None}
+
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+        _require(index, course_id, ("course",), "course")
+        course = next(c for c in content.courses if c.id == course_id)
+        project_id = progress.projects.get(course_id)
+        pf = None
+        if project_id:
+            try:
+                pf = project_store.load_project(projects_root, project_id)
+            except Exception:  # noqa: BLE001 -- a project cleared or unreadable counts nothing
+                pf = None
+        found["projectId"] = project_id if pf is not None else None
+        book_id = progress.books.get(course_id)
+        found["bookId"] = book_id
+        notes = reader_store.load_file(root).notes if book_id else []
+        now = _now()
+        for module in course.modules:
+            for lesson in module.lessons:
+                for article in lesson.articles:
+                    practice = article.practice
+                    if practice is None:
+                        continue
+                    checks = []
+                    for check in practice.checks:
+                        have = training_practice.count_in_book(notes, book_id, check) if check.area == "reader" else (
+                            training_practice.count_in_project(pf, check) if pf is not None else 0)
+                        checks.append(CheckResult(id=check.id, have=have, need=check.count, met=have >= check.count))
+                    met = bool(checks) and all(c.met for c in checks)
+                    if met:
+                        progress.completed.setdefault(practice.id, now)
+                    results.append(PracticeResult(practiceId=practice.id, checks=checks, met=met))
+
+    state = _mutate(root, change)
+    return PracticeOut(state=state, results=results, projectId=found["projectId"], bookId=found["bookId"])
 
 
 def _and(words: list[str]) -> str:

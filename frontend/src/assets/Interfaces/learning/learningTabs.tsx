@@ -12,13 +12,13 @@ import { useTabbedLevel, type LevelTab } from '../writer/levels/LevelTabs'
 import { LearningAbout, LearningAssessments, LearningEmpty, LearningList, LearningLocked, LearningMaterial, LearningPage, type DoneAction, type LearningRow } from './LearningPage'
 import { CourseHome } from './CourseHome'
 import { ExamPanel } from './ExamPanel'
+import { PracticeChecks, ProjectPanel } from './ProjectPanel'
 import { LearningExercises, whenText } from './LearningCheck'
 import { reviewItems } from './learningSitting'
 import {
   STATE_LABEL, continueOrder, courseNeeds, coursePercent, itemNeeds, itemState, lengthText, needsText, nextStep, suggestedCourses, testedOut,
 } from './learningPlan'
-import { courseProgress, looseCourses, practicesOf, progressText } from './learningContent'
-import { describeCheck } from './practiceChecks'
+import { courseProgress, looseCourses, progressText } from './learningContent'
 import { LEARNING_PAGES } from './learningPages'
 import type { LearningLevel } from './learningPath'
 import { levelTabsKey, type LearningState } from './useLearningState'
@@ -178,29 +178,7 @@ export function courseTabs(t: LearningState, course: TrainingCourse): LevelTab[]
     },
     {
       id: 'project', label: 'Project', Icon: BriefcaseIcon,
-      render: () => {
-        const placed = practicesOf(course)
-        return (
-          <LearningPage page="project">
-            {course.projects[0] && <LearningAbout text={course.projects[0].description} />}
-            {placed.length === 0
-              ? <LearningEmpty>No practice yet.</LearningEmpty>
-              : <LearningList
-                label={`Practice of ${course.title}`} openLabel={title => `Open ${title}`} Icon={PencilIcon}
-                rows={placed.map(p => {
-                  const needs = itemNeeds(course, t.progress, p.lesson.id)
-                  return {
-                    id: p.practice.id, title: p.article.title, about: p.practice.text,
-                    detail: needs.length ? `Needs: ${needsText(needs)}` : `${p.lesson.title} · ${plural(p.practice.checks.length, 'check')}`,
-                    locked: needs.length ? `Locked: needs ${needsText(needs)}` : undefined,
-                    onOpen: () => t.openArticleIn(course.id, p.module.id, p.lesson.id, p.article.id),
-                    done: needs.length ? undefined : doneAction(t, p.practice.id, `the practice of ${p.article.title}`),
-                  }
-                })}
-              />}
-          </LearningPage>
-        )
-      },
+      render: () => <LearningPage page="project"><ProjectPanel t={t} course={course} /></LearningPage>,
     },
     {
       id: 'exams', label: 'Exam', Icon: TicketIcon,
@@ -293,19 +271,15 @@ export function articleTabs(t: LearningState, course: TrainingCourse, lessonId: 
       render: () => {
         const practice = article.practice
         return (
-          <LearningPage page="practice" done={practice && !lock ? doneAction(t, practice.id, `the practice of ${article.title}`) : undefined}>
+          <LearningPage page="practice" done={practice && !lock && practice.checks.length === 0 ? doneAction(t, practice.id, `the practice of ${article.title}`) : undefined}>
             {lock ?? (!practice
               ? <LearningEmpty>This article has no practice.</LearningEmpty>
               : (
                 <>
                   {practice.text.trim() !== '' && <LearningMaterial source={practice.text} title={`Practice of ${article.title}`} />}
                   {practice.checks.length === 0
-                    ? <LearningEmpty>No checks yet.</LearningEmpty>
-                    : (
-                      <ul className="lrList" aria-label={`Checks of the practice of ${article.title}`}>
-                        {practice.checks.map(c => <li key={c.id} className="lrRow lrRow--static"><span className="lrRowText lrRowText--static"><span className="lrRowTitle">{describeCheck(c)}</span></span></li>)}
-                      </ul>
-                    )}
+                    ? <LearningEmpty>No checks: mark it complete when it is done.</LearningEmpty>
+                    : <PracticeChecks t={t} course={course} practice={practice} articleTitle={article.title} />}
                 </>
               ))}
           </LearningPage>

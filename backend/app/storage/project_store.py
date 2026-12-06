@@ -849,7 +849,8 @@ def _migrate_legacy_layout(root: Path, project_id: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def create_project(root: Path, title: str) -> ProjectIndex:
+def create_project(root: Path, title: str, course_id: Optional[str] = None) -> ProjectIndex:
+    """A new project with a book of its title. A Learning course's project (`course_id`) starts off the shelves."""
     project_id = new_id("prj")
     project_dir = project_dir_of(root, project_id)
     project_dir.mkdir(parents=True, exist_ok=False)
@@ -869,10 +870,18 @@ def create_project(root: Path, title: str) -> ProjectIndex:
         ]
     )
     plot = PlotTree()
-    index = ProjectIndex(projectId=project_id, title=title, createdAt=now, updatedAt=now)
+    index = ProjectIndex(projectId=project_id, title=title, createdAt=now, updatedAt=now, courseId=course_id, shelved=course_id is None)
     pf = ProjectFile(index=index, outline=outline, plot=plot)
     _write_project_file(root, project_id, pf)  # ONE atomic write, was 3 before
     return index
+
+
+def shelve_project(root: Path, project_id: str) -> ProjectIndex:
+    """Put a course project on a shelf (it counts against the plan's shelves from now on)."""
+    def change(pf: ProjectFile) -> None:
+        pf.index.shelved = True
+    _mutate(root, project_id, change)
+    return load_index(root, project_id)
 
 
 def load_index(root: Path, project_id: str) -> ProjectIndex:

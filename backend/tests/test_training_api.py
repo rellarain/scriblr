@@ -88,7 +88,7 @@ def test_the_first_load_seeds_the_curricula_with_no_courses(client: TestClient, 
     assert [c["title"] for c in content["curricula"]] == ["User Training", "Writer Training", "Reader Training", "Admin Training"]
     assert [c["service"] for c in content["curricula"]] == ["user", "writer", "reader", "user"]
     assert content["courses"] == [] and all(c["courseIds"] == [] for c in content["curricula"])
-    assert body["progress"] == {"schemaVersion": 3, "enrolled": {}, "completed": {}, "attempts": {}, "answers": {}, "review": {}, "pretests": {}}
+    assert body["progress"] == {"schemaVersion": 3, "enrolled": {}, "completed": {}, "attempts": {}, "answers": {}, "review": {}, "pretests": {}, "projects": {}, "books": {}}
     assert (app_data_root / "training.json").exists()
 
 

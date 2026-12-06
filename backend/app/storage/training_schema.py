@@ -349,6 +349,9 @@ class TrainingProgress(BaseModel):
     review: dict[str, Review] = Field(default_factory=dict)
     # Course id -> its pre-test.
     pretests: dict[str, Pretest] = Field(default_factory=dict)
+    # A writing course's id -> its Writer project, made at enrolment (LUI L5); a reading course's id -> the Reader book its practice is on.
+    projects: dict[str, str] = Field(default_factory=dict)
+    books: dict[str, str] = Field(default_factory=dict)
 
 
 class TrainingState(BaseModel):
@@ -375,6 +378,34 @@ class PretestIn(BaseModel):
     skip: bool = False
     score: float = Field(default=0, ge=0, le=100)
     answers: list[AnswerIn] = Field(default_factory=list, max_length=MAX_ANSWERS)
+
+
+class BookIn(BaseModel):
+    bookId: str = Field(min_length=1, max_length=120)
+
+
+class CheckResult(BaseModel):
+    """One practice check on the course project: how much there is of what it counts, how much it needs, and whether that is enough."""
+
+    id: str
+    have: int
+    need: int
+    met: bool
+
+
+class PracticeResult(BaseModel):
+    practiceId: str
+    checks: list[CheckResult]
+    met: bool
+
+
+class PracticeOut(BaseModel):
+    """A course's practice checked on its project (or book): every practice's checks, and the state after the practice met was marked done."""
+
+    state: TrainingState
+    results: list[PracticeResult]
+    projectId: Optional[str] = None
+    bookId: Optional[str] = None
 
 
 class ExercisesIn(BaseModel):

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import * as api from '../../../api/trainingApi'
-import type { TrainingAnswerIn, TrainingContentDraft, TrainingState } from '../../../api/types'
+import type { PracticeResult, TrainingAnswerIn, TrainingContentDraft, TrainingState } from '../../../api/types'
 import { getKv, setKv } from '../../../settings/settingsStore'
 
 // Learning's data, shared by every level: the courses and one learner's progress, both kept by the backend. Each action answers with the new
@@ -13,9 +13,11 @@ export interface LearningData {
   training: TrainingState | null
   // What the last action that failed said; cleared by the next one that works.
   actionError: string | null
+  // Each course's practice as last checked on its project or book (LUI L5), by practice id.
+  practice: Record<string, Record<string, PracticeResult>>
 }
 
-const EMPTY: LearningData = { status: 'idle', error: null, training: null, actionError: null }
+const EMPTY: LearningData = { status: 'idle', error: null, training: null, actionError: null, practice: {} }
 let data: LearningData = EMPTY
 const listeners = new Set<() => void>()
 let inflight: Promise<void> | null = null
@@ -78,6 +80,18 @@ export const enrol = (courseId: string) => act(() => api.enrol(courseId))
 export const leave = (courseId: string) => act(() => api.leave(courseId))
 export const setCompleted = (itemId: string, done: boolean) => act(() => (done ? api.setCompleted(itemId) : api.clearCompleted(itemId)))
 export const recordAttempt = (assessmentId: string, score: number, answers: TrainingAnswerIn[] = []) => act(() => api.recordAttempt(assessmentId, score, answers))
+export const setBook = (courseId: string, bookId: string) => act(() => api.setBook(courseId, bookId))
+
+// Check a course's practice on its project or book: the state (practice met is marked done) and each practice's checks.
+export async function checkPractice(courseId: string): Promise<void> {
+  try {
+    const out = await api.checkPractice(courseId)
+    set({ training: out.state, actionError: null, practice: { ...data.practice, [courseId]: Object.fromEntries(out.results.map(r => [r.practiceId, r])) } })
+  } catch (e) {
+    set({ actionError: e instanceof Error ? e.message : 'The practice could not be checked.' })
+  }
+}
+
 export const recordPretest = (courseId: string, body: { skip: boolean; score?: number; answers?: TrainingAnswerIn[] }) => act(() => api.recordPretest(courseId, body))
 export const recordExercises = (exercisesId: string, answers: TrainingAnswerIn[], done: boolean) => act(() => api.recordExercises(exercisesId, answers, done))
 export const saveContent = (draft: TrainingContentDraft) => act(() => api.saveTrainingContent(draft))
