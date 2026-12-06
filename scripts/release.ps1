@@ -132,15 +132,14 @@ if (-not $SkipSmoke) {
     $page = Invoke-WebRequest "$base/write" -UseBasicParsing
     if ($page.StatusCode -ne 200 -or $page.Content -notmatch '<div id="root">') { throw 'A deep route did not serve the app' }
 
-    # the Designer is a shape editor for now (2026-11-14): a fresh data folder starts with no models (the basic model is no longer seeded), and its data file is still
-    # part of the bundle (backend/app/seed, see scriblr.spec) for the add-the-basic-model route
-    $models = Invoke-RestMethod "$base/api/character-models/published"
-    if (@($models.models).Count -ne 0) { throw 'The packaged backend published a model on a fresh install' }
+    # Learning on a fresh data folder (LUI): its four seeded curricula and no courses (the old character-model catalog went with the creator restart)
+    $training = Invoke-RestMethod "$base/api/training"
+    if (@($training.content.curricula).Count -ne 4 -or @($training.content.courses).Count -ne 0) { throw 'Learning did not seed its curricula on a fresh install' }
 
     $badStatus = 0
     try { Invoke-WebRequest "$base/api/projects/..%5C..%5Cx" -UseBasicParsing | Out-Null } catch { $badStatus = [int]$_.Exception.Response.StatusCode }
     if ($badStatus -lt 400) { throw "A bad project id was not refused (status $badStatus)" }
-    Write-Host "Backend answered on port $port; the shelves, the empty model catalog, a deep route and a bad id behave."
+    Write-Host "Backend answered on port $port; the shelves, Learning's seed, a deep route and a bad id behave."
   } finally {
     if (-not $process.HasExited) { & taskkill /PID $process.Id /T /F | Out-Null }
     Remove-Item Env:SCRIBLR_DATA_DIR, Env:SCRIBLR_PORT -ErrorAction SilentlyContinue
