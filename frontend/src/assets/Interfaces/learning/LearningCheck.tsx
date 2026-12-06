@@ -6,6 +6,7 @@ import { KIND_LABEL, answered, emptyResponse, questionKind, scoreQuestion, score
 import { CheckIcon, PencilIcon, RestoreIcon, SparkleIcon } from '../../icons'
 import { recordAttempt, recordExercises, recordPretest } from './learningStore'
 import { answersOf, bankQuestions, coversOf, drawSitting, examSitting, isAnswered, nextTryAt, type SittingQuestion } from './learningSitting'
+import { useCheckTime } from './useActivityTime'
 
 // Taking a check in Learning (LUI L3). A quiz, test or exam is a sitting drawn from its bank (a new draw each time), every question on one page:
 // Submit scores it (choice, check boxes, accepted answers with their credit, keyword checks; free writing is kept, unscored) and keeps the
@@ -88,6 +89,8 @@ export function LearningCheck({ content, course, progress, assessment, kind, mod
   const [score, setScore] = useState<number | null>(null)
   const revealed = score !== null
   const nextTry = nextTryAt(course, progress, assessment.id)
+  // A sitting being taken counts its minutes as the course's learning time (LUI L6).
+  useCheckTime(course.id in progress.enrolled ? course.id : null, !revealed)
 
   const submit = async () => {
     const answers = answersOf(sitting, responses, emptyResponse)

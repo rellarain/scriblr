@@ -8,7 +8,7 @@ Code: `assets/Interfaces/LUI.tsx` (the page, `.lUI.wr`), `learning/LearningLevel
 
 | Level | Tabs | Holds |
 |---|---|---|
-| **Desk** | Continue, To review, Catalog, Schedule, Settings, Help | **Continue**: each course enrolled in with its next step and how far along it is ("Next: Wants and needs › The need · 13% · 1 to review"), the one worked on last first, complete courses last; its **Continue** button goes straight to the step. **To review**: what wrong answers point to, by course, each opening its place. **Schedule** (UUI U5): study sessions and learning deadlines on the [Schedule console](../AppShell/README.md). **Catalog**: every course, grouped by **curriculum** (a curriculum is a collection of courses): its length and what it requires, a chip of its state (*Complete*, *Enrolled · 44%*, *Locked*, *Suggested next*) and Enrol or Leave. |
+| **Desk** | Continue, To review, Time this week, Catalog, Schedule, Settings, Help | **Continue**: each course enrolled in with its next step and how far along it is ("Next: Wants and needs › The need · 13% · 1 to review"), the one worked on last first, complete courses last; its **Continue** button goes straight to the step. **To review**: what wrong answers point to, by course, each opening its place. **Schedule** (UUI U5): study sessions and learning deadlines on the [Schedule console](../AppShell/README.md). **Catalog**: every course, grouped by **curriculum** (a curriculum is a collection of courses): its length and what it requires, a chip of its state (*Complete*, *Enrolled · 44%*, *Locked*, *Suggested next*) and Enrol or Leave. |
 | **Course** | Home, Modules, Project, Exam | One course: its **Home** (below), its modules (each with its state), its **project** (below), which lists every article's practice (the article, its lesson, how many of its checks are met and Met or Not yet; a row opens the article), and its **exam**, taken as the pre-test and the post-test (below). |
 | **Module** | Lessons, Test | A general skillset within the course (its lessons, each with its state); its test checks the module. |
 | **Lesson** | Articles, Quiz | A topic within the module: its **introduction** above its articles (*Done* or *Tested out* on each); its quiz checks the lesson. |
@@ -46,6 +46,14 @@ A quiz, test or exam is taken in its tab (`LearningCheck`, in place of the list,
 
 **An article's exercises** (`LearningExercises`, the Exercises tab) are all its questions, unshuffled: "1 of 3 answered" above them; **Check my answers** keeps the ones with an answer (`POST /api/training/exercises/{id}`), a question answered right (or, for free writing, written) stays answered and shows as such, and **Try again** opens the ones not right. **Free writing** is kept and can be revised (the pencil on it). Once every question is answered the article is done.
 
+
+## Time (L6)
+
+Learning time is counted in **10-minute blocks** with activity on a course enrolled in: a click, key, wheel, scroll or typing on its pages (not the panels over them), a check being taken (every minute), and the Writer while its project is open. The server keeps the blocks by course and day (`progress.time`); a block counts once.
+
+- **Time this week** (a Desk tab, `ClockIcon`; `TimePanel.tsx`): "**1 h 10 min** learned" (`.lrTimeBig`, the title size) and, beside it in the soft ink, "of 4 h planned in study sessions" (or "No study sessions planned this week"); a bar for each day (`.lrWeek`: the bar is the level's ink on a track of `level-wash-lo`, 88px high, scaled to the longest day or plan and at least an hour; that day's study sessions are a 2px dashed rule in the ink; today's name is bold and underlined; the whole is one image whose label lists each day's minutes against its plan), each course's time this week (`LearningFacts`: "Scenes that turn · 1 h 10 min (30 min of it in the Writer, on its project)", or "No learning time this week yet."), and how it is counted.
+- **Continue** rows add the course's time once there is some ("Next: Wants and needs › The need · 14% · 50 min"); a course's **Home** has a *Time* fact under *Done*.
+- Nothing counts on the Desk itself, or for a course not enrolled in.
 
 ## The course project and its practice (L5)
 

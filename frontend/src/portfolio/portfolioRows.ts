@@ -1,5 +1,6 @@
 import type { AccountPlan, AccountView, CurriculumService, TrainingCourse, TrainingProject, TrainingState } from '../api/types'
 import { courseProgress, curriculaOf, indexOf, practicesOf, progressText } from '../assets/Interfaces/learning/learningContent'
+import { courseMinutes, weekMinutes } from '../assets/Interfaces/learning/learningTime'
 import { MAX_STEP } from '../lib/plans'
 import { addDays, weekOf } from '../lib/projection'
 import type { RoleKey } from '../schedule/roleCalendar'
@@ -19,13 +20,13 @@ export const ROLE_OF_SERVICE: Record<CurriculumService, RoleKey> = { writer: 'wr
 export const SERVICE_WORD: Record<CurriculumService, string> = { writer: 'writing', reader: 'reading', user: 'user training' }
 const enrolledCourses = (state: TrainingState) => state.content.courses.filter(c => state.progress.enrolled[c.id] || state.progress.completed[c.id])
 
-export interface CourseRow { course: TrainingCourse; service: CurriculumService; pct: number; text: string; completeAt: string | null }
+export interface CourseRow { course: TrainingCourse; service: CurriculumService; pct: number; text: string; completeAt: string | null; minutes: number }
 export function courseRows(state: TrainingState): CourseRow[] {
   return enrolledCourses(state).map(course => {
     const p = courseProgress(course, state.progress)
     const completeAt = state.progress.completed[course.id] ?? null
     const pct = completeAt ? 100 : p.lessons ? Math.round((p.lessonsDone / p.lessons) * 100) : 0
-    return { course, service: serviceOf(state, course), pct, text: progressText(course, state.progress), completeAt }
+    return { course, service: serviceOf(state, course), pct, text: progressText(course, state.progress), completeAt, minutes: courseMinutes(state.progress, course.id).minutes }
   })
 }
 
@@ -80,19 +81,13 @@ export function assessmentRows(state: TrainingState): AssessmentRow[] {
 export const certificates = (state: TrainingState): Array<{ course: TrainingCourse; at: string }> =>
   state.content.courses.flatMap(course => (state.progress.completed[course.id] ? [{ course, at: state.progress.completed[course.id] }] : [])).sort((a, b) => b.at.localeCompare(a.at))
 
-// What was done in each of the last `weeks` weeks (completions and attempts): Learning does not record time spent yet.
-export function weeklyWork(state: TrainingState, today: string, weeks = 8): Array<{ week: string; items: number }> {
+// The time learned in each of the last `weeks` weeks, Monday to Sunday (LUI L6: every course's 10-minute blocks with activity, added together).
+export function weeklyTime(state: TrainingState, today: string, weeks = 8): Array<{ week: string; minutes: number }> {
   const first = addDays(weekOf(today), -7 * (weeks - 1))
-  const out = Array.from({ length: weeks }, (_, i) => ({ week: addDays(first, i * 7), items: 0 }))
-  const stamp = (iso: string) => {
-    const d = new Date(iso)
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    const slot = out.find(w => day >= w.week && day < addDays(w.week, 7))
-    if (slot) slot.items += 1
-  }
-  for (const at of Object.values(state.progress.completed)) stamp(at)
-  for (const attempts of Object.values(state.progress.attempts)) for (const a of attempts) stamp(a.at)
-  return out
+  return Array.from({ length: weeks }, (_, i) => {
+    const week = addDays(first, i * 7)
+    return { week, minutes: weekMinutes(state.progress, week).reduce((n, d) => n + d.minutes, 0) }
+  })
 }
 
 // The shelves the plan holds that no project is on.

@@ -11,6 +11,7 @@ import { levelsOf, sizesFor, type LearningLevel, type LearningPath } from './lea
 import { articleTabs, courseLine, courseTabs, deskLine, deskTabs, lessonTabs, moduleTabs, useLearningTabs } from './learningTabs'
 import { loadLearning, useLearning } from './learningStore'
 import { useLearningState } from './useLearningState'
+import { useActivityTime } from './useActivityTime'
 import { learningFor, useAccount } from '../../../account/accountStore'
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
@@ -65,6 +66,8 @@ function ReadyLevels({ training: all, actionError, startAt }: { training: Traini
   const lesson = lessonOf(mod, path.lessonId)
   const article = articleOf(lesson, path.articleId)
   const hue = courseHue(content, course)
+  // While a course enrolled in is open, activity on its pages counts as its learning time (LUI L6).
+  useActivityTime(course && t.isEnrolled(course.id) ? course.id : null, 'learning')
 
   // The side column: its width, dragged straight onto the element's CSS variables (no render per mouse move) and stored on release.
   const side = useSidebar()

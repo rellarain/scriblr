@@ -333,6 +333,18 @@ class Pretest(BaseModel):
     refresh: list[str] = Field(default_factory=list)
 
 
+TimeWhere = Literal["learning", "writer"]
+SLOTS_A_DAY = 144
+
+
+class TimeDay(BaseModel):
+    """A course's learning time on one local day (LUI L6): the 10-minute slots of the day with activity, on its Learning pages (and in its checks)
+    and in the Writer on its project. A slot counts once for each; the day's time is the slots in either."""
+
+    learning: list[Annotated[int, Field(ge=0, lt=SLOTS_A_DAY)]] = Field(default_factory=list)
+    writer: list[Annotated[int, Field(ge=0, lt=SLOTS_A_DAY)]] = Field(default_factory=list)
+
+
 class TrainingProgress(BaseModel):
     """One learner's state. Ids that are no longer in the courses are dropped when the courses are saved."""
 
@@ -352,6 +364,8 @@ class TrainingProgress(BaseModel):
     # A writing course's id -> its Writer project, made at enrolment (LUI L5); a reading course's id -> the Reader book its practice is on.
     projects: dict[str, str] = Field(default_factory=dict)
     books: dict[str, str] = Field(default_factory=dict)
+    # Course id -> local day (YYYY-MM-DD) -> its learning time that day (LUI L6), kept for good.
+    time: dict[str, dict[str, TimeDay]] = Field(default_factory=dict)
 
 
 class TrainingState(BaseModel):
@@ -382,6 +396,12 @@ class PretestIn(BaseModel):
 
 class BookIn(BaseModel):
     bookId: str = Field(min_length=1, max_length=120)
+
+
+class TimeIn(BaseModel):
+    """Activity just now on a course: on its Learning pages or in a check (`learning`), or in the Writer on its project (`writer`)."""
+
+    where: TimeWhere = "learning"
 
 
 class CheckResult(BaseModel):

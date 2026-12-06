@@ -54,6 +54,21 @@ describe('the Activity Log (UUI U6)', () => {
     expect(learningDay(state, '2026-12-03')).toBeNull()
   })
 
+  it('gives the day’s learning time first, and a line for each course at its first block (LUI L6)', () => {
+    const state = {
+      content: { schemaVersion: 3, curricula: [], courses: [{ id: 'c1', title: 'Scenes that turn', description: '', hue: null, projects: [], exams: [], modules: [] }] },
+      progress: {
+        schemaVersion: 3, enrolled: {}, completed: {}, attempts: {},
+        time: { c1: { '2026-12-05': { learning: [60, 61, 62], writer: [62, 63] }, '2026-12-04': { learning: [10], writer: [] } } },
+      },
+    } as unknown as TrainingState
+    expect(learningDay(state, '2026-12-05')).toEqual({ role: 'learning', summary: '40 min learning', events: [
+      { time: '10:00', text: 'Learned 40 min in “Scenes that turn” (20 min in the Writer, on its project)' },
+    ] })
+    expect(learningDay(state, '2026-12-04')?.events).toEqual([{ time: '01:40', text: 'Learned 10 min in “Scenes that turn”' }])
+    expect(learningDay(state, '2026-12-03')).toBeNull()
+  })
+
   it('counts the chats a helper closed and the shift, and what an admin did', () => {
     const chat = (id: string, staffId: string, closedAt: string): Chat => ({
       id, userId: 'u', userName: 'Mara', queue: 'q', focal: 'f', tier: 1, staffId, status: 'closed', stage: 'issue', createdAt: '', waitingSince: '',

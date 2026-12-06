@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_STEP } from '../lib/plans'
 import { portfolioTraining } from './portfolioFixture'
-import { assessmentRows, builtRows, certificates, courseRows, freeShelves, moreShelves, weeklyWork } from './portfolioRows'
+import { assessmentRows, builtRows, certificates, courseRows, freeShelves, moreShelves, weeklyTime } from './portfolioRows'
 
 describe('the Portfolio (UUI U7)', () => {
   it('says what each course built: a running course’s project is being built, a finished writing course’s waits for a shelf', () => {
@@ -28,10 +28,10 @@ describe('the Portfolio (UUI U7)', () => {
     expect(certificates(state).map(c => c.course.title)).toEqual(['Close reading', 'Story basics'])
   })
 
-  it('counts what was done each week, for eight weeks up to this one', () => {
-    const weeks = weeklyWork(portfolioTraining(), '2026-12-05')
+  it('adds up the time learned each week, for eight weeks up to this one (every course, a block in Learning and the Writer once)', () => {
+    const weeks = weeklyTime(portfolioTraining(), '2026-12-05')
     expect(weeks.map(w => w.week)).toEqual(['2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30'])
-    expect(weeks.map(w => w.items)).toEqual([0, 0, 0, 0, 0, 4, 2, 3])
+    expect(weeks.map(w => w.minutes)).toEqual([0, 0, 0, 0, 0, 40, 0, 50])
   })
 
   it('works out the free shelves and the step up that buys another', () => {

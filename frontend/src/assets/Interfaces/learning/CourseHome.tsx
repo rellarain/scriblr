@@ -9,12 +9,13 @@ import { whenText } from './LearningCheck'
 import { reviewItems } from './learningSitting'
 import { curriculaOf, projectOf } from './learningContent'
 import { courseNeeds, coursePercent, homeCounts, lengthText, needsText, nextStep } from './learningPlan'
+import { courseMinutes, courseTimeText } from './learningTime'
 import type { LearningState } from './useLearningState'
 
 const and = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
 
 // A course's Home (LUI L2-L4): what it is and what it needs, how far the learner is and the next step, what wrong answers point to (To review, each
-// opening its place), and the exam both ways, the project and the certificate. The time spent joins it in L6.
+// opening its place), and the exam both ways, the project and the certificate; the time spent (L6) is with the progress.
 export function CourseHome({ t, course, done }: { t: LearningState; course: TrainingCourse; done: DoneAction }) {
   const { content, progress } = t
   const curricula = curriculaOf(content, course.id)
@@ -108,6 +109,7 @@ function Progress({ t, course, complete }: { t: LearningState; course: TrainingC
   add('Tests', counts.tests, 'passed')
   add('Practice', counts.practice, 'met')
   facts.push(['Done', `${coursePercent(course, t.progress)}%`])
+  facts.push(['Time', courseTimeText(courseMinutes(t.progress, course.id))])
   return (
     <>
       <LearningFacts label={`Progress in ${course.title}`} facts={facts} />

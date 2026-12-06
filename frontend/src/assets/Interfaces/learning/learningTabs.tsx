@@ -1,5 +1,5 @@
 import {
-  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CalendarIcon, CatalogIcon, CheckIcon, CheckboxIcon, FlagIcon, GearIcon, HelpIcon, HomeIcon, NoteIcon, OutlineIcon, PageIcon, PencilIcon, PlayIcon, PlusIcon, QuestionIcon,
+  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CalendarIcon, CatalogIcon, CheckIcon, ClockIcon, CheckboxIcon, FlagIcon, GearIcon, HelpIcon, HomeIcon, NoteIcon, OutlineIcon, PageIcon, PencilIcon, PlayIcon, PlusIcon, QuestionIcon,
   RevisionIcon, StackIcon, TicketIcon,
 } from '../../icons'
 import type { TrainingArticle, TrainingCourse, TrainingLesson, TrainingModule } from '../../../api/types'
@@ -13,6 +13,8 @@ import { LearningAbout, LearningAssessments, LearningEmpty, LearningList, Learni
 import { CourseHome } from './CourseHome'
 import { ExamPanel } from './ExamPanel'
 import { PracticeChecks, ProjectPanel } from './ProjectPanel'
+import { TimeThisWeek } from './TimePanel'
+import { courseMinutes, timeText } from './learningTime'
 import { LearningExercises, whenText } from './LearningCheck'
 import { reviewItems } from './learningSitting'
 import {
@@ -45,9 +47,11 @@ const continueRow = (t: LearningState, c: TrainingCourse): LearningRow => {
   const pct = coursePercent(c, t.progress)
   const review = reviewItems(c, t.progress).length
   const toReview = review > 0 ? ` · ${review} to review` : ''
+  const minutes = courseMinutes(t.progress, c.id).minutes
+  const time = minutes > 0 ? ` · ${timeText(minutes)}` : ''
   return {
     id: c.id, title: c.title,
-    detail: (complete ? 'Complete' : step ? `Next: ${step.words} · ${pct}%` : `Everything in it is done · ${pct}%`) + toReview,
+    detail: (complete ? `Complete${time}` : step ? `Next: ${step.words} · ${pct}%${time}` : `Everything in it is done · ${pct}%${time}`) + toReview,
     onOpen: () => t.openCourse(c.id),
     actions: step ? [{ label: `Continue ${c.title}`, title: `Continue: ${step.words}`, Icon: PlayIcon, onClick: () => t.goTo(step) }] : [],
   }
@@ -112,6 +116,8 @@ export function deskTabs(t: LearningState): LevelTab[] {
         )
       },
     },
+    // Time this week (L6): the week's learning time against the study sessions on the Schedule.
+    { id: 'time', label: 'Time this week', Icon: ClockIcon, render: () => <TimeThisWeek t={t} /> },
     {
       id: 'catalog', label: 'Catalog', Icon: CatalogIcon,
       render: () => (

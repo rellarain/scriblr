@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import * as api from '../../../api/trainingApi'
-import type { PracticeResult, TrainingAnswerIn, TrainingContentDraft, TrainingState } from '../../../api/types'
+import type { PracticeResult, TrainingAnswerIn, TrainingContentDraft, TrainingState, TrainingTimeWhere } from '../../../api/types'
 import { getKv, setKv } from '../../../settings/settingsStore'
+import { localSlot } from './learningTime'
 
 // Learning's data, shared by every level: the courses and one learner's progress, both kept by the backend. Each action answers with the new
 // state, which replaces the old one (nothing is shown before the server has said so). Where the user is in the levels, and the Min/Mid toggles,
@@ -92,6 +93,23 @@ export async function checkPractice(courseId: string): Promise<void> {
   }
 }
 
+// Activity on a course (LUI L6): its 10-minute slot counts as learning time. Sent once a slot for each course and place (the server counts a
+// slot once anyway); a failure is let go (the next slot tries again). The answer replaces the state only once Learning has loaded it.
+const noted = new Map<string, string>()
+export async function noteTime(courseId: string, where: TrainingTimeWhere, now: Date = new Date()): Promise<void> {
+  const { date, slot } = localSlot(now)
+  const key = `${courseId}|${where}`
+  const at = `${date}#${slot}`
+  if (noted.get(key) === at) return
+  noted.set(key, at)
+  try {
+    const training = await api.noteTime(courseId, where)
+    if (data.status === 'ready') set({ training })
+  } catch {
+    if (noted.get(key) === at) noted.delete(key)
+  }
+}
+
 export const recordPretest = (courseId: string, body: { skip: boolean; score?: number; answers?: TrainingAnswerIn[] }) => act(() => api.recordPretest(courseId, body))
 export const recordExercises = (exercisesId: string, answers: TrainingAnswerIn[], done: boolean) => act(() => api.recordExercises(exercisesId, answers, done))
 export const saveContent = (draft: TrainingContentDraft) => act(() => api.saveTrainingContent(draft))
@@ -101,4 +119,5 @@ export function __resetLearningForTests(): void {
   data = EMPTY
   inflight = null
   listeners.clear()
+  noted.clear()
 }

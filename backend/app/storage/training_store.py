@@ -14,10 +14,13 @@ from pathlib import Path
 from typing import Callable
 
 from . import markup_migration, project_store, reader_store, training_practice
+from .facet_activity import local_now, slot_of
 from .schema import utcnow
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .training_schema import (
+    TimeDay,
+    TimeWhere,
     DEFAULT_PASS_MARK,
     MAX_ATTEMPTS,
     TRAINING_SCHEMA_VERSION,
@@ -296,6 +299,7 @@ def _prune(progress: TrainingProgress, index: Index) -> None:
     progress.pretests = {i: p for i, p in progress.pretests.items() if index.get(i, ("",))[0] == "course"}
     progress.projects = {i: p for i, p in progress.projects.items() if index.get(i, ("",))[0] == "course"}
     progress.books = {i: b for i, b in progress.books.items() if index.get(i, ("",))[0] == "course"}
+    progress.time = {i: t for i, t in progress.time.items() if index.get(i, ("",))[0] == "course"}
 
 
 def save_content(root: Path, draft: TrainingContentDraft) -> TrainingState:
@@ -371,6 +375,25 @@ def set_book(root: Path, course_id: str, book_id: str) -> TrainingState:
     def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
         _require(index, course_id, ("course",), "course")
         progress.books[course_id] = book_id
+    return _mutate(root, change)
+
+
+def record_time(root: Path, course_id: str, where: TimeWhere, now: datetime | None = None) -> TrainingState:
+    """Activity on a course just now (LUI L6): the local 10-minute slot it falls in counts as learning time for that course, on its Learning pages
+    or in the Writer on its project. Only a course enrolled in keeps time; the same slot is counted once."""
+    moment = now or local_now()
+    day, slot = moment.date().isoformat(), slot_of(moment)
+
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+        _require(index, course_id, ("course",), "course")
+        if course_id not in progress.enrolled:
+            return
+        days = progress.time.setdefault(course_id, {})
+        entry = days.setdefault(day, TimeDay())
+        slots = getattr(entry, where)
+        if slot not in slots:
+            slots.append(slot)
+            slots.sort()
     return _mutate(root, change)
 
 

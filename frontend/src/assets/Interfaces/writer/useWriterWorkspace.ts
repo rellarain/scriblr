@@ -1,3 +1,4 @@
+import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
@@ -1202,6 +1203,8 @@ export function useWriterWorkspace() {
 
   // A project asked for from elsewhere (Learning, Portfolio) opens once the list has it.
   useOpenProjectRequest(projects.map(p => p.projectId), id => { void openProject(id) })
+  // A course's project open in the Writer: activity on it counts as that course's learning time (LUI L6).
+  useActivityTime(hasOpenProject ? activeProject?.courseId ?? null : null, 'writer')
 
   return {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress,

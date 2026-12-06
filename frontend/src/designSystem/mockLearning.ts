@@ -4,6 +4,7 @@ import type {
 } from '../api/types'
 import { COMPLETABLE, indexOf } from '../assets/Interfaces/learning/learningContent'
 import { restDone, restLeft } from '../assets/Interfaces/learning/learningPlan'
+import { localSlot } from '../assets/Interfaces/learning/learningTime'
 import type { MockAnswer } from './mockPresets'
 
 // A pretend Learning API (`/api/training`, under its old name), shared by the design system's previews (mockBackend.ts) and the tests (test/learningBackend.ts): the
@@ -89,7 +90,7 @@ export function sampleContent(): TrainingContent {
   return content
 }
 
-export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {}, projects: {}, books: {} })
+export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {}, projects: {}, books: {}, time: {} })
 
 const ASSESSMENT_KINDS = ['quiz', 'test', 'exam']
 
@@ -208,6 +209,19 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       if (!found) return fail(404, `no course '${id}'`)
       if (found.kind !== 'course') return fail(422, `'${id}' is a ${found.kind}, not a course`)
       state.progress.books[id] = (body as { bookId: string }).bookId
+      return ok(snapshot())
+    }
+    if (what === 'time' && method === 'POST') {
+      // as the server (training_store.record_time): the local 10-minute slot, once, for a course enrolled in
+      if (!found) return fail(404, `no course '${id}'`)
+      if (found.kind !== 'course') return fail(422, `'${id}' is a ${found.kind}, not a course`)
+      const where = (body as { where?: string } | undefined)?.where ?? 'learning'
+      if (where !== 'learning' && where !== 'writer') return fail(422, `'${where}' is not learning or writer`)
+      if (id in state.progress.enrolled) {
+        const { date, slot } = localSlot(new Date())
+        const day = ((state.progress.time[id] ??= {})[date] ??= { learning: [], writer: [] })
+        if (!day[where].includes(slot)) day[where] = [...day[where], slot].sort((x, y) => x - y)
+      }
       return ok(snapshot())
     }
     if (what === 'practice' && method === 'POST') {

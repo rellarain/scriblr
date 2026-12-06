@@ -409,7 +409,11 @@ export interface TrainingProgress {
   // A writing course's id -> its Writer project, made at enrolment; a reading course's id -> the Reader book its practice is on (LUI L5).
   projects: Record<string, string>
   books: Record<string, string>
+  // Course id -> local day -> the 10-minute slots with activity that day, on its Learning pages and in the Writer on its project (LUI L6).
+  time: Record<string, Record<string, TrainingTimeDay>>
 }
+export interface TrainingTimeDay { learning: number[]; writer: number[] }
+export type TrainingTimeWhere = 'learning' | 'writer'
 // A course's practice checked on its project or book: each check's count against what it needs.
 export interface PracticeCheckResult { id: string; have: number; need: number; met: boolean }
 export interface PracticeResult { practiceId: string; checks: PracticeCheckResult[]; met: boolean }

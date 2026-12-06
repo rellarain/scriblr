@@ -9,11 +9,12 @@ import { useSettings } from '../settings/settingsStore'
 import { roleVars } from '../schedule/roleCalendar'
 import type { NoticeOpen } from '../notifications/notices'
 import {
-  PLACEMENTS_KEY, ROLE_OF_SERVICE, SERVICE_WORD, assessmentRows, builtRows, certificates, courseRows, freeShelves, weeklyWork,
+  PLACEMENTS_KEY, ROLE_OF_SERVICE, SERVICE_WORD, assessmentRows, builtRows, certificates, courseRows, freeShelves, weeklyTime,
   type BuiltRow, type Placements,
 } from './portfolioRows'
 import CourseShelf from './CourseShelf'
 import { CertificateSheet, PrintCertificate } from './Certificate'
+import { hoursText } from '../assets/Interfaces/learning/learningTime'
 import '../feedback/feedback.scss'
 import '../schedule/roleSchedule.scss'
 import './portfolio.scss'
@@ -79,7 +80,7 @@ export default function Portfolio() {
   const exams = useMemo(() => (training ? assessmentRows(training) : []), [training])
   const certs = useMemo(() => (training ? certificates(training) : []), [training])
   const now = today()
-  const weeks = useMemo(() => (training ? weeklyWork(training, now) : []), [training, now])
+  const weeks = useMemo(() => (training ? weeklyTime(training, now) : []), [training, now])
 
   const record = useCallback((projectId: string, to: string | null) => {
     setPlacements(prev => ({ ...(prev && typeof prev === 'object' ? prev : {}), [projectId]: { projectId: to, at: new Date().toISOString() } }))
@@ -119,8 +120,8 @@ export default function Portfolio() {
   }, [viewing])
 
   const askingRow = built.find(r => r.project.id === asking && r.state === 'pending') ?? null
-  const totalItems = weeks.reduce((n, w) => n + w.items, 0)
-  const most = Math.max(1, ...weeks.map(w => w.items))
+  const totalMinutes = weeks.reduce((n, w) => n + w.minutes, 0)
+  const most = Math.max(60, ...weeks.map(w => w.minutes))
   const curriculaNames = (course: TrainingCourse) => (training ? curriculaOf(training.content, course.id).map(c => c.title) : [])
   const name = accountDisplayName()
 
@@ -142,13 +143,14 @@ export default function Portfolio() {
             <h3 id="pf-courses" className="fbLabel">Courses</h3>
             {courses.length === 0 ? <p className="fbMuted">You are not enrolled in a course.</p> : (
               <table className="pfTable">
-                <thead><tr><th scope="col">Course</th><th scope="col">How far</th><th scope="col" className="pfNum">Done</th></tr></thead>
+                <thead><tr><th scope="col">Course</th><th scope="col">How far</th><th scope="col" className="pfNum">Done</th><th scope="col" className="pfNum">Time</th></tr></thead>
                 <tbody>
                   {courses.map(c => (
                     <tr key={c.course.id} style={roleVars(ROLE_OF_SERVICE[c.service])}>
                       <td><span className="pfRole"><span className="rsDot" aria-hidden="true" />{c.course.title}</span></td>
                       <td><span className="rsMeter" role="img" aria-label={`${c.pct}%`}><i style={{ width: `${c.pct}%` }} /></span></td>
                       <td className="pfNum">{c.completeAt ? 'complete' : c.text.replace(/ complete$/, '')}</td>
+                      <td className="pfNum">{hoursText(c.minutes)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -196,17 +198,17 @@ export default function Portfolio() {
           <section className="pfSec" aria-labelledby="pf-weeks">
             <div className="pfSecHead">
               <h3 id="pf-weeks" className="fbLabel">Learning by week</h3>
-              <span className="fbMuted">{totalItems} over {weeks.length} weeks · {weeks[weeks.length - 1]?.items ?? 0} this week</span>
+              <span className="fbMuted">{hoursText(totalMinutes)} over {weeks.length} weeks · {hoursText(weeks[weeks.length - 1]?.minutes ?? 0)} this week</span>
             </div>
-            <div className="pfWeeks" style={roleVars('learning')} role="img" aria-label={`Lessons, articles, practice and attempts done each week for ${weeks.length} weeks: ${weeks.map(w => w.items).join(', ')}`}>
+            <div className="pfWeeks" style={roleVars('learning')} role="img" aria-label={`Hours learned each week for ${weeks.length} weeks: ${weeks.map(w => Math.round(w.minutes / 6) / 10).join(', ')}`}>
               {weeks.map(w => (
                 <div key={w.week} className="pfWeek">
-                  <i style={{ height: `${Math.round((w.items / most) * 100)}%` }} />
+                  <i style={{ height: `${Math.round((w.minutes / most) * 100)}%` }} />
                   <span>{shortDate(w.week)}</span>
                 </div>
               ))}
             </div>
-            <p className="fbMuted">Learning does not keep the time spent yet, so this counts what was done: lessons, articles and practice finished, and quizzes, tests and exams taken.</p>
+            <p className="fbMuted">Time learning, counted in 10-minute blocks with activity: on Learning’s pages and in its checks, and in a course’s project in the Writer.</p>
           </section>
           <p className="fbMuted">Books you write are not here: their progress is on the Writer’s Dash. Learning itself is finished in phase 2; Portfolio reads what Learning keeps today.</p>
         </div>

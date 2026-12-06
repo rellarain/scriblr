@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..deps import get_app_data_storage_root, get_storage_root
 from ..storage import training_store as store
-from ..storage.training_schema import AttemptIn, BookIn, ExercisesIn, PracticeOut, PretestIn, TrainingContentDraft, TrainingState
+from ..storage.training_schema import AttemptIn, BookIn, ExercisesIn, PracticeOut, PretestIn, TimeIn, TrainingContentDraft, TrainingState
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 
@@ -85,6 +85,15 @@ def set_book(course_id: str, body: BookIn, root: Path = Depends(get_app_data_sto
     """The Reader book a reading course's practice is checked on."""
     try:
         return store.set_book(root, course_id, body.bookId)
+    except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:
+        raise _refuse(exc)
+
+
+@router.post("/time/{course_id}", response_model=TrainingState)
+def record_time(course_id: str, body: TimeIn, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+    """Activity on a course just now: its 10-minute slot counts as learning time (on its Learning pages, or in the Writer on its project)."""
+    try:
+        return store.record_time(root, course_id, body.where)
     except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:
         raise _refuse(exc)
 

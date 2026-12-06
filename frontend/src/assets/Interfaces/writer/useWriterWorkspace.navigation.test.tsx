@@ -46,6 +46,17 @@ describe('useWriterWorkspace: opening a project', () => {
     await waitFor(() => expect(result.current.projects.map(p => p.title)).toEqual(['First', 'Lighthouse Exercises']))
   })
 
+  it('counts the Writer’s time on a course project as that course’s learning time, and on a project of one’s own as none (LUI L6)', async () => {
+    const course = { index: { ...projectIndex('p2', 'Lighthouse Exercises'), courseId: 'scenes', shelved: false }, outline: [] }
+    const backend = standInBackend({ p1: PROJECTS.p1, p2: course })
+    const { result } = renderHook(() => useWriterWorkspace())
+    await waitFor(() => expect(result.current.projects).toHaveLength(2))
+    await act(async () => { await result.current.openProject('p1') })
+    expect(backend.calls.filter(c => c.startsWith('POST /training/time/'))).toEqual([])
+    await act(async () => { await result.current.openProject('p2') })
+    await waitFor(() => expect(backend.calls).toContain('POST /training/time/scenes'))
+  })
+
   it('starts on the shelves, with no project open', async () => {
     standInBackend(PROJECTS)
     const { result } = renderHook(() => useWriterWorkspace())

@@ -6,6 +6,9 @@ import { mockAccount } from '../../designSystem/mockAccount'
 import { getKv, setKv } from '../../settings/settingsStore'
 import { emptyProgress, sampleContent, seedContent, learningBackend } from '../../test/learningBackend'
 import { loadLearning } from './learning/learningStore'
+import { localSlot } from './learning/learningTime'
+import { mondayOf } from '../../schedule/roleCalendar'
+import { addDays } from '../../lib/projection'
 import LUI from './LUI'
 
 // Learning against the pretend API's sample courses (designSystem/mockLearning.ts): "Scenes that turn" (writing: Goals and stakes > Wants and
@@ -138,7 +141,7 @@ describe('Learning (LUI)', () => {
     expect(backend.calls).toContain('PUT /training/completions/close-a1')
     await user.click(screen.getByRole('button', { name: 'Learning Desk', description: 'Open Learning Desk' }))
     const again = within(await screen.findByRole('list', { name: 'Enrolled courses' }))
-    expect(await again.findByText(detail('Complete'))).toBeInTheDocument() // a course with no exam is complete once the rest is
+    expect(await again.findByText(detail(/^Complete · \d+ min$/))).toBeInTheDocument() // a course with no exam is complete once the rest is; the time on it (L6)
     expect(again.queryByRole('button', { name: 'Continue Close reading' })).toBeNull()
   })
 
@@ -477,7 +480,7 @@ describe('Learning (LUI): checks (L3)', () => {
     await user.click(tab('Learning Desk (max)', 'To review'))
     const review = within(screen.getByRole('list', { name: 'To review in Scenes that turn' }))
     expect(review.getByText(detail(/^From Quiz: Wants and needs, \w{3} \d+, \d\d:\d\d \(1 wrong\)$/))).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Enrolled courses' })).getByText(detail('Next: the pre-test · 0% · 1 to review'))).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Enrolled courses' })).getByText(detail(/^Next: the pre-test · 0% · \d+ min · 1 to review$/))).toBeInTheDocument()
     await user.click(review.getByRole('button', { name: 'Open Wants and needs' }))
     expect(level('Wants and needs (max)')).toBeInTheDocument()
     // a right answer at the next sitting clears it (the Quiz tile is still open)
@@ -645,6 +648,76 @@ describe('Learning (LUI): the exam as pre-test and post-test (L4)', () => {
     const home = within(level('Scenes that turn (max)'))
     expect(await home.findByText(/^Earned \w{3} \d+, \d\d:\d\d$/)).toBeInTheDocument()
     expect(home.getByRole('button', { name: 'Save the certificate for Scenes that turn as a PDF' })).toBeInTheDocument()
+  })
+})
+
+describe('Learning (LUI): time (L6)', () => {
+  const today = localSlot().date
+  const monday = mondayOf(today)
+  const timed = () => ({
+    ...emptyProgress(),
+    enrolled: { scenes: 'a', close: 'a' },
+    time: {
+      scenes: { [monday]: { learning: [54, 55, 56], writer: [56, 57] }, [addDays(monday, -3)]: { learning: [10], writer: [] } },
+      close: { [monday]: { learning: [90, 91], writer: [] } },
+    },
+  })
+  // a study session on the Schedule every Monday, 10:00-11:00
+  const withStudy = (backend: ReturnType<typeof learningBackend>) => {
+    const base = backend.fetch.getMockImplementation()!
+    const study = { id: 's1', role: 'learning', kind: 'study', title: 'Study', date: monday, startSlot: 60, endSlot: 66, allDay: false, recurrence: { kind: 'weekly', every: 1, unit: 'week', days: [0], rangeMax: null, anchor: monday, until: null }, pauses: [], skipped: [], overrides: {}, note: '' }
+    backend.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+      String(url) === '/api/calendar' ? { ok: true, status: 200, statusText: 'OK', json: async () => ({ blocks: [study] }) } : base(url, init))
+  }
+
+  it('shows the week’s time on the Desk against the study sessions planned, each course’s time, and the time on Continue', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, timed())
+    withStudy(backend)
+    render(<LUI />)
+    await desk()
+    expect(within(screen.getByRole('list', { name: 'Enrolled courses' })).getByText(detail(/^Next: .* · 0% · 50 min$/))).toBeInTheDocument()
+    await user.click(tab('Learning Desk (max)', 'Time this week'))
+    const head = await screen.findByText((_, el) => !!el && el.classList.contains('lrTimeHead') && el.textContent === '1 h learnedof 1 h planned in study sessions')
+    expect(head).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Minutes learned each day this week against the study sessions planned: Monday 60 of 60, Tuesday 0 of 0, / })).toBeInTheDocument()
+    const facts = screen.getByLabelText('Time this week by course')
+    expect([...facts.querySelectorAll('.lrFact')].map(f => f.textContent)).toEqual(['Scenes that turn40 min (20 min of it in the Writer, on its project)', 'Close reading20 min'])
+    expect(backend.calls.filter(c => c.startsWith('POST /training/time/'))).toEqual([]) // the Desk itself is no course’s time
+  })
+
+  it('says when there is no time yet and no study session planned', async () => {
+    const user = userEvent.setup()
+    learningBackend(undefined, { ...emptyProgress(), enrolled: { scenes: 'a' } })
+    render(<LUI />)
+    await desk()
+    await user.click(tab('Learning Desk (max)', 'Time this week'))
+    expect(await screen.findByText('No learning time this week yet.')).toBeInTheDocument()
+    expect(screen.getByText('No study sessions planned this week')).toBeInTheDocument()
+  })
+
+  it('counts opening a course enrolled in as its time, and shows the course’s time on its Home', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, timed())
+    render(<LUI />)
+    await desk()
+    await openFromCatalog(user, 'Scenes that turn')
+    await waitFor(() => expect(backend.calls).toContain('POST /training/time/scenes'))
+    const { slot } = localSlot()
+    await waitFor(() => expect(backend.state.progress.time.scenes[today].learning).toContain(slot))
+    const progress = screen.getByLabelText('Progress in Scenes that turn')
+    const time = [...progress.querySelectorAll('.lrFact')].find(f => f.querySelector('dt')?.textContent === 'Time')
+    await waitFor(() => expect(time?.querySelector('dd')?.textContent).toMatch(/^(50 min|1 h|1 h 10 min) \(20 min of it in the Writer, on its project\)$/))
+  })
+
+  it('counts nothing for a course not enrolled in', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend()
+    render(<LUI />)
+    await desk()
+    await openFromCatalog(user, 'Scenes that turn')
+    expect(screen.getByRole('region', { name: 'Scenes that turn (max)' })).toBeInTheDocument()
+    expect(backend.calls.filter(c => c.startsWith('POST /training/time/'))).toEqual([])
   })
 })
 

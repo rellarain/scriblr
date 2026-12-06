@@ -97,11 +97,11 @@ describe('the Portfolio', () => {
     window.removeEventListener('scriblr:open-notice', opened)
 
     const courses = screen.getByRole('region', { name: 'Courses' })
-    expect(within(courses).getAllByRole('row').slice(1).map(r => r.textContent)).toEqual(['Scenes that turn1 of 2 lessons', 'Story basicscomplete', 'Close readingcomplete'])
+    expect(within(courses).getAllByRole('row').slice(1).map(r => r.textContent)).toEqual(['Scenes that turn1 of 2 lessons1.2 h', 'Story basicscomplete0 h', 'Close readingcomplete0.3 h'])
     const exams = screen.getByRole('region', { name: 'Exams' })
     expect(within(exams).getAllByRole('row')[1].textContent).toBe('Quiz: Scene goalsScenes that turn82% · passedDec 5')
     expect(within(screen.getByRole('region', { name: 'Certificates' })).getAllByRole('listitem').map(li => li.querySelector('b')?.textContent)).toEqual(['Close reading', 'Story basics'])
-    expect(screen.getByRole('img', { name: /each week for 8 weeks: 0, 0, 0, 0, 0, 4, 2, 3$/ })).toBeTruthy()
+    expect(screen.getByRole('img', { name: /^Hours learned each week for 8 weeks: 0, 0, 0, 0, 0, 0.7, 0, 0.8$/ })).toBeTruthy()
   })
 
   it('asks what to do when every shelf holds a project: clear the course project, or decide later', async () => {

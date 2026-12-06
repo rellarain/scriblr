@@ -3,9 +3,10 @@ import type { TrainingState } from '../api/types'
 import type { StaffMessage } from '../feedback/feedbackTypes'
 import { FACET_LABEL, type ActivityEvent, type FacetActivityData } from '../lib/facets'
 import type { PlanItem } from '../plan/planTypes'
-import type { RoleKey } from '../schedule/roleCalendar'
+import { timeOfSlot, type RoleKey } from '../schedule/roleCalendar'
 import type { Chat, ScheduleWeek } from '../support/supportTypes'
 import { indexOf } from '../assets/Interfaces/learning/learningContent'
+import { dayMinutes, timeText } from '../assets/Interfaces/learning/learningTime'
 
 // The Activity Log (UUI U6): what was done, by day and by role. A day is a summary line per role ("Writing: 1,240 words in 2 projects ·
 // 2 h 10 min"), each opening to that day's events with their times. It is worked out from where each role keeps its record: the projects'
@@ -122,9 +123,23 @@ export function learningDay(state: TrainingState, date: string): RoleDay | null 
   for (const [id, at] of Object.entries(state.progress.enrolled)) {
     if (localDay(at) === date) events.push({ time: localTime(at), text: `Enrolled in ${quote(titles.get(id) ?? id)}` })
   }
+  // The day's learning time (LUI L6): a line for each course, at the first 10-minute block with activity, and the day's total first in the summary.
+  let minutes = 0
+  for (const [id, days] of Object.entries(state.progress.time ?? {})) {
+    const day = days[date]
+    const m = dayMinutes(day)
+    if (!day || m.minutes === 0) continue
+    minutes += m.minutes
+    const first = Math.min(...day.learning, ...day.writer)
+    const writer = m.writer ? ` (${timeText(m.writer)} in the Writer, on its project)` : ''
+    events.push({ time: timeOfSlot(first), text: `Learned ${timeText(m.minutes)} in ${quote(titles.get(id) ?? id)}${writer}` })
+  }
   if (events.length === 0) return null
-  const parts = [...done].map(([kind, n]) => plural(n, kind)).concat(taken ? [`${plural(passed, 'assessment')} passed of ${taken}${scores.length === 1 ? ` (${Math.round(scores[0])}%)` : ''}`] : [])
-  return { role: 'learning', summary: parts.length ? parts.join(', ') : plural(events.length, 'enrolment'), events: events.sort(byTime) }
+  const parts = (minutes ? [`${timeText(minutes)} learning`] : [])
+    .concat([...done].map(([kind, n]) => plural(n, kind)))
+    .concat(taken ? [`${plural(passed, 'assessment')} passed of ${taken}${scores.length === 1 ? ` (${Math.round(scores[0])}%)` : ''}`] : [])
+  const enrolments = events.filter(e => e.text.startsWith('Enrolled in ')).length
+  return { role: 'learning', summary: parts.length ? parts.join(', ') : plural(enrolments, 'enrolment'), events: events.sort(byTime) }
 }
 
 // ---- helper ----

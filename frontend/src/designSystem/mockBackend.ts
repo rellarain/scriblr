@@ -21,6 +21,8 @@ import type { AccountPlan, AccountProfile, CharacterLibrary, CreatorLayer } from
 import { mockAccount, profileOf } from './mockAccount'
 import { createMockNotifications } from './mockNotices'
 import { createMockLearning, emptyProgress } from './mockLearning'
+import { localSlot } from '../assets/Interfaces/learning/learningTime'
+import { mondayOf } from '../schedule/roleCalendar'
 import { facetsFixture, localDay, plannerFixture, ribbonFixture } from './scheduleFixtures'
 import type { Planner } from '../lib/facets'
 
@@ -208,6 +210,12 @@ export function createMockBackend() {
     ...emptyProgress(),
     enrolled: { scenes: '2026-11-02T12:00:00.000Z', close: '2026-11-01T12:00:00.000Z' },
     completed: { 'scenes-a1': '2026-11-03T12:00:00.000Z', 'scenes-a1-pr': '2026-11-03T12:00:00.000Z' },
+    // this week's Monday (whenever the preview is opened), so the Desk's Time this week has bars: 1 h 10 min on Scenes that turn, 30 min of it
+    // in the Writer, and 20 min on Close reading
+    time: (() => {
+      const monday = mondayOf(localSlot().date)
+      return { scenes: { [monday]: { learning: [54, 55, 56, 57, 58], writer: [58, 59, 60] } }, close: { [monday]: { learning: [96, 97], writer: [] } } }
+    })(),
   })
   // The Maps console's maps, which its edits change in memory only.
   const maps = createMockMaps(seedMaps())

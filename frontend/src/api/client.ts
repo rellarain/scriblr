@@ -30,7 +30,7 @@ export function detailText(detail: unknown, fallback: string): string {
 // Extra request headers (the feedback pipeline's X-Admin-Id: the staff member acting, no login yet).
 export type ApiHeaders = Record<string, string>
 
-async function request<T>(path: string, init?: RequestInit, headers?: ApiHeaders): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, headers?: ApiHeaders, quiet = false): Promise<T> {
   // A request with a body outlives the page (a save started as the window closes
   // still completes); the browser caps keepalive bodies at 64KB.
   const keepalive = typeof init?.body === 'string' && init.body.length < 60_000
@@ -52,7 +52,7 @@ async function request<T>(path: string, init?: RequestInit, headers?: ApiHeaders
   }
 
   // Something changed: the header's activity ribbon looks again a moment after the last change.
-  if (init?.method && init.method !== 'GET' && typeof window !== 'undefined') window.dispatchEvent(new Event('scriblr:changed'))
+  if (!quiet && init?.method && init.method !== 'GET' && typeof window !== 'undefined') window.dispatchEvent(new Event('scriblr:changed'))
   if (response.status === 204) {
     return undefined as T
   }
@@ -63,6 +63,9 @@ export const api = {
   get: <T>(path: string, headers?: ApiHeaders) => request<T>(path, undefined, headers),
   post: <T>(path: string, body?: unknown, headers?: ApiHeaders) =>
     request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }, headers),
+  // A POST that changes nothing the rest of the app reads again (Learning's time): no 'scriblr:changed', so the Writer's stores do not reload.
+  postQuiet: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }, undefined, true),
   put: <T>(path: string, body: unknown, headers?: ApiHeaders) =>
     request<T>(path, { method: 'PUT', body: JSON.stringify(body) }, headers),
   patch: <T>(path: string, body: unknown, headers?: ApiHeaders) =>

@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { PracticeOut, TrainingAnswerIn, TrainingContentDraft, TrainingState } from './types'
+import type { PracticeOut, TrainingAnswerIn, TrainingContentDraft, TrainingState, TrainingTimeWhere } from './types'
 
 // Training: the courses and one learner's progress. Every call answers with the whole state.
 export function getTraining(): Promise<TrainingState> {
@@ -42,6 +42,11 @@ export function recordPretest(courseId: string, body: { skip: boolean; score?: n
 // The Reader book a reading course's practice is checked on.
 export function setBook(courseId: string, bookId: string): Promise<TrainingState> {
   return api.put<TrainingState>(`/training/books/${encodeURIComponent(courseId)}`, { bookId })
+}
+
+// Activity on a course just now (LUI L6): its 10-minute slot counts as learning time, on its Learning pages or in the Writer on its project.
+export function noteTime(courseId: string, where: TrainingTimeWhere): Promise<TrainingState> {
+  return api.postQuiet<TrainingState>(`/training/time/${encodeURIComponent(courseId)}`, { where })
 }
 
 // Checks a course's practice on its project (or book); a practice whose checks are all met is marked done.
