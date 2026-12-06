@@ -136,3 +136,12 @@ def test_the_markup_edit_and_the_matching() -> None:
     assert disputes.same_answer("Ovecrome!", "overcome") and not disputes.same_answer("get", "overcome")
     assert disputes.same_answer("Café", "cafe")
     assert disputes.rescore([1, 0.5, None]) == 75 and disputes.rescore([None]) == 100
+
+
+def test_only_an_instructor_writes_the_courses(client: TestClient) -> None:
+    content = _content(client)
+    other = next(p for p in client.get("/api/staff").json()["people"] if p["id"] != "owner")
+    assert client.put("/api/training/content", json=_draft(content), headers={"X-Admin-Id": other["id"]}).status_code == 403
+    assert client.put("/api/training/content", json=_draft(content)).status_code == 200  # the owner, who always is one
+    client.patch(f"/api/staff/people/{other['id']}", json={"instructor": True})
+    assert client.put("/api/training/content", json=_draft(content), headers={"X-Admin-Id": other["id"]}).status_code == 200

@@ -21,6 +21,8 @@ export interface Person {
   training: TrainingRecord[]
   // An instructor writes Learning's courses and judges its disputes (LUI L7); the owner always is one.
   instructor?: boolean
+  // Learning courses the person finished (course id -> when): recorded on the roster (LUI L8); the owner's come from this machine's Learning.
+  courses?: Record<string, string>
   // Worked out per console (1 a helper promoted on it, 2 a helper promoted on its interface, 3 its channel support, 4 an admin
   // with helper hours promoted on it); here the highest anywhere, null none.
   tier: 1 | 2 | 3 | 4 | null

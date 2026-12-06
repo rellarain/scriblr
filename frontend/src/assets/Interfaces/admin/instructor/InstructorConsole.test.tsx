@@ -5,6 +5,7 @@ import type { TrainingAssessment, TrainingContent, TrainingCourse } from '../../
 import { emptyProgress, learningBackend, type LearningBackend } from '../../../../test/learningBackend'
 import { getLearningData } from '../../learning/learningStore'
 import InstructorConsole from './InstructorConsole'
+import { __resetStaffForTests } from '../../../../feedback/staffStore'
 
 const tree = () => within(screen.getByRole('tree', { name: 'Curricula and courses' }))
 const row = (name: string) => tree().getByRole('button', { name })
@@ -460,5 +461,37 @@ describe('the Instructor console: the fields of each kind', () => {
     await open()
     await user.click(row('Writer Project'))
     expect(editor('Project').getByText(/gathers every article’s practice/)).toBeInTheDocument()
+  })
+})
+
+describe('the Instructor console: Figures and who writes courses (LUI L7)', () => {
+  it('shows the open course’s question statistics, progress and qualified helpers', async () => {
+    const backend = learningBackend(fixture(), {
+      ...emptyProgress(), enrolled: { 'writer-c1': '2026-12-01T10:00:00.000Z' },
+      attempts: { 'writer-c1-m1-l1-q1': [{ score: 0, passed: false, at: '2026-12-02T10:00:00.000Z', answers: [{ key: 'writer-c1-m1-l1-q1#qa1b2', credit: 0, text: 'The first' }] }] },
+    })
+    await open(backend)
+    fireEvent.click(row('Writer Course'))
+    fireEvent.click(screen.getByRole('button', { name: 'Figures' }))
+    const figures = within(await screen.findByRole('region', { name: 'Figures of Writer Course' }))
+    const stats = within(figures.getByRole('region', { name: 'Question statistics' }))
+    expect(stats.getAllByRole('row')[1].textContent).toBe('Which act?Writer Lesson1100%“The first” 1none')
+    expect(within(figures.getByRole('region', { name: 'Course progress' })).getByText(/^Yes, since /)).toBeInTheDocument()
+    expect(figures.getByText('No helper has completed this course yet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Write' }))
+    expect(screen.queryByRole('region', { name: 'Figures of Writer Course' })).toBeNull()
+  })
+
+  it('leaves the courses to instructors: acting as someone who is not one, it says so', async () => {
+    const backend = learningBackend(fixture())
+    const base = backend.fetch.getMockImplementation()!
+    const person = (id: string, instructor: boolean) => ({ id, name: id, kind: 'admin', active: true, departmentId: null, teamId: null, allotment: null, supports: [], training: [], tier: null, instructor })
+    backend.fetch.mockImplementation(async (url: string, init?: RequestInit) => (String(url) === '/api/staff'
+      ? { ok: true, status: 200, statusText: 'OK', json: async () => ({ people: [person('owner', true), person('adm-x', false)], departments: [], teams: [], sla: {}, allotments: [] }) }
+      : base(url, init)))
+    __resetStaffForTests('adm-x')
+    render(<InstructorConsole />)
+    expect(await screen.findByText(/^Only an instructor writes Learning’s courses/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Instructor' })).toBeNull()
   })
 })

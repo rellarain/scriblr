@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { saveTrainingContent } from '../../../../api/trainingApi'
+import { getStaffState } from '../../../../feedback/staffStore'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 import { adoptLearning, loadLearning, useLearning } from '../../learning/learningStore'
 import * as model from './instructorModel'
@@ -36,7 +37,7 @@ export function useInstructor(random: MakeRandom = Math.random) {
         ref.current = ided
         setDraft(ided)
       }
-      adoptLearning(await saveTrainingContent(ided))
+      adoptLearning(await saveTrainingContent(ided, getStaffState().adminId))
     },
   })
 

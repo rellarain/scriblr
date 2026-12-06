@@ -29,9 +29,19 @@ def get_training(root: Path = Depends(get_app_data_storage_root)) -> TrainingSta
         raise _refuse(exc)
 
 
+def _instructor(root: Path, admin_id: Optional[str], what: str):
+    """The staff member acting (X-Admin-Id, else the owner), who must be an active instructor on the Office roster (LUI L7): 403 otherwise."""
+    me = next((p for p in staff.load(root).people if p.id == (admin_id or feedback.OWNER_ID)), None)
+    if me is None or not me.active or not me.instructor:
+        raise HTTPException(status_code=403, detail=f"only an instructor {what}")
+    return me
+
+
 @router.put("/content", response_model=TrainingState)
-def put_content(body: TrainingContentDraft, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
-    """Replace the curricula and the courses. The learner's progress is kept, minus what names something that is gone."""
+def put_content(body: TrainingContentDraft, x_admin_id: Optional[str] = Header(default=None), root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+    """Replace the curricula and the courses. The learner's progress is kept, minus what names something that is gone. Only an instructor writes the
+    courses (the staff member in X-Admin-Id, else the owner, who always is one)."""
+    _instructor(root, x_admin_id, "writes the courses")
     try:
         return store.save_content(root, body)
     except store.NewerTrainingSchemaError as exc:
@@ -105,9 +115,7 @@ def send_dispute(body: DisputeIn, root: Path = Depends(get_app_data_storage_root
 def decide_dispute(dispute_id: str, body: DecisionIn, x_admin_id: Optional[str] = Header(default=None), root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
     """An instructor approves or declines a dispute, acting as the staff member in X-Admin-Id (the owner without one). Only an active instructor on
     the Office roster judges disputes (403)."""
-    me = next((p for p in staff.load(root).people if p.id == (x_admin_id or feedback.OWNER_ID)), None)
-    if me is None or not me.active or not me.instructor:
-        raise HTTPException(status_code=403, detail="only an instructor judges disputes")
+    me = _instructor(root, x_admin_id, "judges disputes")
     try:
         return store.decide_dispute(root, dispute_id, body, me.id, me.name)
     except (store.UnknownItemError, store.InvalidItemError, store.DisputeError, store.NewerTrainingSchemaError) as exc:

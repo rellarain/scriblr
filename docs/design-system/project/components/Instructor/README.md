@@ -22,6 +22,16 @@ Code: `admin/instructor/` (`InstructorConsole.tsx`, `InstructorTree.tsx`, `Instr
 - **What each question covers** (`.instCovers`, under a bank or exercises): a row a saved question, its prompt, a chip of where it covers (its **home**: the article, lesson or module it was written in, the whole course for the exam) and a **Tag…** select of the course's modules, lessons and articles. A tag (`.instChip`, with a button to take it off) replaces the home: a wrong answer flags what the question covers for review.
 - **Move to** (module, lesson, article, quiz, test, project, exam): a select of the places it can go ("Course › Module › Lesson"). An article takes its exercises and practice with it. It says what else changes: what required the item, and question tags naming it, stop naming it once it leaves its course.
 
+## Figures and who writes (LUI L7)
+
+The bar beside the title has two views (`instTools`, icon buttons, the pressed one on `ov-sink-2`): **Write** (`PencilIcon`, the tree and the editor) and **Figures** (`BarChartIcon`, `CourseFigures.tsx` and `figures.ts`): the figures of the course the open item is in, as saved (*Save the course to see its figures.* until it is; *Pick a course…* with a curriculum open). Scriblr keeps one learner's progress on this machine, so the figures are theirs.
+
+- **Question statistics** (`.instTable`, small text, hairline rows): each question the course holds (a pulled-in question counts under the text it was written in), what it covers, how often it was answered (every kept sitting, and the latest answer to an exercise), its share wrong (*free writing* for one, *—* with no answers), the wrong answers given most (*“overcome” 9 · “get” 4*) and its disputes (*1 waiting in the Inbox · 1 approved*), the most often wrong first.
+- **Course progress** (`.instFacts`): enrolled and since when, complete (with its certificate), how far, articles tested out from the pre-test, time spent (with what of it was in the Writer), and where the learner stopped: their next step once nothing was done in the course for 30 days.
+- **Qualified helpers, live** (`.instPeople`): the helpers, and admins with helper hours, who finished the course (the owner by this machine's Learning; others once the roster records their courses, L8), each with their status now as the Queue console has it, shown by shape in the ink (`.instLive`: filled active, half filled on a break, a ring idle, a dashed ring inactive) and in words.
+
+**Only an instructor writes the courses**: acting as someone on the roster who is not an active instructor, the console shows only *Only an instructor writes Learning’s courses…* (the server refuses their saves, 403).
+
 ## Ordering
 
 Every list orders by the **grip** (drag) or **Alt + Up / Down** on the grip, inside its own list only: an item dropped on another list is ignored (use **Move to**). A curriculum's course list and an item's Requires list order the *references*, not the items. Requires that no longer come before their item (after a reorder) are dropped.

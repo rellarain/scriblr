@@ -7,8 +7,9 @@ export function getTraining(): Promise<TrainingState> {
 }
 
 // Replaces the curricula and courses; the progress is kept, minus what names something that is gone.
-export function saveTrainingContent(draft: TrainingContentDraft): Promise<TrainingState> {
-  return api.put<TrainingState>('/training/content', draft)
+// Only an instructor writes the courses (LUI L7): `adminId` is the staff member acting (the owner when none is given).
+export function saveTrainingContent(draft: TrainingContentDraft, adminId?: string): Promise<TrainingState> {
+  return api.put<TrainingState>('/training/content', draft, adminId ? { 'X-Admin-Id': adminId } : undefined)
 }
 
 export function enrol(courseId: string): Promise<TrainingState> {
