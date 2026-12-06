@@ -15,8 +15,8 @@ const resources: ResourcesFile = {
   assessments: {},
 }
 const training: TrainingContent = {
-  schemaVersion: 2, curricula: [],
-  courses: [{ id: 'c1', title: 'Plotting', description: '', hue: null, projects: [], exams: [], modules: [{ id: 'm1', title: 'Acts', description: '', tests: [], lessons: [{ id: 'l1', title: 'Three acts', description: '', body: '#### The middle\n\ntext', exercises: [], quizzes: [] }] }] }],
+  schemaVersion: 3, curricula: [],
+  courses: [{ id: 'c1', title: 'Plotting', description: '', hue: null, requires: [], waitHours: 0, covers: {}, projects: [], exams: [], modules: [{ id: 'm1', title: 'Acts', description: '', requires: [], tests: [], lessons: [{ id: 'l1', title: 'Three acts', description: '', intro: '#### The middle\n\ntext', requires: [], articles: [], quizzes: [] }] }] }],
 }
 const ctx = (over: Partial<LinkContext> = {}): LinkContext => ({ resources, training, headings: [], ...over })
 const link = (text: string) => linksIn(parseInline(text))[0]

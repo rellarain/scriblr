@@ -77,16 +77,17 @@ def _old_training() -> dict:
 
 
 def test_an_old_training_file_is_converted_and_extra_quizzes_are_merged(client: TestClient, app_data_root: Path) -> None:
+    # A schema 1 file goes through the markup upgrade, then the LUI round's (schema 3): its lesson material becomes the introduction.
     path = app_data_root / "training.json"
     path.write_text(json.dumps(_old_training()), encoding="utf-8")
     content = client.get("/api/training").json()["content"]
-    assert content["schemaVersion"] == 2
+    assert content["schemaVersion"] == 3
     assert content["curricula"][0]["description"] == "Learn \\*this\\*"
     course = content["courses"][0]
     assert course["description"] == "\\# not a heading"
     lesson = course["modules"][0]["lessons"][0]
-    assert lesson["body"] == "###### Lesson\n\n\" a quote"
-    assert lesson["exercises"][0]["description"] == "Do ? this"
+    assert lesson["intro"] == "###### Lesson\n\n\" a quote"
+    assert lesson["articles"] == []
     assert [q["id"] for q in lesson["quizzes"]] == ["q1"]
     assert lesson["quizzes"][0]["text"] == "##### Quiz 2\n\n##### Quiz 3\n\nLast"
     tests = course["modules"][0]["tests"]
@@ -106,9 +107,8 @@ def test_a_field_that_would_go_over_its_limit_keeps_its_old_text(client: TestCli
     assert client.get("/api/training").json()["content"]["courses"][0]["description"] == long
 
 
-def test_a_new_install_writes_the_markup_seed(client: TestClient, app_data_root: Path) -> None:
+def test_a_new_install_writes_the_current_seed(client: TestClient, app_data_root: Path) -> None:
     content = client.get("/api/training").json()["content"]
-    lesson = content["courses"][0]["modules"][0]["lessons"][0]
-    assert lesson["body"].startswith("#### Lesson 1")
-    assert all(len(m["tests"]) <= 1 for c in content["courses"] for m in c["modules"])
+    assert content["schemaVersion"] == 3 and content["courses"] == []
     assert not (app_data_root / "training.before-markup.json").exists()
+    assert not (app_data_root / "training.before-lui.json").exists()

@@ -1,7 +1,7 @@
 import {
-  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CalendarIcon, CatalogIcon, CheckIcon, CheckboxIcon, GearIcon, HelpIcon, NoteIcon, OutlineIcon, PageIcon, PlusIcon, QuestionIcon, RevisionIcon, StackIcon, TicketIcon,
+  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CalendarIcon, CatalogIcon, CheckIcon, CheckboxIcon, GearIcon, HelpIcon, NoteIcon, OutlineIcon, PageIcon, PencilIcon, PlusIcon, QuestionIcon, RevisionIcon, StackIcon, TicketIcon,
 } from '../../icons'
-import type { TrainingCourse, TrainingLesson, TrainingModule } from '../../../api/types'
+import type { TrainingArticle, TrainingCourse, TrainingLesson, TrainingModule } from '../../../api/types'
 import ThemeSettingsPanel from '../../../theme/ThemeSettingsPanel'
 import RoleSchedule from '../../../schedule/RoleSchedule'
 import HelpTile from '../../../components/help/HelpTile'
@@ -9,7 +9,8 @@ import Markup from '../../../components/markup/Markup'
 import { HELP_TARGETS } from '../../../channels/helpTargets'
 import { useTabbedLevel, type LevelTab } from '../writer/levels/LevelTabs'
 import { LearningAbout, LearningAssessments, LearningEmpty, LearningList, LearningMaterial, LearningPage, type DoneAction, type LearningRow } from './LearningPage'
-import { courseProgress, looseCourses, progressText } from './learningContent'
+import { courseProgress, looseCourses, practicesOf, progressText } from './learningContent'
+import { describeCheck } from './practiceChecks'
 import { LEARNING_PAGES } from './learningPages'
 import type { LearningLevel } from './learningPath'
 import { LEARNING_KEY_PREFIX, type LearningState } from './useLearningState'
@@ -18,7 +19,7 @@ import { LEARNING_KEY_PREFIX, type LearningState } from './useLearningState'
 // The page behind a tab says what it is and lists what is on it; what there is to open (a module, a lesson) opens the next level, and a thing
 // that can be marked complete has a button for it.
 
-const DESK_HELP = 'The Learning desk shows the courses you are enrolled in; the catalog lists every course, grouped in its curricula. Open a course to see its modules, exams and projects, then a module for its lessons and tests, and a lesson for its material, quizzes and exercises.'
+const DESK_HELP = 'The Learning desk shows the courses you are enrolled in; the catalog lists every course, grouped in its curricula. Open a course to see its modules, its project and its exam, then a module for its lessons and test, a lesson for its introduction, articles and quiz, and an article for its reading, exercises and practice.'
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
@@ -111,17 +112,24 @@ export function courseTabs(t: LearningState, course: TrainingCourse): LevelTab[]
       render: () => <LearningPage page="exams"><LearningAssessments label={`Exams of ${course.title}`} items={course.exams} progress={t.progress} none="No exams yet." /></LearningPage>,
     },
     {
-      id: 'projects', label: 'Projects', Icon: BriefcaseIcon,
-      render: () => (
-        <LearningPage page="project">
-          {course.projects.length === 0
-            ? <LearningEmpty>No projects yet.</LearningEmpty>
-            : <LearningList
-              label={`Projects of ${course.title}`} openLabel={title => `Open ${title}`} Icon={BriefcaseIcon}
-              rows={course.projects.map(p => ({ id: p.id, title: p.title, about: p.description, detail: plural(p.exerciseIds.length, 'exercise'), onOpen: () => t.openProject(p.id), done: doneAction(t, p.id, p.title) }))}
-            />}
-        </LearningPage>
-      ),
+      id: 'project', label: 'Project', Icon: BriefcaseIcon,
+      render: () => {
+        const placed = practicesOf(course)
+        return (
+          <LearningPage page="project">
+            {course.projects[0] && <LearningAbout text={course.projects[0].description} />}
+            {placed.length === 0
+              ? <LearningEmpty>No practice yet.</LearningEmpty>
+              : <LearningList
+                label={`Practice of ${course.title}`} openLabel={title => `Open ${title}`} Icon={PencilIcon}
+                rows={placed.map(p => ({
+                  id: p.practice.id, title: p.article.title, about: p.practice.text, detail: `${p.lesson.title} · ${plural(p.practice.checks.length, 'check')}`,
+                  onOpen: () => t.openArticleIn(course.id, p.module.id, p.lesson.id, p.article.id), done: doneAction(t, p.practice.id, `the practice of ${p.article.title}`),
+                }))}
+              />}
+          </LearningPage>
+        )
+      },
     },
   ]
 }
@@ -143,7 +151,7 @@ export function moduleTabs(t: LearningState, mod: TrainingModule): LevelTab[] {
       ),
     },
     {
-      id: 'tests', label: 'Tests', Icon: CheckboxIcon,
+      id: 'tests', label: 'Test', Icon: CheckboxIcon,
       render: () => <LearningPage page="tests"><LearningAssessments label={`Tests of ${mod.title}`} items={mod.tests} progress={t.progress} none="No tests yet." /></LearningPage>,
     },
   ]
@@ -152,30 +160,69 @@ export function moduleTabs(t: LearningState, mod: TrainingModule): LevelTab[] {
 export function lessonTabs(t: LearningState, lesson: TrainingLesson): LevelTab[] {
   return [
     {
-      id: 'material', label: 'Material', Icon: PageIcon,
+      id: 'articles', label: 'Articles', Icon: PageIcon,
       render: () => (
         <LearningPage page="lesson" done={doneAction(t, lesson.id, lesson.title)}>
           <LearningAbout text={lesson.description} />
-          {lesson.body.trim() === '' ? <LearningEmpty>No material yet.</LearningEmpty> : <LearningMaterial source={lesson.body} title={lesson.title} />}
+          {lesson.intro.trim() !== '' && <LearningMaterial source={lesson.intro} title={`${lesson.title}: introduction`} />}
+          {lesson.articles.length === 0
+            ? <LearningEmpty>No articles yet.</LearningEmpty>
+            : <LearningList
+              label={`Articles of ${lesson.title}`} openLabel={title => `Open ${title}`} Icon={PageIcon}
+              rows={lesson.articles.map(a => ({ id: a.id, title: a.title, about: a.description, onOpen: () => t.openArticle(a.id), done: doneAction(t, a.id, a.title) }))}
+            />}
         </LearningPage>
       ),
     },
     {
-      id: 'quizzes', label: 'Quizzes', Icon: QuestionIcon,
-      render: () => <LearningPage page="quizzes"><LearningAssessments label={`Quizzes of ${lesson.title}`} items={lesson.quizzes} progress={t.progress} none="No quizzes yet." /></LearningPage>,
+      id: 'quizzes', label: 'Quiz', Icon: QuestionIcon,
+      render: () => <LearningPage page="quizzes"><LearningAssessments label={`Quiz of ${lesson.title}`} items={lesson.quizzes} progress={t.progress} none="No quiz yet." /></LearningPage>,
+    },
+  ]
+}
+
+export function articleTabs(t: LearningState, article: TrainingArticle): LevelTab[] {
+  return [
+    {
+      id: 'reading', label: 'Reading', Icon: BookOpenIcon,
+      render: () => (
+        <LearningPage page="article" done={doneAction(t, article.id, article.title)}>
+          <LearningAbout text={article.description} />
+          {article.body.trim() === '' ? <LearningEmpty>No reading yet.</LearningEmpty> : <LearningMaterial source={article.body} title={article.title} />}
+        </LearningPage>
+      ),
     },
     {
       id: 'exercises', label: 'Exercises', Icon: RevisionIcon,
       render: () => (
-        <LearningPage page="exercise">
-          {lesson.exercises.length === 0
-            ? <LearningEmpty>No exercises yet.</LearningEmpty>
-            : <LearningList
-              label={`Exercises of ${lesson.title}`} openLabel={title => `Open ${title}`} Icon={RevisionIcon}
-              rows={lesson.exercises.map(e => ({ id: e.id, title: e.title, about: e.description, onOpen: () => t.openExercise(e.id), done: doneAction(t, e.id, e.title) }))}
-            />}
+        <LearningPage page="exercises">
+          {article.exercises.text.trim() === '' ? <LearningEmpty>No exercises yet.</LearningEmpty> : <LearningMaterial source={article.exercises.text} title={`Exercises of ${article.title}`} />}
         </LearningPage>
       ),
+    },
+    {
+      id: 'practice', label: 'Practice', Icon: PencilIcon,
+      render: () => {
+        const practice = article.practice
+        return (
+          <LearningPage page="practice" done={practice ? doneAction(t, practice.id, `the practice of ${article.title}`) : undefined}>
+            {!practice
+              ? <LearningEmpty>This article has no practice.</LearningEmpty>
+              : (
+                <>
+                  {practice.text.trim() !== '' && <LearningMaterial source={practice.text} title={`Practice of ${article.title}`} />}
+                  {practice.checks.length === 0
+                    ? <LearningEmpty>No checks yet.</LearningEmpty>
+                    : (
+                      <ul className="lrList" aria-label={`Checks of the practice of ${article.title}`}>
+                        {practice.checks.map(c => <li key={c.id} className="lrRow lrRow--static"><span className="lrRowText lrRowText--static"><span className="lrRowTitle">{describeCheck(c)}</span></span></li>)}
+                      </ul>
+                    )}
+                </>
+              )}
+          </LearningPage>
+        )
+      },
     },
   ]
 }
@@ -186,16 +233,17 @@ export { doneAction }
 export const deskLine = (t: LearningState) => `${t.content.courses.filter(c => t.isEnrolled(c.id)).length} of ${plural(t.content.courses.length, 'course')} enrolled.`
 export const courseLine = (t: LearningState, course: TrainingCourse) => {
   const p = courseProgress(course, t.progress)
-  return `${plural(p.modules, 'module')} and ${plural(p.projects, 'project')}; ${progressText(course, t.progress).toLowerCase()}.`
+  return `${plural(p.modules, 'module')} and ${plural(p.articles, 'article')}; ${progressText(course, t.progress).toLowerCase()}.`
 }
 
 // The tab each level opens with. A constant, not the first of the tabs given: the hook of a level that is not on the path still runs (with no tabs),
 // and the state it keeps from then on must be what the level has once it is.
-const FIRST_TAB: Record<Exclude<LearningLevel, 'practice'>, string> = { desk: 'courses', course: 'modules', module: 'lessons', lesson: 'material' }
+const FIRST_TAB: Record<LearningLevel, string> = { desk: 'courses', course: 'modules', module: 'lessons', lesson: 'articles', article: 'reading' }
 
 // A level's tabs and the tiles they open. `tabs` is null for a level that is not on the path (folded to Min).
-export function useLearningTabs(level: Exclude<LearningLevel, 'practice'>, tabs: LevelTab[] | null, size: 'min' | 'mid' | 'max') {
+export function useLearningTabs(level: LearningLevel, tabs: LevelTab[] | null, size: 'min' | 'mid' | 'max') {
   const list = tabs ?? [{ id: FIRST_TAB[level], label: '', Icon: PageIcon, render: () => null }]
-  // (The Course level's first tab was called Curriculum, and what was stored under its name is of no use to the tab that replaced it: a key of its own.)
-  return useTabbedLevel({ storageKey: `${LEARNING_KEY_PREFIX}.${level === 'course' ? 'courseTabs' : level}`, tabs: list, size: tabs ? size : 'min', defaultOpen: [FIRST_TAB[level]], defaultTab: FIRST_TAB[level] })
+  // (A level whose tabs were renamed keeps its new tabs under a key of its own: the Course level's first tab was Curriculum, the Lesson's Material.)
+  const key = level === 'course' ? 'courseTabs' : level === 'lesson' ? 'lessonTabs' : level
+  return useTabbedLevel({ storageKey: `${LEARNING_KEY_PREFIX}.${key}`, tabs: list, size: tabs ? size : 'min', defaultOpen: [FIRST_TAB[level]], defaultTab: FIRST_TAB[level] })
 }

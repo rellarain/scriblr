@@ -27,9 +27,9 @@ describe('the local account (UUI U1)', () => {
   })
 
   it('shows the curricula of the services the plan holds, and the courses in them or in none', () => {
-    const course = (id: string) => ({ id, title: id, description: '', hue: null, modules: [], projects: [], exams: [] })
+    const course = (id: string) => ({ id, title: id, description: '', hue: null, requires: [], waitHours: 0, covers: {}, modules: [], projects: [], exams: [] })
     const content: TrainingContent = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       curricula: [
         { id: 'u', title: 'User', description: '', hue: null, service: 'user', courseIds: ['u1'] },
         { id: 'w', title: 'Writer', description: '', hue: null, service: 'writer', courseIds: ['w1', 'both'] },

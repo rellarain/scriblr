@@ -1,45 +1,89 @@
-import type { CurriculumService, TrainingAttempt, TrainingContent, TrainingContentDraft, TrainingCourse, TrainingProgress, TrainingState } from '../api/types'
+import type {
+  CurriculumService, PracticeCheck, TrainingArticle, TrainingAssessment, TrainingAttempt, TrainingContent, TrainingContentDraft, TrainingCourse, TrainingPractice, TrainingProgress,
+  TrainingState,
+} from '../api/types'
 import { COMPLETABLE, indexOf } from '../assets/Interfaces/learning/learningContent'
 import type { MockAnswer } from './mockPresets'
 
 // A pretend Learning API (`/api/training`, under its old name), shared by the design system's previews (mockBackend.ts) and the tests (test/learningBackend.ts): the
 // courses and one learner's progress live in memory and answer the way the server does, every route with the whole state. A route returns its
-// status and JSON body. The first load is seeded as the backend seeds it: five curricula, a placeholder course each.
+// status and JSON body. `seedContent` is what the backend seeds (the curricula, no courses: the instructors write them); `sampleContent` adds a
+// course in the LUI round's shape for the previews and tests (sample wording, not real courses).
 
 const ok = (body: unknown): MockAnswer => ({ status: 200, body })
 const fail = (status: number, detail: string): MockAnswer => ({ status, body: { detail } })
 const AT = '2026-11-02T12:00:00.000Z'
 
-const SEED: Array<[string, string, number]> = [['user', 'User', 200], ['reader', 'Reader', 280], ['translator', 'Translator', 160], ['writer', 'Writer', 30], ['admin', 'Admin', 340]]
+const SEED: Array<[string, string, number, CurriculumService]> = [['user', 'User', 200, 'user'], ['writer', 'Writer', 30, 'writer'], ['reader', 'Reader', 280, 'reader'], ['admin', 'Admin', 340, 'user']]
 
 export function seedContent(): TrainingContent {
-  const courses: TrainingCourse[] = []
-  const curricula = SEED.map(([key, role, hue]) => {
-    const c = `${key}-c1`, m = `${c}-m1`, l = `${m}-l1`
-    courses.push({
-      id: c, title: `${role} Course 1`, description: `The first ${role.toLowerCase()} course.`, hue: null,
-      modules: [{
-        id: m, title: 'Module 1', description: 'Placeholder module.',
-        lessons: [{
-          id: l, title: 'Lesson 1', description: 'Placeholder lesson.', body: `#### Lesson 1\n\nPlaceholder material for the ${role.toLowerCase()} course.`,
-          exercises: [{ id: `${l}-e1`, title: 'Exercise 1', description: 'Placeholder exercise.' }],
-          quizzes: [{ id: `${l}-q1`, title: 'Quiz 1', description: 'Placeholder quiz.', passMark: 70, text: `????#qs01 Which of these is a scene?\n?! A quarrel that ends a friendship\n!! Something is different afterwards.\n?? A list of the castle's rooms\n!! Nothing changes.` }],
-        }],
-        tests: [{ id: `${m}-t1`, title: 'Test 1', description: 'Placeholder test.', passMark: 70, text: '' }],
-      }],
-      projects: [{ id: `${c}-p1`, title: 'Project 1', description: 'Placeholder project.', exerciseIds: [`${l}-e1`] }],
-      exams: [{ id: `${c}-x1`, title: 'Exam 1', description: 'Placeholder exam.', passMark: 70, text: '' }],
-    })
-    return { id: key, title: `${role} Training`, description: `Access ${role.toLowerCase()} training resources here.`, hue, service: (key === 'writer' || key === 'reader' ? key : 'user') as CurriculumService, courseIds: [c] }
-  })
-  return { schemaVersion: 2, curricula, courses }
+  return {
+    schemaVersion: 3,
+    curricula: SEED.map(([id, role, hue, service]) => ({ id, title: `${role} Training`, description: `Access ${role.toLowerCase()} training resources here.`, hue, service, courseIds: [] })),
+    courses: [],
+  }
 }
 
-export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 2, enrolled: {}, completed: {}, attempts: {} })
+const bank = (id: string, title: string, text = ''): TrainingAssessment => ({ id, title, description: '', passMark: 70, text, draw: 0 })
+const article = (id: string, title: string, body: string, questions: string, practice: TrainingPractice | null = null): TrainingArticle => ({
+  id, title, description: '', body, exercises: { id: `${id}-ex`, text: questions }, practice,
+})
+const check = (id: string, area: PracticeCheck['area'], what: string, count = 1, within = '', fields: string[] = []): PracticeCheck => ({ id, area, what, count, within, fields })
+
+// "Scenes that turn" (writing, two modules) and "Close reading" (reading, one): sample wording to show every part of a course.
+export function sampleCourses(): TrainingCourse[] {
+  return [
+    {
+      id: 'scenes', title: 'Scenes that turn', description: 'How a scene turns a character’s fortunes.', hue: null, requires: [], waitHours: 24, covers: {},
+      modules: [
+        {
+          id: 'scenes-m1', title: 'Goals and stakes', description: '', requires: [],
+          tests: [bank('scenes-t1', 'Goals and stakes', '????#qt01 What does a character chase on the surface?\n?! Their want\n?? Their need')],
+          lessons: [{
+            id: 'scenes-l1', title: 'Wants and needs', description: '', requires: [], intro: 'A character wants one thing and needs another.',
+            quizzes: [{ ...bank('scenes-q1', 'Wants and needs', `????#qs01 Which of these is a scene?\n?! A quarrel that ends a friendship\n!! Something is different afterwards.\n?? A list of the castle's rooms\n!! Nothing changes.`), draw: 1 }],
+            articles: [
+              article('scenes-a1', 'The want', 'What the character chases on the surface.', '????#qw01 Which can a character get without changing?\n?! A want\n?? A need',
+                { id: 'scenes-a1-pr', text: 'Give your hero a want of their own.', checks: [check('c1', 'world', 'character', 1, '', ['Goal'])] }),
+              article('scenes-a2', 'The need', 'What the character must face to change.', '????#qn01 A need is what the character must ____ to change.\n? Type a word\n! face\n! learn'),
+            ],
+          }],
+        },
+        {
+          id: 'scenes-m2', title: 'Turning points', description: '', requires: ['scenes-m1'], tests: [],
+          lessons: [{
+            id: 'scenes-l2', title: 'Collisions', description: '', requires: [], intro: 'When a want and a need can no longer both be had.', quizzes: [],
+            articles: [article('scenes-a3', 'When they collide', 'Build toward it in three beats.', '', { id: 'scenes-a3-pr', text: 'Give a scene of your project a collision.', checks: [check('c1', 'outline', 'scene', 2, 'Chapter 3'), check('c2', 'draft', 'words', 300)] })],
+          }],
+        },
+      ],
+      projects: [{ id: 'scenes-p', title: 'Lighthouse Exercises', description: '' }],
+      exams: [bank('scenes-x', 'Scenes that turn', '?????@training@scenes@scenes-m1@scenes-l1@scenes-a1#qw01')],
+    },
+    {
+      id: 'close', title: 'Close reading', description: 'Reading for how a book works.', hue: null, requires: [], waitHours: 0, covers: {},
+      modules: [{
+        id: 'close-m1', title: 'Narrators', description: '', requires: [], tests: [],
+        lessons: [{ id: 'close-l1', title: 'Who is telling', description: '', requires: [], intro: '', quizzes: [], articles: [article('close-a1', 'Unreliable narrators', 'A narrator the reader learns to doubt.', '')] }],
+      }],
+      projects: [], exams: [],
+    },
+  ]
+}
+
+export function sampleContent(): TrainingContent {
+  const content = seedContent()
+  content.courses = sampleCourses()
+  content.curricula.find(c => c.id === 'writer')!.courseIds = ['scenes']
+  content.curricula.find(c => c.id === 'reader')!.courseIds = ['close']
+  return content
+}
+
+export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {} })
 
 const ASSESSMENT_KINDS = ['quiz', 'test', 'exam']
 
-export function createMockLearning(initial: TrainingContent = seedContent(), progress: TrainingProgress = emptyProgress()) {
+export function createMockLearning(initial: TrainingContent = sampleContent(), progress: TrainingProgress = emptyProgress()) {
   const state: TrainingState = { content: structuredClone(initial), progress: structuredClone(progress) }
   const snapshot = () => structuredClone(state)
 
@@ -50,7 +94,7 @@ export function createMockLearning(initial: TrainingContent = seedContent(), pro
     if (parts.length === 0 && method === 'GET') return ok(snapshot())
     if (what === 'content' && method === 'PUT') {
       const draft = body as TrainingContentDraft
-      state.content = { schemaVersion: 2, curricula: structuredClone(draft.curricula), courses: structuredClone(draft.courses) }
+      state.content = { schemaVersion: 3, curricula: structuredClone(draft.curricula), courses: structuredClone(draft.courses) }
       const kept = indexOf(state.content)
       const kind = (i: string) => kept.get(i)?.kind
       state.progress.enrolled = Object.fromEntries(Object.entries(state.progress.enrolled).filter(([i]) => kind(i) === 'course'))
@@ -70,7 +114,7 @@ export function createMockLearning(initial: TrainingContent = seedContent(), pro
     }
     if (what === 'completions') {
       if (!found) return fail(404, `no item '${id}'`)
-      if (!COMPLETABLE.includes(found.kind)) return fail(422, `'${id}' is a ${found.kind}, not a course, module, lesson, exercise or project`)
+      if (!COMPLETABLE.includes(found.kind)) return fail(422, `'${id}' is a ${found.kind}, not a course, module, lesson, article or practice`)
       if (method === 'PUT') state.progress.completed[id] ??= AT
       else if (method === 'DELETE') delete state.progress.completed[id]
       else return fail(405, 'method not allowed')

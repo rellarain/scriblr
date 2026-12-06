@@ -1,5 +1,5 @@
 import type { AccountPlan, AccountView, CurriculumService, TrainingCourse, TrainingProject, TrainingState } from '../api/types'
-import { courseProgress, curriculaOf, indexOf, progressText } from '../assets/Interfaces/learning/learningContent'
+import { courseProgress, curriculaOf, indexOf, practicesOf, progressText } from '../assets/Interfaces/learning/learningContent'
 import { MAX_STEP } from '../lib/plans'
 import { addDays, weekOf } from '../lib/projection'
 import type { RoleKey } from '../schedule/roleCalendar'
@@ -46,11 +46,12 @@ export interface BuiltRow {
 export function builtRows(state: TrainingState, placements: Placements): BuiltRow[] {
   return enrolledCourses(state).flatMap(course => course.projects.map(project => {
     const completeAt = state.progress.completed[course.id] ?? null
-    const done = project.exerciseIds.filter(id => state.progress.completed[id]).length
+    const practice = practicesOf(course)
+    const done = practice.filter(p => state.progress.completed[p.practice.id]).length
     const placed = placements[project.id]
     const service = serviceOf(state, course)
     const built: BuiltState = placed ? (placed.projectId ? 'placed' : 'cleared') : completeAt && service === 'writer' ? 'pending' : 'building'
-    return { course, project, service, done, total: project.exerciseIds.length, state: built, projectId: placed?.projectId ?? null, completeAt }
+    return { course, project, service, done, total: practice.length, state: built, projectId: placed?.projectId ?? null, completeAt }
   }))
 }
 

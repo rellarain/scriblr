@@ -61,7 +61,7 @@ describe('the Portfolio', () => {
     render(<Portfolio />)
     await waitFor(() => expect(within(card('Story Basics Workbook')).getByText('On a shelf')).toBeTruthy())
     expect(posts().map(c => c.body)).toEqual([{ title: 'Story Basics Workbook' }])
-    expect(within(card('Lighthouse Exercises')).getByText(/1 of 2 exercises/)).toBeTruthy()
+    expect(within(card('Lighthouse Exercises')).getByText(/1 of 2 practice met/)).toBeTruthy()
     expect(within(card('Lighthouse Exercises')).getByRole('button', { name: 'Open the course' })).toBeTruthy()
 
     const opened = vi.fn()

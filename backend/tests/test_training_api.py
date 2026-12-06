@@ -25,27 +25,61 @@ def _draft(content: dict) -> dict:
     return {"curricula": content["curricula"], "courses": content["courses"]}
 
 
+def _assessment(aid: str, title: str, **extra) -> dict:
+    return {"id": aid, "title": title, "description": "", "passMark": 70, "text": "???? A question\n?! Yes\n?? No", "draw": 0, **extra}
+
+
+def _article(aid: str, title: str, practice: bool = False) -> dict:
+    out = {"id": aid, "title": title, "description": "", "body": "The reading.", "exercises": {"id": f"{aid}-ex", "text": "???? Right?\n?! Yes"}, "practice": None}
+    if practice:
+        out["practice"] = {"id": f"{aid}-pr", "text": "Do it on the project.", "checks": [
+            {"id": "c1", "area": "outline", "what": "chapter", "count": 1, "within": "", "fields": []},
+        ]}
+    return out
+
+
+def _course(cid: str = "scenes", title: str = "Scenes that turn") -> dict:
+    """A course in the LUI round's shape: two modules, the second with two lessons; articles with exercises, one with practice."""
+    return {
+        "id": cid, "title": title, "description": "", "hue": None, "requires": [], "waitHours": 0, "covers": {},
+        "modules": [
+            {"id": f"{cid}-m1", "title": "Goals", "description": "", "requires": [], "tests": [_assessment(f"{cid}-t1", "Goals")], "lessons": [
+                {"id": f"{cid}-l1", "title": "Wants and needs", "description": "", "intro": "A turn.", "requires": [],
+                 "quizzes": [_assessment(f"{cid}-q1", "Wants")], "articles": [_article(f"{cid}-a1", "The want", practice=True), _article(f"{cid}-a2", "The need")]},
+            ]},
+            {"id": f"{cid}-m2", "title": "Turns", "description": "", "requires": [], "tests": [], "lessons": [
+                {"id": f"{cid}-l2", "title": "Turns", "description": "", "intro": "", "requires": [], "quizzes": [], "articles": [_article(f"{cid}-a3", "Reversals")]},
+                {"id": f"{cid}-l3", "title": "Collisions", "description": "", "intro": "", "requires": [], "quizzes": [], "articles": []},
+            ]},
+        ],
+        "projects": [{"id": f"{cid}-p", "title": "Lighthouse Exercises", "description": ""}],
+        "exams": [_assessment(f"{cid}-x", "The exam")],
+    }
+
+
+@pytest.fixture
+def course(client: TestClient) -> dict:
+    """The seed with one course saved in the writer curriculum."""
+    content = _content(client)
+    content["courses"] = [_course()]
+    next(c for c in content["curricula"] if c["id"] == "writer")["courseIds"] = ["scenes"]
+    saved = client.put("/api/training/content", json=_draft(content))
+    assert saved.status_code == 200, saved.text
+    return saved.json()["content"]
+
+
 # ---------------------------------------------------------------- the courses
 
 
-def test_the_first_load_seeds_five_curricula_each_with_a_course(client: TestClient, app_data_root: Path) -> None:
+def test_the_first_load_seeds_the_curricula_with_no_courses(client: TestClient, app_data_root: Path) -> None:
     body = client.get("/api/training").json()
     content = body["content"]
-    assert content["schemaVersion"] == 2
-    assert [c["id"] for c in content["curricula"]] == ["user", "reader", "translator", "writer", "admin"]
-    assert [c["title"] for c in content["curricula"]] == ["User Training", "Reader Training", "Translator Training", "Writer Training", "Admin Training"]
-    assert [c["hue"] for c in content["curricula"]] == [200, 280, 160, 30, 340]
-    writer = next(c for c in content["courses"] if c["id"] == "writer-c1")
-    assert [m["id"] for m in writer["modules"]] == ["writer-c1-m1"]
-    lesson = writer["modules"][0]["lessons"][0]
-    assert lesson["id"] == "writer-c1-m1-l1" and lesson["body"].startswith("#### Lesson 1")
-    assert [e["id"] for e in lesson["exercises"]] == ["writer-c1-m1-l1-e1"]
-    assert [q["id"] for q in lesson["quizzes"]] == ["writer-c1-m1-l1-q1"]
-    assert [t["id"] for t in writer["modules"][0]["tests"]] == ["writer-c1-m1-t1"]
-    assert [x["id"] for x in writer["exams"]] == ["writer-c1-x1"]
-    assert writer["projects"][0]["exerciseIds"] == ["writer-c1-m1-l1-e1"]
-    assert all(a["passMark"] == 70 for a in lesson["quizzes"] + writer["exams"])
-    assert body["progress"] == {"schemaVersion": 2, "enrolled": {}, "completed": {}, "attempts": {}}
+    assert content["schemaVersion"] == 3
+    assert [c["id"] for c in content["curricula"]] == ["user", "writer", "reader", "admin"]
+    assert [c["title"] for c in content["curricula"]] == ["User Training", "Writer Training", "Reader Training", "Admin Training"]
+    assert [c["service"] for c in content["curricula"]] == ["user", "writer", "reader", "user"]
+    assert content["courses"] == [] and all(c["courseIds"] == [] for c in content["curricula"])
+    assert body["progress"] == {"schemaVersion": 3, "enrolled": {}, "completed": {}, "attempts": {}}
     assert (app_data_root / "training.json").exists()
 
 
@@ -58,74 +92,106 @@ def test_the_seed_is_stable_across_calls_and_processes(client: TestClient, app_d
     assert TestClient(other).get("/api/training").json() == first
 
 
-def test_saving_the_courses_round_trips_and_is_kept(client: TestClient, app_data_root: Path, storage_root: Path) -> None:
-    content = _content(client)
-    content["curricula"].append({"id": "craft", "title": "Craft", "description": "How to write.", "hue": 90, "courseIds": ["plot-101", "writer-c1"]})
-    content["courses"].append({
-        "id": "plot-101", "title": "Plotting 101", "description": "", "hue": None,
-        "modules": [{"id": "plot-101-m1", "title": "Structure", "description": "", "tests": [], "lessons": [
-            {"id": "plot-101-m1-l1", "title": "Acts", "description": "", "body": "Three acts.", "quizzes": [],
-             "exercises": [{"id": "plot-101-m1-l1-e1", "title": "Beats", "description": ""}]},
-        ]}],
-        "projects": [{"id": "plot-101-p1", "title": "A plot", "description": "", "exerciseIds": ["plot-101-m1-l1-e1"]}],
-        "exams": [],
-    })
-    saved = client.put("/api/training/content", json=_draft(content))
-    assert saved.status_code == 200
-    assert saved.json()["content"]["schemaVersion"] == 2
-    assert [c["id"] for c in saved.json()["content"]["curricula"]][-1] == "craft"
-    assert (app_data_root / "training.json").exists()
+def test_a_course_in_the_new_shape_round_trips_and_is_kept(client: TestClient, course: dict, app_data_root: Path, storage_root: Path) -> None:
+    saved = course["courses"][0]
+    assert saved == {**_course(), "covers": {}}
+    lesson = saved["modules"][0]["lessons"][0]
+    assert lesson["intro"] == "A turn." and [a["id"] for a in lesson["articles"]] == ["scenes-a1", "scenes-a2"]
+    assert lesson["articles"][0]["practice"]["checks"][0]["what"] == "chapter"
     again = create_app()
     again.dependency_overrides[get_storage_root] = lambda: storage_root
     again.dependency_overrides[get_app_data_storage_root] = lambda: app_data_root
-    assert TestClient(again).get("/api/training").json()["content"] == saved.json()["content"]
+    assert TestClient(again).get("/api/training").json()["content"] == course
 
 
 def test_a_client_cannot_set_the_schema_version(client: TestClient, app_data_root: Path) -> None:
     client.put("/api/training/content", json={**_draft(_content(client)), "schemaVersion": 99})
-    assert json.loads((app_data_root / "training.json").read_text(encoding="utf-8"))["schemaVersion"] == 2
+    assert json.loads((app_data_root / "training.json").read_text(encoding="utf-8"))["schemaVersion"] == 3
 
 
 def _bad(client: TestClient, change) -> str:
     content = _content(client)
     change(content)
     resp = client.put("/api/training/content", json=_draft(content))
-    assert resp.status_code == 422
+    assert resp.status_code == 422, resp.text
     return json.dumps(resp.json())
 
 
-def test_ids_are_unique_across_the_whole_document(client: TestClient) -> None:
+def test_ids_are_unique_across_the_whole_document(client: TestClient, course: dict) -> None:
     def clash(c: dict) -> None:
-        c["courses"][0]["modules"][0]["lessons"][0]["id"] = c["courses"][1]["id"]
+        c["courses"][0]["modules"][0]["lessons"][0]["articles"][1]["exercises"]["id"] = "scenes-a1"
     assert "used twice" in _bad(client, clash)
 
     def curriculum_clash(c: dict) -> None:
-        c["curricula"][0]["id"] = "writer-c1"
+        c["curricula"][0]["id"] = "scenes"
     assert "used twice" in _bad(client, curriculum_clash)
 
 
-def test_a_curriculum_can_only_name_courses_that_exist_once(client: TestClient) -> None:
+def test_a_curriculum_can_only_name_courses_that_exist_once(client: TestClient, course: dict) -> None:
     assert "not a course" in _bad(client, lambda c: c["curricula"][0]["courseIds"].append("nope"))
-    assert "twice" in _bad(client, lambda c: c["curricula"][0]["courseIds"].append(c["curricula"][0]["courseIds"][0]))
+    assert "twice" in _bad(client, lambda c: c["curricula"][1]["courseIds"].append("scenes"))
 
 
-def test_a_project_can_only_name_exercises_of_its_own_course(client: TestClient) -> None:
-    def foreign(c: dict) -> None:
-        c["courses"][0]["projects"][0]["exerciseIds"] = [c["courses"][1]["modules"][0]["lessons"][0]["exercises"][0]["id"]]
-    assert "not an exercise of its course" in _bad(client, foreign)
+def test_prerequisites_name_earlier_items_and_other_courses(client: TestClient, course: dict) -> None:
+    def ok(c: dict) -> None:
+        c["courses"][0]["modules"][1]["requires"] = ["scenes-m1"]
+        c["courses"][0]["modules"][1]["lessons"][1]["requires"] = ["scenes-l2", "scenes-l1"]
+        c["courses"].append({**_course("revision", "Revision passes"), "requires": ["scenes"]})
+    content = _content(client)
+    ok(content)
+    assert client.put("/api/training/content", json=_draft(content)).status_code == 200
+
+    def own_module(c: dict) -> None:
+        c["courses"][0]["modules"][1]["lessons"][0]["requires"] = ["scenes-m2"]
+    assert "does not come before it" in _bad(client, own_module)
+
+    def later(c: dict) -> None:
+        c["courses"][0]["modules"][0]["requires"] = ["scenes-l2"]
+    assert "does not come before it" in _bad(client, later)
+
+    def elsewhere(c: dict) -> None:
+        c["courses"][0]["modules"][1]["requires"] = ["revision-m1"]
+    assert "not a module or lesson of its course" in _bad(client, elsewhere)
+
+    def loop(c: dict) -> None:
+        c["courses"][0]["requires"] = ["revision"]
+    assert "require each other" in _bad(client, loop)
+    assert "requires itself" in _bad(client, lambda c: c["courses"][0].update(requires=["scenes"]))
+    assert "not a course" in _bad(client, lambda c: c["courses"][0].update(requires=["nope"]))
+
+
+def test_what_a_question_covers_is_inside_its_course(client: TestClient, course: dict) -> None:
+    content = _content(client)
+    content["courses"][0]["covers"] = {"scenes-x#q1a2b": ["scenes-a2", "scenes-l2", "scenes-m1"]}
+    assert client.put("/api/training/content", json=_draft(content)).status_code == 200
+    assert "covers" in _bad(client, lambda c: c["courses"][0].update(covers={"scenes-x#q1a2b": ["nope"]}))
+    assert client.put("/api/training/content", json=_draft({**content, "courses": [{**content["courses"][0], "covers": {"no-hash": []}}]})).status_code == 422
+
+
+def test_a_practice_check_counts_what_its_area_has(client: TestClient, course: dict) -> None:
+    def wrong(c: dict) -> None:
+        c["courses"][0]["modules"][0]["lessons"][0]["articles"][0]["practice"]["checks"][0].update(area="plot", what="chapter")
+    assert "plot check counts" in _bad(client, wrong)
+
+    def twice(c: dict) -> None:
+        checks = c["courses"][0]["modules"][0]["lessons"][0]["articles"][0]["practice"]["checks"]
+        checks.append(dict(checks[0]))
+    assert "two checks with one id" in _bad(client, twice)
 
 
 @pytest.mark.parametrize("change", [
     lambda c: c["courses"][0]["exams"][0].update(passMark=101),
-    lambda c: c["courses"][0]["exams"][0].update(passMark=-1),
+    lambda c: c["courses"][0]["exams"][0].update(draw=-1),
     lambda c: c["courses"][0].update(hue=361),
+    lambda c: c["courses"][0].update(waitHours=721),
     lambda c: c["courses"][0].update(title="   "),
     lambda c: c["courses"][0].update(title="x" * 201),
     lambda c: c["courses"][0].update(id="has space"),
-    lambda c: c["courses"][0]["modules"][0]["lessons"][0].update(body="x" * 100_001),
-    lambda c: c["courses"][0]["modules"][0].update(lessons=[{"id": f"l{i}", "title": "L"} for i in range(201)]),
-], ids=["pass-mark-high", "pass-mark-low", "hue", "blank-title", "long-title", "bad-id", "long-body", "too-many-lessons"])
-def test_limits_are_enforced(client: TestClient, change) -> None:
+    lambda c: c["courses"][0]["modules"][0]["lessons"][0].update(intro="x" * 100_001),
+    lambda c: c["courses"][0].update(projects=[{"id": "p1", "title": "A"}, {"id": "p2", "title": "B"}]),
+    lambda c: c["courses"][0]["modules"][0]["lessons"][0]["articles"][0].pop("exercises"),
+], ids=["pass-mark-high", "draw-negative", "hue", "wait", "blank-title", "long-title", "bad-id", "long-intro", "two-projects", "no-exercises"])
+def test_limits_are_enforced(client: TestClient, course: dict, change) -> None:
     content = _content(client)
     change(content)
     assert client.put("/api/training/content", json=_draft(content)).status_code == 422
@@ -143,119 +209,170 @@ def test_a_file_from_a_newer_version_is_refused_not_overwritten(client: TestClie
     client.get("/api/training")
     path = app_data_root / "training.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["schemaVersion"] = 3
+    data["schemaVersion"] = 4
     path.write_text(json.dumps(data), encoding="utf-8")
     assert client.get("/api/training").status_code == 409
     assert client.put("/api/training/content", json=_draft(data)).status_code == 409
-    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == 3
+    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == 4
+
+
+# ---------------------------------------------------------------- the upgrade from the first course shape
+
+
+def _schema_2() -> dict:
+    lesson = {"id": "w-l1", "title": "Acts", "description": "", "body": "#### Three acts", "exercises": [{"id": "w-e1", "title": "Beats", "description": ""}],
+              "quizzes": [{"id": "w-q1", "title": "Quiz", "description": "", "passMark": 70, "text": ""}]}
+    return {
+        "schemaVersion": 2,
+        "curricula": [
+            {"id": "writer", "title": "Writer Training", "description": "", "hue": 30, "service": "writer", "courseIds": ["writer-c1", "plot"]},
+            {"id": "translator", "title": "Translator Training", "description": "", "hue": 160, "service": "user", "courseIds": ["translator-c1"]},
+        ],
+        "courses": [
+            {"id": "writer-c1", "title": "Writer Course 1", "description": "The first writer course.", "hue": None, "modules": [], "projects": [], "exams": []},
+            {"id": "translator-c1", "title": "Translator Course 1", "description": "The first translator course.", "hue": None, "modules": [], "projects": [], "exams": []},
+            {"id": "plot", "title": "Plotting", "description": "Mine.", "hue": None,
+             "modules": [{"id": "w-m1", "title": "Structure", "description": "", "lessons": [lesson], "tests": []}],
+             "projects": [{"id": "w-p1", "title": "A plot", "description": "", "exerciseIds": ["w-e1"]}, {"id": "w-p2", "title": "More", "description": "", "exerciseIds": []}],
+             "exams": []},
+        ],
+    }
+
+
+def test_an_older_file_is_upgraded_once_and_the_placeholders_are_cleared(client: TestClient, app_data_root: Path) -> None:
+    (app_data_root / "training.json").write_text(json.dumps(_schema_2()), encoding="utf-8")
+    (app_data_root / "training-progress.json").write_text(json.dumps({
+        "schemaVersion": 2, "enrolled": {"plot": "2026-11-01T00:00:00Z", "writer-c1": "2026-11-01T00:00:00Z"},
+        "completed": {"w-l1": "2026-11-02T00:00:00Z", "w-e1": "2026-11-02T00:00:00Z"}, "attempts": {"w-q1": [{"score": 80, "passed": True, "at": "2026-11-02T00:00:00Z"}]},
+    }), encoding="utf-8")
+    body = client.get("/api/training").json()
+    content = body["content"]
+    assert content["schemaVersion"] == 3
+    assert [c["id"] for c in content["courses"]] == ["plot"]
+    assert [(c["id"], c["courseIds"]) for c in content["curricula"]] == [("writer", ["plot"])]
+    plot = content["courses"][0]
+    lesson = plot["modules"][0]["lessons"][0]
+    assert lesson["intro"] == "#### Three acts" and lesson["articles"] == [] and "body" not in lesson and "exercises" not in lesson
+    assert plot["projects"] == [{"id": "w-p1", "title": "A plot", "description": ""}]
+    assert body["progress"]["enrolled"].keys() == {"plot"}
+    assert body["progress"]["completed"].keys() == {"w-l1"}
+    assert body["progress"]["attempts"].keys() == {"w-q1"}
+    assert json.loads((app_data_root / "training.before-lui.json").read_text(encoding="utf-8")) == _schema_2()
+    assert client.get("/api/training").json() == body
+
+
+def test_a_renamed_placeholder_course_is_kept(client: TestClient, app_data_root: Path) -> None:
+    data = _schema_2()
+    data["courses"][0]["title"] = "Story basics"
+    (app_data_root / "training.json").write_text(json.dumps(data), encoding="utf-8")
+    assert [c["id"] for c in _content(client)["courses"]] == ["writer-c1", "plot"]
 
 
 # ---------------------------------------------------------------- the learner
 
 
-def test_enrolling_and_leaving_are_idempotent_and_keep_the_first_date(client: TestClient, clock) -> None:
-    first = client.put("/api/training/enrolments/writer-c1").json()["progress"]
-    assert list(first["enrolled"]) == ["writer-c1"]
+def test_enrolling_and_leaving_are_idempotent_and_keep_the_first_date(client: TestClient, course: dict, clock) -> None:
+    first = client.put("/api/training/enrolments/scenes").json()["progress"]
+    assert list(first["enrolled"]) == ["scenes"]
     clock[0] += timedelta(days=1)
-    again = client.put("/api/training/enrolments/writer-c1").json()["progress"]
+    again = client.put("/api/training/enrolments/scenes").json()["progress"]
     assert again["enrolled"] == first["enrolled"]
-    client.put("/api/training/enrolments/reader-c1")
-    left = client.delete("/api/training/enrolments/writer-c1").json()["progress"]
-    assert list(left["enrolled"]) == ["reader-c1"]
-    assert client.delete("/api/training/enrolments/writer-c1").status_code == 200
+    left = client.delete("/api/training/enrolments/scenes").json()["progress"]
+    assert left["enrolled"] == {}
+    assert client.delete("/api/training/enrolments/scenes").status_code == 200
 
 
-def test_enrolment_is_for_a_course_only(client: TestClient) -> None:
+def test_enrolment_is_for_a_course_only(client: TestClient, course: dict) -> None:
     assert client.put("/api/training/enrolments/nope").status_code == 404
-    assert client.put("/api/training/enrolments/writer-c1-m1").status_code == 422
+    assert client.put("/api/training/enrolments/scenes-m1").status_code == 422
     assert client.delete("/api/training/enrolments/nope").status_code == 404
 
 
-@pytest.mark.parametrize("item", ["writer-c1", "writer-c1-m1", "writer-c1-m1-l1", "writer-c1-m1-l1-e1", "writer-c1-p1"])
-def test_a_course_module_lesson_exercise_or_project_can_be_marked_complete_and_unmarked(client: TestClient, item: str) -> None:
+@pytest.mark.parametrize("item", ["scenes", "scenes-m1", "scenes-l1", "scenes-a1", "scenes-a1-pr"])
+def test_a_course_module_lesson_article_or_practice_can_be_marked_complete_and_unmarked(client: TestClient, course: dict, item: str) -> None:
     done = client.put(f"/api/training/completions/{item}").json()["progress"]
     assert list(done["completed"]) == [item]
     assert list(client.put(f"/api/training/completions/{item}").json()["progress"]["completed"]) == [item]
     assert client.delete(f"/api/training/completions/{item}").json()["progress"]["completed"] == {}
 
 
-def test_completion_refuses_assessments_curricula_and_unknown_ids(client: TestClient) -> None:
-    for assessment in ("writer-c1-m1-l1-q1", "writer-c1-m1-t1", "writer-c1-x1", "writer"):
-        assert client.put(f"/api/training/completions/{assessment}").status_code == 422
+def test_completion_refuses_assessments_exercises_projects_curricula_and_unknown_ids(client: TestClient, course: dict) -> None:
+    for item in ("scenes-q1", "scenes-t1", "scenes-x", "scenes-a1-ex", "scenes-p", "writer"):
+        assert client.put(f"/api/training/completions/{item}").status_code == 422
     assert client.put("/api/training/completions/nope").status_code == 404
     assert client.delete("/api/training/completions/nope").status_code == 404
 
 
-def test_a_pass_marks_the_parent_complete_and_a_fail_does_not(client: TestClient, clock) -> None:
-    failed = client.post("/api/training/attempts/writer-c1-m1-l1-q1", json={"score": 69.9}).json()["progress"]
-    assert failed["attempts"]["writer-c1-m1-l1-q1"][0]["passed"] is False
+def test_a_pass_marks_the_parent_complete_and_a_fail_does_not(client: TestClient, course: dict, clock) -> None:
+    failed = client.post("/api/training/attempts/scenes-q1", json={"score": 69.9}).json()["progress"]
+    assert failed["attempts"]["scenes-q1"][0]["passed"] is False
     assert failed["completed"] == {}
-    passed = client.post("/api/training/attempts/writer-c1-m1-l1-q1", json={"score": 70}).json()["progress"]
-    assert [a["passed"] for a in passed["attempts"]["writer-c1-m1-l1-q1"]] == [False, True]
-    assert list(passed["completed"]) == ["writer-c1-m1-l1"]
-    test = client.post("/api/training/attempts/writer-c1-m1-t1", json={"score": 100}).json()["progress"]
-    exam = client.post("/api/training/attempts/writer-c1-x1", json={"score": 95}).json()["progress"]
-    assert set(exam["completed"]) == {"writer-c1-m1-l1", "writer-c1-m1", "writer-c1"}
-    assert set(test["completed"]) == {"writer-c1-m1-l1", "writer-c1-m1"}
+    passed = client.post("/api/training/attempts/scenes-q1", json={"score": 70}).json()["progress"]
+    assert [a["passed"] for a in passed["attempts"]["scenes-q1"]] == [False, True]
+    assert list(passed["completed"]) == ["scenes-l1"]
+    test = client.post("/api/training/attempts/scenes-t1", json={"score": 100}).json()["progress"]
+    exam = client.post("/api/training/attempts/scenes-x", json={"score": 95}).json()["progress"]
+    assert set(test["completed"]) == {"scenes-l1", "scenes-m1"}
+    assert set(exam["completed"]) == {"scenes-l1", "scenes-m1", "scenes"}
 
 
-def test_a_pass_keeps_the_date_of_an_earlier_completion(client: TestClient, clock) -> None:
-    client.put("/api/training/completions/writer-c1-m1-l1")
-    before = client.get("/api/training").json()["progress"]["completed"]["writer-c1-m1-l1"]
+def test_a_pass_keeps_the_date_of_an_earlier_completion(client: TestClient, course: dict, clock) -> None:
+    client.put("/api/training/completions/scenes-l1")
+    before = client.get("/api/training").json()["progress"]["completed"]["scenes-l1"]
     clock[0] += timedelta(days=3)
-    client.post("/api/training/attempts/writer-c1-m1-l1-q1", json={"score": 100})
-    assert client.get("/api/training").json()["progress"]["completed"]["writer-c1-m1-l1"] == before
+    client.post("/api/training/attempts/scenes-q1", json={"score": 100})
+    assert client.get("/api/training").json()["progress"]["completed"]["scenes-l1"] == before
 
 
-def test_attempts_are_for_assessments_and_scores_are_0_to_100(client: TestClient) -> None:
+def test_attempts_are_for_assessments_and_scores_are_0_to_100(client: TestClient, course: dict) -> None:
     assert client.post("/api/training/attempts/nope", json={"score": 50}).status_code == 404
-    assert client.post("/api/training/attempts/writer-c1", json={"score": 50}).status_code == 422
-    assert client.post("/api/training/attempts/writer-c1-x1", json={"score": 101}).status_code == 422
-    assert client.post("/api/training/attempts/writer-c1-x1", json={"score": -1}).status_code == 422
-    assert client.post("/api/training/attempts/writer-c1-x1", json={}).status_code == 422
+    assert client.post("/api/training/attempts/scenes", json={"score": 50}).status_code == 422
+    assert client.post("/api/training/attempts/scenes-a1-ex", json={"score": 50}).status_code == 422
+    assert client.post("/api/training/attempts/scenes-x", json={"score": 101}).status_code == 422
+    assert client.post("/api/training/attempts/scenes-x", json={"score": -1}).status_code == 422
+    assert client.post("/api/training/attempts/scenes-x", json={}).status_code == 422
 
 
-def test_only_the_latest_twenty_attempts_are_kept(client: TestClient) -> None:
+def test_only_the_latest_twenty_attempts_are_kept(client: TestClient, course: dict) -> None:
     for score in range(25):
-        resp = client.post("/api/training/attempts/writer-c1-x1", json={"score": score})
-    attempts = resp.json()["progress"]["attempts"]["writer-c1-x1"]
+        resp = client.post("/api/training/attempts/scenes-x", json={"score": score})
+    attempts = resp.json()["progress"]["attempts"]["scenes-x"]
     assert [a["score"] for a in attempts] == list(range(5, 25))
 
 
-def test_a_pass_mark_set_by_the_courses_decides_a_pass(client: TestClient) -> None:
+def test_a_pass_mark_set_by_the_courses_decides_a_pass(client: TestClient, course: dict) -> None:
     content = _content(client)
     content["courses"][0]["exams"][0]["passMark"] = 40
     client.put("/api/training/content", json=_draft(content))
-    assert client.post("/api/training/attempts/user-c1-x1", json={"score": 40}).json()["progress"]["attempts"]["user-c1-x1"][0]["passed"] is True
+    assert client.post("/api/training/attempts/scenes-x", json={"score": 40}).json()["progress"]["attempts"]["scenes-x"][0]["passed"] is True
 
 
-def test_saving_the_courses_keeps_progress_and_drops_what_is_gone(client: TestClient) -> None:
-    client.put("/api/training/enrolments/writer-c1")
-    client.put("/api/training/enrolments/reader-c1")
-    client.put("/api/training/completions/writer-c1-m1-l1")
-    client.put("/api/training/completions/reader-c1-m1-l1")
-    client.post("/api/training/attempts/writer-c1-x1", json={"score": 10})
-    client.post("/api/training/attempts/reader-c1-x1", json={"score": 10})
+def test_saving_the_courses_keeps_progress_and_drops_what_is_gone(client: TestClient, course: dict) -> None:
     content = _content(client)
-    content["courses"] = [c for c in content["courses"] if c["id"] != "reader-c1"]
-    for curriculum in content["curricula"]:
-        curriculum["courseIds"] = [i for i in curriculum["courseIds"] if i != "reader-c1"]
+    content["courses"].append(_course("other", "Other"))
+    client.put("/api/training/content", json=_draft(content))
+    for cid in ("scenes", "other"):
+        client.put(f"/api/training/enrolments/{cid}")
+        client.put(f"/api/training/completions/{cid}-a1")
+        client.post(f"/api/training/attempts/{cid}-x", json={"score": 10})
+    content = _content(client)
+    content["courses"] = [c for c in content["courses"] if c["id"] != "other"]
     saved = client.put("/api/training/content", json=_draft(content)).json()["progress"]
-    assert list(saved["enrolled"]) == ["writer-c1"]
-    assert "reader-c1-m1-l1" not in saved["completed"] and "writer-c1-m1-l1" in saved["completed"]
-    assert list(saved["attempts"]) == ["writer-c1-x1"]
+    assert list(saved["enrolled"]) == ["scenes"]
+    assert list(saved["completed"]) == ["scenes-a1"]
+    assert list(saved["attempts"]) == ["scenes-x"]
     assert client.get("/api/training").json()["progress"] == saved
 
 
-def test_progress_survives_a_courses_save_that_changes_nothing(client: TestClient) -> None:
-    client.put("/api/training/enrolments/admin-c1")
+def test_progress_survives_a_courses_save_that_changes_nothing(client: TestClient, course: dict) -> None:
+    client.put("/api/training/enrolments/scenes")
     before = client.get("/api/training").json()["progress"]
     client.put("/api/training/content", json=_draft(_content(client)))
     assert client.get("/api/training").json()["progress"] == before
 
 
-def test_a_corrupt_progress_file_is_quarantined_then_starts_empty(client: TestClient, app_data_root: Path) -> None:
-    client.put("/api/training/enrolments/writer-c1")
+def test_a_corrupt_progress_file_is_quarantined_then_starts_empty(client: TestClient, course: dict, app_data_root: Path) -> None:
+    client.put("/api/training/enrolments/scenes")
     (app_data_root / "training-progress.json").write_text("{not json", encoding="utf-8")
     assert client.get("/api/training").status_code == 409
     assert client.get("/api/training").json()["progress"]["enrolled"] == {}

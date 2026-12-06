@@ -16,13 +16,13 @@ const resources: ResourcesFile = {
   assessments: { 'writer/draft': { text: '????#q7f3a Which saves your work?\n?! Save\n?? Undo' } },
 }
 const training: TrainingContent = {
-  schemaVersion: 2, curricula: [],
+  schemaVersion: 3, curricula: [],
   courses: [{
-    id: 'c1', title: 'Plotting', description: '', hue: null, projects: [],
-    exams: [{ id: 'x1', title: 'Exam', description: '', passMark: 70, text: '????#qe1 Exam question\n! yes' }],
+    id: 'c1', title: 'Plotting', description: '', hue: null, requires: [], waitHours: 0, covers: {}, projects: [],
+    exams: [{ id: 'x1', title: 'Exam', description: '', passMark: 70, text: '????#qe1 Exam question\n! yes', draw: 0 }],
     modules: [{
-      id: 'm1', title: 'Acts', description: '', tests: [{ id: 't1', title: 'Test', description: '', passMark: 70, text: '????#qt1 Test question\n?! a' }],
-      lessons: [{ id: 'l1', title: 'Three acts', description: '', body: '', exercises: [], quizzes: [{ id: 'q1', title: 'Quiz', description: '', passMark: 70, text: '????#qq1 Quiz question\n??! a' }] }],
+      id: 'm1', title: 'Acts', description: '', requires: [], tests: [{ id: 't1', title: 'Test', description: '', passMark: 70, text: '????#qt1 Test question\n?! a', draw: 0 }],
+      lessons: [{ id: 'l1', title: 'Three acts', description: '', intro: '', requires: [], articles: [], quizzes: [{ id: 'q1', title: 'Quiz', description: '', passMark: 70, text: '????#qq1 Quiz question\n??! a', draw: 0 }] }],
     }],
   }],
 }

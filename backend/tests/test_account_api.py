@@ -152,7 +152,7 @@ def test_the_first_reader_step_gives_at_least_the_readers_own_plan(client: TestC
 
 def test_a_curriculum_has_a_service_and_old_ones_take_it_from_the_seed(client: TestClient) -> None:
     content = client.get("/api/training").json()["content"]
-    assert {c["id"]: c["service"] for c in content["curricula"]} == {"user": "user", "reader": "reader", "translator": "user", "writer": "writer", "admin": "user"}
+    assert {c["id"]: c["service"] for c in content["curricula"]} == {"user": "user", "writer": "writer", "reader": "reader", "admin": "user"}
     assert account_store.services_of(account_store.AccountPlan(kind="writer")) == ["user", "writer"]
 
 

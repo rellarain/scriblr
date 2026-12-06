@@ -33,7 +33,7 @@ export function pullInQueryAt(text: string, caret: number): LinkQuery | null {
 
 const words = (query: string) => query.toLowerCase().replace(/[@#_-]+/g, ' ').split(/\s+/).filter(Boolean)
 
-// Every question with an id in a quiz, test or exam: the Resources assessments, then Learning's exams, tests and quizzes.
+// Every question with an id in a quiz, test or exam: the Resources assessments, then Learning's exams, tests, quizzes and articles' exercises.
 export function questionOptions(query: string, resources: ResourcesFile | null, training: TrainingContent | null, limit = 8): PickerOption[] {
   const all: PickerOption[] = []
   const add = (path: string, owner: string, text: string) => {
@@ -52,7 +52,10 @@ export function questionOptions(query: string, resources: ResourcesFile | null, 
       if (c.exams[0]) add(`@training@${c.id}`, `Exam of ${c.title}`, c.exams[0].text)
       for (const m of c.modules) {
         if (m.tests[0]) add(`@training@${c.id}@${m.id}`, `Test of ${m.title}`, m.tests[0].text)
-        for (const l of m.lessons) if (l.quizzes[0]) add(`@training@${c.id}@${m.id}@${l.id}`, `Quiz of ${l.title}`, l.quizzes[0].text)
+        for (const l of m.lessons) {
+          if (l.quizzes[0]) add(`@training@${c.id}@${m.id}@${l.id}`, `Quiz of ${l.title}`, l.quizzes[0].text)
+          for (const a of l.articles) add(`@training@${c.id}@${m.id}@${l.id}@${a.id}`, `Exercises of ${a.title}`, a.exercises.text)
+        }
       }
     }
   }
@@ -79,7 +82,10 @@ export function linkOptions(query: string, resources: ResourcesFile | null, trai
       all.push({ id: `t:${c.id}`, label: `Learning › ${c.title}`, insert: `@training@${c.id}`, kind: 'training' })
       for (const m of c.modules) {
         all.push({ id: `t:${m.id}`, label: `Learning › ${c.title} › ${m.title}`, insert: `@training@${c.id}@${m.id}`, kind: 'training' })
-        for (const l of m.lessons) all.push({ id: `t:${l.id}`, label: `Learning › ${c.title} › ${m.title} › ${l.title}`, insert: `@training@${c.id}@${m.id}@${l.id}`, kind: 'training' })
+        for (const l of m.lessons) {
+          all.push({ id: `t:${l.id}`, label: `Learning › ${c.title} › ${m.title} › ${l.title}`, insert: `@training@${c.id}@${m.id}@${l.id}`, kind: 'training' })
+          for (const a of l.articles) all.push({ id: `t:${a.id}`, label: `Learning › ${c.title} › ${m.title} › ${l.title} › ${a.title}`, insert: `@training@${c.id}@${m.id}@${l.id}@${a.id}`, kind: 'training' })
+        }
       }
     }
   }

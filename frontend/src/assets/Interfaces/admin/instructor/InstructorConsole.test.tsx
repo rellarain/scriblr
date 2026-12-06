@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { TrainingContent, TrainingCourse } from '../../../../api/types'
+import type { TrainingAssessment, TrainingContent, TrainingCourse } from '../../../../api/types'
 import { emptyProgress, learningBackend, type LearningBackend } from '../../../../test/learningBackend'
 import { getLearningData } from '../../learning/learningStore'
 import InstructorConsole from './InstructorConsole'
@@ -12,23 +12,31 @@ const editor = (kind: string) => within(screen.getByRole('region', { name: `${ki
 const head = () => within(screen.getByRole('complementary', { name: 'Courses' }))
 const save = () => screen.getByRole('button', { name: 'Save' })
 const grip = (name: string) => screen.getByRole('button', { name: `Move ${name} (Alt+Up or Down)` })
+// An article's exercises and practice rows carry no title of their own: they are found under their article.
+const under = (article: string) => within(tree().getByRole('group', { name: `What ${article} holds` }))
+
+const bank = (id: string, title: string, text = ''): TrainingAssessment => ({ id, title, description: '', passMark: 70, text, draw: 0 })
 
 // Two curricula with a course each, and a course in neither; every title is its own, so a row is found by its name.
 function course(key: string, role: string): TrainingCourse {
-  const c = `${key}-c1`, m = `${c}-m1`, l = `${m}-l1`
+  const c = `${key}-c1`, m = `${c}-m1`, l = `${m}-l1`, a = `${l}-a1`
   return {
-    id: c, title: `${role} Course`, description: '', hue: null,
+    id: c, title: `${role} Course`, description: '', hue: null, requires: [], waitHours: 0, covers: {},
     modules: [{
-      id: m, title: `${role} Module`, description: '',
-      lessons: [{ id: l, title: `${role} Lesson`, description: '', body: '', exercises: [{ id: `${l}-e1`, title: `${role} Exercise`, description: '' }], quizzes: [{ id: `${l}-q1`, title: `${role} Quiz`, description: '', passMark: 70, text: '' }] }],
-      tests: [{ id: `${m}-t1`, title: `${role} Test`, description: '', passMark: 70, text: '' }],
+      id: m, title: `${role} Module`, description: '', requires: [],
+      lessons: [{
+        id: l, title: `${role} Lesson`, description: '', intro: '', requires: [],
+        articles: [{ id: a, title: `${role} Article`, description: '', body: '', exercises: { id: `${a}-ex`, text: '' }, practice: { id: `${a}-pr`, text: '', checks: [] } }],
+        quizzes: [bank(`${l}-q1`, `${role} Quiz`, '????#qa1b2 Which act?\n?! The second\n?? The first')],
+      }],
+      tests: [bank(`${m}-t1`, `${role} Test`)],
     }],
-    projects: [{ id: `${c}-p1`, title: `${role} Project`, description: '', exerciseIds: [`${l}-e1`] }],
-    exams: [{ id: `${c}-x1`, title: `${role} Exam`, description: '', passMark: 70, text: '' }],
+    projects: [{ id: `${c}-p1`, title: `${role} Project`, description: '' }],
+    exams: [bank(`${c}-x1`, `${role} Exam`)],
   }
 }
 const fixture = (): TrainingContent => ({
-  schemaVersion: 1,
+  schemaVersion: 3,
   curricula: [
     { id: 'writer', title: 'Writer Training', description: '', hue: 200, service: 'writer', courseIds: ['writer-c1'] },
     { id: 'reader', title: 'Reader Training', description: '', hue: null, service: 'reader', courseIds: ['reader-c1'] },
@@ -44,6 +52,7 @@ async function open(backend: LearningBackend = learningBackend(fixture())) {
 
 // The courses as the backend holds them now.
 const stored = (b: LearningBackend, id: string) => b.state.content.courses.find(c => c.id === id)!
+const writerArticle = (b: LearningBackend) => stored(b, 'writer-c1').modules[0].lessons[0].articles[0]
 
 describe('the Instructor console: loading', () => {
   it('says it is loading, then shows the tree with the first curriculum open for editing', async () => {
@@ -72,6 +81,15 @@ describe('the Instructor console: loading', () => {
     expect(tree().getByRole('heading', { name: 'Other courses' })).toBeInTheDocument()
     expect(within(tree().getByRole('group', { name: 'Other courses' })).getByRole('button', { name: 'Extra Course' })).toBeInTheDocument()
     expect(within(tree().getByRole('group', { name: 'Courses of Writer Training' })).getByRole('button', { name: 'Writer Course' })).toBeInTheDocument()
+  })
+
+  it('shows a lesson\'s articles, each with its exercises and practice under it, then its quiz', async () => {
+    await open()
+    expect(within(tree().getByRole('group', { name: 'Articles of Writer Lesson' })).getByRole('button', { name: 'Writer Article' })).toBeInTheDocument()
+    expect(under('Writer Article').getAllByRole('button').map(b => b.textContent)).toEqual(['Exercises', 'Practice'])
+    expect(within(tree().getByRole('group', { name: 'Quiz of Writer Lesson' })).getByRole('button', { name: 'Writer Quiz' })).toBeInTheDocument()
+    // they go where their article goes: no grip of their own
+    expect(screen.queryByRole('button', { name: 'Move Exercises (Alt+Up or Down)' })).toBeNull()
   })
 })
 
@@ -102,12 +120,12 @@ describe('the Instructor console: editing and saving', () => {
 
   it('keeps the progress of an item that was renamed (its id does not change)', async () => {
     const user = userEvent.setup()
-    const backend = await open(learningBackend(fixture(), { ...emptyProgress(), enrolled: { 'writer-c1': 'x' }, completed: { 'writer-c1-m1-l1': 'x' } }))
+    const backend = await open(learningBackend(fixture(), { ...emptyProgress(), enrolled: { 'writer-c1': 'x' }, completed: { 'writer-c1-m1-l1': 'x', 'writer-c1-m1-l1-a1': 'x' } }))
     await user.click(row('Writer Lesson'))
     fireEvent.change(editor('Lesson').getByLabelText('Title'), { target: { value: 'Acts' } })
     await user.click(save())
     await waitFor(() => expect(backend.calls).toContain('PUT /training/content'))
-    expect(Object.keys(backend.state.progress.completed)).toEqual(['writer-c1-m1-l1'])
+    expect(Object.keys(backend.state.progress.completed).sort()).toEqual(['writer-c1-m1-l1', 'writer-c1-m1-l1-a1'])
     expect(Object.keys(backend.state.progress.enrolled)).toEqual(['writer-c1'])
   })
 
@@ -151,33 +169,31 @@ describe('the Instructor console: adding, deleting and ordering', () => {
     expect(within(tree().getByRole('group', { name: 'Courses of New curriculum' })).getByRole('button', { name: 'New course' })).toBeInTheDocument()
   })
 
-  it('adds a module and a project to a course, a lesson to a module, an exercise to a lesson; one quiz, test and exam each, with the reason on the button', async () => {
+  it('adds a module, a lesson, an article (with its exercises) and a practice; one project, exam, test, quiz and practice each, with the reason on the button', async () => {
     const user = userEvent.setup()
     await open()
     await user.click(row('Writer Course'))
-    for (const [kind, text] of [['module', 'New module'], ['project', 'New project']] as const) {
-      await user.click(row('Writer Course'))
-      await user.click(editor('Course').getByRole('button', { name: `Add a ${kind}` }))
-      expect(editor(kind[0].toUpperCase() + kind.slice(1)).getByLabelText('Title')).toHaveValue(text)
-      expect(row(text)).toBeInTheDocument()
-    }
+    await user.click(editor('Course').getByRole('button', { name: 'Add a module' }))
+    expect(editor('Module').getByLabelText('Title')).toHaveValue('New module')
     await user.click(row('Writer Course'))
+    expect(editor('Course').getByRole('button', { name: 'Add a project' })).toHaveAttribute('title', 'A course has one project: it gathers every article’s practice.')
     expect(editor('Course').getByRole('button', { name: 'Add an exam' })).toBeDisabled()
-    expect(editor('Course').getByRole('button', { name: 'Add an exam' })).toHaveAttribute('title', 'A course has one exam: write more questions in it.')
-    await user.click(row('Writer Module'))
-    await user.click(editor('Module').getByRole('button', { name: 'Add a lesson' }))
-    expect(row('New lesson')).toBeInTheDocument()
     await user.click(row('Writer Module'))
     expect(editor('Module').getByRole('button', { name: 'Add a test' })).toBeDisabled()
-    await user.click(row('Writer Lesson'))
-    await user.click(editor('Lesson').getByRole('button', { name: 'Add an exercise' }))
-    expect(row('New exercise')).toBeInTheDocument()
-    await user.click(row('Writer Lesson'))
-    expect(editor('Lesson').getByRole('button', { name: 'Add a quiz' })).toBeDisabled()
-    // the new lesson has none yet
-    await user.click(row('New lesson'))
+    await user.click(editor('Module').getByRole('button', { name: 'Add a lesson' }))
+    expect(editor('Lesson').getByLabelText('Introduction')).toHaveValue('')
     await user.click(editor('Lesson').getByRole('button', { name: 'Add a quiz' }))
     expect(row('New quiz')).toBeInTheDocument()
+    await user.click(row('New lesson'))
+    expect(editor('Lesson').getByRole('button', { name: 'Add a quiz' })).toBeDisabled()
+    await user.click(editor('Lesson').getByRole('button', { name: 'Add an article' }))
+    expect(editor('Article').getByLabelText('Title')).toHaveValue('New article')
+    expect(under('New article').getAllByRole('button').map(b => b.textContent)).toEqual(['Exercises']) // its exercises come with it
+    await user.click(editor('Article').getByRole('button', { name: 'Add a practice' }))
+    expect(screen.getByRole('region', { name: 'Practice editor' })).toBeInTheDocument()
+    expect(under('New article').getAllByRole('button').map(b => b.textContent)).toEqual(['Exercises', 'Practice'])
+    await user.click(row('Writer Article'))
+    expect(editor('Article').getByRole('button', { name: 'Add a practice' })).toHaveAttribute('title', 'An article has one practice: add more checks to it.')
   })
 
   it('asks before deleting something written, takes what is inside it, and the course leaves its curriculum', async () => {
@@ -198,7 +214,7 @@ describe('the Instructor console: adding, deleting and ordering', () => {
     expect(backend.state.content.curricula.find(c => c.id === 'writer')!.courseIds).toEqual([])
   })
 
-  it('deletes something nothing has been written in at once', async () => {
+  it('deletes something nothing has been written in at once, and never an article\'s exercises alone', async () => {
     const user = userEvent.setup()
     await open()
     await user.click(row('Writer Course'))
@@ -207,6 +223,19 @@ describe('the Instructor console: adding, deleting and ordering', () => {
     expect(screen.queryByRole('group', { name: /^Delete/ })).toBeNull()
     expect(tree().queryByRole('button', { name: 'New module' })).toBeNull()
     expect(editor('Course').getByLabelText('Title')).toHaveValue('Writer Course') // the item it was in is open again
+    await user.click(under('Writer Article').getByRole('button', { name: 'Exercises' }))
+    expect(editor('Exercises').queryByRole('button', { name: /^Delete/ })).toBeNull()
+  })
+
+  it('deletes a practice and its checks, leaving the article', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(under('Writer Article').getByRole('button', { name: 'Practice' }))
+    await user.click(editor('Practice').getByRole('button', { name: 'Delete Practice' })) // blank: at once
+    expect(under('Writer Article').getAllByRole('button').map(b => b.textContent)).toEqual(['Exercises'])
+    expect(editor('Article').getByLabelText('Title')).toHaveValue('Writer Article')
+    await user.click(save())
+    await waitFor(() => expect(writerArticle(backend).practice).toBeNull())
   })
 
   it('moves an item one place with Alt+Down on its grip, and saves the order', async () => {
@@ -234,15 +263,19 @@ describe('the Instructor console: adding, deleting and ordering', () => {
     expect(within(tree().getByRole('group', { name: 'Courses of Writer Training' })).queryByRole('group', { name: 'Modules of Writer Course' })).toBeNull()
     await user.click(tree().getByRole('button', { name: 'Unfold Writer Course' }))
     expect(within(tree().getByRole('group', { name: 'Courses of Writer Training' })).getByRole('group', { name: 'Modules of Writer Course' })).toBeInTheDocument()
+    await user.click(tree().getByRole('button', { name: 'Fold Writer Article' }))
+    expect(tree().queryByRole('group', { name: 'What Writer Article holds' })).toBeNull()
   })
 })
 
 describe('the Instructor console: the fields of each kind', () => {
-  it('moves an item to another parent, keeping it open, and says what else changes', async () => {
+  it('moves an item to another parent, keeping it open, and takes off question tags that named it in its old course', async () => {
     const user = userEvent.setup()
-    const backend = await open()
+    const content = fixture()
+    content.courses[0].covers = { 'writer-c1-m1-l1-q1#qa1b2': ['writer-c1-m1-l1'] }
+    const backend = await open(learningBackend(content))
     await user.click(row('Writer Lesson'))
-    expect(screen.getAllByText(/stops naming/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/stop naming them/).length).toBeGreaterThan(0)
     const move = editor('Lesson').getByRole('combobox', { name: 'Move to' })
     expect(within(move).getAllByRole('option').map(o => o.textContent)).toContain('Reader Course › Reader Module')
     await user.selectOptions(move, 'Reader Course › Reader Module')
@@ -250,7 +283,18 @@ describe('the Instructor console: the fields of each kind', () => {
     await user.click(save())
     await waitFor(() => expect(stored(backend, 'reader-c1').modules[0].lessons.map(l => l.id)).toEqual(['reader-c1-m1-l1', 'writer-c1-m1-l1']))
     expect(stored(backend, 'writer-c1').modules[0].lessons).toEqual([])
-    expect(stored(backend, 'writer-c1').projects[0].exerciseIds).toEqual([]) // its exercise left the course, so the project lost it
+    expect(stored(backend, 'writer-c1').covers).toEqual({}) // the quiz and the lesson left together; nothing in the old course names them
+  })
+
+  it('moves an article to another lesson, and its exercises and practice go with it', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(row('Writer Article'))
+    await user.selectOptions(editor('Article').getByRole('combobox', { name: 'Move to' }), 'Reader Course › Reader Module › Reader Lesson')
+    expect(under('Writer Article').getAllByRole('button').map(b => b.textContent)).toEqual(['Exercises', 'Practice'])
+    await user.click(save())
+    await waitFor(() => expect(stored(backend, 'reader-c1').modules[0].lessons[0].articles.map(a => a.id)).toEqual(['reader-c1-m1-l1-a1', 'writer-c1-m1-l1-a1']))
+    expect(stored(backend, 'reader-c1').modules[0].lessons[0].articles[1]).toMatchObject({ exercises: { id: 'writer-c1-m1-l1-a1-ex' }, practice: { id: 'writer-c1-m1-l1-a1-pr' } })
   })
 
   it('puts a course in curricula with the checkboxes, and a curriculum collects courses and orders them', async () => {
@@ -290,9 +334,44 @@ describe('the Instructor console: the fields of each kind', () => {
     expect(backend.state.content.curricula.find(c => c.id === 'writer')!.hue).toBe(200)
   })
 
-  it('steps a pass mark between 0 and 100, and writes the questions in the markup', async () => {
+  it('makes a course require other courses, never one that requires it, and sets the wait after a failed test or exam', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(row('Writer Course'))
+    const add = () => editor('Course').getByRole('combobox', { name: 'Add something Writer Course requires' })
+    expect(editor('Course').getByText('Nothing: it can be started at once.')).toBeInTheDocument()
+    expect(within(add()).getAllByRole('option').map(o => o.textContent)).toEqual(['Add…', 'Reader Course', 'Extra Course'])
+    await user.selectOptions(add(), 'Reader Course')
+    expect(within(editor('Course').getByRole('list', { name: 'What Writer Course requires' })).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Reader Course'])
+    fireEvent.change(editor('Course').getByRole('spinbutton', { name: 'Wait after a failed test or exam' }), { target: { value: '24' } })
+    await user.click(row('Reader Course'))
+    // Reader Course cannot require Writer Course now: that would be a loop
+    expect(within(editor('Course').getByRole('combobox', { name: 'Add something Reader Course requires' })).getAllByRole('option').map(o => o.textContent)).toEqual(['Add…', 'Extra Course'])
+    await user.click(save())
+    await waitFor(() => expect(stored(backend, 'writer-c1')).toMatchObject({ requires: ['reader-c1'], waitHours: 24 }))
+  })
+
+  it('makes a module or lesson require only what comes before it in its course', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(row('Writer Module'))
+    expect(editor('Module').getByRole('combobox', { name: 'Add something Writer Module requires' })).toBeDisabled() // nothing comes before it
+    await user.click(row('Writer Course'))
+    await user.click(editor('Course').getByRole('button', { name: 'Add a module' }))
+    const add = editor('Module').getByRole('combobox', { name: 'Add something New module requires' })
+    expect(within(add).getAllByRole('option').map(o => o.textContent)).toEqual(['Add…', 'Module: Writer Module', 'Writer Module › Writer Lesson'])
+    await user.selectOptions(add, 'Writer Module › Writer Lesson')
+    await user.click(editor('Module').getByRole('button', { name: 'Stop requiring Writer Module › Writer Lesson' }))
+    await user.selectOptions(editor('Module').getByRole('combobox', { name: 'Add something New module requires' }), 'Module: Writer Module')
+    await user.click(save())
+    await waitFor(() => expect(stored(backend, 'writer-c1').modules[1].requires).toEqual(['writer-c1-m1']))
+  })
+
+  it('steps a pass mark between 0 and 100, writes the test bank in the markup, and says the exam is the pre-test and the post-test', async () => {
     const backend = await open()
     fireEvent.click(row('Writer Exam'))
+    expect(editor('Exam').getByText(/taken as the pre-test and the post-test/)).toBeInTheDocument()
+    expect(editor('Exam').queryByRole('spinbutton', { name: 'Questions a sitting draws' })).toBeNull()
     const mark = within(editor('Exam').getByRole('group', { name: 'Pass mark' }))
     expect(mark.getByText('70%')).toBeInTheDocument()
     fireEvent.click(mark.getByRole('button', { name: 'Raise Pass mark' }))
@@ -300,45 +379,86 @@ describe('the Instructor console: the fields of each kind', () => {
     for (let k = 0; k < 4; k++) fireEvent.click(mark.getByRole('button', { name: 'Raise Pass mark' }), { shiftKey: true })
     expect(mark.getByText('100%')).toBeInTheDocument()
     expect(mark.getByRole('button', { name: 'Raise Pass mark' })).toBeDisabled()
-    fireEvent.change(editor('Exam').getByRole('textbox', { name: 'Questions' }), { target: { value: '???? Which act?\n?! The second\n?? The first' } })
+    fireEvent.change(editor('Exam').getByRole('textbox', { name: 'Test bank' }), { target: { value: '???? Which act?\n?! The second\n?? The first' } })
     fireEvent.click(save())
     // saved with its question's permanent id, which the field then shows
-    await waitFor(() => expect(backend.state.content.courses.find(c => c.id === 'writer-c1')!.exams[0]).toMatchObject({ passMark: 100, text: expect.stringMatching(/^\?\?\?\?#q[0-9a-f]{4} Which act\?\n\?! The second\n\?\? The first$/) }))
-    expect(editor('Exam').getByRole('textbox', { name: 'Questions' })).toHaveValue(backend.state.content.courses.find(c => c.id === 'writer-c1')!.exams[0].text)
+    await waitFor(() => expect(stored(backend, 'writer-c1').exams[0]).toMatchObject({ passMark: 100, text: expect.stringMatching(/^\?\?\?\?#q[0-9a-f]{4} Which act\?\n\?! The second\n\?\? The first$/) }))
+    expect(editor('Exam').getByRole('textbox', { name: 'Test bank' })).toHaveValue(stored(backend, 'writer-c1').exams[0].text)
   })
 
-  it('writes a lesson\'s material in the markup and reads it formatted', async () => {
+  it('sets how many questions a quiz sitting draws from its bank', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(row('Writer Quiz'))
+    expect(editor('Quiz').getByText('of 1 in the bank')).toBeInTheDocument()
+    fireEvent.change(editor('Quiz').getByRole('spinbutton', { name: 'Questions a sitting draws' }), { target: { value: '3' } })
+    await user.click(save())
+    await waitFor(() => expect(stored(backend, 'writer-c1').modules[0].lessons[0].quizzes[0].draw).toBe(3))
+  })
+
+  it('tags what a question covers, beyond where it was written', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(row('Writer Quiz'))
+    const covers = within(editor('Quiz').getByRole('list', { name: 'What each question covers' }))
+    expect(covers.getByText('Which act?')).toBeInTheDocument()
+    expect(covers.getByText('Writer Lesson')).toBeInTheDocument() // its home, while untagged
+    await user.selectOptions(covers.getByRole('combobox', { name: 'Tag Which act?' }), 'Article: Writer Article')
+    expect(covers.getByRole('button', { name: 'Take Article: Writer Article off Which act?' })).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => expect(stored(backend, 'writer-c1').covers).toEqual({ 'writer-c1-m1-l1-q1#qa1b2': ['writer-c1-m1-l1-a1'] }))
+  })
+
+  it('writes a lesson\'s introduction in the markup and reads it formatted', async () => {
     const user = userEvent.setup()
     const backend = await open()
     await user.click(row('Writer Lesson'))
-    fireEvent.change(editor('Lesson').getByRole('textbox', { name: 'Material' }), { target: { value: '###### Acts\n\nThree of them.' } })
-    await user.click(within(editor('Lesson').getByRole('group', { name: 'View of Material' })).getByRole('button', { name: 'Read-only' }))
-    const rendered = within(editor('Lesson').getByRole('region', { name: 'Material, formatted' }))
+    fireEvent.change(editor('Lesson').getByRole('textbox', { name: 'Introduction' }), { target: { value: '###### Acts\n\nThree of them.' } })
+    await user.click(within(editor('Lesson').getByRole('group', { name: 'View of Introduction' })).getByRole('button', { name: 'Read-only' }))
+    const rendered = within(editor('Lesson').getByRole('region', { name: 'Introduction, formatted' }))
     expect(rendered.getByRole('heading', { name: 'Acts' })).toBeInTheDocument()
     expect(rendered.getByText('Three of them.')).toBeInTheDocument()
-    await user.click(within(editor('Lesson').getByRole('group', { name: 'View of Material' })).getByRole('button', { name: 'Write' }))
-    expect(editor('Lesson').getByRole('textbox', { name: 'Material' })).toHaveValue('###### Acts\n\nThree of them.')
+    await user.click(within(editor('Lesson').getByRole('group', { name: 'View of Introduction' })).getByRole('button', { name: 'Write' }))
+    expect(editor('Lesson').getByRole('textbox', { name: 'Introduction' })).toHaveValue('###### Acts\n\nThree of them.')
     await user.click(save())
-    await waitFor(() => expect(backend.state.content.courses.find(c => c.id === 'writer-c1')!.modules[0].lessons[0].body).toContain('Three of them.'))
+    await waitFor(() => expect(stored(backend, 'writer-c1').modules[0].lessons[0].intro).toContain('Three of them.'))
   })
 
-  it('makes a project of exercises of its own course, in an order', async () => {
+  it('writes an article\'s reading, and its exercises with the questions it checks', async () => {
     const user = userEvent.setup()
     const backend = await open()
-    await user.click(row('Writer Lesson'))
-    await user.click(editor('Lesson').getByRole('button', { name: 'Add an exercise' }))
-    await user.click(row('Writer Project'))
-    const picker = () => editor('Project').getByRole('combobox', { name: 'Add an exercise' })
-    expect(within(editor('Project').getByRole('list', { name: 'Exercises of Writer Project' })).getAllByRole('listitem')).toHaveLength(1)
-    await user.selectOptions(picker(), within(picker()).getAllByRole('option')[1])
-    const names = () => within(editor('Project').getByRole('list', { name: 'Exercises of Writer Project' })).getAllByRole('listitem').map(li => li.textContent)
-    expect(names()).toEqual(['Writer Exercise', 'New exercise'])
-    expect(picker()).toBeDisabled()
-    fireEvent.keyDown(editor('Project').getByRole('button', { name: 'Move New exercise (Alt+Up or Down)' }), { key: 'ArrowUp', altKey: true })
-    expect(names()).toEqual(['New exercise', 'Writer Exercise'])
-    await user.click(editor('Project').getByRole('button', { name: 'Take Writer Exercise out of the project' }))
-    expect(names()).toEqual(['New exercise'])
+    await user.click(row('Writer Article'))
+    fireEvent.change(editor('Article').getByRole('textbox', { name: 'Reading' }), { target: { value: 'A want drives a scene.' } })
+    await user.click(under('Writer Article').getByRole('button', { name: 'Exercises' }))
+    expect(editor('Exercises').getByText(/The questions that check/)).toHaveTextContent('Writer Article')
+    fireEvent.change(editor('Exercises').getByRole('textbox', { name: 'Questions' }), { target: { value: '???? What drives a scene?\n? Type it\n! a want' } })
     await user.click(save())
-    await waitFor(() => expect(backend.state.content.courses[0].projects[0].exerciseIds).toHaveLength(1))
+    await waitFor(() => expect(writerArticle(backend).exercises.text).toMatch(/^\?\?\?\?#q[0-9a-f]{4} What drives a scene\?/))
+    expect(writerArticle(backend).body).toBe('A want drives a scene.')
+  })
+
+  it('writes a practice\'s task and its checks on the course project, each said in words', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(under('Writer Article').getByRole('button', { name: 'Practice' }))
+    fireEvent.change(editor('Practice').getByRole('textbox', { name: 'The task' }), { target: { value: 'Give your hero a want.' } })
+    expect(editor('Practice').getByText(/No checks yet/)).toBeInTheDocument()
+    await user.click(editor('Practice').getByRole('button', { name: 'Add a check' }))
+    await user.selectOptions(editor('Practice').getByRole('combobox', { name: 'Check 1: area' }), 'draft')
+    fireEvent.change(editor('Practice').getByRole('spinbutton', { name: 'Check 1: at least' }), { target: { value: '300' } })
+    const checks = within(editor('Practice').getByRole('list', { name: 'Checks on the course project' }))
+    expect(checks.getByText('300 words')).toBeInTheDocument()
+    await user.click(editor('Practice').getByRole('button', { name: 'Add a check' }))
+    await user.click(editor('Practice').getByRole('button', { name: 'Remove check 2' }))
+    expect(checks.getAllByRole('listitem')).toHaveLength(1)
+    await user.click(save())
+    await waitFor(() => expect(writerArticle(backend).practice).toMatchObject({ text: 'Give your hero a want.', checks: [{ area: 'draft', count: 300 }] }))
+  })
+
+  it('says what a course project is', async () => {
+    const user = userEvent.setup()
+    await open()
+    await user.click(row('Writer Project'))
+    expect(editor('Project').getByText(/gathers every article’s practice/)).toBeInTheDocument()
   })
 })

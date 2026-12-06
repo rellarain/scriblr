@@ -10,7 +10,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
-    summary: 'The Learning interface (LUI): the Desk, the open Course, its Module, the Lesson and the Practice as stacked levels, each with its tabs, the deepest focused and the others in a side column.',
+    summary: 'The Learning interface (LUI): the Desk, the open Course, its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column.',
   },
   {
     id: 'split-tiles', dir: 'SplitTiles', title: 'Tiles, split grid and dividers', group: 'Layout', height: 520,
@@ -38,7 +38,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'instructor', dir: 'Instructor', title: 'Instructor: the Learning builder', group: 'Outline', height: 700,
-    summary: 'Admin > Instructor, where the Learning curricula and courses are written: a tree of courses, modules, lessons and assessments beside the open item, with the Save cluster.',
+    summary: 'Admin > Instructor, where the Learning curricula and courses are written: a tree of courses, modules, lessons, articles (with their exercises and practice) and their quiz, test and exam, beside the open item: requirements, waits, banks and their draw, what each question covers and practice checks, with the Save cluster.',
   },
   {
     id: 'maps', dir: 'Maps', title: 'Maps: the setting builder', group: 'Outline', height: 700,

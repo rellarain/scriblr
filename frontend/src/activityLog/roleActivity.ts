@@ -89,8 +89,11 @@ export function learningDay(state: TrainingState, date: string): RoleDay | null 
       for (const t of m.tests) titles.set(t.id, t.title)
       for (const l of m.lessons) {
         titles.set(l.id, l.title)
-        for (const e of l.exercises) titles.set(e.id, e.title)
         for (const q of l.quizzes) titles.set(q.id, q.title)
+        for (const a of l.articles) {
+          titles.set(a.id, a.title)
+          if (a.practice) titles.set(a.practice.id, `the practice of ${a.title}`)
+        }
       }
     }
     for (const p of course.projects) titles.set(p.id, p.title)

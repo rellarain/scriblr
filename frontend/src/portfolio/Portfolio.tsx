@@ -37,9 +37,9 @@ function BuiltCard({ row, waiting, onFind }: { row: BuiltRow; waiting: boolean; 
   const note = row.state === 'placed' ? <>{from}, complete {shortDate(row.completeAt ?? '')}. Now on a shelf of your Writer.</>
     : row.state === 'cleared' ? <>{from}, complete {shortDate(row.completeAt ?? '')}. Its project was cleared; the course and its scores stay here.</>
     : row.state === 'pending' ? <>{from}, complete {shortDate(row.completeAt ?? '')}. It takes one of your shelves{waiting ? ' when you decide' : ''}.</>
-    : writing ? <>A project shelf {from}: {row.done} of {row.total} exercises. When the course is complete it takes one of your shelves.</>
-    : row.service === 'reader' ? <>An annotated copy {from}: {row.done} of {row.total} exercises.</>
-    : <>{from}: {row.done} of {row.total} exercises.</>
+    : writing ? <>A project shelf {from}: {row.done} of {row.total} practice met. When the course is complete it takes one of your shelves.</>
+    : row.service === 'reader' ? <>An annotated copy {from}: {row.done} of {row.total} practice met.</>
+    : <>{from}: {row.done} of {row.total} practice met.</>
   return (
     <li className="pfBuilt" style={roleVars(ROLE_OF_SERVICE[row.service])}>
       <div className="pfBuiltHead"><b>{row.project.title}</b><span className={`pfChip${row.state === 'placed' ? ' pfChip--on' : ''}`}>{chip}</span></div>
@@ -197,7 +197,7 @@ export default function Portfolio() {
               <h3 id="pf-weeks" className="fbLabel">Learning by week</h3>
               <span className="fbMuted">{totalItems} over {weeks.length} weeks · {weeks[weeks.length - 1]?.items ?? 0} this week</span>
             </div>
-            <div className="pfWeeks" style={roleVars('learning')} role="img" aria-label={`Lessons, exercises and attempts done each week for ${weeks.length} weeks: ${weeks.map(w => w.items).join(', ')}`}>
+            <div className="pfWeeks" style={roleVars('learning')} role="img" aria-label={`Lessons, articles, practice and attempts done each week for ${weeks.length} weeks: ${weeks.map(w => w.items).join(', ')}`}>
               {weeks.map(w => (
                 <div key={w.week} className="pfWeek">
                   <i style={{ height: `${Math.round((w.items / most) * 100)}%` }} />
@@ -205,7 +205,7 @@ export default function Portfolio() {
                 </div>
               ))}
             </div>
-            <p className="fbMuted">Learning does not keep the time spent yet, so this counts what was done: lessons, exercises and projects finished, and quizzes, tests and exams taken.</p>
+            <p className="fbMuted">Learning does not keep the time spent yet, so this counts what was done: lessons, articles and practice finished, and quizzes, tests and exams taken.</p>
           </section>
           <p className="fbMuted">Books you write are not here: their progress is on the Writer’s Dash. Learning itself is finished in phase 2; Portfolio reads what Learning keeps today.</p>
         </div>

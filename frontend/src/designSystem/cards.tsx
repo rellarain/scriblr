@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import RUI from '../assets/Interfaces/RUI'
 import LUI from '../assets/Interfaces/LUI'
-import { DESK, openCourse, openExercise, openLesson, openModule, openProject, type LearningPath } from '../assets/Interfaces/learning/learningPath'
+import { DESK, openArticle, openCourse, openLesson, openModule, type LearningPath } from '../assets/Interfaces/learning/learningPath'
 import { BorrowDialog, PlanDialog } from '../assets/Interfaces/reader/ReaderDialogs'
 import { ReviewDialog } from '../assets/Interfaces/reader/ReviewDialog'
 import type { ReaderCtx } from '../assets/Interfaces/reader/readerContext'
@@ -599,12 +599,13 @@ function SkyCard() {
 
 const WRITER_VIEWS = [{ id: 'dash', label: 'Dash' }, { id: 'project', label: 'Project' }, { id: 'book', label: 'Outline' }, { id: 'chapter', label: 'Draft' }, { id: 'preview', label: 'Preview' }]
 
-const TRAINING_COURSE = openCourse('writer-c1')
-const TRAINING_LESSON = openLesson(openModule(TRAINING_COURSE, 'writer-c1-m1'), 'writer-c1-m1-l1')
+// The sample course of designSystem/mockLearning.ts.
+const TRAINING_COURSE = openCourse('scenes')
+const TRAINING_LESSON = openLesson(openModule(TRAINING_COURSE, 'scenes-m1'), 'scenes-l1')
 const TRAINING_PATHS: Record<string, LearningPath> = {
-  desk: DESK, course: TRAINING_COURSE, lesson: TRAINING_LESSON, practice: openExercise(TRAINING_LESSON, 'writer-c1-m1-l1-e1'), project: openProject(TRAINING_COURSE, 'writer-c1-p1'),
+  desk: DESK, course: TRAINING_COURSE, module: openModule(TRAINING_COURSE, 'scenes-m1'), lesson: TRAINING_LESSON, article: openArticle(TRAINING_LESSON, 'scenes-a1'),
 }
-const LEARNING_VIEWS = [{ id: 'desk', label: 'Desk' }, { id: 'course', label: 'Course' }, { id: 'lesson', label: 'Lesson' }, { id: 'practice', label: 'Exercise' }, { id: 'project', label: 'Project' }]
+const LEARNING_VIEWS = [{ id: 'desk', label: 'Desk' }, { id: 'course', label: 'Course' }, { id: 'module', label: 'Module' }, { id: 'lesson', label: 'Lesson' }, { id: 'article', label: 'Article' }]
 
 const READER_VIEWS = [{ id: 'nook', label: 'Nook' }, { id: 'library', label: 'Library' }, { id: 'catalog', label: 'Catalog' }, { id: 'book', label: 'Book' }, { id: 'face', label: 'Bookface' }, { id: 'card', label: 'Bookcard' }, { id: 'delta', label: 'Delta invite' }, { id: 'pages', label: 'Pages' }, { id: 'plan', label: 'Plan' }, { id: 'borrow', label: 'Borrow' }, { id: 'review', label: 'Review' }]
 

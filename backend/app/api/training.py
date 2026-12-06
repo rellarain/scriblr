@@ -53,7 +53,7 @@ def leave(course_id: str, root: Path = Depends(get_app_data_storage_root)) -> Tr
 
 @router.put("/completions/{item_id}", response_model=TrainingState)
 def complete(item_id: str, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
-    """Mark a course, module, lesson, exercise or project complete. (A quiz, test or exam is passed, with an attempt.)"""
+    """Mark a course, module, lesson, article or practice complete. (A quiz, test or exam is passed, with an attempt.)"""
     try:
         return store.set_completed(root, item_id)
     except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:

@@ -13,7 +13,7 @@ import { parseCached } from './parse'
 
 export type LinkTarget =
   | { kind: 'article'; nodeId: string; anchor: string | null }
-  | { kind: 'training'; itemKind: 'course' | 'module' | 'lesson'; id: string; anchor: string | null }
+  | { kind: 'training'; itemKind: 'course' | 'module' | 'lesson' | 'article'; id: string; anchor: string | null }
   | { kind: 'heading'; anchor: string }
 
 export type Resolved =
@@ -50,14 +50,17 @@ export function findHeading(headings: Heading[], anchor: string): Heading | null
   return headings.find(h => h.anchor === want) ?? headings.find(h => headingWords(h.text) === headingWords(anchor)) ?? null
 }
 
-type Found = { itemKind: 'course' | 'module' | 'lesson'; id: string; title: string; body: string }
+type Found = { itemKind: 'course' | 'module' | 'lesson' | 'article'; id: string; title: string; body: string }
 
 function trainingItem(content: TrainingContent, id: string): Found | null {
   for (const course of content.courses) {
     if (course.id === id) return { itemKind: 'course', id, title: course.title, body: course.description }
     for (const mod of course.modules) {
       if (mod.id === id) return { itemKind: 'module', id, title: mod.title, body: mod.description }
-      for (const lesson of mod.lessons) if (lesson.id === id) return { itemKind: 'lesson', id, title: lesson.title, body: lesson.body }
+      for (const lesson of mod.lessons) {
+        if (lesson.id === id) return { itemKind: 'lesson', id, title: lesson.title, body: lesson.intro }
+        for (const article of lesson.articles) if (article.id === id) return { itemKind: 'article', id, title: article.title, body: article.body }
+      }
     }
   }
   return null

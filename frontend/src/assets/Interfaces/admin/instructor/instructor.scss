@@ -92,3 +92,27 @@
   .instTree { flex: 0 0 auto; }
   .instTreeBody { max-height: 260px; }
 }
+.instGrip--none { cursor: default; width: calc(12px + 2 * var(--space-1)); }
+
+// ---- the LUI round's fields: numbers, what questions cover, practice checks ----
+.instNumberRow { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-field); }
+.instInput--short { width: 84px; flex: 0 0 auto; }
+.instCovers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.instCover {
+  display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(0, 2fr) minmax(120px, 1fr); align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3); background: var(--ov-sink-1);
+}
+.instCoverQ { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-field); }
+.instChips { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+.instChip {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 0 0 var(--space-3); min-height: 24px; background: var(--ov-sink-2);
+  font-size: var(--text-small); color: var(--ink);
+  &--home { padding-right: var(--space-3); color: var(--ink-muted); font-style: italic; }
+}
+.instChecksList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.instCheckRow { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); background: var(--ov-sink-1); }
+.instCheckFields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); .instInput:not(.instInput--short) { flex: 1 1 160px; } }
+.instAddCheck { align-self: flex-start; gap: var(--space-2); padding: 0 var(--space-3); }
+@container (max-width: 640px) {
+  .instCover { grid-template-columns: minmax(0, 1fr); }
+}

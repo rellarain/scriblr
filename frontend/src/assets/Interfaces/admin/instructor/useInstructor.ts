@@ -3,9 +3,10 @@ import { saveTrainingContent } from '../../../../api/trainingApi'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 import { adoptLearning, loadLearning, useLearning } from '../../learning/learningStore'
 import * as model from './instructorModel'
+import type { PracticeCheck } from '../../../../api/types'
 import type { Draft, Fault, Fields, Kind, MakeRandom } from './instructorModel'
 
-// The Instructor console's state: the Training courses as a draft of its own (copied from the store once it has loaded: the server trims what it saves,
+// The Instructor console's state: the Learning courses as a draft of its own (copied from the store once it has loaded: the server trims what it saves,
 // and what Training does meanwhile -- an enrolment -- replaces the store's courses, neither of which must reach what is being typed), edits that
 // save the way the Writer's do (lib/useAutosave.ts: the Save button, and autosave when the user has turned it on), and the operations of
 // instructorModel.ts. A save the server would refuse (a blank title) is not sent: it fails with the reason, which rings the Save button. What the
@@ -29,7 +30,7 @@ export function useInstructor(random: MakeRandom = Math.random) {
     save: async value => {
       const problems = model.faults(value)
       if (problems.length > 0) throw new Error(`Cannot save yet: ${problems[0].message}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`)
-      // a quiz's, test's or exam's questions get their permanent ids as it is saved, and the editors show them
+      // every bank's and every article's exercises' questions get their permanent ids as it is saved, and the editors show them
       const ided = model.withQuestionIds(value)
       if (ided !== value && ref.current === value) {
         ref.current = ided
@@ -72,7 +73,12 @@ export function useInstructor(random: MakeRandom = Math.random) {
     setMembership(courseId: string, curriculumId: string, on: boolean) { commit(model.setMembership(current(), courseId, curriculumId, on), true) },
     reorderRefs(ownerId: string, refId: string, beforeId: string | null) { commit(model.reorderRefs(current(), ownerId, refId, beforeId), true) },
     nudgeRef(ownerId: string, refId: string, dir: -1 | 1) { commit(model.nudgeRef(current(), ownerId, refId, dir), true) },
-    setProjectExercises(projectId: string, ids: string[]) { commit(model.setProjectExercises(current(), projectId, ids), true) },
+    setRequires(id: string, ids: string[]) { commit(model.setRequires(current(), id, ids), true) },
+    setCovers(courseId: string, key: string, items: string[]) { commit(model.setCovers(current(), courseId, key, items), true) },
+    addCheck(practiceId: string) { commit(model.addCheck(current(), practiceId), true) },
+    // A check's count or text waits like typing; a choice (its area, what it counts) is saved with the next structural edit.
+    patchCheck(practiceId: string, checkId: string, fields: Partial<Omit<PracticeCheck, 'id'>>, immediate = false) { commit(model.patchCheck(current(), practiceId, checkId, fields), immediate) },
+    removeCheck(practiceId: string, checkId: string) { commit(model.removeCheck(current(), practiceId, checkId), true) },
 
     saveStatus: combineSaveStatus(autosave),
     saveCountdown: combineCountdown(autosave),

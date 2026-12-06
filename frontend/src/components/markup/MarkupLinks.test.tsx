@@ -22,8 +22,8 @@ const FILE: ResourcesFile = {
   assessments: {},
 }
 const TRAINING: TrainingState = {
-  content: { schemaVersion: 2, curricula: [], courses: [{ id: 'c1', title: 'Plotting', description: '', hue: null, projects: [], exams: [], modules: [{ id: 'm1', title: 'Acts', description: '', tests: [], lessons: [{ id: 'l1', title: 'Three acts', description: 'About acts.', body: '###### The middle\n\nThe long part.', exercises: [], quizzes: [] }] }] }] },
-  progress: { schemaVersion: 2, enrolled: {}, completed: {}, attempts: {} },
+  content: { schemaVersion: 3, curricula: [], courses: [{ id: 'c1', title: 'Plotting', description: '', hue: null, requires: [], waitHours: 0, covers: {}, projects: [], exams: [], modules: [{ id: 'm1', title: 'Acts', description: '', requires: [], tests: [], lessons: [{ id: 'l1', title: 'Three acts', description: 'About acts.', intro: '###### The middle\n\nThe long part.', requires: [], articles: [], quizzes: [] }] }] }] },
+  progress: { schemaVersion: 3, enrolled: {}, completed: {}, attempts: {} },
 }
 const serve = () => {
   vi.spyOn(resourcesApi, 'getResources').mockResolvedValue(FILE)

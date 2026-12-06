@@ -6,7 +6,7 @@ import { createMockLearning } from '../designSystem/mockLearning'
 // pretend API the design system uses (designSystem/mockLearning.ts), so a test drives Learning against answers shaped like the server's. `calls` lists every request as
 // "METHOD /path"; `failNext(path, ...)` makes the next request to a path fail; `hold()` keeps every answer back until `release()` (a loading state).
 
-export { seedContent, emptyProgress } from '../designSystem/mockLearning'
+export { seedContent, sampleContent, emptyProgress } from '../designSystem/mockLearning'
 
 export interface LearningBackend {
   fetch: ReturnType<typeof vi.fn>

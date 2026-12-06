@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getKv, setKv } from '../../../settings/settingsStore'
-import { emptyProgress, seedContent, learningBackend } from '../../../test/learningBackend'
+import { emptyProgress, sampleContent, learningBackend } from '../../../test/learningBackend'
 import { __resetLearningForTests, adoptLearning, enrol, getLearningData, leave, loadLearning, recordAttempt, saveContent, setCompleted } from './learningStore'
 
 describe('the Learning store', () => {
@@ -11,7 +11,7 @@ describe('the Learning store', () => {
     expect(getLearningData().status).toBe('loading')
     await Promise.all([first, loadLearning()])
     expect(getLearningData().status).toBe('ready')
-    expect(getLearningData().training?.content.curricula).toHaveLength(5)
+    expect(getLearningData().training?.content.curricula).toHaveLength(4)
     await loadLearning()
     expect(backend.calls.filter(c => c === 'GET /training')).toHaveLength(1)
     await loadLearning(true)
@@ -33,67 +33,67 @@ describe('the Learning store', () => {
     backend.failNext('/training', 500, 'down')
     await loadLearning()
     expect(getLearningData().status).toBe('error')
-    adoptLearning({ content: seedContent(), progress: emptyProgress() })
+    adoptLearning({ content: sampleContent(), progress: emptyProgress() })
     expect(getLearningData()).toMatchObject({ status: 'ready', error: null, actionError: null })
-    expect(getLearningData().training?.content.curricula).toHaveLength(5)
+    expect(getLearningData().training?.content.curricula).toHaveLength(4)
   })
 
   it('takes the state each action answers with: enrol, leave, mark complete and not, and a result', async () => {
     learningBackend()
     await loadLearning()
-    await enrol('writer-c1')
-    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['writer-c1'])
-    await setCompleted('writer-c1-m1', true)
-    expect(Object.keys(getLearningData().training!.progress.completed)).toEqual(['writer-c1-m1'])
-    await setCompleted('writer-c1-m1', false)
+    await enrol('scenes')
+    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['scenes'])
+    await setCompleted('scenes-m1', true)
+    expect(Object.keys(getLearningData().training!.progress.completed)).toEqual(['scenes-m1'])
+    await setCompleted('scenes-m1', false)
     expect(getLearningData().training!.progress.completed).toEqual({})
-    await recordAttempt('writer-c1-m1-l1-q1', 80)
+    await recordAttempt('scenes-q1', 80)
     const progress = getLearningData().training!.progress
-    expect(progress.attempts['writer-c1-m1-l1-q1'][0]).toMatchObject({ score: 80, passed: true })
-    expect(Object.keys(progress.completed)).toEqual(['writer-c1-m1-l1'])
-    await leave('writer-c1')
+    expect(progress.attempts['scenes-q1'][0]).toMatchObject({ score: 80, passed: true })
+    expect(Object.keys(progress.completed)).toEqual(['scenes-l1'])
+    await leave('scenes')
     expect(getLearningData().training!.progress.enrolled).toEqual({})
   })
 
   it('keeps the state it had, and says why, when an action fails (and forgets it after one that works)', async () => {
     const backend = learningBackend()
     await loadLearning()
-    backend.failNext('/training/enrolments/writer-c1', 500, 'Nope.')
-    await enrol('writer-c1')
+    backend.failNext('/training/enrolments/scenes', 500, 'Nope.')
+    await enrol('scenes')
     expect(getLearningData().actionError).toBe('Nope.')
     expect(getLearningData().training!.progress.enrolled).toEqual({})
-    await enrol('writer-c1')
+    await enrol('scenes')
     expect(getLearningData().actionError).toBeNull()
-    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['writer-c1'])
+    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['scenes'])
   })
 
   it('saves the courses, which drops the progress of what is gone', async () => {
     learningBackend()
     await loadLearning()
     await enrol('reader-c1')
-    await enrol('writer-c1')
+    await enrol('scenes')
     const { curricula, courses } = getLearningData().training!.content
     await saveContent({ curricula: curricula.map(c => ({ ...c, courseIds: c.courseIds.filter(id => id !== 'reader-c1') })), courses: courses.filter(c => c.id !== 'reader-c1') })
     expect(getLearningData().training!.content.courses.map(c => c.id)).not.toContain('reader-c1')
-    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['writer-c1'])
+    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['scenes'])
   })
 
   it('carries the courses an earlier version kept on this machine over once, when the backend has none', async () => {
     const backend = learningBackend()
-    setKv('scriblr.training.enrolled', ['user-c1', 'nope'])
+    setKv('scriblr.training.enrolled', ['scenes', 'nope'])
     await loadLearning()
-    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['user-c1'])
+    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['scenes'])
     expect(getKv('scriblr.training.enrolled')).toEqual([])
     __resetLearningForTests()
     await loadLearning()
-    expect(backend.calls.filter(c => c.startsWith('PUT'))).toEqual(['PUT /training/enrolments/user-c1'])
+    expect(backend.calls.filter(c => c.startsWith('PUT'))).toEqual(['PUT /training/enrolments/scenes'])
   })
 
   it('does not carry them over when the backend has some, and still clears them', async () => {
-    const backend = learningBackend(seedContent(), { ...emptyProgress(), enrolled: { 'admin-c1': 'x' } })
-    setKv('scriblr.training.enrolled', ['user-c1'])
+    const backend = learningBackend(sampleContent(), { ...emptyProgress(), enrolled: { 'close': 'x' } })
+    setKv('scriblr.training.enrolled', ['scenes'])
     await loadLearning()
-    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['admin-c1'])
+    expect(Object.keys(getLearningData().training!.progress.enrolled)).toEqual(['close'])
     expect(backend.calls.filter(c => c.startsWith('PUT'))).toEqual([])
     expect(getKv('scriblr.training.enrolled')).toEqual([])
   })

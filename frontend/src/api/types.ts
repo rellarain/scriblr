@@ -348,18 +348,29 @@ export interface BookProgress {
   words: Measure // draft words against the word-count goal (total 0 = no goal)
 }
 
-// ---- Training: the courses (authored; training.json) and one learner's progress (training-progress.json); mirrors backend/app/storage/training_schema.py
-// A curriculum is a collection of courses. A quiz (in a lesson), a test (in a module) and an exam (in a course) are an assessment with a pass mark.
-// Its questions and the text between them are `text`, in the markup (each `????` line with its permanent id).
-export interface TrainingAssessment { id: string; title: string; description: string; passMark: number; text: string }
-export interface TrainingExercise { id: string; title: string; description: string }
-export interface TrainingLesson { id: string; title: string; description: string; body: string; exercises: TrainingExercise[]; quizzes: TrainingAssessment[] }
-export interface TrainingModule { id: string; title: string; description: string; lessons: TrainingLesson[]; tests: TrainingAssessment[] }
-export interface TrainingProject { id: string; title: string; description: string; exerciseIds: string[] }
+// ---- Learning: the courses (written in AUI's Instructor; training.json) and one learner's progress (training-progress.json); mirrors
+// backend/app/storage/training_schema.py (schema 3, the LUI round's shape, lui-v1.md). A course has modules (each with a test), lessons (an
+// introduction, articles and a quiz), articles (the reading, exercises and an optional practice on the course project), one project (every
+// article's practice) and one exam (its test bank). A quiz, a test and the exam are banks of questions in the markup (each `????` line with its
+// permanent id, unique within its text), of which a sitting draws `draw` (0: all, shuffled; the exam: at least one an article).
+export interface TrainingAssessment { id: string; title: string; description: string; passMark: number; text: string; draw: number }
+export interface TrainingExercises { id: string; text: string }
+export type PracticeArea = 'outline' | 'plot' | 'draft' | 'world' | 'reader'
+// At least `count` of `what` in `area`, inside what is titled `within` (none: anywhere), with `fields` filled (world) or as keywords (plot).
+export interface PracticeCheck { id: string; area: PracticeArea; what: string; count: number; within: string; fields: string[] }
+export interface TrainingPractice { id: string; text: string; checks: PracticeCheck[] }
+export interface TrainingArticle { id: string; title: string; description: string; body: string; exercises: TrainingExercises; practice: TrainingPractice | null }
+export interface TrainingLesson { id: string; title: string; description: string; intro: string; requires: string[]; articles: TrainingArticle[]; quizzes: TrainingAssessment[] }
+export interface TrainingModule { id: string; title: string; description: string; requires: string[]; lessons: TrainingLesson[]; tests: TrainingAssessment[] }
+export interface TrainingProject { id: string; title: string; description: string }
 export interface TrainingCourse {
   id: string; title: string; description: string
   // Its own colour (a hue); null = its first curriculum's.
   hue: number | null
+  // The courses that must be complete first; hours before another try at a failed test or exam (0: none).
+  requires: string[]; waitHours: number
+  // What a question covers where it isn't where it was written: `<owner id>#<question id>` -> articles, lessons or modules of this course.
+  covers: Record<string, string[]>
   modules: TrainingModule[]; projects: TrainingProject[]; exams: TrainingAssessment[]
 }
 // `service`: Learning follows the plan (UUI U1): writer curricula show with Writer or Both, reader ones with Reader or Both, user ones on every plan.
@@ -373,7 +384,7 @@ export interface TrainingProgress {
   schemaVersion: number
   // Course id -> when enrolled.
   enrolled: Record<string, string>
-  // Course, module, lesson, exercise or project id -> when marked complete.
+  // Course, module, lesson, article or practice id -> when marked complete.
   completed: Record<string, string>
   // Assessment id -> its latest results, oldest first.
   attempts: Record<string, TrainingAttempt[]>

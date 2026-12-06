@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { TrainingState } from '../../../api/types'
 import { useStoredState } from '../writer/storage'
 import {
-  DESK, openCourse, openExercise, openLesson, openModule, openProject, promote, resolvePath,
+  DESK, openArticle, openArticleIn, openCourse, openLesson, openModule, promote, resolvePath,
   type SizeOverrides, type LearningLevel, type LearningPath,
 } from './learningPath'
 import * as store from './learningStore'
@@ -12,7 +12,7 @@ import * as store from './learningStore'
 export const LEARNING_KEY_PREFIX = 'scriblr.training'
 
 // What the levels work from: the courses and the learner's progress (from the backend, learningStore.ts), and where the user is in the levels
-// (the open course, module, lesson and exercise or project) and the Min/Mid toggles of the levels, which are this machine's (LEARNING_KEY_PREFIX).
+// (the open course, module, lesson and article) and the Min/Mid toggles of the levels, which are this machine's (LEARNING_KEY_PREFIX).
 export function useLearningState(training: TrainingState, startAt: LearningPath = DESK) {
   const [stored, setPath] = useStoredState<LearningPath>(`${LEARNING_KEY_PREFIX}.path`, startAt)
   const [overrides, setOverrides] = useStoredState<SizeOverrides>(`${LEARNING_KEY_PREFIX}.levelSizes`, {})
@@ -33,8 +33,8 @@ export function useLearningState(training: TrainingState, startAt: LearningPath 
     openCourse: (courseId: string) => setPath(openCourse(courseId)),
     openModule: (moduleId: string) => setPath(openModule(path, moduleId)),
     openLesson: (lessonId: string) => setPath(openLesson(path, lessonId)),
-    openExercise: (exerciseId: string) => setPath(openExercise(path, exerciseId)),
-    openProject: (projectId: string) => setPath(openProject(path, projectId)),
+    openArticle: (articleId: string) => setPath(openArticle(path, articleId)),
+    openArticleIn: (courseId: string, moduleId: string, lessonId: string, articleId: string) => setPath(openArticleIn(courseId, moduleId, lessonId, articleId)),
     promote: (level: LearningLevel) => setPath(promote(path, level)),
     setSize: (level: LearningLevel) => (size: 'min' | 'mid') => setOverrides(prev => ({ ...prev, [level]: size })),
   }

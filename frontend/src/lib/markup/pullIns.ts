@@ -5,7 +5,8 @@ import { parseCached, type QuestionBlock } from './parse'
 
 // `?????` pulls in a question written in a quiz, test or exam, by the assessment's link path and the question's id:
 // - `?????@writer@draft#q7f3a`: the assessment of a channel node (a console's Exam, a component's Test, a feature's Quiz);
-// - `?????@training@<course>#id`: a course's exam; `@<module>` after it a module's test, `@<module>@<lesson>` a lesson's quiz.
+// - `?????@training@<course>#id`: a course's exam; `@<module>` after it a module's test, `@<module>@<lesson>` a lesson's quiz,
+//   `@<module>@<lesson>@<article>` an article's exercises.
 
 export type PulledIn =
   | { status: 'ok'; question: QuestionBlock; from: string }
@@ -22,6 +23,10 @@ export function assessmentAt(path: string[], resources: ResourcesFile | null, tr
     if (course) {
       const mod = path[2] ? course.modules.find(m => m.id === path[2]) : undefined
       const lesson = mod && path[3] ? mod.lessons.find(l => l.id === path[3]) : undefined
+      if (path.length >= 5) {
+        const article = lesson?.articles.find(a => a.id === path[4])
+        return article ? { status: 'ok', text: article.exercises.text, title: `Exercises of ${article.title}` } : { status: 'missing', why: 'There is no such article.' }
+      }
       if (path.length >= 4) return lesson?.quizzes[0] ? { status: 'ok', text: lesson.quizzes[0].text, title: `Quiz of ${lesson.title}` } : { status: 'missing', why: 'That lesson has no quiz.' }
       if (path.length === 3) return mod?.tests[0] ? { status: 'ok', text: mod.tests[0].text, title: `Test of ${mod.title}` } : { status: 'missing', why: 'That module has no test.' }
       return course.exams[0] ? { status: 'ok', text: course.exams[0].text, title: `Exam of ${course.title}` } : { status: 'missing', why: 'That course has no exam.' }

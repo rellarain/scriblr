@@ -45,7 +45,7 @@ describe('the Activity Log (UUI U6)', () => {
 
   it('names what was finished and the scores of a day of learning', () => {
     const state = {
-      content: { schemaVersion: 2, curricula: [], courses: [{ id: 'c1', title: 'Scenes that turn', description: '', hue: null, projects: [], exams: [], modules: [{ id: 'm1', title: 'Goals', description: '', tests: [], lessons: [{ id: 'l1', title: 'Wants and needs', description: '', exercises: [], quizzes: [{ id: 'q1', title: 'Scene goals' }] }] }] }] },
+      content: { schemaVersion: 2, curricula: [], courses: [{ id: 'c1', title: 'Scenes that turn', description: '', hue: null, projects: [], exams: [], modules: [{ id: 'm1', title: 'Goals', description: '', tests: [], lessons: [{ id: 'l1', title: 'Wants and needs', description: '', articles: [], quizzes: [{ id: 'q1', title: 'Scene goals' }] }] }] }] },
       progress: { schemaVersion: 1, enrolled: {}, completed: { l1: at('2026-12-05', '10:00') }, attempts: { q1: [{ score: 82, passed: true, at: at('2026-12-05', '10:20') }, { score: 50, passed: false, at: at('2026-12-01', '09:00') }] } },
     } as unknown as TrainingState
     const day = learningDay(state, '2026-12-05')

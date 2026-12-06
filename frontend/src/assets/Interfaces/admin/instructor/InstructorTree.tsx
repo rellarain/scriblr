@@ -1,8 +1,8 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
-import type { TrainingCourse, TrainingCurriculum, TrainingLesson, TrainingModule } from '../../../../api/types'
+import type { TrainingArticle, TrainingCourse, TrainingCurriculum, TrainingLesson, TrainingModule } from '../../../../api/types'
 import DragGap from '../../../../components/DragGap'
 import {
-  BookFaceIcon, BriefcaseIcon, CatalogIcon, CheckboxIcon, ChevronDownIcon, ChevronRightIcon, GripIcon, NoteIcon, PlusIcon, QuestionIcon, RevisionIcon, StackIcon, TicketIcon,
+  BookFaceIcon, BriefcaseIcon, CatalogIcon, CheckboxIcon, ChevronDownIcon, ChevronRightIcon, GripIcon, NoteIcon, PageIcon, PencilIcon, PlusIcon, QuestionIcon, RevisionIcon, StackIcon, TicketIcon,
   type IconProps,
 } from '../../../icons'
 import { looseCourses } from '../../learning/learningContent'
@@ -11,7 +11,8 @@ import { KIND_LABEL, canAdd, labelOf, type Draft, type Kind } from './instructor
 import type { Instructor } from './useInstructor'
 
 export const KIND_ICON: Record<Kind, ComponentType<IconProps>> = {
-  curriculum: CatalogIcon, course: BookFaceIcon, module: StackIcon, lesson: NoteIcon, exercise: RevisionIcon, project: BriefcaseIcon, quiz: QuestionIcon, test: CheckboxIcon, exam: TicketIcon,
+  curriculum: CatalogIcon, course: BookFaceIcon, module: StackIcon, lesson: NoteIcon, article: PageIcon, exercises: RevisionIcon, practice: PencilIcon,
+  project: BriefcaseIcon, quiz: QuestionIcon, test: CheckboxIcon, exam: TicketIcon,
 }
 
 // One list of the tree, in its order: a grip on each item drags it (or Alt+Up and Alt+Down move it one place), within this list only (a hook of its own:
@@ -44,8 +45,9 @@ interface NodeProps {
 function Row({ id, kind, title, grip, hasKids, ctx }: {
   id: string
   kind: Kind
-  title: string
-  grip: ReturnType<ReturnType<typeof useReorder<string>>['grip']>
+  title: string | undefined
+  // None for an article's exercises and practice, which go where the article goes.
+  grip: ReturnType<ReturnType<typeof useReorder<string>>['grip']> | null
   hasKids: boolean
   ctx: NodeProps
 }) {
@@ -56,7 +58,9 @@ function Row({ id, kind, title, grip, hasKids, ctx }: {
   const open = !ctx.folded.has(id)
   return (
     <div className={`instRow${on ? ' instRow--on' : ''}${fault ? ' instRow--invalid' : ''}`} role="treeitem" aria-selected={on} aria-expanded={hasKids ? open : undefined}>
-      <span className="instGrip" role="button" tabIndex={0} aria-label={`Move ${label} (Alt+Up or Down)`} title={`Move ${label} (Alt+Up or Down)`} {...grip}><GripIcon size={12} /></span>
+      {grip
+        ? <span className="instGrip" role="button" tabIndex={0} aria-label={`Move ${label} (Alt+Up or Down)`} title={`Move ${label} (Alt+Up or Down)`} {...grip}><GripIcon size={12} /></span>
+        : <span className="instGrip instGrip--none" aria-hidden="true" />}
       {hasKids
         ? <button type="button" className="instCaret" aria-label={`${open ? 'Fold' : 'Unfold'} ${label}`} title={`${open ? 'Fold' : 'Unfold'} ${label}`} onClick={() => ctx.onFold(id)}>{open ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}</button>
         : <span className="instCaret instCaret--none" aria-hidden="true" />}
@@ -69,21 +73,36 @@ function Row({ id, kind, title, grip, hasKids, ctx }: {
   )
 }
 
+// An article's exercises and practice sit under it, unordered (one of each at most).
+function ArticleNode({ article, grip, ctx }: { article: TrainingArticle; grip: Parameters<typeof Row>[0]['grip']; ctx: NodeProps }) {
+  return (
+    <>
+      <Row id={article.id} kind="article" title={article.title} grip={grip} hasKids ctx={ctx} />
+      {!ctx.folded.has(article.id) && (
+        <ul className="instList" role="group" aria-label={`What ${labelOf('article', article.title)} holds`}>
+          <li role="none" className="instItem"><Row id={article.exercises.id} kind="exercises" title={undefined} grip={null} hasKids={false} ctx={ctx} /></li>
+          {article.practice && <li role="none" className="instItem"><Row id={article.practice.id} kind="practice" title={undefined} grip={null} hasKids={false} ctx={ctx} /></li>}
+        </ul>
+      )}
+    </>
+  )
+}
+
 function LessonNode({ lesson, grip, ctx }: { lesson: TrainingLesson; grip: Parameters<typeof Row>[0]['grip']; ctx: NodeProps }) {
   const { ins } = ctx
-  const kids = lesson.exercises.length + lesson.quizzes.length > 0
+  const kids = lesson.articles.length + lesson.quizzes.length > 0
   return (
     <>
       <Row id={lesson.id} kind="lesson" title={lesson.title} grip={grip} hasKids={kids} ctx={ctx} />
       {kids && !ctx.folded.has(lesson.id) && (
         <>
-          {lesson.exercises.length > 0 && (
-            <Reorderable ids={lesson.exercises.map(e => e.id)} onMove={ins.move} onNudge={ins.nudge} label={`Exercises of ${labelOf('lesson', lesson.title)}`}>
-              {(id, g) => <Row id={id} kind="exercise" title={lesson.exercises.find(e => e.id === id)!.title} grip={g} hasKids={false} ctx={ctx} />}
+          {lesson.articles.length > 0 && (
+            <Reorderable ids={lesson.articles.map(a => a.id)} onMove={ins.move} onNudge={ins.nudge} label={`Articles of ${labelOf('lesson', lesson.title)}`}>
+              {(id, g) => <ArticleNode article={lesson.articles.find(a => a.id === id)!} grip={g} ctx={ctx} />}
             </Reorderable>
           )}
           {lesson.quizzes.length > 0 && (
-            <Reorderable ids={lesson.quizzes.map(q => q.id)} onMove={ins.move} onNudge={ins.nudge} label={`Quizzes of ${labelOf('lesson', lesson.title)}`}>
+            <Reorderable ids={lesson.quizzes.map(q => q.id)} onMove={ins.move} onNudge={ins.nudge} label={`Quiz of ${labelOf('lesson', lesson.title)}`}>
               {(id, g) => <Row id={id} kind="quiz" title={lesson.quizzes.find(q => q.id === id)!.title} grip={g} hasKids={false} ctx={ctx} />}
             </Reorderable>
           )}
@@ -107,7 +126,7 @@ function ModuleNode({ mod, grip, ctx }: { mod: TrainingModule; grip: Parameters<
             </Reorderable>
           )}
           {mod.tests.length > 0 && (
-            <Reorderable ids={mod.tests.map(t => t.id)} onMove={ins.move} onNudge={ins.nudge} label={`Tests of ${labelOf('module', mod.title)}`}>
+            <Reorderable ids={mod.tests.map(t => t.id)} onMove={ins.move} onNudge={ins.nudge} label={`Test of ${labelOf('module', mod.title)}`}>
               {(id, g) => <Row id={id} kind="test" title={mod.tests.find(t => t.id === id)!.title} grip={g} hasKids={false} ctx={ctx} />}
             </Reorderable>
           )}
@@ -131,12 +150,12 @@ function CourseNode({ course, grip, ctx }: { course: TrainingCourse; grip: Param
             </Reorderable>
           )}
           {course.projects.length > 0 && (
-            <Reorderable ids={course.projects.map(p => p.id)} onMove={ins.move} onNudge={ins.nudge} label={`Projects of ${labelOf('course', course.title)}`}>
+            <Reorderable ids={course.projects.map(p => p.id)} onMove={ins.move} onNudge={ins.nudge} label={`Project of ${labelOf('course', course.title)}`}>
               {(id, g) => <Row id={id} kind="project" title={course.projects.find(p => p.id === id)!.title} grip={g} hasKids={false} ctx={ctx} />}
             </Reorderable>
           )}
           {course.exams.length > 0 && (
-            <Reorderable ids={course.exams.map(x => x.id)} onMove={ins.move} onNudge={ins.nudge} label={`Exams of ${labelOf('course', course.title)}`}>
+            <Reorderable ids={course.exams.map(x => x.id)} onMove={ins.move} onNudge={ins.nudge} label={`Exam of ${labelOf('course', course.title)}`}>
               {(id, g) => <Row id={id} kind="exam" title={course.exams.find(x => x.id === id)!.title} grip={g} hasKids={false} ctx={ctx} />}
             </Reorderable>
           )}
@@ -169,7 +188,7 @@ function CurriculumNode({ curriculum, courses, grip, ctx }: { curriculum: Traini
 export function InstructorTree({ draft, ins, selectedId, onSelect, onAdded }: { draft: Draft; ins: Instructor; selectedId: string | null; onSelect: (id: string) => void; onAdded: (id: string) => void }) {
   const [folded, setFolded] = useState<Set<string>>(new Set())
   const ctx: NodeProps = { ins, selectedId, onSelect, folded, onFold: id => setFolded(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next }) }
-  const loose = looseCourses({ schemaVersion: 1, ...draft })
+  const loose = looseCourses({ schemaVersion: 3, ...draft })
   const selectedCurriculum = draft.curricula.find(c => c.id === selectedId)
   const why = (kind: Kind) => canAdd(draft, kind, null)
 

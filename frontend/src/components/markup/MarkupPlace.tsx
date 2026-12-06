@@ -56,7 +56,10 @@ function LearningItemView({ id }: { id: string }) {
       if (course.id === id) return { title: course.title, about: course.description, body: '' }
       for (const mod of course.modules) {
         if (mod.id === id) return { title: mod.title, about: mod.description, body: '' }
-        for (const lesson of mod.lessons) if (lesson.id === id) return { title: lesson.title, about: lesson.description, body: lesson.body }
+        for (const lesson of mod.lessons) {
+          if (lesson.id === id) return { title: lesson.title, about: lesson.description, body: lesson.intro }
+          for (const article of lesson.articles) if (article.id === id) return { title: article.title, about: article.description, body: article.body }
+        }
       }
     }
     return null

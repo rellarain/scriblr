@@ -1,11 +1,20 @@
-"""Training's data: the courses (authored, global to the app, in training.json) and one learner's state (enrolment, completion marks and
-assessment results, in training-progress.json). The two are separate documents, so saving the courses can never wipe what the learner did.
+"""Learning's data: the courses (written in AUI's Instructor, global to the app, in training.json) and one learner's state (enrolment, completion
+marks and assessment results, in training-progress.json). The two are separate documents, so saving the courses can never wipe what the learner did.
 
-A curriculum is a collection of courses (a course may be in several curricula, or none). A course has modules, projects and exams; a module has
-lessons and tests; a lesson has exercises and quizzes; a lesson's material, every description and an assessment's questions are written in
-Scriblr's markup (markup_convert.py; a file from before it is converted once on read, markup_migration.py, schema version 2). A project is a system of exercises of its course. A quiz, a
-test and an exam are the same thing (an assessment with a pass mark) in a lesson, a module and a course: passing one marks that lesson, module or
-course complete. List order is the display order. Ids are chosen by whoever writes the courses and are unique across the whole document."""
+The course shape is the LUI round's (2026-12-05, lui-v1.md; schema version 3):
+- a **curriculum** collects courses (a course may be in several, or none);
+- a **course** has modules, one project and one exam, the courses it requires, the wait after a failed test or exam, and what its questions
+  cover;
+- a **module** (a skillset) has lessons and one **test**, and may require earlier modules or lessons of its course;
+- a **lesson** (a topic) has an introduction, articles and one **quiz**, and may require earlier modules or lessons;
+- an **article** (a concept) has its reading, its **exercises** (questions in the markup) and an optional **practice**: a task on the course
+  project, with checks Learning makes on it (outline, plot, draft, worldbuilding; a reading course's on a Reader book);
+- the **project** gathers every article's practice (a writing course's is a Writer project); the **exam** is the course's test bank.
+
+A quiz, a test and the exam are banks: questions in the markup (each `????` line with its permanent id, unique within its text), of which a sitting
+draws `draw` (0: all of them, shuffled); the exam draws at least one an article. What a question covers is where it was written unless `covers`
+says otherwise: keyed `<owner id>#<question id>`, its owner being the article's exercises, a quiz, a test or the exam. Every description and text
+is in Scriblr's markup. List order is the display order. Ids are unique across the whole document, made once, never shown or edited."""
 
 from datetime import datetime
 from typing import Annotated, Any, Literal, Optional
@@ -14,51 +23,116 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from .schema import utcnow
 
-TRAINING_SCHEMA_VERSION = 2
+TRAINING_SCHEMA_VERSION = 3
 
 ID_PATTERN = r"^[A-Za-z0-9_-]{1,80}$"
 Id = Annotated[str, StringConstraints(pattern=ID_PATTERN)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Description = Annotated[str, StringConstraints(max_length=2000)]
 Hue = Annotated[int, Field(ge=0, le=360)]
+# `<owner id>#<question id>`: a question of an article's exercises, a quiz, a test or an exam.
+QuestionKey = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}#[A-Za-z0-9_-]{1,40}$")]
+Word = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 MAX_CURRICULA = 50
 MAX_COURSES = 500
 MAX_MODULES = 100
 MAX_LESSONS = 200
-MAX_EXERCISES = 100
-MAX_PROJECTS = 50
-# One quiz per lesson, one test per module, one exam per course (several were merged into the first when the markup came in).
+MAX_ARTICLES = 100
+MAX_CHECKS = 20
+MAX_REQUIRES = 50
+MAX_COVERS = 5000
+# One quiz per lesson, one test per module, one exam and one project per course.
 MAX_ASSESSMENTS = 1
+MAX_PROJECTS = 1
 MAX_BODY = 100_000
 MAX_ATTEMPTS = 20
+MAX_WAIT_HOURS = 720
 DEFAULT_PASS_MARK = 70
 
 
 class Assessment(BaseModel):
-    """A quiz (in a lesson), a test (in a module) or an exam (in a course): its questions and the text between them, written in the
-    markup, each `????` line with its permanent id (`????#q7f3a`, given by the editor when it saves). A result is a score the learner got."""
+    """A quiz (in a lesson), a test (in a module) or the exam (in a course): a bank of questions in the markup, of which a sitting draws `draw`
+    (0: every question, shuffled; the exam draws at least one an article, whatever `draw` says). A result is a score the learner got."""
 
     id: Id
     title: Title
     description: Description = ""
     passMark: int = Field(default=DEFAULT_PASS_MARK, ge=0, le=100)
     text: str = Field(default="", max_length=MAX_BODY)
+    draw: int = Field(default=0, ge=0, le=500)
 
 
-class Exercise(BaseModel):
+class Exercises(BaseModel):
+    """An article's exercises: questions in the markup that check the article (ids are given as the courses are saved)."""
+
+    id: Id
+    text: str = Field(default="", max_length=MAX_BODY)
+
+
+PracticeArea = Literal["outline", "plot", "draft", "world", "reader"]
+# What each area can count. Outline: nodes of a kind; plot: plotlines, plotpoints, plotpoints placed on a moment, keywords; draft: words, a
+# manual revision; world: characters, maps, items (with fields filled); reader: notes and highlights in a Reader book.
+PRACTICE_WHAT: dict[str, tuple[str, ...]] = {
+    "outline": ("book", "arc", "chapter", "act", "scene", "moment"),
+    "plot": ("plotline", "plotpoint", "placed", "keyword"),
+    "draft": ("words", "revision"),
+    "world": ("character", "map", "item"),
+    "reader": ("note", "highlight"),
+}
+
+
+class PracticeCheck(BaseModel):
+    """A check Learning makes on the course project: at least `count` of `what` in `area`, inside the node, plotline or chapter titled
+    `within` (none: anywhere), with `fields` filled (worldbuilding) or using `fields` as keywords (plot)."""
+
+    id: Id
+    area: PracticeArea
+    what: str = Field(min_length=1, max_length=20)
+    count: int = Field(default=1, ge=1, le=100_000)
+    within: str = Field(default="", max_length=200)
+    fields: list[Word] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def _what_fits_area(self) -> "PracticeCheck":
+        if self.what not in PRACTICE_WHAT[self.area]:
+            raise ValueError(f"a {self.area} check counts {', '.join(PRACTICE_WHAT[self.area])}, not {self.what!r}")
+        return self
+
+
+class Practice(BaseModel):
+    """An article's practice: what to do on the course project (in the markup) and the checks that say it is done."""
+
+    id: Id
+    text: str = Field(default="", max_length=MAX_BODY)
+    checks: list[PracticeCheck] = Field(default_factory=list, max_length=MAX_CHECKS)
+
+    @model_validator(mode="after")
+    def _unique_checks(self) -> "Practice":
+        ids = [c.id for c in self.checks]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"practice {self.id!r} has two checks with one id")
+        return self
+
+
+class Article(BaseModel):
     id: Id
     title: Title
     description: Description = ""
+    # The reading, in the markup.
+    body: str = Field(default="", max_length=MAX_BODY)
+    exercises: Exercises
+    practice: Optional[Practice] = None
 
 
 class Lesson(BaseModel):
     id: Id
     title: Title
     description: Description = ""
-    # The lesson's material, in the markup.
-    body: str = Field(default="", max_length=MAX_BODY)
-    exercises: list[Exercise] = Field(default_factory=list, max_length=MAX_EXERCISES)
+    # The introduction to the topic, in the markup.
+    intro: str = Field(default="", max_length=MAX_BODY)
+    requires: list[Id] = Field(default_factory=list, max_length=MAX_REQUIRES)
+    articles: list[Article] = Field(default_factory=list, max_length=MAX_ARTICLES)
     quizzes: list[Assessment] = Field(default_factory=list, max_length=MAX_ASSESSMENTS)
 
 
@@ -66,17 +140,17 @@ class Module(BaseModel):
     id: Id
     title: Title
     description: Description = ""
+    requires: list[Id] = Field(default_factory=list, max_length=MAX_REQUIRES)
     lessons: list[Lesson] = Field(default_factory=list, max_length=MAX_LESSONS)
     tests: list[Assessment] = Field(default_factory=list, max_length=MAX_ASSESSMENTS)
 
 
 class Project(BaseModel):
-    """A system of exercises of its course that produces a working product when done."""
+    """The course project: every article's practice in one place. A writing course's is a Writer project of this title."""
 
     id: Id
     title: Title
     description: Description = ""
-    exerciseIds: list[Id] = Field(default_factory=list, max_length=MAX_EXERCISES)
 
 
 class Course(BaseModel):
@@ -85,6 +159,12 @@ class Course(BaseModel):
     description: Description = ""
     # Its own colour (a hue); none = its first curriculum's.
     hue: Optional[Hue] = None
+    # The courses that must be complete before this one starts.
+    requires: list[Id] = Field(default_factory=list, max_length=MAX_REQUIRES)
+    # Hours before the next attempt at a test or the exam after a failed one (0: none).
+    waitHours: int = Field(default=0, ge=0, le=MAX_WAIT_HOURS)
+    # What a question covers, where it isn't where it was written: articles, lessons or modules of this course.
+    covers: dict[QuestionKey, list[Id]] = Field(default_factory=dict, max_length=MAX_COVERS)
     modules: list[Module] = Field(default_factory=list, max_length=MAX_MODULES)
     projects: list[Project] = Field(default_factory=list, max_length=MAX_PROJECTS)
     exams: list[Assessment] = Field(default_factory=list, max_length=MAX_ASSESSMENTS)
@@ -114,18 +194,73 @@ class Curriculum(BaseModel):
         return value
 
 
-def _ids_of(course: Course) -> list[str]:
+def reading_order(course: Course) -> list[tuple[str, str, str]]:
+    """The course's modules and lessons in reading order: (kind, id, the id of the module it is in)."""
+    out: list[tuple[str, str, str]] = []
+    for module in course.modules:
+        out.append(("module", module.id, module.id))
+        for lesson in module.lessons:
+            out.append(("lesson", lesson.id, module.id))
+    return out
+
+
+def ids_of(course: Course) -> list[str]:
     ids = [course.id]
     for module in course.modules:
         ids.append(module.id)
         ids.extend(t.id for t in module.tests)
         for lesson in module.lessons:
             ids.append(lesson.id)
-            ids.extend(e.id for e in lesson.exercises)
             ids.extend(q.id for q in lesson.quizzes)
+            for article in lesson.articles:
+                ids.extend((article.id, article.exercises.id))
+                if article.practice:
+                    ids.append(article.practice.id)
     ids.extend(p.id for p in course.projects)
     ids.extend(x.id for x in course.exams)
     return ids
+
+
+def _check_course(course: Course, course_ids: set[str]) -> None:
+    for required in course.requires:
+        if required == course.id:
+            raise ValueError(f"course {course.id!r} requires itself")
+        if required not in course_ids:
+            raise ValueError(f"course {course.id!r} requires {required!r}, which is not a course")
+    # A module or lesson requires only what comes before it in the course, and never the module it is in: so nothing waits on itself.
+    order = reading_order(course)
+    at = {item_id: i for i, (_, item_id, _) in enumerate(order)}
+    for i, (kind, item_id, module_id) in enumerate(order):
+        node = next(m for m in course.modules if m.id == item_id) if kind == "module" else next(
+            lesson for m in course.modules for lesson in m.lessons if lesson.id == item_id)
+        for required in node.requires:
+            if required not in at:
+                raise ValueError(f"{kind} {item_id!r} requires {required!r}, which is not a module or lesson of its course")
+            if at[required] >= i or required == module_id:
+                raise ValueError(f"{kind} {item_id!r} requires {required!r}, which does not come before it")
+    targets = {item_id for _, item_id, _ in order} | {a.id for m in course.modules for lesson in m.lessons for a in lesson.articles}
+    for key, items in course.covers.items():
+        for item in items:
+            if item not in targets:
+                raise ValueError(f"question {key!r} covers {item!r}, which is not an article, lesson or module of {course.id!r}")
+
+
+def _acyclic(courses: list[Course]) -> None:
+    needs = {c.id: c.requires for c in courses}
+    state: dict[str, int] = {}
+
+    def visit(cid: str) -> None:
+        state[cid] = 1
+        for nxt in needs.get(cid, []):
+            if state.get(nxt) == 1:
+                raise ValueError(f"courses {cid!r} and {nxt!r} require each other")
+            if state.get(nxt) is None:
+                visit(nxt)
+        state[cid] = 2
+
+    for cid in needs:
+        if cid not in state:
+            visit(cid)
 
 
 class TrainingContentDraft(BaseModel):
@@ -139,7 +274,7 @@ class TrainingContentDraft(BaseModel):
         seen: set[str] = set()
         ids = [c.id for c in self.curricula]
         for course in self.courses:
-            ids.extend(_ids_of(course))
+            ids.extend(ids_of(course))
         for item in ids:
             if item in seen:
                 raise ValueError(f"id {item!r} is used twice: ids are unique across the whole of the courses")
@@ -152,13 +287,8 @@ class TrainingContentDraft(BaseModel):
                 if course_id not in course_ids:
                     raise ValueError(f"curriculum {curriculum.id!r} names {course_id!r}, which is not a course")
         for course in self.courses:
-            exercise_ids = {e.id for m in course.modules for lesson in m.lessons for e in lesson.exercises}
-            for project in course.projects:
-                if len(set(project.exerciseIds)) != len(project.exerciseIds):
-                    raise ValueError(f"project {project.id!r} lists an exercise twice")
-                for exercise_id in project.exerciseIds:
-                    if exercise_id not in exercise_ids:
-                        raise ValueError(f"project {project.id!r} names {exercise_id!r}, which is not an exercise of its course")
+            _check_course(course, course_ids)
+        _acyclic(self.courses)
         return self
 
 
@@ -178,7 +308,7 @@ class TrainingProgress(BaseModel):
     schemaVersion: int = TRAINING_SCHEMA_VERSION
     # Course id -> when enrolled.
     enrolled: dict[str, datetime] = Field(default_factory=dict)
-    # Course, module, lesson, exercise or project id -> when marked complete.
+    # Course, module, lesson, article or practice id -> when marked complete.
     completed: dict[str, datetime] = Field(default_factory=dict)
     # Assessment id -> its attempts, oldest first (the latest MAX_ATTEMPTS).
     attempts: dict[str, list[Attempt]] = Field(default_factory=dict)
