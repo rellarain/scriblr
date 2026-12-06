@@ -63,13 +63,13 @@ The Schedule is **one reusable console** across the interfaces. **UUI's edits ev
 | Flags (how each content flag shows) | built | as built |
 | Settings, Help | built | as built |
 
-**A course's project shelf**: while the course runs it is in Portfolio. **When the course is complete, its project takes an empty shelf.** With no shelf free, the writer chooses: **clear a shelf**, **clear the course project**, or **buy another shelf** (a step up in the plan).
+**A course's project shelf**: while the course runs it is in Portfolio (the LUI round, 2026-12-05: a writing course's project is a Writer project made at enrolment, using no shelf until then). **When the course is complete, its project takes an empty shelf.** With no shelf free, the writer chooses: **clear a shelf**, **clear the course project**, or **buy another shelf** (a step up in the plan).
 
 **Where the author profile shows** in phase 1: the **header's user card** (the picture, and the **pen name, else the name**), **HUI's Chat › User** (helpers see it beside a chat), and **exports**: an "About the author" page whose place the export form asks for each time (**at the end, in the front matter, or none**). Readers see it in RUI from phase 2.
 
 ## Learning console
 
-LUI, at `/learn`. It is finished in phase 2. In phase 1, the Portfolio reads its courses, exams and projects as they are.
+LUI, at `/learn`. Its round (2026-12-05) moved its version 1 into phase 1, after UUI: see [`lui-v1.md`](lui-v1.md). Portfolio reads its courses, exams, projects and time.
 
 ## Moved to a later phase
 

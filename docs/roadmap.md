@@ -32,16 +32,16 @@ An **interface** is a collection of consoles for one type of user; a **console**
 | HUI | v1 | v2 | v3 |
 | AUI | v1 | v2 | v3 |
 | RUI | | v1 | v2 |
-| LUI | | v1 | v2 |
+| LUI | v1 | | v2 |
 | TUI | | | v1 |
 
-RUI and LUI already have early builds; phase 2 completes their version 1.
+RUI and LUI already have early builds; phase 2 completes RUI's version 1. LUI's version 1 moved into phase 1 (the LUI round, 2026-12-05), built after UUI.
 
 ### Phase 1: the core interfaces, version 1
 
-WUI, UUI, VUI, HUI and AUI completely built out with their version 1 functionality. What each one includes is in its requirements: [WUI](requirements/wui-v1.md), [UUI](requirements/uui-v1.md), [VUI](requirements/vui-v1.md), [HUI](requirements/hui-v1.md), [AUI](requirements/aui-v1.md).
+WUI, UUI, LUI, VUI, HUI and AUI completely built out with their version 1 functionality. What each one includes is in its requirements: [WUI](requirements/wui-v1.md), [UUI](requirements/uui-v1.md), [LUI](requirements/lui-v1.md), [VUI](requirements/vui-v1.md), [HUI](requirements/hui-v1.md), [AUI](requirements/aui-v1.md).
 
-**How it runs**: interface by interface, each finished before the next: WUI, UUI, VUI, HUI, AUI. For each one:
+**How it runs**: interface by interface, each finished before the next: WUI, UUI, LUI, VUI, HUI, AUI. For each one:
 1. its interview round settles the open questions in its requirements;
 2. a **mockup** (a Design artifact) of its new and changed consoles and tiles, approved before any code;
 3. the build, in slices, each committed with its tests and checked live on scratch data;
@@ -56,7 +56,7 @@ WUI, UUI, VUI, HUI and AUI completely built out with their version 1 functionali
 
 Tasks:
 - [x] Version 1 interviews: WUI (four rounds) and the phase 1 round for UUI, VUI, HUI and AUI.
-- [ ] Each interface's own round, before its mockup: UUI (done 2026-12-05), VUI, HUI, AUI (their open questions are in their requirements).
+- [ ] Each interface's own round, before its mockup: UUI (done 2026-12-05), LUI (done 2026-12-05), VUI, HUI, AUI (their open questions are in their requirements).
 
 WUI (mockup first):
 - [x] Take Dash > Readers, Project > Items and Outline > Publish out of v1 behind the `V2_FEATURES` switch (they return in WUI v2), with what only works with them: the chapter's Publish and published versions, For readers, the Footnote tool's content flags, item links and carried items.
@@ -118,6 +118,17 @@ UUI (mockup first; the UUI round's decisions are in `uui-v1.md`):
 - [x] U6 Dashboard > Activity Log: every role by day, a summary line per role opening to the day's events, a role filter.
 - [x] U7 Account > Portfolio: learning progress only: what each course built (a writing course's project shelf, a reading course's annotated text), courses, exams, certificates, time learning; a finished course's project takes an empty shelf, or the writer clears a shelf, clears the course project or buys another shelf.
 
+LUI (mockup first; the LUI round's decisions are in `lui-v1.md`):
+- [ ] L0 The mockup: the Desk (Continue, To review, time this week, the catalog with what's needed), a course's Home, the Module, Lesson and Article levels (exercises and practice), taking a check (a drawn sitting, the answer kinds, the score reasoning, a dispute), the pre-test and post-test (tested out, to review), the course project, and the Instructor's course console (the new shape, question statistics, course progress, qualified helpers); approved before code.
+- [ ] L1 The new course shape: modules and tests, lessons (an introduction) and quizzes, articles with exercises and practice, the project, the exam and its test bank; banks and their draw; what a question covers; prerequisites (items and courses); the wait between attempts; the placeholder courses cleared; the Instructor writes all of it.
+- [ ] L2 The learner's levels: Desk > Course > Module > Lesson > Article; a course's Home (details and prerequisites, progress and Continue); locked items with what they need; the Desk's Continue and the catalog with what's needed.
+- [ ] L3 Checks: a sitting drawn from the bank; choice and fill-in questions, accepted answers (full or partial credit), keyword checks and free writing; the score reasoning; what wrong answers point to (To review, on Home and the Desk); the wait after a failed test or exam.
+- [ ] L4 The exam as pre-test and post-test: at least one question an article, testing out article by article (a lesson or module is complete when all its articles are), the post-test with everything unlocked; completion (articles, quizzes and tests, practice, the post-test) and the certificate.
+- [ ] L5 Practice and the course project: a writing course's Writer project made at enrolment, using no shelf until the course is complete (then U7's shelf rule); practice checks on the outline, plot, draft and worldbuilding; a reading course's practice on a Reader book's notes and highlights; the Project console.
+- [ ] L6 Time: 10-minute intervals of activity on Learning pages, in the Writer on a course project and in checks; the Desk's time this week against the study sessions; Portfolio's time learning in hours; the Activity Log's learning line.
+- [ ] L7 Disputes and the Instructor role: a dispute with its rationale through the feedback pipeline; approve (an accepted answer, full or partial credit, past attempts re-scored) or deny (the explanation joins the score reasoning); Instructor on the Office roster; a course console's question statistics, course progress and qualified helpers, live.
+- [ ] L8 Staff training and role gates: staff curricula; Helper, Admin, Instructor, Designer, Organizer, Manager, Director and Planner gated by their courses; recertification after a time the admins set (the post-test retaken). VUI's course outlines are built with VUI.
+
 VUI (mockup first):
 - [ ] Welcome: Writer Services and Reader Services, with plans, the training curriculum and live read-only demos on sample data.
 - [ ] Registration: reader and writer registration, a plan (no charge), and the local account.
@@ -149,7 +160,7 @@ Follow-ups:
 
 ### Phase 2: RUI, LUI, and version 2
 
-- RUI and LUI completely built out with their version 1 functionality.
+- RUI completely built out with its version 1 functionality (LUI's moved to phase 1).
 - Version 2 of WUI, UUI, VUI, HUI and AUI.
 - WUI v2 so far: Dash > Readers, with real readers from RUI; Outline > Publish, with RUI. (Project > Items came back in v1 on 2026-12-04.)
 - LUI includes UUI's Learning console.
@@ -246,3 +257,4 @@ More items will be added.
 - 2026-12-05: U5 done: the Schedule is one console (`schedule/RoleSchedule.tsx`) on a week or a day: UUI's Dashboard › Schedule shows and edits every role the account holds; the Reader's Nook has reading (sessions, book clubs, books due back), Learning's Desk learning (study sessions, deadlines), HUI a new Schedule (helper time: this week fixed, next week within the allotment; Helper › Settings points there) and AUI's Dashboard › Schedule admin work (Project Plan items assigned to you on their start and due days, and blocks of your own); the Writer keeps its Agenda. Reading, learning and admin blocks are kept in `calendar.json`, shaped like writing shifts (they repeat, skip a day and change one day, this and following, or every day, as shifts do); writing sessions are read from and saved to the planners. The Desk's other action items, and moving a plan item's date from the calendar, wait for AUI's round.
 - 2026-12-05: U6 done: Dashboard › Activity Log shows a week of what was done, newest day first, for every role the account holds or one (the role chips): a day is a summary line per role (writing: words, projects and time from the projects' facet activity; reading: pages, minutes and the ledger; learning: what was finished and the scores; helper: the shift and the chats closed; admin: Project Plan items done and feedback checked), each opening to that day's events with their times. Helper shifts of past weeks are not kept by the support queues, so only this week's show.
 - 2026-12-05: U7 done: Account › Portfolio shows what each course built (a card a course project, its exercises as spines), the courses with how far along, the latest score of each quiz, test and exam, a certificate for each course finished (View, and Save as PDF by printing it alone) and the learning done each week. A finished writing course's project takes a free shelf at once as a new Writer project (where it went is kept in the settings, and the Writer's shelves read again); with none free, a dialog offers to clear a shelf (export it first), clear the course project or buy another shelf (a Writer step up), or to decide later. Learning keeps no exercise work and no time spent yet: the course project starts empty, and the weeks count what was done, not hours (both for Learning's phase 2).
+- 2026-12-05: The LUI round (seven rounds of questions), recorded in `lui-v1.md`; LUI's version 1 moves into phase 1, built after UUI and before VUI. A course is Home, modules (each with a test), lessons (an introduction, articles and a quiz), articles (exercises, and practice that applies the article to the course project), the project (every article's practice) and the exam (one exam taken as the pre-test and the post-test, drawn from a test bank at least one question an article). Learning keeps its stacked levels (Desk, Course, Module, Lesson, Article). Every check draws from a bank; answers are auto-checked questions, accepted answers (full or partial credit), keyword checks or free writing; practice is checked on the course project (outline, plot, draft, worldbuilding; a reading course on a Reader book). Wrong answers flag what they cover for review; the pre-test tests out article by article; prerequisites on items and courses; a wait between failed attempts. A course is complete when every article, quiz, test and practice is done and the post-test passed. Time counts in 10-minute intervals of activity. Disputes go to the instructors through the feedback pipeline (approved: an accepted answer, past attempts re-scored; denied: the explanation joins the score reasoning). Instructor becomes a staff role; a course console shows question statistics, course progress and qualified helpers, live. Courses gate the staff roles and expire for recertification. Visitors see course outlines. The placeholder courses are cleared; the user writes the new ones. LUI's slices are L0 (the mockup) to L8.

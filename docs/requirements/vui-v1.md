@@ -15,8 +15,8 @@ The landing page.
 
 | Tile | Version 1 |
 |---|---|
-| Writer Services | **Subscription info** (the plans); the **training curriculum** (Learning's writer courses); **live, read-only demos on sample data** of the Project, Plotting, Outline, Drafting and Revision tools |
-| Reader Services | **Subscription info**; the **training curriculum** (Learning's reader courses); read-only demos of the **library catalog** and the **reading tool** |
+| Writer Services | **Subscription info** (the plans); the **training curriculum** (Learning's writer courses: each course's outline, its modules, lessons and articles by title, its description and length, as the LUI round settled); **live, read-only demos on sample data** of the Project, Plotting, Outline, Drafting and Revision tools |
+| Reader Services | **Subscription info**; the **training curriculum** (Learning's reader courses, their outlines the same way); read-only demos of the **library catalog** and the **reading tool** |
 
 Left out of phase 1: **Service Reviews** and the **Translator preview** (see Open questions).
 

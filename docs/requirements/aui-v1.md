@@ -28,13 +28,14 @@ The plan's levels map onto the roles that exist, and AUI names them so. Only the
 | Configuration › Overview | filler text | **Site-wide settings** (the app name, the default theme, the switches for later-version features) and a **summary** of each Configuration page |
 | Configuration › Plot, Maps, Channels, SLA | built | as built |
 | Designer | one tile with tabs over one draft (2026-12-04): Parts (C4a to C4c: the library, drawing and pinning on the base body, published part by part) Poses (C5a: dragging the joints), Expressions (C5b: moving the landmarks the rigged face follows) and Items (C4d: the item pictures on their square, and the list of item kinds) | **the character creator's editor** (WUI's slices C4 and C5, `wui-v1.md`, The character creator): draw parts on one stretchable base body, pin them, give them a colour slot and a shadow shape, publish them as tiles; drag the joints into poses and move the face's landmarks into expressions; draw item pictures and keep the list of item kinds (`wui-v1.md`, Items) |
-| Resources, Instructor, Help | built | as built |
+| Instructor | built (the early course shape) | **the LUI round's course shape** (`lui-v1.md`): modules and tests, lessons and quizzes, articles with exercises and practice, the project, the exam and its test bank; banks and their draw, what a question covers, accepted answers, keywords, free writing, practice checks, prerequisites, the wait between attempts, recertification. A course's console adds **question statistics**, **course progress** and its **qualified helpers, live**. **Instructor is a staff role**: only instructors write courses and judge disputes (which reach them through the feedback pipeline) |
+| Resources, Help | built | as built |
 
 ## Open questions (AUI round)
 
 - The plan's admin tools not placed yet: User Mgmt (Restrict, Report, Credit), Help Mgmt and Forum Mgmt. A forum may fit phase 5, working together.
 - The metrics in each analytics and performance tab, which Dispatch shares.
-- Applications before Learning is finished: which exams count, using its early build.
+- Applications: the LUI round (2026-12-05) settled that a role's courses gate it (Helper, Admin, Instructor, Designer, Organizer, Manager, Director, Planner) and expire after a time the admins set. Left for this round: how an application shows its courses, and who sets each role's courses and time.
 - Which escalated chats reach the Desk: chats escalate up to tier 3 today, so which tiers count as admin support.
 
 ## Moved to a later phase
