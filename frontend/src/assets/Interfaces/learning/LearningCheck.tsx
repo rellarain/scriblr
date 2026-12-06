@@ -4,8 +4,8 @@ import { QuestionView } from '../../../components/markup/QuestionView'
 import type { QuestionBlock } from '../../../lib/markup/parse'
 import { KIND_LABEL, answered, emptyResponse, questionKind, scoreQuestion, scoreQuiz, type Response } from '../../../lib/markup/score'
 import { CheckIcon, PencilIcon, RestoreIcon, SparkleIcon } from '../../icons'
-import { recordAttempt, recordExercises } from './learningStore'
-import { answersOf, bankQuestions, coversOf, drawSitting, isAnswered, nextTryAt, type SittingQuestion } from './learningSitting'
+import { recordAttempt, recordExercises, recordPretest } from './learningStore'
+import { answersOf, bankQuestions, coversOf, drawSitting, examSitting, isAnswered, nextTryAt, type SittingQuestion } from './learningSitting'
 
 // Taking a check in Learning (LUI L3). A quiz, test or exam is a sitting drawn from its bank (a new draw each time), every question on one page:
 // Submit scores it (choice, check boxes, accepted answers with their credit, keyword checks; free writing is kept, unscored) and keeps the
@@ -71,16 +71,19 @@ function reviewWords(course: TrainingCourse, questions: SittingQuestion[], respo
 }
 
 // Taking a quiz, test or exam: a sitting drawn from its bank, Submit, the review and the score, and Take it again (a new draw; a test or exam
-// failed is held for its course's wait).
-export function LearningCheck({ content, course, progress, assessment, kind }: {
+// failed is held for its course's wait). The exam is taken as the pre-test (once: what it answers right is tested out of) or the post-test, each
+// sitting at least one question an article.
+export function LearningCheck({ content, course, progress, assessment, kind, mode }: {
   content: TrainingContent
   course: TrainingCourse
   progress: TrainingProgress
   assessment: TrainingAssessment
   kind: 'quiz' | 'test' | 'exam'
+  mode?: 'pretest' | 'posttest'
 }) {
   const bank = bankQuestions(content, assessment.id, assessment.text)
-  const [sitting, setSitting] = useState(() => drawSitting(bank, assessment.draw))
+  const draw = () => (mode ? examSitting(course, bank) : drawSitting(bank, assessment.draw))
+  const [sitting, setSitting] = useState(draw)
   const [responses, setResponses] = useState<Record<string, Response>>({})
   const [score, setScore] = useState<number | null>(null)
   const revealed = score !== null
@@ -90,15 +93,19 @@ export function LearningCheck({ content, course, progress, assessment, kind }: {
     const answers = answersOf(sitting, responses, emptyResponse)
     const next = Math.round(scoreQuiz(answers.map(a => a.credit)) * 10) / 10
     setScore(next)
-    await recordAttempt(assessment.id, next, answers)
+    if (mode === 'pretest') await recordPretest(course.id, { skip: false, score: next, answers })
+    else await recordAttempt(assessment.id, next, answers)
   }
-  const again = () => { setSitting(drawSitting(bank, assessment.draw)); setResponses({}); setScore(null) }
+  const again = () => { setSitting(draw()); setResponses({}); setScore(null) }
+  const pre = progress.pretests[course.id]
   const toReview = revealed ? reviewWords(course, sitting, responses) : ''
 
   return (
     <div className="lrCheck">
       <p className="lrCheckAbout">
-        {assessment.draw > 0 && assessment.draw < bank.length ? `${sitting.length} questions drawn from a bank of ${bank.length}` : `${sitting.length} ${sitting.length === 1 ? 'question' : 'questions'}`} · pass mark {assessment.passMark}%
+        {mode
+          ? `${sitting.length} ${sitting.length === 1 ? 'question' : 'questions'} drawn from the test bank, at least one an article${mode === 'posttest' ? ` · pass mark ${assessment.passMark}%` : ': what you answer right you test out of'}`
+          : `${assessment.draw > 0 && assessment.draw < bank.length ? `${sitting.length} questions drawn from a bank of ${bank.length}` : `${sitting.length} ${sitting.length === 1 ? 'question' : 'questions'}`} · pass mark ${assessment.passMark}%`}
       </p>
       {sitting.length === 0 && <p className="mkEmpty">No questions yet.</p>}
       {sitting.map((sq, k) => (
@@ -111,15 +118,21 @@ export function LearningCheck({ content, course, progress, assessment, kind }: {
         {!revealed && (
           <button type="button" className="mkIconBtn mkIconBtn--wide" aria-label="Submit" title="Submit" disabled={sitting.length === 0} onClick={() => { void submit() }}><CheckIcon size={16} /></button>
         )}
-        <span className="mkResult" role="status">{revealed ? `Score ${score}% · ${score! >= assessment.passMark ? 'passed' : 'not passed'} (pass mark ${assessment.passMark}%)` : ''}</span>
-        {revealed && (
+        <span className="mkResult" role="status">{!revealed ? '' : mode === 'pretest' ? `Score ${score}%` : `Score ${score}% · ${score! >= assessment.passMark ? 'passed' : 'not passed'} (pass mark ${assessment.passMark}%)`}</span>
+        {revealed && mode !== 'pretest' && (
           <button
             type="button" className="mkIconBtn" aria-label="Take it again" title={nextTry ? `The next try opens ${whenText(nextTry)}` : 'Take it again: a new draw from the bank'}
             disabled={!!nextTry} onClick={again}
           ><RestoreIcon size={16} /></button>
         )}
       </div>
-      {revealed && (
+      {revealed && mode === 'pretest' && (
+        <div className="lrCheckAfter">
+          <p>{pre && !pre.skipped ? `You tested out of ${pre.testedOut.length} ${pre.testedOut.length === 1 ? 'article' : 'articles'}${pre.refresh.length ? `; ${pre.refresh.length} to refresh (on the course’s Home and the Desk)` : ''}.` : 'Keeping your answers…'}</p>
+          <p>The rest you learn as usual; the post-test comes once the rest of the course is complete.</p>
+        </div>
+      )}
+      {revealed && mode !== 'pretest' && (
         <div className="lrCheckAfter">
           {toReview && <p>To review: {toReview}. It is flagged on the course’s Home and on the Desk.</p>}
           <p>{kind === 'quiz' ? 'Take it again for a new draw from the bank: quizzes open again at once.' : nextTry ? `The next try opens ${whenText(nextTry)}, a new draw from the bank.` : 'Take it again for a new draw from the bank.'}</p>

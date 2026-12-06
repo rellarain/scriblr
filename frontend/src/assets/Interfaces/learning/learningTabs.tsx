@@ -11,10 +11,11 @@ import { HELP_TARGETS } from '../../../channels/helpTargets'
 import { useTabbedLevel, type LevelTab } from '../writer/levels/LevelTabs'
 import { LearningAbout, LearningAssessments, LearningEmpty, LearningList, LearningLocked, LearningMaterial, LearningPage, type DoneAction, type LearningRow } from './LearningPage'
 import { CourseHome } from './CourseHome'
+import { ExamPanel } from './ExamPanel'
 import { LearningExercises, whenText } from './LearningCheck'
 import { reviewItems } from './learningSitting'
 import {
-  STATE_LABEL, continueOrder, courseNeeds, coursePercent, itemNeeds, itemState, lengthText, needsText, nextStep, suggestedCourses,
+  STATE_LABEL, continueOrder, courseNeeds, coursePercent, itemNeeds, itemState, lengthText, needsText, nextStep, suggestedCourses, testedOut,
 } from './learningPlan'
 import { courseProgress, looseCourses, practicesOf, progressText } from './learningContent'
 import { describeCheck } from './practiceChecks'
@@ -73,8 +74,8 @@ const catalogRow = (t: LearningState, c: TrainingCourse, suggested: Set<string>)
 }
 
 // Something to review: where it is, the check that flagged it and when; it opens its place.
-const reviewRow = (t: LearningState, i: ReturnType<typeof reviewItems>[number]): LearningRow => ({
-  id: i.id, title: i.words, detail: `From ${i.from}, ${whenText(new Date(i.at))} (${i.wrong} wrong)`, onOpen: () => t.openAt(i.path),
+export const reviewRow = (t: LearningState, i: ReturnType<typeof reviewItems>[number]): LearningRow => ({
+  id: i.id, title: i.words, detail: `From ${i.from}, ${whenText(new Date(i.at))} (${i.wrong} wrong)`, badge: i.kind === 'refresh' ? 'Refresh' : 'To review', onOpen: () => t.openAt(i.path),
 })
 
 export function deskTabs(t: LearningState): LevelTab[] {
@@ -203,7 +204,7 @@ export function courseTabs(t: LearningState, course: TrainingCourse): LevelTab[]
     },
     {
       id: 'exams', label: 'Exam', Icon: TicketIcon,
-      render: () => <LearningPage page="exams"><LearningAssessments label={`Exam of ${course.title}`} items={course.exams} kind="exam" content={t.content} course={course} progress={t.progress} none="No exam yet." /></LearningPage>,
+      render: () => <LearningPage page="exams"><ExamPanel t={t} course={course} /></LearningPage>,
     },
   ]
 }
@@ -252,7 +253,7 @@ export function lessonTabs(t: LearningState, course: TrainingCourse, lesson: Tra
               label={`Articles of ${lesson.title}`} openLabel={title => `Open ${title}`} Icon={PageIcon}
               rows={lesson.articles.map(a => ({
                 id: a.id, title: a.title, about: a.description, onOpen: () => t.openArticle(a.id),
-                ...(lock ? { locked: reason } : { badge: t.isDone(a.id) ? 'Done' : undefined, done: doneAction(t, a.id, a.title) }),
+                ...(lock ? { locked: reason } : { badge: testedOut(course, t.progress, a.id) ? 'Tested out' : t.isDone(a.id) ? 'Done' : undefined, done: doneAction(t, a.id, a.title) }),
               }))}
             />}
         </LearningPage>

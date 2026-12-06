@@ -1,16 +1,20 @@
+import { useCallback, useState, type ReactNode } from 'react'
 import type { TrainingCourse } from '../../../api/types'
-import { FlagIcon, PlayIcon, PlusIcon } from '../../icons'
+import { accountDisplayName } from '../../../account/accountStore'
+import { PrintCertificate } from '../../../portfolio/Certificate'
+import { FlagIcon, PlayIcon, PlusIcon, PrintIcon } from '../../icons'
+import { posttestText, pretestText } from './ExamPanel'
 import { LearningAbout, LearningFacts, LearningList, LearningPage, LearningSection, type DoneAction } from './LearningPage'
 import { whenText } from './LearningCheck'
 import { reviewItems } from './learningSitting'
-import { curriculaOf } from './learningContent'
+import { curriculaOf, projectOf } from './learningContent'
 import { courseNeeds, coursePercent, homeCounts, lengthText, needsText, nextStep } from './learningPlan'
 import type { LearningState } from './useLearningState'
 
 const and = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
 
-// A course's Home (LUI L2, L3): what it is and what it needs, how far the learner is and the next step, and what wrong answers point to (To review,
-// each opening its place). The exam's and project's results and the certificate, and the time spent, join it in their slices (L4 to L6).
+// A course's Home (LUI L2-L4): what it is and what it needs, how far the learner is and the next step, what wrong answers point to (To review, each
+// opening its place), and the exam both ways, the project and the certificate. The time spent joins it in L6.
 export function CourseHome({ t, course, done }: { t: LearningState; course: TrainingCourse; done: DoneAction }) {
   const { content, progress } = t
   const curricula = curriculaOf(content, course.id)
@@ -46,7 +50,37 @@ export function CourseHome({ t, course, done }: { t: LearningState; course: Trai
         )}
       </LearningSection>
       <ToReview t={t} course={course} />
+      <ExamProjectCertificate t={t} course={course} />
     </LearningPage>
+  )
+}
+
+// The exam both ways, the project's practice, and the certificate once the course is complete (Save as PDF prints it alone).
+function ExamProjectCertificate({ t, course }: { t: LearningState; course: TrainingCourse }) {
+  const [printing, setPrinting] = useState(false)
+  const endPrint = useCallback(() => setPrinting(false), [])
+  const project = projectOf(course)
+  const practice = homeCounts(course, t.progress).practice
+  const completedAt = t.progress.completed[course.id]
+  const facts: Array<[string, ReactNode]> = []
+  if (course.exams.length > 0) {
+    facts.push(['Pre-test', pretestText(course, t.progress)])
+    facts.push(['Post-test', posttestText(course, t.progress)])
+  }
+  if (project) facts.push(['Project', practice[1] > 0 ? `${project.title}: ${practice[0]} of ${practice[1]} practice met` : project.title])
+  facts.push(['Certificate', completedAt ? `Earned ${whenText(new Date(completedAt))}` : 'When the course is complete'])
+  const curricula = curriculaOf(t.content, course.id).map(c => c.title)
+  return (
+    <LearningSection title="Exam, project and certificate">
+      <LearningFacts label={`Exam, project and certificate of ${course.title}`} facts={facts} />
+      {completedAt && (
+        <div className="lrNext">
+          <span className="lrNextText">The certificate of {course.title}, in your Portfolio too.</span>
+          <button type="button" className="lrRowAction" aria-label={`Save the certificate for ${course.title} as a PDF`} title="Save as PDF" onClick={() => setPrinting(true)}><PrintIcon size={18} /></button>
+        </div>
+      )}
+      {printing && completedAt && <PrintCertificate name={accountDisplayName()} course={course} at={completedAt} curricula={curricula} onDone={endPrint} />}
+    </LearningSection>
   )
 }
 
@@ -57,9 +91,9 @@ function ToReview({ t, course }: { t: LearningState; course: TrainingCourse }) {
     <LearningSection title="To review">
       <LearningList
         label={`To review in ${course.title}`} openLabel={title => `Open ${title}`} Icon={FlagIcon}
-        rows={items.map(i => ({ id: i.id, title: i.words, detail: `From ${i.from}, ${whenText(new Date(i.at))} (${i.wrong} wrong)`, onOpen: () => t.openAt(i.path) }))}
+        rows={items.map(i => ({ id: i.id, title: i.words, detail: `From ${i.from}, ${whenText(new Date(i.at))} (${i.wrong} wrong)`, badge: i.kind === 'refresh' ? 'Refresh' : 'To review', onOpen: () => t.openAt(i.path) }))}
       />
-      <p className="lrEmpty">Each stays here until the answers that point to it are right again (an article’s, in its exercises).</p>
+      <p className="lrEmpty">Each stays here until the answers that point to it are right again (an article’s, in its exercises). To refresh: an article the pre-test found partly known.</p>
     </LearningSection>
   )
 }
@@ -69,8 +103,8 @@ function Progress({ t, course, complete }: { t: LearningState; course: TrainingC
   const step = nextStep(course, t.progress)
   const facts: Array<[string, string]> = []
   const add = (label: string, [got, of]: [number, number], word: string) => { if (of > 0) facts.push([label, `${got} of ${of} ${word}`]) }
-  add('Articles', counts.articles, 'done')
-  add('Quizzes', counts.quizzes, 'passed')
+  add('Articles', counts.articles, `done${counts.articlesTestedOut ? ` (${counts.articlesTestedOut} tested out)` : ''}`)
+  add('Quizzes', counts.quizzes, `passed${counts.lessonsTestedOut ? ` (${counts.lessonsTestedOut} ${counts.lessonsTestedOut === 1 ? 'lesson' : 'lessons'} tested out)` : ''}`)
   add('Tests', counts.tests, 'passed')
   add('Practice', counts.practice, 'met')
   facts.push(['Done', `${coursePercent(course, t.progress)}%`])

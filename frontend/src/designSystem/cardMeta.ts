@@ -10,7 +10,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
-    summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning.',
+    summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning; the exam as the pre-test and the post-test, and the certificate.',
   },
   {
     id: 'split-tiles', dir: 'SplitTiles', title: 'Tiles, split grid and dividers', group: 'Layout', height: 520,

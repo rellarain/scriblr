@@ -34,6 +34,11 @@ export function recordAttempt(assessmentId: string, score: number, answers: Trai
   return api.post<TrainingState>(`/training/attempts/${encodeURIComponent(assessmentId)}`, { score, answers })
 }
 
+// A course's pre-test (once, before the first article), or skipping it: what it answers right is tested out of, what it half knows is to refresh.
+export function recordPretest(courseId: string, body: { skip: boolean; score?: number; answers?: TrainingAnswerIn[] }): Promise<TrainingState> {
+  return api.post<TrainingState>(`/training/pretests/${encodeURIComponent(courseId)}`, { skip: body.skip, score: body.score ?? 0, answers: body.answers ?? [] })
+}
+
 // Keeps answers to an article's exercises; `done` (every question answered) marks the article done.
 export function recordExercises(exercisesId: string, answers: TrainingAnswerIn[], done: boolean): Promise<TrainingState> {
   return api.post<TrainingState>(`/training/exercises/${encodeURIComponent(exercisesId)}`, { answers, done })

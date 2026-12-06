@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..deps import get_app_data_storage_root
 from ..storage import training_store as store
-from ..storage.training_schema import AttemptIn, ExercisesIn, TrainingContentDraft, TrainingState
+from ..storage.training_schema import AttemptIn, ExercisesIn, PretestIn, TrainingContentDraft, TrainingState
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 
@@ -71,9 +71,19 @@ def uncomplete(item_id: str, root: Path = Depends(get_app_data_storage_root)) ->
 @router.post("/attempts/{assessment_id}", response_model=TrainingState)
 def attempt(assessment_id: str, body: AttemptIn, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
     """Keep a result of a quiz, test or exam, and its answers (what wrong ones point to is flagged for review). A score that reaches its pass mark marks
-    the lesson, module or course complete. A test or exam failed last time is refused (409) until its course's wait is over."""
+    the lesson, module or course complete. A test or exam failed last time is refused (409) until its course's wait is over; the exam (as the
+    post-test) until the rest of its course is complete."""
     try:
         return store.record_attempt(root, assessment_id, body.score, body.answers)
+    except (store.UnknownItemError, store.InvalidItemError, store.WaitError, store.NewerTrainingSchemaError) as exc:
+        raise _refuse(exc)
+
+
+@router.post("/pretests/{course_id}", response_model=TrainingState)
+def pretest(course_id: str, body: PretestIn, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+    """A course's pre-test, once, before the first article, or `skip`: what it answers right is tested out of, what it half knows is to refresh."""
+    try:
+        return store.record_pretest(root, course_id, body.skip, body.score, body.answers)
     except (store.UnknownItemError, store.InvalidItemError, store.WaitError, store.NewerTrainingSchemaError) as exc:
         raise _refuse(exc)
 

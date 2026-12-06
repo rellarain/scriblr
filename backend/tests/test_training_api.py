@@ -57,6 +57,15 @@ def _course(cid: str = "scenes", title: str = "Scenes that turn") -> dict:
     }
 
 
+# Everything of the sample course but its exam: its articles and practice done, the lesson with the quiz and the module with the test complete.
+REST = ("scenes-a1", "scenes-a2", "scenes-a3", "scenes-a1-pr", "scenes-l1", "scenes-m1")
+
+
+def _complete_the_rest(client: TestClient) -> None:
+    for item in REST:
+        client.put(f"/api/training/completions/{item}")
+
+
 @pytest.fixture
 def course(client: TestClient) -> dict:
     """The seed with one course saved in the writer curriculum."""
@@ -79,7 +88,7 @@ def test_the_first_load_seeds_the_curricula_with_no_courses(client: TestClient, 
     assert [c["title"] for c in content["curricula"]] == ["User Training", "Writer Training", "Reader Training", "Admin Training"]
     assert [c["service"] for c in content["curricula"]] == ["user", "writer", "reader", "user"]
     assert content["courses"] == [] and all(c["courseIds"] == [] for c in content["curricula"])
-    assert body["progress"] == {"schemaVersion": 3, "enrolled": {}, "completed": {}, "attempts": {}, "answers": {}, "review": {}}
+    assert body["progress"] == {"schemaVersion": 3, "enrolled": {}, "completed": {}, "attempts": {}, "answers": {}, "review": {}, "pretests": {}}
     assert (app_data_root / "training.json").exists()
 
 
@@ -328,9 +337,10 @@ def test_a_pass_marks_the_parent_complete_and_a_fail_does_not(client: TestClient
     assert [a["passed"] for a in passed["attempts"]["scenes-q1"]] == [False, True]
     assert list(passed["completed"]) == ["scenes-l1"]
     test = client.post("/api/training/attempts/scenes-t1", json={"score": 100}).json()["progress"]
-    exam = client.post("/api/training/attempts/scenes-x", json={"score": 95}).json()["progress"]
     assert set(test["completed"]) == {"scenes-l1", "scenes-m1"}
-    assert set(exam["completed"]) == {"scenes-l1", "scenes-m1", "scenes"}
+    _complete_the_rest(client)
+    exam = client.post("/api/training/attempts/scenes-x", json={"score": 95}).json()["progress"]
+    assert set(exam["completed"]) == set(REST) | {"scenes"}
 
 
 def test_a_pass_keeps_the_date_of_an_earlier_completion(client: TestClient, course: dict, clock) -> None:
@@ -351,6 +361,7 @@ def test_attempts_are_for_assessments_and_scores_are_0_to_100(client: TestClient
 
 
 def test_only_the_latest_twenty_attempts_are_kept(client: TestClient, course: dict) -> None:
+    _complete_the_rest(client)
     for score in range(25):
         resp = client.post("/api/training/attempts/scenes-x", json={"score": score})
     attempts = resp.json()["progress"]["attempts"]["scenes-x"]
@@ -370,7 +381,7 @@ def test_a_checks_answers_are_kept_and_wrong_ones_flag_their_home_for_review(cli
     assert progress["answers"]["scenes-q1#q2"] == {"credit": 0.0, "at": "2026-11-02T12:00:00Z", "text": "overcome"}
     assert progress["answers"]["scenes-q1#q3"]["credit"] is None  # free writing: kept, no score
     # a quiz's question covers its lesson: one wrong answer flags it
-    assert progress["review"] == {"scenes-l1": {"at": "2026-11-02T12:00:00Z", "source": "scenes-q1", "wrong": 1}}
+    assert progress["review"] == {"scenes-l1": {"at": "2026-11-02T12:00:00Z", "source": "scenes-q1", "wrong": 1, "kind": "review"}}
     clock[0] += timedelta(hours=1)
     right = client.post("/api/training/attempts/scenes-q1", json={"score": 100, "answers": _answers(("scenes-q1#q2", 1, "face"))}).json()["progress"]
     assert right["review"] == {}  # every answer covering it right: cleared
@@ -380,6 +391,7 @@ def test_what_a_question_is_tagged_with_is_what_a_wrong_answer_flags(client: Tes
     content = _content(client)
     content["courses"][0]["covers"] = {"scenes-x#q9": ["scenes-a1", "scenes-m2"]}
     client.put("/api/training/content", json=_draft(content))
+    _complete_the_rest(client)
     exam = client.post("/api/training/attempts/scenes-x", json={"score": 0, "answers": _answers(("scenes-x#q9", 0.5, "half"), ("scenes-x#q8", 0, "no"))}).json()["progress"]
     # the tagged question flags what it is tagged with; the exam's untagged question has no home to flag
     assert set(exam["review"]) == {"scenes-a1", "scenes-m2"}
@@ -427,10 +439,84 @@ def test_saving_the_courses_drops_answers_and_review_of_what_is_gone(client: Tes
     assert list(progress["review"]) == ["scenes-l1"]
 
 
+# ---------------------------------------------------------------- the pre-test, the post-test and completion (LUI L4)
+
+
+def _tag_exam(client: TestClient) -> None:
+    """The exam's questions p1-p4 cover The want, The need (two), and Reversals."""
+    content = _content(client)
+    content["courses"][0]["covers"] = {"scenes-x#p1": ["scenes-a1"], "scenes-x#p2": ["scenes-a2"], "scenes-x#p3": ["scenes-a2"], "scenes-x#p4": ["scenes-a3"]}
+    assert client.put("/api/training/content", json=_draft(content)).status_code == 200
+
+
+def test_the_pre_test_tests_out_what_it_answers_right_and_flags_what_it_half_knows_to_refresh(client: TestClient, course: dict, clock) -> None:
+    _tag_exam(client)
+    body = {"score": 60, "answers": _answers(("scenes-x#p1", 1, "a"), ("scenes-x#p2", 1, "b"), ("scenes-x#p3", 0, "c"), ("scenes-x#p4", 1, "d"))}
+    progress = client.post("/api/training/pretests/scenes", json=body).json()["progress"]
+    # The want and Reversals right: tested out of; Reversals is the only article of its lesson and its module, so they are complete too
+    assert set(progress["completed"]) == {"scenes-a1", "scenes-a3", "scenes-l2", "scenes-m2"}
+    # The need half right: to refresh
+    assert progress["review"] == {"scenes-a2": {"at": "2026-11-02T12:00:00Z", "source": "scenes-x", "wrong": 1, "kind": "refresh"}}
+    assert progress["pretests"]["scenes"] == {"at": "2026-11-02T12:00:00Z", "skipped": False, "score": 60.0, "testedOut": ["scenes-a1", "scenes-a3"], "refresh": ["scenes-a2"]}
+    assert progress["attempts"] == {}  # the pre-test is no attempt at the post-test
+    again = client.post("/api/training/pretests/scenes", json=body)
+    assert again.status_code == 409 and again.json()["detail"] == "the pre-test is taken once"
+    # answering The need's exercises right refreshes it
+    refreshed = client.post("/api/training/exercises/scenes-a2-ex", json={"answers": _answers(("scenes-a2-ex#q1", 1, "face"))}).json()["progress"]
+    assert refreshed["review"] == {}
+
+
+def test_an_article_answered_all_wrong_in_the_pre_test_is_learnt_as_usual(client: TestClient, course: dict) -> None:
+    _tag_exam(client)
+    progress = client.post("/api/training/pretests/scenes", json={"score": 0, "answers": _answers(("scenes-x#p2", 0, "x"), ("scenes-x#p3", 0, "y"))}).json()["progress"]
+    assert progress["completed"] == {} and progress["review"] == {}
+    assert progress["pretests"]["scenes"]["testedOut"] == [] and progress["pretests"]["scenes"]["refresh"] == []
+
+
+def test_the_pre_test_comes_before_the_first_article_and_can_be_skipped(client: TestClient, course: dict) -> None:
+    skipped = client.post("/api/training/pretests/scenes", json={"skip": True}).json()["progress"]
+    assert skipped["pretests"]["scenes"]["skipped"] is True
+    assert client.post("/api/training/pretests/scenes", json={"score": 50}).status_code == 409
+    content = _content(client)
+    content["courses"].append(_course("other", "Other"))
+    content["courses"].append({**_course("plain", "Plain"), "exams": []})
+    client.put("/api/training/content", json=_draft(content))
+    client.put("/api/training/completions/other-a1")
+    late = client.post("/api/training/pretests/other", json={"score": 50})
+    assert late.status_code == 409 and late.json()["detail"] == "the pre-test comes before the first article"
+    assert client.post("/api/training/pretests/plain", json={"skip": True}).status_code == 422
+    assert client.post("/api/training/pretests/scenes-m1", json={"skip": True}).status_code == 422
+    assert client.post("/api/training/pretests/nope", json={"skip": True}).status_code == 404
+
+
+def test_the_post_test_opens_once_the_rest_of_the_course_is_complete_and_a_pass_completes_the_course(client: TestClient, course: dict) -> None:
+    held = client.post("/api/training/attempts/scenes-x", json={"score": 100})
+    assert held.status_code == 409 and held.json()["detail"] == "the post-test opens once the rest of the course is complete"
+    for item in REST[:-1]:
+        client.put(f"/api/training/completions/{item}")
+    assert client.post("/api/training/attempts/scenes-x", json={"score": 100}).status_code == 409  # the module with the test is not complete
+    client.post("/api/training/attempts/scenes-t1", json={"score": 100})  # passing its test does it
+    done = client.post("/api/training/attempts/scenes-x", json={"score": 100}).json()["progress"]
+    assert "scenes" in done["completed"]
+
+
+def test_a_course_with_no_exam_is_complete_once_the_rest_is(client: TestClient, course: dict) -> None:
+    content = _content(client)
+    content["courses"].append({**_course("plain", "Plain"), "exams": []})
+    client.put("/api/training/content", json=_draft(content))
+    client.put("/api/training/enrolments/plain")
+    for item in ("plain-a1", "plain-a2", "plain-a3", "plain-a1-pr", "plain-l1"):
+        progress = client.put(f"/api/training/completions/{item}").json()["progress"]
+        assert "plain" not in progress["completed"]
+    progress = client.post("/api/training/attempts/plain-t1", json={"score": 100}).json()["progress"]
+    assert "plain" in progress["completed"]
+
+
 def test_a_pass_mark_set_by_the_courses_decides_a_pass(client: TestClient, course: dict) -> None:
     content = _content(client)
     content["courses"][0]["exams"][0]["passMark"] = 40
     client.put("/api/training/content", json=_draft(content))
+    _complete_the_rest(client)
     assert client.post("/api/training/attempts/scenes-x", json={"score": 40}).json()["progress"]["attempts"]["scenes-x"][0]["passed"] is True
 
 
@@ -441,13 +527,13 @@ def test_saving_the_courses_keeps_progress_and_drops_what_is_gone(client: TestCl
     for cid in ("scenes", "other"):
         client.put(f"/api/training/enrolments/{cid}")
         client.put(f"/api/training/completions/{cid}-a1")
-        client.post(f"/api/training/attempts/{cid}-x", json={"score": 10})
+        client.post(f"/api/training/attempts/{cid}-q1", json={"score": 10})
     content = _content(client)
     content["courses"] = [c for c in content["courses"] if c["id"] != "other"]
     saved = client.put("/api/training/content", json=_draft(content)).json()["progress"]
     assert list(saved["enrolled"]) == ["scenes"]
     assert list(saved["completed"]) == ["scenes-a1"]
-    assert list(saved["attempts"]) == ["scenes-x"]
+    assert list(saved["attempts"]) == ["scenes-q1"]
     assert client.get("/api/training").json()["progress"] == saved
 
 

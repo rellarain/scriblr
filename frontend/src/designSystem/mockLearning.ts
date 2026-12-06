@@ -3,6 +3,7 @@ import type {
   TrainingProgress, TrainingState,
 } from '../api/types'
 import { COMPLETABLE, indexOf } from '../assets/Interfaces/learning/learningContent'
+import { restDone, restLeft } from '../assets/Interfaces/learning/learningPlan'
 import type { MockAnswer } from './mockPresets'
 
 // A pretend Learning API (`/api/training`, under its old name), shared by the design system's previews (mockBackend.ts) and the tests (test/learningBackend.ts): the
@@ -88,13 +89,13 @@ export function sampleContent(): TrainingContent {
   return content
 }
 
-export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {} })
+export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {} })
 
 const ASSESSMENT_KINDS = ['quiz', 'test', 'exam']
 
 export function createMockLearning(initial: TrainingContent = sampleContent(), progress: TrainingProgress = emptyProgress()) {
   const state: TrainingState = { content: structuredClone(initial), progress: structuredClone(progress) }
-  const snapshot = () => structuredClone(state)
+  const snapshot = () => { settle(); return structuredClone(state) }
 
   // `parts` is the path after `/training`: [], ['content'], ['enrolments', id], ['completions', id], ['attempts', id].
   // The course an id is in.
@@ -103,6 +104,18 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
     let at: string | null | undefined = id
     while (at && index.get(at)?.kind !== 'course') at = index.get(at)?.parent
     return state.content.courses.find(c => c.id === at)
+  }
+  // What a question covers: its tags, else its home (an exercise's article, a quiz's lesson, a test's module; an exam's own question none).
+  const coveredBy = (key: string): string[] => {
+    const owner = indexOf(state.content).get(key.split('#')[0])
+    const tagged = courseOf(key.split('#')[0])?.covers[key]
+    return tagged ?? (owner && owner.kind !== 'exam' && owner.parent ? [owner.parent] : [])
+  }
+  // As the server (training_store._settle): a course enrolled in with no exam is complete once the rest of it is.
+  function settle() {
+    for (const c of state.content.courses) {
+      if (c.id in state.progress.enrolled && !(c.id in state.progress.completed) && !c.exams.length && c.modules.length && restDone(restLeft(c, state.progress))) state.progress.completed[c.id] = AT
+    }
   }
   // As the server (training_store._take_answers): keep each answer, flag for review what wrong ones cover (the tags, else the home: an exercise's
   // article, a quiz's lesson, a test's module) and clear what this check covered with only right answers.
@@ -115,15 +128,13 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       if (!owner || !['exercises', 'quiz', 'test', 'exam'].includes(owner.kind)) continue
       state.progress.answers[a.key] = { credit: a.credit, at: now, text: a.text }
       if (a.credit === null) continue
-      const tagged = courseOf(a.key.split('#')[0])?.covers[a.key]
-      const items = tagged ?? (owner.kind !== 'exam' && owner.parent ? [owner.parent] : [])
-      for (const item of items) {
+      for (const item of coveredBy(a.key)) {
         if (a.credit < 1) wrong.set(item, (wrong.get(item) ?? 0) + 1)
         else right.add(item)
       }
     }
     for (const item of right) if (!wrong.has(item)) delete state.progress.review[item]
-    for (const [item, n] of wrong) state.progress.review[item] = { at: now, source, wrong: n }
+    for (const [item, n] of wrong) state.progress.review[item] = { at: now, source, wrong: n, kind: 'review' }
   }
 
   function route(method: string, parts: string[], body: unknown): MockAnswer {
@@ -174,8 +185,9 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       if (typeof score !== 'number' || score < 0 || score > 100) return fail(422, 'a score is 0 to 100')
       const all = state.content.courses.flatMap(c => [...c.exams, ...c.modules.flatMap(m => [...m.tests, ...m.lessons.flatMap(l => l.quizzes)])])
       const mark = all.find(a => a.id === id)?.passMark ?? 70
-      // as the server: a test or exam failed last time waits for its course's wait
+      // as the server: a test or exam failed last time waits for its course's wait, and the exam (the post-test) for the rest of its course
       const course = courseOf(id)
+      if (found.kind === 'exam' && course && !restDone(restLeft(course, state.progress))) return fail(409, 'the post-test opens once the rest of the course is complete')
       const latest = state.progress.attempts[id]?.at(-1)
       if (found.kind !== 'quiz' && course && latest && !latest.passed && course.waitHours > 0) {
         const opens = new Date(new Date(latest.at).getTime() + course.waitHours * 3_600_000)
@@ -186,6 +198,42 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       state.progress.attempts[id] = [...(state.progress.attempts[id] ?? []), attempt].slice(-20)
       takeAnswers((body as { answers?: TrainingAnswerIn[] }).answers ?? [], id, now)
       if (attempt.passed && found.parent) state.progress.completed[found.parent] ??= AT
+      return ok(snapshot())
+    }
+    if (what === 'pretests' && method === 'POST') {
+      // as the server (training_store.record_pretest)
+      if (!found) return fail(404, `no course '${id}'`)
+      if (found.kind !== 'course') return fail(422, `'${id}' is a ${found.kind}, not a course`)
+      const course = state.content.courses.find(c => c.id === id)!
+      if (!course.exams.length) return fail(422, `${course.title} has no exam to take as a pre-test`)
+      if (state.progress.pretests[id]) return fail(409, 'the pre-test is taken once')
+      const articles = course.modules.flatMap(m => m.lessons.flatMap(l => l.articles))
+      if (articles.some(a => a.id in state.progress.completed)) return fail(409, 'the pre-test comes before the first article')
+      const { skip = false, score = 0, answers = [] } = (body ?? {}) as { skip?: boolean; score?: number; answers?: TrainingAnswerIn[] }
+      const now = new Date().toISOString()
+      if (skip) { state.progress.pretests[id] = { at: now, skipped: true, score: null, testedOut: [], refresh: [] }; return ok(snapshot()) }
+      const credits = new Map<string, number[]>()
+      for (const a of answers) {
+        const owner = index.get(a.key.split('#')[0])
+        if (!owner || !['exercises', 'quiz', 'test', 'exam'].includes(owner.kind)) continue
+        state.progress.answers[a.key] = { credit: a.credit, at: now, text: a.text }
+        if (a.credit === null) continue
+        for (const item of coveredBy(a.key)) credits.set(item, [...(credits.get(item) ?? []), a.credit])
+      }
+      const testedOut: string[] = [], refresh: string[] = []
+      for (const article of articles) {
+        const got = credits.get(article.id)
+        if (!got?.length) continue
+        if (got.every(c => c === 1)) { testedOut.push(article.id); state.progress.completed[article.id] ??= now; delete state.progress.review[article.id] }
+        else if (got.some(c => c === 1)) { refresh.push(article.id); state.progress.review[article.id] = { at: now, source: course.exams[0].id, wrong: got.filter(c => c < 1).length, kind: 'refresh' } }
+      }
+      const out = new Set(testedOut)
+      for (const m of course.modules) {
+        for (const l of m.lessons) if (l.articles.length && l.articles.every(a => out.has(a.id))) state.progress.completed[l.id] ??= now
+        const ids = m.lessons.flatMap(l => l.articles.map(a => a.id))
+        if (ids.length && ids.every(a => out.has(a))) state.progress.completed[m.id] ??= now
+      }
+      state.progress.pretests[id] = { at: now, skipped: false, score, testedOut, refresh }
       return ok(snapshot())
     }
     if (what === 'exercises' && method === 'POST') {

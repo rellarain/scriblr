@@ -314,11 +314,23 @@ class Answer(BaseModel):
 
 
 class Review(BaseModel):
-    """An article, lesson or module that wrong answers point to (LUI L3): when, the check that flagged it and how many answers were wrong."""
+    """An article, lesson or module that wrong answers point to (LUI L3): when, the check that flagged it and how many answers were wrong. `kind`
+    "refresh" is an article the pre-test found partly known (some of its questions right, some wrong: LUI L4)."""
 
     at: datetime = Field(default_factory=utcnow)
     source: str = Field(default="", max_length=80)
     wrong: int = Field(default=1, ge=1)
+    kind: Literal["review", "refresh"] = "review"
+
+
+class Pretest(BaseModel):
+    """A course's pre-test (LUI L4): taken once, before the first article, or skipped. The articles it tested out of, and those it found to refresh."""
+
+    at: datetime = Field(default_factory=utcnow)
+    skipped: bool = False
+    score: Optional[float] = Field(default=None, ge=0, le=100)
+    testedOut: list[str] = Field(default_factory=list)
+    refresh: list[str] = Field(default_factory=list)
 
 
 class TrainingProgress(BaseModel):
@@ -335,6 +347,8 @@ class TrainingProgress(BaseModel):
     answers: dict[str, Answer] = Field(default_factory=dict)
     # Article, lesson or module id -> why it is to review. Set when a check's answers covering it are wrong, cleared when they are all right.
     review: dict[str, Review] = Field(default_factory=dict)
+    # Course id -> its pre-test.
+    pretests: dict[str, Pretest] = Field(default_factory=dict)
 
 
 class TrainingState(BaseModel):
@@ -352,6 +366,14 @@ class AnswerIn(BaseModel):
 
 class AttemptIn(BaseModel):
     score: float = Field(ge=0, le=100)
+    answers: list[AnswerIn] = Field(default_factory=list, max_length=MAX_ANSWERS)
+
+
+class PretestIn(BaseModel):
+    """A course's pre-test as a sitting sends it (its score and answers), or `skip`."""
+
+    skip: bool = False
+    score: float = Field(default=0, ge=0, le=100)
     answers: list[AnswerIn] = Field(default_factory=list, max_length=MAX_ANSWERS)
 
 

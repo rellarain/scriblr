@@ -85,11 +85,28 @@ function homeOf(course: TrainingCourse, ownerId: string): string | null {
   return null
 }
 
-// What a question covers, by title: what the instructor tagged it with, else its home. (The server flags the same when an answer is wrong.)
+// What a question covers: what the instructor tagged it with, else its home. (The server flags the same when an answer is wrong.)
+export function coveredIds(course: TrainingCourse, sq: SittingQuestion): string[] {
+  return course.covers[sq.key] ?? [homeOf(course, sq.ownerId)].filter((x): x is string => x !== null)
+}
+
+// What a question covers, by title.
 export function coversOf(course: TrainingCourse, sq: SittingQuestion): string[] {
   const places = placesOf(course)
-  const ids = course.covers[sq.key] ?? [homeOf(course, sq.ownerId)].filter((x): x is string => x !== null)
-  return ids.flatMap(id => (places.has(id) ? [places.get(id)!.title] : []))
+  return coveredIds(course, sq).flatMap(id => (places.has(id) ? [places.get(id)!.title] : []))
+}
+
+// The exam's sitting, the pre-test's and the post-test's alike (LUI L4): at least one question an article (for each article, one of the questions
+// that cover it, at random), and the questions that cover no article; shuffled. So no two sittings need be the same exam.
+export function examSitting(course: TrainingCourse, bank: SittingQuestion[], random: () => number = Math.random): SittingQuestion[] {
+  const articles = course.modules.flatMap(m => m.lessons.flatMap(l => l.articles.map(a => a.id)))
+  const isArticle = new Set(articles)
+  const chosen = new Set<string>()
+  for (const a of articles) {
+    const pool = bank.filter(sq => !chosen.has(sq.key) && coveredIds(course, sq).includes(a))
+    if (pool.length > 0) chosen.add(pool[Math.floor(random() * pool.length)].key)
+  }
+  return drawSitting(bank.filter(sq => chosen.has(sq.key) || !coveredIds(course, sq).some(id => isArticle.has(id))), 0, random)
 }
 
 // What a learner's response says, kept with the answer: the option or options chosen, or the words typed.
@@ -129,17 +146,19 @@ export interface ReviewItem {
   // "Wants and needs › The need" for an article, the title for a lesson or module.
   words: string
   path: LearningPath
-  // The check that flagged it, in words ("Quiz: Wants and needs", "Exercises of The need"), when, and how many answers were wrong.
+  // The check that flagged it, in words ("Quiz: Wants and needs", "Exercises of The need", "The pre-test"), when, and how many answers were wrong.
   from: string
   at: string
   wrong: number
+  // To review (wrong answers), or to refresh (the pre-test found it partly known).
+  kind: 'review' | 'refresh'
 }
 
 // What a course has to review, in reading order: the articles, lessons and modules wrong answers point to, each opening its place.
 export function reviewItems(course: TrainingCourse, progress: TrainingProgress): ReviewItem[] {
   const places = placesOf(course)
   const source = (id: string): string => {
-    if (course.exams.some(x => x.id === id)) return 'The exam'
+    if (course.exams.some(x => x.id === id)) return 'The post-test'
     for (const m of course.modules) {
       const test = m.tests.find(t => t.id === id)
       if (test) return `Test: ${test.title}`
@@ -157,7 +176,8 @@ export function reviewItems(course: TrainingCourse, progress: TrainingProgress):
     const r = progress.review[id]
     if (!r) continue
     const lesson = place.path.articleId ? places.get(place.path.lessonId!) : undefined
-    out.push({ id, words: lesson ? `${lesson.title} › ${place.title}` : place.title, path: place.path, from: source(r.source), at: r.at, wrong: r.wrong })
+    const kind = r.kind ?? 'review'
+    out.push({ id, words: lesson ? `${lesson.title} › ${place.title}` : place.title, path: place.path, from: kind === 'refresh' ? 'The pre-test' : source(r.source), at: r.at, wrong: r.wrong, kind })
   }
   return out
 }

@@ -138,7 +138,7 @@ describe('Learning (LUI)', () => {
     expect(backend.calls).toContain('PUT /training/completions/close-a1')
     await user.click(screen.getByRole('button', { name: 'Learning Desk', description: 'Open Learning Desk' }))
     const again = within(await screen.findByRole('list', { name: 'Enrolled courses' }))
-    expect(await again.findByText(detail('Everything in it is done · 100%'))).toBeInTheDocument()
+    expect(await again.findByText(detail('Complete'))).toBeInTheDocument() // a course with no exam is complete once the rest is
     expect(again.queryByRole('button', { name: 'Continue Close reading' })).toBeNull()
   })
 
@@ -297,7 +297,7 @@ describe('Learning (LUI): what the courses hold', () => {
     await desk()
     await openFromCatalog(user, 'Scenes that turn')
     await user.click(tab('Scenes that turn (max)', 'Exam'))
-    expect(within(screen.getByRole('list', { name: 'Exam of Scenes that turn' })).getByText(detail('Pass mark 70% · Best 85.5%, passed'))).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'The exam of Scenes that turn' })).getByText(detail('Pass mark 70% · Passed: Best 85.5%.'))).toBeInTheDocument()
     await user.click(tab('Scenes that turn (max)', 'Modules'))
     await user.click(screen.getByRole('button', { name: 'Open Goals and stakes' }))
     await user.click(tab('Goals and stakes (max)', 'Test'))
@@ -478,7 +478,7 @@ describe('Learning (LUI): checks (L3)', () => {
     await user.click(tab('Learning Desk (max)', 'To review'))
     const review = within(screen.getByRole('list', { name: 'To review in Scenes that turn' }))
     expect(review.getByText(detail(/^From Quiz: Wants and needs, \w{3} \d+, \d\d:\d\d \(1 wrong\)$/))).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Enrolled courses' })).getByText(detail('Next: Wants and needs › The want · 0% · 1 to review'))).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Enrolled courses' })).getByText(detail('Next: the pre-test · 0% · 1 to review'))).toBeInTheDocument()
     await user.click(review.getByRole('button', { name: 'Open Wants and needs' }))
     expect(level('Wants and needs (max)')).toBeInTheDocument()
     // a right answer at the next sitting clears it (the Quiz tile is still open)
@@ -573,6 +573,79 @@ describe('Learning (LUI): checks (L3)', () => {
     await user.type(field, 'Only one goes through.')
     await user.click(exercises.getByRole('button', { name: 'Check my answers' }))
     await waitFor(() => expect(backend.state.progress.answers['scenes-a1-ex#fw1'].text).toBe('Only one goes through.'))
+  })
+})
+
+describe('Learning (LUI): the exam as pre-test and post-test (L4)', () => {
+  // The sample exam pulls in The want's exercise question, so a sitting is that one question, covering The want.
+  const REST = { 'scenes-a1': 'a', 'scenes-a2': 'a', 'scenes-a3': 'a', 'scenes-a1-pr': 'a', 'scenes-a3-pr': 'a', 'scenes-l1': 'a', 'scenes-m1': 'a' }
+
+  it('takes the pre-test before the first article: an article answered right is tested out of, and the next step moves past it', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, { ...emptyProgress(), enrolled: { scenes: 'a' } })
+    render(<LUI />)
+    await desk()
+    expect(screen.getByText(detail('Next: the pre-test · 0%'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue Scenes that turn' }))
+    const exam = () => within(screen.getByRole('list', { name: 'The exam of Scenes that turn' }))
+    expect(exam().getByText(detail('Answer what you know before the first article, and test out of those articles.'))).toBeInTheDocument()
+    await user.click(exam().getByRole('button', { name: 'Take the pre-test' }))
+    const pre = within(screen.getByRole('region', { name: 'The pre-test' }))
+    expect(pre.getByText('1 question drawn from the test bank, at least one an article: what you answer right you test out of')).toBeInTheDocument()
+    await user.click(pre.getByRole('radio', { name: 'A want' }))
+    await user.click(pre.getByRole('button', { name: 'Submit' }))
+    expect(await pre.findByText('You tested out of 1 article.')).toBeInTheDocument()
+    expect(pre.queryByRole('button', { name: 'Take it again' })).toBeNull() // the pre-test is taken once
+    expect(backend.state.progress.pretests.scenes).toMatchObject({ skipped: false, testedOut: ['scenes-a1'], refresh: [] })
+    expect(backend.state.progress.completed['scenes-a1']).toBeTruthy()
+    await user.click(pre.getByRole('button', { name: 'Back' }))
+    expect(exam().getByText(detail(/^\w{3} \d+, \d\d:\d\d: 1 article tested out, 0 to refresh\.$/))).toBeInTheDocument()
+    expect(exam().queryByRole('button', { name: 'Take the pre-test' })).toBeNull()
+    const home = within(level('Scenes that turn (max)'))
+    expect(home.getByText('1 of 3 done (1 tested out)')).toBeInTheDocument()
+    expect(home.getByText('Wants and needs › The need')).toBeInTheDocument() // the next step
+    await user.click(tab('Scenes that turn (max)', 'Modules'))
+    await user.click(screen.getByRole('button', { name: 'Open Goals and stakes' }))
+    await user.click(screen.getByRole('button', { name: 'Open Wants and needs' }))
+    const articles = within(screen.getByRole('list', { name: 'Articles of Wants and needs' }))
+    expect(articles.getAllByRole('listitem').map(li => li.querySelector('.lrBadge')?.textContent ?? '')).toEqual(['Tested out', ''])
+  })
+
+  it('skips the pre-test, after which every article is learnt as usual', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, { ...emptyProgress(), enrolled: { scenes: 'a' } })
+    render(<LUI />)
+    await desk()
+    await user.click(screen.getByRole('button', { name: 'Continue Scenes that turn' }))
+    await user.click(screen.getByRole('button', { name: 'Skip the pre-test' }))
+    await waitFor(() => expect(backend.state.progress.pretests.scenes?.skipped).toBe(true))
+    expect(await screen.findByText(detail(/^Skipped, \w{3} \d+, \d\d:\d\d\.$/))).toBeInTheDocument()
+    expect(within(level('Scenes that turn (max)')).getByText('Wants and needs › The want')).toBeInTheDocument()
+  })
+
+  it('holds the post-test until the rest is complete, and passing it completes the course and earns its certificate', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, { ...emptyProgress(), enrolled: { scenes: 'a' }, pretests: { scenes: { at: '2026-11-02T12:00:00Z', skipped: true, score: null, testedOut: [], refresh: [] } } })
+    render(<LUI />)
+    await desk()
+    await openFromCatalog(user, 'Scenes that turn')
+    await user.click(tab('Scenes that turn (max)', 'Exam'))
+    const exam = () => within(screen.getByRole('list', { name: 'The exam of Scenes that turn' }))
+    expect(exam().getByText(detail('Pass mark 70% · Opens when the rest is complete: 3 articles, 1 quiz, 1 test and 2 practice to go.'))).toBeInTheDocument()
+    expect(exam().getByRole('button', { name: 'Take the post-test' })).toBeDisabled()
+    expect(within(level('Scenes that turn (max)')).getByText('When the course is complete')).toBeInTheDocument()
+    // the rest complete: the post-test opens
+    backend.state.progress.completed = { ...REST }
+    await act(() => loadLearning(true))
+    await user.click(await screen.findByRole('button', { name: 'Take the post-test' }))
+    const post = within(screen.getByRole('region', { name: 'The post-test' }))
+    await user.click(post.getByRole('radio', { name: 'A want' }))
+    await user.click(post.getByRole('button', { name: 'Submit' }))
+    expect(await post.findByText('Score 100% · passed (pass mark 70%)')).toBeInTheDocument()
+    await waitFor(() => expect(backend.state.progress.completed.scenes).toBeTruthy())
+    const home = within(level('Scenes that turn (max)'))
+    expect(await home.findByText(/^Earned \w{3} \d+, \d\d:\d\d$/)).toBeInTheDocument()
+    expect(home.getByRole('button', { name: 'Save the certificate for Scenes that turn as a PDF' })).toBeInTheDocument()
   })
 })
 

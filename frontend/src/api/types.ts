@@ -382,8 +382,11 @@ export type TrainingContentDraft = Pick<TrainingContent, 'curricula' | 'courses'
 export interface TrainingAttempt { score: number; passed: boolean; at: string }
 // The latest answer to a question: what it earned (0-1; null for free writing, which has no score), when, and what was given.
 export interface TrainingAnswer { credit: number | null; at: string; text: string }
-// An article, lesson or module that wrong answers point to: when, the check that flagged it, and how many answers were wrong.
-export interface TrainingReview { at: string; source: string; wrong: number }
+// An article, lesson or module that wrong answers point to: when, the check that flagged it, and how many answers were wrong. "refresh": an article the
+// pre-test found partly known.
+export interface TrainingReview { at: string; source: string; wrong: number; kind: 'review' | 'refresh' }
+// A course's pre-test: taken once, before the first article, or skipped; the articles it tested out of and those it found to refresh.
+export interface TrainingPretest { at: string; skipped: boolean; score: number | null; testedOut: string[]; refresh: string[] }
 // One question's answer as a check sends it: `<owner id>#<question id>` (a pulled-in question keeps its own), its credit and what was given.
 export interface TrainingAnswerIn { key: string; credit: number | null; text: string }
 export interface TrainingProgress {
@@ -398,6 +401,8 @@ export interface TrainingProgress {
   answers: Record<string, TrainingAnswer>
   // Article, lesson or module id -> why it is to review (LUI L3).
   review: Record<string, TrainingReview>
+  // Course id -> its pre-test (LUI L4).
+  pretests: Record<string, TrainingPretest>
 }
 export interface TrainingState { content: TrainingContent; progress: TrainingProgress }
 

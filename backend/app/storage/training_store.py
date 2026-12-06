@@ -26,6 +26,7 @@ from .training_schema import (
     Assessment,
     Attempt,
     Curriculum,
+    Pretest,
     Review,
     Course,
     TrainingContent,
@@ -46,7 +47,8 @@ class InvalidItemError(ValueError):
 
 
 class WaitError(ValueError):
-    """A test or exam failed last time opens again only after its course's wait."""
+    """A test or exam failed last time opens again only after its course's wait; the post-test opens once the rest of the course is complete; the
+    pre-test is taken once, before the first article."""
 
 
 class NewerTrainingSchemaError(ValueError):
@@ -288,6 +290,7 @@ def _prune(progress: TrainingProgress, index: Index) -> None:
     progress.attempts = {i: a for i, a in progress.attempts.items() if index.get(i, ("",))[0] in ASSESSMENTS}
     progress.answers = {k: a for k, a in progress.answers.items() if index.get(k.split("#", 1)[0], ("",))[0] in QUESTION_OWNERS}
     progress.review = {i: r for i, r in progress.review.items() if index.get(i, ("",))[0] in REVIEWABLE}
+    progress.pretests = {i: p for i, p in progress.pretests.items() if index.get(i, ("",))[0] == "course"}
 
 
 def save_content(root: Path, draft: TrainingContentDraft) -> TrainingState:
@@ -308,7 +311,9 @@ def _mutate(root: Path, change: Callable[[TrainingContent, Index, TrainingProgre
     with _lock:
         content = load_content(root)
         progress = load_progress(root)
-        change(content, index_of(content), progress)
+        index = index_of(content)
+        change(content, index, progress)
+        _settle(content, progress)
         _save_progress(root, progress)
         return TrainingState(content=content, progress=progress)
 
@@ -415,11 +420,89 @@ def next_try(content: TrainingContent, index: Index, progress: TrainingProgress,
     return opens if _now() < opens else None
 
 
+def rest_left(course: Course, progress: TrainingProgress) -> dict[str, int]:
+    """What of a course is still to do before its post-test: articles not done, quizzes and tests not passed (or their lesson or module not complete),
+    practice not met."""
+    done = progress.completed
+    passed = lambda aid: any(a.passed for a in progress.attempts.get(aid, []))  # noqa: E731
+    lessons = [lesson for m in course.modules for lesson in m.lessons]
+    return {
+        "articles": sum(1 for lesson in lessons for a in lesson.articles if a.id not in done),
+        "quizzes": sum(1 for lesson in lessons for q in lesson.quizzes if not passed(q.id) and lesson.id not in done),
+        "tests": sum(1 for m in course.modules for t in m.tests if not passed(t.id) and m.id not in done),
+        "practice": sum(1 for lesson in lessons for a in lesson.articles if a.practice and a.practice.id not in done),
+    }
+
+
+def _settle(content: TrainingContent, progress: TrainingProgress) -> None:
+    """A course enrolled in with no exam is complete once the rest of it is (with an exam, passing the post-test completes it)."""
+    for course in content.courses:
+        if course.id in progress.enrolled and course.id not in progress.completed and not course.exams and course.modules:
+            if not any(rest_left(course, progress).values()):
+                progress.completed[course.id] = _now()
+
+
+def record_pretest(root: Path, course_id: str, skip: bool, score: float, answers: list[AnswerIn]) -> TrainingState:
+    """A course's pre-test, taken once, before the first article (or skipped). An article whose questions are all answered right is tested out of (done);
+    one with some right and some wrong is flagged to refresh; all wrong, it is learnt as usual. A lesson or module whose articles are all tested out of
+    is complete."""
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+        _require(index, course_id, ("course",), "course")
+        course = next(c for c in content.courses if c.id == course_id)
+        if not course.exams:
+            raise InvalidItemError(f"{course.title} has no exam to take as a pre-test")
+        if course_id in progress.pretests:
+            raise WaitError("the pre-test is taken once")
+        articles = [a for m in course.modules for lesson in m.lessons for a in lesson.articles]
+        if any(a.id in progress.completed for a in articles):
+            raise WaitError("the pre-test comes before the first article")
+        now = _now()
+        if skip:
+            progress.pretests[course_id] = Pretest(at=now, skipped=True)
+            return
+        credits: dict[str, list[float]] = {}
+        for a in answers:
+            if index.get(a.key.split("#", 1)[0], ("",))[0] not in QUESTION_OWNERS:
+                continue
+            progress.answers[a.key] = Answer(credit=a.credit, at=now, text=a.text)
+            if a.credit is None:
+                continue
+            for item in _covered(content, index, a.key):
+                credits.setdefault(item, []).append(a.credit)
+        tested: list[str] = []
+        refresh: list[str] = []
+        for article in articles:
+            got = credits.get(article.id)
+            if not got:
+                continue
+            if all(c == 1 for c in got):
+                tested.append(article.id)
+                progress.completed.setdefault(article.id, now)
+                progress.review.pop(article.id, None)
+            elif any(c == 1 for c in got):
+                refresh.append(article.id)
+                progress.review[article.id] = Review(at=now, source=course.exams[0].id, wrong=sum(1 for c in got if c < 1), kind="refresh")
+        out = set(tested)
+        for m in course.modules:
+            module_articles = [a.id for lesson in m.lessons for a in lesson.articles]
+            for lesson in m.lessons:
+                if lesson.articles and all(a.id in out for a in lesson.articles):
+                    progress.completed.setdefault(lesson.id, now)
+            if module_articles and all(a in out for a in module_articles):
+                progress.completed.setdefault(m.id, now)
+        progress.pretests[course_id] = Pretest(at=now, score=score, testedOut=tested, refresh=refresh)
+    return _mutate(root, change)
+
+
 def record_attempt(root: Path, assessment_id: str, score: float, answers: list[AnswerIn] | None = None) -> TrainingState:
     """Keep a result, and the answers given (what they point to is flagged for review). Passing (the score reaches the pass mark) marks the lesson,
     module or course it checks complete. A test or exam failed last time is refused until its course's wait is over."""
     def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
         _require(index, assessment_id, ASSESSMENTS, "quiz, test or exam")
+        if index[assessment_id][0] == "exam":
+            course = _course_of(content, index, assessment_id)
+            if course is not None and any(rest_left(course, progress).values()):
+                raise WaitError("the post-test opens once the rest of the course is complete")
         opens = next_try(content, index, progress, assessment_id)
         if opens is not None:
             raise WaitError(f"the next try opens at {opens.isoformat()}")

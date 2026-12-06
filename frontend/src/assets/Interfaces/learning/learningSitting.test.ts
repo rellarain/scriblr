@@ -3,7 +3,7 @@ import type { TrainingProgress } from '../../../api/types'
 import { emptyProgress, sampleContent } from '../../../designSystem/mockLearning'
 import { emptyResponse } from '../../../lib/markup/score'
 import { courseById } from './learningContent'
-import { answersOf, bankQuestions, coversOf, drawSitting, isAnswered, nextTryAt, responseText, reviewItems } from './learningSitting'
+import { answersOf, bankQuestions, coversOf, drawSitting, examSitting, isAnswered, nextTryAt, responseText, reviewItems } from './learningSitting'
 
 const content = sampleContent()
 const scenes = courseById(content, 'scenes')!
@@ -80,16 +80,28 @@ describe('the wait after a failed test or exam', () => {
 describe('to review', () => {
   it('lists what wrong answers flagged, in reading order, with where it is and what flagged it', () => {
     const progress = with_({ review: {
-      'scenes-l1': { at: '2026-12-04T10:00:00Z', source: 'scenes-q1', wrong: 2 },
-      'scenes-a2': { at: '2026-12-03T10:00:00Z', source: 'scenes-a2-ex', wrong: 1 },
-      'scenes-m2': { at: '2026-12-02T10:00:00Z', source: 'scenes-x', wrong: 1 },
-      gone: { at: 'x', source: 'x', wrong: 1 },
+      'scenes-l1': { at: '2026-12-04T10:00:00Z', source: 'scenes-q1', wrong: 2, kind: 'review' },
+      'scenes-a2': { at: '2026-12-03T10:00:00Z', source: 'scenes-a2-ex', wrong: 1, kind: 'review' },
+      'scenes-m2': { at: '2026-12-02T10:00:00Z', source: 'scenes-x', wrong: 1, kind: 'review' },
+      gone: { at: 'x', source: 'x', wrong: 1, kind: 'review' },
     } })
     expect(reviewItems(scenes, progress).map(i => [i.words, i.from, i.wrong])).toEqual([
       ['Wants and needs', 'Quiz: Wants and needs', 2],
       ['Wants and needs › The need', 'Exercises of The need', 1],
-      ['Turning points', 'The exam', 1],
+      ['Turning points', 'The post-test', 1],
     ])
     expect(reviewItems(scenes, progress)[1].path).toEqual({ courseId: 'scenes', moduleId: 'scenes-m1', lessonId: 'scenes-l1', articleId: 'scenes-a2' })
+  })
+})
+
+describe('the exam’s sitting (L4)', () => {
+  it('draws at least one question an article, at random among those covering it, and keeps the questions covering no article', () => {
+    const q = bankQuestions(content, 'scenes-q1', scenes.modules[0].lessons[0].quizzes[0].text)[0].q
+    const sq = (key: string) => ({ key, ownerId: 'scenes-x', q })
+    const course = { ...scenes, covers: { 'scenes-x#w1': ['scenes-a1'], 'scenes-x#w2': ['scenes-a1'], 'scenes-x#n1': ['scenes-a2'], 'scenes-x#c1': ['scenes-a3'], 'scenes-x#l1': ['scenes-l1'] } }
+    const bank = ['w1', 'w2', 'n1', 'c1', 'l1', 'own'].map(k => sq(`scenes-x#${k}`))
+    const keys = examSitting(course, bank, () => 0).map(x => x.key.split('#')[1]).sort()
+    expect(keys).toEqual(['c1', 'l1', 'n1', 'own', 'w1']) // one of The want's two; the lesson's and the exam's own are always in
+    expect(examSitting(course, bank, () => 0.99).map(x => x.key.split('#')[1]).sort()).toEqual(['c1', 'l1', 'n1', 'own', 'w2'])
   })
 })

@@ -2,9 +2,10 @@ import type { TrainingContent, TrainingCourse, TrainingProgress } from '../../..
 import { assessmentResult, practicesOf } from './learningContent'
 import type { LearningLevel, LearningPath } from './learningPath'
 
-// What a learner can do in a course, from its prerequisites and their progress (LUI L2): what is locked and what it needs, each module's and
-// lesson's state, the next step (Continue), how far along the course is, which course was worked on last, and what the Catalog suggests next.
-// Pure: the content and the progress are passed in.
+// What a learner can do in a course, from its prerequisites and their progress (LUI L2, L4): what is locked and what it needs, each module's and
+// lesson's state, the next step (Continue), how far along the course is, which course was worked on last, what the Catalog suggests next, and the
+// exam both ways (the pre-test, due before the first article; the post-test, open once the rest is complete). Pure: the content and the progress
+// are passed in.
 
 const and = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
 const done = (progress: TrainingProgress, id: string) => id in progress.completed
@@ -43,6 +44,8 @@ export function suggestedCourses(content: TrainingContent, progress: TrainingPro
 
 // The titles of what a module or lesson still needs: its own requirements not complete and, for a lesson, its module's. Empty: it is open.
 export function itemNeeds(course: TrainingCourse, progress: TrainingProgress, id: string): string[] {
+  // once the post-test has been taken, everything is open (to review what it pointed to)
+  if (course.exams.some(x => (progress.attempts[x.id]?.length ?? 0) > 0)) return []
   const titles = new Map<string, string>()
   for (const m of course.modules) {
     titles.set(m.id, m.title)
@@ -59,11 +62,31 @@ export function itemNeeds(course: TrainingCourse, progress: TrainingProgress, id
 
 export const isLocked = (course: TrainingCourse, progress: TrainingProgress, id: string): boolean => itemNeeds(course, progress, id).length > 0
 
-export type ItemState = 'complete' | 'progress' | 'locked' | 'open'
-export const STATE_LABEL: Record<ItemState, string> = { complete: 'Complete', progress: 'In progress', locked: 'Locked', open: 'Open' }
+export type ItemState = 'tested' | 'complete' | 'progress' | 'locked' | 'open'
+export const STATE_LABEL: Record<ItemState, string> = { tested: 'Tested out', complete: 'Complete', progress: 'In progress', locked: 'Locked', open: 'Open' }
 
-// A module's or lesson's state: complete when marked so, locked while it needs something, in progress once anything in it is done or tried, else open.
+// The articles of a module or lesson.
+function articleIdsIn(course: TrainingCourse, id: string): string[] {
+  for (const m of course.modules) {
+    if (m.id === id) return m.lessons.flatMap(l => l.articles.map(a => a.id))
+    const lesson = m.lessons.find(l => l.id === id)
+    if (lesson) return lesson.articles.map(a => a.id)
+  }
+  return []
+}
+
+// Whether the pre-test tested out of an article, or of every article of a module or lesson.
+export function testedOut(course: TrainingCourse, progress: TrainingProgress, id: string): boolean {
+  const out = new Set(progress.pretests[course.id]?.testedOut ?? [])
+  if (out.has(id)) return true
+  const ids = articleIdsIn(course, id)
+  return ids.length > 0 && ids.every(a => out.has(a))
+}
+
+// A module's or lesson's state: tested out of (the pre-test), complete when marked so, locked while it needs something, in progress once anything
+// in it is done or tried, else open.
 export function itemState(course: TrainingCourse, progress: TrainingProgress, id: string): ItemState {
+  if (done(progress, id) && testedOut(course, progress, id)) return 'tested'
   if (done(progress, id)) return 'complete'
   if (isLocked(course, progress, id)) return 'locked'
   const tried = (aid: string) => (progress.attempts[aid]?.length ?? 0) > 0
@@ -79,7 +102,7 @@ export function itemState(course: TrainingCourse, progress: TrainingProgress, id
 
 // ---- the next step ----
 
-export type StepKind = 'article' | 'quiz' | 'test' | 'practice' | 'exam'
+export type StepKind = 'pretest' | 'article' | 'quiz' | 'test' | 'practice' | 'exam'
 export interface Step {
   kind: StepKind
   // The thing to do: an article, a quiz, test or exam, a practice.
@@ -92,11 +115,12 @@ export interface Step {
   tab: string
 }
 
-// The first thing in the course not done yet, in reading order, skipping what is locked: each lesson's articles, then its quiz; each module's test
-// after its lessons; then the practice not met; then the exam. None: everything is done.
+// The first thing in the course not done yet: the pre-test while it is due; then, in reading order, skipping what is locked, each lesson's articles,
+// then its quiz; each module's test after its lessons; then the practice not met; then the post-test. None: everything is done.
 export function nextStep(course: TrainingCourse, progress: TrainingProgress): Step | null {
   if (done(progress, course.id)) return null
   const at = (moduleId: string | null, lessonId: string | null = null, articleId: string | null = null): LearningPath => ({ courseId: course.id, moduleId, lessonId, articleId })
+  if (pretestDue(course, progress)) return { kind: 'pretest', id: course.exams[0].id, words: 'the pre-test', path: at(null), level: 'course', tab: 'exams' }
   for (const m of course.modules) {
     if (isLocked(course, progress, m.id)) continue
     for (const l of m.lessons) {
@@ -116,13 +140,51 @@ export function nextStep(course: TrainingCourse, progress: TrainingProgress): St
     return { kind: 'practice', id: practice.practice.id, words: `Practice: ${practice.article.title}`, path: at(practice.module.id, practice.lesson.id, practice.article.id), level: 'article', tab: 'practice' }
   }
   const exam = course.exams.find(x => !passed(progress, x.id))
-  if (exam) return { kind: 'exam', id: exam.id, words: exam.title, path: at(null), level: 'course', tab: 'exams' }
+  if (exam && postOpen(course, progress)) return { kind: 'exam', id: exam.id, words: 'the post-test', path: at(null), level: 'course', tab: 'exams' }
   return null
+}
+
+// ---- the exam: the pre-test and the post-test (LUI L4) ----
+
+export interface RestLeft { articles: number; quizzes: number; tests: number; practice: number }
+
+// What of a course is still to do before its post-test: articles not done, quizzes and tests not passed (or their lesson or module not complete),
+// practice not met. (The server holds the post-test by the same count.)
+export function restLeft(course: TrainingCourse, progress: TrainingProgress): RestLeft {
+  const lessons = course.modules.flatMap(m => m.lessons)
+  return {
+    articles: lessons.reduce((n, l) => n + l.articles.filter(a => !done(progress, a.id)).length, 0),
+    quizzes: lessons.reduce((n, l) => n + l.quizzes.filter(q => !passed(progress, q.id) && !done(progress, l.id)).length, 0),
+    tests: course.modules.reduce((n, m) => n + m.tests.filter(t => !passed(progress, t.id) && !done(progress, m.id)).length, 0),
+    practice: practicesOf(course).filter(p => !done(progress, p.practice.id)).length,
+  }
+}
+
+export const restDone = (left: RestLeft): boolean => left.articles + left.quizzes + left.tests + left.practice === 0
+
+// "18 articles, 7 quizzes, 3 tests and 7 practice to go".
+export function restLeftText(left: RestLeft): string {
+  const n = (count: number, one: string, many: string) => (count === 0 ? [] : [`${count} ${count === 1 ? one : many}`])
+  const parts = [...n(left.articles, 'article', 'articles'), ...n(left.quizzes, 'quiz', 'quizzes'), ...n(left.tests, 'test', 'tests'), ...n(left.practice, 'practice', 'practice')]
+  return parts.length === 0 ? 'nothing to go' : `${and(parts)} to go`
+}
+
+// The post-test is open once the rest of the course is complete.
+export const postOpen = (course: TrainingCourse, progress: TrainingProgress): boolean => course.exams.length > 0 && restDone(restLeft(course, progress))
+
+// The pre-test is due while the course has an exam with questions, it was neither taken nor skipped, and no article of the course is done yet.
+export function pretestDue(course: TrainingCourse, progress: TrainingProgress): boolean {
+  if (!course.exams[0] || course.exams[0].text.trim() === '' || course.id in progress.pretests) return false
+  return !course.modules.some(m => m.lessons.some(l => l.articles.some(a => done(progress, a.id))))
 }
 
 // ---- how far along ----
 
-export interface HomeCounts { articles: [number, number]; quizzes: [number, number]; tests: [number, number]; practice: [number, number] }
+export interface HomeCounts {
+  articles: [number, number]; quizzes: [number, number]; tests: [number, number]; practice: [number, number]
+  // The articles the pre-test tested out of, and the lessons with a quiz whose articles it all tested out of.
+  articlesTestedOut: number; lessonsTestedOut: number
+}
 
 // What is done of each part: articles done, quizzes and tests passed (or their lesson or module complete), practice met.
 export function homeCounts(course: TrainingCourse, progress: TrainingProgress): HomeCounts {
@@ -137,6 +199,8 @@ export function homeCounts(course: TrainingCourse, progress: TrainingProgress): 
     quizzes: [checked(quizzes), quizzes.length],
     tests: [checked(tests), tests.length],
     practice: [practice.filter(p => done(progress, p.practice.id)).length, practice.length],
+    articlesTestedOut: articles.filter(a => testedOut(course, progress, a.id)).length,
+    lessonsTestedOut: lessons.filter(l => l.quizzes.length > 0 && testedOut(course, progress, l.id)).length,
   }
 }
 

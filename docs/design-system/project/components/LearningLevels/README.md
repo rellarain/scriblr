@@ -2,16 +2,16 @@
 
 Learning (LUI, at `/learn`) is where users learn the app. It was called Training (at `/train`, which now goes to `/learn`); it replaced the Translator in the page switcher, and it was the User panel's Training console before that. It is **five stacked levels** laid out as the Writer's are ([Level panels](../LevelPanels/README.md)): the deepest level on the path has the focus, and the ones above it stand in a side column.
 
-Code: `assets/Interfaces/LUI.tsx` (the page, `.lUI.wr`), `learning/LearningLevels.tsx` (the levels and the side column), `learning/learningTabs.tsx` (each level's tabs), `learning/LearningPage.tsx` (a tab's body and its lists), `learning/learningPath.ts` (the path and the sizes, pure), `learning/useLearningState.ts` (what is kept), `learning/learningPages.ts` (what each page is), `learning/learningStore.ts` (the courses and progress, from the backend), `learning/learningContent.ts` (lookups, colour, progress), `learning/learningPlan.ts` (locks, what each needs, the next step, how far along, what to suggest; pure), `learning/CourseHome.tsx` (a course's Home), `learning/LearningCheck.tsx` (taking a quiz, test or exam, and an article's exercises), `learning/learningSitting.ts` (a bank's questions, the drawn sitting, what each covers, the wait, what to review; pure), `learning/practiceChecks.ts` (a practice check in words), `learning/learning.scss`; the panels, tabs and side-column handle are the Writer's (`writer/levels/`).
+Code: `assets/Interfaces/LUI.tsx` (the page, `.lUI.wr`), `learning/LearningLevels.tsx` (the levels and the side column), `learning/learningTabs.tsx` (each level's tabs), `learning/LearningPage.tsx` (a tab's body and its lists), `learning/learningPath.ts` (the path and the sizes, pure), `learning/useLearningState.ts` (what is kept), `learning/learningPages.ts` (what each page is), `learning/learningStore.ts` (the courses and progress, from the backend), `learning/learningContent.ts` (lookups, colour, progress), `learning/learningPlan.ts` (locks, what each needs, the next step, how far along, what to suggest; pure), `learning/CourseHome.tsx` (a course's Home), `learning/LearningCheck.tsx` (taking a quiz, test or exam, and an article's exercises), `learning/ExamPanel.tsx` (the exam as the pre-test and the post-test), `learning/learningSitting.ts` (a bank's questions, the drawn sitting, what each covers, the wait, what to review; pure), `learning/practiceChecks.ts` (a practice check in words), `learning/learning.scss`; the panels, tabs and side-column handle are the Writer's (`writer/levels/`).
 
 ## The levels
 
 | Level | Tabs | Holds |
 |---|---|---|
 | **Desk** | Continue, To review, Catalog, Schedule, Settings, Help | **Continue**: each course enrolled in with its next step and how far along it is ("Next: Wants and needs › The need · 13% · 1 to review"), the one worked on last first, complete courses last; its **Continue** button goes straight to the step. **To review**: what wrong answers point to, by course, each opening its place. **Schedule** (UUI U5): study sessions and learning deadlines on the [Schedule console](../AppShell/README.md). **Catalog**: every course, grouped by **curriculum** (a curriculum is a collection of courses): its length and what it requires, a chip of its state (*Complete*, *Enrolled · 44%*, *Locked*, *Suggested next*) and Enrol or Leave. |
-| **Course** | Home, Modules, Project, Exam | One course: its **Home** (below), its modules (each with its state), its **project**, which lists every article's practice (the article, its lesson and its checks; a row opens the article), and its exam (the course's check). |
+| **Course** | Home, Modules, Project, Exam | One course: its **Home** (below), its modules (each with its state), its **project**, which lists every article's practice (the article, its lesson and its checks; a row opens the article), and its **exam**, taken as the pre-test and the post-test (below). |
 | **Module** | Lessons, Test | A general skillset within the course (its lessons, each with its state); its test checks the module. |
-| **Lesson** | Articles, Quiz | A topic within the module: its **introduction** above its articles (*Done* on each one done); its quiz checks the lesson. |
+| **Lesson** | Articles, Quiz | A topic within the module: its **introduction** above its articles (*Done* or *Tested out* on each); its quiz checks the lesson. |
 | **Article** | Reading, Exercises, Practice | One concept: the **reading**, its **exercises** (the questions that check it, answered here: below) and its **practice** (applying it to the course project: the task and its checks, each in words). |
 
 ## A course's Home
@@ -21,9 +21,19 @@ The Course level opens on **Home** (`CourseHome.tsx`), in parts with headings (`
 - **Details and prerequisites**: the description, then facts in label and value pairs (`.lrFacts`, a `dl`): *In* (its curricula), *Length* ("2 modules · 2 lessons · 3 articles") and *Requires* (each required course, complete or not; "Nothing: it can be started at once.").
 - **Progress and Continue**: for a course enrolled in, what is done of each part (*Articles* done, *Quizzes* and *Tests* passed, *Practice* met, *Done* as a share), then the **next step** on the level's wash (`.lrNext`: "Next: **Collisions › When they collide**" and the Continue button). Not enrolled: Enrol, or what it still needs ("Locked: needs Story basics complete.", Enrol turned off). The course's mark-complete button is on Home's head.
 
-- **To review** (when there is any): the articles, lessons and modules wrong answers point to, each opening its place, with the check that flagged it, when, and how many answers were wrong ("From Quiz: Wants and needs, Dec 4, 10:20 (2 wrong)").
+- **To review** (when there is any): the articles, lessons and modules wrong answers point to, each opening its place, with a chip (*To review*, or *Refresh* for an article the pre-test found partly known), the check that flagged it, when, and how many answers were wrong ("From Quiz: Wants and needs, Dec 4, 10:20 (2 wrong)").
+- **Exam, project and certificate**: the *Pre-test* ("Dec 4, 10:20: 7 articles tested out, 4 to refresh (2 refreshed since)", *Skipped*, or that it is due), the *Post-test* ("Opens when the rest is complete: 18 articles, 7 quizzes, 3 tests and 7 practice to go.", or how it went), the *Project* ("Lighthouse Exercises: 5 of 12 practice met") and the *Certificate* ("When the course is complete", or "Earned Dec 5, 15:00" with **Save as PDF**, `PrintIcon`, which prints the [Portfolio](../AppShell/README.md)'s certificate sheet alone).
 
-The exam's and project's results, the certificate and the time spent join Home in their slices (LUI L4 to L6).
+The *Articles* and *Quizzes* facts count what the pre-test tested out of ("14 of 32 done (7 tested out)", "4 of 11 passed (2 lessons tested out)"). The time spent joins Home in L6.
+
+## The exam: the pre-test and the post-test
+
+The Exam tab (`ExamPanel`) is two rows: **The pre-test** and **The post-test**, one exam taken both ways, each sitting drawn from the test bank with **at least one question an article** (for each article, one of the questions that cover it, at random; and every question that covers no article), so no two sittings need be the same exam.
+
+- **The pre-test** is due before the first article (Continue's first step, "Next: the pre-test"): **Take the pre-test** (`PlayIcon`) or **Skip the pre-test** (`ForwardIcon`); it is taken once, and the server refuses it once an article is done. An article whose questions are all answered right is **tested out of** (done, *Tested out*); one with some right and some wrong is flagged to **refresh** (on To review, until its exercises are answered right); one all wrong is learnt as usual. A lesson or module whose articles are all tested out of is complete (*Tested out*). It keeps no attempt, and says what it did ("You tested out of 2 articles; 1 to refresh").
+- **The post-test** opens once the rest of the course is complete (every article done or tested out, every quiz and test passed or its lesson or module complete, every practice met; the server holds it until then): its row says what is left, then how it went; **Take the post-test** is turned off until it opens and during a wait after a failed try. Once it has been taken everything is open (no locks), to review what it points to. Passing it completes the course and earns its **certificate**.
+
+A course with no exam is complete once the rest of it is.
 
 ## Checks
 
@@ -78,5 +88,6 @@ The courses and one learner's progress come from the backend (`/api/training`; `
 - Don't make a state chip a filled block of a new colour: frame it, in the row's ink.
 - Don't show Show the answer in a check, or score free writing.
 - Don't let a test or exam be taken again before its wait is over.
+- Don't offer the pre-test after the first article, or twice; don't open the post-test before the rest is complete.
 - Don't colour a level with a literal: take the level's tokens.
 - Don't put Learning in the User panel again: it is an interface of its own.

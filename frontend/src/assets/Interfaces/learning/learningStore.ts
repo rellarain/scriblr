@@ -78,6 +78,7 @@ export const enrol = (courseId: string) => act(() => api.enrol(courseId))
 export const leave = (courseId: string) => act(() => api.leave(courseId))
 export const setCompleted = (itemId: string, done: boolean) => act(() => (done ? api.setCompleted(itemId) : api.clearCompleted(itemId)))
 export const recordAttempt = (assessmentId: string, score: number, answers: TrainingAnswerIn[] = []) => act(() => api.recordAttempt(assessmentId, score, answers))
+export const recordPretest = (courseId: string, body: { skip: boolean; score?: number; answers?: TrainingAnswerIn[] }) => act(() => api.recordPretest(courseId, body))
 export const recordExercises = (exercisesId: string, answers: TrainingAnswerIn[], done: boolean) => act(() => api.recordExercises(exercisesId, answers, done))
 export const saveContent = (draft: TrainingContentDraft) => act(() => api.saveTrainingContent(draft))
 

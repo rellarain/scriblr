@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { TrainingCourse } from '../api/types'
+import './portfolio.scss'
 
 // A certificate for a course finished (UUI U7): on the Writer's paper (its ground and ink, audited as the paper's), with the learner's name, the
 // course and the day it was complete. Viewed in Portfolio; "Save as PDF" prints it alone (the system's print dialog saves a PDF).
