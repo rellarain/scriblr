@@ -203,8 +203,12 @@ export function createMockBackend() {
   const socialRoute = createMockSocial(() => reader, next => { reader = next })
   // The plot presets the admin page edits and the Plot sidebar's "+ Preset" offers.
   const presets = createMockPresets(previewPresets())
-  // Training: the five placeholder curricula, with a course enrolled in so the Desk has something on it.
-  const training = createMockLearning(undefined, { ...emptyProgress(), enrolled: { 'writer-c1': '2026-11-02T12:00:00.000Z' } })
+  // Learning: the sample courses, two enrolled in and one article and its practice done, so the Desk's Continue and a course's Home have something on them.
+  const training = createMockLearning(undefined, {
+    ...emptyProgress(),
+    enrolled: { scenes: '2026-11-02T12:00:00.000Z', close: '2026-11-01T12:00:00.000Z' },
+    completed: { 'scenes-a1': '2026-11-03T12:00:00.000Z', 'scenes-a1-pr': '2026-11-03T12:00:00.000Z' },
+  })
   // The Maps console's maps, which its edits change in memory only.
   const maps = createMockMaps(seedMaps())
   // The admin's biome list (Configuration > Maps) and each project's own biomes.

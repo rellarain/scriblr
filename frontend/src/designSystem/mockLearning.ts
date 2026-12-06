@@ -30,7 +30,8 @@ const article = (id: string, title: string, body: string, questions: string, pra
 })
 const check = (id: string, area: PracticeCheck['area'], what: string, count = 1, within = '', fields: string[] = []): PracticeCheck => ({ id, area, what, count, within, fields })
 
-// "Scenes that turn" (writing, two modules) and "Close reading" (reading, one): sample wording to show every part of a course.
+// "Scenes that turn" (writing, two modules), "Revision passes" (writing, which requires it) and "Close reading" (reading, one): sample wording to show
+// every part of a course.
 export function sampleCourses(): TrainingCourse[] {
   return [
     {
@@ -61,6 +62,14 @@ export function sampleCourses(): TrainingCourse[] {
       exams: [bank('scenes-x', 'Scenes that turn', '?????@training@scenes@scenes-m1@scenes-l1@scenes-a1#qw01')],
     },
     {
+      id: 'revise', title: 'Revision passes', description: 'Reading a draft again, one pass at a time.', hue: null, requires: ['scenes'], waitHours: 0, covers: {},
+      modules: [{
+        id: 'revise-m1', title: 'Passes', description: '', requires: [], tests: [],
+        lessons: [{ id: 'revise-l1', title: 'The first pass', description: '', requires: [], intro: '', quizzes: [], articles: [article('revise-a1', 'Reading for the story', 'Read it through once, for what happens.', '')] }],
+      }],
+      projects: [], exams: [],
+    },
+    {
       id: 'close', title: 'Close reading', description: 'Reading for how a book works.', hue: null, requires: [], waitHours: 0, covers: {},
       modules: [{
         id: 'close-m1', title: 'Narrators', description: '', requires: [], tests: [],
@@ -74,7 +83,7 @@ export function sampleCourses(): TrainingCourse[] {
 export function sampleContent(): TrainingContent {
   const content = seedContent()
   content.courses = sampleCourses()
-  content.curricula.find(c => c.id === 'writer')!.courseIds = ['scenes']
+  content.curricula.find(c => c.id === 'writer')!.courseIds = ['scenes', 'revise']
   content.curricula.find(c => c.id === 'reader')!.courseIds = ['close']
   return content
 }
@@ -107,8 +116,15 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
     if (what === 'enrolments') {
       if (!found) return fail(404, `no course '${id}'`)
       if (found.kind !== 'course') return fail(422, `'${id}' is a ${found.kind}, not a course`)
-      if (method === 'PUT') state.progress.enrolled[id] ??= AT
-      else if (method === 'DELETE') delete state.progress.enrolled[id]
+      if (method === 'PUT') {
+        // as the server: a course that requires others opens once they are complete (one enrolled in already stays so)
+        const course = state.content.courses.find(c => c.id === id)!
+        const missing = course.requires.flatMap(r => state.content.courses.filter(c => c.id === r)).filter(c => !(c.id in state.progress.completed)).map(c => c.title)
+        if (!(id in state.progress.enrolled) && missing.length) {
+          return fail(422, `${course.title} needs ${missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`} complete first`)
+        }
+        state.progress.enrolled[id] ??= AT
+      } else if (method === 'DELETE') delete state.progress.enrolled[id]
       else return fail(405, 'method not allowed')
       return ok(snapshot())
     }

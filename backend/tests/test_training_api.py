@@ -282,6 +282,23 @@ def test_enrolling_and_leaving_are_idempotent_and_keep_the_first_date(client: Te
     assert client.delete("/api/training/enrolments/scenes").status_code == 200
 
 
+def test_a_course_that_requires_others_opens_once_they_are_complete(client: TestClient, course: dict) -> None:
+    content = _content(client)
+    content["courses"] += [_course("basics", "Story basics"), _course("craft", "Craft")]
+    content["courses"][0]["requires"] = ["basics", "craft"]
+    assert client.put("/api/training/content", json=_draft(content)).status_code == 200
+    refused = client.put("/api/training/enrolments/scenes")
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "Scenes that turn needs Story basics and Craft complete first"
+    client.put("/api/training/completions/basics")
+    assert client.put("/api/training/enrolments/scenes").json()["detail"] == "Scenes that turn needs Craft complete first"
+    client.put("/api/training/completions/craft")
+    assert list(client.put("/api/training/enrolments/scenes").json()["progress"]["enrolled"]) == ["scenes"]
+    # a course already enrolled in stays so when a requirement is unmarked
+    client.delete("/api/training/completions/craft")
+    assert client.put("/api/training/enrolments/scenes").status_code == 200
+
+
 def test_enrolment_is_for_a_course_only(client: TestClient, course: dict) -> None:
     assert client.put("/api/training/enrolments/nope").status_code == 404
     assert client.put("/api/training/enrolments/scenes-m1").status_code == 422

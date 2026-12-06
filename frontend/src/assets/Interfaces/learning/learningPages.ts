@@ -1,12 +1,14 @@
 // The pages of the Learning interface (LUI) and what each is, in the words shown on it (the first line of its tab, and under a level folded to
 // Min). The definitions are the LUI round's (lui-v1.md).
 export type LearningPageKey =
-  | 'desk' | 'catalog' | 'course' | 'curriculum' | 'module' | 'lesson' | 'article' | 'exercises' | 'practice' | 'quizzes' | 'tests' | 'exams' | 'project'
+  | 'desk' | 'continue' | 'catalog' | 'course' | 'home' | 'curriculum' | 'module' | 'lesson' | 'article' | 'exercises' | 'practice' | 'quizzes' | 'tests' | 'exams' | 'project'
 
 export const LEARNING_PAGES: Record<LearningPageKey, { label: string; definition: string }> = {
   desk: { label: 'Desk', definition: 'Your learning desk, with all the courses you are enrolled in.' },
-  catalog: { label: 'Catalog', definition: 'All the courses, grouped in the curricula they belong to.' },
+  continue: { label: 'Continue', definition: 'Each course’s next step, the one you worked on last first.' },
+  catalog: { label: 'Catalog', definition: 'All the courses, grouped in the curricula they belong to: what each needs, and what to take next.' },
   course: { label: 'Course', definition: 'One course: its modules, its project and its exam.' },
+  home: { label: 'Home', definition: 'The course and how far you are in it.' },
   curriculum: { label: 'Curriculum', definition: 'A collection of courses.' },
   module: { label: 'Module', definition: 'A general skillset, for one kind of user.' },
   lesson: { label: 'Lesson', definition: 'A general topic within its module’s skillset: an introduction, its articles and its quiz.' },

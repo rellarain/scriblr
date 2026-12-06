@@ -78,9 +78,9 @@ function ReadyLevels({ training: all, actionError, startAt }: { training: Traini
 
   const desk = useLearningTabs('desk', deskTabs(t), sizes.desk ?? 'min')
   const courseTab = useLearningTabs('course', course ? courseTabs(t, course) : null, sizes.course ?? 'min')
-  const moduleTab = useLearningTabs('module', mod ? moduleTabs(t, mod) : null, sizes.module ?? 'min')
-  const lessonTab = useLearningTabs('lesson', lesson ? lessonTabs(t, lesson) : null, sizes.lesson ?? 'min')
-  const articleTab = useLearningTabs('article', article ? articleTabs(t, article) : null, sizes.article ?? 'min')
+  const moduleTab = useLearningTabs('module', course && mod ? moduleTabs(t, course, mod) : null, sizes.module ?? 'min')
+  const lessonTab = useLearningTabs('lesson', course && lesson ? lessonTabs(t, course, lesson) : null, sizes.lesson ?? 'min')
+  const articleTab = useLearningTabs('article', course && lesson && article ? articleTabs(t, course, lesson.id, article) : null, sizes.article ?? 'min')
 
   const sizeOf = (level: LearningLevel) => sizes[level] ?? 'min'
 

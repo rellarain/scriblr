@@ -5,7 +5,7 @@ import Markup, { MarkupInline } from '../../../components/markup/Markup'
 import MarkupPlace from '../../../components/markup/MarkupPlace'
 import QuizTaker from '../../../components/markup/QuizTaker'
 import { recordAttempt } from './learningStore'
-import { CheckboxIcon, ChevronLeftIcon, PlayIcon, type IconProps } from '../../icons'
+import { CheckboxIcon, ChevronLeftIcon, LockIcon, PlayIcon, type IconProps } from '../../icons'
 import { assessmentResult, resultText } from './learningContent'
 import { LEARNING_PAGES, type LearningPageKey } from './learningPages'
 
@@ -42,10 +42,37 @@ export function LearningEmpty({ children }: { children: ReactNode }) {
   return <p className="wrMuted lrEmpty">{children}</p>
 }
 
+// A part of a page with a heading of its own (the course Home's details, progress and the rest).
+export function LearningSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="lrSection" aria-label={title}>
+      <h4 className="lrSectionTitle">{title}</h4>
+      {children}
+    </section>
+  )
+}
+
+// Facts in label and value pairs ("Length: 2 modules · 3 lessons · 3 articles").
+export function LearningFacts({ label, facts }: { label: string; facts: Array<[string, ReactNode]> }) {
+  return (
+    <dl className="lrFacts" aria-label={label}>
+      {facts.map(([name, value]) => <div key={name} className="lrFact"><dt>{name}</dt><dd>{value}</dd></div>)}
+    </dl>
+  )
+}
+
+// What a locked module, lesson or article still needs, at the top of its page.
+export function LearningLocked({ needs }: { needs: string }) {
+  return <p className="lrLocked" role="note"><LockIcon size={16} /> <span>Locked: needs {needs}.</span></p>
+}
+
 export interface RowAction {
   label: string
   Icon: ComponentType<IconProps>
   pressed?: boolean
+  // Turned off, with why in its tooltip (an Enrol button while the course needs others complete).
+  disabled?: boolean
+  title?: string
   onClick: () => void
 }
 
@@ -59,6 +86,10 @@ export interface LearningRow {
   // Icon buttons at the row's right end (Enrol, Leave, mark complete).
   actions?: RowAction[]
   done?: DoneAction
+  // A word on its state, in a framed chip before the buttons (Complete, In progress, Locked, Suggested next).
+  badge?: string
+  // Why it cannot be opened yet ("Locked: needs Goals and stakes complete"): the row shows a lock and does not open.
+  locked?: string
 }
 
 // A list of things to open: each title opens it, and a row may carry icon buttons of its own.
@@ -66,14 +97,24 @@ export function LearningList({ label, openLabel, Icon, rows }: { label: string; 
   return (
     <ul className="lrList" aria-label={label}>
       {rows.map(row => (
-        <li key={row.id} className="lrRow">
-          <button type="button" className="lrRowOpen" aria-label={openLabel(row.title)} title={openLabel(row.title)} onClick={row.onOpen}>
-            <Icon size={18} />
-            <span className="lrRowText"><span className="lrRowTitle">{row.title}</span><RowDetail about={row.about} detail={row.detail} /></span>
-          </button>
+        <li key={row.id} className={`lrRow${row.locked ? ' lrRow--locked' : ''}`}>
+          {row.locked
+            ? (
+              <span className="lrRowOpen lrRowOpen--locked" title={row.locked}>
+                <LockIcon size={18} />
+                <span className="lrRowText"><span className="lrRowTitle">{row.title}</span><RowDetail about={row.about} detail={row.detail} /></span>
+              </span>
+            )
+            : (
+              <button type="button" className="lrRowOpen" aria-label={openLabel(row.title)} title={openLabel(row.title)} onClick={row.onOpen}>
+                <Icon size={18} />
+                <span className="lrRowText"><span className="lrRowTitle">{row.title}</span><RowDetail about={row.about} detail={row.detail} /></span>
+              </button>
+            )}
+          {row.badge && <span className="lrBadge">{row.badge}</span>}
           {row.actions?.map(a => (
             <button
-              key={a.label} type="button" className="lrRowAction" aria-label={a.label} title={a.label}
+              key={a.label} type="button" className="lrRowAction" aria-label={a.label} title={a.title ?? a.label} disabled={a.disabled}
               {...(a.pressed !== undefined ? { 'aria-pressed': a.pressed } : {})} onClick={a.onClick}
             >
               <a.Icon size={18} />

@@ -309,10 +309,22 @@ def _require(index: Index, item_id: str, kinds: tuple[str, ...], what: str) -> N
 
 
 def enrol(root: Path, course_id: str) -> TrainingState:
-    def change(_content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+    """Enrol in a course. A course that requires others opens once they are complete (a course already enrolled in stays so)."""
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
         _require(index, course_id, ("course",), "course")
-        progress.enrolled.setdefault(course_id, _now())
+        if course_id in progress.enrolled:
+            return
+        course = next(c for c in content.courses if c.id == course_id)
+        titles = {c.id: c.title for c in content.courses}
+        missing = [titles[r] for r in course.requires if r in titles and r not in progress.completed]
+        if missing:
+            raise InvalidItemError(f"{course.title} needs {_and(missing)} complete first")
+        progress.enrolled[course_id] = _now()
     return _mutate(root, change)
+
+
+def _and(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def leave(root: Path, course_id: str) -> TrainingState:

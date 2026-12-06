@@ -78,7 +78,7 @@ describe('adding', () => {
 
   it('puts a new course made inside a curriculum in it, and one made outside in none', () => {
     const inside = add(draft(), 'course', 'writer')
-    expect(inside.draft.curricula.find(c => c.id === 'writer')!.courseIds).toEqual(['scenes', inside.id])
+    expect(inside.draft.curricula.find(c => c.id === 'writer')!.courseIds).toEqual(['scenes', 'revise', inside.id])
     const outside = add(draft(), 'course', null)
     expect(outside.draft.curricula.flatMap(c => c.courseIds)).not.toContain(outside.id)
   })
@@ -218,8 +218,9 @@ describe('practice checks', () => {
 describe('deleting', () => {
   it('takes a course out of its curricula, with everything inside it', () => {
     const d = remove(draft(), 'scenes')
-    expect(d.courses.map(c => c.id)).toEqual(['close'])
-    expect(d.curricula.find(c => c.id === 'writer')!.courseIds).toEqual([])
+    expect(d.courses.map(c => c.id)).toEqual(['revise', 'close'])
+    expect(d.curricula.find(c => c.id === 'writer')!.courseIds).toEqual(['revise'])
+    expect(course(d, 'revise').requires).toEqual([]) // the course that required it stops requiring it
     expect(takenIds(d).has('scenes-a1-ex')).toBe(false)
   })
 
@@ -260,8 +261,8 @@ describe('ordering', () => {
 
   it('orders the courses of a curriculum and what something requires', () => {
     const { draft: d, id } = add(draft(), 'course', 'writer')
-    expect(reorderRefs(d, 'writer', id!, 'scenes').curricula.find(c => c.id === 'writer')!.courseIds).toEqual([id, 'scenes'])
-    expect(nudgeRef(d, 'writer', id!, -1).curricula.find(c => c.id === 'writer')!.courseIds).toEqual([id, 'scenes'])
+    expect(reorderRefs(d, 'writer', id!, 'scenes').curricula.find(c => c.id === 'writer')!.courseIds).toEqual([id, 'scenes', 'revise'])
+    expect(nudgeRef(d, 'writer', id!, -1).curricula.find(c => c.id === 'writer')!.courseIds).toEqual(['scenes', id, 'revise'])
     expect(nudgeRef(d, 'writer', id!, 1)).toBe(d)
     const r = setRequires(draft(), 'scenes-l2', ['scenes-m1', 'scenes-l1'])
     expect(find(nudgeRef(r, 'scenes-l2', 'scenes-l1', -1), 'scenes-l2')?.item).toMatchObject({ requires: ['scenes-l1', 'scenes-m1'] })
@@ -271,10 +272,10 @@ describe('ordering', () => {
 describe('moving to another parent', () => {
   it('lists where an item can go, with the path, and never where it is', () => {
     const d = draft()
-    expect(parentChoices(d, 'scenes-m1').map(c => c.id)).toEqual(['close'])
-    expect(parentChoices(d, 'scenes-l1').map(c => c.label)).toEqual(['Scenes that turn › Turning points', 'Close reading › Narrators'])
-    expect(parentChoices(d, 'scenes-a1').map(c => c.label)).toEqual(['Scenes that turn › Turning points › Collisions', 'Close reading › Narrators › Who is telling'])
-    expect(parentChoices(d, 'scenes-x')).toHaveLength(1)
+    expect(parentChoices(d, 'scenes-m1').map(c => c.id)).toEqual(['revise', 'close'])
+    expect(parentChoices(d, 'scenes-l1').map(c => c.label)).toEqual(['Scenes that turn › Turning points', 'Revision passes › Passes', 'Close reading › Narrators'])
+    expect(parentChoices(d, 'scenes-a1').map(c => c.label)).toEqual(['Scenes that turn › Turning points › Collisions', 'Revision passes › Passes › The first pass', 'Close reading › Narrators › Who is telling'])
+    expect(parentChoices(d, 'scenes-x').map(c => c.id)).toEqual(['revise', 'close'])
     expect(parentChoices(d, 'scenes')).toEqual([]) // a course goes in curricula instead
     expect(parentChoices(d, 'scenes-a1-pr')).toEqual([])
     expect(parentChoices(d, 'writer')).toEqual([])
