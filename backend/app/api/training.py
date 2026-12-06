@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..deps import get_app_data_storage_root
 from ..storage import training_store as store
-from ..storage.training_schema import AttemptIn, TrainingContentDraft, TrainingState
+from ..storage.training_schema import AttemptIn, ExercisesIn, TrainingContentDraft, TrainingState
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/training", tags=["training"])
 def _refuse(exc: ValueError) -> HTTPException:
     if isinstance(exc, store.UnknownItemError):
         return HTTPException(status_code=404, detail=str(exc))
-    if isinstance(exc, store.NewerTrainingSchemaError):
+    if isinstance(exc, (store.NewerTrainingSchemaError, store.WaitError)):
         return HTTPException(status_code=409, detail=str(exc))
     return HTTPException(status_code=422, detail=str(exc))
 
@@ -70,8 +70,18 @@ def uncomplete(item_id: str, root: Path = Depends(get_app_data_storage_root)) ->
 
 @router.post("/attempts/{assessment_id}", response_model=TrainingState)
 def attempt(assessment_id: str, body: AttemptIn, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
-    """Keep a result of a quiz, test or exam. A score that reaches its pass mark marks the lesson, module or course complete."""
+    """Keep a result of a quiz, test or exam, and its answers (what wrong ones point to is flagged for review). A score that reaches its pass mark marks
+    the lesson, module or course complete. A test or exam failed last time is refused (409) until its course's wait is over."""
     try:
-        return store.record_attempt(root, assessment_id, body.score)
+        return store.record_attempt(root, assessment_id, body.score, body.answers)
+    except (store.UnknownItemError, store.InvalidItemError, store.WaitError, store.NewerTrainingSchemaError) as exc:
+        raise _refuse(exc)
+
+
+@router.post("/exercises/{exercises_id}", response_model=TrainingState)
+def exercises(exercises_id: str, body: ExercisesIn, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+    """Keep answers to an article's exercises. `done` (every question answered) marks the article done."""
+    try:
+        return store.record_exercises(root, exercises_id, body.answers, body.done)
     except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:
         raise _refuse(exc)

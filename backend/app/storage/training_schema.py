@@ -47,6 +47,9 @@ MAX_ASSESSMENTS = 1
 MAX_PROJECTS = 1
 MAX_BODY = 100_000
 MAX_ATTEMPTS = 20
+# The longest answer kept (free writing), and the most answers one check sends.
+MAX_ANSWER = 5000
+MAX_ANSWERS = 500
 MAX_WAIT_HOURS = 720
 DEFAULT_PASS_MARK = 70
 
@@ -302,6 +305,22 @@ class Attempt(BaseModel):
     at: datetime = Field(default_factory=utcnow)
 
 
+class Answer(BaseModel):
+    """The latest answer to one question: what it earned (0-1; none for free writing, which has no score), when, and what was given."""
+
+    credit: Optional[float] = Field(default=None, ge=0, le=1)
+    at: datetime = Field(default_factory=utcnow)
+    text: str = Field(default="", max_length=MAX_ANSWER)
+
+
+class Review(BaseModel):
+    """An article, lesson or module that wrong answers point to (LUI L3): when, the check that flagged it and how many answers were wrong."""
+
+    at: datetime = Field(default_factory=utcnow)
+    source: str = Field(default="", max_length=80)
+    wrong: int = Field(default=1, ge=1)
+
+
 class TrainingProgress(BaseModel):
     """One learner's state. Ids that are no longer in the courses are dropped when the courses are saved."""
 
@@ -312,6 +331,10 @@ class TrainingProgress(BaseModel):
     completed: dict[str, datetime] = Field(default_factory=dict)
     # Assessment id -> its attempts, oldest first (the latest MAX_ATTEMPTS).
     attempts: dict[str, list[Attempt]] = Field(default_factory=dict)
+    # `<owner id>#<question id>` -> the latest answer to that question (an article's exercises, a quiz, a test or the exam).
+    answers: dict[str, Answer] = Field(default_factory=dict)
+    # Article, lesson or module id -> why it is to review. Set when a check's answers covering it are wrong, cleared when they are all right.
+    review: dict[str, Review] = Field(default_factory=dict)
 
 
 class TrainingState(BaseModel):
@@ -319,5 +342,21 @@ class TrainingState(BaseModel):
     progress: TrainingProgress
 
 
+class AnswerIn(BaseModel):
+    """One question's answer as a check sends it: the question's key (a pulled-in question keeps its own), what it earned, what was given."""
+
+    key: QuestionKey
+    credit: Optional[float] = Field(default=None, ge=0, le=1)
+    text: str = Field(default="", max_length=MAX_ANSWER)
+
+
 class AttemptIn(BaseModel):
     score: float = Field(ge=0, le=100)
+    answers: list[AnswerIn] = Field(default_factory=list, max_length=MAX_ANSWERS)
+
+
+class ExercisesIn(BaseModel):
+    """Answers to an article's exercises. `done`: every question is now answered (right, or written), which marks the article done."""
+
+    answers: list[AnswerIn] = Field(default_factory=list, max_length=MAX_ANSWERS)
+    done: bool = False

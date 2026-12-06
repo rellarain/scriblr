@@ -1,12 +1,14 @@
 import { useId, useState } from 'react'
 import { CheckIcon, CloseIcon, EyeIcon, SparkleIcon } from '../../assets/icons'
 import type { QuestionBlock } from '../../lib/markup/parse'
-import { answered, emptyResponse, scoreQuestion, type Response } from '../../lib/markup/score'
+import { keywordsUsed } from '../../lib/markup/answers'
+import { answered, emptyResponse, questionKind, scoreQuestion, type Response } from '../../lib/markup/score'
 import { renderInline } from './renderInline'
 
-// A knowledge check. `QuestionView` is the question and its controls (radio buttons for multiple choice, check boxes, or a text field) with
-// the hints shown so far; once revealed, the right options are highlighted, the others dimmed, every explanation shown and, for a text field,
-// the accepted answers. `PracticeQuestion` is a practice question in an article or a lesson: Hint (one hint a press), Check, and Show the
+// A knowledge check. `QuestionView` is the question and its controls (radio buttons for multiple choice, check boxes, a text field, or a box
+// for a longer answer or free writing) with the hints shown so far; once revealed, the right options are highlighted, the others dimmed,
+// every explanation shown and, for a text field, the accepted answers (with the share each earns and why it counts) or the keyword check's
+// terms, those used marked. `PracticeQuestion` is a practice question in an article or a lesson: Hint (one hint a press), Check, and Show the
 // answer at any time; either of the last two reveals it, and it stays answered. Nothing is saved.
 
 export function QuestionView({ q, response, onChange, revealed, hints }: {
@@ -24,12 +26,41 @@ export function QuestionView({ q, response, onChange, revealed, hints }: {
       <p id={promptId} className="mkPrompt">{renderInline(q.prompt)}</p>
       {q.type === 'text' && response.kind === 'text' && (
         <>
-          <input
-            className="mkAnswerField" type="text" placeholder={q.placeholder} aria-label="Your answer" aria-describedby={promptId} value={response.text}
-            disabled={revealed} onChange={e => onChange({ kind: 'text', text: e.target.value })}
-          />
-          {revealed && q.answers.length > 0 && (
-            <p className="mkAccepted"><span className="mkAcceptedLabel">Accepted:</span> {q.answers.map((a, k) => <span key={k} className="mkAcceptedAnswer">{a}</span>)}</p>
+          {questionKind(q) === 'keywords' || questionKind(q) === 'free'
+            ? (
+              <textarea
+                className="mkAnswerField mkAnswerField--long" rows={4} placeholder={q.placeholder} aria-label="Your answer" aria-describedby={promptId} value={response.text}
+                disabled={revealed} onChange={e => onChange({ kind: 'text', text: e.target.value })}
+              />
+            )
+            : (
+              <input
+                className="mkAnswerField" type="text" placeholder={q.placeholder} aria-label="Your answer" aria-describedby={promptId} value={response.text}
+                disabled={revealed} onChange={e => onChange({ kind: 'text', text: e.target.value })}
+              />
+            )}
+          {revealed && q.accepted.length > 0 && (
+            <div className="mkAccepted">
+              <p className="mkAcceptedList">
+                <span className="mkAcceptedLabel">Accepted:</span>{' '}
+                {q.accepted.map((a, k) => <span key={k} className="mkAcceptedAnswer">{a.text}{a.credit < 1 ? ` (${Math.round(a.credit * 100)}%)` : ''}</span>)}
+              </p>
+              {q.accepted.filter(a => a.why.length > 0).map((a, k) => (
+                <p key={k} className="mkExplanation">{q.accepted.length > 1 && <b>{a.text}: </b>}{a.why.map((w, j) => <span key={j}>{j > 0 && <br />}{renderInline(w)}</span>)}</p>
+              ))}
+            </div>
+          )}
+          {revealed && q.keywords.length > 0 && (
+            <div className="mkAccepted">
+              <p className="mkAcceptedList">
+                <span className="mkAcceptedLabel">Keyword check:</span>{' '}
+                {q.keywords.map((k, j) => {
+                  const used = keywordsUsed(response.text, q.keywords).found.includes(k)
+                  return <span key={j} className={`mkAcceptedAnswer${used ? '' : ' mkAcceptedAnswer--missing'}`}>{k}{used ? ' (used)' : ' (not used)'}</span>
+                })}
+              </p>
+              {q.keywordsWhy.length > 0 && <p className="mkExplanation">{q.keywordsWhy.map((w, j) => <span key={j}>{j > 0 && <br />}{renderInline(w)}</span>)}</p>}
+            </div>
           )}
         </>
       )}
@@ -72,7 +103,7 @@ export function PracticeQuestion({ q }: { q: QuestionBlock }) {
   const revealed = state !== 'asking'
   const share = scoreQuestion(q, response)
   const right = q.options.filter(o => o.correct).length
-  const result = state !== 'checked' ? '' : share === 1 ? 'Right.' : share > 0 && q.type === 'checkbox' ? `${Math.round(share * right)} of ${right}.` : 'Not quite.'
+  const result = state !== 'checked' ? '' : resultWords(q, share, right, 'Not quite.')
   return (
     <div className={`mkQuestion${revealed ? ' mkQuestion--revealed' : ''}`} role="group" aria-label="Practice question">
       <QuestionView q={q} response={response} onChange={setResponse} revealed={revealed} hints={hints} />
@@ -91,3 +122,13 @@ export function PracticeQuestion({ q }: { q: QuestionBlock }) {
 }
 
 export default PracticeQuestion
+
+// What a checked question says: Right, a share (2 of 3 boxes, half credit, 2 of 3 terms), or that it was not right; free writing is kept.
+export function resultWords(q: QuestionBlock, share: number | null, right: number, wrong: string): string {
+  if (share === null) return 'Kept: free writing has no score.'
+  if (share === 1) return 'Right.'
+  if (share > 0 && q.type === 'checkbox') return `${Math.round(share * right)} of ${right}.`
+  if (share > 0 && q.keywords.length > 0) return `${Math.round(share * q.keywords.length)} of ${q.keywords.length} terms.`
+  if (share > 0) return `${Math.round(share * 100)}% credit.`
+  return wrong
+}

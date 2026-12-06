@@ -1,5 +1,5 @@
 import {
-  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CalendarIcon, CatalogIcon, CheckIcon, CheckboxIcon, GearIcon, HelpIcon, HomeIcon, NoteIcon, OutlineIcon, PageIcon, PencilIcon, PlayIcon, PlusIcon, QuestionIcon,
+  BookFaceIcon, BookOpenIcon, BriefcaseIcon, CalendarIcon, CatalogIcon, CheckIcon, CheckboxIcon, FlagIcon, GearIcon, HelpIcon, HomeIcon, NoteIcon, OutlineIcon, PageIcon, PencilIcon, PlayIcon, PlusIcon, QuestionIcon,
   RevisionIcon, StackIcon, TicketIcon,
 } from '../../icons'
 import type { TrainingArticle, TrainingCourse, TrainingLesson, TrainingModule } from '../../../api/types'
@@ -11,6 +11,8 @@ import { HELP_TARGETS } from '../../../channels/helpTargets'
 import { useTabbedLevel, type LevelTab } from '../writer/levels/LevelTabs'
 import { LearningAbout, LearningAssessments, LearningEmpty, LearningList, LearningLocked, LearningMaterial, LearningPage, type DoneAction, type LearningRow } from './LearningPage'
 import { CourseHome } from './CourseHome'
+import { LearningExercises, whenText } from './LearningCheck'
+import { reviewItems } from './learningSitting'
 import {
   STATE_LABEL, continueOrder, courseNeeds, coursePercent, itemNeeds, itemState, lengthText, needsText, nextStep, suggestedCourses,
 } from './learningPlan'
@@ -40,9 +42,11 @@ const continueRow = (t: LearningState, c: TrainingCourse): LearningRow => {
   const complete = t.isDone(c.id)
   const step = complete ? null : nextStep(c, t.progress)
   const pct = coursePercent(c, t.progress)
+  const review = reviewItems(c, t.progress).length
+  const toReview = review > 0 ? ` · ${review} to review` : ''
   return {
     id: c.id, title: c.title,
-    detail: complete ? 'Complete' : step ? `Next: ${step.words} · ${pct}%` : `Everything in it is done · ${pct}%`,
+    detail: (complete ? 'Complete' : step ? `Next: ${step.words} · ${pct}%` : `Everything in it is done · ${pct}%`) + toReview,
     onOpen: () => t.openCourse(c.id),
     actions: step ? [{ label: `Continue ${c.title}`, title: `Continue: ${step.words}`, Icon: PlayIcon, onClick: () => t.goTo(step) }] : [],
   }
@@ -68,6 +72,11 @@ const catalogRow = (t: LearningState, c: TrainingCourse, suggested: Set<string>)
   }
 }
 
+// Something to review: where it is, the check that flagged it and when; it opens its place.
+const reviewRow = (t: LearningState, i: ReturnType<typeof reviewItems>[number]): LearningRow => ({
+  id: i.id, title: i.words, detail: `From ${i.from}, ${whenText(new Date(i.at))} (${i.wrong} wrong)`, onOpen: () => t.openAt(i.path),
+})
+
 export function deskTabs(t: LearningState): LevelTab[] {
   const { content } = t
   const enrolled = continueOrder(content, t.progress)
@@ -83,6 +92,24 @@ export function deskTabs(t: LearningState): LevelTab[] {
             : <LearningList label="Enrolled courses" openLabel={title => `Open ${title}`} Icon={BookFaceIcon} rows={enrolled.map(c => continueRow(t, c))} />}
         </LearningPage>
       ),
+    },
+    {
+      id: 'review', label: 'To review', Icon: FlagIcon,
+      render: () => {
+        const courses = enrolled.map(c => ({ c, items: reviewItems(c, t.progress) })).filter(x => x.items.length > 0)
+        return (
+          <LearningPage page="review">
+            {courses.length === 0
+              ? <LearningEmpty>Nothing to review: wrong answers flag the articles, lessons and modules they point to here.</LearningEmpty>
+              : courses.map(({ c, items }) => (
+                <section key={c.id} className="lrGroup" aria-label={`To review in ${c.title}`}>
+                  <h4 className="lrGroupTitle">{c.title}</h4>
+                  <LearningList label={`To review in ${c.title}`} openLabel={title => `Open ${title}`} Icon={FlagIcon} rows={items.map(i => reviewRow(t, i))} />
+                </section>
+              ))}
+          </LearningPage>
+        )
+      },
     },
     {
       id: 'catalog', label: 'Catalog', Icon: CatalogIcon,
@@ -176,7 +203,7 @@ export function courseTabs(t: LearningState, course: TrainingCourse): LevelTab[]
     },
     {
       id: 'exams', label: 'Exam', Icon: TicketIcon,
-      render: () => <LearningPage page="exams"><LearningAssessments label={`Exam of ${course.title}`} items={course.exams} progress={t.progress} none="No exam yet." /></LearningPage>,
+      render: () => <LearningPage page="exams"><LearningAssessments label={`Exam of ${course.title}`} items={course.exams} kind="exam" content={t.content} course={course} progress={t.progress} none="No exam yet." /></LearningPage>,
     },
   ]
 }
@@ -202,7 +229,7 @@ export function moduleTabs(t: LearningState, course: TrainingCourse, mod: Traini
     },
     {
       id: 'tests', label: 'Test', Icon: CheckboxIcon,
-      render: () => <LearningPage page="tests">{lock ?? <LearningAssessments label={`Tests of ${mod.title}`} items={mod.tests} progress={t.progress} none="No tests yet." />}</LearningPage>,
+      render: () => <LearningPage page="tests">{lock ?? <LearningAssessments label={`Tests of ${mod.title}`} items={mod.tests} kind="test" content={t.content} course={course} progress={t.progress} none="No tests yet." />}</LearningPage>,
     },
   ]
 }
@@ -233,7 +260,7 @@ export function lessonTabs(t: LearningState, course: TrainingCourse, lesson: Tra
     },
     {
       id: 'quizzes', label: 'Quiz', Icon: QuestionIcon,
-      render: () => <LearningPage page="quizzes">{lock ?? <LearningAssessments label={`Quiz of ${lesson.title}`} items={lesson.quizzes} progress={t.progress} none="No quiz yet." />}</LearningPage>,
+      render: () => <LearningPage page="quizzes">{lock ?? <LearningAssessments label={`Quiz of ${lesson.title}`} items={lesson.quizzes} kind="quiz" content={t.content} course={course} progress={t.progress} none="No quiz yet." />}</LearningPage>,
     },
   ]
 }
@@ -256,7 +283,7 @@ export function articleTabs(t: LearningState, course: TrainingCourse, lessonId: 
       id: 'exercises', label: 'Exercises', Icon: RevisionIcon,
       render: () => (
         <LearningPage page="exercises">
-          {lock ?? (article.exercises.text.trim() === '' ? <LearningEmpty>No exercises yet.</LearningEmpty> : <LearningMaterial source={article.exercises.text} title={`Exercises of ${article.title}`} />)}
+          {lock ?? <LearningExercises content={t.content} course={course} progress={t.progress} exercisesId={article.exercises.id} text={article.exercises.text} title={`Exercises of ${article.title}`} />}
         </LearningPage>
       ),
     },

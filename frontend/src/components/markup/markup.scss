@@ -61,9 +61,12 @@
 .mkExplanation { margin: 0 0 0 1.6em; font-size: 0.94em; }
 .mkHints { margin: var(--space-2) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .mkHint { padding-left: var(--space-3); border-left: 2px solid currentColor; font-style: italic; }
-.mkAccepted { margin: var(--space-2) 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+// A text field's accepted answers (each with its share when it is partial) and why each counts, or a keyword check's terms: a term not used is framed, not filled.
+.mkAccepted { margin: var(--space-2) 0 0; display: flex; flex-direction: column; gap: var(--space-1); .mkExplanation { margin-left: 0; } }
+.mkAcceptedList { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
 .mkAcceptedLabel { font-weight: 600; }
 .mkAcceptedAnswer { padding: 0 var(--space-2); background: var(--accent); color: var(--on-accent); }
+.mkAcceptedAnswer--missing { background: none; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
 .mkQuestionBar { display: flex; align-items: center; gap: 2px; margin-top: var(--space-3); }
 .mkResult { margin-left: var(--space-2); font-weight: 600; &:empty { display: none; } }
 .mkAnswerField {
@@ -72,6 +75,8 @@
   &::placeholder { color: var(--ink-faint); }
   &:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
 }
+// A longer answer or free writing: the full width, taller, and it grows when dragged.
+.mkAnswerField--long { max-width: none; resize: vertical; line-height: 1.45; }
 .mkPullin { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); background: var(--ov-sink-1); font-style: italic; }
 
 // The editor: a bar (views, the checks count, the cheat sheet), the field and/or the formatted text, then the checks.
@@ -149,9 +154,7 @@
 .mkPickerNone { padding: var(--space-1) var(--space-2); font-size: var(--text-small); color: var(--ink-muted); }
 .mkHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); h4 { margin: 0; } }
 
-// The quiz taker: the text and its questions, then Submit and, after it, the score and Take it again.
-.mkQuiz { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.mkQuizBar { display: flex; align-items: center; gap: var(--space-2); }
+// A check's wide Submit (learning/LearningCheck.tsx).
 .mkIconBtn--wide { width: 44px; }
 .mkIconBtn:disabled { opacity: 0.85; cursor: default; }
 .mkPullin--missing { font-style: normal; }

@@ -1,10 +1,10 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
-import type { TrainingAssessment, TrainingProgress } from '../../../api/types'
+import type { TrainingAssessment, TrainingContent, TrainingCourse, TrainingProgress } from '../../../api/types'
 import CopyPlainText from '../../../components/markup/CopyPlainText'
 import Markup, { MarkupInline } from '../../../components/markup/Markup'
 import MarkupPlace from '../../../components/markup/MarkupPlace'
-import QuizTaker from '../../../components/markup/QuizTaker'
-import { recordAttempt } from './learningStore'
+import { LearningCheck, whenText } from './LearningCheck'
+import { bankQuestions, nextTryAt } from './learningSitting'
 import { CheckboxIcon, ChevronLeftIcon, LockIcon, PlayIcon, type IconProps } from '../../icons'
 import { assessmentResult, resultText } from './learningContent'
 import { LEARNING_PAGES, type LearningPageKey } from './learningPages'
@@ -140,9 +140,17 @@ export function LearningAbout({ text }: { text: string }) {
   return <MarkupPlace><Markup text={text} baseLevel={3} className="lrAbout" /></MarkupPlace>
 }
 
-// The quizzes, tests or exams of something: each with its pass mark and how the learner did, and a button that takes it (the quiz taker, in
-// place of the list, with Back). Submitting keeps the result; passing marks the lesson, module or course complete.
-export function LearningAssessments({ label, items, progress, none }: { label: string; items: TrainingAssessment[]; progress: TrainingProgress; none: string }) {
+// The quiz, test or exam of something: each with its pass mark, how much of its bank a sitting draws, how the learner did, and a button that takes
+// it (LearningCheck.tsx, in place of the list, with Back). A test or exam failed last time says when it opens again, and Take waits until then.
+export function LearningAssessments({ label, items, kind, content, course, progress, none }: {
+  label: string
+  items: TrainingAssessment[]
+  kind: 'quiz' | 'test' | 'exam'
+  content: TrainingContent
+  course: TrainingCourse
+  progress: TrainingProgress
+  none: string
+}) {
   const [taking, setTaking] = useState<string | null>(null)
   const open = items.find(i => i.id === taking)
   if (items.length === 0) return <LearningEmpty>{none}</LearningEmpty>
@@ -154,21 +162,30 @@ export function LearningAssessments({ label, items, progress, none }: { label: s
           <h4 className="lrQuizTitle">{open.title}</h4>
         </div>
         <LearningAbout text={open.description} />
-        <QuizTaker key={open.id} text={open.text} passMark={open.passMark} onSubmit={score => recordAttempt(open.id, score)} />
+        <LearningCheck key={open.id} content={content} course={course} progress={progress} assessment={open} kind={kind} />
       </section>
     )
   }
   return (
     <ul className="lrList" aria-label={label}>
-      {items.map(item => (
-        <li key={item.id} className="lrRow">
-          <span className="lrRowText lrRowText--static lrRowText--grow">
-            <span className="lrRowTitle">{item.title}</span>
-            <RowDetail about={item.description} detail={[`Pass mark ${item.passMark}%`, resultText(assessmentResult(progress, item.id))].filter(Boolean).join(' · ')} />
-          </span>
-          <button type="button" className="lrRowAction" aria-label={`Take ${item.title}`} title={`Take ${item.title}`} onClick={() => setTaking(item.id)}><PlayIcon size={18} /></button>
-        </li>
-      ))}
+      {items.map(item => {
+        const bank = bankQuestions(content, item.id, item.text).length
+        const nextTry = nextTryAt(course, progress, item.id)
+        const draws = item.draw > 0 && item.draw < bank ? `Draws ${item.draw} of ${bank}` : ''
+        const detail = [`Pass mark ${item.passMark}%`, draws, resultText(assessmentResult(progress, item.id)), nextTry ? `The next try opens ${whenText(nextTry)}` : ''].filter(Boolean).join(' · ')
+        return (
+          <li key={item.id} className="lrRow">
+            <span className="lrRowText lrRowText--static lrRowText--grow">
+              <span className="lrRowTitle">{item.title}</span>
+              <RowDetail about={item.description} detail={detail} />
+            </span>
+            <button
+              type="button" className="lrRowAction" aria-label={`Take ${item.title}`} title={nextTry ? `The next try opens ${whenText(nextTry)}` : `Take ${item.title}`}
+              disabled={!!nextTry} onClick={() => setTaking(item.id)}
+            ><PlayIcon size={18} /></button>
+          </li>
+        )
+      })}
     </ul>
   )
 }

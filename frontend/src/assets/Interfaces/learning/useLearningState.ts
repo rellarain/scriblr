@@ -42,6 +42,8 @@ export function useLearningState(training: TrainingState, startAt: LearningPath 
     openLesson: (lessonId: string) => setPath(openLesson(path, lessonId)),
     openArticle: (articleId: string) => setPath(openArticle(path, articleId)),
     openArticleIn: (courseId: string, moduleId: string, lessonId: string, articleId: string) => setPath(openArticleIn(courseId, moduleId, lessonId, articleId)),
+    // Open a place of a course (something to review).
+    openAt: (at: LearningPath) => setPath(at),
     // Continue: open where the next step is, on its tab (an article's reading or practice, a lesson's quiz, a module's test, the course's exam).
     goTo: (step: Step) => { setPath(step.path); requestTab(levelTabsKey(step.level), step.tab) },
     promote: (level: LearningLevel) => setPath(promote(path, level)),

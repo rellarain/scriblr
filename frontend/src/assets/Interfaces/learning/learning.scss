@@ -21,12 +21,22 @@
     .mkOption--wrong, .mkOption--dim { color: inherit; }
     .mkQuestionBar .mkIconBtn { background: var(--level-wash-lo); color: inherit; &:hover { background: var(--level-wash); } }
   }
-  // Taking a quiz, test or exam: Back and its title, then the quiz taker (components/markup/QuizTaker.tsx) in the level's ink and washes.
+  // Taking a quiz, test or exam: Back and its title, then the check (LearningCheck.tsx) in the level's ink and washes.
   .lrQuiz { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
   .lrQuizHead { display: flex; align-items: center; gap: var(--space-2); }
   .lrQuizTitle { margin: 0; font-size: var(--text-ui); font-weight: 700; }
   .lrRowText--grow { flex: 1 1 auto; padding: var(--space-3) var(--space-4); }
-  .lrQuiz {
+  // A check (LearningCheck.tsx): what it draws, each question with its number and kind, how it did (a framed chip) and what it covers, then the
+  // bar (Submit or Check my answers, the score, Take it again) and what to review.
+  .lrCheck { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+  .lrCheckAbout, .lrCheckAfter p { margin: 0; font-size: var(--text-small); }
+  .lrCheckAfter { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-ui); p { font-size: inherit; } }
+  .lrCheckHead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); font-size: var(--text-small); }
+  .lrCheckKind { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .lrCheckHead .lrBadge { margin-right: 0; }
+  .lrCheckCovers { opacity: 0.85; }
+  .lrCheckBar { display: flex; align-items: center; gap: var(--space-2); }
+  .lrQuiz, .lrCheck {
     .mkQuestion, .mkPullin { background: var(--level-wash-lo); }
     .mkOption--wrong, .mkOption--dim { color: inherit; }
     .mkIconBtn { background: var(--level-wash-lo); color: inherit; &:hover { background: var(--level-wash); } &:disabled { cursor: default; } }

@@ -79,7 +79,7 @@ def test_the_first_load_seeds_the_curricula_with_no_courses(client: TestClient, 
     assert [c["title"] for c in content["curricula"]] == ["User Training", "Writer Training", "Reader Training", "Admin Training"]
     assert [c["service"] for c in content["curricula"]] == ["user", "writer", "reader", "user"]
     assert content["courses"] == [] and all(c["courseIds"] == [] for c in content["curricula"])
-    assert body["progress"] == {"schemaVersion": 3, "enrolled": {}, "completed": {}, "attempts": {}}
+    assert body["progress"] == {"schemaVersion": 3, "enrolled": {}, "completed": {}, "attempts": {}, "answers": {}, "review": {}}
     assert (app_data_root / "training.json").exists()
 
 
@@ -355,6 +355,76 @@ def test_only_the_latest_twenty_attempts_are_kept(client: TestClient, course: di
         resp = client.post("/api/training/attempts/scenes-x", json={"score": score})
     attempts = resp.json()["progress"]["attempts"]["scenes-x"]
     assert [a["score"] for a in attempts] == list(range(5, 25))
+
+
+# ---------------------------------------------------------------- answers, review and the wait (LUI L3)
+
+
+def _answers(*pairs) -> list[dict]:
+    return [{"key": k, "credit": c, "text": t} for k, c, t in pairs]
+
+
+def test_a_checks_answers_are_kept_and_wrong_ones_flag_their_home_for_review(client: TestClient, course: dict, clock) -> None:
+    body = {"score": 50, "answers": _answers(("scenes-q1#q1", 1, "A quarrel"), ("scenes-q1#q2", 0, "overcome"), ("scenes-q1#q3", None, "My hero wants..."))}
+    progress = client.post("/api/training/attempts/scenes-q1", json=body).json()["progress"]
+    assert progress["answers"]["scenes-q1#q2"] == {"credit": 0.0, "at": "2026-11-02T12:00:00Z", "text": "overcome"}
+    assert progress["answers"]["scenes-q1#q3"]["credit"] is None  # free writing: kept, no score
+    # a quiz's question covers its lesson: one wrong answer flags it
+    assert progress["review"] == {"scenes-l1": {"at": "2026-11-02T12:00:00Z", "source": "scenes-q1", "wrong": 1}}
+    clock[0] += timedelta(hours=1)
+    right = client.post("/api/training/attempts/scenes-q1", json={"score": 100, "answers": _answers(("scenes-q1#q2", 1, "face"))}).json()["progress"]
+    assert right["review"] == {}  # every answer covering it right: cleared
+
+
+def test_what_a_question_is_tagged_with_is_what_a_wrong_answer_flags(client: TestClient, course: dict) -> None:
+    content = _content(client)
+    content["courses"][0]["covers"] = {"scenes-x#q9": ["scenes-a1", "scenes-m2"]}
+    client.put("/api/training/content", json=_draft(content))
+    exam = client.post("/api/training/attempts/scenes-x", json={"score": 0, "answers": _answers(("scenes-x#q9", 0.5, "half"), ("scenes-x#q8", 0, "no"))}).json()["progress"]
+    # the tagged question flags what it is tagged with; the exam's untagged question has no home to flag
+    assert set(exam["review"]) == {"scenes-a1", "scenes-m2"}
+    assert exam["review"]["scenes-a1"]["source"] == "scenes-x"
+
+
+def test_an_articles_exercises_keep_answers_flag_the_article_and_done_marks_it(client: TestClient, course: dict) -> None:
+    wrong = client.post("/api/training/exercises/scenes-a1-ex", json={"answers": _answers(("scenes-a1-ex#q1", 0, "a need"))}).json()["progress"]
+    assert wrong["review"]["scenes-a1"]["source"] == "scenes-a1-ex"
+    assert wrong["completed"] == {}
+    done = client.post("/api/training/exercises/scenes-a1-ex", json={"answers": _answers(("scenes-a1-ex#q1", 1, "a want")), "done": True}).json()["progress"]
+    assert done["review"] == {} and list(done["completed"]) == ["scenes-a1"]
+    assert done["answers"]["scenes-a1-ex#q1"]["text"] == "a want"
+    assert client.post("/api/training/exercises/scenes-q1", json={"answers": []}).status_code == 422
+    assert client.post("/api/training/exercises/nope", json={"answers": []}).status_code == 404
+    # an answer to a question of nothing in the courses is not kept
+    stray = client.post("/api/training/exercises/scenes-a1-ex", json={"answers": _answers(("gone-ex#q1", 0, "x"))}).json()["progress"]
+    assert "gone-ex#q1" not in stray["answers"]
+    assert client.post("/api/training/exercises/scenes-a1-ex", json={"answers": [{"key": "no key", "credit": 1}]}).status_code == 422
+
+
+def test_a_failed_test_or_exam_opens_again_after_the_courses_wait_and_a_quiz_at_once(client: TestClient, course: dict, clock) -> None:
+    content = _content(client)
+    content["courses"][0]["waitHours"] = 24
+    client.put("/api/training/content", json=_draft(content))
+    client.post("/api/training/attempts/scenes-t1", json={"score": 10})
+    refused = client.post("/api/training/attempts/scenes-t1", json={"score": 90})
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "the next try opens at 2026-11-03T12:00:00+00:00"
+    for _ in range(3):
+        assert client.post("/api/training/attempts/scenes-q1", json={"score": 0}).status_code == 200  # a quiz is never held
+    clock[0] += timedelta(hours=24)
+    passed = client.post("/api/training/attempts/scenes-t1", json={"score": 90})
+    assert passed.status_code == 200
+    assert client.post("/api/training/attempts/scenes-t1", json={"score": 0}).status_code == 200  # after a pass there is no wait
+
+
+def test_saving_the_courses_drops_answers_and_review_of_what_is_gone(client: TestClient, course: dict) -> None:
+    client.post("/api/training/exercises/scenes-a3-ex", json={"answers": _answers(("scenes-a3-ex#q1", 0, "x"))})
+    client.post("/api/training/attempts/scenes-q1", json={"score": 0, "answers": _answers(("scenes-q1#q1", 0, "x"))})
+    content = _content(client)
+    content["courses"][0]["modules"][1]["lessons"][0]["articles"] = []  # Reversals goes
+    progress = client.put("/api/training/content", json=_draft(content)).json()["progress"]
+    assert list(progress["answers"]) == ["scenes-q1#q1"]
+    assert list(progress["review"]) == ["scenes-l1"]
 
 
 def test_a_pass_mark_set_by_the_courses_decides_a_pass(client: TestClient, course: dict) -> None:

@@ -9,7 +9,7 @@ exercise lists go, and the placeholder courses the first versions seeded are cle
 import json
 import shutil
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -21,9 +21,13 @@ from .training_schema import (
     DEFAULT_PASS_MARK,
     MAX_ATTEMPTS,
     TRAINING_SCHEMA_VERSION,
+    AnswerIn,
+    Answer,
     Assessment,
     Attempt,
     Curriculum,
+    Review,
+    Course,
     TrainingContent,
     TrainingContentDraft,
     TrainingProgress,
@@ -39,6 +43,10 @@ class UnknownItemError(ValueError):
 
 class InvalidItemError(ValueError):
     """The id exists but not as the kind of thing the operation is for (an assessment cannot be marked complete; only an assessment has attempts)."""
+
+
+class WaitError(ValueError):
+    """A test or exam failed last time opens again only after its course's wait."""
 
 
 class NewerTrainingSchemaError(ValueError):
@@ -224,6 +232,9 @@ def state(root: Path) -> TrainingState:
 Index = dict[str, tuple[str, str | None]]
 COMPLETABLE = ("course", "module", "lesson", "article", "practice")
 ASSESSMENTS = ("quiz", "test", "exam")
+# What a question can belong to (its key is `<owner id>#<question id>`), and what wrong answers can flag for review.
+QUESTION_OWNERS = ("exercises", "quiz", "test", "exam")
+REVIEWABLE = ("article", "lesson", "module")
 
 
 def index_of(content: TrainingContent) -> Index:
@@ -275,6 +286,8 @@ def _prune(progress: TrainingProgress, index: Index) -> None:
     progress.enrolled = {i: at for i, at in progress.enrolled.items() if index.get(i, ("",))[0] == "course"}
     progress.completed = {i: at for i, at in progress.completed.items() if index.get(i, ("",))[0] in COMPLETABLE}
     progress.attempts = {i: a for i, a in progress.attempts.items() if index.get(i, ("",))[0] in ASSESSMENTS}
+    progress.answers = {k: a for k, a in progress.answers.items() if index.get(k.split("#", 1)[0], ("",))[0] in QUESTION_OWNERS}
+    progress.review = {i: r for i, r in progress.review.items() if index.get(i, ("",))[0] in REVIEWABLE}
 
 
 def save_content(root: Path, draft: TrainingContentDraft) -> TrainingState:
@@ -348,10 +361,68 @@ def clear_completed(root: Path, item_id: str) -> TrainingState:
     return _mutate(root, change)
 
 
-def record_attempt(root: Path, assessment_id: str, score: float) -> TrainingState:
-    """Keep a result. Passing it (the score reaches the pass mark) marks the lesson, module or course it checks complete."""
+def _course_of(content: TrainingContent, index: Index, item_id: str) -> Course | None:
+    """The course an id is in (walking up its parents)."""
+    at: str | None = item_id
+    while at is not None and at in index and index[at][0] != "course":
+        at = index[at][1]
+    return next((c for c in content.courses if c.id == at), None) if at is not None else None
+
+
+def _covered(content: TrainingContent, index: Index, key: str) -> list[str]:
+    """What a question covers: what the instructor tagged it with, else its home (an exercise's article, a quiz's lesson, a test's module; an exam's own
+    questions have none)."""
+    owner = key.split("#", 1)[0]
+    course = _course_of(content, index, owner)
+    if course is None:
+        return []
+    if key in course.covers:
+        return list(course.covers[key])
+    kind, parent = index.get(owner, ("", None))
+    return [parent] if kind in ("exercises", "quiz", "test") and parent else []
+
+
+def _take_answers(content: TrainingContent, index: Index, progress: TrainingProgress, answers: list[AnswerIn], source: str, now: datetime) -> None:
+    """Keep each answer, and flag for review what wrong answers point to; what this check covered with only right answers is cleared."""
+    wrong: dict[str, int] = {}
+    right: set[str] = set()
+    for a in answers:
+        if index.get(a.key.split("#", 1)[0], ("",))[0] not in QUESTION_OWNERS:
+            continue
+        progress.answers[a.key] = Answer(credit=a.credit, at=now, text=a.text)
+        if a.credit is None:
+            continue
+        for item in _covered(content, index, a.key):
+            if a.credit < 1:
+                wrong[item] = wrong.get(item, 0) + 1
+            else:
+                right.add(item)
+    for item in right - wrong.keys():
+        progress.review.pop(item, None)
+    for item, n in wrong.items():
+        progress.review[item] = Review(at=now, source=source, wrong=n)
+
+
+def next_try(content: TrainingContent, index: Index, progress: TrainingProgress, assessment_id: str) -> datetime | None:
+    """When a test or exam failed last time opens again (its course's wait after that attempt), or None when it is open. Quizzes are always open."""
+    if index.get(assessment_id, ("",))[0] not in ("test", "exam"):
+        return None
+    attempts = progress.attempts.get(assessment_id) or []
+    course = _course_of(content, index, assessment_id)
+    if not attempts or attempts[-1].passed or course is None or course.waitHours == 0:
+        return None
+    opens = attempts[-1].at + timedelta(hours=course.waitHours)
+    return opens if _now() < opens else None
+
+
+def record_attempt(root: Path, assessment_id: str, score: float, answers: list[AnswerIn] | None = None) -> TrainingState:
+    """Keep a result, and the answers given (what they point to is flagged for review). Passing (the score reaches the pass mark) marks the lesson,
+    module or course it checks complete. A test or exam failed last time is refused until its course's wait is over."""
     def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
         _require(index, assessment_id, ASSESSMENTS, "quiz, test or exam")
+        opens = next_try(content, index, progress, assessment_id)
+        if opens is not None:
+            raise WaitError(f"the next try opens at {opens.isoformat()}")
         assessment = _assessment(content, assessment_id)
         mark = assessment.passMark if assessment else DEFAULT_PASS_MARK
         passed = score >= mark
@@ -359,8 +430,22 @@ def record_attempt(root: Path, assessment_id: str, score: float) -> TrainingStat
         attempts = progress.attempts.setdefault(assessment_id, [])
         attempts.append(Attempt(score=score, passed=passed, at=now))
         del attempts[:-MAX_ATTEMPTS]
+        _take_answers(content, index, progress, answers or [], assessment_id, now)
         if passed:
             parent = index[assessment_id][1]
             if parent is not None:
                 progress.completed.setdefault(parent, now)
+    return _mutate(root, change)
+
+
+def record_exercises(root: Path, exercises_id: str, answers: list[AnswerIn], done: bool) -> TrainingState:
+    """Keep answers to an article's exercises (what wrong ones point to is flagged for review, right ones clear it). `done`: every question is answered,
+    which marks the article done."""
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+        _require(index, exercises_id, ("exercises",), "article's exercises")
+        now = _now()
+        _take_answers(content, index, progress, answers, exercises_id, now)
+        article = index[exercises_id][1]
+        if done and article is not None:
+            progress.completed.setdefault(article, now)
     return _mutate(root, change)

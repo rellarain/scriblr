@@ -7,12 +7,16 @@ import { classifyLine, type CheckMarker, type HeadingLevel, type Line, type List
 // numbers 1.1, 1.2 under the nearest `>>` above (2.1 under item 2), or 1, 2, 3 under a `>` dot. A question is a `????` line and the check
 // lines after it, blank lines too; any other line ends it. Its kind is set by its first option: `???`/`??!` checkboxes, `??`/`?!` multiple
 // choice, `?` a text field (options of the other family are taken as that kind). An explanation belongs to the option above it.
-// Line numbers count from 1.
+// A text field's `!` lines are its accepted answers: one ending `{50%}` earns that share, and `!!` under one says why it counts (its rationale);
+// `! + want, cost` is a keyword check instead (a longer answer earns the share of the terms it uses), and `!!` under it says what it looks for.
+// A text field with neither is free writing: kept, never scored. Line numbers count from 1.
 
 export type QuestionType = 'checkbox' | 'choice' | 'text'
 
 export interface ListItem { depth: ListDepth; label: string; numbered: boolean; inline: Inline[]; line: number }
 export interface QuestionOption { inline: Inline[]; correct: boolean; explanation: Inline[][]; line: number }
+// An accepted answer of a text field: its words, the share it earns (1: full credit) and why it counts.
+export interface AcceptedAnswer { text: string; credit: number; why: Inline[][]; line: number }
 export interface QuestionBlock {
   kind: 'question'
   // Its permanent id, only in a quiz, test or exam (`????#q7f3a`).
@@ -22,7 +26,12 @@ export interface QuestionBlock {
   hints: Inline[][]
   options: QuestionOption[]
   placeholder: string
+  // The accepted answers' words (all of them, whatever their credit), and each with its credit and rationale.
   answers: string[]
+  accepted: AcceptedAnswer[]
+  // A keyword check's terms (`! + want, cost`) and what it is said to look for.
+  keywords: string[]
+  keywordsWhy: Inline[][]
   line: number
   // Every line it holds, for the checks.
   lines: number[]
@@ -47,6 +56,9 @@ const OPTION: Partial<Record<CheckMarker, { type: QuestionType; correct: boolean
   '?!': { type: 'choice', correct: true },
 }
 
+// A share of credit at the end of an accepted answer: `{50%}`.
+const CREDIT = /\{\s*(\d{1,3})\s*%\s*\}\s*$/
+
 export function groupBlocks(text: string): Parsed {
   const raw = text.replace(/\r\n?/g, '\n').split('\n')
   const lines: Line[] = raw.map(classifyLine)
@@ -56,6 +68,8 @@ export function groupBlocks(text: string): Parsed {
   let quote: Extract<Block, { kind: 'quote' }> | null = null
   let list: Extract<Block, { kind: 'list' }> | null = null
   let question: QuestionBlock | null = null
+  // The accepted answer or keyword check a `!!` line explains.
+  let lastAnswer: AcceptedAnswer | 'keywords' | null = null
   let numbered = 0, sub = 0
   let parent: { numbered: boolean; n: number } | null = null
   const end = () => { para = null; quote = null; list = null; question = null }
@@ -102,7 +116,8 @@ export function groupBlocks(text: string): Parsed {
     }
     if (l.kind === 'check' && l.marker === '????') {
       end()
-      question = { kind: 'question', id: l.id, prompt: parseInline(l.text), type: null, hints: [], options: [], placeholder: '', answers: [], line, lines: [line] }
+      question = { kind: 'question', id: l.id, prompt: parseInline(l.text), type: null, hints: [], options: [], placeholder: '', answers: [], accepted: [], keywords: [], keywordsWhy: [], line, lines: [line] }
+      lastAnswer = null
       blocks.push(question)
       continue
     }
@@ -118,9 +133,24 @@ export function groupBlocks(text: string): Parsed {
         q.placeholder = inlineText(parseInline(l.text))
       } else if (l.marker === '!') {
         q.type ??= 'text'
-        q.answers.push(inlineText(parseInline(l.text)))
+        const words = inlineText(parseInline(l.text))
+        if (words.startsWith('+')) {
+          q.keywords.push(...words.slice(1).split(',').map(w => w.trim()).filter(Boolean))
+          lastAnswer = 'keywords'
+        } else {
+          const credit = CREDIT.exec(words)
+          const text = credit ? words.slice(0, credit.index).trim() : words
+          const accepted: AcceptedAnswer = { text, credit: credit ? Math.min(100, Math.max(1, Number(credit[1]))) / 100 : 1, why: [], line }
+          q.answers.push(text)
+          q.accepted.push(accepted)
+          lastAnswer = accepted
+        }
       } else if (l.marker === '???!') {
         q.hints.push(parseInline(l.text))
+      } else if (l.marker === '!!' && q.type === 'text' && lastAnswer) {
+        // `!!` under an accepted answer says why it counts; under a keyword check, what it looks for
+        if (lastAnswer === 'keywords') q.keywordsWhy.push(parseInline(l.text))
+        else lastAnswer.why.push(parseInline(l.text))
       } else {
         // `?!!` and `!!` explain the option above
         const above = q.options[q.options.length - 1]

@@ -109,6 +109,11 @@ describe('blocks', () => {
 })
 
 describe('checks', () => {
+  it('takes a text field with no accepted answer as free writing, and says when one has both accepted answers and a keyword check', () => {
+    expect(checksOf(['???? Write', '? Your scene'].join('\n'))).toEqual([])
+    expect(checksOf(['???? Both', '! + want', '! a want'].join('\n'))).toEqual([{ line: 1, message: 'This question has a keyword check and accepted answers: keep one.' }])
+  })
+
   it('lists what is wrong, by line', () => {
     const text = [
       '####### seven', // 1
@@ -129,7 +134,6 @@ describe('checks', () => {
       [1, '####### is not a heading: they go from # to ######.'],
       [2, 'An option outside a question.'],
       [3, 'This question has no right option.'],
-      [5, 'This question has no accepted answer.'],
       [8, 'An explanation with no option above it.'],
       [12, 'Question id q1 is used twice (first on line 10).'],
     ])

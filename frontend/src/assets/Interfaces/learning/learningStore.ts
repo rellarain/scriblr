@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import * as api from '../../../api/trainingApi'
-import type { TrainingContentDraft, TrainingState } from '../../../api/types'
+import type { TrainingAnswerIn, TrainingContentDraft, TrainingState } from '../../../api/types'
 import { getKv, setKv } from '../../../settings/settingsStore'
 
 // Learning's data, shared by every level: the courses and one learner's progress, both kept by the backend. Each action answers with the new
@@ -77,7 +77,8 @@ export function adoptLearning(training: TrainingState): void {
 export const enrol = (courseId: string) => act(() => api.enrol(courseId))
 export const leave = (courseId: string) => act(() => api.leave(courseId))
 export const setCompleted = (itemId: string, done: boolean) => act(() => (done ? api.setCompleted(itemId) : api.clearCompleted(itemId)))
-export const recordAttempt = (assessmentId: string, score: number) => act(() => api.recordAttempt(assessmentId, score))
+export const recordAttempt = (assessmentId: string, score: number, answers: TrainingAnswerIn[] = []) => act(() => api.recordAttempt(assessmentId, score, answers))
+export const recordExercises = (exercisesId: string, answers: TrainingAnswerIn[], done: boolean) => act(() => api.recordExercises(exercisesId, answers, done))
 export const saveContent = (draft: TrainingContentDraft) => act(() => api.saveTrainingContent(draft))
 
 // For tests: start again from nothing.

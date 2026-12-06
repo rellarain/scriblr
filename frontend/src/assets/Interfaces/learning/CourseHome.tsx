@@ -1,14 +1,16 @@
 import type { TrainingCourse } from '../../../api/types'
-import { PlayIcon, PlusIcon } from '../../icons'
-import { LearningAbout, LearningFacts, LearningPage, LearningSection, type DoneAction } from './LearningPage'
+import { FlagIcon, PlayIcon, PlusIcon } from '../../icons'
+import { LearningAbout, LearningFacts, LearningList, LearningPage, LearningSection, type DoneAction } from './LearningPage'
+import { whenText } from './LearningCheck'
+import { reviewItems } from './learningSitting'
 import { curriculaOf } from './learningContent'
 import { courseNeeds, coursePercent, homeCounts, lengthText, needsText, nextStep } from './learningPlan'
 import type { LearningState } from './useLearningState'
 
 const and = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
 
-// A course's Home (LUI L2): what it is and what it needs, then how far the learner is and the next step. The exam's and project's results and the
-// certificate, the time spent and what to review join it in their slices (L3 to L6).
+// A course's Home (LUI L2, L3): what it is and what it needs, how far the learner is and the next step, and what wrong answers point to (To review,
+// each opening its place). The exam's and project's results and the certificate, and the time spent, join it in their slices (L4 to L6).
 export function CourseHome({ t, course, done }: { t: LearningState; course: TrainingCourse; done: DoneAction }) {
   const { content, progress } = t
   const curricula = curriculaOf(content, course.id)
@@ -43,7 +45,22 @@ export function CourseHome({ t, course, done }: { t: LearningState; course: Trai
           </div>
         )}
       </LearningSection>
+      <ToReview t={t} course={course} />
     </LearningPage>
+  )
+}
+
+function ToReview({ t, course }: { t: LearningState; course: TrainingCourse }) {
+  const items = reviewItems(course, t.progress)
+  if (items.length === 0) return null
+  return (
+    <LearningSection title="To review">
+      <LearningList
+        label={`To review in ${course.title}`} openLabel={title => `Open ${title}`} Icon={FlagIcon}
+        rows={items.map(i => ({ id: i.id, title: i.words, detail: `From ${i.from}, ${whenText(new Date(i.at))} (${i.wrong} wrong)`, onOpen: () => t.openAt(i.path) }))}
+      />
+      <p className="lrEmpty">Each stays here until the answers that point to it are right again (an article’s, in its exercises).</p>
+    </LearningSection>
   )
 }
 

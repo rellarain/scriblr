@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { TrainingContentDraft, TrainingState } from './types'
+import type { TrainingAnswerIn, TrainingContentDraft, TrainingState } from './types'
 
 // Training: the courses and one learner's progress. Every call answers with the whole state.
 export function getTraining(): Promise<TrainingState> {
@@ -28,7 +28,13 @@ export function clearCompleted(itemId: string): Promise<TrainingState> {
   return api.delete<TrainingState>(`/training/completions/${encodeURIComponent(itemId)}`)
 }
 
-// Keeps a result (a score, 0 to 100); one that reaches the pass mark marks the lesson, module or course it checks complete.
-export function recordAttempt(assessmentId: string, score: number): Promise<TrainingState> {
-  return api.post<TrainingState>(`/training/attempts/${encodeURIComponent(assessmentId)}`, { score })
+// Keeps a result (a score, 0 to 100) and its answers (what wrong ones point to is flagged for review); one that reaches the pass mark marks the
+// lesson, module or course it checks complete. A test or exam failed last time is refused (409) until its course's wait is over.
+export function recordAttempt(assessmentId: string, score: number, answers: TrainingAnswerIn[] = []): Promise<TrainingState> {
+  return api.post<TrainingState>(`/training/attempts/${encodeURIComponent(assessmentId)}`, { score, answers })
+}
+
+// Keeps answers to an article's exercises; `done` (every question answered) marks the article done.
+export function recordExercises(exercisesId: string, answers: TrainingAnswerIn[], done: boolean): Promise<TrainingState> {
+  return api.post<TrainingState>(`/training/exercises/${encodeURIComponent(exercisesId)}`, { answers, done })
 }

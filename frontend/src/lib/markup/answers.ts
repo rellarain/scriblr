@@ -31,6 +31,31 @@ export function allowedTypos(answer: string): number {
   return n < 5 ? 0 : n < 10 ? 1 : 2
 }
 
+// The credit a typed answer earns: the most of the accepted answers it matches (none: 0).
+export function bestCredit(given: string, accepted: Array<{ text: string; credit: number }>): { credit: number; match: number } {
+  const said = normalizeAnswer(given)
+  let best = { credit: 0, match: -1 }
+  if (!said) return best
+  accepted.forEach((a, k) => {
+    const want = normalizeAnswer(a.text)
+    if (want !== '' && editDistance(said, want) <= allowedTypos(want) && a.credit > best.credit) best = { credit: a.credit, match: k }
+  })
+  return best
+}
+
+// Which of a keyword check's terms a longer answer uses: a term counts where a word of the answer starts with it (capitals, punctuation and
+// accents aside), so "costs" uses "cost".
+export function keywordsUsed(given: string, keywords: string[]): { found: string[]; missing: string[] } {
+  const words = ` ${normalizeAnswer(given)}`
+  const found: string[] = [], missing: string[] = []
+  for (const k of keywords) {
+    const term = normalizeAnswer(k)
+    if (term !== '' && words.includes(` ${term}`)) found.push(k)
+    else missing.push(k)
+  }
+  return { found, missing }
+}
+
 export function matchesTextAnswer(given: string, accepted: string[]): boolean {
   const said = normalizeAnswer(given)
   if (!said) return false

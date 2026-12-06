@@ -4,7 +4,8 @@ import { parseMarkup, type Block, type Parsed } from './parse'
 import { resolvePullIn } from './pullIns'
 
 // What the editor's checks panel lists, each with the line it is on (clicking one goes there): a marker that is not one, a hint, option,
-// explanation or answer outside a question, an explanation with no option above it, a question with no right option or accepted answer,
+// explanation or answer outside a question, an explanation with no option above it, a question with no right option, a text field with both
+// accepted answers and a keyword check,
 // a question id used twice, and (when a link context is given and what it points at has loaded) a link, heading link or pulled-in question
 // that goes nowhere.
 
@@ -59,7 +60,8 @@ export function checksOf(text: string, parsed: Parsed = parseMarkup(text), links
   for (const b of parsed.blocks) {
     if (b.kind !== 'question') continue
     if (b.type === 'text') {
-      if (b.answers.length === 0) out.push({ line: b.line, message: 'This question has no accepted answer.' })
+      // no accepted answer and no keywords: free writing, which is allowed
+      if (b.keywords.length > 0 && b.accepted.length > 0) out.push({ line: b.line, message: 'This question has a keyword check and accepted answers: keep one.' })
     } else if (b.type === null) {
       out.push({ line: b.line, message: 'This question has no options.' })
     } else if (!b.options.some(o => o.correct)) {

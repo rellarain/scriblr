@@ -13,7 +13,7 @@ import LUI from './LUI'
 // requires Scenes that turn) and "Close reading" (reading).
 
 // A row's second line, read whole (its description's words are drawn in an element of their own).
-const detail = (text: string) => (_: string, el: Element | null) => !!el && el.classList.contains('lrRowDetail') && el.textContent === text
+const detail = (text: string | RegExp) => (_: string, el: Element | null) => !!el && el.classList.contains('lrRowDetail') && (typeof text === 'string' ? el.textContent === text : text.test(el.textContent ?? ''))
 
 const level = (name: string) => screen.getByRole('region', { name })
 const tab = (levelName: string, label: string) => within(level(levelName)).getByRole('button', { name: label })
@@ -27,7 +27,8 @@ async function desk() {
 // Opens a course from the Desk's catalog (on its Home).
 async function openFromCatalog(user: User, title: string) {
   await user.click(tab('Learning Desk (max)', 'Catalog'))
-  await user.click(screen.getByRole('button', { name: `Open ${title}` }))
+  const lists = screen.getAllByRole('list').filter(l => /^(Courses of |Other courses)/.test(l.getAttribute('aria-label') ?? ''))
+  await user.click(lists.flatMap(l => within(l).queryAllByRole('button', { name: `Open ${title}` }))[0])
 }
 
 // Opens a course from the catalog, and its Modules tab.
@@ -447,6 +448,131 @@ describe('Learning (LUI): a course’s Home, prerequisites and locks (L2)', () =
     expect(mod.getByRole('note')).toHaveTextContent('Locked: needs Goals and stakes complete.')
     expect(mod.queryByRole('button', { name: 'Mark Turning points complete' })).toBeNull()
     expect(mod.queryByRole('button', { name: 'Open Collisions' })).toBeNull()
+  })
+})
+
+describe('Learning (LUI): checks (L3)', () => {
+  it('takes a quiz drawn from its bank: each question says how it did, why and what it covers, and a wrong answer flags its lesson to review', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, { ...emptyProgress(), enrolled: { scenes: 'a' } })
+    render(<LUI />)
+    await desk()
+    await toLesson(user)
+    await user.click(tab('Wants and needs (max)', 'Quiz'))
+    await user.click(screen.getByRole('button', { name: 'Take Wants and needs' }))
+    const quiz = within(screen.getByRole('region', { name: 'Wants and needs' }))
+    expect(quiz.getByText('1 question · pass mark 70%')).toBeInTheDocument()
+    await user.click(quiz.getByRole('radio', { name: "A list of the castle's rooms" }))
+    await user.click(quiz.getByRole('button', { name: 'Submit' }))
+    expect(await quiz.findByText('Score 0% · not passed (pass mark 70%)')).toBeInTheDocument()
+    const q1 = within(quiz.getByRole('group', { name: 'Question 1' }))
+    expect(q1.getByText('1 · Choice')).toBeInTheDocument()
+    expect(q1.getByText('Wrong')).toBeInTheDocument()
+    expect(q1.getByText('covers: Wants and needs')).toBeInTheDocument()
+    expect(q1.getByText('Nothing changes.')).toBeInTheDocument() // why the choice was wrong
+    expect(quiz.getByText('To review: Wants and needs (1 wrong). It is flagged on the course’s Home and on the Desk.')).toBeInTheDocument()
+    await waitFor(() => expect(backend.state.progress.review['scenes-l1']).toMatchObject({ source: 'scenes-q1', wrong: 1 }))
+    expect(backend.state.progress.answers['scenes-q1#qs01']).toMatchObject({ credit: 0, text: "A list of the castle's rooms" })
+    // it shows on the Desk's To review and on the course's Home, each opening its place
+    await user.click(screen.getByRole('button', { name: 'Learning Desk', description: 'Open Learning Desk' }))
+    await user.click(tab('Learning Desk (max)', 'To review'))
+    const review = within(screen.getByRole('list', { name: 'To review in Scenes that turn' }))
+    expect(review.getByText(detail(/^From Quiz: Wants and needs, \w{3} \d+, \d\d:\d\d \(1 wrong\)$/))).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Enrolled courses' })).getByText(detail('Next: Wants and needs › The want · 0% · 1 to review'))).toBeInTheDocument()
+    await user.click(review.getByRole('button', { name: 'Open Wants and needs' }))
+    expect(level('Wants and needs (max)')).toBeInTheDocument()
+    // a right answer at the next sitting clears it (the Quiz tile is still open)
+    await user.click(screen.getByRole('button', { name: 'Take Wants and needs' }))
+    await user.click(screen.getByRole('radio', { name: 'A quarrel that ends a friendship' }))
+    await user.click(screen.getByRole('button', { name: 'Submit' }))
+    await waitFor(() => expect(backend.state.progress.review).toEqual({}))
+  })
+
+  it('draws as many questions as the quiz says from a bigger bank, and says so', async () => {
+    const user = userEvent.setup()
+    const content = sampleContent()
+    const quiz = content.courses[0].modules[0].lessons[0].quizzes[0]
+    quiz.text = ['????#a1 One?', '?! y', '?? n', '', '????#a2 Two?', '?! y', '?? n', '', '????#a3 Three?', '?! y', '?? n'].join('\n')
+    quiz.draw = 2
+    learningBackend(content)
+    render(<LUI />)
+    await desk()
+    await toLesson(user)
+    await user.click(tab('Wants and needs (max)', 'Quiz'))
+    expect(screen.getByText(detail('Pass mark 70% · Draws 2 of 3 · Not tried yet'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Take Wants and needs' }))
+    expect(screen.getByText('2 questions drawn from a bank of 3 · pass mark 70%')).toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: /^Question \d$/ })).toHaveLength(2)
+  })
+
+  it('holds a failed test for the course’s wait: Take it again and Take are turned off, with when it opens', async () => {
+    const user = userEvent.setup()
+    learningBackend()
+    render(<LUI />)
+    await desk()
+    await toModules(user, 'Scenes that turn')
+    await user.click(screen.getByRole('button', { name: 'Open Goals and stakes' }))
+    await user.click(tab('Goals and stakes (max)', 'Test'))
+    await user.click(screen.getByRole('button', { name: 'Take Goals and stakes' }))
+    await user.click(screen.getByRole('radio', { name: 'Their need' }))
+    await user.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(await screen.findByText(/^The next try opens \w{3} \d+, \d\d:\d\d, a new draw from the bank\.$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Take it again' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('button', { name: 'Take Goals and stakes' })).toBeDisabled()
+    expect(screen.getByText(detail(/^Pass mark 70% · Best 0%, not passed · The next try opens \w{3} \d+, \d\d:\d\d$/))).toBeInTheDocument()
+  })
+
+  it('answers an article’s exercises: a wrong answer flags the article, a right one is kept and makes the article done', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend()
+    render(<LUI />)
+    await desk()
+    await toLesson(user)
+    await user.click(screen.getByRole('button', { name: 'Open The need' }))
+    await user.click(tab('The need (max)', 'Exercises'))
+    const exercises = within(screen.getByRole('region', { name: 'Exercises of The need' }))
+    expect(exercises.getByText('0 of 1 answered')).toBeInTheDocument()
+    expect(exercises.getByText('1 · Fill in')).toBeInTheDocument()
+    await user.type(exercises.getByRole('textbox', { name: 'Your answer' }), 'overcome')
+    await user.click(exercises.getByRole('button', { name: 'Check my answers' }))
+    expect(await exercises.findByText('Wrong')).toBeInTheDocument()
+    expect(exercises.getByText('face')).toBeInTheDocument() // the accepted answers
+    await waitFor(() => expect(backend.state.progress.review['scenes-a2']).toMatchObject({ source: 'scenes-a2-ex' }))
+    await user.click(exercises.getByRole('button', { name: 'Try again' }))
+    await user.type(exercises.getByRole('textbox', { name: 'Your answer' }), 'face')
+    await user.click(exercises.getByRole('button', { name: 'Check my answers' }))
+    expect(await exercises.findByText('1 of 1 answered')).toBeInTheDocument()
+    expect(exercises.getByText('Every question is answered: the article is done.')).toBeInTheDocument()
+    expect(backend.state.progress.completed['scenes-a2']).toBeTruthy()
+    expect(backend.state.progress.review).toEqual({})
+  })
+
+  it('keeps free writing as done once written, and lets it be revised', async () => {
+    const user = userEvent.setup()
+    const content = sampleContent()
+    content.courses[0].modules[0].lessons[0].articles[0].exercises.text = '????#fw1 Write the moment your hero’s want and need meet.\n? A few lines'
+    const backend = learningBackend(content)
+    render(<LUI />)
+    await desk()
+    await toLesson(user)
+    await user.click(screen.getByRole('button', { name: 'Open The want' }))
+    await user.click(tab('The want (max)', 'Exercises'))
+    const exercises = within(screen.getByRole('region', { name: 'Exercises of The want' }))
+    expect(exercises.getByText('1 · Free writing')).toBeInTheDocument()
+    await user.type(exercises.getByRole('textbox', { name: 'Your answer' }), 'They meet at the door.')
+    await user.click(exercises.getByRole('button', { name: 'Check my answers' }))
+    expect(await exercises.findByText('1 of 1 answered')).toBeInTheDocument()
+    expect(exercises.getByText('Kept')).toBeInTheDocument()
+    await waitFor(() => expect(backend.state.progress.answers['scenes-a1-ex#fw1']).toMatchObject({ credit: null, text: 'They meet at the door.' }))
+    expect(backend.state.progress.completed['scenes-a1']).toBeTruthy()
+    await user.click(exercises.getByRole('button', { name: 'Revise question 1' }))
+    const field = exercises.getByRole('textbox', { name: 'Your answer' })
+    expect(field).toHaveValue('They meet at the door.')
+    await user.clear(field)
+    await user.type(field, 'Only one goes through.')
+    await user.click(exercises.getByRole('button', { name: 'Check my answers' }))
+    await waitFor(() => expect(backend.state.progress.answers['scenes-a1-ex#fw1'].text).toBe('Only one goes through.'))
   })
 })
 

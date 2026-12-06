@@ -380,6 +380,12 @@ export interface TrainingContent { schemaVersion: number; curricula: TrainingCur
 // What a save of the courses sends.
 export type TrainingContentDraft = Pick<TrainingContent, 'curricula' | 'courses'>
 export interface TrainingAttempt { score: number; passed: boolean; at: string }
+// The latest answer to a question: what it earned (0-1; null for free writing, which has no score), when, and what was given.
+export interface TrainingAnswer { credit: number | null; at: string; text: string }
+// An article, lesson or module that wrong answers point to: when, the check that flagged it, and how many answers were wrong.
+export interface TrainingReview { at: string; source: string; wrong: number }
+// One question's answer as a check sends it: `<owner id>#<question id>` (a pulled-in question keeps its own), its credit and what was given.
+export interface TrainingAnswerIn { key: string; credit: number | null; text: string }
 export interface TrainingProgress {
   schemaVersion: number
   // Course id -> when enrolled.
@@ -388,6 +394,10 @@ export interface TrainingProgress {
   completed: Record<string, string>
   // Assessment id -> its latest results, oldest first.
   attempts: Record<string, TrainingAttempt[]>
+  // `<owner id>#<question id>` -> the latest answer to it (an article's exercises, a quiz, a test or the exam).
+  answers: Record<string, TrainingAnswer>
+  // Article, lesson or module id -> why it is to review (LUI L3).
+  review: Record<string, TrainingReview>
 }
 export interface TrainingState { content: TrainingContent; progress: TrainingProgress }
 

@@ -19,7 +19,7 @@ import { getPlot, putPlot } from './plotApi'
 import { createProject, deleteProject, getProject, getProjectsOverview, updateProject } from './projectsApi'
 import { discardPresetChanges, getPresets, getPublishedPresets, publishPreset, putPresets, restorePresetVersion, unpublishPreset } from './presetsApi'
 import { listPublications, publishChapter } from './publicationFetch'
-import { clearCompleted, enrol, getTraining, leave, recordAttempt, saveTrainingContent, setCompleted } from './trainingApi'
+import { clearCompleted, enrol, getTraining, leave, recordAttempt, recordExercises, saveTrainingContent, setCompleted } from './trainingApi'
 
 // Each call to the backend asks for the route, with the verb and body, the backend expects: a table of them, with an id that needs escaping
 // so that a path never changes shape (an id such as "a/b c" must stay one path segment).
@@ -44,7 +44,8 @@ const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ['leave', () => leave(ID), 'DELETE', `/api/training/enrolments/${ESC}`],
   ['setCompleted', () => setCompleted(ID), 'PUT', `/api/training/completions/${ESC}`],
   ['clearCompleted', () => clearCompleted(ID), 'DELETE', `/api/training/completions/${ESC}`],
-  ['recordAttempt', () => recordAttempt(ID, 80), 'POST', `/api/training/attempts/${ESC}`, { score: 80 }],
+  ['recordAttempt', () => recordAttempt(ID, 80), 'POST', `/api/training/attempts/${ESC}`, { score: 80, answers: [] }],
+  ['recordExercises', () => recordExercises(ID, [{ key: 'e#q1', credit: 1, text: 'face' }], true), 'POST', `/api/training/exercises/${ESC}`, { answers: [{ key: 'e#q1', credit: 1, text: 'face' }], done: true }],
   ['getProjectsOverview', () => getProjectsOverview(), 'GET', '/api/projects/overview'],
   ['createProject', () => createProject('Title'), 'POST', '/api/projects', { title: 'Title' }],
   ['getProject', () => getProject(ID), 'GET', `/api/projects/${ESC}`],

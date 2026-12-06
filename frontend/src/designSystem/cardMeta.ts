@@ -10,7 +10,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
-    summary: 'The Learning interface (LUI): the Desk (Continue and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need.',
+    summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning.',
   },
   {
     id: 'split-tiles', dir: 'SplitTiles', title: 'Tiles, split grid and dividers', group: 'Layout', height: 520,
@@ -106,7 +106,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'markup', dir: 'Markup', title: 'Markup: the editor and the formatted text', group: 'Controls', height: 760,
-    summary: "Scriblr's own markup for Resources articles and Learning lessons: headings from ###### down to #, lists from > to >>>>, quotes, bold and italic, and knowledge checks; the editor's Write, Read-only and Side by side views, its checks and cheat sheet, and Copy as plain text.",
+    summary: "Scriblr's own markup for Resources articles and Learning lessons: headings from ###### down to #, lists from > to >>>>, quotes, bold and italic, and knowledge checks (partial credit, keyword checks, free writing); the editor's Write, Read-only and Side by side views, its checks and cheat sheet, and Copy as plain text.",
   },
   {
     id: 'reader', dir: 'Reader', title: 'Reader: pages, rails and consoles', group: 'Reader', height: 760,
