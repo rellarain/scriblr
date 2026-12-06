@@ -382,7 +382,8 @@ export interface TrainingCurriculum { id: string; title: string; description: st
 export interface TrainingContent { schemaVersion: number; curricula: TrainingCurriculum[]; courses: TrainingCourse[] }
 // What a save of the courses sends.
 export type TrainingContentDraft = Pick<TrainingContent, 'curricula' | 'courses'>
-export interface TrainingAttempt { score: number; passed: boolean; at: string }
+// `answers`: the answers given in that sitting (LUI L7, so an approved dispute can re-score it; none on attempts kept before).
+export interface TrainingAttempt { score: number; passed: boolean; at: string; answers?: TrainingAnswerIn[] }
 // The latest answer to a question: what it earned (0-1; null for free writing, which has no score), when, and what was given.
 export interface TrainingAnswer { credit: number | null; at: string; text: string }
 // An article, lesson or module that wrong answers point to: when, the check that flagged it, and how many answers were wrong. "refresh": an article the
@@ -411,7 +412,29 @@ export interface TrainingProgress {
   books: Record<string, string>
   // Course id -> local day -> the 10-minute slots with activity that day, on its Learning pages and in the Writer on its project (LUI L6).
   time: Record<string, Record<string, TrainingTimeDay>>
+  // The learner's disputes of answers marked wrong, oldest first (LUI L7).
+  disputes: TrainingDispute[]
 }
+// A dispute (LUI L7): the question (its key), the check it was answered in, the answer and what it earned, why it should count; then the
+// instructor's decision (approved: the share it now earns; the instructor's words; how many attempts were re-scored).
+export interface TrainingDispute {
+  id: string
+  key: string
+  checkId: string
+  answer: string
+  credit: number
+  rationale: string
+  at: string
+  status: 'waiting' | 'approved' | 'declined'
+  decidedBy: string | null
+  decidedByName: string
+  decidedAt: string | null
+  awarded: number | null
+  explanation: string
+  rescored: number
+}
+export interface TrainingDisputeIn { key: string; checkId: string; answer: string; credit: number; rationale: string }
+export interface TrainingDecision { approve: boolean; credit: number; explanation: string }
 export interface TrainingTimeDay { learning: number[]; writer: number[] }
 export type TrainingTimeWhere = 'learning' | 'writer'
 // A course's practice checked on its project or book: each check's count against what it needs.

@@ -1,10 +1,13 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from ..deps import get_app_data_storage_root, get_storage_root
+from ..storage import feedback, staff
 from ..storage import training_store as store
-from ..storage.training_schema import AttemptIn, BookIn, ExercisesIn, PracticeOut, PretestIn, TimeIn, TrainingContentDraft, TrainingState
+from ..storage.training_schema import AttemptIn, BookIn, DecisionIn, DisputeIn, ExercisesIn, PracticeOut, PretestIn, TimeIn, TrainingContentDraft, TrainingState
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 
@@ -12,7 +15,7 @@ router = APIRouter(prefix="/api/training", tags=["training"])
 def _refuse(exc: ValueError) -> HTTPException:
     if isinstance(exc, store.UnknownItemError):
         return HTTPException(status_code=404, detail=str(exc))
-    if isinstance(exc, (store.NewerTrainingSchemaError, store.WaitError)):
+    if isinstance(exc, (store.NewerTrainingSchemaError, store.WaitError, store.DisputeError)):
         return HTTPException(status_code=409, detail=str(exc))
     return HTTPException(status_code=422, detail=str(exc))
 
@@ -86,6 +89,28 @@ def set_book(course_id: str, body: BookIn, root: Path = Depends(get_app_data_sto
     try:
         return store.set_book(root, course_id, body.bookId)
     except (store.UnknownItemError, store.InvalidItemError, store.NewerTrainingSchemaError) as exc:
+        raise _refuse(exc)
+
+
+@router.post("/disputes", response_model=TrainingState)
+def send_dispute(body: DisputeIn, root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+    """A learner disputes an answer marked wrong, with why it should count; it waits in the Office Inbox for an instructor."""
+    try:
+        return store.dispute(root, body)
+    except (store.UnknownItemError, store.InvalidItemError, store.DisputeError, store.NewerTrainingSchemaError) as exc:
+        raise _refuse(exc)
+
+
+@router.post("/disputes/{dispute_id}/decision", response_model=TrainingState)
+def decide_dispute(dispute_id: str, body: DecisionIn, x_admin_id: Optional[str] = Header(default=None), root: Path = Depends(get_app_data_storage_root)) -> TrainingState:
+    """An instructor approves or declines a dispute, acting as the staff member in X-Admin-Id (the owner without one). Only an active instructor on
+    the Office roster judges disputes (403)."""
+    me = next((p for p in staff.load(root).people if p.id == (x_admin_id or feedback.OWNER_ID)), None)
+    if me is None or not me.active or not me.instructor:
+        raise HTTPException(status_code=403, detail="only an instructor judges disputes")
+    try:
+        return store.decide_dispute(root, dispute_id, body, me.id, me.name)
+    except (store.UnknownItemError, store.InvalidItemError, store.DisputeError, store.NewerTrainingSchemaError) as exc:
         raise _refuse(exc)
 
 

@@ -5,6 +5,7 @@ import type {
 import { COMPLETABLE, indexOf } from '../assets/Interfaces/learning/learningContent'
 import { restDone, restLeft } from '../assets/Interfaces/learning/learningPlan'
 import { localSlot } from '../assets/Interfaces/learning/learningTime'
+import { matchesTextAnswer } from '../lib/markup/answers'
 import type { MockAnswer } from './mockPresets'
 
 // A pretend Learning API (`/api/training`, under its old name), shared by the design system's previews (mockBackend.ts) and the tests (test/learningBackend.ts): the
@@ -90,11 +91,29 @@ export function sampleContent(): TrainingContent {
   return content
 }
 
-export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {}, projects: {}, books: {}, time: {} })
+export const emptyProgress = (): TrainingProgress => ({ schemaVersion: 3, enrolled: {}, completed: {}, attempts: {}, answers: {}, review: {}, pretests: {}, projects: {}, books: {}, time: {}, disputes: [] })
 
 const ASSESSMENT_KINDS = ['quiz', 'test', 'exam']
 
 // `practiceCounts`: what the pretend project holds for a practice's check (`<practice id>#<check id>` -> how many), since it has no real project.
+// A question's markup with an answer added under it (as the server's training_disputes.add_answer): after its last check line, with `why` under it.
+export function addAnswerTo(text: string, questionId: string, answer: string, credit: number, why: string): string | null {
+  const lines = text.split('\n')
+  const start = lines.findIndex(l => new RegExp(`^\\s*\\?{4}#${questionId}(\\s|$)`).test(l) && !l.trimStart().startsWith('?????'))
+  if (start < 0) return null
+  let last = start
+  for (let j = start + 1; j < lines.length; j++) {
+    const t = lines[j].trim()
+    if (!t) continue
+    if (t.startsWith('????') || !'?!'.includes(t[0])) break
+    last = j
+  }
+  const pct = Math.round(credit * 100)
+  const words = answer.split(/\s+/).join(' ').replace(/([\\*@#[\]])/g, '\\$1')
+  const added = [pct >= 100 ? `! ${words}` : `! ${words} {${pct}%}`, ...(why.trim() ? [`!! ${why.trim()}`] : [])]
+  return [...lines.slice(0, last + 1), ...added, ...lines.slice(last + 1)].join('\n')
+}
+
 export function createMockLearning(initial: TrainingContent = sampleContent(), progress: TrainingProgress = emptyProgress(), practiceCounts: Record<string, number> = {}) {
   const state: TrainingState = { content: structuredClone(initial), progress: structuredClone(progress) }
   const snapshot = () => { settle(); return structuredClone(state) }
@@ -155,6 +174,19 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       state.progress.review = Object.fromEntries(Object.entries(state.progress.review).filter(([i]) => ['article', 'lesson', 'module'].includes(kind(i)!)))
       return ok(snapshot())
     }
+    if (what === 'disputes' && method === 'POST' && parts.length === 1) {
+      // as the server (training_store.dispute)
+      const b = body as { key: string; checkId: string; answer: string; credit?: number; rationale: string }
+      const owner = b.key.split('#')[0]
+      if (!indexOf(state.content).has(owner) || !indexOf(state.content).has(b.checkId)) return fail(404, `no quiz, test, exam or exercises '${owner}'`)
+      if (!b.rationale?.trim() || !b.answer?.trim()) return fail(422, 'a dispute needs its answer and why it should count')
+      if (state.progress.disputes.some(d => d.status === 'waiting' && d.key === b.key && matchesTextAnswer(b.answer, [d.answer]))) return fail(409, 'this answer to this question is already waiting for an instructor')
+      state.progress.disputes.push({
+        id: `dsp-${state.progress.disputes.length + 1}`, key: b.key, checkId: b.checkId, answer: b.answer.trim(), credit: b.credit ?? 0, rationale: b.rationale.trim(),
+        at: new Date().toISOString(), status: 'waiting', decidedBy: null, decidedByName: '', decidedAt: null, awarded: null, explanation: '', rescored: 0,
+      })
+      return ok(snapshot())
+    }
     if (!id) return fail(404, 'unknown training route')
     const found = index.get(id)
     if (what === 'enrolments') {
@@ -199,7 +231,7 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
         if (opens.getTime() > Date.now()) return fail(409, `the next try opens at ${opens.toISOString()}`)
       }
       const now = new Date().toISOString()
-      const attempt: TrainingAttempt = { score, passed: score >= mark, at: now }
+      const attempt: TrainingAttempt = { score, passed: score >= mark, at: now, answers: (body as { answers?: TrainingAnswerIn[] }).answers ?? [] }
       state.progress.attempts[id] = [...(state.progress.attempts[id] ?? []), attempt].slice(-20)
       takeAnswers((body as { answers?: TrainingAnswerIn[] }).answers ?? [], id, now)
       if (attempt.passed && found.parent) state.progress.completed[found.parent] ??= AT
@@ -209,6 +241,40 @@ export function createMockLearning(initial: TrainingContent = sampleContent(), p
       if (!found) return fail(404, `no course '${id}'`)
       if (found.kind !== 'course') return fail(422, `'${id}' is a ${found.kind}, not a course`)
       state.progress.books[id] = (body as { bookId: string }).bookId
+      return ok(snapshot())
+    }
+    if (what === 'disputes' && method === 'POST' && parts[2] === 'decision') {
+      // as the server (training_store.decide_dispute; the pretend API lets anyone decide: the Inbox itself asks for an instructor)
+      const d = state.progress.disputes.find(x => x.id === id)
+      if (!d) return fail(404, `no dispute '${id}'`)
+      if (d.status !== 'waiting') return fail(409, `this dispute was ${d.status} already`)
+      const b = body as { approve: boolean; credit?: number; explanation?: string }
+      const explanation = (b.explanation ?? '').trim()
+      if (!b.approve && !explanation) return fail(422, 'a declined dispute needs its explanation')
+      const [owner, qid] = d.key.split('#')
+      const holder = state.content.courses.flatMap(c => [...c.exams, ...c.modules.flatMap(m => [...m.tests, ...m.lessons.flatMap(l => [...l.quizzes, ...l.articles.map(a => a.exercises)])])]).find(x => x.id === owner)
+      const credit = b.approve ? (b.credit ?? 1) : 0
+      const text = holder ? addAnswerTo(holder.text, qid, d.answer, credit, explanation || (b.approve ? 'Accepted after a learner’s dispute.' : '')) : null
+      if (!holder || text === null) return fail(404, `no question '${qid}' in '${owner}'`)
+      holder.text = text
+      let rescored = 0
+      if (b.approve) {
+        for (const [checkId, attempts] of Object.entries(state.progress.attempts)) {
+          const mark = state.content.courses.flatMap(c => [...c.exams, ...c.modules.flatMap(m => [...m.tests, ...m.lessons.flatMap(l => l.quizzes)])]).find(x => x.id === checkId)?.passMark ?? 70
+          for (const att of attempts) {
+            let changed = false
+            for (const a of att.answers ?? []) if (a.key === d.key && a.credit !== null && a.credit < credit && matchesTextAnswer(a.text, [d.answer])) { a.credit = credit; changed = true }
+            if (!changed) continue
+            const scored = (att.answers ?? []).map(a => a.credit).filter((c): c is number => c !== null)
+            att.score = scored.length ? Math.round((scored.reduce((x, y) => x + y, 0) / scored.length) * 1000) / 10 : 100
+            att.passed = att.score >= mark
+            rescored += 1
+          }
+        }
+        const latest = state.progress.answers[d.key]
+        if (latest && latest.credit !== null && latest.credit < credit && matchesTextAnswer(latest.text, [d.answer])) latest.credit = credit
+      }
+      Object.assign(d, { status: b.approve ? 'approved' : 'declined', decidedBy: 'owner', decidedByName: 'Owner', decidedAt: new Date().toISOString(), awarded: b.approve ? credit : null, explanation, rescored })
       return ok(snapshot())
     }
     if (what === 'time' && method === 'POST') {

@@ -70,6 +70,8 @@ class Person(BaseModel):
     supports: list[str] = Field(default_factory=list)
     # Training finished on interfaces and consoles, and promotions.
     training: list[Training] = Field(default_factory=list, max_length=TRAINING_MAX)
+    # An instructor writes Learning's courses and judges its disputes (LUI L7); the owner always is one.
+    instructor: bool = False
 
 
 class Department(BaseModel):
@@ -167,6 +169,9 @@ def _ensure_owner(file: StaffFile) -> None:
     written."""
     if not any(p.id == feedback.OWNER_ID for p in file.people):
         file.people.insert(0, Person(id=feedback.OWNER_ID, name=feedback.OWNER_NAME, kind="admin", allotment=30))
+    for p in file.people:
+        if p.id == feedback.OWNER_ID:
+            p.instructor = True
 
 
 def _load(root: Path) -> StaffFile:
@@ -355,6 +360,10 @@ def edit_person(file: StaffFile, root: Path, pid: str, changes: dict) -> None:
         raise StaffError("The owner cannot be termed.")
     if p.id == feedback.OWNER_ID and changes.get("kind", "admin") != "admin":
         raise StaffError("The owner stays an admin.")
+    if p.id == feedback.OWNER_ID and changes.get("instructor") is False:
+        raise StaffError("The owner stays an instructor.")
+    if "instructor" in changes:
+        p.instructor = bool(changes["instructor"])
     if "name" in changes:
         p.name = _name(changes["name"], "A staff member")
         feedback_admin(root, p.id, p.name)

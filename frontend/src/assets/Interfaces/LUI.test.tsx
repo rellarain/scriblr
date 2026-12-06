@@ -5,7 +5,7 @@ import { loadAccount } from '../../account/accountStore'
 import { mockAccount } from '../../designSystem/mockAccount'
 import { getKv, setKv } from '../../settings/settingsStore'
 import { emptyProgress, sampleContent, seedContent, learningBackend } from '../../test/learningBackend'
-import { loadLearning } from './learning/learningStore'
+import { decideDispute, loadLearning } from './learning/learningStore'
 import { localSlot } from './learning/learningTime'
 import { mondayOf } from '../../schedule/roleCalendar'
 import { addDays } from '../../lib/projection'
@@ -648,6 +648,56 @@ describe('Learning (LUI): the exam as pre-test and post-test (L4)', () => {
     const home = within(level('Scenes that turn (max)'))
     expect(await home.findByText(/^Earned \w{3} \d+, \d\d:\d\d$/)).toBeInTheDocument()
     expect(home.getByRole('button', { name: 'Save the certificate for Scenes that turn as a PDF' })).toBeInTheDocument()
+  })
+})
+
+describe('Learning (LUI): disputes (L7)', () => {
+  const toNeed = async (user: User) => {
+    await toLesson(user)
+    await user.click(screen.getByRole('button', { name: 'Open The need' }))
+    await user.click(tab('The need (max)', 'Exercises'))
+    return within(screen.getByRole('region', { name: 'Exercises of The need' }))
+  }
+
+  it('disputes an answer marked wrong with why it should count, and shows what the instructor decided', async () => {
+    const user = userEvent.setup()
+    const backend = learningBackend(undefined, { ...emptyProgress(), enrolled: { scenes: 'a' } })
+    render(<LUI />)
+    await desk()
+    const exercises = await toNeed(user)
+    await user.type(exercises.getByRole('textbox', { name: 'Your answer' }), 'overcome')
+    await user.click(exercises.getByRole('button', { name: 'Check my answers' }))
+    expect(await exercises.findByText('Wrong')).toBeInTheDocument()
+    await user.click(exercises.getByRole('button', { name: 'Dispute question 1' }))
+    const send = exercises.getByRole('button', { name: 'Send to the instructors' })
+    expect(send).toBeDisabled()
+    await user.type(exercises.getByRole('textbox', { name: 'Why “overcome” should count' }), 'The reading says the hero overcomes it.')
+    await user.click(send)
+    expect(await exercises.findByText('Disputed: waiting for an instructor.')).toBeInTheDocument()
+    const [d] = backend.state.progress.disputes
+    expect(d).toMatchObject({ key: 'scenes-a2-ex#qn01', checkId: 'scenes-a2-ex', answer: 'overcome', credit: 0, rationale: 'The reading says the hero overcomes it.', status: 'waiting' })
+    // an instructor approves it (the Office Inbox's Disputes): the answer becomes an accepted answer, and the learner sees it
+    await act(() => decideDispute('owner', d.id, { approve: true, credit: 0.5, explanation: 'Close to face.' }))
+    expect(await exercises.findByText('Your dispute was accepted: “overcome” now earns half credit. Close to face.')).toBeInTheDocument()
+    expect(backend.state.content.courses[0].modules[0].lessons[0].articles[1].exercises.text).toContain('! face\n! learn\n! overcome {50%}\n!! Close to face.')
+    expect(backend.state.progress.answers['scenes-a2-ex#qn01'].credit).toBe(0.5)
+  })
+
+  it('shows an answer that earns nothing with why, and offers no dispute before enrolling', async () => {
+    const user = userEvent.setup()
+    const content = sampleContent()
+    content.courses[0].modules[0].lessons[0].articles[1].exercises.text = '????#qn01 A need is what the character must ____ to change.\n! face\n! overcome {0%}\n!! Overcoming makes the need an obstacle.'
+    learningBackend(content)
+    render(<LUI />)
+    await desk()
+    const exercises = await toNeed(user)
+    await user.type(exercises.getByRole('textbox', { name: 'Your answer' }), 'overcome')
+    await user.click(exercises.getByRole('button', { name: 'Check my answers' }))
+    expect(await exercises.findByText('Wrong')).toBeInTheDocument()
+    expect(exercises.getByText('Not accepted:')).toBeInTheDocument()
+    expect(exercises.getByText('Overcoming makes the need an obstacle.')).toBeInTheDocument()
+    expect([...exercises.getByText('Accepted:').parentElement!.querySelectorAll('.mkAcceptedAnswer')].map(e => e.textContent)).toEqual(['face'])
+    expect(exercises.queryByRole('button', { name: 'Dispute question 1' })).toBeNull() // not enrolled
   })
 })
 

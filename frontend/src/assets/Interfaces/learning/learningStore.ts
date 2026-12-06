@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import * as api from '../../../api/trainingApi'
-import type { PracticeResult, TrainingAnswerIn, TrainingContentDraft, TrainingState, TrainingTimeWhere } from '../../../api/types'
+import type { PracticeResult, TrainingAnswerIn, TrainingContentDraft, TrainingDecision, TrainingDisputeIn, TrainingState, TrainingTimeWhere } from '../../../api/types'
 import { getKv, setKv } from '../../../settings/settingsStore'
 import { localSlot } from './learningTime'
 
@@ -113,6 +113,9 @@ export async function noteTime(courseId: string, where: TrainingTimeWhere, now: 
 export const recordPretest = (courseId: string, body: { skip: boolean; score?: number; answers?: TrainingAnswerIn[] }) => act(() => api.recordPretest(courseId, body))
 export const recordExercises = (exercisesId: string, answers: TrainingAnswerIn[], done: boolean) => act(() => api.recordExercises(exercisesId, answers, done))
 export const saveContent = (draft: TrainingContentDraft) => act(() => api.saveTrainingContent(draft))
+// Disputes (LUI L7): the learner sends one; an instructor decides it (the Office Inbox's Disputes). Both answer with the state.
+export const sendDispute = (body: TrainingDisputeIn) => act(() => api.sendDispute(body))
+export const decideDispute = (adminId: string, disputeId: string, decision: TrainingDecision) => act(() => api.decideDispute(adminId, disputeId, decision))
 
 // For tests: start again from nothing.
 export function __resetLearningForTests(): void {

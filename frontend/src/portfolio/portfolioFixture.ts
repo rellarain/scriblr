@@ -39,7 +39,7 @@ export function portfolioTraining(): TrainingState {
       ],
     },
     progress: {
-      schemaVersion: 1, answers: {}, review: {}, pretests: {}, projects: {}, books: {},
+      schemaVersion: 1, answers: {}, review: {}, pretests: {}, projects: {}, books: {}, disputes: [],
       time: {
         scenes: { '2026-11-18': { learning: [54, 55, 56], writer: [57] }, '2026-12-01': { learning: [60, 61], writer: [61, 62] } },
         close: { '2026-12-04': { learning: [70, 71], writer: [] } },

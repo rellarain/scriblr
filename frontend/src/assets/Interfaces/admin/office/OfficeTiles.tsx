@@ -202,6 +202,9 @@ function moves(view: StaffView, p: Person, up: boolean, label: (id: string) => s
       out.push({ key: `node:${r.nodeId}`, label: `Support tier on ${where}`, action: `${up ? 'Promote' : 'Demote'} ${p.name} on ${where}`, Icon: up ? ChevronUpIcon : ChevronDownIcon, run: () => changeRoster(a => staffApi.promote(a, p.id, r.nodeId, up)) })
     }
   }
+  // Instructor (LUI L7): writes Learning's courses and judges its disputes; the owner always is one.
+  if (up && !p.instructor) out.push({ key: 'instructor', label: 'Instructor', action: `Make ${p.name} an instructor`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { instructor: true })) })
+  if (!up && p.instructor) out.push({ key: 'instructor', label: 'Instructor', action: `${p.name} is no longer an instructor`, Icon: ChevronDownIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { instructor: false })), disabled: p.id === OWNER_ID ? 'The owner stays an instructor' : undefined })
   if (up && p.kind === 'helper') out.push({ key: 'kind', label: 'Helper to admin', action: `Make ${p.name} an admin`, Icon: ChevronUpIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { kind: 'admin' })) })
   if (!up && p.kind === 'admin') out.push({ key: 'kind', label: 'Admin to helper', action: `Make ${p.name} a helper`, Icon: ChevronDownIcon, run: () => changeRoster(a => staffApi.editPerson(a, p.id, { kind: 'helper' })), disabled: p.id === OWNER_ID ? 'The owner stays an admin' : undefined })
   const team = view.teams.find(t => t.id === p.teamId)

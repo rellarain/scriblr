@@ -36,6 +36,11 @@
   .lrCheckHead .lrBadge { margin-right: 0; }
   .lrCheckCovers { opacity: 0.85; }
   .lrCheckBar { display: flex; align-items: center; gap: var(--space-2); }
+  // A dispute under a checked question (L7): why it should count, then what was decided.
+  .lrDispute { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+  .lrDisputeLabel { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-small); font-weight: 700; }
+  .lrDisputeState { margin: var(--space-2) 0 0; font-size: var(--text-small); padding-left: var(--space-3); border-left: 3px solid var(--level-line); }
+  .lrDisputeState--approved, .lrDisputeState--declined { border-left-color: currentColor; }
   .lrQuiz, .lrCheck {
     .mkQuestion, .mkPullin { background: var(--level-wash-lo); }
     .mkOption--wrong, .mkOption--dim { color: inherit; }

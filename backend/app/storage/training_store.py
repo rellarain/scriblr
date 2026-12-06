@@ -9,16 +9,22 @@ exercise lists go, and the placeholder courses the first versions seeded are cle
 import json
 import shutil
 import threading
+import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
-from . import markup_migration, project_store, reader_store, training_practice
+from . import markup_migration, notifications_store, project_store, reader_store, training_disputes, training_practice
 from .facet_activity import local_now, slot_of
 from .schema import utcnow
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .training_schema import (
+    MAX_BODY,
+    MAX_DISPUTES,
+    DecisionIn,
+    Dispute,
+    DisputeIn,
     TimeDay,
     TimeWhere,
     DEFAULT_PASS_MARK,
@@ -55,6 +61,10 @@ class InvalidItemError(ValueError):
 class WaitError(ValueError):
     """A test or exam failed last time opens again only after its course's wait; the post-test opens once the rest of the course is complete; the
     pre-test is taken once, before the first article."""
+
+
+class DisputeError(ValueError):
+    """A dispute that cannot be sent or decided: the same answer is already waiting, or it was decided already (409)."""
 
 
 class NewerTrainingSchemaError(ValueError):
@@ -300,6 +310,7 @@ def _prune(progress: TrainingProgress, index: Index) -> None:
     progress.projects = {i: p for i, p in progress.projects.items() if index.get(i, ("",))[0] == "course"}
     progress.books = {i: b for i, b in progress.books.items() if index.get(i, ("",))[0] == "course"}
     progress.time = {i: t for i, t in progress.time.items() if index.get(i, ("",))[0] == "course"}
+    progress.disputes = [d for d in progress.disputes if index.get(d.key.split("#", 1)[0], ("",))[0] in QUESTION_OWNERS]
 
 
 def save_content(root: Path, draft: TrainingContentDraft) -> TrainingState:
@@ -323,6 +334,19 @@ def _mutate(root: Path, change: Callable[[TrainingContent, Index, TrainingProgre
         index = index_of(content)
         change(content, index, progress)
         _settle(content, progress)
+        _save_progress(root, progress)
+        return TrainingState(content=content, progress=progress)
+
+
+def _mutate_content(root: Path, change: Callable[[TrainingContent, Index, TrainingProgress], None]) -> TrainingState:
+    """As `_mutate`, and the courses are written too (a dispute's decision adds an answer under its question)."""
+    with _lock:
+        content = load_content(root)
+        progress = load_progress(root)
+        index = index_of(content)
+        change(content, index, progress)
+        _settle(content, progress)
+        _save_content(root, content)
         _save_progress(root, progress)
         return TrainingState(content=content, progress=progress)
 
@@ -608,7 +632,7 @@ def record_attempt(root: Path, assessment_id: str, score: float, answers: list[A
         passed = score >= mark
         now = _now()
         attempts = progress.attempts.setdefault(assessment_id, [])
-        attempts.append(Attempt(score=score, passed=passed, at=now))
+        attempts.append(Attempt(score=score, passed=passed, at=now, answers=[a for a in (answers or []) if a.key.split("#", 1)[0] in index]))
         del attempts[:-MAX_ATTEMPTS]
         _take_answers(content, index, progress, answers or [], assessment_id, now)
         if passed:
@@ -616,6 +640,141 @@ def record_attempt(root: Path, assessment_id: str, score: float, answers: list[A
             if parent is not None:
                 progress.completed.setdefault(parent, now)
     return _mutate(root, change)
+
+
+def dispute(root: Path, body: DisputeIn) -> TrainingState:
+    """A learner disputes an answer marked wrong, with why it should count (LUI L7). It waits for an instructor (the Office Inbox's Disputes)."""
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+        owner = body.key.split("#", 1)[0]
+        _require(index, owner, QUESTION_OWNERS, "quiz, test, exam or article's exercises")
+        _require(index, body.checkId, QUESTION_OWNERS, "quiz, test, exam or article's exercises")
+        if "#" not in body.key or not body.key.split("#", 1)[1]:
+            raise InvalidItemError("a question's key is its owner and its id: 'owner#id'")
+        if body.answer.strip().startswith("+"):
+            raise InvalidItemError("an answer starting with + cannot be an accepted answer (it would be read as a keyword check)")
+        if any(d.status == "waiting" and d.key == body.key and training_disputes.same_answer(body.answer, d.answer) for d in progress.disputes):
+            raise DisputeError("this answer to this question is already waiting for an instructor")
+        progress.disputes.append(Dispute(
+            id=f"dsp_{uuid.uuid4().hex[:10]}", key=body.key, checkId=body.checkId, answer=body.answer.strip(), credit=body.credit,
+            rationale=body.rationale.strip(), at=_now(),
+        ))
+        decided = [d for d in progress.disputes if d.status != "waiting"]
+        while len(progress.disputes) > MAX_DISPUTES and decided:
+            progress.disputes.remove(decided.pop(0))
+    return _mutate(root, change)
+
+
+def _owner_text(content: TrainingContent, owner_id: str) -> tuple[object, str] | None:
+    """The thing that holds a question's markup (an assessment, or an article's exercises), and the field it is in."""
+    for course in content.courses:
+        for x in course.exams:
+            if x.id == owner_id:
+                return x, "text"
+        for m in course.modules:
+            for t in m.tests:
+                if t.id == owner_id:
+                    return t, "text"
+            for lesson in m.lessons:
+                for q in lesson.quizzes:
+                    if q.id == owner_id:
+                        return q, "text"
+                for a in lesson.articles:
+                    if a.exercises.id == owner_id:
+                        return a.exercises, "text"
+    return None
+
+
+def _check_title(content: TrainingContent, index: Index, check_id: str) -> str:
+    kind = index.get(check_id, ("",))[0]
+    holder = _owner_text(content, check_id)
+    if kind == "exercises":
+        article = index[check_id][1]
+        title = next((a.title for c in content.courses for m in c.modules for lesson in m.lessons for a in lesson.articles if a.id == article), "")
+        return f"Exercises of {title}"
+    title = getattr(holder[0], "title", "") if holder else ""
+    return f"{kind.capitalize()}: {title}" if title else kind.capitalize()
+
+
+def decide_dispute(root: Path, dispute_id: str, decision: DecisionIn, by_id: str, by_name: str) -> TrainingState:
+    """An instructor approves a dispute (the answer is written under its question as an accepted answer, earning `credit`, with the rationale; every
+    kept attempt that gave it, and the latest answer, re-scored) or declines it (written as an answer that earns nothing, with why). The learner is
+    told in Notifications."""
+    notice: dict[str, str] = {}
+
+    def change(content: TrainingContent, index: Index, progress: TrainingProgress) -> None:
+        d = next((x for x in progress.disputes if x.id == dispute_id), None)
+        if d is None:
+            raise UnknownItemError(f"no dispute '{dispute_id}'")
+        if d.status != "waiting":
+            raise DisputeError(f"this dispute was {d.status} already")
+        if not decision.approve and not decision.explanation.strip():
+            raise InvalidItemError("a declined dispute needs its explanation")
+        owner, qid = d.key.split("#", 1)
+        holder = _owner_text(content, owner)
+        if holder is None:
+            raise UnknownItemError(f"no quiz, test, exam or exercises '{owner}'")
+        obj, field = holder
+        credit = decision.credit if decision.approve else 0.0
+        why = decision.explanation.strip() or ("Accepted after a learner’s dispute." if decision.approve else "")
+        text = training_disputes.add_answer(getattr(obj, field), qid, d.answer, credit, why)
+        if text is None:
+            raise UnknownItemError(f"no question '{qid}' in '{owner}'")
+        if len(text) > MAX_BODY:
+            raise InvalidItemError("the question's text would be too long with this answer")
+        setattr(obj, field, text)
+        rescored = 0
+        latest_score: float | None = None
+        if decision.approve:
+            # every kept attempt (of any check: a question can be drawn into several) that gave this answer, and the latest answer to the question
+            for check_id, attempts in progress.attempts.items():
+                assessment = _assessment(content, check_id)
+                mark = assessment.passMark if assessment else DEFAULT_PASS_MARK
+                for att in attempts:
+                    changed = False
+                    for a in att.answers:
+                        if a.key == d.key and a.credit is not None and a.credit < credit and training_disputes.same_answer(a.text, d.answer):
+                            a.credit = credit
+                            changed = True
+                    if not changed:
+                        continue
+                    att.score = training_disputes.rescore(a.credit for a in att.answers)
+                    was = att.passed
+                    att.passed = att.score >= mark
+                    rescored += 1
+                    if att.passed and not was:
+                        parent = index[check_id][1] if check_id in index else None
+                        if parent is not None:
+                            progress.completed.setdefault(parent, _now())
+                    if check_id == d.checkId and att is attempts[-1]:
+                        latest_score = att.score  # the latest sitting of the check disputed was re-scored: its new score is told
+            latest = progress.answers.get(d.key)
+            if latest and latest.credit is not None and latest.credit < credit and training_disputes.same_answer(latest.text, d.answer):
+                latest.credit = credit
+                if not progress.attempts.get(d.checkId):
+                    rescored += 1
+        d.status = "approved" if decision.approve else "declined"
+        d.decidedBy, d.decidedByName, d.decidedAt = by_id, by_name, _now()
+        d.awarded = credit if decision.approve else None
+        d.explanation = decision.explanation.strip()
+        d.rescored = rescored
+        title = _check_title(content, index, d.checkId)
+        if decision.approve:
+            share = "full credit" if credit >= 1 else "half credit" if abs(credit - 0.5) < 1e-9 else f"{round(credit * 100)}% credit"
+            score = f" Your score is now {latest_score:g}%." if latest_score is not None else ""
+            notice["text"] = f"Your dispute was accepted · {title}: “{d.answer}” now earns {share}.{score}"
+        else:
+            notice["text"] = f"Your dispute was declined · {title}: {d.explanation}"
+        notice["key"], notice["target"] = f"dispute:{d.id}", d.checkId
+
+    with _lock:
+        state = _mutate_content(root, change)
+    if notice:
+        text = notice["text"] if len(notice["text"]) <= 500 else notice["text"][:497] + "…"
+        notifications_store.push(root, [notifications_store.NewNotice(
+            key=notice["key"], kind="feedback", text=text,
+            open=notifications_store.NoticeOpen(page="learning", target=notice["target"], label="Open Learning"),
+        )])
+    return state
 
 
 def record_exercises(root: Path, exercises_id: str, answers: list[AnswerIn], done: bool) -> TrainingState:

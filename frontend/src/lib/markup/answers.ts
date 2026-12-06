@@ -31,6 +31,14 @@ export function allowedTypos(answer: string): number {
   return n < 5 ? 0 : n < 10 ? 1 : 2
 }
 
+// The answer that earns nothing (`{0%}`, a declined dispute) a typed answer matches, if it earns nothing from the others: its index, or -1.
+export function noCreditMatch(given: string, accepted: Array<{ text: string; credit: number }>): number {
+  if (bestCredit(given, accepted).credit > 0) return -1
+  const said = normalizeAnswer(given)
+  if (!said) return -1
+  return accepted.findIndex(a => a.credit === 0 && normalizeAnswer(a.text) !== '' && editDistance(said, normalizeAnswer(a.text)) <= allowedTypos(normalizeAnswer(a.text)))
+}
+
 // The credit a typed answer earns: the most of the accepted answers it matches (none: 0).
 export function bestCredit(given: string, accepted: Array<{ text: string; credit: number }>): { credit: number; match: number } {
   const said = normalizeAnswer(given)

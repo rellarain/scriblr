@@ -7,6 +7,7 @@ import { CheckIcon, PencilIcon, RestoreIcon, SparkleIcon } from '../../icons'
 import { recordAttempt, recordExercises, recordPretest } from './learningStore'
 import { answersOf, bankQuestions, coversOf, drawSitting, examSitting, isAnswered, nextTryAt, type SittingQuestion } from './learningSitting'
 import { useCheckTime } from './useActivityTime'
+import { DisputeBox } from './DisputeBox'
 
 // Taking a check in Learning (LUI L3). A quiz, test or exam is a sitting drawn from its bank (a new draw each time), every question on one page:
 // Submit scores it (choice, check boxes, accepted answers with their credit, keyword checks; free writing is kept, unscored) and keeps the
@@ -29,8 +30,8 @@ export function verdictOf(credit: number | null): string {
 }
 
 // One question: its number and kind, once checked how it did, and what it covers; the question and its controls (the review once checked),
-// and Hint while it is open.
-function CheckQuestion({ n, sq, covers, response, onChange, revealed, extra }: {
+// and Hint while it is open. `disputeIn`: the check it was answered in, where an answer marked wrong can be disputed once checked (L7).
+function CheckQuestion({ n, sq, covers, response, onChange, revealed, extra, disputeIn }: {
   n: number
   sq: SittingQuestion
   covers: string[]
@@ -38,6 +39,7 @@ function CheckQuestion({ n, sq, covers, response, onChange, revealed, extra }: {
   onChange: (r: Response) => void
   revealed: boolean
   extra?: ReactNode
+  disputeIn?: string
 }) {
   const [hints, setHints] = useState(0)
   const kind = questionKind(sq.q)
@@ -51,6 +53,7 @@ function CheckQuestion({ n, sq, covers, response, onChange, revealed, extra }: {
         {extra}
       </div>
       <QuestionView q={sq.q} response={response} onChange={onChange} revealed={revealed} hints={hints} />
+      {revealed && disputeIn && <DisputeBox n={n} sq={sq} response={response} checkId={disputeIn} />}
       {!revealed && sq.q.hints.length > 0 && (
         <div className="mkQuestionBar">
           <button type="button" className="mkIconBtn" aria-label="Hint" title={`Hint (${hints} of ${sq.q.hints.length})`} disabled={hints >= sq.q.hints.length} onClick={() => setHints(h => h + 1)}><SparkleIcon size={16} /></button>
@@ -115,6 +118,7 @@ export function LearningCheck({ content, course, progress, assessment, kind, mod
         <CheckQuestion
           key={sq.key} n={k + 1} sq={sq} covers={coversOf(course, sq)} revealed={revealed}
           response={responses[sq.key] ?? emptyResponse(sq.q)} onChange={r => setResponses(s => ({ ...s, [sq.key]: r }))}
+          disputeIn={mode !== 'pretest' && course.id in progress.enrolled ? assessment.id : undefined}
         />
       ))}
       <div className="lrCheckBar">
@@ -198,6 +202,7 @@ export function LearningExercises({ content, course, progress, exercisesId, text
           <CheckQuestion
             key={sq.key} n={k + 1} sq={sq} covers={[]} revealed={isDone || checked.has(sq.key)} response={response}
             onChange={r => setResponses(s => ({ ...s, [sq.key]: r }))}
+            disputeIn={course.id in progress.enrolled ? exercisesId : undefined}
             extra={isDone && questionKind(sq.q) === 'free'
               ? <button type="button" className="mkIconBtn" aria-label={`Revise question ${k + 1}`} title="Revise your writing" onClick={() => { setRevising(s => new Set([...s, sq.key])); setChecked(s => new Set([...s].filter(x => x !== sq.key))); setResponses(s => ({ ...s, [sq.key]: { kind: 'text', text: kept?.text ?? '' } })) }}><PencilIcon size={14} /></button>
               : undefined}

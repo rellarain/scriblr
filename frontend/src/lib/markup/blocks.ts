@@ -7,7 +7,8 @@ import { classifyLine, type CheckMarker, type HeadingLevel, type Line, type List
 // numbers 1.1, 1.2 under the nearest `>>` above (2.1 under item 2), or 1, 2, 3 under a `>` dot. A question is a `????` line and the check
 // lines after it, blank lines too; any other line ends it. Its kind is set by its first option: `???`/`??!` checkboxes, `??`/`?!` multiple
 // choice, `?` a text field (options of the other family are taken as that kind). An explanation belongs to the option above it.
-// A text field's `!` lines are its accepted answers: one ending `{50%}` earns that share, and `!!` under one says why it counts (its rationale);
+// A text field's `!` lines are its accepted answers: one ending `{50%}` earns that share (`{0%}`: an answer that earns nothing, shown with its `!!` to
+// whoever gives it, as a declined dispute is written), and `!!` under one says why it counts (its rationale);
 // `! + want, cost` is a keyword check instead (a longer answer earns the share of the terms it uses), and `!!` under it says what it looks for.
 // A text field with neither is free writing: kept, never scored. Line numbers count from 1.
 
@@ -140,7 +141,7 @@ export function groupBlocks(text: string): Parsed {
         } else {
           const credit = CREDIT.exec(words)
           const text = credit ? words.slice(0, credit.index).trim() : words
-          const accepted: AcceptedAnswer = { text, credit: credit ? Math.min(100, Math.max(1, Number(credit[1]))) / 100 : 1, why: [], line }
+          const accepted: AcceptedAnswer = { text, credit: credit ? Math.min(100, Math.max(0, Number(credit[1]))) / 100 : 1, why: [], line }
           q.answers.push(text)
           q.accepted.push(accepted)
           lastAnswer = accepted

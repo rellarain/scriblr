@@ -28,6 +28,7 @@ export const CHEAT_SHEET: CheatEntry[] = [
   { group: 'Knowledge checks', example: '? Type it here', meaning: 'A text field and its placeholder' },
   { group: 'Knowledge checks', example: '! An accepted answer', meaning: 'An answer the text field takes' },
   { group: 'Knowledge checks', example: '! A near answer {50%}', meaning: 'An answer that earns that share' },
+  { group: 'Knowledge checks', example: '! A wrong answer {0%}', meaning: 'An answer that earns nothing: its !! says why, to whoever gives it' },
   { group: 'Knowledge checks', example: '!! Why it counts', meaning: 'Explains the accepted answer above' },
   { group: 'Knowledge checks', example: '! + want, cost', meaning: 'A keyword check: the share of the terms used' },
   { group: 'Knowledge checks', example: '? Write it here (no ! line)', meaning: 'Free writing: kept, not scored' },

@@ -47,6 +47,10 @@ A quiz, test or exam is taken in its tab (`LearningCheck`, in place of the list,
 **An article's exercises** (`LearningExercises`, the Exercises tab) are all its questions, unshuffled: "1 of 3 answered" above them; **Check my answers** keeps the ones with an answer (`POST /api/training/exercises/{id}`), a question answered right (or, for free writing, written) stays answered and shows as such, and **Try again** opens the ones not right. **Free writing** is kept and can be revised (the pencil on it). Once every question is answered the article is done.
 
 
+## Disputes (L7)
+
+Under a checked question whose typed answer was marked wrong or earned only part (a fill-in or short answer; not a choice, check boxes, a keyword check or free writing, and not in the pre-test), a learner enrolled in the course can **dispute** it (`DisputeBox.tsx`): **Dispute question 2** (`FlagIcon`) opens *Why “overcome” should count* (a text box) with **Send to the instructors** (`OutboxIcon`, enabled once there is a reason) and **Cancel**. Sent, the question says *Disputed: waiting for an instructor.*; decided, *Your dispute was accepted: “overcome” now earns half credit.* (with the rationale) or *Your dispute was declined:* and why (`.lrDisputeState`, a rule in the level's line, the ink once decided). It is judged in the Office Inbox's Disputes ([Feedback](../Feedback/README.md)).
+
 ## Time (L6)
 
 Learning time is counted in **10-minute blocks** with activity on a course enrolled in: a click, key, wheel, scroll or typing on its pages (not the panels over them), a check being taken (every minute), and the Writer while its project is open. The server keeps the blocks by course and day (`progress.time`); a block counts once.

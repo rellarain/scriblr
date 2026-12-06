@@ -17,6 +17,8 @@ import './staff.scss'
 
 export const TIER_LABEL: Record<number, string> = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4' }
 export const KIND_LABEL: Record<PersonKind, string> = { helper: 'Helper', admin: 'Admin' }
+// A person's tier (or helper or admin), and Instructor when they are one (LUI L7).
+export const roleWords = (p: Person): string => `${p.tier ? TIER_LABEL[p.tier] : KIND_LABEL[p.kind]}${p.instructor ? ' · Instructor' : ''}`
 const PRIORITY_LABEL: Record<Priority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' }
 
 export function Frame({ label, children }: { label: string; children: (view: StaffView) => ReactNode }) {
@@ -82,7 +84,7 @@ export function RosterTables({ view, departmentId }: { view: StaffView; departme
                 {people.map(p => (
                   <tr key={p.id} className={p.active ? undefined : 'stInactive'}>
                     <th scope="row">{p.name}{!p.active && <span className="fbMuted"> (left)</span>}</th>
-                    <td>{p.tier ? TIER_LABEL[p.tier] : KIND_LABEL[p.kind]}</td>
+                    <td>{roleWords(p)}</td>
                     <td>{view.teams.find(t => t.id === p.teamId)?.name ?? ''}</td>
                     <td>{p.allotment ? `${p.allotment} h` : ''}</td>
                     <td>{p.supports.length || ''}</td>
@@ -191,7 +193,7 @@ export function AllotmentTable({ view, people }: { view: StaffView; people: Pers
           <tbody>
             {people.map(p => (
               <tr key={p.id}>
-                <th scope="row">{p.name} <span className="fbMuted">{p.tier ? TIER_LABEL[p.tier] : KIND_LABEL[p.kind]}</span></th>
+                <th scope="row">{p.name} <span className="fbMuted">{roleWords(p)}</span></th>
                 <td>{placeOf(view, p)}</td>
                 <td>
                   <div className="fbVerbs" role="group" aria-label={`Helper hours of ${p.name}`}>
@@ -349,7 +351,7 @@ export function TrainingPage({ personId }: { personId?: string } = {}) {
               const pick = picks[p.id] ?? ''
               return (
                 <section key={p.id} className="stGroup" aria-label={`Training of ${p.name}`}>
-                  <h3 className="fbLabel">{p.name} <span className="fbMuted">{p.tier ? TIER_LABEL[p.tier] : KIND_LABEL[p.kind]}</span></h3>
+                  <h3 className="fbLabel">{p.name} <span className="fbMuted">{roleWords(p)}</span></h3>
                   {p.training.length > 0 && (
                     <table className="stTable">
                       <thead><tr><th scope="col">Part of the app</th><th scope="col">Finished</th><th scope="col">Promoted</th><th scope="col"><span className="stHidden">Changes</span></th></tr></thead>

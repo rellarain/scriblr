@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { CheckIcon, CloseIcon, EyeIcon, SparkleIcon } from '../../assets/icons'
 import type { QuestionBlock } from '../../lib/markup/parse'
-import { keywordsUsed } from '../../lib/markup/answers'
+import { keywordsUsed, noCreditMatch } from '../../lib/markup/answers'
 import { answered, emptyResponse, questionKind, scoreQuestion, type Response } from '../../lib/markup/score'
 import { renderInline } from './renderInline'
 
@@ -39,17 +39,29 @@ export function QuestionView({ q, response, onChange, revealed, hints }: {
                 disabled={revealed} onChange={e => onChange({ kind: 'text', text: e.target.value })}
               />
             )}
-          {revealed && q.accepted.length > 0 && (
+          {revealed && q.accepted.some(a => a.credit > 0) && (
             <div className="mkAccepted">
               <p className="mkAcceptedList">
                 <span className="mkAcceptedLabel">Accepted:</span>{' '}
-                {q.accepted.map((a, k) => <span key={k} className="mkAcceptedAnswer">{a.text}{a.credit < 1 ? ` (${Math.round(a.credit * 100)}%)` : ''}</span>)}
+                {q.accepted.filter(a => a.credit > 0).map((a, k) => <span key={k} className="mkAcceptedAnswer">{a.text}{a.credit < 1 ? ` (${Math.round(a.credit * 100)}%)` : ''}</span>)}
               </p>
-              {q.accepted.filter(a => a.why.length > 0).map((a, k) => (
-                <p key={k} className="mkExplanation">{q.accepted.length > 1 && <b>{a.text}: </b>}{a.why.map((w, j) => <span key={j}>{j > 0 && <br />}{renderInline(w)}</span>)}</p>
+              {q.accepted.filter(a => a.credit > 0 && a.why.length > 0).map((a, k, shown) => (
+                <p key={k} className="mkExplanation">{shown.length > 1 && <b>{a.text}: </b>}{a.why.map((w, j) => <span key={j}>{j > 0 && <br />}{renderInline(w)}</span>)}</p>
               ))}
             </div>
           )}
+          {revealed && (() => {
+            // an answer that earns nothing ({0%}, a declined dispute), with why, to whoever gives it
+            const k = noCreditMatch(response.text, q.accepted)
+            if (k < 0) return null
+            const a = q.accepted[k]
+            return (
+              <div className="mkAccepted">
+                <p className="mkAcceptedList"><span className="mkAcceptedLabel">Not accepted:</span> <span className="mkAcceptedAnswer mkAcceptedAnswer--missing">{a.text}</span></p>
+                {a.why.length > 0 && <p className="mkExplanation">{a.why.map((w, j) => <span key={j}>{j > 0 && <br />}{renderInline(w)}</span>)}</p>}
+              </div>
+            )
+          })()}
           {revealed && q.keywords.length > 0 && (
             <div className="mkAccepted">
               <p className="mkAcceptedList">

@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { PracticeOut, TrainingAnswerIn, TrainingContentDraft, TrainingState, TrainingTimeWhere } from './types'
+import type { PracticeOut, TrainingAnswerIn, TrainingContentDraft, TrainingDecision, TrainingDisputeIn, TrainingState, TrainingTimeWhere } from './types'
 
 // Training: the courses and one learner's progress. Every call answers with the whole state.
 export function getTraining(): Promise<TrainingState> {
@@ -42,6 +42,16 @@ export function recordPretest(courseId: string, body: { skip: boolean; score?: n
 // The Reader book a reading course's practice is checked on.
 export function setBook(courseId: string, bookId: string): Promise<TrainingState> {
   return api.put<TrainingState>(`/training/books/${encodeURIComponent(courseId)}`, { bookId })
+}
+
+// A dispute of an answer marked wrong, with why it should count (LUI L7); it waits in the Office Inbox for an instructor.
+export function sendDispute(body: TrainingDisputeIn): Promise<TrainingState> {
+  return api.post<TrainingState>('/training/disputes', body)
+}
+
+// An instructor's decision on a dispute, acting as the staff member `adminId` (only an instructor may: 403).
+export function decideDispute(adminId: string, disputeId: string, decision: TrainingDecision): Promise<TrainingState> {
+  return api.post<TrainingState>(`/training/disputes/${encodeURIComponent(disputeId)}/decision`, decision, adminId ? { 'X-Admin-Id': adminId } : undefined)
 }
 
 // Activity on a course just now (LUI L6): its 10-minute slot counts as learning time, on its Learning pages or in the Writer on its project.

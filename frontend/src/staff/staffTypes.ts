@@ -19,6 +19,8 @@ export interface Person {
   // The console queues (channel ids) the person supports.
   supports: string[]
   training: TrainingRecord[]
+  // An instructor writes Learning's courses and judges its disputes (LUI L7); the owner always is one.
+  instructor?: boolean
   // Worked out per console (1 a helper promoted on it, 2 a helper promoted on its interface, 3 its channel support, 4 an admin
   // with helper hours promoted on it); here the highest anywhere, null none.
   tier: 1 | 2 | 3 | 4 | null
@@ -36,5 +38,5 @@ export interface StaffView {
   allotments: number[]
 }
 
-export type PersonPatch = Partial<Pick<Person, 'name' | 'kind' | 'active' | 'departmentId' | 'teamId' | 'allotment' | 'supports'>>
+export type PersonPatch = Partial<Pick<Person, 'name' | 'kind' | 'active' | 'departmentId' | 'teamId' | 'allotment' | 'supports' | 'instructor'>>
 export type GroupPatch = Partial<{ name: string; directorId: string | null; managerId: string | null; departmentId: string }>

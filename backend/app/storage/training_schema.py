@@ -303,6 +303,8 @@ class Attempt(BaseModel):
     score: float = Field(ge=0, le=100)
     passed: bool
     at: datetime = Field(default_factory=utcnow)
+    # The answers given in this sitting (LUI L7), so an approved dispute can re-score it; none on attempts kept before.
+    answers: list["AnswerIn"] = Field(default_factory=list, max_length=MAX_ANSWERS)
 
 
 class Answer(BaseModel):
@@ -345,6 +347,32 @@ class TimeDay(BaseModel):
     writer: list[Annotated[int, Field(ge=0, lt=SLOTS_A_DAY)]] = Field(default_factory=list)
 
 
+MAX_RATIONALE = 1000
+MAX_DISPUTES = 500
+DisputeStatus = Literal["waiting", "approved", "declined"]
+
+
+class Dispute(BaseModel):
+    """A learner's dispute of an answer marked wrong (LUI L7): the question (its key), where it was answered (a quiz, test or exam, or an article's
+    exercises), the answer and what it earned, and why it should count; then the instructor's decision."""
+
+    id: str = Field(min_length=1, max_length=40)
+    key: str = Field(min_length=3, max_length=200)
+    checkId: str = Field(min_length=1, max_length=120)
+    answer: str = Field(min_length=1, max_length=MAX_ANSWER)
+    credit: float = Field(default=0, ge=0, le=1)
+    rationale: str = Field(min_length=1, max_length=MAX_RATIONALE)
+    at: datetime = Field(default_factory=utcnow)
+    status: DisputeStatus = "waiting"
+    decidedBy: Optional[str] = None
+    decidedByName: str = ""
+    decidedAt: Optional[datetime] = None
+    # Approved: the share the answer now earns; the instructor's words (the rationale of an approval, why it is declined); attempts re-scored.
+    awarded: Optional[float] = Field(default=None, ge=0, le=1)
+    explanation: str = Field(default="", max_length=MAX_RATIONALE)
+    rescored: int = 0
+
+
 class TrainingProgress(BaseModel):
     """One learner's state. Ids that are no longer in the courses are dropped when the courses are saved."""
 
@@ -366,6 +394,8 @@ class TrainingProgress(BaseModel):
     books: dict[str, str] = Field(default_factory=dict)
     # Course id -> local day (YYYY-MM-DD) -> its learning time that day (LUI L6), kept for good.
     time: dict[str, dict[str, TimeDay]] = Field(default_factory=dict)
+    # The learner's disputes, oldest first (LUI L7).
+    disputes: list[Dispute] = Field(default_factory=list)
 
 
 class TrainingState(BaseModel):
@@ -396,6 +426,24 @@ class PretestIn(BaseModel):
 
 class BookIn(BaseModel):
     bookId: str = Field(min_length=1, max_length=120)
+
+
+class DisputeIn(BaseModel):
+    """A dispute as the learner sends it: the question's key, the check it was answered in, the answer and what it earned, and why it should count."""
+
+    key: str = Field(min_length=3, max_length=200)
+    checkId: str = Field(min_length=1, max_length=120)
+    answer: str = Field(min_length=1, max_length=MAX_ANSWER)
+    credit: float = Field(default=0, ge=0, lt=1)
+    rationale: str = Field(min_length=1, max_length=MAX_RATIONALE)
+
+
+class DecisionIn(BaseModel):
+    """An instructor's decision: approve (the answer earns `credit`, with an optional rationale) or decline (with why)."""
+
+    approve: bool
+    credit: float = Field(default=1, gt=0, le=1)
+    explanation: str = Field(default="", max_length=MAX_RATIONALE)
 
 
 class TimeIn(BaseModel):
@@ -433,3 +481,7 @@ class ExercisesIn(BaseModel):
 
     answers: list[AnswerIn] = Field(default_factory=list, max_length=MAX_ANSWERS)
     done: bool = False
+
+
+# Attempt names AnswerIn, defined after it.
+Attempt.model_rebuild()

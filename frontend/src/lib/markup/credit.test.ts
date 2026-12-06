@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestCredit, keywordsUsed } from './answers'
+import { bestCredit, keywordsUsed, noCreditMatch } from './answers'
 import { parseMarkup, type QuestionBlock } from './parse'
 import { questionKind, scoreQuestion, scoreQuiz } from './score'
 
@@ -11,10 +11,18 @@ const text = (t: string) => ({ kind: 'text' as const, text: t })
 describe('accepted answers with their credit and rationale', () => {
   it('reads a share at the end of an accepted answer, and what !! under it says', () => {
     const q = question('???? A need is what the character must ____ to change.\n? Type a word\n! face\n! learn {50%}\n!! Learning is half of facing.\n! know {0%}')
-    expect(q.accepted.map(a => [a.text, a.credit])).toEqual([['face', 1], ['learn', 0.5], ['know', 0.01]])
+    expect(q.accepted.map(a => [a.text, a.credit])).toEqual([['face', 1], ['learn', 0.5], ['know', 0]])
     expect(q.answers).toEqual(['face', 'learn', 'know'])
     expect(q.accepted[1].why).toHaveLength(1)
     expect(questionKind(q)).toBe('fill')
+  })
+
+  it('reads {0%} as an answer that earns nothing (a declined dispute, LUI L7), found only when nothing else earns', () => {
+    const accepted = [{ text: 'face', credit: 1 }, { text: 'overcome', credit: 0 }]
+    expect(bestCredit('overcome', accepted)).toEqual({ credit: 0, match: -1 })
+    expect(noCreditMatch('Ovecrome', accepted)).toBe(1)
+    expect(noCreditMatch('face', accepted)).toBe(-1)
+    expect(noCreditMatch('get', accepted)).toBe(-1)
   })
 
   it('earns the most of the accepted answers a typed answer matches, typos allowed as before', () => {

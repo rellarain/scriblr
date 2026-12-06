@@ -44,6 +44,7 @@ class PersonPatch(BaseModel):
     teamId: Optional[str] = None
     allotment: Optional[int] = None
     supports: Optional[list[str]] = None
+    instructor: Optional[bool] = None
 
 
 class TrainingBody(BaseModel):

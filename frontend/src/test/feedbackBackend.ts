@@ -3,12 +3,13 @@ import { consoleIds, createMockChannels } from '../designSystem/mockChannels'
 import { createMockFeedback } from '../designSystem/mockFeedback'
 import { createMockSupport } from '../designSystem/mockSupport'
 import { createMockNotifications } from '../designSystem/mockNotices'
+import { createMockLearning } from '../designSystem/mockLearning'
 
 // A stand-in for the feedback and Project Plan routes (`/api/feedback...`, `/api/project-plan...`) and the channel list (`/api/channels`, `/api/resources`) for tests: the
 // same pretend stores the design system uses (designSystem/mockFeedback.ts, mockChannels.ts), so a test drives a Help tile, the
 // Inbox or an Office page against answers shaped like the server's. The acting admin comes from the X-Admin-Id header, as on the
-// server. `calls` lists every request as "METHOD /path".
-export function feedbackBackend() {
+// server. `calls` lists every request as "METHOD /path". `learning`: a pretend Learning API (`/api/training`) too, for the Inbox's Disputes.
+export function feedbackBackend(opts: { learning?: ReturnType<typeof createMockLearning> } = {}) {
   const channels = createMockChannels()
   const node = (id: string) => (channels.channels().body as { nodes: Array<{ id: string; kind: string }> }).nodes.find(n => n.id === id)
   const feedback = createMockFeedback({ isTrainable: id => ['interface', 'console'].includes(node(id)?.kind ?? '') })
@@ -34,6 +35,7 @@ export function feedbackBackend() {
       : parts[0] === 'channels' ? channels.channels()
       : parts[0] === 'notifications' ? notifications.route(method, parts.slice(1), body)
       : parts[0] === 'resources' ? channels.resources(method, parts.slice(1), body)
+      : parts[0] === 'training' && opts.learning ? opts.learning.route(method, parts.slice(1), body)
       : { status: 404, body: { detail: `unexpected ${method} ${path}` } }
     return { ok: answer.status < 400, status: answer.status, statusText: answer.status < 400 ? 'OK' : 'Error', json: async () => answer.body }
   })

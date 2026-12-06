@@ -195,8 +195,8 @@ export function createMockFeedback(opts: { planSeed?: boolean; isTrainable?: (no
   type Stored = Omit<Person, 'tier'>
   const promotedBy = (nodeId: string, by: string | null = 'adm-sam') => ({ nodeId, finishedAt: '2026-11-02T10:00:00.000Z', promotedBy: by, promotedAt: by ? '2026-11-03T10:00:00.000Z' : null })
   const people: Stored[] = [
-    { id: OWNER, name: 'Owner', kind: 'admin', active: true, departmentId: null, teamId: null, allotment: 30, supports: [], training: [] },
-    { id: 'adm-dana', name: 'Dana Ruiz', kind: 'admin', active: true, departmentId: 'dep-product', teamId: 'team-writing', allotment: null, supports: ['writer/draft'], training: [] },
+    { id: OWNER, name: 'Owner', kind: 'admin', active: true, departmentId: null, teamId: null, allotment: 30, supports: [], training: [], instructor: true },
+    { id: 'adm-dana', name: 'Dana Ruiz', kind: 'admin', active: true, departmentId: 'dep-product', teamId: 'team-writing', allotment: null, supports: ['writer/draft'], training: [], instructor: true },
     { id: 'adm-lee', name: 'Lee Park', kind: 'admin', active: true, departmentId: 'dep-product', teamId: 'team-reading', allotment: 10, supports: ['reader/library', 'reader/nook'], training: [] },
     { id: 'adm-sam', name: 'Sam Ortiz', kind: 'admin', active: true, departmentId: 'dep-support', teamId: 'team-help', allotment: 10, supports: [], training: [promotedBy('writer/draft')] },
     { id: 'hlp-ari', name: 'Ari Chen', kind: 'helper', active: true, departmentId: 'dep-support', teamId: 'team-help', allotment: 20, supports: [], training: [promotedBy('writer/draft'), promotedBy('writer')] },
@@ -269,6 +269,7 @@ export function createMockFeedback(opts: { planSeed?: boolean; isTrainable?: (no
       if (!pp) throw new Refused(404, `No staff member ${id}`)
       if (pp.id === OWNER && body.active === false) throw new Refused(400, 'The owner cannot be termed.')
       if (pp.id === OWNER && 'kind' in body && body.kind !== 'admin') throw new Refused(400, 'The owner stays an admin.')
+      if (pp.id === OWNER && body.instructor === false) throw new Refused(400, 'The owner stays an instructor.')
       if ('allotment' in body && body.allotment !== null && ![5, 10, 20, 30].includes(Number(body.allotment))) throw new Refused(400, 'Helper hours are 5, 10, 20 or 30 a week.')
       Object.assign(pp, body)
       // someone who left, or was made a helper, leads nothing

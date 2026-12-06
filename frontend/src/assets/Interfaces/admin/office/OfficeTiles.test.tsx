@@ -40,10 +40,10 @@ describe('the Office tiles', () => {
     expect(within(tabs()).getByRole('tab', { name: 'Explication' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it("Desk's Inbox is where feedback is checked before it goes to Voting", async () => {
+  it("Desk's Inbox is where feedback is checked before it goes to Voting, and where Learning's disputes wait (L7)", async () => {
     render(<DeskTile host={host} />)
     expect(await screen.findByRole('navigation', { name: 'Inbox sections' })).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Inbox sections' })).getAllByRole('button').map(b => b.getAttribute('title'))).toEqual(['Check', 'Verbs'])
+    expect(within(screen.getByRole('navigation', { name: 'Inbox sections' })).getAllByRole('button').map(b => b.getAttribute('title'))).toEqual(['Check', 'Disputes', 'Verbs'])
   })
 
   it("Desk's Toning sets a message's tone and its Explication what it is about and what should happen", async () => {
@@ -90,6 +90,20 @@ describe('the Office tiles', () => {
     await waitFor(() => expect(person('adm-lee')).toMatchObject({ teamId: 'team-help', departmentId: 'dep-support' }))
     fireEvent.click(screen.getByRole('button', { name: 'Take Noor Haddad off Help desk' }))
     await waitFor(() => expect(person('hlp-noor')?.teamId).toBeNull())
+  })
+
+  it('Admin/Helper makes someone an instructor and takes it back, but the owner stays one (LUI L7)', async () => {
+    render(<StaffTile host={host} />)
+    const picker = await screen.findByRole('combobox', { name: 'Staff member' })
+    fireEvent.change(picker, { target: { value: 'hlp-noor' } })
+    openTab('Promote')
+    fireEvent.click(await screen.findByRole('button', { name: 'Make Noor Haddad an instructor' }))
+    await waitFor(() => expect(person('hlp-noor')?.instructor).toBe(true))
+    openTab('Demote')
+    fireEvent.click(await screen.findByRole('button', { name: 'Noor Haddad is no longer an instructor' }))
+    await waitFor(() => expect(person('hlp-noor')?.instructor).toBe(false))
+    fireEvent.change(picker, { target: { value: 'owner' } })
+    expect(await screen.findByRole('button', { name: 'Owner is no longer an instructor' })).toBeDisabled()
   })
 
   it("Admin/Helper promotes on a console and to admin, demotes an admin to helper (who then leads nothing), and never terms the owner", async () => {

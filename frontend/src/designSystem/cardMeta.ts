@@ -10,7 +10,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
-    summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning; the exam as the pre-test and the post-test, and the certificate; the course project, each practice checked on it (Met or Not yet) and Open in the Writer; the time learned, and the Desk’s Time this week against the study sessions.',
+    summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning; the exam as the pre-test and the post-test, and the certificate; the course project, each practice checked on it (Met or Not yet) and Open in the Writer; the time learned, and the Desk’s Time this week against the study sessions; disputing an answer marked wrong.',
   },
   {
     id: 'split-tiles', dir: 'SplitTiles', title: 'Tiles, split grid and dividers', group: 'Layout', height: 520,
@@ -54,7 +54,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'feedback', dir: 'Feedback', title: 'Feedback: from the Help tile to voting', group: 'Feedback', height: 720,
-    summary: "The feedback pipeline up to the Project Plan: a console's Help tile (guides, Send feedback as a statement, a chat with the people who support the console, My feedback with where each stands and the questions asked of you), the Helper's side of a chat, the Queue console (the switchboard by tier, and each queue's people, chats and levels for admins), the Helper's schedule, the Helper's Inbox (check each message's subject, verb and tone), the Office's Voting and Channel Management (the statements, lumped by subject and verb, with votes and corrections) and the user's Notifications.",
+    summary: "The feedback pipeline up to the Project Plan: a console's Help tile (guides, Send feedback as a statement, a chat with the people who support the console, My feedback with where each stands and the questions asked of you), the Helper's side of a chat, the Queue console (the switchboard by tier, and each queue's people, chats and levels for admins), the Helper's schedule, the Helper's Inbox (check each message's subject, verb and tone; Learning's disputes, approved for a share of credit or declined with why), the Office's Voting and Channel Management (the statements, lumped by subject and verb, with votes and corrections) and the user's Notifications.",
   },
   {
     id: 'project-plan', dir: 'ProjectPlan', title: 'Project Plan: plans per part of the app', group: 'Feedback', height: 720,
@@ -62,7 +62,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'staff', dir: 'Staff', title: 'Staff: roster, organisation and SLA', group: 'Feedback', height: 640,
-    summary: 'Admin > Office and Configuration > SLA: one roster by department and support tier, departments and teams with their directors and managers, helper hours, hiring and terming, and the time plan work has per priority before it goes up.',
+    summary: 'Admin > Office and Configuration > SLA: one roster by department and support tier, departments and teams with their directors and managers, helper hours, instructors, hiring and terming, and the time plan work has per priority before it goes up.',
   },
   {
     id: 'office', dir: 'Office', title: 'Office: seven tiles with tabs', group: 'Feedback', height: 640,
@@ -106,7 +106,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'markup', dir: 'Markup', title: 'Markup: the editor and the formatted text', group: 'Controls', height: 760,
-    summary: "Scriblr's own markup for Resources articles and Learning lessons: headings from ###### down to #, lists from > to >>>>, quotes, bold and italic, and knowledge checks (partial credit, keyword checks, free writing); the editor's Write, Read-only and Side by side views, its checks and cheat sheet, and Copy as plain text.",
+    summary: "Scriblr's own markup for Resources articles and Learning lessons: headings from ###### down to #, lists from > to >>>>, quotes, bold and italic, and knowledge checks (partial credit, answers that earn nothing with why, keyword checks, free writing); the editor's Write, Read-only and Side by side views, its checks and cheat sheet, and Copy as plain text.",
   },
   {
     id: 'reader', dir: 'Reader', title: 'Reader: pages, rails and consoles', group: 'Reader', height: 760,

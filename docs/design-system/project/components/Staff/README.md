@@ -16,6 +16,7 @@ Code: `admin/office/StaffPages.tsx` (`RosterPage`, `DepartmentsPage`, `Allotment
 
   Someone with no tier on a console does not take its chats. The roster shows the highest tier a person has anywhere; someone who left has none.
 - **Promotion** follows training: a finished training on an interface or a console is recorded, then a director promotes the person on it (the director of their department, or any director when they have none). Until Learning keeps records per staff member, finishing is recorded by hand on Monitor Training.
+- **Instructor** (LUI L7): a staff role on top of helper or admin; an instructor writes Learning's courses and judges its disputes (the Inbox's Disputes). It is given and taken back on Admin/Helper's **Promote** and **Demote** (*Make Noor Haddad an instructor*); the owner always is one. The roster shows it after the tier (*Tier 2 · Instructor*).
 - **Helper hours**: 5, 10, 20 or 30 a week, given by the Office.
 - **SLA**: hours per priority (urgent 4 h, high 1 day, normal 3 days, low 7 days to begin with).
 
