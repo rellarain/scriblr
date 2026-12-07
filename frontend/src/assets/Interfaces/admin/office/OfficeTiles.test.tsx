@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getStaffState } from '../../../../feedback/staffStore'
 import { getRosterState } from '../../../../staff/rosterStore'
 import { feedbackBackend } from '../../../../test/feedbackBackend'
 import { ChannelTile, DepartmentTile, DeskTile, StaffTile, TeamTile, UserTile } from './OfficeTiles'
+import InboxSection from './inbox/InboxSection'
 
 vi.setConfig({ testTimeout: 30000 })
 
@@ -25,8 +26,8 @@ const statements = () => screen.getAllByRole('region').map(r => r.getAttribute('
 describe('the Office tiles', () => {
   it('puts the tabs in the title bar, opens one by click or arrow keys, and remembers the open one', async () => {
     const { unmount } = render(<DeskTile host={host} />)
-    expect(within(tabs()).getAllByRole('tab').map(t => t.getAttribute('aria-label'))).toEqual(['Inbox', 'Voting', 'Toning', 'Explication'])
-    expect(within(tabs()).getByRole('tab', { name: 'Inbox' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(tabs()).getAllByRole('tab').map(t => t.getAttribute('aria-label'))).toEqual(['Voting', 'Toning', 'Explication'])
+    expect(within(tabs()).getByRole('tab', { name: 'Voting' })).toHaveAttribute('aria-selected', 'true')
     // the tabs are not in the body
     expect(screen.getByRole('tabpanel').contains(tabs())).toBe(false)
     openTab('Toning')
@@ -40,8 +41,12 @@ describe('the Office tiles', () => {
     expect(within(tabs()).getByRole('tab', { name: 'Explication' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it("Desk's Inbox is where feedback is checked before it goes to Voting, and where Learning's disputes wait (L7)", async () => {
+  it("Desk keeps Voting, Toning and Explication; the Inbox, where feedback is checked and Learning's disputes wait (L7), is AUI's own console now (SH4)", async () => {
     render(<DeskTile host={host} />)
+    expect(within(tabs()).queryByRole('tab', { name: 'Inbox' })).toBeNull()
+    for (const name of ['Voting', 'Toning', 'Explication']) expect(within(tabs()).getByRole('tab', { name })).toBeInTheDocument()
+    cleanup()
+    render(<InboxSection />)
     expect(await screen.findByRole('navigation', { name: 'Inbox sections' })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Inbox sections' })).getAllByRole('button').map(b => b.getAttribute('title'))).toEqual(['Check', 'Disputes', 'Verbs'])
   })

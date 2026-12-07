@@ -2,7 +2,8 @@ import type { ComponentType } from 'react'
 import type { IconProps } from '../../assets/icons'
 import { dragJustEnded, startBarDrag } from './tileDragBus'
 
-export interface BarTile { id: string; label: string; Icon: ComponentType<IconProps> }
+// `tall`: a button as tall as what it holds (a meter: AUI's Outbox and Inbox in its rail).
+export interface BarTile { id: string; label: string; Icon: ComponentType<IconProps>; tall?: boolean }
 
 // A console's tab bar: one icon per tile, pressed while the tile is open and not while it is minimized. Press one to open
 // or minimize that tile; drag a tile onto the bar to minimize it, or an icon out of it to put the tile back in the layout.
@@ -21,7 +22,7 @@ function TileTabBar({ gridId, tiles, isOpen, onToggle, label = 'Tiles', size = 1
         const on = isOpen(t.id)
         return (
           <button
-            key={t.id} type="button" data-tab-id={t.id} className={on ? 'tileTabBtn tileTabBtn--on' : 'tileTabBtn'} aria-label={t.label} title={t.label} aria-pressed={on}
+            key={t.id} type="button" data-tab-id={t.id} className={['tileTabBtn', on ? 'tileTabBtn--on' : '', t.tall ? 'tileTabBtn--tall' : ''].filter(Boolean).join(' ')} aria-label={t.label} title={t.label} aria-pressed={on}
             onPointerDown={e => { if (e.button === 0) startBarDrag(gridId, t.id, e) }}
             onClick={() => { if (!dragJustEnded()) onToggle(t.id) }}
           >

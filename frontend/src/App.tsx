@@ -5,7 +5,8 @@ import './App.scss'
 import './shell/shell.scss'
 import WUI from './assets/Interfaces/WUI'
 import VUI from './assets/Interfaces/VUI'
-import AUI, { AUI_CONSOLE_IDS } from './assets/Interfaces/AUI'
+import AUI, { AUI_CONSOLE_IDS, AUI_RAIL_IDS } from './assets/Interfaces/AUI'
+import { useRailSetup } from './assets/Interfaces/admin/railSetup'
 import HUI from './assets/Interfaces/HUI'
 import ShellBar from './shell/ShellBar'
 import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
@@ -92,7 +93,10 @@ function App() {
   const huiPx = helperOpen && huiShown.length > 0 ? huiTarget : 0
   const auiRoom = Math.max(0, panelRoom - huiPx)
   const auiTarget = panelWidth(auiSize, auiRoom)
-  const aui = usePanelConsoles('aui', AUI_CONSOLE_IDS, consoleRoom(auiTarget))
+  const auiAll = usePanelConsoles('aui', AUI_CONSOLE_IDS, consoleRoom(auiTarget))
+  // A console the admin hid from the rail (AUI's Settings) is not open.
+  const [auiSetup] = useRailSetup(AUI_RAIL_IDS)
+  const aui = { ...auiAll, open: auiAll.open.filter(id => !auiSetup.hidden.includes(id)) }
   const auiPx = isAdmin && aui.open.length > 0 ? auiTarget : 0
   // The drawer under the UUI bar: UUI (the account card) or the Schedule (the Clock), one at a time.
   const [drawer, setDrawer] = useState<DrawerKind | null>(null)
@@ -124,7 +128,7 @@ function App() {
         if (huiOpenCount === 0) setHuiOpen('queue', true)
       } else if (page === 'admin') {
         if (!isAdmin) return
-        if (auiOpenCount === 0) setAuiOpen('dashboard', true)
+        if (auiOpenCount === 0) setAuiOpen('inbox', true)
       } else return
       setDrawer(null)
     }

@@ -12,7 +12,7 @@ Code: `admin/office/OfficeTiles.tsx` (one component per tile), `admin/office/Tab
 | Department | `BuildingIcon` | department | Details (name, director, counts) · Roster · Schedule (everyone's helper time) · Analytics · Teams (add, rename, set the manager, delete an empty one) |
 | Team | `PeopleIcon` | team | Assignment (the roles of its admins) · Allotment (its people's helper hours) · Schedule (everyone's helper time) · Performance · Members (add, take off, the manager) · Applications |
 | Channel | `FilterIcon` | console | Queue analytics · Resource analytics · Helper-checked feedback (Channel Management for that console) |
-| Desk | `DeskIcon` | none | Inbox (feedback to check, and the verbs; see [Feedback](../Feedback/README.md)) · Voting · Toning (each message's tone) · Explication (what each message is about and what should happen) |
+| Desk | `DeskIcon` | none | Voting · Toning (each message's tone) · Explication (what each message is about and what should happen) |
 | Admin/Helper | `ClipboardIcon` | staff member | Training · Performance · Activity · Flags · Promote · Demote · Term · Allot hours |
 | User | `UserIcon` | user (the writer and whoever asked for support) | Engagement · Learning · Hire |
 
@@ -41,3 +41,5 @@ Code: `admin/office/OfficeTiles.tsx` (one component per tile), `admin/office/Tab
 - Don't put a tile's tabs in its body: they go in its title bar.
 - Don't explain a part on screen: what each does is on the Office's Help page.
 - Don't fill a part with made-up numbers: until the app has the data, it says what it will hold.
+
+The Desk's Inbox (feedback to check, Learning's disputes and the verbs; see [Feedback](../Feedback/README.md)) is AUI's own **Inbox** console since the shell round (SH4), at the top of AUI's rail ([App shell](../AppShell/README.md)).

@@ -39,6 +39,8 @@ export interface AreaTile {
   help?: ReactNode
   // A Close button in the title bar (a panel's console: closing it from here is closing it from its rail).
   onClose?: () => void
+  // How its tab in the area's rail looks, when not its icon and title: AUI's Outbox and Inbox are tall meters, named with their counts (SH4).
+  rail?: { label: string; Icon: ComponentType<IconProps>; tall?: boolean }
 }
 
 // The tiles in two columns that alternate down the list (the first, third ... on the left), the rows of a column
@@ -362,7 +364,7 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
   const rail = (
     <TileTabBar
       gridId={gridId} label={label ? `${label} tabs` : 'Tile tabs'} isOpen={isOpen} onToggle={toggle} size={barHost === undefined ? iconSize ?? 18 : 18}
-      tiles={layout.tabOrder.map(id => tiles.find(t => t.id === id)).filter((t): t is AreaTile => Boolean(t && t.Icon && !t.railless)).map(t => ({ id: t.id, label: t.title, Icon: t.Icon! }))}
+      tiles={layout.tabOrder.map(id => tiles.find(t => t.id === id)).filter((t): t is AreaTile => Boolean(t && t.Icon && !t.railless)).map(t => ({ id: t.id, label: t.rail?.label ?? t.title, Icon: t.rail?.Icon ?? t.Icon!, tall: t.rail?.tall }))}
     />
   )
   // In the title bar of the console tile that holds the area: the rail goes there (nowhere until the bar has drawn its slot).

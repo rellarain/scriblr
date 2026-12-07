@@ -1,0 +1,25 @@
+// AUI's Settings console (AdminSettings.tsx): the theme tokens only (inside AUI its scope, shell/shell.scss .shellScope, points them at accent 1's
+// panel colour, with white ink). Rows are a black recess, and what is hovered in them a deeper black recess, never a white wash on black.
+.auiSettings { display: flex; flex-direction: column; gap: var(--space-4); font-size: var(--text-ui); color: var(--ink); accent-color: var(--accent); }
+.auiSettingsGroup { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.auiSettingsHead { margin: 0; padding: 0; font-size: var(--text-small); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-muted); }
+.auiSettingsBtn {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-button);
+  background: var(--ov-sink-2); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+  &:hover { background: var(--ov-sink-3); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+.auiRailList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.auiRailRow { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; background: var(--ov-sink-1); }
+.auiRailShow { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.auiSettingsIcon {
+  width: 32px; height: 32px; flex: 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-button); background: transparent; color: inherit;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  &:hover:not(:disabled) { background: var(--ov-sink-2); }
+  &:disabled { opacity: 0.4; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+.auiSettingsChoice { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+.auiSettingsNote { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
+// The app resets inputs (no appearance): the ticks and choices here are the browser's own, in the accent (white inside AUI).
+.auiSettings input[type='checkbox'], .auiSettings input[type='radio'] { appearance: auto; width: 16px; height: 16px; margin: 0; flex: 0 0 auto; cursor: pointer; accent-color: var(--accent); }

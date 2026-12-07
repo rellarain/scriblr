@@ -46,7 +46,7 @@ Plan work is due within its priority's SLA, counted from when it was assigned. T
 - **A team's item** nobody claimed goes to the manager, who must do it.
 - **A department's item** no manager claimed waits for the director to hand it out.
 
-Cards show the time left or how late the item is ("3 h left", "2 days late, up to Sam Ortiz"). My work lists what came up to you first.
+Cards show the time left or how late the item is ("3 h left", "2 days late, up to Sam Ortiz"). The Outbox (AUI's rail; My work in the design system's Project Plan) lists what came up to you first.
 
 Work can be assigned to a person, a team or a department. Team members claim a team's work; a department's work is claimed by its managers and director.
 

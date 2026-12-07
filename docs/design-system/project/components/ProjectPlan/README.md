@@ -19,7 +19,7 @@ Each item has a title, a status (To do, Claimed, In progress, Done), a priority 
   - its statements as statement cards, the undecided first. Each card has a note field, **Accept** (`CheckIcon`) and **Veto** (`CloseIcon`). Accepting also adds a task that answers the statement. A decided statement can be put back in voting (`RestoreIcon`).
   - its plan, nested: each item's grip (drag, or Alt+Up / Alt+Down, to reorder), kind, title, how many of its tasks are done, delete (`TrashIcon`), status, priority, assignee, dates, claim (`HandIcon`). A container has fold and add buttons for what it may hold.
   - add buttons for a procedure, a process, a task or a routine at the top.
-- **My work**: three lists of cards.
+- **My work**: three lists of cards (the design system's view; in the app its lists are AUI's **Outbox**, Came up to me and Mine, and **Inbox**, To claim and Done, since the shell round, SH4).
   - **Mine**: assigned to me or claimed by me, most urgent first.
   - **To claim**: nobody's, not done.
   - **Done**: what I finished.

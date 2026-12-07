@@ -361,30 +361,44 @@ function Moves({ item }: { item: PlanItem }) {
   )
 }
 
-export function MyWorkPage() {
+// Your work's lists (planLogic.ts myWork): what came up to you late, yours, what no one has claimed, and what you finished.
+type WorkList = 'cameUp' | 'mine' | 'open' | 'done'
+const WORK_LISTS: Record<WorkList, { label: string; empty: string }> = {
+  cameUp: { label: 'Came up to me', empty: '' },
+  mine: { label: 'Mine', empty: 'Nothing assigned to you.' },
+  open: { label: 'To claim', empty: 'Nothing waiting.' },
+  done: { label: 'Done', empty: 'Nothing finished yet.' },
+}
+
+// A page of some of those lists; Came up to me only when something has.
+function WorkPage({ label, lists }: { label: string; lists: WorkList[] }) {
   return (
-    <Frame label="My work">
+    <Frame label={label}>
       {(view, bundle) => {
         const w = myWork(view.items, view.me)
-        const list = (label: string, items: PlanItem[], empty: string) => (
-          <section className="fbList" aria-label={label}>
-            <h3 className="fbLabel">{label} ({items.length})</h3>
-            {items.length === 0 && <p className="fbMuted">{empty}</p>}
-            {items.map(i => <ItemCard key={i.id} item={i} bundle={bundle}><Moves item={i} /></ItemCard>)}
-          </section>
-        )
         return (
           <div className="plColumns">
-            {w.cameUp.length > 0 && list('Came up to me', w.cameUp, '')}
-            {list('Mine', w.mine, 'Nothing assigned to you.')}
-            {list('To claim', w.open, 'Nothing waiting.')}
-            {list('Done', w.done, 'Nothing finished yet.')}
+            {lists.filter(k => k !== 'cameUp' || w.cameUp.length > 0).map(k => (
+              <section key={k} className="fbList" aria-label={WORK_LISTS[k].label}>
+                <h3 className="fbLabel">{WORK_LISTS[k].label} ({w[k].length})</h3>
+                {w[k].length === 0 && <p className="fbMuted">{WORK_LISTS[k].empty}</p>}
+                {w[k].map((i: PlanItem) => <ItemCard key={i.id} item={i} bundle={bundle}><Moves item={i} /></ItemCard>)}
+              </section>
+            ))}
           </div>
         )
       }}
     </Frame>
   )
 }
+
+// All four lists (the Project Plan's My work before the shell round, kept for the design system's Project Plan page).
+export const MyWorkPage = () => <WorkPage label="My work" lists={['cameUp', 'mine', 'open', 'done']} />
+// AUI's Outbox (the shell round, SH4): the work you claimed or were given, and what came up to you.
+export const OutboxPage = () => <WorkPage label="Outbox" lists={['cameUp', 'mine']} />
+// AUI's Inbox: the plan work no one has claimed, and your finished work, to put into use.
+export const ClaimPage = () => <WorkPage label="To claim" lists={['open']} />
+export const DonePage = () => <WorkPage label="Done" lists={['done']} />
 
 export function TimelinePage() {
   const { index } = useChannels()
