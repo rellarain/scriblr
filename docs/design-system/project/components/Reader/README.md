@@ -45,7 +45,7 @@ A plan is $6 a month with one credit; each extra credit is $2 (3 extra is $12 fo
 
 ## Tokens
 
-`level-fill-<hue>` (a page and its consoles' steps), `level-ink` (white on a level), `ov-sink-1..3` (chips, bar tracks), `ov-lift-1..3` (washes), `accent` and `zone-on-accent` (the primary button, an open console's icon, a full one, the calendar's days), `paper` / `paper-ink` / `paper-line` / `paper-soft` (dialogs), `alert` and `on-alert` (errors, and the unread count on the bell), `scrim`.
+`level-fill-<hue>` (a page and its consoles' steps), `level-ink` (white on a level), `ov-sink-1..3` (chips, bar tracks; a meter's track is the page's deepest step instead, the fill with 40% black, because its fill is a wash of the white ink), `ov-lift-1..3` (washes), `accent` and `zone-on-accent` (the primary button, an open console's icon, a full one, the calendar's days), `paper` / `paper-ink` / `paper-line` / `paper-soft` (dialogs), `alert` and `on-alert` (errors, and the unread count on the bell), `scrim`.
 
 ## You provide
 

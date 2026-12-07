@@ -7,7 +7,7 @@ import {
   BLACK, TEXT_TARGET, WHITE, mixRgb, oklchHueOf, oklchToRgb, over, ratioOf, ratioOfRgb, rgbOf, type RGB,
 } from './readable'
 import {
-  ANSWER_KIND_ALPHA, BLOCK_MIX, CAL_STEPS, ROLE_COLOR, ROLE_HUES, DISLIKE_BAR_SATURATIONS, FACET_COLOR, INK_STRENGTH, LIFT_ALPHA, LIFT_ALPHA_LIGHTEST, LIKE_BAR_SATURATIONS, NAV_CHIP_INK_ALPHA, PAPER_LOOKS, PLOT_SUBTLE_ALPHA, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
+  ANSWER_KIND_ALPHA, BLOCK_MIX, CAL_STEPS, ROLE_COLOR, ROLE_HUES, DISLIKE_BAR_SATURATIONS, FACET_COLOR, INK_STRENGTH, LIFT_ALPHA, LIKE_BAR_SATURATIONS, NAV_CHIP_INK_ALPHA, PAPER_LOOKS, PLOT_SUBTLE_ALPHA, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
   fillInk, pageTone, paperAccents, paperGrounds, paperInks, resolvePalette, shadeK, toneMarks, zoneInk,
 } from './zoneLooks'
 import type { ZoneKey, ZonePalette } from './types'
@@ -243,9 +243,9 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     worstChipFill = Math.min(worstChipFill, chipOnFills(h))
     worstParentChip = Math.min(worstParentChip, parentChipAt(h))
     worstCategory = Math.min(worstCategory, ratioOfRgb(ink, rgbOf(hsl(h, colors.theme.s * SAT_QUIET, colors.theme.l))))
-    // The card of an answer inherited from a category (a lift of the ink at 8%) in the node's field group (a recess of black at 16%) on the category's colour.
+    // The card of an answer inherited from a category (a recess of black at 16%) in the node's field group (another, black on black) on the category's colour.
     const group = over(BLACK, SINK_ALPHAS[1] * shadeK(look.mode), rgbOf(hsl(h, colors.theme.s * SAT_QUIET, colors.theme.l)))
-    const card = over(ink, LIFT_ALPHA_LIGHTEST, group)
+    const card = over(BLACK, SINK_ALPHAS[1] * shadeK(look.mode), group)
     worstAnswerKind = Math.min(worstAnswerKind, ratioOfRgb(over(ink, ANSWER_KIND_ALPHA, card), card))
     // A value's card and a plotpoint's tile lie on the category's colour (a Compare tile under the pointer keeps it and gains a ring).
     const quiet = rgbOf(hsl(h, colors.theme.s * SAT_QUIET, colors.theme.l))

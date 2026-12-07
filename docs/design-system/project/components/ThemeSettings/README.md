@@ -32,7 +32,7 @@ There is no switch for time-based theming. With **two or more times of day on** 
 
 ## Tokens
 
-`surface-*`, `accent`, `accent-hover`, `ov-sink-*`, `ov-lift-2`, `hairline`, `ink`, `ink-muted`; the hue swatches and shade strips are the account's own colours at the zone's saturation and lightness (the number inside a swatch is `fillInk`, whichever ink reads better). The audit covers the number on a swatch (`hue-swatch-count`) and the card header's text on its sky, on and off (`sky-text`, `sky-text-off`).
+`surface-*`, `accent`, `accent-hover`, `ov-sink-*` (the card, the draft bar and the buttons, which deepen to `ov-sink-3` on hover: the card is a recess, so a lift would be a white overlay on it in a dark zone), `hairline`, `ink`, `ink-muted`; the hue swatches and shade strips are the account's own colours at the zone's saturation and lightness (the number inside a swatch is `fillInk`, whichever ink reads better). The audit covers the number on a swatch (`hue-swatch-count`) and the card header's text on its sky, on and off (`sky-text`, `sky-text-off`).
 
 ## Don't
 

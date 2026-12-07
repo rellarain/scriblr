@@ -41,6 +41,9 @@
   // under the circles; the preset list anchors to the head and opens under it.
   .wrPlotNavHead { position: relative; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: var(--space-3); }
   .wrPlotNavHead .wrSmallBtn { @include wrPlotCaps; border-radius: var(--radius-button); }
+  // They are recesses in the contents' own recess, in its text colour, wherever the contents sit (a light tile, or the level in the plot sidebar):
+  // the level's wash would be a white overlay on that black recess (colour-zones.md, Surfaces and ink).
+  .wrPlotNav .wrPlotNavHead .wrSmallBtn.wrPlotNavAdd { color: inherit; background: var(--ov-sink-2); &:hover:not(:disabled) { background: var(--ov-sink-3); } }
   // The three level-fold circles: 10px, an outline when every node of the level is closed, filled in the accent when any is open. The fourth
   // circle (full descriptions) stands apart from them and is filled in the alert hue while the descriptions are shown, the fifth (keywords) in the accent's lighter shade.
   .wrNavTools { display: flex; align-items: center; gap: var(--space-5); margin-left: auto; }

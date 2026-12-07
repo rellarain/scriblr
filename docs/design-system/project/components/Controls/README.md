@@ -13,10 +13,10 @@ Code: `writer/styles/` (`.wrSmallBtn`, `.wrChip`, `.wrField` and `.wrError` in `
 | On paper | `.wrSmallBtn--light` | a wash a step off the sheet, `paper-ink` |
 | Icon button | `.wrIconBtn` | 28 x 28, icon 16 |
 | Tab | `.wrTabBtn` | 30 x 30, icon 18; pressed = a darker wash |
-| Segmented | `.wrSegmented` + `.wrSegBtn` | two or three options; the selected one expands to show its name |
+| Segmented | `.wrSegmented` + `.wrSegBtn` | two or three options on a recess (`--wr-field`); the selected one expands to show its name; hover deepens the recess (`ov-sink-1`) |
 | Trash | `.wrTrashBtn` | a quiet 24 x 24 icon; on click, the question and *Confirm* / *Cancel* replace it |
 
-Inside a level's body the buttons take `on-accent` text on `level-wash` (the ink at 16%, 28% on hover). A disabled control is 60% opaque.
+Inside a level's body the buttons take `on-accent` text on `level-wash` (the ink at 16%, 28% on hover), except in a light tile inside it (the Plot console's), where a small button is the surface's own: the ink on a recess. A disabled control is 60% opaque.
 
 ## Inputs
 
@@ -42,7 +42,7 @@ The app resets native form controls, so the console draws its own.
 
 ## Save, undo, redo and autosave
 
-One rounded container (`.saveCluster`, `radius-button`) of 30 x 30 buttons: **Undo** (when something can be undone), **Redo** (after an Undo) and **Save**, with the **Autosave** toggle revealed under Save on hover, focus or a long press. Saved = a disabled Save (and, on hover, the time of the last save inside it, left of the icon: the only text); unsaved = Save in the accent colour; failed = Save ringed in the alert colour. With autosave on, a 4 x 24 vertical pill (`.autosavePill`) beside Save empties as the save approaches. No bubble, dot or state text. Behaviour: [interaction](../../interaction.md).
+One rounded container (`.saveCluster`, `radius-button`) of 30 x 30 buttons: **Undo** (when something can be undone), **Redo** (after an Undo) and **Save**, with the **Autosave** toggle revealed under Save on hover, focus or a long press. Saved = a disabled Save (and, on hover, the time of the last save inside it, left of the icon: the only text); unsaved = Save in the accent colour; failed = Save ringed in the alert colour. With autosave on, a 4 x 24 vertical pill (`.autosavePill`) beside Save empties as the save approaches. No bubble, dot or state text. The container is a recess (`ov-sink-1`, the pill's track `ov-sink-2`) except on a level's header and the book's, where it is the level's wash (`level-wash-lo`, the track `level-wash`); on the paper (the chapter tile) it is a recess too, the pill filled with the paper's ink. Behaviour: [interaction](../../interaction.md).
 
 ## Tokens
 

@@ -1,6 +1,6 @@
 // A book's details and goals: at Mid the Book details tab (levels/outlineTabs.tsx, BookDetails: the book's facts beside its goals), at Max
 // the goals under the draft stats on the book's cover (outline/BookGoals.tsx). On the level's own colour in both: the goals on a panel one step
-// deeper (--wr-fill-4; the cover's recess on the cover), the level's ink, rules in its line, the pace on its wash. Narrow (the cover, a
+// deeper (--wr-fill-4; on the cover, the cover's next step, --wr-fill-2), the level's ink, rules in its line, the pace on its wash. Narrow (the cover, a
 // narrow tab), the dates and the timeline's labels take less room.
 .wr {
   .wrBookDetailsBody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-5); }
@@ -17,7 +17,9 @@
     container-type: inline-size; flex: 999 1 360px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5);
     padding: var(--space-5); background: var(--wr-fill-4); color: var(--level-ink);
   }
-  .wrBookCover .wrBookGoals { flex: 0 0 auto; padding: var(--space-4) var(--space-5); background: var(--ov-sink-2); }
+  // On the cover the panel is the cover's next step (opaque): it holds the level's washes (the pace, the choice on hover), and a white wash may
+  // not sit on a black recess (colour-zones.md, Surfaces and ink).
+  .wrBookCover .wrBookGoals { flex: 0 0 auto; padding: var(--space-4) var(--space-5); background: var(--wr-fill-2); }
   .wrBookGoalsHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); .wrChoice { margin-left: auto; } }
   .wrBookGoalsTitle { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-heading); }
   .wrBookGoalsFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-4); }
@@ -46,7 +48,7 @@
   .wrBookTimelineYear--narrow { display: none; }
   .wrBookTimelineLabel { font-size: var(--text-ui); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wrBookTimelineTrack { position: relative; height: 22px; background: var(--ov-sink-3); > span { position: absolute; top: 4px; bottom: 4px; } }
-  .wrBookTimelineTrack > .wrBookTimelineDone { background: var(--level-ink-soft); }
+  .wrBookTimelineTrack > .wrBookTimelineDone { background: var(--level-ink); }
   .wrBookTimelineTrack > .wrBookTimelineLikely { background: var(--level-ink); }
   .wrBookTimelineTrack > .wrBookTimelineRange { background: repeating-linear-gradient(135deg, var(--level-ink) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--level-ink); }
   .wrBookTimelineTrack > .wrBookTimelineDue { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--level-ink); }

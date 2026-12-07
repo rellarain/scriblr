@@ -102,8 +102,9 @@
   // The Book editor has no title row: its Save control is pinned to the cover's top-right corner.
   .wrPlaceholder { padding: var(--space-3) var(--space-1); h2 { font-size: var(--text-title); margin: 0 0 var(--space-3); text-transform: uppercase; letter-spacing: 1px; } p { font-size: var(--text-field); opacity: 0.85; margin: 0; } }
 
+  // The track is a recess (--wr-field), so a hovered button deepens it: a lift of the ink would be a white overlay on it in a dark zone.
   .wrSegmented { display: flex; padding: var(--space-2); gap: var(--space-2); background: var(--wr-field); border-radius: var(--radius-none); }
-  .wrSegBtn { display: inline-flex; align-items: center; padding: var(--space-3) 8px; border-radius: var(--radius-button); font-size: var(--text-ui); font-weight: 700; &--active { background: var(--wr-accent); } &:hover:not(:disabled):not(.wrSegBtn--active) { background: color-mix(in srgb, var(--ink) 10%, transparent); } &:disabled { opacity: 0.6; cursor: default; } }
+  .wrSegBtn { display: inline-flex; align-items: center; padding: var(--space-3) 8px; border-radius: var(--radius-button); font-size: var(--text-ui); font-weight: 700; &--active { background: var(--wr-accent); } &:hover:not(:disabled):not(.wrSegBtn--active) { background: var(--ov-sink-1); } &:disabled { opacity: 0.6; cursor: default; } }
   // The label is hidden until its button is selected, then slides open.
   .wrSegLabel { max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width 0.25s ease, margin-left 0.25s ease, opacity 0.2s ease; }
   .wrSegBtn--active .wrSegLabel { max-width: 80px; margin-left: var(--space-3); opacity: 1; }

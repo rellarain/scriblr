@@ -41,7 +41,8 @@
 // are written with their element and parent (as the hue slider's reset button is).
 @mixin theme-btn {
   border: 0; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--ov-sink-2); cursor: pointer;
-  &:hover:not(:disabled) { background: var(--ov-lift-2); }
+  // The card and the draft bar are recesses: hovered, a button deepens (a lift of the ink would be white on black in a dark zone).
+  &:hover:not(:disabled) { background: var(--ov-sink-3); }
   &:disabled { opacity: 0.6; cursor: default; }
   &:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
@@ -98,7 +99,7 @@
 }
 .themeSettings button.hueAdd {
   cursor: pointer; color: var(--ink); background: var(--ov-sink-2); font-size: 22px; font-weight: 400;
-  &:hover { background: var(--ov-lift-2); }
+  &:hover { background: var(--ov-sink-3); }
   &:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 .hueCount { pointer-events: none; font-variant-numeric: tabular-nums; }

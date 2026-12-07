@@ -16,7 +16,8 @@
     &--off { opacity: 0.55; .wrCompareChipName { text-decoration: line-through; } }
   }
   .wrCompareChipName { padding: var(--space-2) var(--space-3); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); font-weight: 700; color: inherit; text-align: left; }
-  .wrCompareChipX { display: inline-flex; align-items: center; padding: var(--space-2) var(--space-3); color: inherit; &:hover { background: var(--ov-lift-2); } }
+  // Hovered, the x deepens the chip (which is a recess when it has no category colour: a lift would be white on black in a dark zone).
+  .wrCompareChipX { display: inline-flex; align-items: center; padding: var(--space-2) var(--space-3); color: inherit; &:hover { background: var(--ov-sink-2); } }
   .wrCompareControls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px var(--space-6); .wrOrderToggle { margin-left: 0; align-self: center; } }
   .wrCompareBody { display: flex; align-items: flex-start; gap: var(--space-7); > .wrCompareList, > .wrCompareGroups { flex: 1 1 0; min-width: 0; } }
   .wrCompareChapters { flex: 0 0 320px; min-width: 0; display: flex; }

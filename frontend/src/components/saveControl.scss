@@ -129,7 +129,8 @@
   height: 24px;
   border-radius: 2px;
   overflow: hidden;
-  background: var(--pill-track, var(--ov-lift-2));
+  // The track is a recess of the cluster's own recess (a lift would be a white overlay on it in a dark zone).
+  background: var(--pill-track, var(--ov-sink-2));
 }
 .autosavePillFill {
   display: block;
