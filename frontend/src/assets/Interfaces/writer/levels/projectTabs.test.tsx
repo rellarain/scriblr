@@ -4,15 +4,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as resourcesApi from '../../../../api/resourcesApi'
 import type { OutlineNode, PlotNode } from '../../../../api/types'
 import { __resetSettingsForTests } from '../../../../settings/settingsStore'
-import type { WriterWorkspace } from '../useWriterWorkspace'
 import { useProjectTabs } from './projectTabs'
 import { mockFetch } from '../../../../test/mockFetch'
-import { makeWorkspace, type WorkspaceOverrides } from '../../../../test/makeWorkspace'
+import { makeWorkspace } from '../../../../test/makeWorkspace'
 
 // The big editors are stood in for: they have their own tests.
 vi.mock('../PlotView', () => ({ default: () => <div>plot editor</div> }))
 vi.mock('../ProjectOutline', () => ({ default: () => <div>outline editor</div> }))
 vi.mock('../ProjectEditor', () => ({ default: () => <div>project editor</div> }))
+vi.mock('../plan/ProjectConsole', () => ({ default: () => <div>plan console</div> }))
+vi.mock('../schedule/ScheduleConsole', () => ({ default: () => <div>schedule console</div> }))
+vi.mock('../history/HistoryTab', () => ({ default: () => <div>activity log</div> }))
+vi.mock('../outline/OutlineTemplates', () => ({ TemplatesTile: () => <div>templates</div> }))
+vi.mock('../HueSlider', () => ({ default: () => <div>colour slider</div> }))
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -27,9 +31,11 @@ const plot = (id: string, kind: PlotNode['kind'], parentId: string | null, over:
   ({ id, kind, parentId, order: 0, title: id, body: '', placements: [], customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null, sourceFieldId: null, fieldId: null, refId: null, awareness: null, ...over } as PlotNode)
 
 const outlineNodes = [outline('b1', 'book', null, { title: 'Book One' }), outline('c1', 'chapter', 'b1'), outline('c2', 'chapter', 'b1')]
-const plotNodes = [plot('cat', 'category', null, { title: 'Romance' }), plot('line', 'plotline', 'cat'), plot('v1', 'plotpoint', 'line'), plot('v2', 'plotpoint', 'line', { placements: [{ id: 'a', targetId: 'c1', paragraphIndex: null, awareness: null }] })]
+const plotNodes = [plot('cat', 'category', null, { title: 'Romance' }), plot('line', 'plotline', 'cat')]
 const w = makeWorkspace({
-  outlineNodes, plotNodes, openBook: vi.fn(), addOutlineNode: vi.fn(),
+  activeProjectId: 'p1', activeProject: { projectId: 'p1', title: 'Orchard', settings: { description: 'A frost-bitten orchard.' } },
+  outlineNodes, plotNodes, openBook: vi.fn(), addOutlineNode: vi.fn(), renameProject: vi.fn(), describeProject: vi.fn(),
+  projectHueSlider: () => ({ hue: 200, centre: null, range: 360, onChange: vi.fn() }),
   saveStatus: { dirty: false, saving: false, error: undefined, lastSavedAt: null }, saveNow: async () => {}, saveCountdown: { nextSaveAt: null, wait: null }, history: { canUndo: () => false, canRedo: () => false, undo: () => {}, redo: () => {} },
 })
 
@@ -38,37 +44,52 @@ function Harness({ size }: { size: 'mid' | 'max' }) {
   return <div><header>{t.headerExtras}</header><main>{t.body}</main></div>
 }
 
-describe('the Project tabs', () => {
-  it('are plot, outline, schedule, project, maps, characters, items and history, ending with Settings and Help', () => {
+const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement | null
+
+describe('the Shelf level\'s tabs (SL1: the Project, Plot and Outline consoles)', () => {
+  it('are the three consoles, then Characters, Items and Maps (until they move into Plot), ending with Settings and Help', () => {
     render(<Harness size="max" />)
     const names = within(screen.getByRole('toolbar', { name: 'Tabs' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
-    expect(names).toEqual(['Plot', 'Outline', 'Templates', 'Schedule', 'Project', 'Maps', 'Characters', 'Items', 'History', 'Settings', 'Help'])
+    expect(names).toEqual(['Project', 'Plot', 'Outline', 'Characters', 'Items', 'Maps', 'Settings', 'Help'])
   })
 
-  it('open the plot editor, full width, at Max, and the outline beside it from its tab', async () => {
+  it('open on the Project console: Summary beside Plan, the plan first, and the schedule and the activity log from its title bar', async () => {
     const user = userEvent.setup()
     render(<Harness size="max" />)
-    expect(screen.getByText('plot editor')).toBeTruthy()
-    expect(document.querySelector('[role="separator"]')).toBeNull() // one tile, the whole area
-    await user.click(screen.getByRole('button', { name: 'Outline' }))
-    expect(screen.getByText('outline editor')).toBeTruthy()
-    expect(document.querySelector('[role="separator"]')).toBeTruthy() // two tiles share it, with a divider
+    expect(tile('summary')).toBeTruthy()
+    expect(within(tile('summary')!).getByRole('textbox', { name: 'Title' })).toHaveValue('Orchard')
+    expect(within(tile('summary')!).getByRole('textbox', { name: 'Description' })).toHaveValue('A frost-bitten orchard.')
+    expect(within(tile('plan')!).getByText('plan console')).toBeTruthy()
+    const choice = within(tile('plan')!).getByRole('group', { name: 'What the plan shows' })
+    await user.click(within(choice).getByRole('button', { name: /^Schedule/ }))
+    expect(within(tile('plan')!).getByText('schedule console')).toBeTruthy()
+    await user.click(within(choice).getByRole('button', { name: 'Activity log' }))
+    expect(within(tile('plan')!).getByText('activity log')).toBeTruthy()
+    expect(within(choice).getByRole('button', { name: 'Activity log' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('show the plot console in one column at Mid, and open a book from the outline summary', async () => {
+  it('open the Outline console beside it: Structure (the project outline) and Templates', async () => {
+    const user = userEvent.setup()
+    render(<Harness size="max" />)
+    await user.click(screen.getByRole('button', { name: 'Outline' }))
+    expect(within(tile('structure')!).getByText('outline editor')).toBeTruthy()
+    expect(within(tile('templates')!).getByText('templates')).toBeTruthy()
+  })
+
+  it('show a console in one column at Mid, and open a book from Structure\'s summary', async () => {
     const user = userEvent.setup()
     render(<Harness size="mid" />)
-    expect(screen.getByText('plot editor')).toBeTruthy()
     expect(document.querySelector('.wrTabPane--console')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Outline' }))
     await user.click(screen.getByRole('button', { name: /Book One/ }))
     expect(w.openBook).toHaveBeenCalledWith('b1')
   })
 
-  it('has no New book button in the header, and shows the project editor under Settings', async () => {
+  it('show the plot editor under Plot, and the project editor under Settings', async () => {
     const user = userEvent.setup()
     render(<Harness size="mid" />)
-    await user.click(screen.getByRole('button', { name: 'Outline' }))
+    await user.click(screen.getByRole('button', { name: 'Plot' }))
+    expect(screen.getByText('plot editor')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'New book' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.getByText('project editor')).toBeTruthy()

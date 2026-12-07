@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { TimeSystem } from '../../../api/types'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
 import { outlineNode, plotNode, projectIndex, standInBackend } from '../../../test/workspaceBackend'
-import { PROJECT_NAME_MAX, useWriterWorkspace } from './useWriterWorkspace'
+import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, useWriterWorkspace } from './useWriterWorkspace'
 
 // Undo and Redo through the workspace hook: one history for each of the outline, the plot and the project's settings, kept in memory
 // while a page is open, and continued into what the backend logged today when that is used up.
@@ -173,6 +173,22 @@ describe('useWriterWorkspace: undo of the project\'s settings', () => {
 
     act(() => { result.current.history.redo('settings') })
     expect(result.current.activeProject?.title).toBe('Second Draft')
+  })
+
+  it('describes the project (the Shelf level Summary, SL1): saved with the settings, cut to its limit, and Undo and Redo step through it', async () => {
+    const { result, backend } = await opened()
+    act(() => { result.current.describeProject('Glass apples.') })
+    expect(result.current.activeProject?.settings.description).toBe('Glass apples.')
+    await act(async () => { await result.current.saveNow() })
+    expect(backend.saved.settings.at(-1)).toMatchObject({ description: 'Glass apples.' })
+
+    act(() => { result.current.history.undo('settings') })
+    expect(result.current.activeProject?.settings.description).toBe('')
+    act(() => { result.current.history.redo('settings') })
+    expect(result.current.activeProject?.settings.description).toBe('Glass apples.')
+
+    act(() => { result.current.describeProject('x'.repeat(PROJECT_DESCRIPTION_MAX + 10)) })
+    expect(result.current.activeProject?.settings.description).toHaveLength(PROJECT_DESCRIPTION_MAX)
   })
 
   it('sends the name only until the server has it, and keeps one that is waiting when the colour changes', async () => {

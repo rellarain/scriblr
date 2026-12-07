@@ -46,6 +46,8 @@ def _hue_range_or_none(value: Optional[int]) -> Optional[int]:
     return value if value in HUE_RANGE_OPTIONS else None
 # The longest name a project can be given when it is renamed (the Writer's Name field stops at the same length).
 PROJECT_TITLE_MAX = 100
+# The longest description of a project (the Shelf level's Summary tile, SL1; the field stops at the same length).
+PROJECT_DESCRIPTION_MAX = 2000
 HUE_SCHEME = 4
 
 _HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
@@ -165,6 +167,8 @@ class ProjectSettings(BaseModel):
     readLevels: list[OutlineNodeKind] = Field(default_factory=lambda: list(OUTLINE_KIND_ORDER))
     # How scenes' Time is structured (see TimeSystem). Books pick one by id.
     timeSystems: list[TimeSystem] = Field(default_factory=default_time_systems)
+    # What the project is about, in the writer's words (the Shelf level's Summary tile, SL1). A file from before it reads as no description.
+    description: str = Field(default="", max_length=PROJECT_DESCRIPTION_MAX)
     # The project's own colour (a hue code, see MIN_LEVEL_HUE), the root of the Writer's level colours:
     # a book sits within its own range of it (OutlineNode.hueRange, 90 until another is chosen), an arc within its range of
     # its book and a chapter within its range of its arc (the OutlineNode.themeHue of each). None = the active theme's own

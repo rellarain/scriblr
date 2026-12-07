@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..storage.schema import (
     MAX_LEVEL_HUE,
+    PROJECT_DESCRIPTION_MAX,
     PROJECT_TITLE_MAX,
     BookProgress,
     HUE_RANGE_OPTIONS,
@@ -28,6 +29,7 @@ class CreateProjectRequest(BaseModel):
 
 class UpdateProjectRequest(BaseModel):
     title: Optional[str] = Field(default=None, max_length=PROJECT_TITLE_MAX)
+    description: Optional[str] = Field(default=None, max_length=PROJECT_DESCRIPTION_MAX)
     wordCountTarget: Optional[int] = None
     bookCountTarget: Optional[int] = None
     bookWordCountTarget: Optional[int] = None

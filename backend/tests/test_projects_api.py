@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.storage.schema import PROJECT_TITLE_MAX
+from app.storage.schema import PROJECT_DESCRIPTION_MAX, PROJECT_TITLE_MAX
 
 
 def test_create_and_list_projects(client: TestClient) -> None:
@@ -66,6 +66,18 @@ def test_rename_project_is_logged_with_the_name_it_replaced(client: TestClient) 
 
     log = client.get(f"/api/projects/{project_id}/settings-log").json()
     assert [entry["before"]["title"] for entry in log] == ["Renamed", "Original"]  # newest first
+
+
+def test_project_description_is_saved_capped_and_logged_with_what_it_replaced(client: TestClient) -> None:
+    # The Shelf level's Summary tile (SL1): a project's description, in its settings; a new project has none.
+    project_id = client.post("/api/projects", json={"title": "Orchard"}).json()["projectId"]
+    assert client.get(f"/api/projects/{project_id}").json()["index"]["settings"]["description"] == ""
+    resp = client.patch(f"/api/projects/{project_id}", json={"description": "A frost-bitten orchard."})
+    assert resp.status_code == 200 and resp.json()["settings"]["description"] == "A frost-bitten orchard."
+    assert client.patch(f"/api/projects/{project_id}", json={"description": "x" * (PROJECT_DESCRIPTION_MAX + 1)}).status_code == 422
+    assert client.patch(f"/api/projects/{project_id}", json={"description": ""}).status_code == 200
+    log = client.get(f"/api/projects/{project_id}/settings-log").json()
+    assert [entry["before"]["description"] for entry in log] == ["A frost-bitten orchard.", ""]  # newest first
 
 
 def test_project_wide_chapter_count_target_no_longer_accepted(client: TestClient) -> None:

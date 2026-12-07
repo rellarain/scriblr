@@ -56,6 +56,18 @@ Beside the focused level, the others sit in a **side column** (`.wrLevelsSide`):
 - **Narrow windows**: until the button is pressed, the column is hidden by itself while the window is narrower than 1000px, and shown again when it grows.
 - Both are kept on this machine (`scriblr.writer.sidebar`: `{ width, hidden }`; `null` = the default, or automatic).
 
+## The Shelf level's consoles
+
+The Project level (the Shelf) opens on its **consoles** (`levels/projectTabs.tsx`, `shelf/ShelfConsoles.tsx`; the WUI levels redesign, SL1). Its tabs are **Project**, **Plot** and **Outline**, then **Characters**, **Items** and **Maps** (until they move into Plot as plotlines), **Settings** and **Help**. Each console is a split grid inside its tab's tile, its rail of tile tabs in that tile's title bar, as the Plot and Schedule consoles are; at Mid it is the console in one column. The console's tiles are a step deeper than the level (`--wr-fill-3`, their title bars `--wr-fill-4`), in the level's ink.
+
+| Console | Tiles |
+|---|---|
+| Project | **Summary**: the **Title** (the project's name; cleared on the way to another it says the project keeps its name, and puts it back on leaving), the **Description** ("What the project is about", up to 2,000 characters, saved with the project's settings, logged and undone with them), the **Project colour** (`HueSlider`) and what the project holds ("1 series · 2 books · 9 chapters"); the labels small capitals in the softer ink (`.wrShelfField`). **Plan**: the plan (`ProjectConsole`), the schedule (`ScheduleConsole`) or the activity log (`HistoryTab`), chosen from the segmented control at the right of its title bar (*What the plan shows*, icon buttons, kept as `scriblr.writer.shelf.plan.tab`). Its body is that console's ground (`.wrShelfPlanBody`, no padding); the inner console's tiles are a step deeper again (`--wr-fill-4`, their title bars a 10% wash of the ink on it). |
+| Plot | the Plot tool's five tiles (below) |
+| Outline | **Structure** (the project outline at Max, below; the books as a summary at Mid) and **Templates**, both light surfaces in the ink. |
+
+The **Settings** tab keeps the time systems and **Delete project**; the name and the colour moved to Summary. The layouts are kept per user (`scriblr.writer.shelf.project.tiles`, `scriblr.writer.shelf.outline.tiles`).
+
 ## The Project outline
 
 The Project level's **Outline** tab at Max (`ProjectOutline.tsx`; at Mid a list of the books, `OutlineSummary`) edits the project's **series, books, arcs and chapters** as **nested cards in one column**, on the tab's light surface in the ink: a series holds its books, a book its arcs and the chapters outside any arc, an arc its chapters; books outside a series stand at the top level.
@@ -76,7 +88,7 @@ The Project level's **Outline** tab at Max (`ProjectOutline.tsx`; at Mid a list 
 
 At the Dash, the project shelves are a column on the right (`.wrLevelsShelves`), a third of the width by default. A **handle on the column's left edge** (`.wrSideResizer--left`, `role="separator"`, "Shelves width") sets its width: drag left to widen, right to narrow. It is held between **200px and 60%** of the Writer (so the Dash keeps its room), shown live, and **kept on this machine** (`scriblr.writer.shelvesWidth`); a double click puts it back to the default.
 
-A shelf has **no delete**: a project is deleted only from its own **Settings** (the Project level's Settings tab, `ProjectEditor.tsx`: the last card, **Delete project**, asks "Delete <title>?" before it does). Deleting the open project brings you back to the Dash.
+A shelf has **no delete**: a project is deleted only from its own **Settings** (the Project level's Settings tab, `ProjectEditor.tsx`: the time systems, then the last card, **Delete project**, which asks "Delete <title>?" before it does). Deleting the open project brings you back to the Dash.
 
 ## The Plot tool
 

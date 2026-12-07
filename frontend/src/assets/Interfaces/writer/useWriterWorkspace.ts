@@ -43,6 +43,8 @@ type AsyncStatus = 'idle' | 'loading' | 'error'
 
 // The longest name a project can have (the backend refuses a longer one; the name fields stop at it).
 export const PROJECT_NAME_MAX = 100
+// The longest description of a project (the Shelf level's Summary tile, SL1; backend PROJECT_DESCRIPTION_MAX).
+export const PROJECT_DESCRIPTION_MAX = 2000
 // The outline kinds that carry a colour of their own (levelHues.ts): acts, scenes and moments show their chapter's.
 const HUED_KINDS = new Set<OutlineNodeKind>(['series', 'book', 'arc', 'chapter'])
 
@@ -266,13 +268,13 @@ export function useWriterWorkspace() {
   useEffect(() => { outlineHistory.markSaved() }, [outlineSave.lastSavedAt])
   useEffect(() => { plotHistory.markSaved() }, [plotSave.lastSavedAt])
 
-  // The project's settings the Writer edits (name, time systems, colour): saved like the trees.
+  // The project's settings the Writer edits (name, description, time systems, colour): saved like the trees.
   // Each save carries all of them, so a later colour change never drops a waiting time-system edit.
   // The name goes only while the server does not have it yet (`pendingName`), so a save of the colour alone never sends one.
   const pendingName = useRef<{ projectId: string; title: string } | null>(null)
-  const settingsSave = useAutosave<{ projectId: string; timeSystems: TimeSystem[]; themeHue: number | null; hueInherit: boolean; hueRange: number | null; title: string | null }>({
-    save: async ({ projectId, timeSystems, themeHue, hueInherit, hueRange, title }) => {
-      const index = await apiUpdateProject(projectId, { timeSystems, hueInherit, ...(themeHue != null ? { themeHue } : {}), ...(hueRange != null ? { hueRange } : {}), ...(title != null ? { title } : {}) })
+  const settingsSave = useAutosave<{ projectId: string; timeSystems: TimeSystem[]; themeHue: number | null; hueInherit: boolean; hueRange: number | null; title: string | null; description: string }>({
+    save: async ({ projectId, timeSystems, themeHue, hueInherit, hueRange, title, description }) => {
+      const index = await apiUpdateProject(projectId, { timeSystems, hueInherit, description, ...(themeHue != null ? { themeHue } : {}), ...(hueRange != null ? { hueRange } : {}), ...(title != null ? { title } : {}) })
       if (pendingName.current?.projectId === projectId && pendingName.current.title === title) pendingName.current = null
       if (activeProjectIdRef.current === projectId && !settingsSave.hasNewer()) {
         setActiveProject(index)
@@ -283,7 +285,7 @@ export function useWriterWorkspace() {
 
   useEffect(() => { settingsHistory.markSaved() }, [settingsSave.lastSavedAt])
 
-  function updateProjectSettings(patch: { title?: string; timeSystems?: TimeSystem[]; themeHue?: number; hueInherit?: boolean; hueRange?: number }, immediate: boolean) {
+  function updateProjectSettings(patch: { title?: string; description?: string; timeSystems?: TimeSystem[]; themeHue?: number; hueInherit?: boolean; hueRange?: number }, immediate: boolean) {
     const current = activeProjectRef.current
     const projectId = activeProjectIdRef.current
     if (!current || !projectId) return
@@ -297,9 +299,10 @@ export function useWriterWorkspace() {
     if (title !== undefined && title !== current.title) pendingName.current = { projectId, title }
     const hueInherit = settings.hueInherit ?? false
     const hueRange = settings.hueRange ?? null
-    if (!applyingHistory.current) settingsHistory.record({ timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: next.title }, { text: !immediate })
+    const description = settings.description ?? ''
+    if (!applyingHistory.current) settingsHistory.record({ timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: next.title, description }, { text: !immediate })
     const pending = pendingName.current
-    const value = { projectId, timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: pending?.projectId === projectId ? pending.title : null }
+    const value = { projectId, timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: pending?.projectId === projectId ? pending.title : null, description }
     if (immediate) void settingsSave.saveNow(value)
     else settingsSave.schedule(value)
   }
@@ -312,10 +315,14 @@ export function useWriterWorkspace() {
     const name = title.trim().slice(0, PROJECT_NAME_MAX)
     if (name) updateProjectSettings({ title: name }, false)
   }
+  // What the project is about (the Shelf level's Summary tile, SL1): saved after a pause like the name, cut to its limit; it may be blank.
+  function describeProject(text: string) {
+    updateProjectSettings({ description: text.slice(0, PROJECT_DESCRIPTION_MAX) }, false)
+  }
   // A step of the settings' history (or a log entry) as the patch that applies it.
   const settingsPatchOf = (v: ProjectSettingsValue) => ({
     timeSystems: v.timeSystems, ...(v.themeHue != null ? { themeHue: v.themeHue } : {}), hueInherit: v.hueInherit ?? false,
-    ...(v.hueRange != null ? { hueRange: v.hueRange } : {}), ...(v.title ? { title: v.title } : {}),
+    ...(v.hueRange != null ? { hueRange: v.hueRange } : {}), ...(v.title ? { title: v.title } : {}), ...(v.description != null ? { description: v.description } : {}),
   })
 
   // Apply an edit to the outline: `immediate` saves now (structural edits),
@@ -376,7 +383,7 @@ export function useWriterWorkspace() {
   const currentOf = (scope: HistoryScope): unknown =>
     scope === 'outline' ? outlineNodesRef.current
       : scope === 'plot' ? plotNodesRef.current
-      : { timeSystems: activeProjectRef.current?.settings.timeSystems ?? [], themeHue: activeProjectRef.current?.settings.themeHue ?? null, title: activeProjectRef.current?.title ?? '' }
+      : { timeSystems: activeProjectRef.current?.settings.timeSystems ?? [], themeHue: activeProjectRef.current?.settings.themeHue ?? null, title: activeProjectRef.current?.title ?? '', description: activeProjectRef.current?.settings.description ?? '' }
 
   // Go back into today's log: the next older state that is not the one shown, applied as an unsaved edit (and redoable).
   async function logUndo(scope: HistoryScope) {
@@ -391,10 +398,11 @@ export function useWriterWorkspace() {
       try {
         if (scope === 'settings') {
           // (An entry from before the name was logged has no title: the name stays as it is.)
-          const before = logs.settings.find(e => e.id === target.id)?.before as { timeSystems?: TimeSystem[]; themeHue?: number | null; title?: string } | undefined
+          const before = logs.settings.find(e => e.id === target.id)?.before as { timeSystems?: TimeSystem[]; themeHue?: number | null; title?: string; description?: string } | undefined
           value = {
             timeSystems: before?.timeSystems ?? activeProjectRef.current?.settings.timeSystems ?? [], themeHue: before?.themeHue ?? null,
             title: before?.title ?? activeProjectRef.current?.title ?? '',
+            description: before?.description ?? activeProjectRef.current?.settings.description ?? '',
           }
         } else if (scope === 'outline') {
           value = (await getOutlineSnapshot(projectId, target.id)).nodes
@@ -453,7 +461,7 @@ export function useWriterWorkspace() {
     logCursors.current = { outline: null, plot: null, settings: null }
     outlineHistory.reset(outline)
     plotHistory.reset(plot)
-    if (project) settingsHistory.reset({ timeSystems: project.settings.timeSystems, themeHue: project.settings.themeHue ?? null, hueInherit: project.settings.hueInherit ?? false, hueRange: project.settings.hueRange ?? null, title: project.title })
+    if (project) settingsHistory.reset({ timeSystems: project.settings.timeSystems, themeHue: project.settings.themeHue ?? null, hueInherit: project.settings.hueInherit ?? false, hueRange: project.settings.hueRange ?? null, title: project.title, description: project.settings.description ?? '' })
     else settingsHistory.clear()
   }
   // Changing the page (the project, level, book or chapter) saves what is waiting, whatever the autosave setting, and starts the histories afresh.
@@ -1210,7 +1218,7 @@ export function useWriterWorkspace() {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress,
     activeProjectId, activeProject, hasOpenProject,
     outlineNodes, outlineStatus, outlineError, warnings, saving: outlineSave.saving, saveError: outlineSave.error,
-    saveStatus, saveCountdown, saveNow, flushAll, history, updateTimeSystems, renameProject,
+    saveStatus, saveCountdown, saveNow, flushAll, history, updateTimeSystems, renameProject, describeProject,
     childrenByParentId, projectRoot, books, activeBook, activeBookChapters, activeChapter,
     activeConsole, activeBookId, activeChapterId,
     projectHue, projectHueOf, projectRange, appHue, levelHueOf, levelTintOf, levelFillOf, levelRangeOf, hueSliderOf, plotHueSliderOf, projectHueSlider, hueCentreOf, setNodeHue, setNodeHueRange, setNodeInherit,
@@ -1236,4 +1244,4 @@ export type WriterWorkspace = ReturnType<typeof useWriterWorkspace>
 
 // What one Undo / Redo acts on: the outline, the plot, or the project's settings.
 export type HistoryScope = 'outline' | 'plot' | 'settings'
-interface ProjectSettingsValue { timeSystems: TimeSystem[]; themeHue: number | null; hueInherit?: boolean; hueRange?: number | null; title: string }
+interface ProjectSettingsValue { timeSystems: TimeSystem[]; themeHue: number | null; hueInherit?: boolean; hueRange?: number | null; title: string; description?: string }

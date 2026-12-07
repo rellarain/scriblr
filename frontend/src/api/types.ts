@@ -199,6 +199,8 @@ export interface ProjectSettings {
   plotLevels: PlotNodeKind[]
   readLevels: OutlineNodeKind[]
   timeSystems: TimeSystem[]
+  // What the project is about (the Shelf level's Summary tile, SL1); a project from before it has none.
+  description?: string
   // The project's own colour (a hue, 0-360), the root of the Writer's level colours; null = the app theme's default.
   themeHue?: number | null
   // The project's colour follows the app theme's hue (its own themeHue is kept, not shown), and how far from that hue (degrees either side) it may sit.

@@ -78,9 +78,12 @@ def update_project(
             "hueInherit": index.settings.hueInherit,
             "hueRange": index.settings.hueRange,
             "title": index.title,
+            "description": index.settings.description,
         }
         if body.title is not None:
             index.title = body.title
+        if body.description is not None:
+            index.settings.description = body.description
         if body.wordCountTarget is not None:
             index.settings.wordCountTarget = body.wordCountTarget
         if body.bookCountTarget is not None:
@@ -113,12 +116,13 @@ def update_project(
             "hueInherit": index.settings.hueInherit,
             "hueRange": index.settings.hueRange,
             "title": index.title,
+            "description": index.settings.description,
         }
         index.updatedAt = utcnow()
         store.save_index(root, index)
         if everything_before != (index.title, index.settings.model_dump(mode="json")):
             facet_activity.record(root, project_id, "project", "setting", node_id="settings", kind="settings", label="Project settings changed")
-        # A change to the name, the time systems or the colour is logged with what it replaced, so it can be undone.
+        # A change to the name, the description, the time systems or the colour is logged with what it replaced, so it can be undone.
         if before != after:
             store.append_settings_log(root, project_id, settings_log.new_entry("project", "Project settings changed", before))
         return index
