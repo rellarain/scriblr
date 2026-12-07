@@ -4,7 +4,7 @@ import { ROLE_LABEL } from './themeHues'
 import { resolvePalette } from './zoneLooks'
 import { ZONE_LABEL, type PaletteKey, type ThemeSettings, type ZoneKey } from './types'
 
-// One colour of a time of day (theme, accent, alert, admin accent) in the account theme panel: its name and hue, and under them the strip of
+// One colour of a time of day (theme, accent, alert, accent 2) in the account theme panel: its name and hue, and under them the strip of
 // ten shades of that hue at this zone's saturation and brightness (display only; the role's own colour is outlined).
 //
 // It takes a hue from the list by a drop (or a click once a swatch is picked up), and it can itself be dragged onto another slot: within
@@ -14,7 +14,7 @@ const ROLE_HINT: Record<PaletteKey, string> = {
   theme: 'Inert, inactive and read-only elements',
   accent: 'Interactive, dynamic and active items',
   alert: 'Warnings, errors and notifications',
-  accent2: 'Admin panel and admin-only items',
+  accent2: 'The Helper panel (HUI), and a second colour wherever one is wanted',
 }
 
 export function RoleSlot({ zone, role, theme }: { zone: ZoneKey; role: PaletteKey; theme: ThemeSettings }) {

@@ -342,6 +342,15 @@ export function flattenOneColumn(node: SplitNode): SplitNode {
 // The tiles in one column, each open tile with the same height (a console held to one column: the saved ratios belong to the
 // arrangement it has when it is wide). Like flattenOneColumn it is made for that render only; minimized tiles keep their place.
 export function evenColumn(node: SplitNode): SplitNode {
+  return evenLine(node, 'col')
+}
+
+// The same leaves side by side, sharing the width evenly (HUI's and AUI's consoles, one to a column of the panel: the shell round, SH3).
+export function evenRow(node: SplitNode): SplitNode {
+  return evenLine(node, 'row')
+}
+
+function evenLine(node: SplitNode, dir: 'row' | 'col'): SplitNode {
   const leaves: SplitLeaf[] = []
   const walk = (n: SplitNode) => { if (isLeaf(n)) leaves.push(n); else { walk(n.a); walk(n.b) } }
   walk(node)
@@ -350,7 +359,7 @@ export function evenColumn(node: SplitNode): SplitNode {
     if (from === leaves.length - 1) return leaves[from]
     const rest = leaves.slice(from + 1).reduce((n, l) => n + open(l), 0)
     const here = open(leaves[from])
-    return { dir: 'col', ratio: here + rest > 0 ? here / (here + rest) : 0.5, a: leaves[from], b: chain(from + 1) }
+    return { dir, ratio: here + rest > 0 ? here / (here + rest) : 0.5, a: leaves[from], b: chain(from + 1) }
   }
   return chain(0)
 }

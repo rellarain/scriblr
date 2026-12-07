@@ -11,7 +11,7 @@ Code: `admin/plot/` (`PlotPresetsConsole.tsx`, `PresetList.tsx`, `PresetPane.tsx
 
 ## The Admin page
 
-`.plpSplit` holds the list (`.plpList`) and the pane (`.plpPane`). The page keeps the Admin's accent (`accent2`).
+`.plpSplit` holds the list (`.plpList`) and the pane (`.plpPane`). The page is in AUI's colours (accent 1, its scope in `shell/shell.scss`).
 
 - **List**: one row per preset, its name and a **status badge** (`.plpBadge`): *Published v3*, *Unpublished changes* (the draft differs from the published copy), *Never published*, *Unpublished* (taken down; the versions are kept). New, Import and Export all are in the list's head and foot. Rows reorder by their grip or Alt + Arrow.
 - **Pane**: the preset's name (required, 50 characters, unique without regard to case), a status line ("Live since 12 Jan"), then the tools: **Publish**, **Discard changes**, **Unpublish**, **Versions**, **Duplicate**, **Export** and **Delete**.
@@ -40,7 +40,7 @@ The Plot sidebar's contents have a fourth circle at the top right, beside the th
 
 ## Tokens
 
-Surfaces: `surface-raised`, `surface-deep`, `hairline`; text: `ink`, `ink-muted`, `ink-faint`; the Admin accent (`accent`, which the Admin scope points at `accent2`) for the active row and the primary buttons (ink `on-accent`); `alert` for errors and the failed-save ring. The sidebar menu uses the Writer's page tokens (`wr-page-*`). All text is at least 11px (`plotPresets.scss` is in the floor test); the pairs are already in the contrast audit.
+Surfaces: `surface-raised`, `surface-deep`, `hairline`; text: `ink`, `ink-muted`, `ink-faint`; AUI's white controls (`accent`, which AUI's scope makes white) for the active row and the primary buttons (ink `on-accent`); `alert` for errors and the failed-save ring. The sidebar menu uses the Writer's page tokens (`wr-page-*`). All text is at least 11px (`plotPresets.scss` is in the floor test); the pairs are already in the contrast audit.
 
 ## Don't
 

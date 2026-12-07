@@ -11,7 +11,7 @@ A user chooses **four hues** per zone, and nothing else:
 | theme | inert and read-only things: backgrounds, surfaces, cards | 330 |
 | accent | interactive and active things: buttons, the active tab, focus | 32 |
 | alert | what needs attention: errors | 200 |
-| admin accent | admin features (admins only; everyone else sees the accent) | 260 |
+| accent 2 | the Helper panel (HUI), and a second colour wherever one is wanted; everyone's (it was the admin accent until the shell round, SH3) | 260 |
 
 The zone decides saturation, where each lightness starts, and whether the ground is dark or light:
 
@@ -22,14 +22,14 @@ The zone decides saturation, where each lightness starts, and whether the ground
 | Dusk | dark, white text, vivid | 30 | 80 | 100 | 34 | 62 | 66 | 18 |
 | Night | dark, white text, muted | 15 | 45 | 70 | 26 | 62 | 66 | 12 |
 
-Saturation always runs theme < accents < alert. The admin accent is the accent's twin: same saturation, only the hue differs.
+Saturation always runs theme < accents < alert. Accent 2 is the accent's twin: same saturation, only the hue differs.
 
 ## The lightnesses are a start
 
 Lightness is blind to hue: a yellow and a blue at the same HSL lightness differ several times over in brightness. So the numbers above are where each colour **starts**. `resolvePalette` (`zoneLooks.ts`) moves a colour's lightness a half point at a time, only as far as its hue needs, until its text reads (`readable.ts`):
 
 - the **theme** is moved (darker in a dark zone, lighter in a light one) until the zone's ink, and its muted and faint tiers, read on every surface, including under the deepest recess;
-- each **fill** (accent, alert, admin accent) is fitted for one ink: the zone's preferred ink (white on a light zone, the dark ink on a dark zone) if that takes at most 10 points, otherwise the other ink, which may already read. `fillInk` then picks whichever reads better;
+- each **fill** (accent, alert, accent 2) is fitted for one ink: the zone's preferred ink (white on a light zone, the dark ink on a dark zone) if that takes at most 10 points, otherwise the other ink, which may already read. `fillInk` then picks whichever reads better;
 - the **paper** inks, nested cards, error text and hearts are fitted the same way (below).
 
 So at the default hues Day's accent is drawn at about 37 rather than 42, and its alert at about 36 rather than 46, so white text reads; a yellow accent in the Day switches to the dark ink instead of being darkened into mud. [contrast](contrast.md) holds every result to 4.5:1 (3:1 for icons).
@@ -43,6 +43,10 @@ There is **one ink** per zone: white in Dusk and Night; in Dawn and Day a near-b
 Recesses are black overlays (`ov-sink-1..3` at 0.16, 0.25, 0.35, softened by 0.55 in a light zone); lifts are the ink at 8, 14 and 22%.
 
 **White and black overlays never mix** (the user, 2026-12-06): a translucent white over a translucent black, or a black over a white, makes a dull grey. A black overlay (`ov-sink-*`, a lift of a dark zone's ink) sits on an opaque colour or on another black overlay; a white overlay (a wash, a lift of a light zone's ink) sits on an opaque colour or on another white overlay. Either kind may sit on any opaque colour. Where a recess holds something lifted, or a wash holds something sunk, give the inner part an opaque step of the surface instead.
+
+## HUI's and AUI's colours
+
+An interface's consoles sit inside its own colour (the user, 2026-12-06; the shell round, SH3): **HUI is accent 2, AUI accent 1**, rail, panel and consoles alike, with no theme surfaces inside. The panel is the accent itself, **held dark enough for white text** on it and on every step of it in every zone (`panelFill` in `panelColors.ts`: the accent's hue and saturation, its lightness lowered only as far as its hue needs; tokens `pnl-a1-h/s/l` and `pnl-a2-h/s/l`). Inside a rail and panel (`.shellScope` in `shell/shell.scss`) the theme's tokens are pointed at it and re-derived (theme.scss): the surfaces are **opaque steps** of the panel's colour (the same offsets as the theme's), the ink is **white** (muted 90%, faint 84%), the washes are lighter (6, 10 and 14%, so a white label reads on the strongest), and what is the accent elsewhere is **white with the panel's deepest step on it** (`pnl-a1-deep`, `pnl-a2-deep`: the panel mixed with 40% black). A console is a step deeper than the panel (`surface-side`), its title bar deeper still (`surface-deep`); the open console's rail button takes the console's step and reaches across the rail's edge to it. The contrast audit's **Panels** rows hold all of it for every hue.
 
 ## The Writer's paper
 

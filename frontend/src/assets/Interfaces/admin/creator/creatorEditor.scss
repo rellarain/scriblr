@@ -1,4 +1,4 @@
-// AUI > Designer > Parts (CreatorEditor.tsx): the character creator's parts library. Colours are the theme tokens (inside AUI --accent is the admin accent); the
+// AUI > Designer > Parts (CreatorEditor.tsx): the character creator's parts library. Colours are the theme tokens (inside AUI its scope (shell/shell.scss .shellScope) points the tokens at accent 1's panel colour, with white for the accent); the
 // part's own colours are data, drawn on the stage. The base body is grey: the ink mixed into the raised surface, a step darker for its shadow tone. Type is the
 // text tokens and space the space scale.
 

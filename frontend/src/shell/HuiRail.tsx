@@ -1,7 +1,7 @@
 import { GearIcon, OutboxIcon, PlusIcon } from '../assets/icons'
 import { useStaff } from '../feedback/staffStore'
 import { initialsOf } from '../lib/initials'
-import type { HuiPanel } from '../interfaceShellTypes'
+import type { HuiConsole } from '../interfaceShellTypes'
 import type { HelperConversation } from '../assets/Interfaces/helper/helperTypes'
 import WorkMeters from './WorkMeters'
 
@@ -10,10 +10,9 @@ interface HuiRailProps {
   selectedChatId: string | null
   onActivateChats: (chatId: string) => void
   onCreateChat: () => void
-  panel: HuiPanel
-  onSelectPanel: (panel: HuiPanel) => void
-  // HUI's panel is open beside the rail; otherwise HUI is only this rail.
-  expanded: boolean
+  // The consoles open in HUI's panel (none: HUI is only this rail); a button opens its console, or closes it when it is open.
+  open: readonly HuiConsole[]
+  onToggle: (id: HuiConsole) => void
   // The meter (App.tsx, from the real queues): "admin" counts escalated chats (tier 2 and up), "standard" first-tier ones.
   activeAdminCount: number
   activeStandardCount: number
@@ -27,15 +26,16 @@ const USER_UNIT = 5
 const MAX_FIXED_USERS = 24
 
 // HUI's rail (the shell round, 2026-12-06), down one side of the screen: Settings at the top, today's helper time (the work and break meters,
-// Start a break), then the chats, New chat, the queue meter and, at the foot, the Outbox. A button opens HUI's panel on that console; pressing
-// the open one again folds the panel back to the rail. HUI's Schedule (helper time) is the Clock's Schedule drawer.
+// Start a break), then the chats, New chat, the queue meter and, at the foot, the Outbox. A button opens its console in HUI's panel (beside
+// the others while the panel has a column for it, SH3) and grows into it; pressing an open one closes its console, and with none open the
+// panel folds back to the rail. HUI's Schedule (helper time) is the Clock's Schedule drawer.
 function HuiRail({
-  conversations, selectedChatId, onActivateChats, onCreateChat, panel, onSelectPanel, expanded,
+  conversations, selectedChatId, onActivateChats, onCreateChat, open, onToggle,
   activeAdminCount, activeStandardCount, pendingAdminCount, pendingStandardCount,
 }: HuiRailProps) {
   const totalChatCount = activeAdminCount + activeStandardCount + pendingAdminCount + pendingStandardCount
   const fixed = totalChatCount < MAX_FIXED_USERS
-  const isOn = (p: HuiPanel) => expanded && panel === p && selectedChatId == null
+  const isOn = (id: HuiConsole) => open.includes(id)
   // Feedback writers confirmed in the staff member's chats, waiting to be completed and sent on.
   const toSend = useStaff().bundle?.outbox?.length ?? 0
   const segment = (count: number) => (fixed ? { flexGrow: 0, height: `${count * USER_UNIT}px` } : { flexGrow: count, height: 'auto' })
@@ -43,7 +43,7 @@ function HuiRail({
 
   return (
     <nav className="shellRail shellRail--hui" aria-label="Helper">
-      <button type="button" className={btn(isOn('settings'))} aria-pressed={isOn('settings')} aria-label="Settings" title="Helper settings" onClick={() => onSelectPanel('settings')}>
+      <button type="button" className={btn(isOn('settings'))} aria-pressed={isOn('settings')} aria-label="Settings" title="Helper settings" onClick={() => onToggle('settings')}>
         <GearIcon size={20} />
       </button>
       <WorkMeters />
@@ -53,7 +53,7 @@ function HuiRail({
       {conversations.length > 0 && (
         <div className="shellRailChats" role="group" aria-label="Active chats">
           {conversations.map(chat => {
-            const on = expanded && chat.id === selectedChatId
+            const on = isOn('chat') && chat.id === selectedChatId
             return (
               <button key={chat.id} type="button" className={on ? 'shellRailHead shellRailHead--on' : 'shellRailHead'} aria-pressed={on} title={chat.label} aria-label={chat.label} onClick={() => onActivateChats(chat.id)}>
                 <span aria-hidden="true">{initialsOf(chat.label)}</span>
@@ -74,7 +74,7 @@ function HuiRail({
           `Queue console: ${activeAdminCount + activeStandardCount} chats in progress (${activeAdminCount} escalated), ` +
           `${pendingAdminCount + pendingStandardCount} waiting for you (${pendingAdminCount} escalated)`
         }
-        onClick={() => onSelectPanel('queue')}
+        onClick={() => onToggle('queue')}
       >
         {pendingAdminCount > 0 && <span className="queueMeterSegment queueMeterSegment--pendingAdmin" style={segment(pendingAdminCount)} />}
         {pendingStandardCount > 0 && <span className="queueMeterSegment queueMeterSegment--pendingStandard" style={segment(pendingStandardCount)} />}
@@ -85,7 +85,7 @@ function HuiRail({
       <button
         type="button" className={btn(isOn('outbox'))} aria-pressed={isOn('outbox')}
         aria-label={toSend > 0 ? `Outbox, ${toSend} to send` : 'Outbox'} title={toSend > 0 ? `Outbox: ${toSend} to send` : 'Outbox'}
-        onClick={() => onSelectPanel('outbox')}
+        onClick={() => onToggle('outbox')}
       >
         <OutboxIcon size={20} />
         {toSend > 0 && <span className="shellRailBadge" aria-hidden="true">{toSend > 99 ? '99+' : toSend}</span>}

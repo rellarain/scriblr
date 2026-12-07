@@ -1,5 +1,5 @@
 import { isProjectId, requestOpenProject } from './assets/Interfaces/writer/openProjectRequest'
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './App.scss'
 import './shell/shell.scss'
@@ -14,41 +14,26 @@ import AllInterfaces from './shell/AllInterfaces'
 import { MAIN_PATH, VIEW_PATH, redirectOf, viewOf, type CentreView } from './shell/routes'
 import HuiRail from './shell/HuiRail'
 import AuiRail from './shell/AuiRail'
-import AuiResize from './shell/AuiResize'
+import PanelResize from './shell/PanelResize'
 import { railsBySide, RAIL_W, type SideInterface } from './shell/sides'
-import { auiSizeOf, auiWidth, snapAui, stepAui, type AuiSize } from './lib/auiSize'
-import type { Handedness, HuiPanel } from './interfaceShellTypes'
+import { AUI_DEFAULT, PANEL_SMALL, atLeastSmall, consoleRoom, oneTileEach, panelSizeOf, panelWidth, sizeLabel, snapPanel, stepPanel, type PanelSize } from './lib/panelSize'
+import { usePanelConsoles } from './shell/panelConsoles'
+import { HUI_CONSOLE_IDS, type Handedness, type HuiConsole } from './interfaceShellTypes'
 import { BookFaceIcon, GlobeIcon, GraduationCapIcon, PencilIcon } from './assets/icons'
 import { useHelperChats } from './assets/Interfaces/helper/useHelperChats'
 import { useQueueMeter } from './support/supportStores'
 import { useStoredState } from './assets/Interfaces/writer/storage'
-import { useOneTile } from './components/tiles/consoleTiles'
 import { CURRENT_USER } from './userSeed'
 import type { CurrentUser } from './userTypes'
 import { loadAccount, openPages, opensHelper, useAccount } from './account/accountStore'
 import { loadNotifications } from './notifications/notificationStore'
 import type { NoticeOpen } from './notifications/notices'
-import { getKv, setKv, useSettings } from './settings/settingsStore'
+import { useSettings } from './settings/settingsStore'
 import { useThemeEngine } from './theme/useTheme'
 
 // The Reader (RUI) and Learning (LUI) are loaded when first opened: the Writer (WUI), the page the app starts on, does not carry them.
 const RUI = lazy(() => import('./assets/Interfaces/RUI'))
 const LUI = lazy(() => import('./assets/Interfaces/LUI'))
-
-// HUI's panel, beside its rail.
-const HUI_PANEL_W = 400
-// What a size is called, for the resize handle (aria-valuetext).
-const AUI_SIZE_LABEL = (s: AuiSize) => s.mode === 'medium' ? `Medium, ${s.columns} columns` : s.mode === 'max' ? 'Max' : 'Small'
-// AUI's panel folds away when no console is open, so a size never goes below small (an older saved "mini" is small).
-const SMALL: AuiSize = { mode: 'small', columns: 1 }
-const atLeastSmall = (s: AuiSize): AuiSize => (s.mode === 'mini' ? SMALL : s)
-
-// Opens a console of a tile area whose layout the area keeps itself (AUI's: `scriblr.tiles.aui`), as its rail button would.
-function openConsole(gridId: string, id: string) {
-  const key = `scriblr.tiles.${gridId}`
-  const saved = getKv<{ shapes?: Record<string, string> }>(key) ?? {}
-  setKv(key, { ...saved, shapes: { ...(saved.shapes ?? {}), [id]: 'mid' } })
-}
 
 // The window's width, kept up to date (AUI's sizes are in the room the screen leaves).
 function useWindowWidth(): number {
@@ -86,21 +71,38 @@ function App() {
   const { ui } = useSettings()
   const theme = useThemeEngine()
   const isAdmin = theme.effectiveRole === 'admin'
-  // HUI's panel is open beside its rail (huiExpanded) on one of its consoles.
-  const [huiExpanded, setHuiExpanded] = useState<boolean>(false)
-  const [huiPanel, setHuiPanel] = useState<HuiPanel>('queue')
-  // AUI's size (lib/auiSize.ts: small, medium, max), set by dragging its edge and remembered; before AUI had modes its width was kept as
-  // `scriblr.admin.width`, which the first read takes over. Its panel shows while any of its consoles is open (they open from its rail).
-  const [storedAuiSize, setAuiSize] = useStoredState<AuiSize | null>('scriblr.admin.size', null)
+  // The panels' sizes (lib/panelSize.ts: small, medium, max, in 300px columns), each set by dragging its inner edge and remembered (HUI's
+  // starts small; before AUI had modes its width was kept as `scriblr.admin.width`, which the first read takes over). A panel shows while any
+  // of its consoles is open (they open from its rail, one to a column: shell/panelConsoles.ts).
+  const [storedHuiSize, setHuiSize] = useStoredState<PanelSize | null>('scriblr.helper.size', null)
+  const huiSize = atLeastSmall(panelSizeOf(storedHuiSize, undefined, PANEL_SMALL))
+  const [storedAuiSize, setAuiSize] = useStoredState<PanelSize | null>('scriblr.admin.size', null)
   const [oldAuiWidth] = useStoredState<number | null>('scriblr.admin.width', null)
-  const auiSize = atLeastSmall(auiSizeOf(storedAuiSize, oldAuiWidth))
-  const auiConsoles = useOneTile('aui', AUI_CONSOLE_IDS)
+  const auiSize = atLeastSmall(panelSizeOf(storedAuiSize, oldAuiWidth, AUI_DEFAULT))
   const [auiRail, setAuiRail] = useState<HTMLElement | null>(null)
   const windowWidth = useWindowWidth()
+  // The room the panels share: the screen less the rails. HUI's panel takes its size in it, AUI's in what HUI's leaves; the centre narrows,
+  // and is covered when the panels take all of it.
+  const panelRoom = Math.max(0, windowWidth - (helperOpen ? RAIL_W : 0) - (isAdmin ? RAIL_W : 0))
+  const huiTarget = panelWidth(huiSize, panelRoom)
+  const hui = usePanelConsoles('hui', HUI_CONSOLE_IDS, consoleRoom(huiTarget))
+  const helper = useHelperChats()
+  // The chat console shows the chat whose head was pressed (none: it stays closed).
+  const huiShown = hui.open.filter(id => id !== 'chat' || helper.selectedChatId != null) as HuiConsole[]
+  const huiPx = helperOpen && huiShown.length > 0 ? huiTarget : 0
+  const auiRoom = Math.max(0, panelRoom - huiPx)
+  const auiTarget = panelWidth(auiSize, auiRoom)
+  const aui = usePanelConsoles('aui', AUI_CONSOLE_IDS, consoleRoom(auiTarget))
+  const auiPx = isAdmin && aui.open.length > 0 ? auiTarget : 0
   // The drawer under the UUI bar: UUI (the account card) or the Schedule (the Clock), one at a time.
   const [drawer, setDrawer] = useState<DrawerKind | null>(null)
   const toggleDrawer = (kind: DrawerKind) => setDrawer(open => (open === kind ? null : kind))
-  const helper = useHelperChats()
+
+  // What the notice handler below opens a panel with (set is stable enough: it reads the saved list when called).
+  const huiOpenCount = huiShown.length
+  const auiOpenCount = aui.open.length
+  const setHuiOpen = hui.set
+  const setAuiOpen = aui.set
 
   // The notifications (UUI U4): read as the app starts and every minute (the backend works out the feedback ones as they are read). A notice
   // opens its page: one of the main pages, or HUI's or AUI's panel, closing the drawer it was opened from.
@@ -109,8 +111,6 @@ function App() {
     const poll = setInterval(() => { void loadNotifications() }, 60_000)
     return () => clearInterval(poll)
   }, [])
-  const auiOpenCount = useRef(0)
-  auiOpenCount.current = auiConsoles.open.length
   useEffect(() => {
     const onOpen = (e: Event) => {
       const { page, target } = (e as CustomEvent<NoticeOpen>).detail
@@ -121,46 +121,28 @@ function App() {
         navigate(MAIN_PATH[page])
       } else if (page === 'helper') {
         if (!helperOpen) return
-        setHuiExpanded(true)
+        if (huiOpenCount === 0) setHuiOpen('queue', true)
       } else if (page === 'admin') {
         if (!isAdmin) return
-        if (auiOpenCount.current === 0) openConsole('aui', 'dashboard')
+        if (auiOpenCount === 0) setAuiOpen('dashboard', true)
       } else return
       setDrawer(null)
     }
     window.addEventListener('scriblr:open-notice', onOpen)
     return () => window.removeEventListener('scriblr:open-notice', onOpen)
-  }, [pages, navigate, helperOpen, isAdmin])
+  }, [pages, navigate, helperOpen, isAdmin, huiOpenCount, auiOpenCount, setHuiOpen, setAuiOpen])
 
-  // Re-clicking whatever's already open folds HUI's panel instead of re-selecting it -- applies uniformly to Settings/Queue/Outbox and every
-  // chat head, so no separate expand/collapse button is needed.
+  // A chat head opens its chat in the chat console; pressing the open chat's head again closes the console (the chat stays in the rail).
   function handleActivateChats(chatId: string) {
-    if (huiExpanded && helper.selectedChatId === chatId) {
-      setHuiExpanded(false)
-      return
-    }
-    setHuiExpanded(true)
-    // Reset to Queue so backing out of the chat later lands on the default panel rather than resuming a stale Settings view.
-    setHuiPanel('queue')
+    if (huiShown.includes('chat') && helper.selectedChatId === chatId) { hui.set('chat', false); return }
     helper.selectChat(chatId)
+    hui.set('chat', true)
   }
 
-  function handleSelectHuiPanel(panel: HuiPanel) {
-    if (huiExpanded && huiPanel === panel && helper.selectedChatId == null) {
-      setHuiExpanded(false)
-      return
-    }
-    setHuiExpanded(true)
-    setHuiPanel(panel)
-    // Settings/Queue/Outbox replace the chat view, so close whatever's open -- otherwise the selected chat would keep taking priority.
-    helper.selectChat(null)
-  }
-
-  // Always creates a fresh conversation (not a toggle -- there's no persistent "New Chat is selected" state to compare against).
+  // New chat takes the next chat for the staff member and opens it; with none waiting, the Queue opens.
   function handleCreateChat() {
-    helper.createConversation()
-    setHuiExpanded(true)
-    setHuiPanel('queue')
+    const next = helper.createConversation()
+    hui.set(next ? 'chat' : 'queue', true)
   }
 
   // The queue meter, from the real queues (support/supportStores.ts useQueueMeter): the chats the staff member is in and the ones waiting in
@@ -187,50 +169,54 @@ function App() {
   }
 
   // The rails: HUI's to a person with helper time (the account's roles), AUI's to an admin, each on the side the user picked (UUI › Account ›
-  // Settings). HUI's panel is 400px while open; AUI's takes its size in the room the rails and HUI's panel leave.
+  // Settings), with its panel at its size while a console is open, and the handle on its inner edge.
   const shown: Record<SideInterface, boolean> = { hui: helperOpen, aui: isAdmin }
   const sides = railsBySide(shown, { hui: ui.huiSide, aui: ui.auiSide })
-  const huiPx = helperOpen && huiExpanded ? HUI_PANEL_W : 0
-  const auiRoom = Math.max(0, windowWidth - (helperOpen ? RAIL_W : 0) - (isAdmin ? RAIL_W : 0) - huiPx)
-  const auiOn = isAdmin && auiConsoles.open.length > 0
-  const auiPx = auiOn ? auiWidth(auiSize, auiRoom) : 0
 
-  // A side interface: its rail on the outer side, its panel toward the page (a row on the left, reversed on the right).
+  // A side interface: its rail on the outer side, its panel toward the page (a row on the left, reversed on the right), all in the interface's
+  // own colour (shell.scss .shellScope: HUI accent 2, AUI accent 1).
   function unit(id: SideInterface, side: Handedness) {
     if (id === 'hui') {
       return (
-        <div key="hui" className={`shellUnit shellUnit--${side}`}>
+        <div key="hui" className={`shellUnit shellUnit--${side} shellScope shellScope--a2`}>
           <HuiRail
             conversations={helper.conversations}
             selectedChatId={helper.selectedChatId}
             onActivateChats={handleActivateChats}
             onCreateChat={handleCreateChat}
-            panel={huiPanel}
-            onSelectPanel={handleSelectHuiPanel}
-            expanded={huiExpanded}
+            open={huiShown}
+            onToggle={id => hui.toggle(id)}
             activeAdminCount={meter.activeEscalated}
             activeStandardCount={meter.activeFirst}
             pendingAdminCount={meter.waitingEscalated}
             pendingStandardCount={meter.waitingFirst}
           />
-          <div className="shellPanel" style={{ width: huiPx, '--hui-w': `${huiPx}px` } as CSSProperties}>
-            <HUI side={side} helper={helper} panel={huiPanel} />
+          <div className="shellPanel" style={{ width: huiPx, '--hui-w': `${huiPx}px`, '--hui-full': `${huiTarget}px` } as CSSProperties}>
+            <HUI side={side} helper={helper} open={huiShown} onClose={id => hui.set(id, false)} />
           </div>
+          {huiPx > 0 && (
+            <PanelResize
+              name="Helper" side={side} width={huiPx} label={sizeLabel(huiSize)}
+              onWidthChange={raw => setHuiSize(atLeastSmall(snapPanel(raw, panelRoom)))}
+              onStep={by => setHuiSize(atLeastSmall(stepPanel(huiSize, by, panelRoom)))}
+              onReset={() => setHuiSize(PANEL_SMALL)}
+            />
+          )}
         </div>
       )
     }
     return (
-      <div key="aui" className={`shellUnit shellUnit--${side}`}>
+      <div key="aui" className={`shellUnit shellUnit--${side} shellScope shellScope--a1`}>
         <AuiRail onHost={setAuiRail} />
         <div className="shellPanel" style={{ width: auiPx, '--aui-w': `${auiPx}px` } as CSSProperties}>
-          <AUI mode={auiSize.mode} barHost={auiRail} />
+          <AUI consoles={aui} single={oneTileEach(auiTarget, aui.open.length)} barHost={auiRail} />
         </div>
-        {auiOn && (
-          <AuiResize
-            side={side} width={auiPx} label={AUI_SIZE_LABEL(auiSize)}
-            onWidthChange={raw => setAuiSize(atLeastSmall(snapAui(raw, auiRoom)))}
-            onStep={by => setAuiSize(atLeastSmall(stepAui(auiSize, by, auiRoom)))}
-            onReset={() => setAuiSize(SMALL)}
+        {auiPx > 0 && (
+          <PanelResize
+            name="Admin" side={side} width={auiPx} label={sizeLabel(auiSize)}
+            onWidthChange={raw => setAuiSize(atLeastSmall(snapPanel(raw, auiRoom)))}
+            onStep={by => setAuiSize(atLeastSmall(stepPanel(auiSize, by, auiRoom)))}
+            onReset={() => setAuiSize(PANEL_SMALL)}
           />
         )}
       </div>

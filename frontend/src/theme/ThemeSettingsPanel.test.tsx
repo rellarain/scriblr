@@ -53,10 +53,10 @@ describe('the account theme panel', () => {
     expect(header('Day').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('shows the admin accent only to an admin', () => {
+  it('offers accent 2 to everyone, not only to an admin (the shell round, SH3)', () => {
     CURRENT_USER.role = 'user'
     render(<ThemeSettingsPanel />)
-    expect(screen.queryByRole('button', { name: /^Day admin accent:/ })).toBeNull()
+    expect(slot('Day', 'accent 2')).toBeTruthy()
     expect(slot('Day', 'accent')).toBeTruthy()
   })
 
@@ -97,7 +97,7 @@ describe('the account theme panel', () => {
 
     it('does not take a role away: a colour is always some hue', () => {
       render(<ThemeSettingsPanel />)
-      for (const role of ['theme', 'accent', 'alert', 'admin accent']) expect(slot('Day', role)).toBeTruthy()
+      for (const role of ['theme', 'accent', 'alert', 'accent 2']) expect(slot('Day', role)).toBeTruthy()
       expect(screen.queryByRole('button', { name: /clear|remove/i })).toBeNull()
     })
   })

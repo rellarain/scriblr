@@ -1,49 +1,59 @@
-import { useEffect, useState } from 'react'
-import type { Handedness, HuiPanel } from '../../interfaceShellTypes'
+import type { Handedness, HuiConsole } from '../../interfaceShellTypes'
+import { HUI_CONSOLE_IDS } from '../../interfaceShellTypes'
 import type { HelperChats } from './helper/useHelperChats'
 import ChatsSection from './helper/ChatsSection'
 import OutboxSection from './helper/outbox/OutboxSection'
 import SettingsSection from './helper/SettingsSection'
 import QueueSection from './helper/QueueSection'
-import { ChatBubblesIcon, GearIcon, HelpIcon, OutboxIcon, QueueIcon } from '../icons'
+import { ChatBubblesIcon, GearIcon, OutboxIcon, QueueIcon } from '../icons'
 import HelpTile from '../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../channels/helpTargets'
 import TileArea, { type AreaTile } from '../../components/tiles/TileArea'
+import type { SplitNode } from '../../components/tiles/splitTree'
 
 interface HUIProps {
   side: Handedness
   helper: HelperChats
-  panel: HuiPanel
+  // The consoles open, from HUI's rail (App.tsx keeps them: at most one to a column of the panel).
+  open: readonly HuiConsole[]
+  onClose: (id: HuiConsole) => void
 }
 
-// The Helper panel (400px wide) as tiles, each a console of its own: Queue, the selected chat's conversation while one is
-// open, the Outbox (feedback confirmed in your chats, to complete and send to the Inbox), Help, and Settings last (the global tile,
-// components/tiles/TileArea.tsx). HUI's rail (shell/HuiRail.tsx) chooses which tile is open (a selected chat head always wins); the tab bar
-// opens the others. Helper time is the Clock's Schedule drawer (the shell round, 2026-12-06). The Inbox is in AUI's Office (its Desk tile).
-function HUI({ side, helper, panel }: HUIProps) {
-  const chatOpen = helper.selectedChatId != null
-  const wanted: string = chatOpen ? 'chat' : panel
-  const ids = chatOpen ? ['queue', 'chat', 'outbox', 'help', 'settings'] : ['queue', 'outbox', 'help', 'settings']
-  // What the user opened or minimized inside the panel; it gives way whenever the band's buttons change the choice.
-  const [minimized, setMinimized] = useState<string[] | null>(null)
-  useEffect(() => { setMinimized(null) }, [wanted])
-  const hidden = minimized ?? ids.filter(id => id !== wanted)
+// What each console's Help button shows above the guides and feedback of the Helper panel (when it has no guides of its own).
+const HELP: Record<HuiConsole, string> = {
+  settings: 'Settings: your queues and chats. Your helper time is in the Schedule, on the Clock in the UUI bar.',
+  chat: 'The chat you opened from its head in the rail: what the writer asked and your replies. Its head stays in the rail while the chat is open.',
+  queue: 'Queue: the chats waiting for you in the queues that are on for you, escalated ones first, and the chats you are in. The queue meter in the rail shows the same at a glance.',
+  outbox: 'Outbox: the feedback writers confirmed in your chats. Complete each (what it is about, what should happen, its tone, a note for staff) and send it on to the Inbox.',
+}
 
-  const tiles: AreaTile[] = [
-    { id: 'queue', title: 'Queue', Icon: QueueIcon, children: <QueueSection /> },
-  ]
-  if (chatOpen) tiles.push({ id: 'chat', title: 'Conversation', Icon: ChatBubblesIcon, children: <ChatsSection helper={helper} /> })
-  tiles.push({ id: 'outbox', title: 'Outbox', Icon: OutboxIcon, children: <OutboxSection /> })
-  tiles.push({ id: 'help', title: 'Help', Icon: HelpIcon, children: <HelpTile target={HELP_TARGETS.helper} fallback="Resources and assistance using the Helper panel here." /> })
-  // Settings is a console like the others, and always the last in the rail.
-  tiles.push({ id: 'settings', title: 'Settings', Icon: GearIcon, children: <SettingsSection /> })
+// The consoles in a row, so those open sit side by side, one to a column.
+const ROW: SplitNode = HUI_CONSOLE_IDS.slice(0, -1).reduceRight<SplitNode>(
+  (rest, id, i) => ({ dir: 'row', ratio: 1 / (HUI_CONSOLE_IDS.length - i), a: { id }, b: rest }),
+  { id: HUI_CONSOLE_IDS[HUI_CONSOLE_IDS.length - 1] },
+)
+
+// The Helper panel (the shell round, SH3): its consoles in 300px columns, each opened from HUI's rail (shell/HuiRail.tsx) and closed from it
+// or from its own Close button; in a panel wider than one column a second console opens beside the first. Every console has a Help button.
+// The chat is the one whose head was pressed. Helper time is the Clock's Schedule drawer; the Inbox is in AUI's Office (its Desk tile).
+function HUI({ side, helper, open, onClose }: HUIProps) {
+  const chatOpen = helper.selectedChatId != null
+  const consoleOf = (id: HuiConsole, title: string, Icon: AreaTile['Icon'], children: AreaTile['children']): AreaTile => ({
+    id, title, Icon, children, onClose: () => onClose(id),
+    help: <HelpTile target={HELP_TARGETS.helper} fallback={<p className="hUIHelp">{HELP[id]}</p>} />,
+  })
+  const tiles: AreaTile[] = [consoleOf('settings', 'Settings', GearIcon, <SettingsSection />)]
+  if (chatOpen) tiles.push(consoleOf('chat', 'Conversation', ChatBubblesIcon, <ChatsSection helper={helper} />))
+  tiles.push(consoleOf('queue', 'Queue', QueueIcon, <QueueSection />))
+  tiles.push(consoleOf('outbox', 'Outbox', OutboxIcon, <OutboxSection />))
+  const hidden = tiles.map(t => t.id).filter(id => !open.includes(id as HuiConsole))
 
   return (
     <section className="hUI" aria-label={`Helper panel (${side})`}>
       <div className="hUIMain hUIMain--tiles">
         <TileArea
-          gridId="hui" label="Helper tiles" bar tiles={tiles} minimized={hidden}
-          onMinimizedChange={(id, on) => setMinimized(prev => { const cur = prev ?? hidden; return on ? [...cur.filter(x => x !== id), id] : cur.filter(x => x !== id) })}
+          gridId="hui.panel" label="Helper consoles" tiles={tiles} minimized={hidden} defaultTree={ROW} columns="row"
+          onMinimizedChange={(id, minimized) => { if (minimized) onClose(id as HuiConsole) }}
         />
       </div>
     </section>

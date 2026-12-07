@@ -280,29 +280,13 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   height: 100%;
   display: flex;
   flex-direction: row;
-  // The band's surface (rather than the rest of the Sidebar's desaturated-accent
-  // panels): AUI and its part of the band read as one surface.
-  background-color: var(--surface-sidebar-1);
-  // Everything in the admin panel wears the admin accent where the rest of the app wears the accent: the
-  // accent tokens are re-pointed at the admin accent for this subtree (the derived --accent, hover, dim
-  // and ink are re-declared because custom properties are substituted where they are declared).
-  --color-accent-h: var(--color-accent2-h);
-  --color-accent-s: var(--color-accent2-s);
-  --color-accent-l: var(--color-accent2-l);
-  --accent: var(--accent2);
-  --accent-hover: var(--accent2-hover);
-  --accent-dim: hsl(var(--color-accent2-h), calc(var(--color-accent2-s) - 20%), calc(var(--color-accent2-l) + 14% * var(--accent2-dir)));
-  --on-accent: var(--on-accent2);
-  --accent-dir: var(--accent2-dir);
-  --accent-away: var(--accent2-away);
-  .subNavBtn {
-    &:hover { background: var(--accent2-hover); color: var(--on-accent2); }
-    &--active { background: var(--accent2); color: var(--on-accent2); }
-  }
+  // In the app AUI sits in its rail's scope (shell/shell.scss .shellScope--a1): everything in it is accent 1's colour; the panel is the
+  // panel's own surface.
+  background-color: var(--surface-base);
 }
 
-// Dragged to resize AUI through its sizes (shell/AuiResize.tsx): on the inner edge of AUI's panel, between it and the page.
-.aUIResize {
+// Dragged to resize HUI's or AUI's panel through its sizes (shell/PanelResize.tsx): on the panel's inner edge, between it and the page.
+.panelResize {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -645,22 +629,23 @@ button {border: none; cursor: pointer; border-radius: 4px;}
 // reveal instead of the content itself being squished as it reflows.
 .hUI {
   position: relative;
-  width: var(--hui-w, 400px);
+  width: var(--hui-w, 300px);
   min-width: 0;
-  flex: 0 0 var(--hui-w, 400px);
+  flex: 0 0 var(--hui-w, 300px);
   transition: width 1s, flex-basis 1s;
   overflow: hidden;
 
   .hUIMain {
     position: absolute;
     top: 0;
-    width: 400px;
+    // its size (App.tsx), kept while the panel folds
+    width: var(--hui-full, 300px);
     height: 100%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    // Desaturated accent color; darker shade for the same reason.
-    background-color: var(--surface-sidebar-2);
+    // the panel's own surface (shell.scss .shellScope--a2: accent 2)
+    background-color: var(--surface-base);
   }
 }
 .shellUnit--left .hUIMain { left: 0; }
@@ -717,7 +702,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
 
 // --- Inbox: icon tabs, validation, processing, configuration ---
 //
-// One colour meaning throughout: pleasant / yes = the admin accent, unpleasant / no = the accent, neutral /
+// One colour meaning throughout: pleasant / yes = accent 2, unpleasant / no = the accent, neutral /
 // pass = a theme shade (the ink mixed into the sidebar surface). Mixed-leaning categories are a dimmer step of
 // their side; mixed is half of each. Alerts and badges use the alert colour.
 

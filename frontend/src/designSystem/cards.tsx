@@ -261,7 +261,7 @@ function PlotpointsCard() {
   )
 }
 
-// The plot presets page as it sits in the admin panel (Configuration > Plot, in the admin accent), or the Plot sidebar with its "+ Category" and
+// The plot presets page as it sits in the admin panel (Configuration > Plot), or the Plot sidebar with its "+ Category" and
 // "+ Preset" buttons (press + Preset to see the list), which offers the presets published on the page.
 function PlotPresetsCard({ view }: { view: string }) {
   if (view === 'sidebar') {
@@ -277,18 +277,18 @@ function PlotPresetsCard({ view }: { view: string }) {
   }
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
         <PlotPresetsConsole />
       </div>
     </div>
   )
 }
 
-// The Instructor console as it sits in the admin panel (in the admin accent), against the pretend Learning API.
+// The Instructor console as it sits in the admin panel, against the pretend Learning API.
 function InstructorCard() {
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
         <InstructorConsole />
       </div>
     </div>
@@ -296,12 +296,12 @@ function InstructorCard() {
 }
 
 // The Maps console as it sits in the Project level's Maps tab (on the tab's surface), against the pretend Maps API.
-// Admin > Configuration > Maps as it sits in the admin panel (in the admin accent): the Biomes and Shapes tabs, against the pretend biomes and shapes APIs.
-// Admin > Configuration > Channels as it sits in the admin panel (in the admin accent), against the pretend channel list.
+// Admin > Configuration > Maps as it sits in the admin panel: the Biomes and Shapes tabs, against the pretend biomes and shapes APIs.
+// Admin > Configuration > Channels as it sits in the admin panel, against the pretend channel list.
 function ChannelsCard() {
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14 }}>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14 }}>
         <ChannelsConsole />
       </div>
     </div>
@@ -316,12 +316,12 @@ function HelperChatCard() {
   const helper = useHelperChats()
   const { selectChat } = helper
   useEffect(() => { selectChat('chat-2') }, [selectChat])
-  return <div className="hUI" style={{ position: 'relative', width: 'min(400px, 100%)', height: '100%' }}><div className="hUIMain" style={{ height: '100%', display: 'flex', padding: 12 }}>{helper.selectedChatId ? <ChatsSection helper={helper} /> : null}</div></div>
+  return <div className="hUI shellScope shellScope--a2" style={{ position: 'relative', width: 'min(300px, 100%)', height: '100%' }}><div className="hUIMain" style={{ height: '100%', display: 'flex', padding: 12 }}>{helper.selectedChatId ? <ChatsSection helper={helper} /> : null}</div></div>
 }
 
 // Helper > Settings as the owner (universal access), who has 30 helper hours a week.
 function ScheduleCard() {
-  return <div className="hUI" style={{ position: 'relative', width: 'min(400px, 100%)', height: '100%' }}><div className="hUIMain" style={{ height: '100%', display: 'flex' }}><SettingsSection /></div></div>
+  return <div className="hUI shellScope shellScope--a2" style={{ position: 'relative', width: 'min(300px, 100%)', height: '100%' }}><div className="hUIMain" style={{ height: '100%', display: 'flex' }}><SettingsSection /></div></div>
 }
 
 function FeedbackCard({ view }: { view: string }) {
@@ -332,7 +332,7 @@ function FeedbackCard({ view }: { view: string }) {
   )
   if (view === 'help') return pane('aUI', 'min(380px, 100%)', <HelpTile target={HELP_TARGETS.writerDraft} fallback="Resources and assistance using the Draft console here." />)
   if (view === 'conversation') return <HelperChatCard />
-  if (view === 'queue') return <div className="hUI" style={{ position: 'relative', width: 'min(400px, 100%)', height: '100%' }}><div className="hUIMain" style={{ height: '100%', display: 'flex' }}><QueueSection /></div></div>
+  if (view === 'queue') return <div className="hUI shellScope shellScope--a2" style={{ position: 'relative', width: 'min(300px, 100%)', height: '100%' }}><div className="hUIMain" style={{ height: '100%', display: 'flex' }}><QueueSection /></div></div>
   if (view === 'schedule') return <ScheduleCard />
   if (view === 'inbox') return pane('aUI', 'min(520px, 100%)', <InboxSection />)
   if (view === 'voting') return pane('aUI', '100%', <VotingPage />)
@@ -346,7 +346,7 @@ function ProjectPlanCard({ view }: { view: string }) {
   const page = view === 'mine' ? <MyWorkPage /> : view === 'timeline' ? <TimelinePage /> : view === 'board' ? <BoardPage /> : <NodePlanPage />
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column', containerType: 'inline-size' }}>{page}</div>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column', containerType: 'inline-size' }}>{page}</div>
     </div>
   )
 }
@@ -357,7 +357,7 @@ function StaffCard({ view }: { view: string }) {
   const page = view === 'details' ? <DepartmentsPage /> : view === 'allotment' ? <AllotmentPage /> : view === 'hire' ? <HirePage /> : view === 'sla' ? <SlaPage /> : <RosterPage />
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column' }}>{page}</div>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column' }}>{page}</div>
     </div>
   )
 }
@@ -377,7 +377,7 @@ function OfficeCard({ view }: { view: string }) {
   const title = OFFICE_VIEWS.find(v => v.id === view)?.label ?? 'Desk'
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column' }}>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'hidden', boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column' }}>
         <TileArea
           gridId={`ds.office.${view}`} label="Office tiles"
           tiles={[{ id: view, title, Icon, titleExtras: <span ref={slots.ref(view)} className="gtRailSlot" />, children: <Tile host={slots.host(view)} />, className: 'gtTile--even' }]}
@@ -390,7 +390,7 @@ function OfficeCard({ view }: { view: string }) {
 function MapBiomesCard() {
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
         <MapsConfigConsole />
       </div>
     </div>
@@ -403,7 +403,7 @@ const DESIGNER_VIEWS = [{ id: 'parts', label: 'Parts' }, { id: 'poses', label: '
 function CreatorEditorCard({ view }: { view: string }) {
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
-      <div className="aUIPanel" style={{ height: '100%', boxSizing: 'border-box', padding: 14 }}>
+      <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', boxSizing: 'border-box', padding: 14 }}>
         <DesignerConsole startAt={view === 'items' ? 'item.lantern' : 'outer.blazer'} startTab={view === 'poses' || view === 'expressions' || view === 'items' ? view : 'parts'} />
       </div>
     </div>

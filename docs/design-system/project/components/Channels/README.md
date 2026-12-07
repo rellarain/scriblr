@@ -29,7 +29,7 @@ Code: `admin/channels/` (`ChannelsConsole.tsx`, `channels.scss`); the shared sto
 
 ## Tokens
 
-Surfaces `ov-sink-1` (a row under the pointer or holding focus), `ov-sink-2` (a name being typed, a button under the pointer); text `ink`, `ink-muted`; the admin accent (`accent`) for the focus ring; `alert` mixed into the refusal note's ground.
+Surfaces `ov-sink-1` (a row under the pointer or holding focus), `ov-sink-2` (a name being typed, a button under the pointer); text `ink`, `ink-muted`; AUI's white controls (`accent`, which AUI's scope makes white with the panel's deep step on it) for the focus ring; `alert` mixed into the refusal note's ground.
 
 ## Don't
 

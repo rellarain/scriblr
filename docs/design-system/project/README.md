@@ -18,7 +18,7 @@ The app speaks in short labels and plain verbs. A control says what it does: **W
 
 ## Visual foundations
 
-- **One palette, four times of day.** A user picks four hues (theme, accent, alert, admin accent). The zone (dawn, day, dusk, night) fixes saturation and starting lightness. Day and dawn are light with dark text; dusk and night are dark with white text. There is one ink per zone. [colour-zones](colour-zones.md).
+- **One palette, four times of day.** A user picks four hues (theme, accent, alert, accent 2). HUI wears accent 2 and AUI accent 1, each held dark for white text. The zone (dawn, day, dusk, night) fixes saturation and starting lightness. Day and dawn are light with dark text; dusk and night are dark with white text. There is one ink per zone. [colour-zones](colour-zones.md).
 - **Readable for every hue.** WCAG contrast, not a lightness rule: text is at least 4.5:1, icons and control edges 3:1. A colour's lightness is moved only as far as its hue needs. [contrast](contrast.md).
 - **Flat and square.** Levels, tiles, tabs, cards, notes and fields have no radius, panels have no gradient and cards no shadow; depth is a step in colour and a hairline. Buttons keep their small radius where they have one; a shadow is for what floats. A level is a flat fill of its colour, and what sits inside steps one shade deeper each time, ending in light inputs. [spacing-shape-elevation](spacing-shape-elevation.md).
 - **A colour is a hue, 0 to 360.** The project, each book, arc and chapter, and each plot category has one; saturation and lightness are the zone's. White text on every level. [level-colours](level-colours.md).

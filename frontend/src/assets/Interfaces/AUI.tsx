@@ -11,8 +11,8 @@ import {
   MannequinIcon, type IconProps,
 } from '../icons'
 import TileArea, { type AreaTile } from '../../components/tiles/TileArea'
-import { consoleTile, useOneTile, useRailSlots } from '../../components/tiles/consoleTiles'
-import { oneTileEach, type AuiMode } from '../../lib/auiSize'
+import { consoleTile, useRailSlots } from '../../components/tiles/consoleTiles'
+import type { SplitNode } from '../../components/tiles/splitTree'
 
 // The article and quiz builder (and the Markdown renderer behind it) is loaded when its console is opened.
 const ResourcesConsole = lazy(() => import('./admin/resources/ResourcesConsole'))
@@ -94,7 +94,7 @@ const SECTIONS: AuiSectionDef[] = [
       { key: 'dashboardSchedule', label: 'Schedule', Icon: CalendarIcon,
         body: '' },
       { key: 'dashboardHelp', label: 'Help', Icon: HelpIcon,
-        body: 'Resources and assistance using the Dashboard console here.\n\nSchedule: your admin work: the Project Plan items assigned to you on their start and due days, and blocks of your own (repeating or not). Your helper time is in Helper > Schedule; everyone\'s shows on the Schedule tab of their department and team in the Office.' },
+        body: 'Resources and assistance using the Dashboard console here.\n\nSchedule: your admin work: the Project Plan items assigned to you on their start and due days, and blocks of your own (repeating or not). Your helper time is in the Schedule (the Clock, in the UUI bar); everyone\'s shows on the Schedule tab of their department and team in the Office.' },
     ],
   },
   {
@@ -183,22 +183,44 @@ function officeTile(key: AuiSubSectionKey, host: HTMLElement | null) {
 // The space between the tiles of an Admin console and round them, to the console's edge (the user, 2026-11-15).
 const AUI_GUTTER = 10
 
-// The consoles in AUI's rail, in order (the tiles below): App.tsx reads which are open, to fold AUI's panel when none is.
-export const AUI_CONSOLE_IDS = [...SECTIONS.map(s => s.key), 'resources', 'instructor', 'help']
+// The consoles in AUI's rail, in order (the tiles below): App.tsx keeps which are open, and folds AUI's panel when none is. Every console has
+// its own Help button (the shell round, SH3: no Help console).
+export const AUI_CONSOLE_IDS = [...SECTIONS.map(s => s.key), 'resources', 'instructor']
 const CONSOLE_IDS = AUI_CONSOLE_IDS
 
-// `mode` is AUI's size (lib/auiSize.ts): small shows one console with one tile; medium one console with its tiles, or, once
-// several consoles are open, each with one tile; max (the default, as in the design system's previews) everything as laid out.
-// `barHost` is AUI's rail (the shell round, 2026-12-06): its console tabs are drawn there instead of in a title row of its own.
-function AUI({ mode = 'max', barHost }: { mode?: AuiMode; barHost?: HTMLElement | null }) {
+// The consoles in a row, so those open sit side by side, one to a column.
+const ROW: SplitNode = CONSOLE_IDS.slice(0, -1).reduceRight<SplitNode>(
+  (rest, id, i) => ({ dir: 'row', ratio: 1 / (CONSOLE_IDS.length - i), a: { id }, b: rest }),
+  { id: CONSOLE_IDS[CONSOLE_IDS.length - 1] },
+)
+
+// What each console's Help button shows above the Admin panel's guides and feedback (when it has no guides of its own).
+const RESOURCES_HELP = 'Resources: the help articles and quizzes the Help of every console shows, written in the article and quiz builder.'
+const INSTRUCTOR_HELP = "Instructor: the Learning builder. The curricula, courses, modules, lessons and articles (with their exercises and practice), each course's quiz, test and exam, and Figures: the open course's question statistics, progress and qualified helpers."
+function consoleHelp(text: string) {
+  return (
+    <HelpTile
+      target={HELP_TARGETS.admin}
+      fallback={<div className="aUISection aUIPage">{text.split('\n\n').map((para, i) => <p key={i}>{para}</p>)}</div>}
+    />
+  )
+}
+
+// `consoles` are the consoles open and how to open and close them (App.tsx keeps them, one to a column of the panel); without it AUI keeps them
+// itself (the design system's previews). `single` holds each console to one of its tiles (a console under two columns wide). `barHost` is
+// AUI's rail (the shell round, 2026-12-06): its console tabs are drawn there instead of in a title row of its own.
+function AUI({ consoles, single = false, barHost }: {
+  consoles?: { open: readonly string[]; set: (id: string, open: boolean) => void }
+  single?: boolean
+  barHost?: HTMLElement | null
+}) {
   const slots = useRailSlots()
   const [rail, setRail] = useState<HTMLElement | null>(null)
-  const consoles = useOneTile('aui', CONSOLE_IDS)
-  const single = oneTileEach(mode, consoles.open.length)
-  // Each section is a console holding its pages as tiles (their rail is in its title bar). Help is a console of its own, last in the panel's rail,
-  // with each section's help under its name (the sections' own Help sub-pages).
+  const close = consoles ? (id: string) => () => consoles.set(id, false) : () => undefined
+  // Each section is a console holding its pages as tiles (their rail is in its title bar), with its Help (the section's own Help page).
   const tiles: AreaTile[] = SECTIONS.map(section => consoleTile(slots, {
     panel: 'aui', id: section.key, title: section.label, Icon: section.Icon, gutter: AUI_GUTTER, single,
+    help: consoleHelp(section.subSections.find(s => s.label === 'Help')?.body ?? ''), onClose: close(section.key),
     pages: section.subSections.filter(s => s.label !== 'Help').map(page => ({
       id: page.key, label: page.label, Icon: page.Icon,
       // an Office tile's tabs go in its title bar
@@ -219,32 +241,14 @@ function AUI({ mode = 'max', barHost }: { mode?: AuiMode; barHost?: HTMLElement 
     })),
   }))
   tiles.push({
-    id: 'resources', title: 'Resources', Icon: InfoIcon,
+    id: 'resources', title: 'Resources', Icon: InfoIcon, help: consoleHelp(RESOURCES_HELP), onClose: close('resources'),
     children: <Suspense fallback={null}><ResourcesConsole /></Suspense>,
   })
   // The Instructor console is the Learning builder (admin/instructor/InstructorConsole.tsx): the curricula, courses, modules, lessons and what Learning
   // shows, saved through /api/training.
   tiles.push({
-    id: 'instructor', title: 'Instructor', Icon: GraduationCapIcon,
+    id: 'instructor', title: 'Instructor', Icon: GraduationCapIcon, help: consoleHelp(INSTRUCTOR_HELP), onClose: close('instructor'),
     children: <Suspense fallback={null}><InstructorConsole /></Suspense>,
-  })
-  tiles.push({
-    id: 'help', title: 'Help', Icon: HelpIcon,
-    children: (
-      <HelpTile
-        target={HELP_TARGETS.admin}
-        fallback={(
-          <div className="aUISection">
-            {SECTIONS.map(section => (
-              <section key={section.key} className="aUIPage" aria-label={`${section.label} help`}>
-                <h2>{section.label}</h2>
-                {(section.subSections.find(s => s.label === 'Help')?.body ?? '').split('\n\n').map((para, i) => <p key={i}>{para}</p>)}
-              </section>
-            ))}
-          </div>
-        )}
-      />
-    ),
   })
 
   return (
@@ -258,8 +262,9 @@ function AUI({ mode = 'max', barHost }: { mode?: AuiMode; barHost?: HTMLElement 
             </div>
           )}
           <TileArea
-            gridId="aui" label="Admin panel consoles" bar barHost={barHost === undefined ? rail : barHost} tiles={tiles}
-            maximized={mode === 'small' ? consoles.shown : undefined} onFocusTile={consoles.focus}
+            gridId="aui.panel" label="Admin panel consoles" bar barHost={barHost === undefined ? rail : barHost} tiles={tiles} defaultTree={consoles ? ROW : undefined} columns={consoles ? 'row' : 'auto'}
+            minimized={consoles ? CONSOLE_IDS.filter(id => !consoles.open.includes(id)) : undefined}
+            onMinimizedChange={consoles ? (id, minimized) => consoles.set(id, !minimized) : undefined}
           />
         </div>
       </div>

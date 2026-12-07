@@ -6,7 +6,7 @@ import {
 import { MAX_HUE_SWATCHES, type ThemeSettings } from './types'
 import { enableZone } from './zones'
 
-// The default account: Day on, with the four default swatches h1..h4 (theme 330, accent 32, alert 200, admin accent 260).
+// The default account: Day on, with the four default swatches h1..h4 (theme 330, accent 32, alert 200, accent 2 260).
 const base = () => defaultThemeSettings()
 const two = () => enableZone(base(), 'night') // Night takes Day's hues and links
 

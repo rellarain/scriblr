@@ -20,7 +20,7 @@ In **Settings** (on the Dash) you keep a list of up to ten **hues** on a 0 to 36
 - **Theme**: the quiet colour of backgrounds and panels;
 - **Accent**: buttons, the open tab, anything you can press;
 - **Alert**: what needs your attention, such as "Save failed";
-- **Admin accent**: for administrators only.
+- **Accent 2**: the Helper panel's colour, and a second colour wherever one is wanted (it was the admin accent; the Admin panel now wears your accent).
 
 You choose only the hue. The time of day decides how bright and how strong each colour is, so the same hue is soft at night and vivid at noon. Whatever hue you pick, **text stays readable**: if a colour you choose would make its text hard to read (a bright yellow button, say), Scriblr nudges its brightness a little, or switches the text from white to dark, so it reads. You will not be able to make unreadable text.
 

@@ -2,11 +2,11 @@ import { normalizePalette } from './paletteRules'
 import { MAX_HUE_SWATCHES, PALETTE_KEYS, ZONE_KEYS, ZONE_LABEL, type HueSwatch, type PaletteKey, type RoleLinks, type ThemeSettings, type ZoneConfig, type ZoneKey, type ZonePalette } from './types'
 
 // The account's hue list and the links from each zone's roles to it (the account theme panel). The list is up to ten swatches (a hue each);
-// a role (theme, accent, alert, admin accent) of a zone can be linked to one: editing the swatch then changes every role that uses it.
+// a role (theme, accent, alert, accent 2) of a zone can be linked to one: editing the swatch then changes every role that uses it.
 // A role's hue in its zone's palette is always kept equal to its linked swatch's, so everything that reads a palette (the app's colours, the
 // sky, the previews) needs to know nothing about links. A role with no link just keeps its hue.
 
-export const ROLE_LABEL: Record<PaletteKey, string> = { theme: 'Theme', accent: 'Accent', alert: 'Alert', accent2: 'Admin accent' }
+export const ROLE_LABEL: Record<PaletteKey, string> = { theme: 'Theme', accent: 'Accent', alert: 'Alert', accent2: 'Accent 2' }
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/
 const clampHue = (h: number) => Math.min(360, Math.max(0, Math.round(Number.isFinite(h) ? h : 0)))
@@ -30,7 +30,7 @@ export function normalizeHues(input: unknown): HueSwatch[] {
   return out
 }
 
-// The hues in use by the zones that are turned on, each once, a zone at a time (theme, accent, alert, admin accent): where an account that
+// The hues in use by the zones that are turned on, each once, a zone at a time (theme, accent, alert, accent 2): where an account that
 // has no list yet starts. At most ten.
 export function seedHues(zones: Record<ZoneKey, ZoneConfig>): HueSwatch[] {
   const out: HueSwatch[] = []

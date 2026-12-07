@@ -38,4 +38,4 @@ The words in the app are part of the design. They are short, plain and in the wr
 
 ## Names that never change
 
-The levels are **Dash**, **Project**, **Outline** and **Draft**; their sizes are **Min**, **Mid** and **Max**; the zones are **Dawn**, **Day**, **Dusk** and **Night**; a user's four colours are **theme**, **accent**, **alert** and **admin accent**. The two views of a chapter are **Draft** and **Preview**; the preview's tools are **Reaction**, **Flag** and **Export**.
+The levels are **Dash**, **Project**, **Outline** and **Draft**; their sizes are **Min**, **Mid** and **Max**; the zones are **Dawn**, **Day**, **Dusk** and **Night**; a user's four colours are **theme**, **accent**, **alert** and **accent 2**. The two views of a chapter are **Draft** and **Preview**; the preview's tools are **Reaction**, **Flag** and **Export**.

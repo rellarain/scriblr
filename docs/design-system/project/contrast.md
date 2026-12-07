@@ -88,8 +88,8 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Text on the accent, hovered | 4.5:1 | 7.8 (7.8) | 8.3 (8.1) | 12.2 (7.6) | 11.4 (8.0) |
 | Text on the dimmed accent | 4.5:1 | 9.0 (9.0) | 9.7 (9.5) | 12.3 (8.8) | 11.6 (9.7) |
 | Text on the alert | 4.5:1 | 4.6 (4.7) | 4.7 (4.6) | 10.4 (4.7) | 9.6 (4.7) |
-| Text on the admin accent | 4.5:1 | 4.6 (4.6) | 4.7 (4.6) | 9.5 (4.6) | 8.5 (4.8) |
-| Text on the admin accent, hovered | 4.5:1 | 7.8 (7.8) | 8.3 (8.1) | 12.2 (7.6) | 11.4 (8.0) |
+| Text on accent 2 | 4.5:1 | 4.6 (4.6) | 4.7 (4.6) | 9.5 (4.6) | 8.5 (4.8) |
+| Text on accent 2, hovered | 4.5:1 | 7.8 (7.8) | 8.3 (8.1) | 12.2 (7.6) | 11.4 (8.0) |
 | Alert message text on the alert | 4.5:1 | 4.6 (4.7) | 4.7 (4.6) | 10.4 (4.7) | 9.6 (4.7) |
 
 ## Paper
@@ -277,6 +277,79 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Ink on a series card's tint, the worst series hue | 4.5:1 | 12.6 (12.0) | 13.9 (13.8) | 7.3 (6.1) | 9.3 (9.3) |
 | The ink at 90% (number, counts) on a series card's tint, the worst series hue | 4.5:1 | 10.8 (10.3) | 11.8 (11.7) | 6.3 (5.3) | 8.0 (8.0) |
 | Ink in a field or button (a recess) on a series card's tint, the worst series hue | 4.5:1 | 9.3 (8.9) | 10.3 (10.2) | 10.2 (8.9) | 12.3 (12.3) |
+
+## Panels
+
+| Pair | Needs | Dawn | Day | Dusk | Night |
+|---|---|---|---|---|---|
+| AUI: Ink on the panel's surface-base | 4.5:1 | 7.6 (7.2) | 7.5 (6.6) | 7.5 (6.6) | 7.6 (7.2) |
+| AUI: Muted ink on the panel's surface-base | 4.5:1 | 6.5 (6.2) | 6.4 (5.5) | 6.4 (5.5) | 6.5 (6.2) |
+| AUI: Faint ink on the panel's surface-base | 3:1 | 5.9 (5.6) | 5.8 (4.9) | 5.8 (4.9) | 5.9 (5.6) |
+| AUI: Ink on the panel's surface-side | 4.5:1 | 9.1 (8.3) | 9.1 (7.6) | 9.1 (7.5) | 9.1 (8.2) |
+| AUI: Muted ink on the panel's surface-side | 4.5:1 | 7.7 (7.1) | 7.8 (6.4) | 7.8 (6.3) | 7.7 (7.0) |
+| AUI: Faint ink on the panel's surface-side | 3:1 | 7.0 (6.4) | 7.0 (5.7) | 7.0 (5.7) | 7.0 (6.4) |
+| AUI: Ink on the panel's surface-deep | 4.5:1 | 11.9 (10.3) | 12.3 (9.6) | 12.3 (9.0) | 11.9 (9.7) |
+| AUI: Muted ink on the panel's surface-deep | 4.5:1 | 9.9 (8.6) | 10.2 (7.9) | 10.2 (7.6) | 9.9 (8.2) |
+| AUI: Faint ink on the panel's surface-deep | 3:1 | 8.9 (7.7) | 9.1 (7.1) | 9.1 (6.7) | 8.9 (7.4) |
+| AUI: Ink on the panel's surface-deeper | 4.5:1 | 17.3 (14.2) | 18.2 (13.8) | 18.2 (12.2) | 17.3 (12.6) |
+| AUI: Muted ink on the panel's surface-deeper | 4.5:1 | 14.1 (11.7) | 14.8 (11.3) | 14.8 (10.1) | 14.1 (10.5) |
+| AUI: Faint ink on the panel's surface-deeper | 3:1 | 12.4 (10.4) | 12.9 (9.9) | 12.9 (8.9) | 12.4 (9.4) |
+| AUI: Ink on the panel's surface-sidebar-2 | 4.5:1 | 11.4 (9.9) | 11.7 (9.2) | 11.7 (8.8) | 11.4 (9.4) |
+| AUI: Muted ink on the panel's surface-sidebar-2 | 4.5:1 | 9.5 (8.4) | 9.8 (7.7) | 9.8 (7.3) | 9.5 (8.0) |
+| AUI: Faint ink on the panel's surface-sidebar-2 | 3:1 | 8.6 (7.5) | 8.7 (6.8) | 8.7 (6.5) | 8.6 (7.2) |
+| AUI: Ink on the panel's surface-raised-a | 4.5:1 | 8.0 (7.5) | 7.9 (6.8) | 7.9 (6.8) | 8.0 (7.5) |
+| AUI: Muted ink on the panel's surface-raised-a | 4.5:1 | 6.8 (6.4) | 6.7 (5.7) | 6.7 (5.7) | 6.8 (6.4) |
+| AUI: Faint ink on the panel's surface-raised-a | 3:1 | 6.2 (5.8) | 6.1 (5.1) | 6.1 (5.1) | 6.2 (5.8) |
+| AUI: Ink on the panel's surface-raised-b | 4.5:1 | 10.9 (9.6) | 11.1 (8.9) | 11.1 (8.5) | 10.9 (9.2) |
+| AUI: Muted ink on the panel's surface-raised-b | 4.5:1 | 9.2 (8.1) | 9.3 (7.4) | 9.3 (7.1) | 9.2 (7.8) |
+| AUI: Faint ink on the panel's surface-raised-b | 3:1 | 8.2 (7.3) | 8.4 (6.6) | 8.4 (6.4) | 8.2 (7.0) |
+| AUI: Ink on the panel's surface-raised-active | 4.5:1 | 6.7 (6.4) | 6.5 (5.9) | 6.5 (5.9) | 6.7 (6.4) |
+| AUI: Muted ink on the panel's surface-raised-active | 4.5:1 | 5.8 (5.5) | 5.6 (5.0) | 5.6 (5.0) | 5.8 (5.5) |
+| AUI: Faint ink on the panel's surface-raised-active | 3:1 | 5.3 (5.0) | 5.1 (4.5) | 5.1 (4.5) | 5.3 (5.0) |
+| AUI: Ink on the panel's surface-raised | 4.5:1 | 9.5 (8.6) | 9.6 (7.9) | 9.6 (7.8) | 9.5 (8.5) |
+| AUI: Muted ink on the panel's surface-raised | 4.5:1 | 8.1 (7.3) | 8.1 (6.6) | 8.1 (6.5) | 8.1 (7.2) |
+| AUI: Faint ink on the panel's surface-raised | 3:1 | 7.3 (6.6) | 7.3 (5.9) | 7.3 (5.8) | 7.3 (6.5) |
+| AUI: Ink on the panel's surface-sidebar-1 | 4.5:1 | 9.1 (8.3) | 9.1 (7.6) | 9.1 (7.5) | 9.1 (8.2) |
+| AUI: Muted ink on the panel's surface-sidebar-1 | 4.5:1 | 7.7 (7.1) | 7.8 (6.4) | 7.8 (6.3) | 7.7 (7.0) |
+| AUI: Faint ink on the panel's surface-sidebar-1 | 3:1 | 7.0 (6.4) | 7.0 (5.7) | 7.0 (5.7) | 7.0 (6.4) |
+| AUI: Ink on the strongest wash over the panel | 4.5:1 | 5.3 (5.2) | 5.3 (5.3) | 5.3 (5.3) | 5.3 (5.2) |
+| AUI: Muted ink on the strongest wash over the panel | 4.5:1 | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) |
+| AUI: The deep ink on a white control | 4.5:1 | 12.8 (12.5) | 12.7 (12.0) | 12.7 (12.0) | 12.8 (12.5) |
+| AUI: The deep ink on a white control, hovered | 4.5:1 | 9.7 (9.5) | 9.7 (9.2) | 9.7 (9.2) | 9.7 (9.5) |
+| HUI: Ink on the panel's surface-base | 4.5:1 | 7.6 (7.2) | 7.5 (6.6) | 7.5 (6.6) | 7.6 (7.2) |
+| HUI: Muted ink on the panel's surface-base | 4.5:1 | 6.5 (6.2) | 6.4 (5.5) | 6.4 (5.5) | 6.5 (6.2) |
+| HUI: Faint ink on the panel's surface-base | 3:1 | 5.9 (5.6) | 5.8 (4.9) | 5.8 (4.9) | 5.9 (5.6) |
+| HUI: Ink on the panel's surface-side | 4.5:1 | 9.1 (8.3) | 9.1 (7.6) | 9.1 (7.5) | 9.1 (8.2) |
+| HUI: Muted ink on the panel's surface-side | 4.5:1 | 7.7 (7.1) | 7.8 (6.4) | 7.8 (6.3) | 7.7 (7.0) |
+| HUI: Faint ink on the panel's surface-side | 3:1 | 7.0 (6.4) | 7.0 (5.7) | 7.0 (5.7) | 7.0 (6.4) |
+| HUI: Ink on the panel's surface-deep | 4.5:1 | 11.9 (10.3) | 12.3 (9.6) | 12.3 (9.0) | 11.9 (9.7) |
+| HUI: Muted ink on the panel's surface-deep | 4.5:1 | 9.9 (8.6) | 10.2 (7.9) | 10.2 (7.6) | 9.9 (8.2) |
+| HUI: Faint ink on the panel's surface-deep | 3:1 | 8.9 (7.7) | 9.1 (7.1) | 9.1 (6.7) | 8.9 (7.4) |
+| HUI: Ink on the panel's surface-deeper | 4.5:1 | 17.3 (14.2) | 18.2 (13.8) | 18.2 (12.2) | 17.3 (12.6) |
+| HUI: Muted ink on the panel's surface-deeper | 4.5:1 | 14.1 (11.7) | 14.8 (11.3) | 14.8 (10.1) | 14.1 (10.5) |
+| HUI: Faint ink on the panel's surface-deeper | 3:1 | 12.4 (10.4) | 12.9 (9.9) | 12.9 (8.9) | 12.4 (9.4) |
+| HUI: Ink on the panel's surface-sidebar-2 | 4.5:1 | 11.4 (9.9) | 11.7 (9.2) | 11.7 (8.8) | 11.4 (9.4) |
+| HUI: Muted ink on the panel's surface-sidebar-2 | 4.5:1 | 9.5 (8.4) | 9.8 (7.7) | 9.8 (7.3) | 9.5 (8.0) |
+| HUI: Faint ink on the panel's surface-sidebar-2 | 3:1 | 8.6 (7.5) | 8.7 (6.8) | 8.7 (6.5) | 8.6 (7.2) |
+| HUI: Ink on the panel's surface-raised-a | 4.5:1 | 8.0 (7.5) | 7.9 (6.8) | 7.9 (6.8) | 8.0 (7.5) |
+| HUI: Muted ink on the panel's surface-raised-a | 4.5:1 | 6.8 (6.4) | 6.7 (5.7) | 6.7 (5.7) | 6.8 (6.4) |
+| HUI: Faint ink on the panel's surface-raised-a | 3:1 | 6.2 (5.8) | 6.1 (5.1) | 6.1 (5.1) | 6.2 (5.8) |
+| HUI: Ink on the panel's surface-raised-b | 4.5:1 | 10.9 (9.6) | 11.1 (8.9) | 11.1 (8.5) | 10.9 (9.2) |
+| HUI: Muted ink on the panel's surface-raised-b | 4.5:1 | 9.2 (8.1) | 9.3 (7.4) | 9.3 (7.1) | 9.2 (7.8) |
+| HUI: Faint ink on the panel's surface-raised-b | 3:1 | 8.2 (7.3) | 8.4 (6.6) | 8.4 (6.4) | 8.2 (7.0) |
+| HUI: Ink on the panel's surface-raised-active | 4.5:1 | 6.7 (6.4) | 6.5 (5.9) | 6.5 (5.9) | 6.7 (6.4) |
+| HUI: Muted ink on the panel's surface-raised-active | 4.5:1 | 5.8 (5.5) | 5.6 (5.0) | 5.6 (5.0) | 5.8 (5.5) |
+| HUI: Faint ink on the panel's surface-raised-active | 3:1 | 5.3 (5.0) | 5.1 (4.5) | 5.1 (4.5) | 5.3 (5.0) |
+| HUI: Ink on the panel's surface-raised | 4.5:1 | 9.5 (8.6) | 9.6 (7.9) | 9.6 (7.8) | 9.5 (8.5) |
+| HUI: Muted ink on the panel's surface-raised | 4.5:1 | 8.1 (7.3) | 8.1 (6.6) | 8.1 (6.5) | 8.1 (7.2) |
+| HUI: Faint ink on the panel's surface-raised | 3:1 | 7.3 (6.6) | 7.3 (5.9) | 7.3 (5.8) | 7.3 (6.5) |
+| HUI: Ink on the panel's surface-sidebar-1 | 4.5:1 | 9.1 (8.3) | 9.1 (7.6) | 9.1 (7.5) | 9.1 (8.2) |
+| HUI: Muted ink on the panel's surface-sidebar-1 | 4.5:1 | 7.7 (7.1) | 7.8 (6.4) | 7.8 (6.3) | 7.7 (7.0) |
+| HUI: Faint ink on the panel's surface-sidebar-1 | 3:1 | 7.0 (6.4) | 7.0 (5.7) | 7.0 (5.7) | 7.0 (6.4) |
+| HUI: Ink on the strongest wash over the panel | 4.5:1 | 5.3 (5.2) | 5.3 (5.3) | 5.3 (5.3) | 5.3 (5.2) |
+| HUI: Muted ink on the strongest wash over the panel | 4.5:1 | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) |
+| HUI: The deep ink on a white control | 4.5:1 | 12.8 (12.5) | 12.7 (12.0) | 12.7 (12.0) | 12.8 (12.5) |
+| HUI: The deep ink on a white control, hovered | 4.5:1 | 9.7 (9.5) | 9.7 (9.2) | 9.7 (9.2) | 9.7 (9.5) |
 
 ## Hue slider
 

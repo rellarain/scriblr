@@ -52,7 +52,7 @@ export interface ConsolePage { id: string; label: string; Icon: ComponentType<Ic
 // A console tile whose body is an area of its own tiles, with their rail in the console tile's title bar. With a `gutter` (the Admin consoles, the user,
 // 2026-11-15) the tiles sit that far apart and that far from the console's edge, the console's body takes the colour of its title bar (one frame round
 // them), and each tile is one colour, its title bar and its body alike. `single` shows one of its tiles at a time.
-export function consoleTile(slots: RailSlots, { panel, id, title, Icon, pages, label, gutter, single = false }: {
+export function consoleTile(slots: RailSlots, { panel, id, title, Icon, pages, label, gutter, single = false, help, onClose }: {
   panel: string
   id: string
   title: string
@@ -61,9 +61,12 @@ export function consoleTile(slots: RailSlots, { panel, id, title, Icon, pages, l
   label?: string
   gutter?: number
   single?: boolean
+  // The console's Help (its title bar's Help button) and Close button (HUI's and AUI's consoles, the shell round, SH3).
+  help?: ReactNode
+  onClose?: () => void
 }): AreaTile {
   return {
-    id, title, Icon, bodyClassName: gutter === undefined ? 'gtBody--area' : 'gtBody--area gtBody--framed',
+    id, title, Icon, help, onClose, bodyClassName: gutter === undefined ? 'gtBody--area' : 'gtBody--area gtBody--framed',
     titleExtras: <span ref={slots.ref(id)} className="gtRailSlot" />,
     children: (
       <ConsoleArea

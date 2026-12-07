@@ -1,6 +1,7 @@
 import { chipLight, sliderLight, tabColors, fillCap, fillHsl, stripeHsl, SAT_LOUD, SAT_MIDDLE, SAT_QUIET, SAT_TIERS } from './bookColors'
 import { readableInk, type HSL } from './contrast'
 import { levelPairs } from './levelContrast'
+import { panelFill, panelPairs } from './panelColors'
 import { OFF_SKY_SATURATION, skyLook } from './skyLook'
 import {
   BLACK, TEXT_TARGET, WHITE, mixRgb, oklchHueOf, oklchToRgb, over, ratioOf, ratioOfRgb, rgbOf, type RGB,
@@ -93,7 +94,7 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     out.push({ id: 'proj-series/field', group: 'Project outline', label: "Ink in a field or button (a recess) on a series card's tint, the worst series hue", kind: 'text', ratio: onSunk })
   }
 
-  // ---- text on the accent, alert and admin-accent fills (and their hover / dim shades)
+  // ---- text on the accent, alert and accent 2 fills (and their hover / dim shades)
   const onAccent = fillInk(colors.accent, hues.theme)
   const shade = (c: HSL, step: number, dir: 1 | -1, s = c.s) => rgbOf(hsl(c.h, s, clamp(c.l + step * dir, 0, 100)))
   add('on-accent/accent', 'Fills', 'Text on the accent', 'text', rgbOf(onAccent.ink), rgbOf(colors.accent))
@@ -102,10 +103,16 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   const onAlert = fillInk(colors.alert, hues.theme)
   add('on-alert/alert', 'Fills', 'Text on the alert', 'text', rgbOf(onAlert.ink), rgbOf(colors.alert))
   const onAccent2 = fillInk(colors.accent2, hues.theme)
-  add('on-accent2/accent2', 'Fills', 'Text on the admin accent', 'text', rgbOf(onAccent2.ink), rgbOf(colors.accent2))
-  add('on-accent2/hover', 'Fills', 'Text on the admin accent, hovered', 'text', rgbOf(onAccent2.ink), shade(colors.accent2, 12, onAccent2.dir))
+  add('on-accent2/accent2', 'Fills', 'Text on accent 2', 'text', rgbOf(onAccent2.ink), rgbOf(colors.accent2))
+  add('on-accent2/hover', 'Fills', 'Text on accent 2, hovered', 'text', rgbOf(onAccent2.ink), shade(colors.accent2, 12, onAccent2.dir))
   // The Writer's inline alert (.wrError, .wrPageError): the alert colour as the ground, the zone's on-alert ink for text and outline.
   add('alert-box', 'Fills', 'Alert message text on the alert', 'text', rgbOf(onAlert.ink), rgbOf(colors.alert))
+
+  // ---- HUI's and AUI's rail and panel (the shell round, SH3: panelColors.ts, shell.scss .shellScope): accent 2's and accent 1's colour held
+  // dark, with the white ink, muted and faint ink on every step of it, a label on its strongest wash, and the deep ink on its white controls
+  for (const [name, accent] of [['AUI', colors.accent], ['HUI', colors.accent2]] as Array<[string, HSL]>) {
+    for (const p of panelPairs(panelFill(accent))) out.push({ id: `panel-${name.toLowerCase()}/${p.id}`, group: 'Panels', label: `${name}: ${p.label}`, kind: p.kind, ratio: p.ratio })
+  }
 
   // ---- the Writer's paper
   const grounds = paperGrounds(zone, hues)
@@ -159,7 +166,7 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     }
   }
 
-  // ---- the admin Inbox's tones (App.scss .inboxSection): yes is the admin accent, no the alert, mid the ink at 34% over sidebar-2. Their ink
+  // ---- the admin Inbox's tones (App.scss .inboxSection): yes is accent 2, no the alert, mid the ink at 34% over sidebar-2. Their ink
   // on them as a fill is the 'Fills' pairs (and the neutral tone's here); as a mark (a face, a vote's glyph, a check mark: icons, 3:1) each tone is fitted
   // (toneMarks) to read on the sidebar's two surfaces and under a field's recess.
   const sidebars: Array<[string, RGB]> = [

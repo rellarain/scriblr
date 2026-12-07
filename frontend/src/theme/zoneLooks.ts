@@ -6,7 +6,7 @@ import type { PaletteKey, ZoneKey, ZonePalette } from './types'
 
 // Each time zone has a fixed LOOK: whether the background is dark or light, and
 // how saturated and how light every colour is. The user only chooses the four
-// hues (theme, accent, alert, admin accent); everything else comes from here.
+// hues (theme, accent, alert, accent 2); everything else comes from here.
 //
 //   night  dark background, light text, muted colours
 //   dusk   dark background, light text, vivid colours
@@ -51,7 +51,7 @@ export const zoneInk = (mode: ZoneMode, themeHue: number): HSL => inkColor(mode 
 const LIGHT_INK: HSL = { h: 0, s: 0, l: 100 }
 const darkInk = (themeHue: number): HSL => inkColor('dark', themeHue)
 
-// The text on an accent, alert or admin-accent fill: whichever ink reads better on it (the fill itself has been fitted for one of
+// The text on an accent, alert or accent 2 fill: whichever ink reads better on it (the fill itself has been fitted for one of
 // them, resolvePalette). Its hover / dim shades step AWAY from that text: darker under light text, lighter under dark text (`dir`).
 export function fillInk(fill: HSL, themeHue: number): { ink: HSL; dir: 1 | -1 } {
   return bestInk(fill, LIGHT_INK, darkInk(themeHue))
@@ -283,7 +283,7 @@ export function pageTone(tone: 'day' | 'night', theme: number, accent: number): 
 }
 
 // The admin Inbox's three tones (yes, no, neutral: App.scss `.inboxSection`) drawn as a mark: a face, a vote's glyph or a check mark in the tone's
-// colour (an icon, held to 3:1), on the sidebar's two surfaces and under the deepest recess. Each is the tone's own hue (the admin accent, the alert,
+// colour (an icon, held to 3:1), on the sidebar's two surfaces and under the deepest recess. Each is the tone's own hue (accent 2, the alert,
 // and the theme for neutral), moved only as far as it needs to read there: lighter on a dark zone, darker on a light one. As a fill (a
 // swatch, a bar, a pressed face) a tone is still the colour itself, with its own ink on it (the 'Fills' pairs).
 export function toneMarks(zone: ZoneKey, theme: HSL, yes: HSL, no: HSL): Record<'yes' | 'no' | 'mid', HSL> {

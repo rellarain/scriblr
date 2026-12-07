@@ -28,28 +28,28 @@ The centre's two states (SH2; the addresses in `shell/routes.ts`):
 
 ## The rails
 
-A **56px** rail of console buttons for each side interface, the whole height under the bar, **shown only to whom it belongs** (HUI to a person with helper time on the Office's roster, AUI to an admin; otherwise there is no rail and the page takes its room). There is no on or off: the rail is always there. **Each user picks the side** of each (UUI › Account › Settings, *Rails*: Helper and Admin, left or right; HUI on the left and AUI on the right to begin with); where both are on one side, AUI is outermost (at the screen's edge). A rail's panel opens beside it, toward the page. The rails take their panel's accent (HUI the accent, AUI the admin accent) with its ink; a pressed button is the two turned over (the ink as the ground, the accent as the icon); hover is the accent's hover shade.
+A **56px** rail of console buttons for each side interface, the whole height under the bar, **shown only to whom it belongs** (HUI to a person with helper time on the Office's roster, AUI to an admin; otherwise there is no rail and the page takes its room). There is no on or off: the rail is always there. **Each user picks the side** of each (UUI › Account › Settings, *Rails*: Helper and Admin, left or right; HUI on the left and AUI on the right to begin with); where both are on one side, AUI is outermost (at the screen's edge). A rail's panel opens beside it, toward the page. **A rail, its panel and its consoles are all the interface's own colour** (SH3): HUI accent 2, AUI accent 1, held dark for white text (`.shellScope`, [colour-zones](../../colour-zones.md)); a button's hover is a white wash; **an open console's button grows into it**: 48px wide, reaching the rail's inner edge, in the console's step (the Queue meter and a chat head too).
 
-- **HUI's rail** (`HuiRail.tsx`): **Settings** at the top; today's **helper time** (`WorkMeters.tsx`: the **work** and **break** meters standing side by side, 10 x 56, a fill of the rail's ink rising on a wash of it, a break used past what was earned striped, with W and B under them, and **Start a break** / **End the break** (`PauseIcon` / `PlayIcon`, pressed while on one; off shift there is no break); nothing on a day with no helper time); then the **chat heads** (36px rounds ringed in the rail's ink, the initials of whom each chat is with; the open one filled), **New chat**, the **queue meter** (40 x 120, no icon: the chats as segments stacked up from its foot on a well of the rail's ink, escalated and first-tier, in progress (the admin accent, the accent) and waiting (the alert); below 24 chats each is a 5px block, from 24 on they share the height; a ring while the Queue is open) and, at the foot, the **Outbox** (with the count to send in the alert colour). A button opens HUI's panel on that console; pressing the open one again folds the panel back to the rail. HUI's helper time is edited in the Schedule drawer.
-- **AUI's rail** (`AuiRail.tsx`): AUI's **console tabs** (its tile area's tab bar, drawn in the rail: 40px buttons, pressed while the console is open). A console opens, closes and moves from the rail; with **none open, AUI's panel folds away** and the rail is all of AUI.
+- **HUI's rail** (`HuiRail.tsx`): **Settings** at the top; today's **helper time** (`WorkMeters.tsx`: the **work** and **break** meters standing side by side, 10 x 56, a fill of the rail's ink rising on a wash of it, a break used past what was earned striped, with W and B under them, and **Start a break** / **End the break** (`PauseIcon` / `PlayIcon`, pressed while on one; off shift there is no break); nothing on a day with no helper time); then the **chat heads** (36px rounds ringed in the rail's ink, the initials of whom each chat is with; the open one filled), **New chat**, the **queue meter** (40 x 120, no icon: the chats as segments stacked up from its foot in a recess of the rail: in progress in the ink, waiting in a wash of it, escalated ones in the alert (solid in progress, paler waiting); below 24 chats each is a 5px block, from 24 on they share the height) and, at the foot, the **Outbox** (with the count to send in the alert colour). A button opens its console in HUI's panel; pressing an open one closes it, and with none open the panel folds back to the rail. A chat head opens that chat in the Conversation console. HUI's helper time is edited in the Schedule drawer.
+- **AUI's rail** (`AuiRail.tsx`): AUI's **console tabs** (its tile area's tab bar, drawn in the rail: 40px buttons, grown into the console while it is open). A console opens and closes from the rail; with **none open, AUI's panel folds away** and the rail is all of AUI.
 
-## AUI's sizes
+## Panels and their sizes
 
-AUI's panel is resized like tiles and consoles: dragging its inner edge (an 8px handle on the panel's page side) snaps through three sizes (`lib/auiSize.ts`). The arrow keys step a column; a double-click goes back to small. (Closing every console in the rail folds the panel; an older saved *mini* is small.)
+Beside each rail, toward the page, the whole height under the bar (SH3). **Both panels are resized by dragging** their inner edge (an 8px handle on the panel's page side, `PanelResize.tsx`), snapping in **300px columns** through three sizes (`lib/panelSize.ts`); the arrow keys step a column; a double-click goes back to small. HUI's panel takes its size in the room the rails leave, AUI's in what HUI's leaves; the page narrows, and is covered when the panels take all of it. Nothing covers the bar.
 
 | Size | Panel | Shows |
 |---|---|---|
-| **Small** | one 400px column | one console, one tile (the one opened last, else the one last used, else the first) |
-| **Medium** | two columns or more | one console with all its tiles, or, once several consoles are open, each with one tile |
-| **Max** | all the width the rails and HUI's panel leave | every console and tile as laid out |
+| **Small** | one 300px column | one console, one tile |
+| **Medium** | two columns or more | a console in each column, each with one tile; or one console with all its tiles |
+| **Max** | all the width there is | the consoles side by side, each with its tiles while it has two columns or more |
 
-## Panels
-
-Beside each rail, toward the page, the whole height under the bar: HUI's **400px** panel (its content stays at its full width and is revealed from the rail's side as the panel opens) and AUI's at its size. When a panel opens the page narrows; nothing covers the bar.
+- **Several consoles at once** (`shell/panelConsoles.ts`): a panel wider than one column holds another open console in each extra column: a second rail button opens its console **beside** the first; once every column holds one, the next replaces the one opened longest ago. The open consoles share the panel's width evenly, in the rail's order (`TileArea` `columns="row"`). Which are open is remembered per panel (`scriblr.panel.hui`, `scriblr.panel.aui`), the sizes as `scriblr.helper.size` and `scriblr.admin.size`.
+- **A console's title bar** has a **Help** button (*Queue: help*; pressed, it shows the console's help in place of its body, which stays as it was: the panel's guides and feedback, `HelpTile`, with the console's own words when there are no guides) and a **Close** button (*Close Queue*; the same as pressing its rail button). There is no Help console in either panel.
+- A console is a step deeper than the panel, its title bar deeper still, everything in it on opaque steps of the panel's colour with white text ([colour-zones](../../colour-zones.md), HUI's and AUI's colours).
 
 ## Tokens
 
-`surface-sidebar-2` (HUI's panel), `surface-raised-*`, `ink`, `accent` (HUI's rail), `accent2` (AUI's rail and panel), `alert` (counts, waiting chats), the role colours (the Schedule strip). The shell keeps rounded **buttons** (the user card, the page buttons, the rail buttons, the zone toggle); its surfaces and fields, like the Writer's, are flat and square ([known-drift](../../known-drift.md)). White and black overlays never stack on each other ([colour-zones](../../colour-zones.md)).
+`pnl-a2-*` (HUI's rail and panel: accent 2) and `pnl-a1-*` (AUI's: accent 1), inside which the theme's `surface-*`, `ink`, `accent` and `ov-lift-*` are re-derived; `alert` (counts, escalated chats), the role colours (the Schedule strip). The shell keeps rounded **buttons** (the user card, the page buttons, the rail buttons, the zone toggle); its surfaces and fields, like the Writer's, are flat and square ([known-drift](../../known-drift.md)). White and black overlays never stack on each other ([colour-zones](../../colour-zones.md)).
 
 ## Don't
 
@@ -57,4 +57,5 @@ Beside each rail, toward the page, the whole height under the bar: HUI's **400px
 - Don't put page buttons back in the bar: an interface opens from All Interfaces and minimizes back to it.
 - Don't put a side interface's buttons anywhere but its rail.
 - Don't let a panel cover the page while there is room; the page narrows.
+- Don't put theme surfaces inside HUI or AUI: everything in them is its own colour.
 - Don't open both drawers at once.

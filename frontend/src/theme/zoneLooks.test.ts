@@ -18,7 +18,7 @@ const HUES = Array.from({ length: 24 }, (_, i) => i * 15)
 describe.each(ZONE_KEYS)('%s look', zone => {
   const look = ZONE_LOOKS[zone]
 
-  it('keeps the saturation order theme < accents < alert, and the admin accent is the accent\'s twin', () => {
+  it('keeps the saturation order theme < accents < alert, and accent 2 is the accent\'s twin', () => {
     expect(look.themeS).toBeLessThan(look.accentS)
     expect(look.accentS).toBeLessThan(look.alertS)
     const c = resolvePalette(DEFAULT_PALETTE, zone)
@@ -46,7 +46,7 @@ describe.each(ZONE_KEYS)('%s look', zone => {
     }
   })
 
-  it('gives every accent, alert and admin-accent fill an ink that reads on it, for every hue', () => {
+  it('gives every accent, alert and accent 2 fill an ink that reads on it, for every hue', () => {
     for (const h of HUES) {
       const pal = { theme: { h: 330 }, accent: { h }, alert: { h }, accent2: { h } }
       const c = resolvePalette(pal, zone)
@@ -191,10 +191,15 @@ describe('deriveTokens', () => {
     expect(deriveTokens(DEFAULT_PALETTE, 'admin', 'dawn')['--sidebar-shade-1']).toBe('-17')
   })
 
-  it('gives non-admins the accent in place of the admin accent', () => {
-    const v = deriveTokens(DEFAULT_PALETTE, 'user', 'dusk')
-    expect(v['--color-accent2-h']).toBe(v['--color-accent-h'])
-    expect(v['--color-accent2-l']).toBe(v['--color-accent-l'])
+  it('gives everyone accent 2 (the shell round, SH3: HUI wears it), and HUI and AUI their panels held dark for white text', () => {
+    const pal = { ...DEFAULT_PALETTE, accent2: { h: 200 } }
+    const user = deriveTokens(pal, 'user', 'dusk'), admin = deriveTokens(pal, 'admin', 'dusk')
+    expect(user['--color-accent2-h']).toBe('200')
+    expect(user['--color-accent2-h']).toBe(admin['--color-accent2-h'])
+    expect(user['--pnl-a2-h']).toBe('200')
+    expect(user['--pnl-a1-h']).toBe(user['--color-accent-h'])
+    expect(parseFloat(user['--pnl-a1-l'])).toBeLessThanOrEqual(parseFloat(user['--color-accent-l']))
+    expect(user['--pnl-a2-deep']).toMatch(/^rgb\(/)
   })
 
   it('takes its hues from the palette and the saturation from the zone', () => {

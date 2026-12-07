@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { __resetSettingsForTests } from '../../settings/settingsStore'
@@ -22,6 +23,7 @@ vi.mock('./admin/resources/ResourcesConsole', () => ({ default: () => <div>resou
 vi.mock('./admin/instructor/InstructorConsole', () => ({ default: () => <div>instructor console</div> }))
 vi.mock('./admin/plot/PlotPresetsConsole', () => ({ default: () => <div>plot presets console</div> }))
 vi.mock('./admin/channels/ChannelsConsole', () => ({ default: () => <div>channels console</div> }))
+vi.mock('./admin/maps/MapsConfigConsole', () => ({ default: () => <div>maps console</div> }))
 // The Designer is covered by admin/creator/CreatorEditor.test.tsx and PosesEditor.test.tsx.
 vi.mock('./admin/creator/DesignerConsole', () => ({ default: () => <div>creator editor</div> }))
 
@@ -36,14 +38,17 @@ const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as
 const SECTIONS = ['dashboard', 'projectPlan', 'organizer', 'office', 'configuration', 'designer', 'resources', 'instructor']
 
 describe('AUI (the Admin panel as tiles)', () => {
-  it('shows the eight sections as consoles with their pages as tiles, and every section Help text in the Help console', async () => {
+  it('shows the eight sections as consoles with their pages as tiles, each with its own Help button (no Help console)', async () => {
+    const user = userEvent.setup()
     render(<AUI />)
     expect(SECTIONS.map(id => tile(id)?.getAttribute('data-tile-id'))).toEqual(SECTIONS)
+    expect(tile('help')).toBeNull()
     expect(within(tile('office')).getByText('Desk')).toBeTruthy()
-    // Help is a console of its own, not a tile of a section.
     expect(within(tile('office')).queryByText(/The Office has seven tiles/)).toBeNull()
-    expect(await within(tile('help')).findByText(/The Office has seven tiles/)).toBeTruthy()
-    expect(within(tile('help')).getByText(/using the Project Plan console/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Office: help' }))
+    expect(await within(screen.getByRole('region', { name: 'Office help' })).findByText(/The Office has seven tiles/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Project Plan: help' }))
+    expect(await within(screen.getByRole('region', { name: 'Project Plan help' })).findByText(/using the Project Plan console/)).toBeTruthy()
   })
 
   it('has the seven Office tiles, a Project Plan in place of the Processor and a house for the Dashboard', () => {
@@ -111,7 +116,8 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(names.indexOf('Designer')).toBe(names.indexOf('Configuration') + 1)
     const parts = within(tile('designer')).getByRole('region', { name: 'Library' })
     expect(await within(parts).findByText('creator editor')).toBeTruthy()
-    expect(within(tile('help')).getByText(/The Designer keeps the character creator's library/)).toBeTruthy()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Designer: help' }))
+    expect(await within(screen.getByRole('region', { name: 'Designer help' })).findByText(/The Designer keeps the character creator's library/)).toBeTruthy()
   })
 
   it('shows Resources as the article/quiz builder', async () => {
@@ -124,12 +130,12 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(await within(tile('instructor')).findByText('instructor console')).toBeTruthy()
   })
 
-  it('has a rail of consoles in the header (Help last) and a rail of tiles in each console title bar, to turn a tile off and on', async () => {
+  it('has a rail of consoles in the header and a rail of tiles in each console title bar, to turn a tile off and on', async () => {
     const user = userEvent.setup()
     render(<AUI />)
     const bar = screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
-    expect(within(bar).getAllByRole('button')).toHaveLength(SECTIONS.length + 1)
-    expect(within(bar).getAllByRole('button').at(-1)?.getAttribute('aria-label')).toBe('Help')
+    expect(within(bar).getAllByRole('button')).toHaveLength(SECTIONS.length)
+    expect(within(bar).getAllByRole('button').at(-1)?.getAttribute('aria-label')).toBe('Instructor')
     const pages = within(tile('office').querySelector('.gtTitle') as HTMLElement).getByRole('toolbar', { name: 'Office tiles tabs' })
     await user.click(within(pages).getByRole('button', { name: 'Desk' }))
     expect(tile('officeDesk')).toBeNull()
@@ -138,30 +144,38 @@ describe('AUI (the Admin panel as tiles)', () => {
   })
 })
 
-describe("AUI's modes (lib/auiSize.ts)", () => {
-  it('small shows one console with one of its tiles; max shows every console and tile', () => {
-    const { unmount } = render(<AUI mode="small" />)
-    expect(SECTIONS.filter(id => tile(id))).toEqual(['dashboard'])
+// AUI with its consoles kept outside it, as App.tsx keeps them (shell/panelConsoles.ts): at most `room`, the latest opened.
+function Kept({ room, single = false, start }: { room: number; single?: boolean; start: string[] }) {
+  const [open, setOpen] = useState<string[]>(start)
+  const set = (id: string, on: boolean) => setOpen(prev => (on ? [...prev.filter(x => x !== id), id].slice(-room) : prev.filter(x => x !== id)))
+  return <AUI consoles={{ open, set }} single={single} />
+}
+
+describe("AUI's consoles in the panel's columns (the shell round, SH3)", () => {
+  it('shows only the consoles open, and opens one from the rail beside the others while there is a column for it', async () => {
+    const user = userEvent.setup()
+    render(<Kept room={2} start={['office']} />)
+    expect(SECTIONS.filter(id => tile(id))).toEqual(['office'])
+    const rail = screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
+    expect(within(rail).getByRole('button', { name: 'Office' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(rail).getByRole('button', { name: 'Dashboard' }))
+    expect(SECTIONS.filter(id => tile(id))).toEqual(['dashboard', 'office'])
+    // a third replaces the one opened longest ago
+    await user.click(within(rail).getByRole('button', { name: 'Instructor' }))
+    expect(SECTIONS.filter(id => tile(id))).toEqual(['dashboard', 'instructor'])
+    // a console's Close button closes it, as its rail button does
+    await user.click(screen.getByRole('button', { name: 'Close Dashboard' }))
+    expect(SECTIONS.filter(id => tile(id))).toEqual(['instructor'])
+    await user.click(within(rail).getByRole('button', { name: 'Instructor' }))
+    expect(SECTIONS.filter(id => tile(id))).toEqual([])
+  })
+
+  it('holds each console to one of its tiles when it has less than two columns, and shows them all when it has more', () => {
+    const { unmount } = render(<Kept room={1} single start={['dashboard']} />)
     expect(tile('notifications')).toBeTruthy()
     expect(tile('dashboardSchedule')).toBeNull()
     unmount()
-    render(<AUI mode="max" />)
-    expect(SECTIONS.filter(id => tile(id))).toEqual(SECTIONS)
-    expect(tile('dashboardSchedule')).toBeTruthy()
-  })
-
-  it('medium holds each console to one tile while several are open, and shows a lone console with all its tiles', async () => {
-    const user = userEvent.setup()
-    render(<AUI mode="medium" />)
-    expect(SECTIONS.filter(id => tile(id))).toEqual(SECTIONS)
-    expect(tile('officeSite')).toBeTruthy()
-    expect(tile('officeDesk')).toBeNull()
-    // Turn every console but the Office off in AUI's rail.
-    const rail = screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
-    for (const name of ['Dashboard', 'Project Plan', 'Organizer', 'Configuration', 'Designer', 'Resources', 'Instructor', 'Help']) {
-      await user.click(within(rail).getByRole('button', { name }))
-    }
-    expect(SECTIONS.filter(id => tile(id))).toEqual(['office'])
+    render(<Kept room={1} start={['office']} />)
     for (const id of ['officeSite', 'officeDepartment', 'officeTeam', 'officeChannel', 'officeDesk', 'officeStaff', 'officeUser']) expect(tile(id)).toBeTruthy()
   })
 })

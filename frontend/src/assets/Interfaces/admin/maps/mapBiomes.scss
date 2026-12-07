@@ -1,4 +1,4 @@
-// AUI > Configuration > Maps: the admin's biome list (MapBiomesConsole.tsx) and default shapes (MapShapesConsole.tsx), in two tabs (MapsConfigConsole.tsx). Colours are the theme tokens (inside AUI --accent is the admin accent); a
+// AUI > Configuration > Maps: the admin's biome list (MapBiomesConsole.tsx) and default shapes (MapShapesConsole.tsx), in two tabs (MapsConfigConsole.tsx). Colours are the theme tokens (inside AUI its scope (shell/shell.scss .shellScope) points the tokens at accent 1's panel colour, with white for the accent); a
 // biome's own colour is data, shown only in its colour picker. Type is the text tokens and space the space scale.
 
 .mbxPage {

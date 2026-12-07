@@ -34,7 +34,7 @@ As the Plot presets: edits save to the **draft** by the shared autosave (`useAut
 
 ## Tokens
 
-Surfaces `surface-raised`, `ov-sink-1`, `ov-sink-2`, `ov-sink-3`, `hairline`; text `ink`, `ink-muted`; the admin accent (`accent`, which the Admin scope points at `accent2`) for the primary button and the chosen level chips, ink `on-accent`; `alert` for faults and the remove bar. A biome's colour is data and appears only in its colour picker.
+Surfaces `surface-raised`, `ov-sink-1`, `ov-sink-2`, `ov-sink-3`, `hairline`; text `ink`, `ink-muted`; AUI's white controls (`accent`, which AUI's scope makes white) for the primary button and the chosen level chips, ink `on-accent`; `alert` for faults and the remove bar. A biome's colour is data and appears only in its colour picker.
 
 ## Don't
 

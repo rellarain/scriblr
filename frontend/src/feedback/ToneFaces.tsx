@@ -4,7 +4,7 @@ import { CATEGORY_LABEL, TONES, TONE_NAME } from './feedbackLogic'
 import type { Tone, ToneCategory, ToneSummary } from './feedbackTypes'
 
 // The tone of feedback: a face per tone, the swatch of a category, the bar of a statement's tones and the four faces to pick
-// one. Colours: pleasant = the admin accent, unpleasant = the alert colour, neutral = a theme shade (`.fbScope`).
+// one. Colours: pleasant = accent 2, unpleasant = the alert colour, neutral = a theme shade (`.fbScope`).
 
 const TONE_ICON: Record<Tone, ComponentType<IconProps>> = {
   pleasant: ToningIcon, unpleasant: FrownIcon, mixed: MixedFaceIcon, neutral: NeutralFaceIcon,

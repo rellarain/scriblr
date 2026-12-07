@@ -1,6 +1,6 @@
 // The feedback pipeline's shared look: the Help tile's feedback, the Inbox's check, the Office's Voting and Channel Management,
 // the Project Plan's statements and the user's dashboard. Theme tokens only. `.fbScope` gives the tone colours (pleasant = the
-// admin accent, unpleasant = the alert colour, neutral = a theme shade) to whatever holds feedback, as `.inboxSection` does.
+// accent 2, unpleasant = the alert colour, neutral = a theme shade) to whatever holds feedback, as `.inboxSection` does.
 
 .fbScope {
   --tone-yes: var(--accent2);

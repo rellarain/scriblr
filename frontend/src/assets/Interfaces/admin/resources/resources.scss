@@ -1,8 +1,8 @@
 // Resources: the article/quiz builder (ArticleBuilder.tsx, QuizBuilder.tsx,
 // ResourceTree.tsx, ResourcesConsole.tsx). Colours are the theme tokens
-// (theme/theme.scss) -- inside AUI's own scope --accent is already
-// re-pointed at the admin accent (App.scss), so this needs no colours of
-// its own.
+// (theme/theme.scss) -- inside AUI its scope (shell/shell.scss
+// .shellScope) points them at accent 1's panel colour, so this needs no
+// colours of its own.
 
 $res-surface: var(--surface-raised);
 

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { IconProps } from '../../assets/icons'
-import { GripIcon, ExpandIcon, ShrinkIcon } from '../../assets/icons'
+import { CloseIcon, GripIcon, ExpandIcon, HelpIcon, ShrinkIcon } from '../../assets/icons'
 import Divider from './Divider'
 import TileTabBar from './TileTabBar'
 import { GRID_GAP, isOneColumn, STACKED_TILE_H } from './tileShapes'
@@ -10,7 +10,7 @@ import { applyDrop, planAt, samePlan, type DropPlan } from './tileDrop'
 import { markDragEnded, registerArea, type DragStart } from './tileDragBus'
 import { tabDropAt } from './tabOrder'
 import {
-  computeGeometry, evenColumn, fixedLeafIds, flattenOneColumn, getAtPath, leafIds, minSize, rectAtPath, syncFixed, type Path, type Rect, type SplitNode,
+  computeGeometry, evenColumn, evenRow, fixedLeafIds, flattenOneColumn, getAtPath, leafIds, minSize, rectAtPath, syncFixed, type Path, type Rect, type SplitNode,
 } from './splitTree'
 import { useContainerSize } from './useContainerWidth'
 import { useSplitLayout } from './useSplitLayout'
@@ -34,6 +34,11 @@ export interface AreaTile {
   railless?: boolean
   // The title bar has a button that fills the whole area with this tile (and puts it back).
   maximizable?: boolean
+  // A Help button in the title bar shows this in place of the tile's body (what is in the body stays as it was); pressed again, it goes back
+  // (HUI's and AUI's consoles: every console has its Help, the shell round, SH3).
+  help?: ReactNode
+  // A Close button in the title bar (a panel's console: closing it from here is closing it from its rail).
+  onClose?: () => void
 }
 
 // The tiles in two columns that alternate down the list (the first, third ... on the left), the rows of a column
@@ -90,8 +95,9 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
   bar?: boolean
   // Where the bar goes when it is not above the tiles: the slot in the title bar of the console tile that holds this area (null until drawn).
   barHost?: HTMLElement | null
-  // 'one' stacks the tiles in one column at any width (the console in a level beside the focused one); 'auto' does so only when the area is narrow.
-  columns?: 'auto' | 'one'
+  // 'one' stacks the tiles in one column at any width (the console in a level beside the focused one); 'auto' does so only when the area is narrow;
+  // 'row' sets the open tiles side by side, sharing the width evenly (HUI's and AUI's consoles, one to a column of the panel).
+  columns?: 'auto' | 'one' | 'row'
   // The space between the tiles and round them, to the area's edge (the Admin consoles: 10px); without it the tiles are the grid's 8px apart and
   // reach the edge.
   gutter?: number
@@ -101,11 +107,14 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
   const stageRef = useRef<HTMLDivElement>(null)
   const refocus = useRef<string | null>(null)
   const [session, setSession] = useState<Session | null>(null)
+  // The tiles showing their help.
+  const [helping, setHelping] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleHelp = (id: string) => setHelping(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
 
-  const oneColumn = columns === 'one' || isOneColumn(size.width)
+  const oneColumn = columns === 'one' || (columns === 'auto' && isOneColumn(size.width))
   const maxId = layout.maximizedId
   const stored: SplitNode | null = tiles.length > 0 ? (maxId ? { id: maxId } : layout.tree) : null
-  const flat = (t: SplitNode) => (columns === 'one' ? evenColumn(t) : oneColumn ? flattenOneColumn(t) : t)
+  const flat = (t: SplitNode) => (columns === 'one' ? evenColumn(t) : columns === 'row' ? evenRow(t) : oneColumn ? flattenOneColumn(t) : t)
   const baseTree = stored ? flat(stored) : null
   const between = gutter ?? GRID_GAP, edge = gutter ?? 0
   const min = baseTree ? minSize(baseTree, between) : { w: 0, h: 0 }
@@ -310,14 +319,25 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
                 </span>
                 {t.titleExtras && <span className="gtTitleExtras wrTabTileTitleExtras">{t.titleExtras}</span>}
                 <span className="gtTitleBtns">
+                  {t.help !== undefined && (
+                    <button type="button" className="gtTitleBtn" aria-label={`${t.title}: help`} title="Help" aria-pressed={helping.has(t.id)} onClick={() => toggleHelp(t.id)}>
+                      <HelpIcon size={sz ?? 14} />
+                    </button>
+                  )}
                   {t.maximizable && (
                     <button type="button" className="gtTitleBtn" aria-label={maxId === t.id ? `Restore ${t.title}` : `Maximize ${t.title}`} title={maxId === t.id ? 'Restore' : 'Maximize'} onClick={() => layout.setMaximized(maxId === t.id ? null : t.id)}>
                       {maxId === t.id ? <ShrinkIcon size={sz ?? 14} /> : <ExpandIcon size={sz ?? 14} />}
                     </button>
                   )}
+                  {t.onClose && (
+                    <button type="button" className="gtTitleBtn" aria-label={`Close ${t.title}`} title="Close" onClick={t.onClose}>
+                      <CloseIcon size={sz ?? 14} />
+                    </button>
+                  )}
                 </span>
               </h3>
-              <div className={`gtBody wrTabTileBody${t.bodyClassName ? ` ${t.bodyClassName}` : ''}`}>{t.children}</div>
+              <div className={`gtBody wrTabTileBody${t.bodyClassName ? ` ${t.bodyClassName}` : ''}`} hidden={helping.has(t.id) && t.help !== undefined}>{t.children}</div>
+              {helping.has(t.id) && t.help !== undefined && <div className="gtBody gtHelp" role="region" aria-label={`${t.title} help`}>{t.help}</div>}
             </section>
           )
         })}

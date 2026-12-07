@@ -1,5 +1,5 @@
 // AUI > Configuration > Plot: the plot presets page (PlotPresetsConsole.tsx, PresetList.tsx, PresetPane.tsx, PresetCards.tsx). Colours are the theme
-// tokens; inside AUI's own scope --accent is already re-pointed at the admin accent (App.scss), so this needs no colours of its own. Type is the
+// tokens; inside AUI its scope (shell/shell.scss .shellScope) points them at accent 1's panel colour, so this needs no colours of its own. Type is the
 // text tokens (nothing under 11px) and space the space scale.
 
 .plpPage {

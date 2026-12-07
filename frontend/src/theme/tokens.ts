@@ -1,13 +1,14 @@
 import type { HSL } from './contrast'
 import { fillDirection, fillInk, INK_STRENGTH, PAPER_LOOKS, SIDEBAR_SHADE_1, ZONE_LOOKS, pageTone, paperAccents, resolvePalette, toneMarks, zoneInk } from './zoneLooks'
 import { fillCap } from './bookColors'
+import { panelDeepCss, panelFill } from './panelColors'
 import type { Role, ZoneKey, ZonePalette } from './types'
 
 // Turns a zone's hues into the CSS custom properties the app is styled with.
 // Saturation comes from the zone's fixed look (zoneLooks.ts) and lightness starts there too, moved only
 // where a hue needs it for its text to read (WCAG 4.5:1; resolvePalette, readable.ts). The
 // theme has ONE ink (white on a dark zone, near-black on a light one); the text
-// on each accent, alert and admin-accent fill is chosen for that fill (fillInk).
+// on each accent, alert and accent 2 fill is chosen for that fill (fillInk).
 // contrastAudit.ts checks every documented pair, for every hue.
 
 const hsl = (c: HSL) => `hsl(${c.h}, ${c.s}%, ${c.l}%)`
@@ -19,12 +20,15 @@ export function deriveTokens(pal: ZonePalette, role: Role, zone: ZoneKey): Theme
   const paper = PAPER_LOOKS[look.mode]
   const colors = resolvePalette(pal, zone)
   const ink = zoneInk(look.mode, pal.theme.h)
-  // Non-admins see the admin accent as the plain accent.
-  const accent2 = role === 'admin' ? colors.accent2 : colors.accent
+  // Accent 2 is everyone's (the shell round, SH3: HUI wears it); it was the admin accent, which others saw as the plain accent.
+  const accent2 = colors.accent2
   const dir = fillDirection(look.mode)
   const onAccent = fillInk(colors.accent, pal.theme.h)
   const onAlert = fillInk(colors.alert, pal.theme.h)
-  const onAccent2 = role === 'admin' ? fillInk(colors.accent2, pal.theme.h) : onAccent
+  const onAccent2 = fillInk(colors.accent2, pal.theme.h)
+  // HUI's and AUI's panels (panelColors.ts): accent 2's and accent 1's colour held dark for white text, and the deep step on their white controls.
+  const panel1 = panelFill(colors.accent)
+  const panel2 = panelFill(accent2)
   const accents = paperAccents(zone, { theme: pal.theme.h, accent: pal.accent.h, alert: pal.alert.h })
   const tones = toneMarks(zone, colors.theme, accent2, colors.alert)
   const away = (d: 1 | -1) => (d > 0 ? 'hsl(0, 0%, 100%)' : 'hsl(0, 0%, 0%)')
@@ -44,6 +48,15 @@ export function deriveTokens(pal: ZonePalette, role: Role, zone: ZoneKey): Theme
     '--color-accent2-h': String(accent2.h),
     '--color-accent2-s': `${accent2.s}%`,
     '--color-accent2-l': `${accent2.l}%`,
+    // AUI's panel (accent 1) and HUI's (accent 2): shell.scss points a panel's theme tokens at these.
+    '--pnl-a1-h': String(panel1.h),
+    '--pnl-a1-s': `${panel1.s}%`,
+    '--pnl-a1-l': `${panel1.l}%`,
+    '--pnl-a1-deep': panelDeepCss(panel1),
+    '--pnl-a2-h': String(panel2.h),
+    '--pnl-a2-s': `${panel2.s}%`,
+    '--pnl-a2-l': `${panel2.l}%`,
+    '--pnl-a2-deep': panelDeepCss(panel2),
     '--ink': hsl(ink),
     '--ink-muted-a': `${INK_STRENGTH[look.mode].muted}%`,
     '--ink-faint-a': `${INK_STRENGTH[look.mode].faint}%`,

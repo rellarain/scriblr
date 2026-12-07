@@ -1,10 +1,12 @@
 import { useRef, type PointerEvent } from 'react'
 import type { Handedness } from '../interfaceShellTypes'
 
-// AUI's inner edge, between its panel and the page: dragged, it resizes AUI through its sizes (App.tsx snaps the width: small, medium, max);
-// the arrow keys step a column at a time; a double-click puts it back to small. AUI's rail can sit on either side, so the drag direction
-// follows the rail's side.
-export function AuiResize({ side, width, label, onWidthChange, onStep, onReset }: {
+// A panel's inner edge (HUI's or AUI's), between it and the page: dragged, it resizes the panel through its sizes in 300px columns (App.tsx
+// snaps the width: small, medium, max; lib/panelSize.ts); the arrow keys step a column at a time; a double-click puts it back to small. A rail
+// can sit on either side, so the drag direction follows the rail's side.
+export function PanelResize({ name, side, width, label, onWidthChange, onStep, onReset }: {
+  // The panel's name: Helper or Admin.
+  name: string
   side: Handedness
   width: number
   // What the size is now, for screen readers (aria-valuetext).
@@ -33,8 +35,8 @@ export function AuiResize({ side, width, label, onWidthChange, onStep, onReset }
   }
   return (
     <div
-      className={`aUIResize aUIResize--${side}`} role="separator" aria-orientation="vertical" aria-label="Resize Admin panel" aria-valuetext={label} tabIndex={0}
-      title="Drag to resize the Admin panel: small, medium, max (double-click: small)"
+      className={`panelResize panelResize--${side}`} role="separator" aria-orientation="vertical" aria-label={`Resize ${name} panel`} aria-valuetext={label} tabIndex={0}
+      title={`Drag to resize the ${name} panel in 300 px columns: small, medium, max (double-click: small)`}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onReset}
       onKeyDown={e => {
         const wider = side === 'left' ? 'ArrowRight' : 'ArrowLeft'
@@ -45,4 +47,4 @@ export function AuiResize({ side, width, label, onWidthChange, onStep, onReset }
   )
 }
 
-export default AuiResize
+export default PanelResize

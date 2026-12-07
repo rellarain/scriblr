@@ -11,9 +11,8 @@ const props = {
   selectedChatId: null,
   onActivateChats: vi.fn(),
   onCreateChat: vi.fn(),
-  panel: 'settings' as const,
-  onSelectPanel: vi.fn(),
-  expanded: false,
+  open: [] as Array<'settings' | 'chat' | 'queue' | 'outbox'>,
+  onToggle: vi.fn(),
   activeAdminCount: 1,
   activeStandardCount: 2,
   pendingAdminCount: 0,
@@ -31,25 +30,26 @@ describe("HuiRail, HUI's rail (the shell round)", () => {
   })
 
   it('opens a console, a chat, or a new chat', () => {
-    const onSelectPanel = vi.fn(), onActivateChats = vi.fn(), onCreateChat = vi.fn()
-    render(<HuiRail {...props} onSelectPanel={onSelectPanel} onActivateChats={onActivateChats} onCreateChat={onCreateChat} />)
+    const onToggle = vi.fn(), onActivateChats = vi.fn(), onCreateChat = vi.fn()
+    render(<HuiRail {...props} onToggle={onToggle} onActivateChats={onActivateChats} onCreateChat={onCreateChat} />)
     fireEvent.click(screen.getByRole('button', { name: /^Queue console/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Outbox/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Ben' }))
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
-    expect(onSelectPanel.mock.calls).toEqual([['queue'], ['outbox'], ['settings']])
+    expect(onToggle.mock.calls).toEqual([['queue'], ['outbox'], ['settings']])
     expect(onActivateChats).toHaveBeenCalledWith('c2')
     expect(onCreateChat).toHaveBeenCalledTimes(1)
   })
 
-  it('marks what the open panel shows, and nothing while the panel is folded to the rail', () => {
-    const { rerender } = render(<HuiRail {...props} panel="queue" />)
-    expect(screen.getAllByRole('button').filter(b => b.getAttribute('aria-pressed') === 'true')).toHaveLength(0)
-    rerender(<HuiRail {...props} panel="queue" expanded />)
+  it('marks every console open in the panel (several side by side), and nothing while the panel is folded to the rail', () => {
+    const pressed = () => screen.getAllByRole('button').filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('aria-label'))
+    const { rerender } = render(<HuiRail {...props} />)
+    expect(pressed()).toEqual([])
+    rerender(<HuiRail {...props} open={['queue']} />)
     expect(screen.getByRole('button', { name: /^Queue console/ })).toHaveAttribute('aria-pressed', 'true')
-    rerender(<HuiRail {...props} expanded selectedChatId="c1" />)
-    expect(screen.getByRole('button', { name: 'Ada Lane' })).toHaveAttribute('aria-pressed', 'true')
+    rerender(<HuiRail {...props} open={['queue', 'chat', 'outbox']} selectedChatId="c1" />)
+    expect(pressed()).toEqual(['Ada Lane', expect.stringMatching(/^Queue console/), 'Outbox, 2 to send'])
     expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'false')
   })
 

@@ -1,6 +1,7 @@
 export type MainInterface = 'reader' | 'learning' | 'writer'
 export type Handedness = 'left' | 'right'
 
-// Which content HUI's panel shows when no chat head is selected (a selected chat always takes priority over this): Queue is the default;
-// each is opened from HUI's rail.
-export type HuiPanel = 'queue' | 'outbox' | 'settings'
+// HUI's consoles, each opened from its rail button (the chat from a chat head), several side by side in a panel wider than one column (the
+// shell round, SH3). In the panel's order, left to right.
+export const HUI_CONSOLE_IDS = ['settings', 'chat', 'queue', 'outbox'] as const
+export type HuiConsole = typeof HUI_CONSOLE_IDS[number]

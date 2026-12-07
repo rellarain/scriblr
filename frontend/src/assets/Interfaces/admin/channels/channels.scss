@@ -1,5 +1,4 @@
-// Configuration > Channels (ChannelsConsole.tsx): the channel list's tree editor. Theme tokens only (inside the AUI the accent is
-// the admin accent).
+// Configuration > Channels (ChannelsConsole.tsx): the channel list's tree editor. Theme tokens only (inside AUI its scope (shell/shell.scss .shellScope) points the tokens at accent 1's panel colour, with white for the accent).
 
 .chConsole { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; height: 100%; }
 .chBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; }

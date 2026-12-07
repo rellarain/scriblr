@@ -74,7 +74,7 @@ As the other admin pages: edits save to the **draft** by the shared autosave (`u
 
 ## Tokens
 
-Surfaces `surface-raised`, `ov-sink-1`, `ov-sink-2`, `ov-sink-3`, `hairline`; text `ink`, `ink-muted`; the admin accent (`accent`, `accent-hover`, ink `on-accent`) for Publish, the pressed tools, the state tags, the part open, the points and the picked shape; `alert` for faults and the take-out bar. The base body's grey is mixed from `ink` and `surface-raised`. A part's colours are data and appear only in the drawing.
+Surfaces `surface-raised`, `ov-sink-1`, `ov-sink-2`, `ov-sink-3`, `hairline`; text `ink`, `ink-muted`; AUI's white controls (`accent`, `accent-hover`, ink `on-accent`: white with the panel's deep step on it, in AUI's scope) for Publish, the pressed tools, the state tags, the part open, the points and the picked shape; `alert` for faults and the take-out bar. The base body's grey is mixed from `ink` and `surface-raised`. A part's colours are data and appear only in the drawing.
 
 ## Don't
 

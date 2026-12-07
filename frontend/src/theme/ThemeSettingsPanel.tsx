@@ -7,7 +7,6 @@ import { ThemeDndContext, type DragSource, type ThemeDnd } from './themeDnd'
 import { discardThemeDraft, editThemeDraft, getThemeDraft, useThemeDraft } from './themeDraft'
 import { addHue, assignHue, copyRole, describeUses, moveHue, nextHueId, removeHue, setHue, swapRoles } from './themeHues'
 import { useMinuteClock } from './useMinuteClock'
-import { useThemeState } from './useTheme'
 import { sliderLight } from './bookColors'
 import { resolvePalette } from './zoneLooks'
 import { activeZone as zoneInUse, disableZone, enableZone } from './zones'
@@ -19,7 +18,7 @@ import './themeSettings.scss'
 //  1. the list of hues (up to ten), the account's own colours;
 //  2. the day bar, with a handle where each time of day begins;
 //  3. a card for each time of day (dawn, day, dusk, night): its sky header turns it on or off, and while it is on it has a slot for each
-//     colour (theme, accent, alert and, for admins, admin accent) that takes a hue from the list.
+//     colour (theme, accent, alert and accent 2) that takes a hue from the list.
 //
 // Everything here is staged in a draft (themeDraft.ts) and shows only in this panel; the rest of the app keeps the saved look until the
 // Save control saves it. Discard drops the draft, and so does leaving the panel without saving. `showHeader` is false where the embedding
@@ -27,7 +26,6 @@ import './themeSettings.scss'
 function ThemeSettingsPanel({ showHeader = true }: { showHeader?: boolean } = {}) {
   const draft = useThemeDraft()
   const theme = draft.theme
-  const { effectiveRole } = useThemeState()
   const now = useMinuteClock()
   const [dragging, setDragging] = useState<DragSource | null>(null)
   const [picked, setPicked] = useState<DragSource | null>(null)
@@ -40,7 +38,7 @@ function ThemeSettingsPanel({ showHeader = true }: { showHeader?: boolean } = {}
   const basis = useMemo(() => ({ s: accent.s, l: accent.l, track: sliderLight(inUse, accent.l) }), [accent.s, accent.l, inUse])
   const themeHue = inUsePalette.theme.h
   const offPalette = useMemo<ZonePalette>(() => ({ theme: { h: themeHue }, accent: { h: themeHue }, alert: { h: themeHue }, accent2: { h: themeHue } }), [themeHue])
-  const roles = PALETTE_KEYS.filter(role => role !== 'accent2' || effectiveRole === 'admin')
+  const roles = PALETTE_KEYS
 
   const addSwatch = useCallback((): string | null => {
     const current = getThemeDraft().theme

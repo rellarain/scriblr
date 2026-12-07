@@ -110,7 +110,8 @@ html[data-theme-pending] #root {
 // `.wrBookScope` (a book's editors, see writer/BookScope.tsx) re-declares them so
 // that overriding the hue variables on it reaches its descendants: custom
 // properties are substituted where they are declared, not where they are used.
-:root, .wrBookScope {
+// `.shellScope` (HUI's and AUI's rail and panel, shell/shell.scss) does the same with the panel's own colour.
+:root, .wrBookScope, .shellScope {
   // The admin sidebar (accent 2's hue) uses this fixed, low saturation.
   --color-sidebar-s: 20%;
 
