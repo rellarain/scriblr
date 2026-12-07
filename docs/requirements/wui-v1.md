@@ -159,6 +159,37 @@ From the shell round (`shell-v1.md`): **all four levels stay, redesigned**, in a
 - **Outline**: series, books, arcs and chapters together as a **compact tree list** (indented, collapsible rows), in place of today's nested cards. Clicking a chapter opens the **next level**, where its outline is edited into acts, scenes and moments, nested.
 - **The binder** (page edges, with arc and chapter tabs down the page's edge): decided in that round.
 
+### The Shelf level's consoles (the user, 2026-12-06, two rounds of questions)
+
+The **Shelf** is the level (the page) for managing writing projects. Its project has three consoles, each with its tiles (and, as every console, its Settings and Help):
+
+| Console | Tile | What it holds |
+|---|---|---|
+| **Project**: the project's details, goals and schedule, history and settings | **Summary** | the project's details: title, description and hue |
+| | **Plan** | the goals, routines, processes, tasks and the activity log (today's Schedule tile, the project's plan and History, together) |
+| | **Analytics** | the project's figures, by project and by book: **progress** (words against goals, the outline filled, plotlines with plotpoints, plotpoints placed, chapters revised), **complexity** (how many characters, places, items and plotlines; how many plotlines run through each chapter; where a plotline goes quiet longest), **balance** (each plotline's, character's and element's share across the books and chapters, as a heat map) and **pace** (writing over time, words per sitting and per week, when the goals will be reached) |
+| **Plot**: brainstorming what the story holds | its **elements** (below), each a tree | |
+| **Outline**: the structure, order and chronology | **Structure** | the narrative's segments (series, books, arcs, chapters, acts, scenes, moments), their details (description, plotlines, plotpoints, chronology, order) and the hues of series, books, arcs and chapters. As decided above: series to chapters are a compact tree here, and a chapter opens the next level, where its acts, scenes and moments are edited |
+| | **Timeline** | the chronology of the segments, and the project's own **time systems**: a project has the Gregorian calendar and as many systems of its own as it needs, **side by side** (two worlds, a ship's clock); each segment is dated in one of them, and where two are linked by a conversion the timeline shows them together. (Today's time systems, the units a scene's time is given in, become these.) |
+
+**Plot elements.** A new level, the **element**, sits above categories. There are seven, always in this order:
+
+| Element | For |
+|---|---|
+| **Character** | the characters: their groups, designs, story, relationships and inventory |
+| **Items** | objects: their details, who owns them, where they are |
+| **Setting** | the world: geography and maps, history, culture and society |
+| **Style** | tone, mood, diction, genre and ambience |
+| **Conflict** | tension (intrigue, inquiry, confusion, confrontation, violence, danger, construction, connection) and payoff (reveals, resolution, clarification, peacemaking, restoration, safety, destruction, disconnection) |
+| **Theme** | themes (categories), motifs and tropes (subcategories), symbols (plotlines) |
+| **Custom** | the writer's own categories, subcategories, clusters and plotlines, as the plot tree is today |
+
+- **Every element is a tree.** The six built-in elements' categories, subcategories, fields and such are **defined by the admin in AUI** (Config); a writer fills them and adds **their own categories only in Custom**.
+- **Characters, items and places are plotlines.** In Character, Items and Setting the **groups are the categories, subcategories and clusters**, all set up by the admin in AUI (a family, a faction, a region); one character, item or place is a **plotline**, its plotpoints are its beats, and its design, story, relationships and inventory (an item's details and holders, a place's maps and history) are its tiles in the plot's one editor.
+- **The Characters, Items and Maps consoles move into Plot**, as the Character, Items and Setting elements; the separate consoles go.
+- **Today's plot moves under Custom.** Every category a writer has now goes under Custom, unchanged; the admin's plot presets are offered when adding a category in Custom.
+- The mockup (the WUI v1 canvas's page *WUI: the Shelf level (12/6)*, nine boards) was **approved on 2026-12-06**, with the groups answered as above.
+
 ## Outline (Book console)
 
 | Tile | Today | Version 1 |
