@@ -1,7 +1,8 @@
 @use './mixins' as *;
 
 // The Reader (RUI) shares the Writer's aliases and button reset, and so draws its shelf and spines; Learning (LUI) shares them for its levels.
-.wUI.wr, .rUI.wr, .lUI.wr {
+// All Interfaces (shell/AllInterfaces.tsx) shares them too, for the minimized Writer's and Reader's shelves.
+.wUI.wr, .rUI.wr, .lUI.wr, .shellHome.wr {
   @include wrAliases;
 
   flex-direction: row;

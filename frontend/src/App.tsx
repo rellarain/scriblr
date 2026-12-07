@@ -9,12 +9,16 @@ import AUI, { AUI_CONSOLE_IDS } from './assets/Interfaces/AUI'
 import HUI from './assets/Interfaces/HUI'
 import ShellBar from './shell/ShellBar'
 import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
+import ShellFrame from './shell/ShellFrame'
+import AllInterfaces from './shell/AllInterfaces'
+import { MAIN_PATH, VIEW_PATH, redirectOf, viewOf, type CentreView } from './shell/routes'
 import HuiRail from './shell/HuiRail'
 import AuiRail from './shell/AuiRail'
 import AuiResize from './shell/AuiResize'
 import { railsBySide, RAIL_W, type SideInterface } from './shell/sides'
 import { auiSizeOf, auiWidth, snapAui, stepAui, type AuiSize } from './lib/auiSize'
-import type { Handedness, MainInterface, HuiPanel } from './interfaceShellTypes'
+import type { Handedness, HuiPanel } from './interfaceShellTypes'
+import { BookFaceIcon, GlobeIcon, GraduationCapIcon, PencilIcon } from './assets/icons'
 import { useHelperChats } from './assets/Interfaces/helper/useHelperChats'
 import { useQueueMeter } from './support/supportStores'
 import { useStoredState } from './assets/Interfaces/writer/storage'
@@ -57,39 +61,20 @@ function useWindowWidth(): number {
   return width
 }
 
-// The page the URL names: /read is the Reader, /learn Learning, anything else (/, /write) the Writer.
-const MAIN_PATH: Record<MainInterface, string> = { reader: '/read', learning: '/learn', writer: '/write' }
-// Learning was Training, at /train: an old address (a bookmark) is Learning's, and is moved to its new one.
-const isOldLearningPath = (pathname: string) => pathname === '/train' || pathname.startsWith('/train/')
-export function mainOf(pathname: string): MainInterface {
-  if (pathname === '/read' || pathname.startsWith('/read/')) return 'reader'
-  if (pathname === '/learn' || pathname.startsWith('/learn/') || isOldLearningPath(pathname)) return 'learning'
-  return 'writer'
-}
-const ALL_PAGES: MainInterface[] = ['writer', 'reader', 'learning']
-// Where an address that is not a page's own goes: the bare address to the first page the plan opens (the Writer, on a plan with it), Learning's
-// old one to its new one, and a page the plan does not open (UUI U1) to the first that it does.
-export function redirectOf(pathname: string, pages: MainInterface[] = ALL_PAGES): string | null {
-  const first = MAIN_PATH[pages[0] ?? 'learning']
-  if (pathname === '/') return first
-  if (isOldLearningPath(pathname)) return MAIN_PATH.learning + pathname.slice('/train'.length)
-  if (!pages.includes(mainOf(pathname))) return first
-  return null
-}
-
-// The app's frame (the shell round, 2026-12-06: shell-v1.md): the UUI bar across the top (the account card, the page buttons, the Clock and
-// the Schedule strip), and under it HUI's and AUI's rails, each on the side the user picks with its panel beside it toward the page, and the
-// page between them (WUI, RUI or LUI, over VUI, the base layer). The drawer under the bar (UUI, or the Schedule) slides over the page.
+// The app's frame (the shell round, 2026-12-06: shell-v1.md): the UUI bar across the top (the account card, the Clock and the Schedule strip),
+// and under it HUI's and AUI's rails, each on the side the user picks with its panel beside it toward the page, and the centre between them:
+// All Interfaces (`/`: every interface minimized) or one expanded (WUI, RUI, LUI or the Welcome, VUI) with its minimize button. The drawer
+// under the bar (UUI, or the Schedule) slides over the centre.
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
-  const activeMain = mainOf(location.pathname)
+  const view = viewOf(location.pathname)
   // The local account (UUI U1): the pages its plan opens (one it does not open is hidden, and its address goes to the first that is), its roles
   // and the bar's card. Until it is read, everything is open.
   const { account } = useAccount()
   useEffect(() => { void loadAccount() }, [])
   const pages = useMemo(() => openPages(account), [account])
-  const pageOpen = pages.includes(activeMain)
+  const pageOpen = view === 'home' || view === 'welcome' || pages.includes(view)
   useEffect(() => {
     const to = redirectOf(location.pathname, pages)
     if (to) navigate(to, { replace: true })
@@ -98,7 +83,6 @@ function App() {
   const currentUser: CurrentUser = account
     ? { displayName: account.displayName || account.name, orgId: account.orgId, role: account.roles.includes('admin') ? 'admin' : 'user', photoUrl: account.picture ?? undefined }
     : CURRENT_USER
-  const [showVUI, setShowVUI] = useState<boolean>(false)
   const { ui } = useSettings()
   const theme = useThemeEngine()
   const isAdmin = theme.effectiveRole === 'admin'
@@ -135,7 +119,6 @@ function App() {
         // a project to open in the Writer (a course project, a project from Portfolio)
         if (page === 'writer' && isProjectId(target ?? '')) requestOpenProject(target)
         navigate(MAIN_PATH[page])
-        setShowVUI(false)
       } else if (page === 'helper') {
         if (!helperOpen) return
         setHuiExpanded(true)
@@ -184,24 +167,22 @@ function App() {
   // the queues that are on for them, each split into escalated and first-tier chats.
   const meter = useQueueMeter()
 
-  // Re-clicking the already-active page's button reveals VUI (the Visitor UI: the base layer, normally fully covered by the page's opaque
-  // background) instead of re-selecting it. Clicking a different one always switches page and hides VUI again.
-  function handleSelectMain(next: MainInterface) {
-    if (!pages.includes(next)) return
-    if (next === activeMain) {
-      setShowVUI(v => !v)
-      return
-    }
-    navigate(MAIN_PATH[next])
-    setShowVUI(false)
+  // A minimized interface expands; an expanded one minimizes back to All Interfaces. A project on the Writer's card opens the Writer on it.
+  const expand = (next: CentreView) => navigate(VIEW_PATH[next])
+  const minimize = () => navigate('/')
+  function openProject(projectId: string) {
+    requestOpenProject(projectId)
+    navigate(MAIN_PATH.writer)
   }
 
-  function renderMainscreen() {
-    if (showVUI || !pageOpen) return null
-    switch (activeMain) {
-      case 'reader': return <RUI />
-      case 'learning': return <LUI />
-      case 'writer': return <WUI />
+  function renderCentre() {
+    if (!pageOpen) return null
+    switch (view) {
+      case 'home': return <AllInterfaces pages={pages} onExpand={expand} onOpenProject={openProject} />
+      case 'welcome': return <ShellFrame title="Welcome" Icon={GlobeIcon} onMinimize={minimize}><VUI /></ShellFrame>
+      case 'reader': return <ShellFrame title="Reader" Icon={BookFaceIcon} onMinimize={minimize}><RUI /></ShellFrame>
+      case 'learning': return <ShellFrame title="Learning" Icon={GraduationCapIcon} onMinimize={minimize}><LUI /></ShellFrame>
+      case 'writer': return <ShellFrame title="Writer" Icon={PencilIcon} onMinimize={minimize}><WUI /></ShellFrame>
     }
   }
 
@@ -258,17 +239,11 @@ function App() {
 
   return (
     <div className="uiShell">
-      <ShellBar
-        active={activeMain} onSelect={handleSelectMain} vuiOpen={showVUI} pages={pages} currentUser={currentUser}
-        drawer={drawer} onDrawer={toggleDrawer}
-      />
+      <ShellBar view={view} currentUser={currentUser} drawer={drawer} onDrawer={toggleDrawer} />
       <div className="shellBody">
         {sides.left.map(id => unit(id, 'left'))}
         <div className="shellCentre">
-          <Suspense fallback={null}>{renderMainscreen()}</Suspense>
-          <div className="base">
-            <VUI />
-          </div>
+          <Suspense fallback={null}>{renderCentre()}</Suspense>
           <ShellDrawer open={drawer} />
         </div>
         {[...sides.right].reverse().map(id => unit(id, 'right'))}

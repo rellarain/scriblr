@@ -121,32 +121,6 @@ button {border: none; cursor: pointer; border-radius: 4px;}
 .headerUserCardName { font-size: 13px; font-weight: 700; }
 .headerUserCardOrg { font-size: 11px; opacity: 0.75; display: flex; align-items: center; gap: 4px; }
 
-// The page buttons (NavSwitcher.tsx): WUI, RUI, LUI; one is the page.
-.navSwitcher {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 5px;
-  padding: 4px;
-  border-radius: 4px;
-  background: transparent;
-
-  &Group { display: flex; gap: 4px; }
-
-  &Btn {
-    position: relative;
-    color: var(--ink);
-    background: transparent;
-    padding: 6px 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    &:hover { background: var(--accent-hover); color: var(--on-accent); }
-    &--active { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l)); color: var(--on-accent); }
-  }
-
-}
 
 // AUI-exclusive (the console picker in .aUIPanel).
 .subNavBtn {
@@ -205,8 +179,8 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &::-webkit-scrollbar { display: none; } // Chrome/Safari
 }
 
-// Only one of these is ever mounted at a time, so they share layout and a common theme-derived background: they fill the shell's centre
-// (between the side interfaces), over the base layer.
+// Only one of these is ever mounted at a time, so they share layout and a common theme-derived background: each fills its frame in the shell's
+// centre (shell/ShellFrame.tsx), under the frame's head.
 .uUI, .rUI, .lUI, .wUI {
   position: absolute;
   inset: 0;
@@ -215,21 +189,12 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   z-index: 0;
   background-color: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
 }
-// Base: the bottom-most layer of the centre, holding VUI: in practice covered by the page's opaque background (shown when the page's button
-// is pressed again).
-.base {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  display: flex;
-}
 
 .vUI {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
-  // Fills .base completely (the shell's centre).
+  // Fills its frame (the Welcome, expanded).
   position: absolute;
   top: 0;
   bottom: 0;

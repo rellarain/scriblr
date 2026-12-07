@@ -217,3 +217,70 @@
     &--on, &--on:hover { background: var(--rail-ink); color: var(--rail-bg); }
   }
 }
+
+// --- An expanded interface (ShellFrame.tsx): a slim head (its name, Minimize) on the theme's side surface, over the interface. ---
+.shellFrame { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.shellFrameHead {
+  flex: 0 0 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  background: var(--surface-side);
+  color: var(--ink);
+}
+.shellFrameTitle { flex: 1 1 auto; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.shellFrameBtn {
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
+  display: flex; align-items: center; justify-content: center;
+  &:hover { background: var(--ov-sink-2); }
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
+.shellFrameBody { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
+
+// --- All Interfaces (AllInterfaces.tsx): every interface minimized, the Reader, the Welcome over Learning, the Writer; stacked when narrow. ---
+.shellHome {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 8px;
+  container-type: inline-size;
+  background-color: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
+}
+.shellHomeGrid { display: grid; grid-template-columns: var(--home-template, minmax(0, 1fr)); gap: 8px; align-items: start; }
+@container (max-width: 860px) { .shellHomeGrid { grid-template-columns: minmax(0, 1fr); } }
+.shellHomeMiddle { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+// A minimized interface: a head (its name, a line about it, Expand) on the deep surface, its body on the tile surface.
+.miniCard { display: flex; flex-direction: column; min-width: 0; background: var(--surface-raised); color: var(--ink); }
+.miniCardHead { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 5px 0 12px; background: var(--surface-deep); }
+.miniCardTitle { margin: 0; font-size: 13px; font-weight: 700; }
+.miniCardSummary { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.miniCardExpand {
+  margin-left: auto; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
+  display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  &:hover { background: var(--ov-sink-2); }
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
+.miniCardBody { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; }
+.miniDash {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; background: var(--surface-deep);
+  b { font-size: 12px; }
+  span { font-size: 11px; color: var(--ink-muted); }
+}
+.miniShelf { min-width: 0; }
+.miniLabel { margin: 4px 0 0; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-muted); }
+.miniRows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.miniRow {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 0; text-align: left; cursor: pointer;
+  background: var(--surface-raised-active); color: var(--ink);
+  &:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  &--unread b { font-weight: 800; }
+}
+.miniRowText {
+  display: flex; flex-direction: column; min-width: 0;
+  b { font-size: 12px; font-weight: 600; }
+  small { font-size: 11px; color: var(--ink-muted); }
+}
+.miniNote { margin: 0; font-size: 12px; color: var(--ink-muted); }

@@ -32,7 +32,7 @@ function Harness() {
   return (
     <MemoryRouter>
       <ShellBar
-        active="learning" onSelect={() => {}} vuiOpen={false} pages={['writer', 'reader', 'learning']}
+        view="learning"
         currentUser={{ displayName: 'Mara Quill', orgId: 'ORG-1', role: 'user' }}
         drawer={drawer} onDrawer={kind => setDrawer(open => (open === kind ? null : kind))}
       />
@@ -63,10 +63,11 @@ describe('the UUI bar (the shell round)', () => {
     expect(screen.getByTestId('drawer').textContent).toBe('schedule')
   })
 
-  it('holds the page buttons and the Clock, and no Admin or Helper toggle', () => {
+  it('holds the account card and the Clock, and no page buttons or Admin and Helper toggles (the interfaces open from All Interfaces)', () => {
     render(<Harness />)
     expect(screen.getByRole('group', { name: 'Clock' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Learning' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Learning' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Writer' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Admin/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Helper/ })).toBeNull()
   })

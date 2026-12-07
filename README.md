@@ -511,8 +511,8 @@ Plus `GET /api/health` (inline in `main.py`, not part of a router).
 
 ## Frontend design
 
-- **Shell** (`frontend/src/App.tsx`, React Router): `/` redirects to `/write`; `/write` is the Writer (`assets/Interfaces/writer/WUI.tsx`),
-  `/read` the Reader (`RUI`), `/learn` Learning (`LUI`, below; the old `/train` goes there); the header and the sidebar (Admin `AUI`, Helper `HUI`, user `UUI`) are shared.
+- **Shell** (`frontend/src/App.tsx`, React Router; the addresses in `shell/routes.ts`): `/` is **All Interfaces** (every interface the plan opens, minimized); `/write` is the Writer (`assets/Interfaces/writer/WUI.tsx`),
+  `/read` the Reader (`RUI`), `/learn` Learning (`LUI`, below; the old `/train` goes there), `/welcome` the Visitor UI (`VUI`), each expanded in its frame; an address the plan does not open goes to `/`. The UUI bar and the side interfaces' rails (Admin `AUI`, Helper `HUI`) are shared.
   The Writer is described in the section after next.
 - **State and data**: there is no global query cache. The Writer's workspace hook (`writer/useWriterWorkspace.ts`) loads and saves the project's outline,
   plot and settings through `api/` and keeps them in React state with its own autosave and undo history; other interfaces use small stores
@@ -613,11 +613,14 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   tile (the grid's `minimized` list is controlled here), and pressing the open one folds the panel back to the rail; the tab
   bar opens the others until the buttons change the choice again. Helper time is edited in the Clock's Schedule drawer.
 - **The shell** (`App.tsx`, `shell/`; the shell round, `docs/requirements/shell-v1.md`): the **UUI bar** (`ShellBar.tsx`: the
-  account card, which opens UUI in the drawer; the page buttons; the Clock, `theme/SkyToggle.tsx` with its schedule toggle;
+  account card, which opens UUI in the drawer; the Clock, `theme/SkyToggle.tsx` with its schedule toggle;
   and the **Schedule strip**, `ScheduleStrip.tsx`, today's scheduled blocks by role from `schedule/roleEntries.ts`, which also
   keeps the schedule reminders running, `todayActivity.ts`), then a row of the side interfaces (`sides.ts`: each on the side the
   user picked, `ui.huiSide` and `ui.auiSide`, AUI outermost when both share a side; a rail with its panel toward the page) and
-  the centre (the page over VUI, and `ShellDrawer.tsx`, UUI or the Schedule, one at a time).
+  the centre: **All Interfaces** (`AllInterfaces.tsx`: the Reader, the Welcome over Learning, the Writer, each a minimized card,
+  `minis/`: the Writer's dash bar and a shelf per project, the Reader's books being read, Learning's Continue and To review, the
+  Welcome's news) or one interface expanded in its frame (`ShellFrame.tsx`, with a minimize button back to All Interfaces), and
+  `ShellDrawer.tsx`, UUI or the Schedule, one at a time.
 
 ### One pointer drag for lists (`frontend/src/lib/pointerDrag.ts`)
 
