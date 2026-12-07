@@ -150,3 +150,14 @@ def test_every_item_is_a_plotline_of_items(client: TestClient) -> None:
     client.delete(f"/api/projects/{pid}/items/{ledger['id']}")
     assert line["id"] not in _plot(client, pid)
 
+
+def test_every_map_of_its_own_is_a_place_of_setting(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Places"}).json()["projectId"]
+    orchard = client.post(f"/api/projects/{pid}/maps", json={"title": "The Glass Orchard"}).json()
+    inside = client.post(f"/api/projects/{pid}/maps", json={"title": "The east greenhouse", "parentId": orchard["id"]}).json()
+    nodes = _plot(client, pid)
+    assert (nodes["sys-setting"]["element"], nodes["sys-setting"]["title"]) == ("setting", "Places")
+    places = [n for n in nodes.values() if n.get("mapId")]
+    assert [(n["mapId"], n["title"], n["parentId"]) for n in places] == [(orchard["id"], "The Glass Orchard", "sys-setting")]
+    assert inside["id"] not in {n["mapId"] for n in places}  # a map inside another is opened from it
+

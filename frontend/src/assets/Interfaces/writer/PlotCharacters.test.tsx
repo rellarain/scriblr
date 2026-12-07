@@ -11,6 +11,9 @@ vi.mock('./characters/CharactersConsole', () => ({
 vi.mock('./items/ItemsConsole', () => ({
   default: ({ itemId }: { itemId?: string }) => <div>the item tiles of {itemId}</div>,
 }))
+vi.mock('./maps/MapsConsole', () => ({
+  default: ({ mapId }: { mapId?: string }) => <div>the map of {mapId}</div>,
+}))
 
 function Editor({ start, focused }: { start: PlotNode[]; focused: string }) {
   const { w } = useFakeWorkspace(start, focused)
@@ -76,6 +79,31 @@ describe('items as plotlines of Items (SL5b)', () => {
     fireEvent.click(within(choice).getByRole('button', { name: 'Beats' }))
     expect(tile('Editor').getByRole('heading', { name: 'The orchard ledger' })).toBeInTheDocument()
     expect(tile('Editor').getByText('item', { selector: '.wrKindBadge' })).toBeInTheDocument()
+  })
+})
+
+describe('places as plotlines of Setting (SL5c)', () => {
+  const places = (): PlotNode[] => [
+    ...startingPlot(),
+    plotNode('geo', 'category', null, { title: 'Places', element: 'setting', locked: true, writerAdds: ['cluster', 'plotline'] }),
+    plotNode('orchard', 'plotline', 'geo', { title: 'The Glass Orchard', mapId: 'map-orchard' }),
+  ]
+
+  it('makes a place with + Place, and opens a place on its map with its beats beside', async () => {
+    render(<Editor start={places()} focused="geo" />)
+    expect(tile('Editor').getByText('Places', { selector: '.wrLabel' })).toBeInTheDocument()
+    fireEvent.click(tile('Editor').getByRole('button', { name: /Place$/ }))
+    await waitFor(() => expect(tile('Editor').getByText(/^the map of map-/)).toBeInTheDocument())
+    expect(tile('Setting').getByRole('button', { name: 'New place' })).toBeInTheDocument()
+  })
+
+  it('shows a place as a place, named on its map', () => {
+    render(<Editor start={places()} focused="orchard" />)
+    const choice = tile('Editor').getByRole('group', { name: 'What to show of The Glass Orchard' })
+    expect(within(choice).getByRole('button', { name: 'Map' })).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('Editor').getByText('the map of map-orchard')).toBeInTheDocument()
+    fireEvent.click(within(choice).getByRole('button', { name: 'Beats' }))
+    expect(tile('Editor').getByText('place', { selector: '.wrKindBadge' })).toBeInTheDocument()
   })
 })
 

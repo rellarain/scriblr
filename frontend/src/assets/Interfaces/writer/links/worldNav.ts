@@ -31,4 +31,16 @@ export function usePendingOpen(kind: NavKind, ready: boolean, handle: (id: strin
   }, [seen, ready, kind])
 }
 
+// In a console that shows the thing inside another (the Plot shows a map inside a place's plotline, SL5c): hear a request without taking it, so the
+// console inside can take it once it is on screen.
+export function usePendingPeek(kind: NavKind, ready: boolean, handle: (id: string) => void) {
+  const seen = useSyncExternalStore(subscribe, () => version)
+  const latest = useRef(handle)
+  latest.current = handle
+  useEffect(() => {
+    if (!ready || !pending || pending.kind !== kind) return
+    latest.current(pending.id)
+  }, [seen, ready, kind])
+}
+
 export function __resetWorldNavForTests() { pending = null; version = 0; listeners.clear() }

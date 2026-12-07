@@ -29,7 +29,9 @@ import { isChoice } from './plotKinds'
 import { ELEMENT_LABEL, PLOT_ELEMENTS, elementOf, plotlinesByElement } from './plotElements'
 import CharactersConsole from './characters/CharactersConsole'
 import { notifyCastChanged, useCast } from './characters/castStore'
-import { usePendingOpen } from './links/worldNav'
+import { usePendingOpen, usePendingPeek } from './links/worldNav'
+import MapsConsole from './maps/MapsConsole'
+import { deleteMap, listMaps } from '../../../api/mapsApi'
 import { deleteCharacter } from '../../../api/charactersApi'
 import { deleteItem } from '../../../api/itemsApi'
 import ItemsConsole from './items/ItemsConsole'
@@ -49,6 +51,8 @@ import { nearestOfKind } from './outlineTree'
 // tile's columns and its chapters panel come and go with the tile.
 
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+// The scenes of the project, with their locations, for a place's map (its places, and the old-locations tool).
+const scenesOf = (nodes: WriterWorkspace['outlineNodes']) => nodes.filter(n => n.kind === 'scene').map(n => ({ id: n.id, title: n.title, location: n.location ?? '' }))
 
 // What the writer may add under a node: anything under their own; under the admin's locked one (SL4) only what the admin allows.
 export const mayAdd = (node: PlotNode, kind: PlotNode['kind']) => !node.locked || (kind !== 'subcategory' && (node.writerAdds ?? []).includes(kind as 'cluster' | 'plotline'))
@@ -59,24 +63,25 @@ function ChildRows({ w, node, kind, addLabel }: { w: WriterWorkspace; node: Plot
   const element = kind === 'plotline' ? elementOf(node, w.plotNodeById) : null
   const cast = element === 'character'
   const thing = element === 'items'
+  const place = element === 'setting'
   const [failed, setFailed] = useState(false)
   if (!mayAdd(node, kind) && kids.length === 0) return null
   const add = () => {
-    if (!cast && !thing) { w.focusPlotNode(w.addPlotNode(node.id, kind)); return }
+    if (!cast && !thing && !place) { w.focusPlotNode(w.addPlotNode(node.id, kind)); return }
     setFailed(false)
-    void (cast ? w.addCharacter(node.id) : w.addItem(node.id)).then(id => { if (id) w.focusPlotNode(id) }, () => setFailed(true))
+    void (cast ? w.addCharacter(node.id) : thing ? w.addItem(node.id) : w.addPlace(node.id)).then(id => { if (id) w.focusPlotNode(id) }, () => setFailed(true))
   }
   return (
     <div className="wrChildRows">
       <div className="wrChildRowsHead">
-        <span className="wrLabel">{kind === 'subcategory' ? 'Subcategories' : kind === 'cluster' ? 'Clusters' : cast ? 'Characters' : thing ? 'Items' : 'Plotlines'}</span>
+        <span className="wrLabel">{kind === 'subcategory' ? 'Subcategories' : kind === 'cluster' ? 'Clusters' : cast ? 'Characters' : thing ? 'Items' : place ? 'Places' : 'Plotlines'}</span>
         {mayAdd(node, kind) && (
           <button type="button" className="wrSmallBtn" onClick={add}>
-            <PlusIcon size={13} /> {cast ? 'Character' : thing ? 'Item' : addLabel}
+            <PlusIcon size={13} /> {cast ? 'Character' : thing ? 'Item' : place ? 'Place' : addLabel}
           </button>
         )}
       </div>
-      {failed && <p className="wrError" role="alert">The {thing ? 'item' : 'character'} could not be made. Try again.</p>}
+      {failed && <p className="wrError" role="alert">The {thing ? 'item' : place ? 'place' : 'character'} could not be made. Try again.</p>}
       {kids.length === 0 && <p className="wrMuted">None yet.</p>}
       {kids.map(k => (
         <PlotNodeChip
@@ -202,7 +207,8 @@ function CategoryEditor({ w, node, ui }: { w: WriterWorkspace; node: PlotNode; u
 // relationships, story, the cast; or the Items console for that one item) or its beats (the plotline's fields and plotpoints), chosen at the top.
 function CharacterLine({ w, node, beats }: { w: WriterWorkspace; node: PlotNode; beats: React.ReactNode }) {
   const isItem = Boolean(node.itemId)
-  const [tab, setTab] = useStoredState<'character' | 'beats'>(isItem ? 'scriblr.writer.plot.itemTab' : 'scriblr.writer.plot.characterTab', 'character')
+  const isMap = Boolean(node.mapId)
+  const [tab, setTab] = useStoredState<'character' | 'beats'>(isMap ? 'scriblr.writer.plot.mapTab' : isItem ? 'scriblr.writer.plot.itemTab' : 'scriblr.writer.plot.characterTab', 'character')
   const projectId = w.activeProjectId
   const characterId = node.characterId as string
   const open = (id: string) => { const line = w.plotNodes.find(n => n.characterId === id); if (line) w.focusPlotNode(line.id) }
@@ -210,12 +216,19 @@ function CharacterLine({ w, node, beats }: { w: WriterWorkspace; node: PlotNode;
   return (
     <div className="wrCharLine">
       <div className="wrCharLineTabs" role="group" aria-label={`What to show of ${nodeLabel(node)}`}>
-        <button type="button" className={tab === 'character' ? 'on' : undefined} aria-pressed={tab === 'character'} onClick={() => setTab('character')}>{isItem ? 'Item' : 'Character'}</button>
+        <button type="button" className={tab === 'character' ? 'on' : undefined} aria-pressed={tab === 'character'} onClick={() => setTab('character')}>{isMap ? 'Map' : isItem ? 'Item' : 'Character'}</button>
         <button type="button" className={tab === 'beats' ? 'on' : undefined} aria-pressed={tab === 'beats'} onClick={() => setTab('beats')}>Beats</button>
       </div>
       {tab === 'beats' || !projectId ? beats : (
         <div className="wrCharLineTiles">
-          {isItem
+          {isMap
+            ? (
+              <MapsConsole
+                key={node.mapId as string} projectId={projectId} mapId={node.mapId as string} projectTitle={w.activeProject?.title ?? ''} scenes={scenesOf(w.outlineNodes)}
+                onSetLocation={(sceneId, location) => w.updateOutlineNode(sceneId, { location })} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} outline={w.outlineNodes} onOpenScene={openScene}
+              />
+            )
+            : isItem
             ? <ItemsConsole key={node.itemId as string} projectId={projectId} itemId={node.itemId as string} outline={w.outlineNodes} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} onOpenScene={openScene} />
             : (
               <CharactersConsole
@@ -258,25 +271,27 @@ function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace
 
   const character = node.characterId ?? null
   const item = node.itemId ?? null
-  const thing = character ?? item
+  const map = node.mapId ?? null
+  const thing = character ?? item ?? map
   const removeCharacter = () => {
     const projectId = w.activeProjectId
     if (!projectId) return
     if (character) void deleteCharacter(projectId, character).then(() => { notifyCastChanged(); w.deletePlotNode(node.id) }, () => {})
     else if (item) void deleteItem(projectId, item).then(() => { notifyItemsChanged(); w.deletePlotNode(node.id) }, () => {})
+    else if (map) void deleteMap(projectId, map).then(() => w.deletePlotNode(node.id), () => {})
   }
   const editor = (
     <div className="wrPlotlineEditor">
       <div className="wrCardPanel wrCardPanel--plotline" data-knode={node.id} style={plotColorVars(colors)}>
         <PlotParents node={node} byId={w.plotNodeById} projectHue={w.projectHue} states={ui.parentStates} onState={ui.setParentState} onOpen={w.focusPlotNode} renderEditor={p => <ParentFields w={w} node={p} />} />
         <div className="wrCardPanelHead">
-          <span className="wrKindBadge">{character ? 'character' : item ? 'item' : 'plotline'}</span>
+          <span className="wrKindBadge">{character ? 'character' : item ? 'item' : map ? 'place' : 'plotline'}</span>
           {thing
-            ? <h3 className="wrTitleField wrTitleField--locked" title={character ? "Named in the character's Appearance" : 'Named in the item\'s own tiles'}>{nodeLabel(node)}</h3>
+            ? <h3 className="wrTitleField wrTitleField--locked" title={character ? "Named in the character's Appearance" : map ? "Named on the place's map" : "Named in the item's own tiles"}>{nodeLabel(node)}</h3>
             : <input className="wrTitleField" data-kf="" value={node.title} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} placeholder="Plotline title" />}
           <DeleteControl
             tone="dark"
-            message={character ? `Delete ${nodeLabel(node)}, the character and everything about them?` : item ? `Delete ${nodeLabel(node)}, the item and everything about it?` : `Delete ${nodeLabel(node)} and its plotpoints?`}
+            message={character ? `Delete ${nodeLabel(node)}, the character and everything about them?` : item ? `Delete ${nodeLabel(node)}, the item and everything about it?` : map ? `Delete ${nodeLabel(node)}, the place and its map?` : `Delete ${nodeLabel(node)} and its plotpoints?`}
             onConfirm={() => (thing ? removeCharacter() : w.deletePlotNode(node.id))}
             blockedReason={hasAssigned ? 'Take this plotline\'s plotpoints out of the outline first' : undefined}
           />
@@ -380,6 +395,22 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
   }
   usePendingOpen('char', w.plotStatus === 'idle', id => openLine('characterId', id))
   usePendingOpen('item', w.plotStatus === 'idle', id => openLine('itemId', id))
+  // A link to a place (on a map, or on a map inside one) opens the place's plotline on its map, which then takes the request and picks the place.
+  usePendingPeek('place', w.plotStatus === 'idle', key => {
+    const projectId = w.activeProjectId
+    const mapId = key.split('/')[0]
+    const direct = w.plotNodes.find(n => n.mapId === mapId)
+    if (direct) { showTile('editor'); w.focusPlotNode(direct.id); return }
+    if (!projectId) return
+    void listMaps(projectId).then(maps => {
+      const byId = new Map(maps.map(m => [m.id, m]))
+      let at = byId.get(mapId)
+      const seen = new Set<string>()
+      while (at && (at.parentId || at.versionOf) && !seen.has(at.id)) { seen.add(at.id); at = byId.get((at.parentId ?? at.versionOf) as string) }
+      const line = at ? w.plotNodes.find(n => n.mapId === at?.id) : undefined
+      if (line) { showTile('editor'); w.focusPlotNode(line.id) }
+    }, () => {})
+  })
   // The plotpoint being dragged from a field to a chapter (the Editor's fields to the Chapters tile).
   const [dragId, setDragId] = useState<string | null>(null)
   useEffect(() => setDragId(null), [node?.id])
@@ -571,7 +602,8 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
   const tiles: SplitTile[] = [
     ...trees,
     {
-      id: 'editor', title: 'Editor', Icon: PencilIcon,
+      // It can fill the console: a character's, an item's or a place's own tiles are a console of their own (SL5).
+      id: 'editor', title: 'Editor', Icon: PencilIcon, maximizable: true,
       children: (
         <div className="wrPlotBody wrPlotBody--editor" ref={bodyRef} onKeyDown={keys.onKeyDown}>
           {w.plotSaveError && <p className="wrError">{w.plotSaveError}</p>}

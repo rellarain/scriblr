@@ -48,10 +48,10 @@ function Harness({ size }: { size: 'mid' | 'max' }) {
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement | null
 
 describe('the Shelf level\'s tabs (SL1: the Project, Plot and Outline consoles)', () => {
-  it('are the three consoles, then Maps (until it moves into Plot; the characters and items are in Plot since SL5a and SL5b), ending with Settings and Help', () => {
+  it('are the three consoles, then Settings and Help (the characters, items and places are in Plot since SL5), ending with Settings and Help', () => {
     render(<Harness size="max" />)
     const names = within(screen.getByRole('toolbar', { name: 'Tabs' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
-    expect(names).toEqual(['Project', 'Plot', 'Outline', 'Maps', 'Settings', 'Help'])
+    expect(names).toEqual(['Project', 'Plot', 'Outline', 'Settings', 'Help'])
   })
 
   it('open on the Project console: Summary beside Plan and Analytics, the plan first, and the schedule and the activity log from its title bar', async () => {

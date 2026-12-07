@@ -18,6 +18,7 @@ import { putOutline as apiPutOutline } from '../../../api/outlineApi'
 import { putPlot as apiPutPlot } from '../../../api/plotApi'
 import { createCharacter } from '../../../api/charactersApi'
 import { createItem } from '../../../api/itemsApi'
+import { createMap } from '../../../api/mapsApi'
 import { notifyItemsChanged } from './items/itemStore'
 import { notifyCastChanged } from './characters/castStore'
 import { booksOf, buildChildIndex, chaptersOfBook, dissolveSeries, moveNodeTo, nearestOfKind } from './outlineTree'
@@ -936,9 +937,25 @@ export function useWriterWorkspace() {
     return id
   }
 
+  // A place made from the Plot (SL5c): a map first (the project's defaults), then its plotline under `parentId`. Returns the plotline's id.
+  async function addPlace(parentId: string): Promise<string | null> {
+    const projectId = activeProjectIdRef.current
+    if (!projectId) return null
+    const doc = await createMap(projectId, { title: 'New place' })
+    if (activeProjectIdRef.current !== projectId) return null
+    const id = newId('plot')
+    const prev = plotNodesRef.current
+    const node: PlotNode = {
+      id, kind: 'plotline', parentId, order: nextOrderAmong(prev, parentId), title: doc.title, body: '', mapId: doc.id,
+      sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null,
+    }
+    commitPlot([...prev, node], true)
+    return id
+  }
+
   // A character's or an item's plotline is titled with its name: when the cast or the items change (one renamed in its tiles), the plotlines follow
   // here at once, with nothing to undo or save (the backend titles them the same way).
-  function followNames(field: 'characterId' | 'itemId', names: Map<string, string>) {
+  function followNames(field: 'characterId' | 'itemId' | 'mapId', names: Map<string, string>) {
     const prev = plotNodesRef.current
     let changed = false
     const next = prev.map(n => {
@@ -1288,7 +1305,7 @@ export function useWriterWorkspace() {
     plotNodes, plotStatus, plotError, plotSaving: plotSave.saving, plotSaveError: plotSave.error,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
     plotSelection, setPlotSelection, togglePlotSelection,
-    focusPlotNode, addPlotNode, addCharacter, addItem, followNames, addPlotPreset, updatePlotNodeField, setPlotHue, deletePlotNode,
+    focusPlotNode, addPlotNode, addCharacter, addItem, addPlace, followNames, addPlotPreset, updatePlotNodeField, setPlotHue, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, movePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,

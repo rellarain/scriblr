@@ -145,6 +145,8 @@ export interface PlotNode {
   characterId?: string | null
   // Plotline only: the item it is (SL5b), in the Items element, titled with the item's name.
   itemId?: string | null
+  // Plotline only: the map it is (SL5c), a place in the Setting element, titled with the map's title (a map of its own: not one inside another).
+  mapId?: string | null
 }
 export type Awareness = 'front' | 'back' | 'mid' | 'off'
 // One place a plotpoint is put in the outline: a chapter, act, scene or moment. A plotpoint can have many (at most one to a target), each

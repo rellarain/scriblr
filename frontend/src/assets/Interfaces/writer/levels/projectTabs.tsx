@@ -1,24 +1,18 @@
-import { FolderIcon, GearIcon, HelpIcon, MapIcon, OutlineIcon, PlotIcon } from '../../../icons'
+import { FolderIcon, GearIcon, HelpIcon, OutlineIcon, PlotIcon } from '../../../icons'
 import WorkspaceSaveCluster from './WorkspaceSaveCluster'
 import PlotView from '../PlotView'
 import ProjectEditor from '../ProjectEditor'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
-import MapsConsole from '../maps/MapsConsole'
-import { ShelfOutlineConsole, ShelfProjectConsole, openNode } from '../shelf/ShelfConsoles'
+import { ShelfOutlineConsole, ShelfProjectConsole } from '../shelf/ShelfConsoles'
 import HelpTile from '../../../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../../../channels/helpTargets'
 import { useTabbedLevel, type LevelTab } from './LevelTabs'
 
-const PROJECT_HELP_FALLBACK = 'The Shelf level is everything about the open project as a whole, in three consoles: Project (its summary, and its plan: goals, routines, processes, tasks and the activity log), Plot (what the story holds) and Outline (its series, books, arcs and chapters, and the outline templates), its characters and items among the plot\'s elements, with its maps, and its own settings.'
-
-// The scenes of the project, with their locations, for the Maps console (the places, and the old-locations tool).
-function scenesOf(nodes: WriterWorkspace['outlineNodes']) {
-  return nodes.filter(n => n.kind === 'scene').map(n => ({ id: n.id, title: n.title, location: n.location ?? '' }))
-}
+const PROJECT_HELP_FALLBACK = 'The Shelf level is everything about the open project as a whole, in three consoles: Project (its summary, and its plan: goals, routines, processes, tasks and the activity log), Plot (what the story holds) and Outline (its series, books, arcs and chapters, and the outline templates), its characters, items and places among the plot\'s elements, and its own settings.'
 
 // The Shelf level's tabs (the WUI levels redesign, SL1: wui-v1.md, The Shelf level's consoles): the Project, Plot and Outline consoles, each a split grid of
-// its own tiles with its rail of tile tabs in its tile's title bar; then Maps (until SL5c moves them into Plot's Setting; the characters and items are the
-// Character and Items elements' plotlines since SL5a and SL5b), Settings and Help.
+// its own tiles with its rail of tile tabs in its tile's title bar; then Settings and Help. The characters, items and places are plotlines of the Plot's
+// Character, Items and Setting elements (SL5a, SL5b, SL5c), opened on their own tiles there.
 export function projectTabs(w: WriterWorkspace): LevelTab[] {
   return [
     {
@@ -29,14 +23,6 @@ export function projectTabs(w: WriterWorkspace): LevelTab[] {
     {
       id: 'outline', label: 'Outline', Icon: OutlineIcon, fill: true, surface: false, titleSlot: true, iconSize: 20, console: true,
       render: c => <ShelfOutlineConsole w={w} size={c.size} titleSlot={c.titleSlot} columns={c.size === 'max' ? 'auto' : 'one'} />,
-    },
-    {
-      id: 'maps', label: 'Maps', Icon: MapIcon, fill: true, console: true,
-      render: () => {
-        const id = w.activeProjectId
-        if (!id) return <p className="wrMuted">Open a project to map its setting.</p>
-        return <MapsConsole key={id} projectId={id} projectTitle={w.activeProject?.title ?? ''} scenes={scenesOf(w.outlineNodes)} onSetLocation={(sceneId, location) => w.updateOutlineNode(sceneId, { location })} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} outline={w.outlineNodes} onOpenScene={sceneId => openNode(w, 'outline', sceneId)} />
-      },
     },
     { id: 'settings', label: 'Settings', Icon: GearIcon, end: true, surface: true, render: () => <ProjectEditor w={w} /> },
     { id: 'help', label: 'Help', Icon: HelpIcon, render: () => <HelpTile target={HELP_TARGETS.writerProject} fallback={PROJECT_HELP_FALLBACK} /> },

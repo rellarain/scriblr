@@ -9,8 +9,8 @@ The nodes made from a preset have ids that follow from the preset's (`adm-<prese
 and options (from their names), so a plotline's answers keep their field from one version to the next. When a preset is unpublished or
 deleted, its nodes go, unless the writer has something under them: then they stay, unlocked, as the writer's own.
 
-Characters are plotlines too (SL5a), and so are items (SL5b): every character of the project has one plotline in the Character element
-(`characterId`), every item one in Items (`itemId`), titled with its name. A character without one gets it under the first category of Character, or, when the project has none, under a category of its own,
+Characters are plotlines too (SL5a), and so are items (SL5b) and places (SL5c): every character of the project has one plotline in the
+Character element (`characterId`), every item one in Items (`itemId`), every map of its own one in Setting (`mapId`), titled with its name. A character without one gets it under the first category of Character, or, when the project has none, under a category of its own,
 "Characters" (`sys-character`, locked, for groups and characters). A plotline whose character is gone goes with it, unless it holds plotpoints:
 then it stays, a plain plotline.
 """
@@ -164,6 +164,8 @@ SUBJECTS: dict[str, dict[str, str]] = {
                     "body": "Every character of the project, until the admin sets up the categories of Character."},
     "itemId": {"element": "items", "home": "sys-items", "title": "Items", "unnamed": "Unnamed item", "prefix": "pi-",
                "body": "Every item of the project, until the admin sets up the categories of Items."},
+    "mapId": {"element": "setting", "home": "sys-setting", "title": "Places", "unnamed": "Untitled map", "prefix": "pm-",
+              "body": "Every map of the project, until the admin sets up the categories of Setting."},
 }
 
 
@@ -238,6 +240,8 @@ def synced_plot(root: Path, app_root: Path, project_id: str) -> PlotTree:
     readers = {
         "characterId": lambda: [(c.id, c.name) for c in store.list_characters(root, project_id)],
         "itemId": lambda: [(i.id, i.name) for i in store.list_items(root, project_id)],
+        # a map of its own: not one inside another (opened from it), nor a later version of one
+        "mapId": lambda: [(m.id, m.title) for m in store.list_maps(root, project_id) if m.parentId is None and m.versionOf is None],
     }
     for field, read in readers.items():
         try:

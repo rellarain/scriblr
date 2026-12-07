@@ -527,6 +527,9 @@ class PlotNode(BaseModel):
     characterId: Optional[str] = None
     # Set only on a "plotline": the item it is (SL5b), in the Items element, titled with the item's name.
     itemId: Optional[str] = None
+    # Set only on a "plotline": the map it is (SL5c), a place in the Setting element, titled with the map's title. Only a map of its own (not one
+    # inside another, nor a later version of one) is a place.
+    mapId: Optional[str] = None
 
     @field_validator("element", mode="before")
     @classmethod
@@ -582,6 +585,7 @@ class PlotNode(BaseModel):
         if self.kind != "plotline":
             self.characterId = None
             self.itemId = None
+            self.mapId = None
         return self
 
 

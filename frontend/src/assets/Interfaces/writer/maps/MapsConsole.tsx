@@ -77,8 +77,10 @@ function keepView(mapId: string, mode: MapViewMode) {
 // A scene of the project, for the places: its location is the key of a place (or old text, from before there were places).
 export interface ScenePlace { id: string; title: string; location: string }
 
-export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene }: {
+export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene, mapId }: {
   projectId: string
+  // That one place's map (and the maps inside it), without the list of maps: the Plot's editor of a place's plotline (SL5c).
+  mapId?: string
   // The open project's title (kept with a shape saved to My shapes).
   projectTitle?: string
   // The outline, for the points of the story that versions and journeys are tied to.
@@ -138,6 +140,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
 
   // The first map opens by itself.
   useEffect(() => {
+    if (m.status === 'ready' && m.openId === null && mapId && !hasPending('place')) { void m.open(mapId); return }
     if (m.status === 'ready' && m.openId === null && m.maps.length > 0 && !hasPending('place')) void m.open(m.maps[0].id)
     // Only when the list has loaded (opening is not repeated after a map is closed by deleting it).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -384,7 +387,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
       {combineNote && <p className="mapNote mapNote--error" role="status">{combineNote}</p>}
       {openingNote && tool === 'opening' && <p className="mapNote mapNote--error" role="status">{openingNote}</p>}
       <div className="mapSplit">
-        <MapList m={m} points={points} />
+        {!mapId && <MapList m={m} points={points} />}
         {draft ? (
           <>
             <div className="mapStage">
