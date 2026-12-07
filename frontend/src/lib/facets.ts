@@ -44,6 +44,8 @@ export interface FacetActivityData {
   events: ActivityEvent[]
   daily: Record<string, DayTotals>
   monthly: Record<string, MonthTotals>
+  // Local day -> drafting sittings, for the last 28 days (the Shelf level's Analytics); absent from an older backend.
+  sittings?: Record<string, number>
 }
 export interface RibbonData {
   date: string

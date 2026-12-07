@@ -124,6 +124,16 @@ def test_slot_profile_is_today_against_the_average_of_the_28_days_before() -> No
     assert average["draft"][54] == 0.0
 
 
+def test_sittings_are_drafting_runs_split_by_more_than_an_hour_without_any() -> None:
+    fa = FacetActivity()
+    day = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    for minutes in (9 * 60, 9 * 60 + 20, 10 * 60 + 10, 12 * 60):  # 09:00 and 09:20 and 10:10 are one sitting (50 minutes apart), 12:00 another
+        _event(fa, day + timedelta(minutes=minutes), facet="draft", action="words", node=f"m{minutes}", amount=40)
+    _event(fa, day + timedelta(hours=15), facet="outline", node="o1")  # not drafting
+    _event(fa, datetime(2026, 10, 31, 8, 0, tzinfo=timezone.utc), facet="outline", node="o2")
+    assert fa_mod.sittings(fa) == {"2026-10-30": 2}
+
+
 def test_the_older_daily_saves_are_folded_in_once() -> None:
     from app.storage.schema import ProjectIndex
 

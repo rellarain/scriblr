@@ -17,6 +17,7 @@ vi.mock('../schedule/ScheduleConsole', () => ({ default: () => <div>schedule con
 vi.mock('../history/HistoryTab', () => ({ default: () => <div>activity log</div> }))
 vi.mock('../outline/OutlineTemplates', () => ({ TemplatesTile: () => <div>templates</div> }))
 vi.mock('../HueSlider', () => ({ default: () => <div>colour slider</div> }))
+vi.mock('../shelf/ShelfAnalytics', () => ({ default: () => <div>analytics</div> }))
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -53,13 +54,14 @@ describe('the Shelf level\'s tabs (SL1: the Project, Plot and Outline consoles)'
     expect(names).toEqual(['Project', 'Plot', 'Outline', 'Characters', 'Items', 'Maps', 'Settings', 'Help'])
   })
 
-  it('open on the Project console: Summary beside Plan, the plan first, and the schedule and the activity log from its title bar', async () => {
+  it('open on the Project console: Summary beside Plan and Analytics, the plan first, and the schedule and the activity log from its title bar', async () => {
     const user = userEvent.setup()
     render(<Harness size="max" />)
     expect(tile('summary')).toBeTruthy()
     expect(within(tile('summary')!).getByRole('textbox', { name: 'Title' })).toHaveValue('Orchard')
     expect(within(tile('summary')!).getByRole('textbox', { name: 'Description' })).toHaveValue('A frost-bitten orchard.')
     expect(within(tile('plan')!).getByText('plan console')).toBeTruthy()
+    expect(within(tile('analytics')!).getByText('analytics')).toBeTruthy()
     const choice = within(tile('plan')!).getByRole('group', { name: 'What the plan shows' })
     await user.click(within(choice).getByRole('button', { name: /^Schedule/ }))
     expect(within(tile('plan')!).getByText('schedule console')).toBeTruthy()

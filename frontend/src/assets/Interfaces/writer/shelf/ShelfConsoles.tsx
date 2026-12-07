@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useState, type ComponentType } from 'react'
-import { ArcIcon, CalendarIcon, ClockIcon, OutlineIcon, PencilIcon, StampIcon, type IconProps } from '../../../icons'
+import { ArcIcon, BarChartIcon, CalendarIcon, ClockIcon, OutlineIcon, PencilIcon, StampIcon, type IconProps } from '../../../icons'
 import { SplitArea, type SplitTile } from '../SplitArea'
 import type { SplitNode } from '../../../../components/tiles/splitTree'
 import { useStoredState } from '../shared'
@@ -11,13 +11,14 @@ import HistoryTab from '../history/HistoryTab'
 import { TemplatesTile } from '../outline/OutlineTemplates'
 import ProjectConsole from '../plan/ProjectConsole'
 import ScheduleConsole from '../schedule/ScheduleConsole'
+import ShelfAnalytics from './ShelfAnalytics'
 import { nearestOfKind } from '../outlineTree'
 import { bookRows } from '../tiles/tileData'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, type WriterWorkspace } from '../useWriterWorkspace'
 
 // The Shelf level's consoles (the WUI levels redesign, SL1: wui-v1.md, The Shelf level's consoles). The level's tabs are three consoles, Project, Plot and
 // Outline, each a split grid of its own tiles, with the console's rail of tile tabs in the title bar of its tab's tile (as the Plot console's). This file
-// holds the Project console (Summary and Plan; Analytics comes in SL2) and the Outline console (Structure and Templates; Timeline comes in SL7).
+// holds the Project console (Summary, Plan and Analytics, SL2: ShelfAnalytics.tsx) and the Outline console (Structure and Templates; Timeline comes in SL7).
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -116,8 +117,8 @@ function PlanBody({ w, tab, columns }: { w: WriterWorkspace; tab: PlanTab; colum
   return <ProjectConsole scope="project" columns={columns} projectIds={[id]} titles={titles} />
 }
 
-// Summary beside Plan, Plan the wider.
-const PROJECT_TREE: SplitNode = { dir: 'row', ratio: 0.32, a: { id: 'summary' }, b: { id: 'plan' } }
+// Summary beside Plan over Analytics, Plan and Analytics the wider.
+const PROJECT_TREE: SplitNode = { dir: 'row', ratio: 0.32, a: { id: 'summary' }, b: { dir: 'col', ratio: 0.55, a: { id: 'plan' }, b: { id: 'analytics' } } }
 
 export function ShelfProjectConsole({ w, titleSlot, columns = 'auto' }: { w: WriterWorkspace; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
   const [tab, setTab] = useStoredState<PlanTab>('scriblr.writer.shelf.plan.tab', 'plan')
@@ -128,6 +129,7 @@ export function ShelfProjectConsole({ w, titleSlot, columns = 'auto' }: { w: Wri
       id: 'plan', title: 'Plan', Icon: ArcIcon, titleExtras: <PlanChoice tab={shown} onTab={setTab} />,
       children: <PlanBody w={w} tab={shown} columns={columns} />, bodyClassName: 'wrShelfPlanBody',
     },
+    { id: 'analytics', title: 'Analytics', Icon: BarChartIcon, children: <ShelfAnalytics w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody', maximizable: true },
   ]
   return <Console gridId="scriblr.writer.shelf.project.tiles" label="Project tiles" tiles={tiles} tree={PROJECT_TREE} titleSlot={titleSlot} columns={columns} className="wrShelfProject" />
 }

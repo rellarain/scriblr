@@ -256,6 +256,31 @@ def compact_project(root: Path, project_id: str, today: Optional[date] = None) -
 
 
 # ---------------------------------------------------------------------------
+# Sittings (the Shelf level's Analytics, SL2): the drafting sessions of each day the slot profile still holds. A slot with drafting events after
+# more than an hour without any starts another sitting, as the History tab's sittings do.
+# ---------------------------------------------------------------------------
+
+SITTING_GAP_SLOTS = 6
+
+
+def sittings(fa: FacetActivity) -> dict[str, int]:
+    """Local day -> how many drafting sittings it saw, for the days the slot profile holds (SLOT_PROFILE_DAYS); days with none are left out."""
+    out: dict[str, int] = {}
+    for day, facets in fa.slots.items():
+        last: Optional[int] = None
+        count = 0
+        for i, n in enumerate(facets.get("draft", [])):
+            if n <= 0:
+                continue
+            if last is None or i - last > SITTING_GAP_SLOTS:
+                count += 1
+            last = i
+        if count:
+            out[day] = count
+    return out
+
+
+# ---------------------------------------------------------------------------
 # The ribbon: today's events per slot against the average of the last SLOT_PROFILE_DAYS days.
 # ---------------------------------------------------------------------------
 

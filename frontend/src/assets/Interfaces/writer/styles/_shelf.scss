@@ -24,4 +24,36 @@
   .wrShelfPlanBody .wrSchedConsole .wrTabTileTitle { background: color-mix(in srgb, var(--level-ink) 10%, var(--wr-fill-4)); }
   // The Plan tile's choice of what it shows, at the right end of its title bar.
   .wrShelfPlanTabs { margin-left: auto; }
+
+  // Analytics (SL2): the choice of books, then Progress, Complexity, Balance and Pace, side by side as the tile widens. Everything is drawn in the
+  // level's ink on the tile's opaque fill: the bars and the heat map are the ink at a share (a white wash on an opaque ground, never on a dark one).
+  .wrShelfAnalytics { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+  .wrShelfAnGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-6) var(--space-7); align-items: start; }
+  .wrShelfAnCell { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .wrShelfAnHead { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-ui); font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--level-ink); }
+  .wrShelfAnSub { margin: var(--space-2) 0 0; font-size: var(--text-small); font-weight: 700; color: var(--level-ink-soft); }
+  .wrShelfAnBook { display: flex; flex-direction: column; gap: var(--space-2); > b { font-size: var(--text-ui); } }
+  .wrShelfAnRow { display: grid; grid-template-columns: minmax(96px, 42%) 1fr 3.2em; align-items: center; gap: var(--space-3); font-size: var(--text-small); }
+  .wrShelfAnLabel { color: var(--level-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrShelfAnNone { grid-column: 2 / -1; color: var(--level-ink-soft); font-style: italic; }
+  .wrShelfAnPct { text-align: right; font-variant-numeric: tabular-nums; }
+  .wrShelfBar { position: relative; height: 8px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--level-ink) 18%, transparent);
+    > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--level-ink); } }
+  .wrShelfAnStats { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
+  .wrShelfAnStat { display: flex; flex-direction: column; min-width: 64px;
+    > b { font-size: 1.6em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    > span { font-size: var(--text-small); color: var(--level-ink-soft); } }
+  .wrShelfColumns { display: flex; align-items: flex-end; gap: 3px; height: 88px; padding-bottom: 1px; border-bottom: 1px solid var(--level-line);
+    > i { flex: 1 1 0; min-width: 3px; max-width: 28px; border-radius: 2px 2px 0 0; background: var(--level-ink); } }
+  .wrShelfAnList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-small);
+    > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); } }
+  .wrShelfAnMeta { color: var(--level-ink-soft); white-space: nowrap; }
+  // The heat map: a label column, then a column a chapter; each row's cells sit in the grid itself (the row is display: contents).
+  .wrShelfHeatScroll { overflow-x: auto; padding-bottom: var(--space-2); }
+  .wrShelfHeat { display: grid; gap: var(--space-1); font-size: var(--text-small); min-width: min-content; }
+  .wrShelfHeatRow { display: contents; > i { min-height: 22px; border-radius: 2px; outline: 1px solid color-mix(in srgb, var(--level-ink) 10%, transparent); outline-offset: -1px; } }
+  .wrShelfHeatNum { text-align: center; color: var(--level-ink-soft); font-variant-numeric: tabular-nums; }
+  .wrShelfHeatLabel { display: flex; flex-direction: column; justify-content: center; padding-right: var(--space-3); line-height: 1.2; white-space: nowrap;
+    > small { color: var(--level-ink-soft); font-size: 0.85em; } }
 }

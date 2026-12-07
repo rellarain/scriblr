@@ -17,6 +17,8 @@ class FacetActivityResponse(BaseModel):
     events: list[ActivityEvent] = Field(default_factory=list)
     daily: dict[str, DayTotals] = Field(default_factory=dict)
     monthly: dict[str, MonthTotals] = Field(default_factory=dict)
+    # Local day -> drafting sittings, for the last SLOT_PROFILE_DAYS days (the Shelf level's Analytics: words a sitting, sittings a week).
+    sittings: dict[str, int] = Field(default_factory=dict)
 
 
 class RibbonResponse(BaseModel):
@@ -30,7 +32,9 @@ def get_facet_activity(project_id: str, root: Path = Depends(get_storage_root)) 
     """The project's activity by facet: the last days' events, the daily totals for about a year, and the monthly totals before that."""
     facet_activity.compact_project(root, project_id)
     fa = store.load_facets(root, project_id)
-    return FacetActivityResponse(today=facet_activity.local_now().date().isoformat(), events=fa.events, daily=fa.daily, monthly=fa.monthly)
+    return FacetActivityResponse(
+        today=facet_activity.local_now().date().isoformat(), events=fa.events, daily=fa.daily, monthly=fa.monthly, sittings=facet_activity.sittings(fa)
+    )
 
 
 @account_router.get("/ribbon", response_model=RibbonResponse)
