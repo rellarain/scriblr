@@ -35,4 +35,4 @@ export function defaultThemeSettings(): ThemeSettings {
   }
 }
 
-export const DEFAULT_UI_SETTINGS: UiSettings = { viewAs: null, handedness: 'right', autosaveEnabled: false, autosaveSeconds: 60 }
+export const DEFAULT_UI_SETTINGS: UiSettings = { viewAs: null, handedness: 'right', huiSide: 'left', auiSide: 'right', autosaveEnabled: false, autosaveSeconds: 60 }

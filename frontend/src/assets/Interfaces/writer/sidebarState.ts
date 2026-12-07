@@ -3,7 +3,7 @@ import { useStoredState } from './storage'
 
 // The Writer's side column (the collapsed levels beside the focused one): its width and whether it is hidden. Both are kept on
 // this machine (`scriblr.writer.sidebar`) and shared by the column itself (levels/WriterLevels.tsx) and the toggle in the app's
-// header (Header.tsx), which is why they live outside the component.
+// UUI bar (shell/ShellBar.tsx), which is why they live outside the component.
 //
 //   width   null = the default, clamp(280px, 32%, 460px); otherwise pixels, held between SIDE_MIN_W and 60% of the Writer's width
 //   hidden  null = automatic (hidden while the window is narrower than AUTO_HIDE_BELOW); true / false = what the toggle last set

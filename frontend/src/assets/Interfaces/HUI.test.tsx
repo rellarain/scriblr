@@ -52,7 +52,7 @@ describe('HUI (the Helper panel as tiles)', () => {
     const user = userEvent.setup()
     render(<HUI side="right" helper={helper()} panel="queue" />)
     const bar = screen.getByRole('toolbar', { name: 'Helper tiles tabs' })
-    expect(within(bar).getAllByRole('button').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([['Queue', 'true'], ['Outbox', 'false'], ['Schedule', 'false'], ['Help', 'false'], ['Settings', 'false']])
+    expect(within(bar).getAllByRole('button').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([['Queue', 'true'], ['Outbox', 'false'], ['Help', 'false'], ['Settings', 'false']])
     await user.click(within(bar).getByRole('button', { name: 'Help' }))
     expect(tile('queue')).toBeTruthy()
     expect(tile('help')).toBeTruthy()

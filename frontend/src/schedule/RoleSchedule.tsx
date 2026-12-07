@@ -7,10 +7,11 @@ import type { ScheduleBlock } from '../support/supportTypes'
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ForwardIcon, PlusIcon, TrashIcon } from '../assets/icons'
 import { saveBlocks } from './calendarStore'
 import {
-  KINDS_OF, KIND_LABEL, ROLE_LABEL, SLOTS_A_DAY, blockEntries, editBlock, helperEntries, hoursOf, lanesOf, mondayOf, planEntries, readingDues,
-  removeBlock, roleVars, slotOfTime, timeOfSlot, weekDays, weeklyOn, writingEntries,
+  KINDS_OF, KIND_LABEL, ROLE_LABEL, SLOTS_A_DAY, editBlock, hoursOf, lanesOf, mondayOf,
+  removeBlock, roleVars, slotOfTime, timeOfSlot, weekDays, weeklyOn,
   type BlockKind, type CalendarRole, type Entry, type RoleBlock, type RoleKey,
 } from './roleCalendar'
+import { roleEntries } from './roleEntries'
 import { ACCOUNT_OWNER, useRoleSources } from './useRoleSources'
 import '../feedback/feedback.scss'
 import './roleSchedule.scss'
@@ -179,7 +180,8 @@ function Allotment({ total, allotment }: { total: number; allotment: number | nu
 }
 
 export default function RoleSchedule({ roles, label }: { roles: RoleKey[]; label: string }) {
-  const { calendar, reader, plan, me, writing } = useRoleSources(roles)
+  const sources = useRoleSources(roles)
+  const { calendar, reader, plan, me, writing } = sources
   const [monday, setMonday] = useState(() => mondayOf(today()))
   const [view, setView] = useState<'week' | 'day'>('week')
   const [day, setDay] = useState(today)
@@ -192,16 +194,7 @@ export default function RoleSchedule({ roles, label }: { roles: RoleKey[]; label
   const to = days[days.length - 1]
   const on = (r: RoleKey) => roles.includes(r) && shown.includes(r)
 
-  const entries = useMemo(() => {
-    const out: Entry[] = []
-    const own = calendar.blocks.filter(b => on(b.role))
-    out.push(...blockEntries(own, from, to))
-    if (on('writing')) out.push(...writingEntries(writing.owners, from, to))
-    if (on('helper') && me) out.push(...helperEntries([{ week: 'this', value: me.thisWeek }, { week: 'next', value: me.nextWeek }], from, to))
-    if (on('reading') && reader.reader) out.push(...readingDues(reader.reader.holdings, id => reader.bookById(id)?.title ?? 'a book', from, to))
-    if (on('admin') && plan.view) out.push(...planEntries(plan.view.items, plan.view.me, from, to))
-    return out
-  }, [calendar.blocks, writing.owners, me, reader, plan.view, from, to, shown, roles])  // eslint-disable-line react-hooks/exhaustive-deps
+  const entries = useMemo(() => roleEntries(sources, on, from, to), [sources, from, to, shown, roles])  // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = entries.find(e => e.id === selected) ?? null
   const hours = hoursOf(entries)
   const height = (hours.to - hours.from) * HOUR_PX

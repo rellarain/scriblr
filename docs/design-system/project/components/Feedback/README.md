@@ -35,7 +35,7 @@ The Writer's levels, the Draft, Learning, every Reader page and the Admin, User 
 
 ## The Outbox (Helper)
 
-A console of HUI (`OutboxIcon`, with the count on its button in the band). It holds the feedback writers confirmed in the staff member's chats, waiting for them to complete it: **From today's chats** first, then **Earlier** (nothing is dropped until it is sent). Each card shows who it is from and the writer's words, then:
+A console of HUI (`OutboxIcon`, with the count on its button on HUI's rail). It holds the feedback writers confirmed in the staff member's chats, waiting for them to complete it: **From today's chats** first, then **Earlier** (nothing is dropped until it is sent). Each card shows who it is from and the writer's words, then:
 
 - **About** and **Verb**, as the chat showed them;
 - **Tone** (Pleasant, Unpleasant, Mixed, Neutral);

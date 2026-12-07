@@ -16,7 +16,6 @@ import ProfileConsole from './user/ProfileConsole'
 import AuthorProfile from './user/AuthorProfile'
 import SubscriptionConsole from './user/SubscriptionConsole'
 import NotificationKinds from './user/NotificationKinds'
-import UserSchedule from './user/UserSchedule'
 import UserActivity from './user/UserActivity'
 import Portfolio from '../../portfolio/Portfolio'
 
@@ -24,7 +23,7 @@ import Portfolio from '../../portfolio/Portfolio'
 // section, as tiles (the global tile, components/tiles/TileArea.tsx): the consoles are Dashboard and Account, each holding
 // its pages as tiles (their rail is in its title bar), then Settings and Help, which are consoles of their own (last in the panel's
 // rail) and never tiles of a section. Dashboard's settings are the theme customization tool on its own; Account's carry
-// handedness and autosave plus that same theme tool, embedded inline. Everything else is placeholder text until built.
+// the rails' sides and autosave plus that same theme tool, embedded inline. The Schedule is the Clock's drawer (the shell round, 2026-12-06).
 //
 // The root class is "uUIPanel"/"uUIContent", deliberately NOT "uUI" -- that class
 // already exists in App.scss as one of the shared, absolutely-positioned
@@ -50,7 +49,6 @@ const SECTIONS: UuiSection[] = [
     settings: () => <><NotificationKinds /><ThemeSettingsPanel /></>,
     pages: [
       { key: 'activityLog', label: 'Activity Log', Icon: BarChartIcon, body: 'View your activity log here.', Console: UserActivity },
-      { key: 'dashboardSchedule', label: 'Schedule', Icon: CalendarIcon, body: 'View and manage your schedule here.', Console: UserSchedule },
       { key: 'notifications', label: 'Notifications', Icon: EnvelopeIcon, body: 'View your notifications here.', Console: UserNotifications },
     ],
   },

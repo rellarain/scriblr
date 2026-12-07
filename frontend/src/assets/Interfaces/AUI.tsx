@@ -183,12 +183,14 @@ function officeTile(key: AuiSubSectionKey, host: HTMLElement | null) {
 // The space between the tiles of an Admin console and round them, to the console's edge (the user, 2026-11-15).
 const AUI_GUTTER = 10
 
-// The consoles in AUI's rail, in order (the tiles below).
-const CONSOLE_IDS = [...SECTIONS.map(s => s.key), 'resources', 'instructor', 'help']
+// The consoles in AUI's rail, in order (the tiles below): App.tsx reads which are open, to fold AUI's panel when none is.
+export const AUI_CONSOLE_IDS = [...SECTIONS.map(s => s.key), 'resources', 'instructor', 'help']
+const CONSOLE_IDS = AUI_CONSOLE_IDS
 
 // `mode` is AUI's size (lib/auiSize.ts): small shows one console with one tile; medium one console with its tiles, or, once
 // several consoles are open, each with one tile; max (the default, as in the design system's previews) everything as laid out.
-function AUI({ mode = 'max' }: { mode?: AuiMode }) {
+// `barHost` is AUI's rail (the shell round, 2026-12-06): its console tabs are drawn there instead of in a title row of its own.
+function AUI({ mode = 'max', barHost }: { mode?: AuiMode; barHost?: HTMLElement | null }) {
   const slots = useRailSlots()
   const [rail, setRail] = useState<HTMLElement | null>(null)
   const consoles = useOneTile('aui', CONSOLE_IDS)
@@ -249,12 +251,14 @@ function AUI({ mode = 'max' }: { mode?: AuiMode }) {
     <section className="aUI" aria-label="Admin panel">
       <div className="aUIPanel">
         <div className="aUIContent aUIContent--tiles">
-          <div className="aUIConsoleTitleRow">
-            <h1 className="aUIConsoleTitle">Admin</h1>
-            <span ref={setRail} className="gtRailSlot" />
-          </div>
+          {barHost === undefined && (
+            <div className="aUIConsoleTitleRow">
+              <h1 className="aUIConsoleTitle">Admin</h1>
+              <span ref={setRail} className="gtRailSlot" />
+            </div>
+          )}
           <TileArea
-            gridId="aui" label="Admin panel consoles" bar barHost={rail} tiles={tiles}
+            gridId="aui" label="Admin panel consoles" bar barHost={barHost === undefined ? rail : barHost} tiles={tiles}
             maximized={mode === 'small' ? consoles.shown : undefined} onFocusTile={consoles.focus}
           />
         </div>

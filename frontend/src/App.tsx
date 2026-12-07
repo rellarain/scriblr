@@ -1,36 +1,50 @@
 import { isProjectId, requestOpenProject } from './assets/Interfaces/writer/openProjectRequest'
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './App.scss'
+import './shell/shell.scss'
 import WUI from './assets/Interfaces/WUI'
 import VUI from './assets/Interfaces/VUI'
-import Header from './Header'
-import Sidebar, { AuiResize } from './Sidebar'
-import ShellBand from './ShellBand'
-import HuiMini from './HuiMini'
-import AuiMini from './AuiMini'
+import AUI, { AUI_CONSOLE_IDS } from './assets/Interfaces/AUI'
+import HUI from './assets/Interfaces/HUI'
+import ShellBar from './shell/ShellBar'
+import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
+import HuiRail from './shell/HuiRail'
+import AuiRail from './shell/AuiRail'
+import AuiResize from './shell/AuiResize'
+import { railsBySide, RAIL_W, type SideInterface } from './shell/sides'
 import { auiSizeOf, auiWidth, snapAui, stepAui, type AuiSize } from './lib/auiSize'
-import type { MainInterface, HuiPanel } from './interfaceShellTypes'
+import type { Handedness, MainInterface, HuiPanel } from './interfaceShellTypes'
 import { useHelperChats } from './assets/Interfaces/helper/useHelperChats'
 import { useQueueMeter } from './support/supportStores'
 import { useStoredState } from './assets/Interfaces/writer/storage'
+import { useOneTile } from './components/tiles/consoleTiles'
 import { CURRENT_USER } from './userSeed'
 import type { CurrentUser } from './userTypes'
 import { loadAccount, openPages, opensHelper, useAccount } from './account/accountStore'
 import { loadNotifications } from './notifications/notificationStore'
 import type { NoticeOpen } from './notifications/notices'
-import { useSettings } from './settings/settingsStore'
+import { getKv, setKv, useSettings } from './settings/settingsStore'
 import { useThemeEngine } from './theme/useTheme'
 
 // The Reader (RUI) and Learning (LUI) are loaded when first opened: the Writer (WUI), the page the app starts on, does not carry them.
 const RUI = lazy(() => import('./assets/Interfaces/RUI'))
 const LUI = lazy(() => import('./assets/Interfaces/LUI'))
 
-const SIDEBAR_PANEL_W = 400
-// The band under the header, shown while a side interface's mini form is in it.
-const BAND_H = 40
+// HUI's panel, beside its rail.
+const HUI_PANEL_W = 400
 // What a size is called, for the resize handle (aria-valuetext).
-const AUI_SIZE_LABEL = (s: AuiSize) => s.mode === 'medium' ? `Medium, ${s.columns} columns` : s.mode === 'mini' ? 'Mini' : s.mode === 'small' ? 'Small' : 'Max'
+const AUI_SIZE_LABEL = (s: AuiSize) => s.mode === 'medium' ? `Medium, ${s.columns} columns` : s.mode === 'max' ? 'Max' : 'Small'
+// AUI's panel folds away when no console is open, so a size never goes below small (an older saved "mini" is small).
+const SMALL: AuiSize = { mode: 'small', columns: 1 }
+const atLeastSmall = (s: AuiSize): AuiSize => (s.mode === 'mini' ? SMALL : s)
+
+// Opens a console of a tile area whose layout the area keeps itself (AUI's: `scriblr.tiles.aui`), as its rail button would.
+function openConsole(gridId: string, id: string) {
+  const key = `scriblr.tiles.${gridId}`
+  const saved = getKv<{ shapes?: Record<string, string> }>(key) ?? {}
+  setKv(key, { ...saved, shapes: { ...(saved.shapes ?? {}), [id]: 'mid' } })
+}
 
 // The window's width, kept up to date (AUI's sizes are in the room the screen leaves).
 function useWindowWidth(): number {
@@ -63,12 +77,15 @@ export function redirectOf(pathname: string, pages: MainInterface[] = ALL_PAGES)
   return null
 }
 
+// The app's frame (the shell round, 2026-12-06: shell-v1.md): the UUI bar across the top (the account card, the page buttons, the Clock and
+// the Schedule strip), and under it HUI's and AUI's rails, each on the side the user picks with its panel beside it toward the page, and the
+// page between them (WUI, RUI or LUI, over VUI, the base layer). The drawer under the bar (UUI, or the Schedule) slides over the page.
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const activeMain = mainOf(location.pathname)
   // The local account (UUI U1): the pages its plan opens (one it does not open is hidden, and its address goes to the first that is), its roles
-  // and the header card. Until it is read, everything is open.
+  // and the bar's card. Until it is read, everything is open.
   const { account } = useAccount()
   useEffect(() => { void loadAccount() }, [])
   const pages = useMemo(() => openPages(account), [account])
@@ -83,30 +100,33 @@ function App() {
     : CURRENT_USER
   const [showVUI, setShowVUI] = useState<boolean>(false)
   const { ui } = useSettings()
-  const handedness = ui.handedness
   const theme = useThemeEngine()
   const isAdmin = theme.effectiveRole === 'admin'
-  // HUI is on (its mini form in the band) and, on top of that, its panel open (huiExpanded); AUI is on or off.
-  const [huiOn, setHuiOn] = useState<boolean>(false)
+  // HUI's panel is open beside its rail (huiExpanded) on one of its consoles.
   const [huiExpanded, setHuiExpanded] = useState<boolean>(false)
-  const [auiOpen, setAuiOpen] = useState<boolean>(false)
-  // AUI's size (lib/auiSize.ts: mini, small, medium, max), set by dragging its edge (Sidebar.tsx's AuiResize) and remembered;
-  // before AUI had modes its width was kept as `scriblr.admin.width`, which the first read takes over.
+  const [huiPanel, setHuiPanel] = useState<HuiPanel>('queue')
+  // AUI's size (lib/auiSize.ts: small, medium, max), set by dragging its edge and remembered; before AUI had modes its width was kept as
+  // `scriblr.admin.width`, which the first read takes over. Its panel shows while any of its consoles is open (they open from its rail).
   const [storedAuiSize, setAuiSize] = useStoredState<AuiSize | null>('scriblr.admin.size', null)
   const [oldAuiWidth] = useStoredState<number | null>('scriblr.admin.width', null)
-  const auiSize = auiSizeOf(storedAuiSize, oldAuiWidth)
+  const auiSize = atLeastSmall(auiSizeOf(storedAuiSize, oldAuiWidth))
+  const auiConsoles = useOneTile('aui', AUI_CONSOLE_IDS)
+  const [auiRail, setAuiRail] = useState<HTMLElement | null>(null)
   const windowWidth = useWindowWidth()
-  const [huiPanel, setHuiPanel] = useState<HuiPanel>('queue')
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(false)
+  // The drawer under the UUI bar: UUI (the account card) or the Schedule (the Clock), one at a time.
+  const [drawer, setDrawer] = useState<DrawerKind | null>(null)
+  const toggleDrawer = (kind: DrawerKind) => setDrawer(open => (open === kind ? null : kind))
   const helper = useHelperChats()
 
   // The notifications (UUI U4): read as the app starts and every minute (the backend works out the feedback ones as they are read). A notice
-  // opens its page: one of the main pages, or the Helper or Admin interface, closing the account drawer it was opened from.
+  // opens its page: one of the main pages, or HUI's or AUI's panel, closing the drawer it was opened from.
   useEffect(() => {
     void loadNotifications()
     const poll = setInterval(() => { void loadNotifications() }, 60_000)
     return () => clearInterval(poll)
   }, [])
+  const auiOpenCount = useRef(0)
+  auiOpenCount.current = auiConsoles.open.length
   useEffect(() => {
     const onOpen = (e: Event) => {
       const { page, target } = (e as CustomEvent<NoticeOpen>).detail
@@ -118,28 +138,26 @@ function App() {
         setShowVUI(false)
       } else if (page === 'helper') {
         if (!helperOpen) return
-        setHuiOn(true)
+        setHuiExpanded(true)
       } else if (page === 'admin') {
         if (!isAdmin) return
-        setAuiOpen(true)
+        if (auiOpenCount.current === 0) openConsole('aui', 'dashboard')
       } else return
-      setDrawerOpen(false)
+      setDrawer(null)
     }
     window.addEventListener('scriblr:open-notice', onOpen)
     return () => window.removeEventListener('scriblr:open-notice', onOpen)
   }, [pages, navigate, helperOpen, isAdmin])
 
-  // Re-clicking whatever's already open folds HUI's panel instead of
-  // re-selecting it -- applies uniformly to Settings/Queue and every
-  // individual chat head, so no separate expand/collapse button is needed.
+  // Re-clicking whatever's already open folds HUI's panel instead of re-selecting it -- applies uniformly to Settings/Queue/Outbox and every
+  // chat head, so no separate expand/collapse button is needed.
   function handleActivateChats(chatId: string) {
     if (huiExpanded && helper.selectedChatId === chatId) {
       setHuiExpanded(false)
       return
     }
     setHuiExpanded(true)
-    // Reset to Queue so backing out of the chat later lands on the
-    // default panel rather than resuming a stale Settings view.
+    // Reset to Queue so backing out of the chat later lands on the default panel rather than resuming a stale Settings view.
     setHuiPanel('queue')
     helper.selectChat(chatId)
   }
@@ -151,46 +169,23 @@ function App() {
     }
     setHuiExpanded(true)
     setHuiPanel(panel)
-    // Settings/Queue replace the chat view, so close whatever's open
-    // -- otherwise the selected-chat view would keep taking priority over them.
+    // Settings/Queue/Outbox replace the chat view, so close whatever's open -- otherwise the selected chat would keep taking priority.
     helper.selectChat(null)
   }
 
-  // Always creates a fresh conversation (not a toggle -- there's no
-  // persistent "New Chat is selected" state to compare against).
+  // Always creates a fresh conversation (not a toggle -- there's no persistent "New Chat is selected" state to compare against).
   function handleCreateChat() {
     helper.createConversation()
     setHuiExpanded(true)
     setHuiPanel('queue')
   }
 
-  // The header's HUI toggle: on shows its mini form in the band (its panel stays folded until a console is chosen there);
-  // off takes HUI away, panel and all.
-  function handleToggleHui() {
-    if (huiOn) setHuiExpanded(false)
-    setHuiOn(!huiOn)
-  }
-
-  // AUI has no panel-selection dimension to track like HUI does -- just a
-  // direct open/closed flip, independent of HUI (both can be open
-  // at once; Mainscreen just narrows further).
-  function handleToggleAui() {
-    setAuiOpen(open => !open)
-  }
-
-
-  // The queue button's meter, from the real queues (support/supportStores.ts useQueueMeter): the chats the staff member is in and
-  // the ones waiting in the queues that are on for them, each split into escalated and first-tier chats.
+  // The queue meter, from the real queues (support/supportStores.ts useQueueMeter): the chats the staff member is in and the ones waiting in
+  // the queues that are on for them, each split into escalated and first-tier chats.
   const meter = useQueueMeter()
-  const activeAdminCount = meter.activeEscalated
-  const activeStandardCount = meter.activeFirst
-  const pendingAdminCount = meter.waitingEscalated
-  const pendingStandardCount = meter.waitingFirst
 
-  // Re-clicking the already-active page's header icon reveals VUI (the
-  // Visitor UI: the Base layer, normally fully covered by Mainscreen's opaque background)
-  // instead of re-selecting it -- same toggle convention as the sidebar.
-  // Clicking a different icon always switches page and hides VUI again.
+  // Re-clicking the already-active page's button reveals VUI (the Visitor UI: the base layer, normally fully covered by the page's opaque
+  // background) instead of re-selecting it. Clicking a different one always switches page and hides VUI again.
   function handleSelectMain(next: MainInterface) {
     if (!pages.includes(next)) return
     if (next === activeMain) {
@@ -210,88 +205,73 @@ function App() {
     }
   }
 
-  // The sidebar, below the header and the band, has up to two columns: AUI's panel (outermost) and HUI's own panel
-  // (innermost, Mainscreen edge); their console buttons are in the band. AUI's width follows its mode in the room HUI's panel
-  // leaves: mini is no panel, max all of it (an admin takeover: Mainscreen's own width collapses to 0 via --sidebar-w below).
-  // HUI is open to a person with helper time (the account's roles): without it, it stays off.
-  const huiShown = huiOn && helperOpen
-  const huiPanelOpen = huiShown && huiExpanded
-  const huiPx = huiPanelOpen ? SIDEBAR_PANEL_W : 0
-  const auiRoom = Math.max(0, windowWidth - huiPx)
-  const auiOn = auiOpen && isAdmin
+  // The rails: HUI's to a person with helper time (the account's roles), AUI's to an admin, each on the side the user picked (UUI › Account ›
+  // Settings). HUI's panel is 400px while open; AUI's takes its size in the room the rails and HUI's panel leave.
+  const shown: Record<SideInterface, boolean> = { hui: helperOpen, aui: isAdmin }
+  const sides = railsBySide(shown, { hui: ui.huiSide, aui: ui.auiSide })
+  const huiPx = helperOpen && huiExpanded ? HUI_PANEL_W : 0
+  const auiRoom = Math.max(0, windowWidth - (helperOpen ? RAIL_W : 0) - (isAdmin ? RAIL_W : 0) - huiPx)
+  const auiOn = isAdmin && auiConsoles.open.length > 0
   const auiPx = auiOn ? auiWidth(auiSize, auiRoom) : 0
-  const huiWidthExpr = `${huiPx}px`
-  const auiWidthExpr = `${auiPx}px`
-  const sidebarWidthExpr = `calc(${auiWidthExpr} + ${huiWidthExpr})`
-  const bandOpen = huiShown || auiOn
 
-  const shellVars = {
-    '--sidebar-w': sidebarWidthExpr,
-    '--hui-w': huiWidthExpr,
-    '--aui-w': auiWidthExpr,
-    '--band-h': bandOpen ? `${BAND_H}px` : '0px',
-  } as React.CSSProperties
+  // A side interface: its rail on the outer side, its panel toward the page (a row on the left, reversed on the right).
+  function unit(id: SideInterface, side: Handedness) {
+    if (id === 'hui') {
+      return (
+        <div key="hui" className={`shellUnit shellUnit--${side}`}>
+          <HuiRail
+            conversations={helper.conversations}
+            selectedChatId={helper.selectedChatId}
+            onActivateChats={handleActivateChats}
+            onCreateChat={handleCreateChat}
+            panel={huiPanel}
+            onSelectPanel={handleSelectHuiPanel}
+            expanded={huiExpanded}
+            activeAdminCount={meter.activeEscalated}
+            activeStandardCount={meter.activeFirst}
+            pendingAdminCount={meter.waitingEscalated}
+            pendingStandardCount={meter.waitingFirst}
+          />
+          <div className="shellPanel" style={{ width: huiPx, '--hui-w': `${huiPx}px` } as CSSProperties}>
+            <HUI side={side} helper={helper} panel={huiPanel} />
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div key="aui" className={`shellUnit shellUnit--${side}`}>
+        <AuiRail onHost={setAuiRail} />
+        <div className="shellPanel" style={{ width: auiPx, '--aui-w': `${auiPx}px` } as CSSProperties}>
+          <AUI mode={auiSize.mode} barHost={auiRail} />
+        </div>
+        {auiOn && (
+          <AuiResize
+            side={side} width={auiPx} label={AUI_SIZE_LABEL(auiSize)}
+            onWidthChange={raw => setAuiSize(atLeastSmall(snapAui(raw, auiRoom)))}
+            onStep={by => setAuiSize(atLeastSmall(stepAui(auiSize, by, auiRoom)))}
+            onReset={() => setAuiSize(SMALL)}
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div className={`uiShell hand-${handedness}`} style={shellVars}>
-      <Header
-        active={activeMain}
-        onSelect={handleSelectMain}
-        vuiOpen={showVUI}
-        drawerOpen={drawerOpen}
-        onToggleDrawer={() => setDrawerOpen(v => !v)}
-        currentUser={currentUser}
-        pages={pages}
-        helperOpen={helperOpen}
-        isAdmin={isAdmin}
-        auiOn={auiOpen && isAdmin}
-        onToggleAui={handleToggleAui}
-        huiOn={huiShown}
-        onToggleHui={handleToggleHui}
-        waitingChats={pendingAdminCount + pendingStandardCount}
+    <div className="uiShell">
+      <ShellBar
+        active={activeMain} onSelect={handleSelectMain} vuiOpen={showVUI} pages={pages} currentUser={currentUser}
+        drawer={drawer} onDrawer={toggleDrawer}
       />
-
-      {bandOpen && (
-        <ShellBand>
-          {auiOn && <AuiMini />}
-          {huiShown && (
-            <HuiMini
-              conversations={helper.conversations}
-              selectedChatId={helper.selectedChatId}
-              onActivateChats={handleActivateChats}
-              onCreateChat={handleCreateChat}
-              panel={huiPanel}
-              onSelectPanel={handleSelectHuiPanel}
-              expanded={huiPanelOpen}
-              activeAdminCount={activeAdminCount}
-              activeStandardCount={activeStandardCount}
-              pendingAdminCount={pendingAdminCount}
-              pendingStandardCount={pendingStandardCount}
-            />
-          )}
-        </ShellBand>
-      )}
-
-      <Suspense fallback={null}>{renderMainscreen()}</Suspense>
-
-      <Sidebar
-        side={handedness}
-        helper={helper}
-        panel={huiPanel}
-        auiMode={auiSize.mode}
-        isAdmin={isAdmin}
-      />
-      {auiOn && (
-        <AuiResize
-          side={handedness} width={auiPx} label={AUI_SIZE_LABEL(auiSize)}
-          onWidthChange={raw => setAuiSize(snapAui(raw, auiRoom))}
-          onStep={by => setAuiSize(stepAui(auiSize, by, auiRoom))}
-          onReset={() => setAuiSize({ mode: 'small', columns: 1 })}
-        />
-      )}
-
-      <div className="base">
-        <VUI />
+      <div className="shellBody">
+        {sides.left.map(id => unit(id, 'left'))}
+        <div className="shellCentre">
+          <Suspense fallback={null}>{renderMainscreen()}</Suspense>
+          <div className="base">
+            <VUI />
+          </div>
+          <ShellDrawer open={drawer} />
+        </div>
+        {[...sides.right].reverse().map(id => unit(id, 'right'))}
       </div>
     </div>
   )

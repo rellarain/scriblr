@@ -4312,7 +4312,11 @@ class ThemeSettings(BaseModel):
 
 class UiSettings(BaseModel):
     viewAs: Optional[Literal["user", "admin"]] = None
+    # Kept for older files; the shell no longer reads it (the shell round, 2026-12-06: each rail's side is its own setting).
     handedness: Literal["left", "right"] = "right"
+    # The side of the screen each side interface's rail is on (the user picks each): HUI's and AUI's.
+    huiSide: Literal["left", "right"] = "left"
+    auiSide: Literal["left", "right"] = "right"
     # Autosave preference: on/off, and how long the editors wait without a
     # change before saving (the app offers 1, 5 or 10 minutes; older values of 30 seconds up to 10 minutes stay valid).
     autosaveEnabled: bool = False

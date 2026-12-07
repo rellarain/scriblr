@@ -1,0 +1,219 @@
+// The app's frame (the shell round, 2026-12-06: docs/requirements/shell-v1.md; the design system's AppShell page): the UUI bar across the
+// top, then a row of the side interfaces (each a rail, with its panel toward the page) and the centre (the page over VUI, the drawer over it).
+// Overlays never mix: a translucent white sits only on an opaque colour or another white, a black on an opaque colour or another black.
+
+// --- The UUI bar: a 60px row (the account card, the page buttons, the Clock) and the 10px Schedule strip at its foot. ---
+.shellBar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 10%));
+}
+.shellBarRow {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+}
+.shellBarLeft, .shellBarRight { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.headerUserCard--active { background: var(--ov-sink-2); }
+
+// The Schedule strip: today's 144 ten-minute slots, each role's scheduled blocks in its colour (the Schedule console's role colours), the slot
+// the clock is in, in the ink. It is one button (it opens the Schedule drawer); its words are its name.
+.scheduleStrip {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 10px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  cursor: pointer;
+  background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
+.scheduleStripBlock { position: absolute; top: 0; bottom: 0; background: var(--rs-role); }
+.scheduleStripNow { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--ink); }
+
+// --- Under the bar: the side interfaces and the centre, side by side. ---
+.shellBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+// A side interface: its rail at the screen's edge side, its panel toward the page (on the right the row is reversed).
+.shellUnit {
+  flex: 0 0 auto;
+  display: flex;
+  position: relative;
+  height: 100%;
+  &--right { flex-direction: row-reverse; }
+}
+// A panel's width is set by App.tsx (0 when it is folded); its content keeps its own width and is revealed as the panel opens.
+.shellPanel {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  transition: width 1s;
+}
+// The centre: the page (WUI, RUI or LUI) over the base layer (VUI), and the drawer over both. Its own stacking context.
+.shellCentre {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  z-index: 0;
+}
+
+// --- The drawer under the UUI bar: UUI (the account card) or the Schedule (the Clock), one at a time, sliding down over the page. ---
+.shellDrawer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition: transform 0.6s, visibility 0s linear 0.6s;
+  &--open { transform: none; visibility: visible; transition: transform 0.6s; }
+}
+.shellDrawerPane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  &[hidden] { display: none; }
+}
+.shellSchedule {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 14px 14px;
+  overflow-y: auto;
+  color: var(--ink);
+}
+
+// --- The rails: 56px of console buttons. HUI's is the accent (its panel's), AUI's the admin accent (its panel's), until SH3 and SH4 give HUI
+// accent 2 and AUI accent 1. The open console's button is the rail's colours turned over. ---
+.shellRail {
+  width: 56px;
+  flex: 0 0 56px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  overflow-y: auto;
+  background: var(--rail-bg);
+  color: var(--rail-ink);
+  &--hui { --rail-bg: var(--accent); --rail-ink: var(--on-accent); --rail-hover: var(--accent-hover); }
+  &--aui { --rail-bg: var(--accent2); --rail-ink: var(--on-accent2); --rail-hover: var(--accent2-hover); }
+}
+.shellRailGap { flex: 1 1 auto; }
+.shellRailBtn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &:hover:not(:disabled) { background: var(--rail-hover); }
+  &--on, &--on:hover:not(:disabled) { background: var(--rail-ink); color: var(--rail-bg); }
+  &:disabled { opacity: 0.5; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: 2px; }
+}
+.shellRailBadge {
+  position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  background: var(--alert); color: var(--on-alert); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; pointer-events: none;
+}
+.shellRailChats { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+// A chat head: the initials of whom the chat is with, ringed in the rail's ink on the rail itself (the audited text on the accent).
+.shellRailHead {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--rail-ink);
+  color: var(--rail-ink);
+  &:hover { background: var(--rail-hover); }
+  &--on, &--on:hover { background: var(--rail-ink); color: var(--rail-bg); }
+  &:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: 2px; }
+}
+// The queue meter: 40 x 120, the chats as segments stacked up from its foot (no icon by design), on a well of the rail's ink (so its colours
+// are the ones the Queue console uses: the admin accent and the accent for chats in progress, the alert for waiting ones).
+.queueMeter {
+  width: 40px;
+  height: 120px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--rail-ink);
+  &--on { box-shadow: 0 0 0 2px var(--rail-bg), 0 0 0 4px var(--rail-ink); }
+  &:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: 3px; }
+}
+.queueMeterSegment {
+  width: 100%;
+  flex: 0 0 auto;
+  min-height: 0;
+  &--activeAdmin { background: var(--accent2); }
+  &--activeStandard { background: hsl(var(--color-accent-h), var(--color-accent-s), calc(var(--color-accent-l) + 15% * var(--accent-dir))); }
+  &--pendingAdmin { background: var(--alert); }
+  &--pendingStandard { background: hsl(var(--color-alert-h), var(--color-alert-s), calc(var(--color-alert-l) + 15% * var(--alert-dir))); }
+}
+// Today's helper time: the work and break meters standing side by side (a fill rising in the rail's ink; a break used past what was earned
+// is striped), and Start or End a break under them.
+.workMeters { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.workMeterPair { display: flex; gap: 8px; }
+.workMeter { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.workMeterBar { position: relative; display: block; width: 10px; height: 56px; background: color-mix(in srgb, var(--rail-ink) 22%, transparent); }
+.workMeterFill {
+  position: absolute; left: 0; right: 0; bottom: 0; display: block; background: var(--rail-ink); transition: height 0.4s;
+  &--over { background: repeating-linear-gradient(0deg, var(--rail-ink) 0 3px, transparent 3px 6px); }
+}
+.workMeterLabel { font-size: 9px; font-weight: 700; line-height: 11px; }
+
+// AUI's console tabs, drawn in its rail (its TileArea's tab bar): a column of 40px buttons.
+.shellRailTabs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  .tileTabBar { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; background: transparent; }
+  .tileTabBtn {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    color: var(--rail-ink);
+    background: transparent;
+    opacity: 1;
+    &:hover { background: var(--rail-hover); }
+    &--on, &--on:hover { background: var(--rail-ink); color: var(--rail-bg); }
+  }
+}

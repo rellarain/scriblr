@@ -113,8 +113,8 @@ export const CARD_META: CardMeta[] = [
     summary: 'The Nook, the Library and a book: earlier pages as rails, consoles as an icon, a tile or the full console, the credit pill, the Book page with its level badge, edge tabs, clubs and reviews, the e-reader (Pages), and the plan, borrow and review dialogs.',
   },
   {
-    id: 'app-shell', dir: 'AppShell', title: 'App shell: header, sidebar and sky toggle', group: 'Shell', height: 640,
-    summary: 'The whole app: the header with the user card and sky toggle, the page switcher, the Writer and the helper sidebar.',
+    id: 'app-shell', dir: 'AppShell', title: 'App shell: the UUI bar, the rails and the drawer', group: 'Shell', height: 640,
+    summary: 'The whole app: the UUI bar (the user card, the page buttons, the Clock and the Schedule strip), HUI\'s and AUI\'s rails with their panels, and the Writer.',
   },
   {
     id: 'sky-toggle', dir: 'SkyToggle', title: 'Sky toggle', group: 'Shell', height: 110,

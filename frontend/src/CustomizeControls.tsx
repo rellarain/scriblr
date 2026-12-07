@@ -6,9 +6,9 @@ import ThemeSettingsPanel from './theme/ThemeSettingsPanel'
 import { autosaveModeOf } from './theme/types'
 import './theme/themeSettings.scss'
 
-// UUI Account > Settings: handedness, autosave, and the theme tool (colors,
-// brightness, time-of-day zones), all saved by the one shared Save/Restore
-// control at the top -- they're all the same settings store underneath.
+// UUI Account > Settings: the side of each rail (the shell round, 2026-12-06: Helper and Admin, each on the side the user picks), autosave,
+// and the theme tool (colors, brightness, time-of-day zones), all saved by the one shared Save/Restore control at the top -- they're all the
+// same settings store underneath.
 export function formatInterval(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   const rest = seconds % 60
@@ -19,7 +19,15 @@ export function formatInterval(seconds: number): string {
 
 function CustomizeControls() {
   const { ui } = useSettings()
-  const handedness = ui.handedness
+  const side = (label: string, key: 'huiSide' | 'auiSide') => (
+    <button
+      type="button" className="toneBtn"
+      aria-label={`${label} rail: on the ${ui[key]} (click to move it to the ${ui[key] === 'left' ? 'right' : 'left'})`}
+      onClick={() => setUi(prev => ({ ...prev, [key]: prev[key] === 'left' ? 'right' : 'left' }))}
+    >
+      <SwapIcon size={16} /> {label}: {ui[key] === 'left' ? 'Left' : 'Right'}
+    </button>
+  )
   return (
     <div className="customize">
       <div className="themeHeader">
@@ -29,15 +37,11 @@ function CustomizeControls() {
 
       <div className="customizeGroup">
         <div className="customizeGroupHeader">
-          <span>Handedness</span>
+          <span>Rails</span>
         </div>
-        <button
-          type="button" className="toneBtn"
-          aria-label={`Handedness: ${handedness} (click to switch)`}
-          onClick={() => setUi(prev => ({ ...prev, handedness: prev.handedness === 'right' ? 'left' : 'right' }))}
-        >
-          <SwapIcon size={16} /> {handedness === 'right' ? 'Right' : 'Left'}
-        </button>
+        {side('Helper', 'huiSide')}
+        {side('Admin', 'auiSide')}
+        <p className="customizeNote">The side of the screen each rail is on (a rail shows only to whom it belongs: Helper with helper time, Admin to admins).</p>
       </div>
 
       <div className="customizeGroup">

@@ -64,7 +64,11 @@ export function normalizeAutosaveSeconds(value: unknown): number {
 // previewed earlier is let go here (the field stays in the saved file, for the backend's schema).
 function normalizeUi(ui: Partial<UiSettings> | undefined): UiSettings {
   const merged = { ...DEFAULT_UI_SETTINGS, ...(ui ?? {}) }
-  return { ...merged, viewAs: null, autosaveEnabled: merged.autosaveEnabled === true, autosaveSeconds: normalizeAutosaveSeconds(merged.autosaveSeconds) }
+  const side = (v: unknown, fallback: 'left' | 'right') => (v === 'left' || v === 'right' ? v : fallback)
+  return {
+    ...merged, viewAs: null, autosaveEnabled: merged.autosaveEnabled === true, autosaveSeconds: normalizeAutosaveSeconds(merged.autosaveSeconds),
+    huiSide: side(merged.huiSide, DEFAULT_UI_SETTINGS.huiSide), auiSide: side(merged.auiSide, DEFAULT_UI_SETTINGS.auiSide),
+  }
 }
 
 function readCache(): { theme: ThemeSettings; ui: UiSettings } {
@@ -336,7 +340,7 @@ export function setUi(next: UiSettings | ((prev: UiSettings) => UiSettings)): vo
   emit()
   const policyChanged = resolved.autosaveEnabled !== previous.autosaveEnabled || resolved.autosaveSeconds !== previous.autosaveSeconds
   // The autosave choice is not an undoable step; any other UI setting is.
-  if (policyChanged && resolved.viewAs === previous.viewAs && resolved.handedness === previous.handedness) {
+  if (policyChanged && resolved.viewAs === previous.viewAs && resolved.huiSide === previous.huiSide && resolved.auiSide === previous.auiSide) {
     history.replace({ theme: snapshot.theme, ui: resolved })
   } else {
     recordHistory(false)

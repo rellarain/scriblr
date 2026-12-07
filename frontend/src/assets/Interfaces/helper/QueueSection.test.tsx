@@ -66,7 +66,7 @@ describe('Queue console', () => {
 describe('Helper > Settings and Schedule', () => {
   it('points to Schedule, where the helper time is now (UUI U5)', () => {
     render(<SettingsSection />)
-    expect(screen.getByText('Your helper time is in Schedule: the calendar button in the band.')).toBeInTheDocument()
+    expect(screen.getByText('Your helper time is in the Schedule: the calendar on the Clock, in the UUI bar.')).toBeInTheDocument()
   })
 
   it('says so when no helper hours are allotted, and offers no helper shift', async () => {

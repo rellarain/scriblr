@@ -53,7 +53,7 @@ describe('UUI (the User panel as tiles)', () => {
     const consoles = screen.getByRole('toolbar', { name: 'User panel consoles tabs' })
     expect(within(consoles).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Dashboard', 'Account', 'Settings', 'Help'])
     const pages = within(tile('dashboard').querySelector('.gtTitle') as HTMLElement).getByRole('toolbar', { name: 'Dashboard tiles tabs' })
-    expect(within(pages).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Activity Log', 'Schedule', 'Notifications'])
+    expect(within(pages).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Activity Log', 'Notifications'])
     // A tile has no minimize button; its icon in the rail turns it off and on.
     expect(screen.queryByRole('button', { name: /^Minimize/ })).toBeNull()
     await user.click(within(pages).getByRole('button', { name: 'Notifications' }))
@@ -79,7 +79,7 @@ describe('UUI (the User panel as tiles)', () => {
   it('has Account settings in the Settings console, with the theme tool embedded inline', () => {
     render(<UUI />)
     const settings = within(tile('settings')).getByRole('region', { name: 'Account settings' })
-    expect(within(settings).getByRole('button', { name: /Handedness/ })).toBeTruthy()
+    expect(within(settings).getByRole('button', { name: /Helper rail/ })).toBeTruthy()
     expect(within(settings).getByRole('list', { name: 'Hues' })).toBeTruthy() // the account theme tool: the list of hues, the day bar and the cards
     expect(within(settings).getByRole('region', { name: 'Day colours' })).toBeTruthy()
   })

@@ -48,7 +48,11 @@ export type Handedness = 'left' | 'right'
 
 export interface UiSettings {
   viewAs: Role | null
+  // Kept for older settings files; the shell no longer reads it.
   handedness: Handedness
+  // The side each side interface's rail is on (the shell round, 2026-12-06: the user picks each).
+  huiSide: Handedness
+  auiSide: Handedness
   // Autosave: on/off (off by default), and the seconds of inactivity before an editor saves on
   // its own: 1, 5 or 10 minutes (AUTOSAVE_SECONDS).
   autosaveEnabled: boolean

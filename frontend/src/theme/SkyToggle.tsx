@@ -7,17 +7,19 @@ import { ZONE_LABEL } from './types'
 import { nextZone } from './sky'
 import { skyLook } from './skyLook'
 import SkyScene from './SkyScene'
+import { CalendarIcon } from '../assets/icons'
 import './skyToggle.scss'
 
-// The zone switch in the header (120x30): a painted sky with two buttons on it.
-// The left one (a sun or moon) steps to the next zone that is on and locks it; the right one
-// (the time and date) goes back to following the clock. The sky, orbs, stars and
-// clouds are drawn behind the buttons (SkyScene); only the text is a real part of them.
+// The zone switch, the UUI bar's Clock (120x30): a painted sky with its buttons on it.
+// The left one (a sun or moon) steps to the next zone that is on and locks it; the middle one
+// (the time and date) goes back to following the clock; with `onSchedule`, the right one (a calendar) is the
+// schedule toggle, which opens the Schedule drawer (the shell round, 2026-12-06). The sky, orbs, stars and
+// clouds are drawn behind the buttons (SkyScene); only the text and icons are real parts of them.
 // With only one zone on there is nothing to step to, so the left button is dimmed and does nothing.
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 
-function SkyToggle() {
+function SkyToggle({ scheduleOpen = false, onSchedule }: { scheduleOpen?: boolean; onSchedule?: () => void } = {}) {
   const { settings, clockZone, activeZone } = useThemeState()
   const now = useMinuteClock()
   const hidden = usePageHidden()
@@ -34,7 +36,7 @@ function SkyToggle() {
   const date = `${MONTHS[now.getMonth()]} ${now.getDate()}`
 
   return (
-    <div className={hidden ? 'skyBox skyToggle skyBox--paused' : 'skyBox skyToggle'} role="group" aria-label="Time of day" data-zone={zone} data-locked={locked}>
+    <div className={`skyBox skyToggle${onSchedule ? ' skyToggle--sched' : ''}${hidden ? ' skyBox--paused' : ''}`} role="group" aria-label={onSchedule ? 'Clock' : 'Time of day'} data-zone={zone} data-locked={locked}>
       <SkyScene zone={zone} look={look} now={now} following={!locked} />
 
       <button
@@ -53,6 +55,15 @@ function SkyToggle() {
         <span className="skyTime">{time}</span>
         <span className="skyDate">{date}</span>
       </button>
+      {onSchedule && (
+        <button
+          type="button" className={scheduleOpen ? 'skySchedBtn skySchedBtn--on' : 'skySchedBtn'} style={{ color: look.text }}
+          aria-pressed={scheduleOpen} aria-label={scheduleOpen ? 'Close the Schedule' : 'Open the Schedule'} title="Schedule"
+          onClick={onSchedule}
+        >
+          <CalendarIcon size={16} />
+        </button>
+      )}
     </div>
   )
 }

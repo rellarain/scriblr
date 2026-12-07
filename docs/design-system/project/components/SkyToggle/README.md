@@ -1,13 +1,14 @@
 # Sky toggle
 
-A 120 x 30 painted sky in the header that shows the time of day and changes it.
+A 120 x 30 painted sky in the UUI bar (its **Clock**) that shows the time of day and changes it, and opens the Schedule drawer.
 
 Code: `theme/SkyToggle.tsx`, `SkyScene.tsx`, `skyLook.ts`, `sky.ts`, `skyToggle.scss`.
 
 ## Anatomy
 
 - **Left button**: a sun or a moon (with its phase, from the real date). Pressing it steps to the next time of day **that is on** (Dawn, Day, Dusk, Night, skipping any that are off) and **locks** it. With only one on there is nothing to step to: the button is dimmed and says so.
-- **Right button**: the time and the date ("11:40 AM", "OCT 10"), dimmed while locked. Pressing it returns to following the clock (with two or more times of day on the app follows the day bar; with one it uses that one).
+- **Middle button**: the time and the date ("11:40 AM", "OCT 10"), dimmed while locked. Pressing it returns to following the clock (with two or more times of day on the app follows the day bar; with one it uses that one).
+- **Schedule toggle** (the UUI bar's Clock only, the shell round): a calendar at the right end, in the sky's text colour, that opens the **Schedule drawer** (and closes UUI's); while it is open it is ringed in that colour. The time steps left to make room.
 - **The sky** behind both is painted per zone from the zone's hues: dawn and dusk are gradients of the theme hue, the day sky is the accent colour, the night sky the darkest theme shade; the sun, a moon, stars and two flat clouds are drawn on it. Only the text is a real part of the buttons.
 
 ## Tokens

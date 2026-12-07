@@ -51,7 +51,7 @@ async function request<T>(path: string, init?: RequestInit, headers?: ApiHeaders
     throw new ApiError(response.status, detail)
   }
 
-  // Something changed: the header's activity ribbon looks again a moment after the last change.
+  // Something changed: the UUI bar's Schedule strip (and today's activity behind the reminders) looks again a moment after the last change.
   if (!quiet && init?.method && init.method !== 'GET' && typeof window !== 'undefined') window.dispatchEvent(new Event('scriblr:changed'))
   if (response.status === 204) {
     return undefined as T

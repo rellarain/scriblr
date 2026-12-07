@@ -125,6 +125,27 @@
 }
 .skyTime { font-size: 12px; font-weight: 600; }
 .skyDate { font-size: 9px; font-weight: 600; letter-spacing: 0.6px; }
+// The Clock in the UUI bar (the shell round): the time steps left to make room for the schedule toggle at the right end, which opens the
+// Schedule drawer (pressed while it is open: a ring in the sky's text colour).
+.skyToggle--sched {
+  .skyTimeBtn { width: 62px; padding-right: 4px; }
+}
+.skySchedBtn {
+  top: 0;
+  left: 92px;
+  width: 28px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 1s;
+  &:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  &--on { box-shadow: inset 0 0 0 2px currentColor; }
+}
 
 .skyBox--paused * { animation-play-state: paused; }
 

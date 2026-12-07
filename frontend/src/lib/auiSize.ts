@@ -1,5 +1,5 @@
 // AUI's four modes, chosen by resizing it (dragging its edge snaps through them, as tiles and consoles resize):
-// - mini: no panel; AUI is only its part of the band under the header (the work and break meters);
+// - mini: no panel (before the shell round; App.tsx now reads an older saved mini as small, and closing every console folds the panel);
 // - small: one column (400px), one console showing one tile;
 // - medium: two columns or more, up to the width HUI leaves: one console with several tiles, or several consoles with one
 //   tile each;

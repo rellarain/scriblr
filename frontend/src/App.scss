@@ -63,54 +63,18 @@ button {border: none; cursor: pointer; border-radius: 4px;}
 }
 
 
+// The app's frame (shell/shell.scss lays out the bar, the rails, their panels and the centre).
 .uiShell {
   position: absolute;
   inset: 0;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background-color: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
-  // Establishes its own stacking context so .base's negative z-index (below
-  // Header/Mainscreen/Sidebar, all z-index: 0+) is only compared against
-  // its OWN children -- without this, .base sinks below .uiShell's own
-  // background instead (since .uiShell, with no z-index of its own, isn't
-  // a stacking context boundary), making VUI invisible even when revealed.
-  z-index: 0;
-  // Where the page, the base, the sidebar and the drawer's content start: below the header (50px) and the band under it
-  // while it is shown (--band-h, set in App.tsx).
-  --shell-top: calc(50px + var(--band-h, 0px));
-}
-
-// Header: a fixed 50px top bar (nav row 40px + ribbon row 10px) across the
-// whole width that never resizes. The Sidebar starts below it (and below the
-// band under it), so nothing a side interface does -- AUI at its widest
-// included -- can push the interface toggles off the screen. The drawer
-// holding UUI is a SEPARATE layer (.headerDrawerClip below) rather than a
-// 3rd/4th row inside this box, so its own z-index can sit below the Sidebar too.
-.header {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 50px;
-  z-index: 5;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-
-// Row 1 (40px): the user card is isolated on the left, the page-switch nav
-// on the right -- literal left/right, independent of handedness (a
-// deliberate break from Sidebar/Mainscreen's mirrored convention).
-.headerNavRow {
-  flex: 0 0 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 12px;
-  background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 10%));
+  background-color: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
+  // Its own stacking context, so .base's negative z-index stays inside it.
+  z-index: 0;
 }
 
 // Left of the user card on the Writer: the sidebar toggle, a plain vertical bar (lit while the Writer's side column is shown).
@@ -157,14 +121,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
 .headerUserCardName { font-size: 13px; font-weight: 700; }
 .headerUserCardOrg { font-size: 11px; opacity: 0.75; display: flex; align-items: center; gap: 4px; }
 
-// The page-switch buttons and, right of the Writer button, the sky toggle.
-.headerNavRight {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-// The interface container (NavSwitcher.tsx): the side interfaces (AUI, HUI), a hairline, then the pages (WUI, RUI, LUI).
+// The page buttons (NavSwitcher.tsx): WUI, RUI, LUI; one is the page.
 .navSwitcher {
   display: flex;
   align-items: center;
@@ -175,8 +132,6 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   background: transparent;
 
   &Group { display: flex; gap: 4px; }
-  // Decorative: it only groups the buttons, which carry their own names.
-  &Rule { align-self: stretch; width: 1px; margin: 4px 2px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
 
   &Btn {
     position: relative;
@@ -190,150 +145,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
     &:hover { background: var(--accent-hover); color: var(--on-accent); }
     &--active { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l)); color: var(--on-accent); }
   }
-  // AUI wears the admin (second) accent.
-  &Btn--admin {
-    &:hover { background: var(--accent2-hover); color: var(--on-accent2); }
-    &.navSwitcherBtn--active { background: var(--accent2); color: var(--on-accent2); }
-  }
-  // HUI's waiting chats while HUI is off: the alert colour, at the button's top right.
-  &Badge {
-    position: absolute; top: -2px; right: -2px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box;
-    background: var(--alert); color: var(--on-alert); font-size: var(--text-small); font-weight: 700; line-height: 15px; text-align: center;
-    pointer-events: none;
-  }
-}
 
-// Row 2 (10px): today's activity, one thin segment per 10-minute interval.
-// Across the header's whole width. Its ground is the drawer's footer strip, which peeks out behind it (.headerDrawerSlide)
-// over the page; over the sidebar, where the drawer does not reach, ::before paints the same colour.
-.headerRibbonRow {
-  position: absolute;
-  top: 40px;
-  left: 0;
-  right: 0;
-  height: 10px;
-  display: flex;
-  // Segments sit at the top of this row (flush with row 1's bottom edge)
-  // and grow DOWNWARD from there, rather than stretching to fill it --
-  // see .headerRibbonSegment.
-  align-items: flex-start;
-  background: transparent;
-  &::before {
-    content: ''; position: absolute; top: 0; bottom: 0; width: var(--sidebar-w); z-index: -1; transition: width 1s;
-    background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
-  }
-}
-.hand-right .headerRibbonRow::before { right: 0; }
-.hand-left  .headerRibbonRow::before { left: 0; }
-// Each segment is opaque and animates its own height between 0 and 10px
-// (rather than just toggling visibility) -- growing from 0, anchored at
-// the row's top (row 1's bottom edge), reads as the segment extending out
-// from beneath the navigation button area.
-.headerRibbonSegment {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
-  transition: height 1s;
-  // Activity is the accent hue; how much, against the usual for that slot, is its lightness. The ground decides which way: on a light ground (dawn,
-  // day) more is darker, on a dark one (dusk, night) more is lighter.
-  &--low { background: hsl(var(--color-accent-h), var(--color-accent-s), calc(var(--ribbon-base-l) + var(--ribbon-low))); }
-  &--avg { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--ribbon-base-l)); }
-  &--high { background: hsl(var(--color-accent-h), var(--color-accent-s), calc(var(--ribbon-base-l) + var(--ribbon-high))); }
-  // A scheduled slot still to come is a little brighter than the ground (the theme hue); one that passed with nothing logged, a little darker.
-  &--sched { background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) + 9%)); }
-  &--missed { background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 12%)); }
-  // Inactive -- collapsed to 0 height (rather than just transparent) so
-  // it never occupies any space, letting whatever's behind (the footer
-  // strip when minimized, UUI itself when open) show through untouched.
-  &--idle { height: 0; background: transparent; }
-  // The slot the real clock is in right now, regardless of its own kind.
-  &--now { background: var(--ink); }
-}
-.headerRibbonRow[data-ground='light'] { --ribbon-base-l: var(--color-accent-l); --ribbon-low: 24%; --ribbon-high: -14%; }
-.headerRibbonRow[data-ground='dark'] { --ribbon-base-l: var(--color-accent-l); --ribbon-low: -24%; --ribbon-high: 12%; }
-
-// A fixed clipping window, right under row 1 (top: 40px) -- unlike the
-// content inside it, this box itself never resizes or moves. z-index
-// sits BELOW the Sidebar's (2) on purpose -- an expanded Sidebar should
-// overlap this layer and occupy the same portion of the screen it does
-// over Mainscreen/VUI, while staying below .header's nav row (5), which
-// always stays the topmost, opaque layer. No background of its own (see
-// .headerDrawerSlide) -- Mainscreen should show through wherever the
-// slide currently isn't.
-.headerDrawerClip {
-  position: absolute;
-  top: 40px;
-  height: calc(100vh - 40px);
-  overflow: hidden;
-  // Above the band (1), so an open drawer covers it as it covers the page; below the Sidebar (6).
-  z-index: 2;
-  transition: left 1s, right 1s;
-  // Transparent everywhere its content isn't -- without this, its own box
-  // (always full Mainscreen-width/height, even while minimized) silently
-  // swallows clicks meant for Mainscreen underneath (e.g. AUI's subtabs).
-  // .headerDrawerSlide re-enables it for its own content, which overflow:
-  // hidden above already limits hit-testing to whatever's actually visible.
-  pointer-events: none;
-}
-// The open drawer's 5px bottom gap: transparent, but hit-testable, so clicks
-// there don't fall through to whatever Mainscreen has underneath. (The clip
-// itself is pointer-events: none so a minimized drawer never blocks anything.)
-.headerDrawerClip--open::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 5px;
-  pointer-events: auto;
-}
-// Matches Mainscreen's own width/inset, shrinking as the sidebar expands,
-// rather than spanning the full 100vw behind it.
-.hand-right .headerDrawerClip { left: 0; right: var(--sidebar-w); }
-.hand-left  .headerDrawerClip { left: var(--sidebar-w); right: 0; }
-
-// UUI + the footer strip, always laid out at their full natural height
-// (never resized or unmounted) and stacked normally (UUI first, footer
-// last) -- what moves is this whole assembly's transform, not its size.
-// Minimized (default): shifted up by exactly UUI's own height, so only
-// the footer -- the assembly's last 10px -- peeks out at the clip's top
-// edge, right under the activity ribbon. Open: shifted back to rest,
-// putting UUI's own top under row 1 and the footer at the very bottom of
-// the screen.
-.headerDrawerSlide {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  transform: translateY(calc(-1 * (100vh - 50px)));
-  transition: transform 1s;
-  background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 10%));
-  pointer-events: auto;
-  // Open, the slide rests 5px above the bottom of the screen (its top hides
-  // under the opaque header, using only UUI's own 5px top padding). The 5px
-  // gap this leaves shows Mainscreen through, but still blocks clicks -- see
-  // .headerDrawerClip--open::after.
-  &--open { transform: translateY(-5px); }
-}
-
-// UUI itself: always laid out at this same fixed height whether the
-// slide above is open or minimized -- minimizing only slides it out of
-// view, it never resizes UUI or its state.
-.headerDrawerRow {
-  flex: 0 0 auto;
-  height: calc(100vh - 50px);
-  display: flex;
-}
-
-// Footer strip: always laid out at this same fixed 10px, directly below
-// .headerDrawerRow -- together they total the slide's full height
-// (100vh - 50px), matching the clip exactly.
-.headerDrawerFooterRow {
-  flex: 0 0 10px;
-  height: 10px;
-  width: 100%;
-  // Explicitly darker than .header's own background (l - 10%), rather
-  // than relying on an alpha overlay blending with whatever's behind it.
-  background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
 }
 
 // AUI-exclusive (the console picker in .aUIPanel).
@@ -393,48 +205,31 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &::-webkit-scrollbar { display: none; } // Chrome/Safari
 }
 
-// Only one of these four is ever mounted at a time, so they share layout
-// and a common theme-derived background. Mainscreen always sits at the
-// fixed collapsed 50px Header height (never resizes) -- an expanded Header
-// overlaps on top of it (z-index above) instead. AUI is NOT one of these
-// -- it moved back into the Sidebar as its own slide-out panel (see
-// .aUI/.aUIPanel and the .sidebar comment below).
+// Only one of these is ever mounted at a time, so they share layout and a common theme-derived background: they fill the shell's centre
+// (between the side interfaces), over the base layer.
 .uUI, .rUI, .lUI, .wUI {
   position: absolute;
-  top: var(--shell-top);
-  bottom: 0;
-  transition: left 1s, right 1s;
+  inset: 0;
   overflow: hidden;
   display: flex;
   z-index: 0;
   background-color: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
 }
-.hand-right .uUI, .hand-right .rUI, .hand-right .lUI, .hand-right .wUI { left: 0; right: var(--sidebar-w); }
-.hand-left  .uUI, .hand-left  .rUI, .hand-left  .lUI, .hand-left  .wUI { left: var(--sidebar-w); right: 0; }
-// Base: bottom-most layer, same footprint as Mainscreen above (opposite the
-// sidebar), holding VUI. In practice always fully covered by Mainscreen's
-// opaque background -- present per scrilbrPlan.md's Structure section,
-// ready for future use (e.g. a pre-login/visitor backdrop).
+// Base: the bottom-most layer of the centre, holding VUI: in practice covered by the page's opaque background (shown when the page's button
+// is pressed again).
 .base {
   position: absolute;
-  top: var(--shell-top);
-  bottom: 0;
+  inset: 0;
   z-index: -1;
   overflow: hidden;
   display: flex;
 }
-.hand-right .base { left: 0; right: var(--sidebar-w); }
-.hand-left  .base { left: var(--sidebar-w); right: 0; }
 
 .vUI {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
-  // Fills .base completely -- .base already sits below the header and the
-  // band and matches Sidebar/Mainscreen's height exactly (top: var(--shell-top);
-  // bottom: 0;), so mirroring that here (rather than an independent
-  // viewport-relative height) keeps VUI's box identically sized, with no
-  // separate assumption about the header's height to keep in sync.
+  // Fills .base completely (the shell's centre).
   position: absolute;
   top: 0;
   bottom: 0;
@@ -500,135 +295,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
 // assets/Interfaces/writer/writer.scss).
 .shelfConfirmRow { display: flex; gap: 4px; }
 
-// The Sidebar has up to two columns, outermost to innermost: AUI's own
-// panel, then HUI's (Mainscreen edge). Their console buttons live in the band
-// under the header (.shellBand), not in a divider here. DOM order is fixed
-// (AUI, HUI); flex-direction below mirrors it per handedness so AUI always
-// lands on the screen-edge side and HUI always lands adjacent to Mainscreen,
-// regardless of handedness. It starts below the header and the band
-// (--shell-top) and runs to the bottom of the screen.
-.sidebar {
-  position: absolute;
-  top: var(--shell-top);
-  bottom: 0;
-  width: var(--sidebar-w);
-  transition: width 1s;
-  z-index: 6; // above .header (5) and Mainscreen, in case anything transitions past its edge
-  overflow: hidden;
-  display: flex;
-}
-.hand-right .sidebar { right: 0; left: auto; flex-direction: row-reverse; }
-.hand-left  .sidebar { left: 0; right: auto; flex-direction: row; }
-
-// The band under the header (ShellBand.tsx): the side interfaces' mini forms, side by side and right-aligned under the
-// header's interface container (literal right, like the header's own right group). On the sidebar's surface, since each
-// part is its interface's console bar. Below the drawer (2), so an open drawer covers it.
-.shellBand {
-  position: absolute;
-  top: 50px;
-  left: 0;
-  right: 0;
-  height: 40px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 0 12px;
-  background-color: var(--surface-sidebar-1);
-  // Many chat heads scroll the band sideways instead of overflowing it; the scrollbar itself is hidden (still scrollable
-  // by wheel, touch and keyboard).
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
-}
-
-// AUI's mini form (AuiMini.tsx): today's work and break meters and the Break button. The fills are the admin accent and the
-// alert fitted to read on the sidebar's surface (the tone marks, 3:1, audited); the labels are the ink on it.
-.auiMini { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
-.auiMiniNote { font-size: var(--text-small); color: var(--ink); }
-.auiMeter { display: flex; flex-direction: column; gap: 3px; width: 150px; }
-.auiMeterText { font-size: 11px; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.auiMeterBar { display: block; height: 6px; background: var(--ov-sink-2); }
-.auiMeterFill {
-  display: block; height: 100%; background: var(--tone-yes-mark); transition: width 0.4s;
-  &--over { background: var(--tone-no-mark); }
-}
-
-// HUI's mini form (HuiMini.tsx): the queue meter, the chats, New chat, the Inbox and Settings, in a row.
-.huiMini { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; }
-
-.bandToggle {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink);
-  background: transparent;
-  &:hover { background: var(--accent-hover); color: var(--on-accent); }
-  &--active { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l)); color: var(--on-accent); }
-}
-
-.bandToggle--newChat { background: var(--ov-sink-2); }
-
-// No icon: each segment is one queue slice (active/pending), sized to the count of chats in it -- see HuiMini.tsx. Always
-// 150px wide and 30px tall; below 30 chats the segments (5px a chat) stack from the left edge, leaving empty space at the
-// right, rather than filling the full width. row-reverse puts the last segment (the first-tier chats in progress) at the
-// left edge, the meter's base.
-.queueButton {
-  width: 150px;
-  height: 30px;
-  flex: 0 0 150px;
-  display: flex;
-  flex-direction: row-reverse;
-  justify-content: flex-end;
-  padding: 0;
-  margin: 0;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--ov-sink-2);
-  &:focus:not(:focus-visible) { outline: none; }
-}
-
-// Active (open, currently being helped) segments use accent hue; pending
-// (waiting to be helped) segments use alert hue. Within each, escalated chats
-// get the darker shade, first-tier ones the lighter one.
-.queueButtonSegment {
-  height: 30px;
-  flex: 0 0 auto;
-  min-width: 0;
-  padding: 0;
-  margin: 0;
-  // A fill, and the same colour stepped away from its text (see --accent-dir).
-  &--activeAdmin { background: var(--accent2); color: var(--on-accent2); }
-  &--activeStandard { background: hsl(var(--color-accent-h), var(--color-accent-s), calc(var(--color-accent-l) + 15% * var(--accent-dir))); color: var(--on-accent); }
-  &--pendingAdmin { background: var(--alert); color: var(--on-alert); }
-  &--pendingStandard { background: hsl(var(--color-alert-h), var(--color-alert-s), calc(var(--color-alert-l) + 15% * var(--alert-dir))); color: var(--on-alert); }
-}
-
-.chatStack {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 5px;
-}
-.chatStackItem {
-  // Empty avatar slot — will hold a user photo; deliberately no icon/content.
-  width: 28px;
-  height: 28px;
-  flex: 0 0 auto;
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
-  border-radius: 4px;
-  &:hover { background: var(--accent-hover); color: var(--on-accent); }
-  &--active { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l)); color: var(--on-accent); }
-}
-
-// AUI is a Sidebar slide-out panel (outermost, beside HUI -- see the
-// .sidebar comment above). Unlike HUI's own
+// AUI's panel, beside its rail (shell/shell.scss). Unlike HUI's own
 // fixed-400px clipping-slot/sliding-reveal technique, AUI's target width
 // (--aui-w, set in App.tsx) is itself dynamic -- the rest of the screen
 // minus HUI's own current width -- so .aUIPanel just fills .aUI at 100%
@@ -669,13 +336,10 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   }
 }
 
-// Dragged to resize AUI through its modes (--aui-w; Sidebar.tsx's AuiResize). Beside the
-// sidebar, not in it (the sidebar clips), positioned off the live --aui-w var so it always
-// sits on AUI's inner edge, between it and HUI (or the page) -- and, with AUI mini (no
-// panel), fully on the screen at its edge, where it can still be grabbed.
+// Dragged to resize AUI through its sizes (shell/AuiResize.tsx): on the inner edge of AUI's panel, between it and the page.
 .aUIResize {
   position: absolute;
-  top: var(--shell-top);
+  top: 0;
   bottom: 0;
   width: 8px;
   z-index: 7;
@@ -683,10 +347,9 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: transparent; }
   &:hover::after, &:focus-visible::after { background: color-mix(in srgb, var(--ink) 35%, transparent); }
   &:focus-visible { outline: none; }
+  &--left { right: -4px; }
+  &--right { left: -4px; }
 }
-// Kept fully on the screen at both ends: at its edge when AUI is mini, at the far edge when it is max.
-.hand-left .aUIResize { left: clamp(0px, calc(var(--aui-w) - 4px), calc(100% - 8px)); transition: left 1s; }
-.hand-right .aUIResize { right: clamp(0px, calc(var(--aui-w) - 4px), calc(100% - 8px)); transition: right 1s; }
 
 .uUIPanel {
   position: relative;
@@ -694,10 +357,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   height: 100%;
   display: flex;
   flex-direction: row;
-  // Matches .headerDrawerFooterRow's shade (l - 20%) -- UUI stays on the
-  // plain theme color scheme (it's mounted in the header drawer, not the
-  // Sidebar), unlike .aUIPanel's accent scheme above.
-  padding-top: 5px;
+  // UUI stays on the plain theme colours (it is in the drawer under the UUI bar), unlike .aUIPanel's accent scheme above.
   background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
 }
 
@@ -1038,8 +698,8 @@ button {border: none; cursor: pointer; border-radius: 4px;}
     background-color: var(--surface-sidebar-2);
   }
 }
-.hand-right .hUIMain { right: 0; }
-.hand-left  .hUIMain { left: 0; }
+.shellUnit--left .hUIMain { left: 0; }
+.shellUnit--right .hUIMain { right: 0; }
 
 // --- Helper chat conversation ---
 
@@ -1106,7 +766,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   --field-bg: var(--ov-sink-2);
 }
 
-// The count of what needs your check: alert colour, centred along the bottom edge of the Inbox button in the band.
+// The count of what needs your check: alert colour, centred along the bottom edge of the Inbox button.
 .bandBadge {
   position: absolute;
   bottom: -5px;
