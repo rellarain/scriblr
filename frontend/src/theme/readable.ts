@@ -112,3 +112,44 @@ export function oklchToRgb(lightness: number, chroma: number, hue: number): RGB 
   else for (let i = 0; i < 24; i += 1) { const mid = (lo + hi) / 2; if (inGamut(oklchRaw(lightness, mid, hue))) lo = mid; else hi = mid }
   return oklchRaw(lightness, lo, hue).map(v => clamp(v, 0, 1)) as RGB
 }
+
+// ---------------------------------------------------------------- no black, no white (the user, 2026-12-06)
+
+// No opaque background is black or white: not a surface, a fill, a hover, an input or a focus ring. Measured in OKLab, whose lightness looks
+// the same in every hue: a colour is black at a lightness of BLACK_MAX_L or under (about #1c1c1c in grey), and white at WHITE_MIN_L or over
+// while it is nearly colourless (chroma WHITE_MAX_C or under: a pale tint counts, a strong yellow does not). `lightnessBounds` is the darkest and
+// the lightest a hue and saturation may be drawn at (half a point inside, so rounding to 8-bit colour never crosses the line); `boundLightness`
+// holds a colour between them.
+export const BLACK_MAX_L = 0.24
+export const WHITE_MIN_L = 0.93
+export const WHITE_MAX_C = 0.08
+export function oklabOf(rgb: RGB): { l: number; c: number } {
+  const [r, g, b] = rgb.map(toLinear)
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const lightness = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return { l: lightness, c: Math.hypot(a, bb) }
+}
+export const isBlack = (c: RGB): boolean => oklabOf(c).l <= BLACK_MAX_L
+export const isWhite = (c: RGB): boolean => { const o = oklabOf(c); return o.l >= WHITE_MIN_L && o.c <= WHITE_MAX_C }
+export const isBlackOrWhite = (c: RGB): boolean => isBlack(c) || isWhite(c)
+const boundsCache = new Map<string, { min: number; max: number }>()
+export function lightnessBounds(hue: number, saturation: number): { min: number; max: number } {
+  const key = `${hue}|${saturation}`
+  let bounds = boundsCache.get(key)
+  if (!bounds) {
+    const at = (c: HSL, d: number) => rgbOf({ ...c, l: clamp(c.l + d, 0, 100) })
+    const min = fitLightness(hue, saturation, 0, 1, c => !isBlack(at(c, 0)) && !isBlack(at(c, -0.5)))
+    const max = fitLightness(hue, saturation, 100, -1, c => !isWhite(at(c, 0)) && !isWhite(at(c, 0.5)))
+    bounds = { min, max }
+    boundsCache.set(key, bounds)
+  }
+  return bounds
+}
+export const boundLightness = (c: HSL): HSL => {
+  const { min, max } = lightnessBounds(c.h, c.s)
+  return { ...c, l: clamp(c.l, min, max) }
+}

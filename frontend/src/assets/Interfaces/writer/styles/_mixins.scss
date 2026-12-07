@@ -28,7 +28,7 @@
   --wr-accent-dark: var(--accent-dim);
   --wr-alert: var(--alert);
   --wr-side: var(--surface-side);
-  --wr-deep: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 12%));
+  --wr-deep: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 12%), var(--color-theme-l-max, 100%)));
   --wr-card: var(--surface-raised);
   --wr-field: var(--ov-sink-2);
   --wr-muted: var(--ink-muted);

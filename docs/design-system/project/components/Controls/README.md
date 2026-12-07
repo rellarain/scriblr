@@ -20,7 +20,7 @@ Inside a level's body the buttons take `on-accent` text on `level-wash` (the ink
 
 ## Inputs
 
-`.wrField`: a black wash at 25%, 13px, padding 8 / 10, focus = a 1px inset accent. `::placeholder` is `ink-faint`. On a level the Outline's inputs are the **light input** (`level-input`, `level-input-ink`, `level-input-hint` for the placeholder); on paper they are `paper-field` with `paper-ink`, a 1px `paper-line` and a 4px radius. A title input is serif, 13px. A chip (`.wrChip`) is a flat, square tag with an optional x.
+`.wrField`: a black wash at 25%, 13px, padding 8 / 10, focus = a 1px inset accent. `::placeholder` is `ink-faint`. On a level the Outline's inputs are a **recess of the fill** (`level-input`, which is `ov-sink-2`, with `level-input-ink`, the level's white, and `level-input-hint` for the placeholder; never a light box: no background is black or white, [colour-zones](../../colour-zones.md)); on paper they are `paper-field` with `paper-ink`, a 1px `paper-line` and a 4px radius. A title input is serif, 13px. A chip (`.wrChip`) is a flat, square tag with an optional x.
 
 ## In the Schedule console
 
@@ -29,7 +29,7 @@ The app resets native form controls, so the console draws its own.
 - **Tick** (`.wrSchedConsole input[type='checkbox']`): a 16px box outlined in the level's soft ink, filled with the level's ink and a tick in the card's colour when ticked; disabled = 40% opaque.
 - **Day chips** (`DayChips`, `.wrSchedDays`): seven 28px circles, Monday first, M T W T F S S; a day that is on is filled with the level's ink. One stays on.
 - **Repeat picker** (`RepeatPicker`, `.wrRepeat`): a segmented choice (Does not repeat, Every day, Weekdays, Weekly, Custom, After an interval; the first only for a shift, the last only for a routine) and under it only what the choice needs: the day chips for Weekly, "Every N days or weeks" for Custom, "Every N to M days, weeks or months" for After an interval, and an end date. Its fields are `.wrField`.
-- **Choice chips** (`.wrChoice`): a choice of one among several words, as chips that wrap in a narrow panel (a change's scope, how a shift repeats); the chosen chip is inverted (the level's ink with the card's colour for the text). A short choice that always fits stays a joined segmented control (`.wrSchedSeg`).
+- **Choice chips** (`.wrChoice`): a choice of one among several words, as chips that wrap in a narrow panel (a change's scope, how a shift repeats); the chosen chip is the user's accent with its own ink (`--user-accent`, `--user-on-accent`). A short choice that always fits stays a joined segmented control (`.wrSchedSeg`).
 - **Time range** (`TimeRange`, `.wrTimeRange`): two `.wrField` pickers of 10-minute times with the length beside them; moving the start moves the end with it.
 - **Fold** (`.wrFold`): a row with a chevron, a name and its summary on the right, opening into its fields; the panel's less-used fields are folded.
 - **Project colour** (`--wr-pc`): a project's hue at the facet colours' saturation and lightness (`FACET_COLOR`), drawn as a 4px inset edge or a dot beside the text, never behind it; it is audited with the facet lines (3:1 on the tile, every hue).

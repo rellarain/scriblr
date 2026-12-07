@@ -50,7 +50,7 @@
   .wrCardTitleInput {
     box-sizing: border-box; padding: 0 0 var(--space-1); border: 0; border-bottom: 1px solid transparent; border-radius: var(--radius-none); outline: none; background: transparent;
     &:hover { border-bottom-color: var(--level-ink-soft); }
-    &:focus-visible { border-bottom-color: var(--on-accent); box-shadow: 0 1px 0 var(--on-accent); }
+    &:focus-visible { border-bottom-color: var(--user-accent, var(--accent)); box-shadow: 0 1px 0 var(--user-accent, var(--accent)); }
     // The placeholder is the label tint the audit holds to 4.5:1 on a level page (level/page-label, 75%).
     &::placeholder { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
   }

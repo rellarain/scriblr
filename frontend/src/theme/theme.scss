@@ -127,30 +127,32 @@ html[data-theme-pending] #root {
   --hairline: color-mix(in srgb, var(--ink) 12%, transparent);
 
   // Theme-color surfaces, base to deepest.
-  --surface-base: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
-  --surface-side: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 4%));
-  --surface-deep: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 10%));
-  --surface-deeper: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
+  // Every surface is held off black and white (the user, 2026-12-06): --color-theme-l-min and -max (tokens.ts, readable.ts lightnessBounds).
+  --surface-base: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), var(--color-theme-l), var(--color-theme-l-max, 100%)));
+  --surface-side: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 4%), var(--color-theme-l-max, 100%)));
+  --surface-deep: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 10%), var(--color-theme-l-max, 100%)));
+  --surface-deeper: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 20%), var(--color-theme-l-max, 100%)));
 
   // Sidebar surfaces and raised cards: the theme's own hue and saturation at
   // their own lightness steps (no accent tint). --surface-sidebar-1 steps by
   // --sidebar-shade-1 (a signed number of points) instead of a fixed subtraction, so
   // it lightens a little in a dark zone instead of crushing toward pure black.
-  --surface-sidebar-1: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) + var(--sidebar-shade-1) * 1%));
-  --surface-sidebar-2: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 9%));
-  --surface-raised-a: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 1%));
-  --surface-raised-b: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 8%));
+  --surface-sidebar-1: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) + var(--sidebar-shade-1) * 1%), var(--color-theme-l-max, 100%)));
+  --surface-sidebar-2: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 9%), var(--color-theme-l-max, 100%)));
+  --surface-raised-a: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 1%), var(--color-theme-l-max, 100%)));
+  --surface-raised-b: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 8%), var(--color-theme-l-max, 100%)));
   // The flat raised surface: tiles, cards and notes (depth by colour, no gradient or shadow).
-  --surface-raised: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 5%));
-  --surface-raised-active: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) + 3%));
+  --surface-raised: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 5%), var(--color-theme-l-max, 100%)));
+  --surface-raised-active: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) + 3%), var(--color-theme-l-max, 100%)));
 
   // The three action colors (and the admin one), with their variants.
   --accent: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l));
-  --accent-hover: hsl(var(--color-accent-h), var(--color-accent-s), calc(var(--color-accent-l) + 12% * var(--accent-dir)));
-  --accent-dim: hsl(var(--color-accent-h), calc(var(--color-accent-s) - 20%), calc(var(--color-accent-l) + 14% * var(--accent-dir)));
+  // A fill's hover and dim shades step away from its text, but never as far as black or white.
+  --accent-hover: hsl(var(--color-accent-h), var(--color-accent-s), clamp(var(--color-accent-l-min, 0%), calc(var(--color-accent-l) + 12% * var(--accent-dir)), var(--color-accent-l-max, 100%)));
+  --accent-dim: hsl(var(--color-accent-h), calc(var(--color-accent-s) - 20%), clamp(var(--color-accent-dim-l-min, 0%), calc(var(--color-accent-l) + 14% * var(--accent-dir)), var(--color-accent-dim-l-max, 100%)));
   --alert: hsl(var(--color-alert-h), var(--color-alert-s), var(--color-alert-l));
   --accent2: hsl(var(--color-accent2-h), var(--color-accent2-s), var(--color-accent2-l));
-  --accent2-hover: hsl(var(--color-accent2-h), var(--color-accent2-s), calc(var(--color-accent2-l) + 12% * var(--accent2-dir)));
+  --accent2-hover: hsl(var(--color-accent2-h), var(--color-accent2-s), clamp(var(--color-accent2-l-min, 0%), calc(var(--color-accent2-l) + 12% * var(--accent2-dir)), var(--color-accent2-l-max, 100%)));
 
   // Translucent overlays: "lift" tints toward the ink (a light wash on dark
   // themes, a dark one on light themes); "sink" darkens, and softens on light
@@ -170,7 +172,8 @@ html[data-theme-pending] #root {
   --paper: hsl(var(--color-accent-h), 45%, var(--paper-l));
   --paper-soft: hsl(var(--color-accent-h), 30%, calc(var(--paper-l) - 2% * var(--paper-dir)));
   --paper-line: hsl(var(--color-accent-h), 18%, calc(var(--paper-l) - 13% * var(--paper-dir)));
-  --paper-field: hsl(var(--color-accent-h), 45%, calc(var(--paper-l) + 3% * var(--paper-dir)));
+  // An input on the sheet is a recess of what it sits on, not a lighter box (no white: the user, 2026-12-06).
+  --paper-field: var(--ov-sink-1);
   --paper-ink: hsl(var(--color-theme-h), 12%, var(--paper-ink-l));
   --paper-ink2: hsl(var(--color-theme-h), 10%, var(--paper-ink2-l));
   --paper-label: hsl(var(--color-theme-h), 8%, var(--paper-label-l));

@@ -65,12 +65,12 @@
   background: var(--cr-result);
 }
 
-.colorRangeInput:focus-visible ~ .colorRangeThumb { outline: 2px solid var(--accent-hover, #fff); outline-offset: 2px; }
+.colorRangeInput:focus-visible ~ .colorRangeThumb { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
 .colorRange--disabled { opacity: 0.6; }
 
-// Keyboard focus: the input itself is transparent (the thumb is drawn beside it), so the thumb wears the ring: black inside white,
-// which reads on any hue and on any ground.
-.colorRangeInput:focus-visible + .colorRangeThumb { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+// Keyboard focus: the input itself is transparent (the thumb is drawn beside it), so the thumb wears the ring: the user's accent, with
+// the page's own colour between it and the thumb so it reads on any hue (no black or white ring: the user, 2026-12-06).
+.colorRangeInput:focus-visible + .colorRangeThumb { box-shadow: 0 0 0 2px var(--surface-base); }
 
 // A level colour's slider row (assets/Interfaces/writer/HueSlider.tsx): the Inherit toggle, the degree chip, the slider and the range button.
 // The toggle is a 22px square, the height of the thumb, filled with the parent's hue; it is outlined in white only while it is on.
@@ -88,7 +88,7 @@
   cursor: pointer;
   &--on { border-color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
   &:disabled { opacity: 0.4; cursor: default; }
-  &:focus-visible { outline: none; box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+  &:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-base), 0 0 0 4px var(--user-accent, var(--accent)); }
 }
 // The hue's degrees, read-only: in the colour itself, white text and a white outline like the thumb's.
 .hueSliderRow > .hueChip {
@@ -139,7 +139,7 @@
     cursor: pointer;
     &:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
     &--on { background: color-mix(in srgb, currentColor 24%, transparent); }
-    &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
   }
 }
 .colorRange--noThumb .colorRangeInput { cursor: default; }

@@ -1,11 +1,11 @@
 import { fillHsl } from '../../src/theme/bookColors'
 import type { HSL } from '../../src/theme/contrast'
 import { DEFAULT_PALETTE } from '../../src/theme/defaults'
-import { BLACK, WHITE, mixRgb, rgbOf, type RGB } from '../../src/theme/readable'
+import { BLACK, WHITE, boundLightness, mixRgb, rgbOf, type RGB } from '../../src/theme/readable'
 import type { ZoneKey, ZonePalette } from '../../src/theme/types'
 import {
   DISLIKE_BAR_SATURATIONS, INK_STRENGTH, LIKE_BAR_SATURATIONS, PAPER_LOOKS, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
-  LIFT_ALPHA, fillDirection, fillInk, pageTone, paperAccents, paperGrounds, paperInks, resolvePalette, shadeK, toneMarks, zoneInk,
+  LIFT_ALPHA, fillDirection, fillInk, pageTone, paperAccents, paperGrounds, paperInks, paperLightness, reactLightness, resolvePalette, shadeK, surfaceAt, toneMarks, zoneInk,
 } from '../../src/theme/zoneLooks'
 
 // The design system's colour tokens for one zone: the theme's own derived colours (theme/tokens.ts, theme.scss, writer.scss) worked out as
@@ -35,7 +35,7 @@ export function zoneColorTokens(zone: ZoneKey, pal: ZonePalette = DEFAULT_PALETT
   const inkHsl = zoneInk(look.mode, pal.theme.h)
   const ink = rgbOf(inkHsl)
   const strength = INK_STRENGTH[look.mode]
-  const surface = (offset: number) => hsl(colors.theme.h, colors.theme.s, clamp(colors.theme.l + offset))
+  const surface = (offset: number) => surfaceAt(colors.theme, offset)
   const baseBg = rgbOf(surface(0))
   const out: ColorToken[] = []
   const add = (name: string, value: string, usage: string) => out.push({ name, value, usage })
@@ -60,12 +60,12 @@ export function zoneColorTokens(zone: ZoneKey, pal: ZonePalette = DEFAULT_PALETT
   for (const [i, alpha] of [0.08, 0.14, LIFT_ALPHA].entries()) add(`ov-lift-${i + 1}`, hexAlpha(ink, alpha), `A lift: the ink at ${Math.round(alpha * 100)}% over a surface (hover, press, a rule on a card).`)
 
   // ---- accent, alert and admin accent (each fitted for the ink that reads on it)
-  const fills: Array<[string, HSL, string]> = [['accent', colors.accent, 'Interactive and active things: buttons, the active tab, focus.'], ['alert', colors.alert, 'What needs attention: error messages, alerts.'], ['accent2', colors.accent2, 'The admin accent (admins only; a plain accent for everyone else).']]
+  const fills: Array<[string, HSL, string]> = [['accent', colors.accent, 'Interactive and active things: buttons, the active tab, a chosen or filled control (in place of the ink: no black or white fill), every focus ring.'], ['alert', colors.alert, 'What needs attention: error messages, alerts.'], ['accent2', colors.accent2, 'The admin accent (admins only; a plain accent for everyone else).']]
   for (const [name, fill, usage] of fills) {
     const { ink: on, dir: d } = fillInk(fill, pal.theme.h)
     add(name, hexOf(fill), `${usage} Lightness is moved a little from the zone's ${name === 'alert' ? look.alertL : look.accentL} only where its hue needs it to read with its text.`)
-    if (name !== 'alert') add(`${name}-hover`, hexOf(hsl(fill.h, fill.s, clamp(fill.l + 12 * d))), `The ${name} on hover: 12 points away from its text.`)
-    if (name === 'accent') add('accent-dim', hexOf(hsl(fill.h, fill.s - 20, clamp(fill.l + 14 * d))), 'The accent when dimmed (20 points less saturated, 14 points away from its text).')
+    if (name !== 'alert') add(`${name}-hover`, hexOf(boundLightness(hsl(fill.h, fill.s, clamp(fill.l + 12 * d)))), `The ${name} on hover: 12 points away from its text, never as far as black or white.`)
+    if (name === 'accent') add('accent-dim', hexOf(boundLightness(hsl(fill.h, fill.s - 20, clamp(fill.l + 14 * d)))), 'The accent when dimmed (20 points less saturated, 14 points away from its text).')
     add(`on-${name}`, hexOf(on), `Text on the ${name}: ${on.l >= 50 ? 'white' : 'the dark ink'}, whichever reads better.`)
     if (name === 'accent') add('zone-on-accent', hexOf(on), 'The same ink for what sits on the accent inside a level (which sets on-accent to white for its own fill): the unsaved Save button.')
   }
@@ -73,13 +73,15 @@ export function zoneColorTokens(zone: ZoneKey, pal: ZonePalette = DEFAULT_PALETT
   // ---- the Writer's paper
   const hues = { theme: pal.theme.h, accent: pal.accent.h, alert: pal.alert.h }
   const g = paperGrounds(zone, hues)
-  const inks = paperInks(zone, pal.theme.h)
+  const inks = paperInks(zone, hues)
+  const paperL = paperLightness(zone, hues)
+  const react = reactLightness(zone, hues)
   const accents = paperAccents(zone, hues)
   const p = PAPER_LOOKS[look.mode]
   add('paper', hexOf(g.paper), 'The sheet: the accent hue at 45% saturation (the preview and the Draft page).')
   add('paper-soft', hexOf(g.soft), 'A sheet 2 points toward the text.')
-  add('paper-field', hexOf(hsl(pal.accent.h, 45, look.paperL + 3 * p.dir)), 'An input on the sheet: 3 points away from the text.')
-  add('paper-line', hexOf(hsl(pal.accent.h, 18, look.paperL - 13 * p.dir)), 'Rules and borders on the sheet.')
+  add('paper-field', hexAlpha(BLACK, SINK_ALPHAS[1] * shadeK(look.mode)), 'An input on the sheet: a recess of what it sits on (ov-sink-1), not a lighter box.')
+  add('paper-line', hexOf(hsl(pal.accent.h, 18, paperL - 13 * p.dir)), 'Rules and borders on the sheet.')
   add('page', hexOf(g.page), 'The chapter page (Outline and Draft): the theme hue, 4 points toward the text from the sheet.')
   g.frames.forEach((f, i) => add(`frame-${i + 1}`, hexOf(f), `Nested card ${i + 1} (arc, chapter, act, scene, moment): ${p.frames[i]} points from the sheet, one step deeper than the one it sits in.`))
   add('paper-ink', hexOf(inks.ink), 'Text on the page.')
@@ -90,8 +92,8 @@ export function zoneColorTokens(zone: ZoneKey, pal: ZonePalette = DEFAULT_PALETT
   add('paper-error', hexOf(accents.error), 'The page\'s error text: the alert colour moved only as far as it needs to read on the page.')
   add('paper-like', hexOf(accents.like), 'The like heart: the accent hue, moved to read on its bar.')
   add('paper-dislike', hexOf(accents.dislike), 'The dislike heart: the alert hue, moved to read on its bar.')
-  LIKE_BAR_SATURATIONS.forEach((s, i) => add(`like-bar-${i + 1}`, hexOf(hsl(pal.accent.h, s, p.react)), `The like bar at strength ${i + 1}: the accent hue, saturation rising with the reaction.`))
-  DISLIKE_BAR_SATURATIONS.forEach((s, i) => add(`dislike-bar-${i + 1}`, hexOf(hsl(pal.alert.h, s, p.react)), `The dislike bar at strength ${i + 1}: the alert hue, saturation rising with the reaction.`))
+  LIKE_BAR_SATURATIONS.forEach((s, i) => add(`like-bar-${i + 1}`, hexOf(hsl(pal.accent.h, s, react)), `The like bar at strength ${i + 1}: the accent hue, saturation rising with the reaction.`))
+  DISLIKE_BAR_SATURATIONS.forEach((s, i) => add(`dislike-bar-${i + 1}`, hexOf(hsl(pal.alert.h, s, react)), `The dislike bar at strength ${i + 1}: the alert hue, saturation rising with the reaction.`))
 
   // ---- level panels: the flat fill of a hue (white text), and the shades nested inside it
   for (const h of SAMPLE_HUES) {
@@ -100,14 +102,14 @@ export function zoneColorTokens(zone: ZoneKey, pal: ZonePalette = DEFAULT_PALETT
   const book = rgbOf(fillHsl(DEFAULT_BOOK_HUE, { s: colors.accent.s, l: colors.accent.l }))
   ;[90, 80, 70, 60].forEach((pct, i) => add(`level-fill-${i + 1}`, hex(mixRgb(book, pct, BLACK)), `What sits inside a level (shown at the default book hue, ${DEFAULT_BOOK_HUE}°): the fill mixed with ${100 - pct}% black, one step deeper each time, ending in light inputs.`))
   add('level-ink', '#ffffff', 'Text on a level panel: always white.')
-  add('level-ink-soft', hexAlpha(WHITE, 0.92), 'The ink of the level at 92%: arc tab labels, the marker on an edited note, a progress bar fill.')
+  add('level-ink-soft', hexAlpha(WHITE, 0.92), 'The ink of the level at 92%: arc tab labels, the marker on an edited note. (A progress or meter fill is the accent of the user, never the white ink.)')
   add('level-wash-lo', hexAlpha(WHITE, 0.1), 'The faintest wash on a level: the ink at 10% (a hovered row, a chapter in the draft list).')
   add('level-wash', hexAlpha(WHITE, 0.16), 'A control on a level: the ink at 16% (header buttons, the level toggle on hover, a tab on hover).')
   add('level-wash-hi', hexAlpha(WHITE, 0.28), 'A control on a level when hovered: the ink at 28%.')
   add('level-line', hexAlpha(WHITE, 0.18), 'A rule on a level: the ink at 18%.')
-  add('level-input', hexOf(hsl(pal.theme.h, 28, 96)), 'The light input on a level (the field, the quick search, an inline add): the theme hue, near white.')
-  add('level-input-ink', hexOf(hsl(pal.theme.h, 30, 10)), 'Text in a light input on a level.')
-  add('level-input-hint', hexOf(hsl(pal.theme.h, 12, 42)), 'Placeholder text in a light input on a level.')
+  add('level-input', hexAlpha(BLACK, SINK_ALPHAS[2] * shadeK(look.mode)), 'An input on a level (the field, the quick search, an inline add): a recess of the fill (ov-sink-2), never a light box.')
+  add('level-input-ink', '#ffffff', 'Text in an input on a level: the white ink of the level.')
+  add('level-input-hint', hexAlpha(WHITE, 0.8), 'Placeholder text in an input on a level: the white ink at 80%.')
   for (const tone of ['day', 'night'] as const) {
     const t = pageTone(tone, pal.theme.h, pal.accent.h)
     add(`page-${tone}`, hexOf(t.page), `The Preview page in its ${tone} tone: the ${tone === 'day' ? 'Day' : 'Night'} paper in the theme hue, whatever zone the app is in.`)

@@ -4,11 +4,11 @@ import { levelPairs } from './levelContrast'
 import { panelFill, panelPairs } from './panelColors'
 import { OFF_SKY_SATURATION, skyLook } from './skyLook'
 import {
-  BLACK, TEXT_TARGET, WHITE, mixRgb, oklchHueOf, oklchToRgb, over, ratioOf, ratioOfRgb, rgbOf, type RGB,
+  BLACK, TEXT_TARGET, WHITE, boundLightness, mixRgb, oklchHueOf, oklchToRgb, over, ratioOf, ratioOfRgb, rgbOf, type RGB,
 } from './readable'
 import {
   ANSWER_KIND_ALPHA, BLOCK_MIX, CAL_STEPS, ROLE_COLOR, ROLE_HUES, DISLIKE_BAR_SATURATIONS, FACET_COLOR, INK_STRENGTH, LIFT_ALPHA, LIKE_BAR_SATURATIONS, NAV_CHIP_INK_ALPHA, PAPER_LOOKS, PLOT_SUBTLE_ALPHA, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
-  fillInk, pageTone, paperAccents, paperGrounds, paperInks, resolvePalette, shadeK, toneMarks, zoneInk,
+  fillInk, pageTone, paperAccents, paperGrounds, paperInks, paperLightness, reactLightness, resolvePalette, shadeK, surfaceAt, toneMarks, zoneInk,
 } from './zoneLooks'
 import type { ZoneKey, ZonePalette } from './types'
 
@@ -55,7 +55,7 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     ['sidebar-2', SURFACE_OFFSETS[4]], ['raised-a', SURFACE_OFFSETS[5]], ['raised-b', SURFACE_OFFSETS[6]], ['raised-active', SURFACE_OFFSETS[7]], ['raised', SURFACE_OFFSETS[8]],
   ]
   for (const [name, offset] of surfaces) {
-    const surface = rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + offset, 0, 100)))
+    const surface = rgbOf(surfaceAt(colors.theme, offset))
     for (const [suffix, bg] of [['', surface], [' under a recess', over(BLACK, sinkDeepest, surface)]] as Array<[string, RGB]>) {
       add(`ink/${name}${suffix ? '/sunk' : ''}`, 'Theme surfaces', `Ink on surface-${name}${suffix}`, 'ui', ink, bg)
       add(`ink-muted/${name}${suffix ? '/sunk' : ''}`, 'Theme surfaces', `Muted ink on surface-${name}${suffix}`, 'text', over(ink, strength.muted / 100, bg), bg)
@@ -66,7 +66,7 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   // ---- the Schedule console's role stripes and dots (UUI U5, schedule/roleSchedule.scss): each role's colour on a block (the base surface under the
   // middle recess, --ov-sink-2) and on the panel (the base surface), the role's hue mixed toward the zone's ink so it reads on any theme; the worst role.
   {
-    const base = rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l, 0, 100)))
+    const base = rgbOf(surfaceAt(colors.theme, 0))
     const sunk = over(BLACK, SINK_ALPHAS[2] * shadeK(look.mode), base)
     let worst = Infinity
     for (const h of Object.values(ROLE_HUES)) {
@@ -96,7 +96,8 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
 
   // ---- text on the accent, alert and accent 2 fills (and their hover / dim shades)
   const onAccent = fillInk(colors.accent, hues.theme)
-  const shade = (c: HSL, step: number, dir: 1 | -1, s = c.s) => rgbOf(hsl(c.h, s, clamp(c.l + step * dir, 0, 100)))
+  // theme.scss clamps a fill's shades off black and white (lightnessBounds), as here.
+  const shade = (c: HSL, step: number, dir: 1 | -1, s = c.s) => rgbOf(boundLightness(hsl(c.h, s, clamp(c.l + step * dir, 0, 100))))
   add('on-accent/accent', 'Fills', 'Text on the accent', 'text', rgbOf(onAccent.ink), rgbOf(colors.accent))
   add('on-accent/hover', 'Fills', 'Text on the accent, hovered', 'text', rgbOf(onAccent.ink), shade(colors.accent, 12, onAccent.dir))
   add('on-accent/dim', 'Fills', 'Text on the dimmed accent', 'text', rgbOf(onAccent.ink), shade(colors.accent, 14, onAccent.dir, colors.accent.s - 20))
@@ -116,14 +117,18 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
 
   // ---- the Writer's paper
   const grounds = paperGrounds(zone, hues)
-  const inks = paperInks(zone, hues.theme)
-  const pg: Array<[string, HSL]> = [['paper', grounds.paper], ['paper-soft', grounds.soft], ['page', grounds.page], ['field', grounds.field], ...grounds.frames.map((f, i): [string, HSL] => [`frame-${i + 1}`, f])]
+  const inks = paperInks(zone, hues)
+  // An input is a recess (--paper-field): measured over the sheet and over the deepest card.
+  const pg: Array<[string, RGB]> = [
+    ['paper', rgbOf(grounds.paper)], ['paper-soft', rgbOf(grounds.soft)], ['page', rgbOf(grounds.page)], ['field', grounds.field], ['field-deep', grounds.fieldDeep],
+    ...grounds.frames.map((f, i): [string, RGB] => [`frame-${i + 1}`, rgbOf(f)]),
+  ]
   const inkRgb = rgbOf(inks.ink)
   for (const [gname, ground] of pg) {
-    const bg = rgbOf(ground)
+    const bg = ground
     for (const key of ['ink', 'ink2', 'label', 'muted', 'placeholder'] as const) {
       // A placeholder shows only in an input (the field), or on the sheet.
-      if (key === 'placeholder' && !['field', 'paper', 'paper-soft', 'page'].includes(gname)) continue
+      if (key === 'placeholder' && !['field', 'field-deep', 'paper', 'paper-soft', 'page'].includes(gname)) continue
       add(`paper-${key}/${gname}`, 'Paper', `Paper ${key} on ${gname}`, 'text', rgbOf(inks[key]), bg)
     }
     // The page's own muted text (--wr-page-muted): the ink at 88%.
@@ -133,16 +138,16 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   }
   const accents = paperAccents(zone, hues)
   for (const [gname, ground] of pg.filter(([n]) => ['paper', 'paper-soft', 'page', 'field', 'frame-1'].includes(n))) {
-    add(`paper-error/${gname}`, 'Paper', `Page error text on ${gname}`, 'text', rgbOf(accents.error), rgbOf(ground))
+    add(`paper-error/${gname}`, 'Paper', `Page error text on ${gname}`, 'text', rgbOf(accents.error), ground)
   }
 
   // ---- reaction bars (icons, 3:1): the like heart on its three fills, the dislike heart on the alert's three
-  const react = PAPER_LOOKS[look.mode].react
+  const react = reactLightness(zone, hues)
   for (const s of LIKE_BAR_SATURATIONS) add(`like/${s}`, 'Reactions', `Like heart on its fill (S ${s})`, 'ui', rgbOf(accents.like), rgbOf(hsl(hues.accent, s, react)))
   for (const s of DISLIKE_BAR_SATURATIONS) add(`dislike/${s}`, 'Reactions', `Dislike heart on its fill (S ${s})`, 'ui', rgbOf(accents.dislike), rgbOf(hsl(hues.alert, s, react)))
 
   // ---- edge tabs: the tab's ink on the page edge, and on a level's colour (here the theme's own hue) as its background
-  const leaf = grounds.frames.length ? rgbOf(hsl(hues.theme, look.themeS, look.paperL - 4 * PAPER_LOOKS[look.mode].dir)) : WHITE
+  const leaf = grounds.frames.length ? rgbOf(hsl(hues.theme, look.themeS, paperLightness(zone, hues) - 4 * PAPER_LOOKS[look.mode].dir)) : WHITE
   const tab = tabColors(zone, hues.theme, hues.theme)
   add('tab-ink/leaf', 'Edge tabs', 'Edge tab text on the page edge', 'text', rgbOf(tab.ink), leaf)
   add('tab-ink/active', 'Edge tabs', 'Edge tab text on its accent', 'text', rgbOf(tab.ink), rgbOf(tab.bg))
@@ -150,7 +155,7 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   // ---- a hovered or pressed surface: the ink lifts the surface by 8, 14 or 22% (--ov-lift-1..3), the deepest of which is measured
   const lifted = (surface: RGB) => over(ink, LIFT_ALPHA, surface)
   for (const [name, offset] of [['base', 0], ['deep', SURFACE_OFFSETS[2]]] as Array<[string, number]>) {
-    const bg = lifted(rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + offset, 0, 100))))
+    const bg = lifted(rgbOf(surfaceAt(colors.theme, offset)))
     add(`ink/lift/${name}`, 'Hover and pressed', `Ink on surface-${name} lifted 22%`, 'text', ink, bg)
     add(`ink-muted/lift/${name}`, 'Hover and pressed', `Muted ink on surface-${name} lifted 22%`, 'text', over(ink, strength.muted / 100, bg), bg)
   }
@@ -170,8 +175,8 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   // on them as a fill is the 'Fills' pairs (and the neutral tone's here); as a mark (a face, a vote's glyph, a check mark: icons, 3:1) each tone is fitted
   // (toneMarks) to read on the sidebar's two surfaces and under a field's recess.
   const sidebars: Array<[string, RGB]> = [
-    ['sidebar-1', rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + SIDEBAR_SHADE_1[look.mode], 0, 100)))],
-    ['sidebar-2', rgbOf(hsl(hues.theme, colors.theme.s, clamp(colors.theme.l + SURFACE_OFFSETS[4], 0, 100)))],
+    ['sidebar-1', rgbOf(surfaceAt(colors.theme, SIDEBAR_SHADE_1[look.mode]))],
+    ['sidebar-2', rgbOf(surfaceAt(colors.theme, SURFACE_OFFSETS[4]))],
   ]
   add('tone-mid-ink', 'Inbox tones', 'Ink on the neutral tone', 'text', ink, over(ink, 0.34, sidebars[1][1]))
   const marks = toneMarks(zone, colors.theme, colors.accent2, colors.alert)

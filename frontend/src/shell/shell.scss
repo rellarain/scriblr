@@ -9,7 +9,7 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 10%));
+  background-color: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 10%), var(--color-theme-l-max, 100%)));
 }
 .shellBarRow {
   height: 60px;
@@ -33,11 +33,11 @@
   margin: 0;
   border: 0;
   cursor: pointer;
-  background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  background: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 20%), var(--color-theme-l-max, 100%)));
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
 }
 .scheduleStripBlock { position: absolute; top: 0; bottom: 0; background: var(--rs-role); }
-.scheduleStripNow { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--ink); }
+.scheduleStripNow { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--user-accent, var(--accent)); }
 
 // --- Under the bar: the side interfaces and the centre, side by side. ---
 .shellBody {
@@ -80,7 +80,7 @@
   z-index: 4;
   display: flex;
   flex-direction: column;
-  background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
+  background-color: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 20%), var(--color-theme-l-max, 100%)));
   transform: translateY(-100%);
   visibility: hidden;
   transition: transform 0.6s, visibility 0s linear 0.6s;
@@ -107,13 +107,15 @@
 // --- HUI's and AUI's colours (the shell round, SH3: shell-v1.md, Colours). An interface's rail, panel and consoles are all its own accent (HUI
 // accent 2, AUI accent 1), with no theme surfaces inside. The theme's tokens are pointed at the panel's colour (tokens.ts --pnl-*: the accent
 // held dark enough that white text reads on it and on every step of it, panelColors.ts), and theme.scss re-derives the surfaces from it
-// (.shellScope): opaque steps of the one colour, white ink, and white for what is the accent elsewhere, with the panel's deepest step on it.
+// (.shellScope): opaque steps of the one colour, white ink, and a light step of its hue for what is the accent elsewhere, with the panel's deepest step on it.
 // White washes and black recesses each sit on these opaque steps, never on each other. A console is a step deeper than the panel, its title
 // bar deeper still; the open console's rail button takes the console's step and meets it across the rail's edge. ---
 .shellScope {
   --color-theme-h: var(--pnl-h);
   --color-theme-s: var(--pnl-s);
   --color-theme-l: var(--pnl-l);
+  --color-theme-l-min: var(--pnl-l-min);
+  --color-theme-l-max: var(--pnl-l-max);
   --theme-fill-cap: var(--pnl-l);
   --ink: hsl(0, 0%, 100%);
   --ink-muted-a: 90%;
@@ -122,16 +124,23 @@
   --sidebar-shade-1: -4;
   --fill-dir: -1;
   --away: hsl(0, 0%, 0%);
-  --color-accent-s: 0%;
-  --color-accent-l: 100%;
+  // What is the accent elsewhere is a light step of the panel's hue (panelColors.ts panelLight; never white), its hover HOVER_STEP deeper.
+  --color-accent-h: var(--pnl-h);
+  --color-accent-s: var(--pnl-light-s);
+  --color-accent-l: var(--pnl-light-l);
+  --color-accent-l-min: var(--pnl-light-l-min);
+  --color-accent-l-max: var(--pnl-light-l-max);
   --on-accent: var(--pnl-deep);
   --zone-on-accent: var(--pnl-deep);
-  --user-accent: hsl(0, 0%, 100%);
+  --user-accent: hsl(var(--pnl-h), var(--pnl-light-s), var(--pnl-light-l));
   --user-on-accent: var(--pnl-deep);
   --accent-dir: -1;
   --accent-away: hsl(0, 0%, 0%);
-  --color-accent2-s: 0%;
-  --color-accent2-l: 100%;
+  --color-accent2-h: var(--pnl-h);
+  --color-accent2-s: var(--pnl-light-s);
+  --color-accent2-l: var(--pnl-light-l);
+  --color-accent2-l-min: var(--pnl-light-l-min);
+  --color-accent2-l-max: var(--pnl-light-l-max);
   --on-accent2: var(--pnl-deep);
   --accent2-dir: -1;
   --accent2-away: hsl(0, 0%, 0%);
@@ -143,8 +152,10 @@
   --gt-fill: var(--surface-side);
   --gt-title-fill: var(--surface-deep);
   color: var(--ink);
-  &--a1 { --pnl-h: var(--pnl-a1-h); --pnl-s: var(--pnl-a1-s); --pnl-l: var(--pnl-a1-l); --pnl-deep: var(--pnl-a1-deep); --console-fill: var(--surface-deep); }
-  &--a2 { --pnl-h: var(--pnl-a2-h); --pnl-s: var(--pnl-a2-s); --pnl-l: var(--pnl-a2-l); --pnl-deep: var(--pnl-a2-deep); --console-fill: var(--surface-side); }
+  &--a1 { --pnl-h: var(--pnl-a1-h); --pnl-s: var(--pnl-a1-s); --pnl-l: var(--pnl-a1-l); --pnl-deep: var(--pnl-a1-deep); --pnl-l-min: var(--pnl-a1-l-min); --pnl-l-max: var(--pnl-a1-l-max);
+    --pnl-light-s: var(--pnl-a1-light-s); --pnl-light-l: var(--pnl-a1-light-l); --pnl-light-l-min: var(--pnl-a1-light-l-min); --pnl-light-l-max: var(--pnl-a1-light-l-max); --console-fill: var(--surface-deep); }
+  &--a2 { --pnl-h: var(--pnl-a2-h); --pnl-s: var(--pnl-a2-s); --pnl-l: var(--pnl-a2-l); --pnl-deep: var(--pnl-a2-deep); --pnl-l-min: var(--pnl-a2-l-min); --pnl-l-max: var(--pnl-a2-l-max);
+    --pnl-light-s: var(--pnl-a2-light-s); --pnl-light-l: var(--pnl-a2-light-l); --pnl-light-l-min: var(--pnl-a2-light-l-min); --pnl-light-l-max: var(--pnl-a2-light-l-max); --console-fill: var(--surface-side); }
 }
 // Lighter washes than the theme's, so a white label reads on the strongest (panelColors.ts PANEL_LIFT_ALPHAS). Doubled: theme.scss declares the
 // theme's own washes on .shellScope too, and this must win whichever stylesheet comes first.
@@ -199,7 +210,7 @@
   justify-content: center;
   &:hover:not(:disabled) { background: var(--rail-hover); }
   &:disabled { opacity: 0.5; cursor: default; }
-  &:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
 }
 .shellRailBadge {
   position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
@@ -220,7 +231,7 @@
   box-shadow: inset 0 0 0 2px var(--rail-ink);
   color: var(--rail-ink);
   &:hover { background: var(--rail-hover); }
-  &:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
 }
 // The queue meter: 40 x 120, the chats as segments stacked up from its foot (no icon by design), in a recess of the rail: chats in progress in
 // the ink, waiting ones in a wash of it, escalated ones (tier 2 and up) in the alert, solid in progress and paler waiting. Its name says it all.
@@ -236,26 +247,27 @@
   border-radius: 4px;
   overflow: hidden;
   background: var(--ov-sink-2);
-  &:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: 3px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 3px; }
 }
 .queueMeterSegment {
   width: 100%;
   flex: 0 0 auto;
   min-height: 0;
   &--activeAdmin { background: var(--alert); }
-  &--activeStandard { background: var(--rail-ink); }
+  // A standard request is the user's accent (the rail's ink, solid, would be white: colour-zones.md), an admin one the alert.
+  &--activeStandard { background: var(--user-accent, var(--accent)); }
   &--pendingAdmin { background: color-mix(in srgb, var(--alert) 55%, transparent); }
-  &--pendingStandard { background: color-mix(in srgb, var(--rail-ink) 45%, transparent); }
+  &--pendingStandard { background: color-mix(in srgb, var(--user-accent, var(--accent)) 45%, transparent); }
 }
-// Today's helper time: the work and break meters standing side by side (a fill rising in the rail's ink; a break used past what was earned
-// is striped), and Start or End a break under them.
+// Today's helper time: the work and break meters standing side by side (a fill rising in the user's accent; a break used past what was
+// earned is striped), and Start or End a break under them.
 .workMeters { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .workMeterPair { display: flex; gap: 8px; }
 .workMeter { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .workMeterBar { position: relative; display: block; width: 10px; height: 56px; background: color-mix(in srgb, var(--rail-ink) 22%, transparent); }
 .workMeterFill {
-  position: absolute; left: 0; right: 0; bottom: 0; display: block; background: var(--rail-ink); transition: height 0.4s;
-  &--over { background: repeating-linear-gradient(0deg, var(--rail-ink) 0 3px, transparent 3px 6px); }
+  position: absolute; left: 0; right: 0; bottom: 0; display: block; background: var(--user-accent, var(--accent)); transition: height 0.4s;
+  &--over { background: repeating-linear-gradient(0deg, var(--user-accent, var(--accent)) 0 3px, transparent 3px 6px); }
 }
 .workMeterLabel { font-size: 9px; font-weight: 700; line-height: 11px; }
 
@@ -308,7 +320,7 @@
   width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
   display: flex; align-items: center; justify-content: center;
   &:hover { background: var(--ov-sink-2); }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
 }
 .shellFrameBody { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
 
@@ -334,7 +346,7 @@
   margin-left: auto; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
   display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
   &:hover { background: var(--ov-sink-2); }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
 }
 .miniCardBody { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; }
 .miniDash {
@@ -349,7 +361,7 @@
   width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 0; text-align: left; cursor: pointer;
   background: var(--surface-raised-active); color: var(--ink);
   &:hover { box-shadow: inset 0 0 0 2px var(--accent); }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
   &--unread b { font-weight: 800; }
 }
 .miniRowText {

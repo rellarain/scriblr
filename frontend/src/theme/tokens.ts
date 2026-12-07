@@ -1,7 +1,8 @@
 import type { HSL } from './contrast'
-import { fillDirection, fillInk, INK_STRENGTH, PAPER_LOOKS, SIDEBAR_SHADE_1, ZONE_LOOKS, pageTone, paperAccents, resolvePalette, toneMarks, zoneInk } from './zoneLooks'
+import { fillDirection, fillInk, INK_STRENGTH, PAPER_LOOKS, SIDEBAR_SHADE_1, ZONE_LOOKS, pageTone, paperAccents, paperInks, paperLightness, reactLightness, resolvePalette, toneMarks, zoneInk } from './zoneLooks'
+import { lightnessBounds } from './readable'
 import { fillCap } from './bookColors'
-import { panelDeepCss, panelFill } from './panelColors'
+import { panelDeepCss, panelFill, panelLight } from './panelColors'
 import type { Role, ZoneKey, ZonePalette } from './types'
 
 // Turns a zone's hues into the CSS custom properties the app is styled with.
@@ -32,8 +33,25 @@ export function deriveTokens(pal: ZonePalette, role: Role, zone: ZoneKey): Theme
   const accents = paperAccents(zone, { theme: pal.theme.h, accent: pal.accent.h, alert: pal.alert.h })
   const tones = toneMarks(zone, colors.theme, accent2, colors.alert)
   const away = (d: 1 | -1) => (d > 0 ? 'hsl(0, 0%, 100%)' : 'hsl(0, 0%, 0%)')
+  const paperHues = { theme: pal.theme.h, accent: pal.accent.h, alert: pal.alert.h }
+  const paperInk = paperInks(zone, paperHues)
+  // How dark and how light each colour may be drawn (readable.ts): theme.scss clamps the surfaces and the fills' hover and dim shades to these,
+  // so none is black or white.
+  const bounds = (name: string, c: HSL): ThemeVars => {
+    const b = lightnessBounds(c.h, c.s)
+    return { [`--${name}-l-min`]: `${b.min}%`, [`--${name}-l-max`]: `${b.max}%` }
+  }
+  // A panel's own bounds, and its light control (what is the accent elsewhere: panelColors.ts panelLight) with its bounds.
+  const panelBounds = (key: string, fill: HSL): ThemeVars => {
+    const light = panelLight(fill)
+    return { ...bounds(`pnl-${key}`, fill), [`--pnl-${key}-light-s`]: `${light.s}%`, [`--pnl-${key}-light-l`]: `${light.l}%`, ...bounds(`pnl-${key}-light`, light) }
+  }
 
   return {
+    ...bounds('color-theme', colors.theme),
+    ...bounds('color-accent', colors.accent),
+    ...bounds('color-accent-dim', { ...colors.accent, s: Math.max(0, colors.accent.s - 20) }),
+    ...bounds('color-accent2', accent2),
     '--color-theme-h': String(colors.theme.h),
     '--color-theme-s': `${colors.theme.s}%`,
     '--color-theme-l': `${colors.theme.l}%`,
@@ -53,10 +71,12 @@ export function deriveTokens(pal: ZonePalette, role: Role, zone: ZoneKey): Theme
     '--pnl-a1-s': `${panel1.s}%`,
     '--pnl-a1-l': `${panel1.l}%`,
     '--pnl-a1-deep': panelDeepCss(panel1),
+    ...panelBounds('a1', panel1),
     '--pnl-a2-h': String(panel2.h),
     '--pnl-a2-s': `${panel2.s}%`,
     '--pnl-a2-l': `${panel2.l}%`,
     '--pnl-a2-deep': panelDeepCss(panel2),
+    ...panelBounds('a2', panel2),
     '--ink': hsl(ink),
     '--ink-muted-a': `${INK_STRENGTH[look.mode].muted}%`,
     '--ink-faint-a': `${INK_STRENGTH[look.mode].faint}%`,
@@ -85,14 +105,14 @@ export function deriveTokens(pal: ZonePalette, role: Role, zone: ZoneKey): Theme
     // The sidebar divider's (and AUI's) own surface -- see SIDEBAR_SHADE_1.
     '--sidebar-shade-1': String(SIDEBAR_SHADE_1[look.mode]),
     // The Writer's page.
-    '--paper-l': `${look.paperL}%`,
+    '--paper-l': `${paperLightness(zone, paperHues)}%`,
     '--paper-dir': String(paper.dir),
-    '--paper-ink-l': `${paper.ink}%`,
-    '--paper-ink2-l': `${paper.ink2}%`,
-    '--paper-label-l': `${paper.label}%`,
-    '--paper-muted-l': `${paper.muted}%`,
-    '--paper-placeholder-l': `${paper.placeholder}%`,
-    '--paper-react-l': `${paper.react}%`,
+    '--paper-ink-l': `${paperInk.ink.l}%`,
+    '--paper-ink2-l': `${paperInk.ink2.l}%`,
+    '--paper-label-l': `${paperInk.label.l}%`,
+    '--paper-muted-l': `${paperInk.muted.l}%`,
+    '--paper-placeholder-l': `${paperInk.placeholder.l}%`,
+    '--paper-react-l': `${reactLightness(zone, paperHues)}%`,
     // The nested cards' steps from the page (frame 1..5), the page's error text and the two hearts, each fitted to read.
     '--paper-pg': `${paper.page}%`,
     '--paper-f1': `${paper.frames[0]}%`,

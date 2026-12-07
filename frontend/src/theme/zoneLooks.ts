@@ -1,6 +1,6 @@
 import { inkColor, type HSL } from './contrast'
 import {
-  BLACK, TEXT_TARGET, UI_TARGET, bestInk, fitFill, fitLightness, over, ratioOf, ratioOfRgb, rgbOf,
+  BLACK, TEXT_TARGET, UI_TARGET, bestInk, boundLightness, fitFill, fitLightness, isBlackOrWhite, over, ratioOf, ratioOfRgb, rgbOf, type RGB,
 } from './readable'
 import type { PaletteKey, ZoneKey, ZonePalette } from './types'
 
@@ -90,6 +90,10 @@ export const shadeK = (mode: ZoneMode): number => (mode === 'dark' ? 1 : 0.55)
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
+// A surface of the theme: its offset from the theme's lightness, held off black and white (readable.ts, lightnessBounds; theme.scss clamps
+// the same way with --color-theme-l-min and --color-theme-l-max). Night's deepest surface, 20 points under a dark theme, would be black.
+export const surfaceAt = (theme: HSL, offset: number): HSL => boundLightness({ ...theme, l: clamp(theme.l + offset, 0, 100) })
+
 // The deepest lift overlay (--ov-lift-3: the ink at 22%) a surface carries on hover or press.
 export const LIFT_ALPHA = 0.22
 // The strength of the ink of the kind label on the card of an inherited answer (a recess, --ov-sink-1, in its field group's recess), which is fainter than
@@ -119,7 +123,7 @@ function surfacesRead(hue: number, look: ZoneLook, themeL: number): boolean {
   const { muted, faint } = INK_STRENGTH[look.mode]
   const offsets = [...SURFACE_OFFSETS, SIDEBAR_SHADE_1[look.mode]]
   for (const offset of offsets) {
-    const surface = rgbOf({ h: hue, s: look.themeS, l: clamp(themeL + offset, 0, 100) })
+    const surface = rgbOf(surfaceAt({ h: hue, s: look.themeS, l: themeL }, offset))
     for (const sink of SINK_ALPHAS) {
       const bg = over(BLACK, sink * shadeK(look.mode), surface)
       for (const strength of [100, muted, faint]) {
@@ -129,7 +133,7 @@ function surfacesRead(hue: number, look: ZoneLook, themeL: number): boolean {
   }
   // A hovered or pressed surface (the ink lifts it by up to LIFT_ALPHA): measured on the base and the deep surface.
   for (const offset of [0, SURFACE_OFFSETS[2]]) {
-    const surface = rgbOf({ h: hue, s: look.themeS, l: clamp(themeL + offset, 0, 100) })
+    const surface = rgbOf(surfaceAt({ h: hue, s: look.themeS, l: themeL }, offset))
     const bg = over(ink, LIFT_ALPHA, surface)
     for (const strength of [100, muted]) {
       if (ratioOfRgb(over(ink, strength / 100, bg), bg) < TEXT_TARGET) return false
@@ -176,30 +180,68 @@ export const PAPER_LOOKS: Record<ZoneMode, PaperLook> = {
 }
 
 export interface PaperHues { theme: number; accent: number; alert: number }
-// The page grounds: the sheet (`--paper`, `--paper-soft`), the Writer's chapter page and its fields and nested cards, which are the theme's hue.
-export interface PaperGrounds { paper: HSL; soft: HSL; page: HSL; field: HSL; frames: HSL[] }
+
+// The sheet's lightness for these hues: the zone's own (paperL), moved the least that keeps the sheet and every ground stepped from it off
+// white on a light zone and off black on a dark one (readable.ts; the user, 2026-12-06): a light sheet a little deeper, a dark one a little lighter.
+const paperLCache = new Map<string, number>()
+export function paperLightness(zone: ZoneKey, hues: Pick<PaperHues, 'theme' | 'accent'>): number {
+  const key = `${zone}/${hues.theme}/${hues.accent}`
+  let l = paperLCache.get(key)
+  if (l === undefined) {
+    const look = ZONE_LOOKS[zone]
+    const p = PAPER_LOOKS[look.mode]
+    const grounds = (at: number): HSL[] => [
+      { h: hues.accent, s: 45, l: at }, { h: hues.accent, s: 30, l: at - 2 * p.dir }, { h: hues.theme, s: look.themeS, l: at - p.page * p.dir },
+      ...p.frames.map(n => ({ h: hues.theme, s: look.themeS, l: at - n * p.dir })),
+    ]
+    l = fitLightness(hues.accent, 45, look.paperL, p.dir === 1 ? -1 : 1, c => grounds(c.l).every(g => !isBlackOrWhite(rgbOf(g))))
+    paperLCache.set(key, l)
+  }
+  return l
+}
+// An input on the paper is a recess of what it sits on (--paper-field: --ov-sink-1), not a lighter box: as a colour, the recess over a ground.
+export const fieldOver = (zone: ZoneKey, ground: HSL): RGB => over(BLACK, SINK_ALPHAS[1] * shadeK(ZONE_LOOKS[zone].mode), rgbOf(ground))
+// The page grounds: the sheet (`--paper`, `--paper-soft`), the Writer's chapter page and its nested cards, which are the theme's hue, and an input
+// (a recess) on the sheet and on the deepest card.
+export interface PaperGrounds { paper: HSL; soft: HSL; page: HSL; field: RGB; fieldDeep: RGB; frames: HSL[] }
 
 // The paper's grounds (theme.scss `--paper`, `--paper-soft`; writer.scss `.wrPage--chapter`: `--wr-page`, `--paper-field`, `--wr-frame-1..5`).
 export function paperGrounds(zone: ZoneKey, hues: Pick<PaperHues, 'theme' | 'accent'>): PaperGrounds {
   const look = ZONE_LOOKS[zone]
   const p = PAPER_LOOKS[look.mode]
-  const at = (h: number, s: number, step: number): HSL => ({ h, s, l: look.paperL - step * p.dir })
+  const paperL = paperLightness(zone, hues)
+  const at = (h: number, s: number, step: number): HSL => ({ h, s, l: paperL - step * p.dir })
+  const frames = p.frames.map(n => at(hues.theme, look.themeS, n))
+  const paper = at(hues.accent, 45, 0)
   return {
-    paper: at(hues.accent, 45, 0),
+    paper,
     soft: at(hues.accent, 30, 2),
     page: at(hues.theme, look.themeS, p.page),
-    field: at(hues.theme, look.themeS, -3),
-    frames: p.frames.map(n => at(hues.theme, look.themeS, n)),
+    field: fieldOver(zone, paper),
+    fieldDeep: fieldOver(zone, frames[frames.length - 1]),
+    frames,
   }
 }
 
-// The inks of the page, as colours (theme.scss `--paper-ink`..`--paper-placeholder`).
-export function paperInks(zone: ZoneKey, themeHue: number): Record<'ink' | 'ink2' | 'label' | 'muted' | 'placeholder', HSL> {
+// The inks of the page, as colours (theme.scss `--paper-ink`..`--paper-placeholder`): each starts at its PAPER_LOOKS lightness and is moved toward
+// the text's side only as far as it needs to read (4.5:1) on every ground it can sit on (the placeholder only in an input or on the sheet).
+export function paperInks(zone: ZoneKey, hues: Pick<PaperHues, 'theme' | 'accent'>): Record<'ink' | 'ink2' | 'label' | 'muted' | 'placeholder', HSL> {
   const p = PAPER_LOOKS[ZONE_LOOKS[zone].mode]
-  return {
-    ink: { h: themeHue, s: 12, l: p.ink }, ink2: { h: themeHue, s: 10, l: p.ink2 }, label: { h: themeHue, s: 8, l: p.label },
-    muted: { h: themeHue, s: 8, l: p.muted }, placeholder: { h: themeHue, s: 6, l: p.placeholder },
-  }
+  const g = paperGrounds(zone, hues)
+  const sheet = [rgbOf(g.paper), rgbOf(g.soft), rgbOf(g.page), g.field, g.fieldDeep]
+  const every = [...sheet, ...g.frames.map(rgbOf)]
+  const dir: 1 | -1 = p.dir === 1 ? -1 : 1
+  // The ink also reads at 88% (the page's own muted text, --wr-page-muted).
+  const fit = (s: number, l: number, grounds: RGB[], strength = 1): HSL =>
+    ({ h: hues.theme, s, l: fitLightness(hues.theme, s, l, dir, c => grounds.every(b => ratioOfRgb(over(rgbOf(c), strength, b), b) >= TEXT_TARGET && ratioOfRgb(rgbOf(c), b) >= TEXT_TARGET)) })
+  return { ink: fit(12, p.ink, every, 0.88), ink2: fit(10, p.ink2, every), label: fit(8, p.label, every), muted: fit(8, p.muted, every), placeholder: fit(6, p.placeholder, sheet) }
+}
+
+// The reaction bars' lightness (`--paper-react-l`): PAPER_LOOKS's, moved the least that keeps all six bars off white (a light zone) or black (a dark one).
+export function reactLightness(zone: ZoneKey, hues: Pick<PaperHues, 'accent' | 'alert'>): number {
+  const p = PAPER_LOOKS[ZONE_LOOKS[zone].mode]
+  const bars = (l: number): HSL[] => [...LIKE_BAR_SATURATIONS.map(s => ({ h: hues.accent, s, l })), ...DISLIKE_BAR_SATURATIONS.map(s => ({ h: hues.alert, s, l }))]
+  return fitLightness(hues.accent, 30, p.react, p.dir === 1 ? -1 : 1, c => bars(c.l).every(b => !isBlackOrWhite(rgbOf(b))))
 }
 
 // The reaction bars' fills at their three strengths: the accent's hue for a like, the alert's for a dislike.
@@ -215,11 +257,12 @@ export function paperAccents(zone: ZoneKey, hues: PaperHues): PaperAccents {
   const p = PAPER_LOOKS[look.mode]
   const g = paperGrounds(zone, hues)
   const dir: 1 | -1 = p.dir === 1 ? -1 : 1 // away from the page: darker on a light sheet
-  const errorGrounds = [g.paper, g.soft, g.page, g.field, g.frames[0]]
-  const errorL = fitLightness(hues.alert, look.alertS, look.alertL, dir, c => errorGrounds.every(b => ratioOf(c, b) >= TEXT_TARGET))
-  const likeBars = LIKE_BAR_SATURATIONS.map(s => ({ h: hues.accent, s, l: p.react }))
+  const errorGrounds = [rgbOf(g.paper), rgbOf(g.soft), rgbOf(g.page), g.field, rgbOf(g.frames[0])]
+  const errorL = fitLightness(hues.alert, look.alertS, look.alertL, dir, c => errorGrounds.every(b => ratioOfRgb(rgbOf(c), b) >= TEXT_TARGET))
+  const react = reactLightness(zone, hues)
+  const likeBars = LIKE_BAR_SATURATIONS.map(s => ({ h: hues.accent, s, l: react }))
   const likeL = fitLightness(hues.accent, 72, look.accentL, dir, c => likeBars.every(b => ratioOf(c, b) >= UI_TARGET))
-  const dislikeBars = DISLIKE_BAR_SATURATIONS.map(s => ({ h: hues.alert, s, l: p.react }))
+  const dislikeBars = DISLIKE_BAR_SATURATIONS.map(s => ({ h: hues.alert, s, l: react }))
   const dislikeL = fitLightness(hues.alert, look.alertS, look.alertL, dir, c => dislikeBars.every(b => ratioOf(c, b) >= UI_TARGET))
   return {
     error: { h: hues.alert, s: look.alertS, l: errorL },
@@ -240,9 +283,10 @@ export function resolvePalette(pal: ZonePalette, zone: ZoneKey): ResolvedPalette
   const look = ZONE_LOOKS[zone]
   const prefer = look.mode === 'dark' ? 'dark' : 'light'
   const dark = darkInk(pal.theme.h)
-  const fill = (h: number, s: number, l: number) => fitFill({ h, s, l }, LIGHT_INK, dark, prefer).fill
+  // Held off black and white too (a bright, pale fill would be white); its ink still reads there, by a wide margin.
+  const fill = (h: number, s: number, l: number) => boundLightness(fitFill({ h, s, l }, LIGHT_INK, dark, prefer).fill)
   const resolved: ResolvedPalette = {
-    theme: { h: pal.theme.h, s: look.themeS, l: themeLightness(pal.theme.h, look) },
+    theme: boundLightness({ h: pal.theme.h, s: look.themeS, l: themeLightness(pal.theme.h, look) }),
     accent: fill(pal.accent.h, look.accentS, look.accentL),
     alert: fill(pal.alert.h, look.alertS, look.alertL),
     accent2: fill(pal.accent2.h, look.accentS, look.accentL),
@@ -266,15 +310,16 @@ export function pageTone(tone: 'day' | 'night', theme: number, accent: number): 
   const zone: ZoneKey = tone
   const look = ZONE_LOOKS[zone]
   const p = PAPER_LOOKS[look.mode]
-  const inks = paperInks(zone, theme)
+  const inks = paperInks(zone, { theme, accent })
   const toward: 1 | -1 = p.dir === 1 ? 1 : -1 // away from the text: lighter on the Day page, darker on the Night page
-  const highlight = ([s, l]: [number, number]): HSL => ({
+  // Held off white and black (a pale highlight on the Day page would be white); the text reads there with room to spare (the audit measures it).
+  const highlight = ([s, l]: [number, number]): HSL => boundLightness({
     h: accent, s, l: fitLightness(accent, s, l, toward, c => ratioOf(inks.ink, c) >= TEXT_TARGET && ratioOf(inks.muted, c) >= TEXT_TARGET),
   })
   return {
     page: paperGrounds(zone, { theme, accent }).page,
     ink: inks.ink,
-    line: { h: theme, s: look.themeS, l: look.paperL - 18 * p.dir },
+    line: { h: theme, s: look.themeS, l: paperLightness(zone, { theme, accent }) - 18 * p.dir },
     muted: inks.muted,
     hover: highlight(HIGHLIGHT_START[tone].hover),
     selected: highlight(HIGHLIGHT_START[tone].selected),
@@ -288,7 +333,7 @@ export function pageTone(tone: 'day' | 'night', theme: number, accent: number): 
 export function toneMarks(zone: ZoneKey, theme: HSL, yes: HSL, no: HSL): Record<'yes' | 'no' | 'mid', HSL> {
   const look = ZONE_LOOKS[zone]
   const grounds = [SIDEBAR_SHADE_1[look.mode], SURFACE_OFFSETS[4]].flatMap(offset => {
-    const surface = rgbOf({ h: theme.h, s: theme.s, l: clamp(theme.l + offset, 0, 100) })
+    const surface = rgbOf(surfaceAt(theme, offset))
     return [surface, over(BLACK, SINK_ALPHAS[SINK_ALPHAS.length - 1] * shadeK(look.mode), surface)]
   })
   const toward: 1 | -1 = look.mode === 'dark' ? 1 : -1

@@ -30,13 +30,13 @@
   // A row for the book and one for each arc: its name, its date and what the date asks.
   .wrBookGoalsDates { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 150px) minmax(0, 1fr); align-items: center; gap: var(--space-3) var(--space-4); }
   .wrBookGoalsPart { font-size: var(--text-ui); font-weight: 700; overflow-wrap: anywhere; }
-  // Within reach and done: inverted, like a chosen button. Above the pace and past the date: ringed in the ink.
+  // Within reach and done: the user's accent, like a chosen button. Above the pace and past the date: ringed in the ink.
   .wrBookGoalsTag { padding: 1px var(--space-3); font-size: var(--text-small); font-weight: 700; white-space: nowrap; }
-  .wrBookGoalsTag--reach, .wrBookGoalsTag--done { background: var(--level-ink); color: var(--wr-fill-4); }
+  .wrBookGoalsTag--reach, .wrBookGoalsTag--done { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); }
   .wrBookGoalsTag--above, .wrBookGoalsTag--past { color: var(--level-ink); box-shadow: inset 0 0 0 1px var(--level-ink); }
 
   // The timeline: a month scale, then a row for each part (or the book): done up to today, solid at the faster pace, hatched up to the
-  // slower, a tall mark at a date, a dashed line at today.
+  // slower, a tall mark at a date (all in the user's accent), a dashed line at today.
   .wrBookTimeline { display: flex; flex-direction: column; gap: var(--space-3); .wrLabel { margin: 0; } }
   .wrBookTimelineGrid { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); align-items: center; gap: var(--space-3) var(--space-4); }
   // The months, the year under the first and under each January.
@@ -48,18 +48,18 @@
   .wrBookTimelineYear--narrow { display: none; }
   .wrBookTimelineLabel { font-size: var(--text-ui); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wrBookTimelineTrack { position: relative; height: 22px; background: var(--ov-sink-3); > span { position: absolute; top: 4px; bottom: 4px; } }
-  .wrBookTimelineTrack > .wrBookTimelineDone { background: var(--level-ink); }
-  .wrBookTimelineTrack > .wrBookTimelineLikely { background: var(--level-ink); }
-  .wrBookTimelineTrack > .wrBookTimelineRange { background: repeating-linear-gradient(135deg, var(--level-ink) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--level-ink); }
-  .wrBookTimelineTrack > .wrBookTimelineDue { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--level-ink); }
+  .wrBookTimelineTrack > .wrBookTimelineDone { background: var(--user-accent, var(--accent)); }
+  .wrBookTimelineTrack > .wrBookTimelineLikely { background: var(--user-accent, var(--accent)); }
+  .wrBookTimelineTrack > .wrBookTimelineRange { background: repeating-linear-gradient(135deg, var(--user-accent, var(--accent)) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--user-accent, var(--accent)); }
+  .wrBookTimelineTrack > .wrBookTimelineDue { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--user-accent, var(--accent)); }
   .wrBookTimelineTrack > .wrBookTimelineToday { top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--level-ink-soft); }
   .wrBookTimelineLegend { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); font-size: var(--text-ui); > span { display: inline-flex; align-items: center; gap: var(--space-3); } }
   .wrBookTimelineKey {
     display: inline-block; width: 18px; height: 10px;
-    &--likely { background: var(--level-ink); }
-    &--range { background: repeating-linear-gradient(135deg, var(--level-ink) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--level-ink); }
+    &--likely { background: var(--user-accent, var(--accent)); }
+    &--range { background: repeating-linear-gradient(135deg, var(--user-accent, var(--accent)) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--user-accent, var(--accent)); }
     &--today { width: 0; height: 12px; border-left: 2px dashed var(--level-ink-soft); }
-    &--due { width: 2px; height: 14px; background: var(--level-ink); }
+    &--due { width: 2px; height: 14px; background: var(--user-accent, var(--accent)); }
   }
 
   @container (max-width: 440px) {

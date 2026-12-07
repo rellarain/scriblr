@@ -62,10 +62,11 @@
     --level-wash: color-mix(in srgb, var(--on-accent) 16%, transparent);
     --level-wash-hi: color-mix(in srgb, var(--on-accent) 28%, transparent);
     --level-line: color-mix(in srgb, var(--on-accent) 18%, transparent);
-    // The light input on a level (its field, quick search, inline add): the theme's hue, near-white, with near-black text.
-    --level-input: hsl(var(--color-theme-h) 28% 96%);
-    --level-input-ink: hsl(var(--color-theme-h) 30% 10%);
-    --level-input-hint: hsl(var(--color-theme-h) 12% 42%);
+    // An input on a level (its field, quick search, inline add) is a recess of the fill it sits on, in the level's ink: no light box, which would be
+    // white (the user, 2026-12-06). Where it sits in a wash (a milestone section) it is a wash instead (_schedule.scss), never black on white.
+    --level-input: var(--ov-sink-2);
+    --level-input-ink: var(--on-accent);
+    --level-input-hint: color-mix(in srgb, var(--on-accent) 80%, transparent);
     display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--radius-none);
     background: var(--wr-fill); color: var(--on-accent);
     &--max { flex: 1 1 0; }

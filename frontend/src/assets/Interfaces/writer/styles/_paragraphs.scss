@@ -13,7 +13,7 @@
     width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: var(--radius-none);
     background: var(--wr-frame-5); color: var(--wr-ink); box-shadow: inset 0 0 0 1px var(--wr-page-line);
     &:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--wr-ink); }
-    &--on, &--on:hover:not(:disabled) { background: var(--wr-ink); color: var(--wr-frame-5); }
+    &--on, &--on:hover:not(:disabled) { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); box-shadow: none; }
     &:disabled { opacity: 0.6; cursor: default; }
   }
 
@@ -80,7 +80,7 @@
   .wrParaBtn {
     padding: var(--space-2) var(--space-5); font-size: var(--text-small); font-weight: 700; color: var(--wr-ink); background: transparent;
     box-shadow: inset 0 0 0 1px var(--wr-page-line); border-radius: var(--radius-none);
-    &--main { color: var(--wr-frame-5); background: var(--wr-ink); box-shadow: none; }
+    &--main { color: var(--user-on-accent, var(--zone-on-accent)); background: var(--user-accent, var(--accent)); box-shadow: none; }
     &:disabled { opacity: 0.6; cursor: default; }
   }
 

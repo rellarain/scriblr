@@ -31,7 +31,7 @@
   .wrNotesBareHead { display: flex; margin-bottom: var(--space-3); }
   .wrSaveDemo { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-5); }
   .wrLevelHeader .saveCluster, .wrBookEdHead .saveCluster, .wrChapterTile .saveCluster, .wrSaveDemo .saveCluster {
-    --cluster-bg: var(--level-wash-lo); --pill-fill: var(--level-ink-soft); --pill-track: var(--level-wash); font-size: var(--text-small);
+    --cluster-bg: var(--level-wash-lo); --pill-fill: var(--user-accent, var(--accent)); --pill-track: var(--level-wash); font-size: var(--text-small);
     .saveIconBtn { box-sizing: border-box; height: 30px; border-radius: var(--radius-button); }
     .saveIconBtn:not(.saveBtnWithTime) { width: 30px; padding: 0; }
     .saveBtnWithTime { width: auto; min-width: 30px; padding: 0 var(--space-base); }
@@ -41,7 +41,7 @@
   }
   // On the paper (the chapter tile) the Save component is a recess like the paper's other buttons, its timer in the paper's ink: the level's wash is
   // white on a light sheet, and a white overlay may not hold the buttons' black recess (colour-zones.md, Surfaces and ink).
-  .wrChapterTile .saveCluster { --cluster-bg: var(--ov-sink-1); --pill-track: var(--ov-sink-2); --pill-fill: var(--wr-ink); }
+  .wrChapterTile .saveCluster { --cluster-bg: var(--ov-sink-1); --pill-track: var(--ov-sink-2); --pill-fill: var(--user-accent, var(--accent)); }
   .wrTabPane { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; }
   // A console at Mid (the level beside the focused one) is the same console in one column: a pane tall enough for its tiles, which the level scrolls over.
   .wrTabPane--console { flex: none; height: clamp(480px, 75vh, 760px); padding: 0; gap: 0; }
@@ -71,10 +71,10 @@
     .wrInlineAdd input { background: var(--level-input); color: var(--level-input-ink); border-radius: var(--radius-none); &::placeholder { color: var(--level-input-hint); } }
     // Not in a light tile nested inside the pane (the Plot console's): there the button is the surface's own, a recess in the ink.
     .wrSmallBtn:where(:not(.wrTabPane--surface *, .wrTabTileBody--surface *)) { @include wrLevelWash; &:hover:not(:disabled) { background: var(--level-wash-hi); } }
-    // The fill is the level's ink itself: a white wash may not sit on the track's black recess (colour-zones.md, Surfaces and ink).
+    // The fill is the user's accent: a white wash may not sit on the track's black recess, nor the white ink itself (colour-zones.md, Surfaces and ink).
     .wrBarTrack { background: var(--ov-sink-3); border-radius: var(--radius-none); }
-    .wrBarFill { background: var(--level-ink); }
-    .wrCheckItem input { accent-color: var(--level-ink); }
+    .wrBarFill { background: var(--user-accent, var(--accent)); }
+    .wrCheckItem input { accent-color: var(--user-accent, var(--accent)); }
     .wrMuted, .wrHint, .wrOutlineMeta, .wrPanelHead, .wrChapterPointsHead { opacity: 0.9; }
     .wrEyeLegend, .wrEyeLegend li, .wrEyeLegend span { color: var(--on-accent); opacity: 1; }
   }

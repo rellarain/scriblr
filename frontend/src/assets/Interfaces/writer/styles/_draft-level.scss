@@ -75,11 +75,12 @@
   .wrEdgeRail { --wr-leaf: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--paper-l) - 4% * var(--paper-dir))); --wr-tab-ink: hsl(var(--color-theme-h), 30%, var(--paper-ink-l)); }
   .wrEdgeLeaves i {
     position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--leaf) * 4px + 4px); z-index: calc(100 - var(--leaf));
-    background: color-mix(in srgb, var(--wr-leaf) calc(100% - var(--leaf) * 6%), black); box-shadow: inset -1px 0 0 rgb(0 0 0 / 0.22), 1px 0 2px rgb(0 0 0 / 0.14);
+    // Each leaf 6% deeper than the last, but never as deep as black (the theme's floor, --color-theme-l-min).
+    background: hsl(var(--color-theme-h), var(--color-theme-s), max(var(--color-theme-l-min, 0%), calc((var(--paper-l) - 4% * var(--paper-dir)) * (1 - var(--leaf) * 0.06)))); box-shadow: inset -1px 0 0 rgb(0 0 0 / 0.22), 1px 0 2px rgb(0 0 0 / 0.14);
   }
   .wrEdgeTabs { position: relative; z-index: 200; height: 100%; padding-top: 22px; padding-bottom: var(--space-base); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4); overflow-y: auto; overflow-x: visible; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   // A cluster starts at its own page edge.
-  .wrEdgeCluster { display: flex; flex-direction: column; gap: var(--space-2); width: 34px; padding: var(--space-3) 0; margin-left: calc(var(--leaf, 1) * 4px + 4px); background: color-mix(in srgb, var(--wr-level-fill, var(--wr-book)) 22%, black); }
+  .wrEdgeCluster { display: flex; flex-direction: column; gap: var(--space-2); width: 34px; padding: var(--space-3) 0; margin-left: calc(var(--leaf, 1) * 4px + 4px); background: var(--wr-fill-4); }
   // A tab is the book's own paper tint with its text running vertically in dark ink; the arc's or chapter's colour is the accent: a bar on the tab's outer edge
   // (and a deeper wash on the open chapter's tab).
   .wrEdgeArc, .wrEdgeTab {

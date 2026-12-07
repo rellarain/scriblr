@@ -34,9 +34,10 @@
     --rd-f2: color-mix(in srgb, var(--rd-f) 80%, black);
     --rd-f3: color-mix(in srgb, var(--rd-f) 70%, black);
     --rd-f4: color-mix(in srgb, var(--rd-f) 60%, black);
-    --rd-input: hsl(var(--color-theme-h), 28%, 96%);
-    --rd-input-ink: hsl(var(--color-theme-h), 30%, 10%);
-    --rd-input-hint: hsl(var(--color-theme-h), 12%, 42%);
+    // An input is a recess of the page's fill, in its white ink (no light box: the user, 2026-12-06).
+    --rd-input: var(--ov-sink-2);
+    --rd-input-ink: var(--rd-ink);
+    --rd-input-hint: color-mix(in srgb, var(--rd-ink) 80%, transparent);
     flex: 1 1 0; min-width: 0; position: relative; background: var(--rd-f); color: var(--rd-ink);
     display: flex; flex-direction: column;
     // The Writer's shelf draws with these on a level.

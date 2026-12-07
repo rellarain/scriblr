@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PALETTE } from './defaults'
 import { deriveTokens } from './tokens'
-import { MAX_FILL_SHIFT, TEXT_TARGET, UI_TARGET, ratioOf } from './readable'
+import { MAX_FILL_SHIFT, TEXT_TARGET, UI_TARGET, ratioOf, ratioOfRgb, rgbOf } from './readable'
 import {
   INK_STRENGTH, LIKE_BAR_SATURATIONS, PAPER_LOOKS, SIDEBAR_SHADE_1, SURFACE_OFFSETS, ZONE_LOOKS,
-  fillInk, paperAccents, paperGrounds, paperInks, resolvePalette, themeLightness, zoneInk,
+  fillInk, paperAccents, paperGrounds, paperInks, paperLightness, reactLightness, resolvePalette, themeLightness, zoneInk,
 } from './zoneLooks'
 import { ZONE_KEYS } from './types'
 import type { HSL } from './contrast'
@@ -73,11 +73,11 @@ describe.each(ZONE_KEYS)('%s look', zone => {
   it('reads the Writer page text on the page, its fields and every nested card, for every hue', () => {
     for (const th of HUES) {
       const g = paperGrounds(zone, { theme: th, accent: 32 })
-      const inks = paperInks(zone, th)
-      for (const ground of [g.page, g.field, ...g.frames]) {
-        for (const key of ['ink', 'ink2', 'label', 'muted'] as const) expect(ratioOf(inks[key], ground)).toBeGreaterThanOrEqual(TEXT_TARGET)
+      const inks = paperInks(zone, { theme: th, accent: 32 })
+      for (const ground of [rgbOf(g.page), g.field, g.fieldDeep, ...g.frames.map(rgbOf)]) {
+        for (const key of ['ink', 'ink2', 'label', 'muted'] as const) expect(ratioOfRgb(rgbOf(inks[key]), ground)).toBeGreaterThanOrEqual(TEXT_TARGET)
       }
-      for (const ground of [g.paper, g.soft, g.page, g.field]) expect(ratioOf(inks.placeholder, ground)).toBeGreaterThanOrEqual(TEXT_TARGET)
+      for (const ground of [rgbOf(g.paper), rgbOf(g.soft), rgbOf(g.page), g.field, g.fieldDeep]) expect(ratioOfRgb(rgbOf(inks.placeholder), ground)).toBeGreaterThanOrEqual(TEXT_TARGET)
     }
   })
 
@@ -93,8 +93,8 @@ describe.each(ZONE_KEYS)('%s look', zone => {
       const hues = { theme: 330, accent: h, alert: h }
       const g = paperGrounds(zone, hues)
       const a = paperAccents(zone, hues)
-      for (const ground of [g.paper, g.soft, g.page, g.field, g.frames[0]]) expect(ratioOf(a.error, ground)).toBeGreaterThanOrEqual(TEXT_TARGET)
-      for (const s of LIKE_BAR_SATURATIONS) expect(ratioOf(a.like, { h, s, l: PAPER_LOOKS[look.mode].react })).toBeGreaterThanOrEqual(UI_TARGET)
+      for (const ground of [rgbOf(g.paper), rgbOf(g.soft), rgbOf(g.page), g.field, rgbOf(g.frames[0])]) expect(ratioOfRgb(rgbOf(a.error), ground)).toBeGreaterThanOrEqual(TEXT_TARGET)
+      for (const s of LIKE_BAR_SATURATIONS) expect(ratioOf(a.like, { h, s, l: reactLightness(zone, hues) })).toBeGreaterThanOrEqual(UI_TARGET)
     }
   })
 
@@ -158,7 +158,9 @@ describe('deriveTokens', () => {
     expect(v['--color-accent-s']).toBe('80%')
     expect(v['--color-alert-s']).toBe('100%')
     expect(v['--color-accent2-h']).toBe('260')
-    expect(v['--paper-l']).toBe('97%')
+    // The Day sheet, held off white for the default hues (paperLightness).
+    expect(v['--paper-l']).toBe(`${paperLightness('day', { theme: 330, accent: 32 })}%`)
+    expect(parseFloat(v['--paper-l'])).toBeLessThan(97)
     expect(v['--paper-dir']).toBe('1')
   })
 
