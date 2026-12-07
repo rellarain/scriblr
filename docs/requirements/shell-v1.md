@@ -53,6 +53,8 @@ Settings at the top (the queue and chat settings); the chat heads and **New chat
 
 The 12/6 Mockup's colours label its boxes only. **LUI, UUI and VUI** use the theme; **RUI and WUI** a mix of the theme and the project's own colours (as today); **AUI** accent 1; **HUI** accent 2, offered to every user and no longer called the admin accent.
 
+**An interface's consoles sit inside its own colour** (the user, on the mockup): HUI's and AUI's rail, panel and consoles are all their accent, with no theme surfaces inside. The panel is the accent itself; a console, and what sits in it, are opaque steps deeper (as a Writer level steps its tiles: the fill mixed with 10, 20 and 30% black), held dark enough for light text in every zone; the open console's rail button takes the console's step and meets it across the rail's edge.
+
 ## Left for later rounds
 
 - The WUI levels redesigned (Plot and Outline at the Project level): `wui-v1.md`, The levels redesigned.
