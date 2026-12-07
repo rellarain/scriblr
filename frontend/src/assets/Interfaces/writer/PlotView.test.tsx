@@ -1408,7 +1408,7 @@ describe("the admin's locked nodes (SL4)", () => {
   const locked = (adds: Array<'cluster' | 'plotline'>): PlotNode[] => [
     ...startingPlot(),
     plotNode('cast', 'category', null, {
-      title: 'Main cast', body: 'Who the story follows.', element: 'character', locked: true, writerAdds: adds,
+      title: 'Main cast', body: 'Who the story follows.', element: 'conflict', locked: true, writerAdds: adds,
       customFieldDefs: [{ id: 'fRole', name: 'Role', kind: 'dropdown', options: [{ id: 'o1', label: 'Protagonist' }, { id: 'o2', label: 'Foil' }] }],
     }),
     plotNode('leads', 'subcategory', 'cast', { title: 'Leads', locked: true, writerAdds: adds }),

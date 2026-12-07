@@ -1,9 +1,8 @@
-import { BagIcon, FolderIcon, GearIcon, HelpIcon, MapIcon, OutlineIcon, PeopleIcon, PlotIcon } from '../../../icons'
+import { BagIcon, FolderIcon, GearIcon, HelpIcon, MapIcon, OutlineIcon, PlotIcon } from '../../../icons'
 import WorkspaceSaveCluster from './WorkspaceSaveCluster'
 import PlotView from '../PlotView'
 import ProjectEditor from '../ProjectEditor'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
-import CharactersConsole from '../characters/CharactersConsole'
 import ItemsConsole from '../items/ItemsConsole'
 import MapsConsole from '../maps/MapsConsole'
 import { ShelfOutlineConsole, ShelfProjectConsole, openNode } from '../shelf/ShelfConsoles'
@@ -11,7 +10,7 @@ import HelpTile from '../../../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../../../channels/helpTargets'
 import { useTabbedLevel, type LevelTab } from './LevelTabs'
 
-const PROJECT_HELP_FALLBACK = 'The Shelf level is everything about the open project as a whole, in three consoles: Project (its summary, and its plan: goals, routines, processes, tasks and the activity log), Plot (what the story holds) and Outline (its series, books, arcs and chapters, and the outline templates), with its characters, items and maps, and its own settings.'
+const PROJECT_HELP_FALLBACK = 'The Shelf level is everything about the open project as a whole, in three consoles: Project (its summary, and its plan: goals, routines, processes, tasks and the activity log), Plot (what the story holds) and Outline (its series, books, arcs and chapters, and the outline templates), its characters among the plot\'s Character element, with its items and maps, and its own settings.'
 
 // The scenes of the project, with their locations, for the Maps console (the places, and the old-locations tool).
 function scenesOf(nodes: WriterWorkspace['outlineNodes']) {
@@ -19,7 +18,8 @@ function scenesOf(nodes: WriterWorkspace['outlineNodes']) {
 }
 
 // The Shelf level's tabs (the WUI levels redesign, SL1: wui-v1.md, The Shelf level's consoles): the Project, Plot and Outline consoles, each a split grid of
-// its own tiles with its rail of tile tabs in its tile's title bar; then Characters, Items and Maps (until SL5 moves them into Plot's elements), Settings and Help.
+// its own tiles with its rail of tile tabs in its tile's title bar; then Items and Maps (until SL5b and SL5c move them into Plot's elements; the characters are
+// the Character element's plotlines since SL5a), Settings and Help.
 export function projectTabs(w: WriterWorkspace): LevelTab[] {
   return [
     {
@@ -30,14 +30,6 @@ export function projectTabs(w: WriterWorkspace): LevelTab[] {
     {
       id: 'outline', label: 'Outline', Icon: OutlineIcon, fill: true, surface: false, titleSlot: true, iconSize: 20, console: true,
       render: c => <ShelfOutlineConsole w={w} size={c.size} titleSlot={c.titleSlot} columns={c.size === 'max' ? 'auto' : 'one'} />,
-    },
-    {
-      id: 'characters', label: 'Characters', Icon: PeopleIcon, fill: true, console: true,
-      render: () => {
-        const id = w.activeProjectId
-        if (!id) return <p className="wrMuted">Open a project to build its cast.</p>
-        return <CharactersConsole key={id} projectId={id} outline={w.outlineNodes} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} onOpenScene={sceneId => openNode(w, 'outline', sceneId)} />
-      },
     },
     {
       id: 'items', label: 'Items', Icon: BagIcon, fill: true, console: true,

@@ -8,6 +8,11 @@ fields are the admin's, put back from the published copy whenever the plot is re
 The nodes made from a preset have ids that follow from the preset's (`adm-<preset>`, `adm-<preset>-<subcategory>`, ...), and so do their fields
 and options (from their names), so a plotline's answers keep their field from one version to the next. When a preset is unpublished or
 deleted, its nodes go, unless the writer has something under them: then they stay, unlocked, as the writer's own.
+
+Characters are plotlines too (SL5a): every character of the project has one plotline in the Character element (`characterId`), titled with its
+name. A character without one gets it under the first category of Character, or, when the project has none, under a category of its own,
+"Characters" (`sys-character`, locked, for groups and characters). A plotline whose character is gone goes with it, unless it holds plotpoints:
+then it stays, a plain plotline.
 """
 
 from __future__ import annotations
@@ -30,10 +35,12 @@ from .schema import (
     PresetChoiceField,
     PresetContent,
     PresetField,
+    CharacterDoc,
 )
 
 ADMIN_ELEMENTS = ("character", "items", "setting", "style", "conflict", "theme")
 ID_PREFIX = "adm-"
+CHARACTER_HOME_ID = "sys-character"
 
 
 def _slug(text: str) -> str:
@@ -137,7 +144,7 @@ def sync(nodes: Iterable[PlotNode], desired: list[PlotNode]) -> tuple[list[PlotN
                 n = n.model_copy(update=patch)
                 changed = True
             out.append(n)
-        elif n.locked:
+        elif n.locked and n.id.startswith(ID_PREFIX):
             changed = True
             if has_writers_work(n.id):
                 out.append(n.model_copy(update={"locked": False, "writerAdds": []}))
@@ -150,14 +157,73 @@ def sync(nodes: Iterable[PlotNode], desired: list[PlotNode]) -> tuple[list[PlotN
     return out, changed
 
 
+def _character_home(nodes: list[PlotNode]) -> Optional[str]:
+    """Where a character's new plotline goes: the first category of Character (the admin's first, in their order)."""
+    cats = [n for n in nodes if n.kind == "category" and n.element == "character"]
+    cats.sort(key=lambda n: (not n.id.startswith(ID_PREFIX), n.id == CHARACTER_HOME_ID, n.order))
+    return cats[0].id if cats else None
+
+
+def sync_characters(nodes: Iterable[PlotNode], characters: list[CharacterDoc]) -> tuple[list[PlotNode], bool]:
+    """`nodes` with a plotline for every character (titled with its name), and none for a character that is gone. The second value says
+    whether anything changed."""
+    by_id = {c.id: c for c in characters}
+    current = list(nodes)
+    holders = {n.parentId for n in current if n.parentId}
+    seen: set[str] = set()
+    out: list[PlotNode] = []
+    changed = False
+    for n in current:
+        if n.characterId:
+            gone = n.characterId not in by_id or n.characterId in seen
+            if gone:
+                changed = True
+                if n.id in holders:  # it holds plotpoints: a plain plotline from now on
+                    out.append(n.model_copy(update={"characterId": None}))
+                continue
+            seen.add(n.characterId)
+            name = by_id[n.characterId].name.strip() or "Unnamed character"
+            if n.title != name:
+                n = n.model_copy(update={"title": name})
+                changed = True
+        out.append(n)
+    missing = [c for c in characters if c.id not in seen]
+    if missing:
+        changed = True
+        home = _character_home(out)
+        if home is None:
+            home = CHARACTER_HOME_ID
+            order = max((n.order for n in out if n.parentId is None), default=-1) + 1
+            out.append(PlotNode(
+                id=home, kind="category", order=order, title="Characters", element="character", locked=True, writerAdds=["cluster", "plotline"],
+                body="Every character of the project, until the admin sets up the categories of Character.",
+            ))
+        start = max((n.order for n in out if n.parentId == home), default=-1) + 1
+        taken = {n.id for n in out}
+        for i, c in enumerate(missing):
+            pid = f"pl-{c.id}"
+            while pid in taken:
+                pid += "-x"
+            taken.add(pid)
+            out.append(PlotNode(id=pid, kind="plotline", parentId=home, order=start + i, title=c.name.strip() or "Unnamed character", characterId=c.id))
+    return out, changed
+
+
 def synced_plot(root: Path, app_root: Path, project_id: str) -> PlotTree:
-    """The project's plot with the admin's elements in it, saved first when they changed. A catalog that cannot be read changes nothing."""
+    """The project's plot with the admin's elements and the characters in it, saved first when they changed. A catalog that cannot be read
+    leaves the admin's elements as they are."""
     plot = store.load_plot(root, project_id)
+    nodes, changed = list(plot.nodes), False
     try:
         catalog = presets_store.load_presets(app_root)
+        nodes, changed = sync(nodes, admin_nodes(catalog))
     except Exception:  # a broken presets file must not keep the plot from opening
-        return plot
-    nodes, changed = sync(plot.nodes, admin_nodes(catalog))
+        pass
+    try:
+        nodes, cast_changed = sync_characters(nodes, store.list_characters(root, project_id))
+        changed = changed or cast_changed
+    except Exception:  # nor a broken character
+        pass
     if not changed:
         return plot
     with store.transaction(root, project_id):

@@ -27,6 +27,11 @@ import { PlotOrderToggle, usePlotOrder } from './plotOrder'
 import { fieldIndex, fieldsInOrder, isScrapField, orderValues, valuesIn } from './plotFields'
 import { isChoice } from './plotKinds'
 import { ELEMENT_LABEL, PLOT_ELEMENTS, elementOf, plotlinesByElement } from './plotElements'
+import CharactersConsole from './characters/CharactersConsole'
+import { notifyCastChanged, useCast } from './characters/castStore'
+import { usePendingOpen } from './links/worldNav'
+import { deleteCharacter } from '../../../api/charactersApi'
+import { nearestOfKind } from './outlineTree'
 
 // The Plot console: five tiles on a split grid (drag a title bar to move one, a divider to resize), with a rail of tile tabs in its tile's title bar
 // to turn each on and off.
@@ -47,17 +52,26 @@ export const mayAdd = (node: PlotNode, kind: PlotNode['kind']) => !node.locked |
 
 function ChildRows({ w, node, kind, addLabel }: { w: WriterWorkspace; node: PlotNode; kind: 'subcategory' | 'cluster' | 'plotline'; addLabel: string }) {
   const kids = sortByTitle((w.plotChildrenByParentId.get(node.id) ?? []).filter(c => c.kind === kind))
+  // In the Character element a plotline is a character (SL5a): + Character makes one, with its plotline.
+  const cast = kind === 'plotline' && elementOf(node, w.plotNodeById) === 'character'
+  const [failed, setFailed] = useState(false)
   if (!mayAdd(node, kind) && kids.length === 0) return null
+  const add = () => {
+    if (!cast) { w.focusPlotNode(w.addPlotNode(node.id, kind)); return }
+    setFailed(false)
+    w.addCharacter(node.id).then(id => { if (id) w.focusPlotNode(id) }, () => setFailed(true))
+  }
   return (
     <div className="wrChildRows">
       <div className="wrChildRowsHead">
-        <span className="wrLabel">{kind === 'subcategory' ? 'Subcategories' : kind === 'cluster' ? 'Clusters' : 'Plotlines'}</span>
+        <span className="wrLabel">{kind === 'subcategory' ? 'Subcategories' : kind === 'cluster' ? 'Clusters' : cast ? 'Characters' : 'Plotlines'}</span>
         {mayAdd(node, kind) && (
-          <button type="button" className="wrSmallBtn" onClick={() => w.focusPlotNode(w.addPlotNode(node.id, kind))}>
-            <PlusIcon size={13} /> {addLabel}
+          <button type="button" className="wrSmallBtn" onClick={add}>
+            <PlusIcon size={13} /> {cast ? 'Character' : addLabel}
           </button>
         )}
       </div>
+      {failed && <p className="wrError" role="alert">The character could not be made. Try again.</p>}
       {kids.length === 0 && <p className="wrMuted">None yet.</p>}
       {kids.map(k => (
         <PlotNodeChip
@@ -179,6 +193,31 @@ function CategoryEditor({ w, node, ui }: { w: WriterWorkspace; node: PlotNode; u
   )
 }
 
+// A character's plotline (SL5a): the character's own tiles (the Characters console for that one character: appearance, look, profile, relationships,
+// story, the cast) or its beats (the plotline's fields and plotpoints), chosen at the top.
+function CharacterLine({ w, node, beats }: { w: WriterWorkspace; node: PlotNode; beats: React.ReactNode }) {
+  const [tab, setTab] = useStoredState<'character' | 'beats'>('scriblr.writer.plot.characterTab', 'character')
+  const projectId = w.activeProjectId
+  const characterId = node.characterId as string
+  const open = (id: string) => { const line = w.plotNodes.find(n => n.characterId === id); if (line) w.focusPlotNode(line.id) }
+  return (
+    <div className="wrCharLine">
+      <div className="wrCharLineTabs" role="group" aria-label={`What to show of ${nodeLabel(node)}`}>
+        <button type="button" className={tab === 'character' ? 'on' : undefined} aria-pressed={tab === 'character'} onClick={() => setTab('character')}>Character</button>
+        <button type="button" className={tab === 'beats' ? 'on' : undefined} aria-pressed={tab === 'beats'} onClick={() => setTab('beats')}>Beats</button>
+      </div>
+      {tab === 'beats' || !projectId ? beats : (
+        <div className="wrCharLineTiles">
+          <CharactersConsole
+            key={characterId} projectId={projectId} characterId={characterId} outline={w.outlineNodes} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} onOpenCharacter={open}
+            onOpenScene={id => { const ch = nearestOfKind(w.outlineNodes, id, 'chapter'); if (ch) w.openChapter(ch.id) }}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 // `dragId` is the plotpoint being dragged to a chapter in the Chapters tile (the console holds it, being the tile's parent as well).
 function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace; node: PlotNode; ui: PlotUi; dragId: string | null; setDragId: (id: string | null) => void }) {
   const [dragFieldId, setDragFieldId] = useState<string | null>(null)
@@ -206,15 +245,24 @@ function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace
     dragFieldId, setDragFieldId, dragSetId, setDragSetId,
   }
 
-  return (
+  const character = node.characterId ?? null
+  const removeCharacter = () => {
+    const projectId = w.activeProjectId
+    if (!projectId || !character) return
+    void deleteCharacter(projectId, character).then(() => { notifyCastChanged(); w.deletePlotNode(node.id) }, () => {})
+  }
+  const editor = (
     <div className="wrPlotlineEditor">
       <div className="wrCardPanel wrCardPanel--plotline" data-knode={node.id} style={plotColorVars(colors)}>
         <PlotParents node={node} byId={w.plotNodeById} projectHue={w.projectHue} states={ui.parentStates} onState={ui.setParentState} onOpen={w.focusPlotNode} renderEditor={p => <ParentFields w={w} node={p} />} />
         <div className="wrCardPanelHead">
-          <span className="wrKindBadge">plotline</span>
-          <input className="wrTitleField" data-kf="" value={node.title} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} placeholder="Plotline title" />
+          <span className="wrKindBadge">{character ? 'character' : 'plotline'}</span>
+          {character
+            ? <h3 className="wrTitleField wrTitleField--locked" title="Named in the character's Appearance">{nodeLabel(node)}</h3>
+            : <input className="wrTitleField" data-kf="" value={node.title} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} placeholder="Plotline title" />}
           <DeleteControl
-            tone="dark" message={`Delete ${nodeLabel(node)} and its plotpoints?`} onConfirm={() => w.deletePlotNode(node.id)}
+            tone="dark" message={character ? `Delete ${nodeLabel(node)}, the character and everything about them?` : `Delete ${nodeLabel(node)} and its plotpoints?`}
+            onConfirm={() => (character ? removeCharacter() : w.deletePlotNode(node.id))}
             blockedReason={hasAssigned ? 'Take this plotline\'s plotpoints out of the outline first' : undefined}
           />
         </div>
@@ -238,6 +286,7 @@ function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace
       </div>
     </div>
   )
+  return character ? <CharacterLine w={w} node={node} beats={editor} /> : editor
 }
 
 const isBlank = (text: string | undefined) => !text || text.trim() === ''
@@ -304,6 +353,14 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
   const open = PLOT_ELEMENTS.filter(e => openElements.includes(e))
   const setElement = (e: PlotElement, on: boolean) => setOpenElements(prev => (prev.includes(e) === on ? prev : on ? [...prev, e] : prev.filter(x => x !== e)))
   const counts = useMemo(() => plotlinesByElement(w.plotNodes), [w.plotNodes])
+  // The characters' plotlines follow the cast's names (SL5a); a link to a character opens its plotline here.
+  const cast = useCast(w.activeProjectId)
+  const follow = w.followCharacterNames
+  useEffect(() => { if (cast.ready) follow(new Map(cast.cast.map(c => [c.id, c.name]))) }, [cast, follow])
+  usePendingOpen('char', w.plotStatus === 'idle', id => {
+    const line = w.plotNodes.find(n => n.characterId === id)
+    if (line) { showTile('editor'); w.focusPlotNode(line.id) }
+  })
   // The plotpoint being dragged from a field to a chapter (the Editor's fields to the Chapters tile).
   const [dragId, setDragId] = useState<string | null>(null)
   useEffect(() => setDragId(null), [node?.id])

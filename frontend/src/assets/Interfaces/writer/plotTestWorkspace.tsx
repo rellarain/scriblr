@@ -106,6 +106,13 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
       commit([...ref.current, plotNode(id, kind, parent, { title: '', order })])
       return id
     },
+    // A character made from the Plot (SL5a): the fake makes its plotline at once, for a character called New character.
+    addCharacter: async (parent: string) => {
+      const id = randomId('plot')
+      commit([...ref.current, plotNode(id, 'plotline', parent, { title: 'New character', characterId: `chr-${id}`, order: ref.current.filter(n => n.parentId === parent).length })])
+      return id
+    },
+    followCharacterNames: () => {},
     addPlotPreset: (preset: PresetContent) => {
       const added = nodesFromPreset(ref.current, preset, randomId)
       commit(added.nodes)

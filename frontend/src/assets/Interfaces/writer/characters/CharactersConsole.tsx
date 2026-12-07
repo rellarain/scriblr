@@ -38,8 +38,11 @@ const SECTIONS: Array<{ section: Section; label: string; Icon: typeof FaceIcon }
 // Project > Characters: the cast. A list of characters and, for the open one, what to work on: its appearance in words, its look (the character creator: the whole figure
 // and the portrait cropped from it, made from picture tiles, swatches and a few sliders, with the inventory beside it), its profile, relationships and story, the cast as a
 // whole, and what readers see. Edits save the way the Writer's do: the Save button, and autosave when the user has turned it on.
-export default function CharactersConsole({ projectId, outline = [], plotNodes = [], onOpenPlot, onOpenScene, initialSection = 'appearance' }: {
+// With `characterId` it is that one character, without the list (the Plot's editor of a character's plotline, SL5a), and `onOpenCharacter` opens another
+// (its plotline) when one is chosen in The cast.
+export default function CharactersConsole({ projectId, outline = [], plotNodes = [], onOpenPlot, onOpenScene, initialSection = 'appearance', characterId, onOpenCharacter }: {
   projectId: string; outline?: OutlineNode[]; plotNodes?: PlotNode[]; onOpenPlot?: (nodeId: string) => void; onOpenScene?: (nodeId: string) => void; initialSection?: CharacterSection
+  characterId?: string; onOpenCharacter?: (id: string) => void
 }) {
   const c = useCharacters(projectId)
   const { ui } = useSettings()
@@ -58,13 +61,14 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
 
   // The first character opens by itself.
   useEffect(() => {
+    if (c.status === 'ready' && characterId && c.openId === null) { void c.open(characterId); return }
     if (c.status === 'ready' && c.openId === null && c.cast.length > 0 && !hasPending('char')) void c.open(c.cast[0].id)
     // Only when the list has loaded (opening is not repeated after a character is closed by deleting it).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.status])
 
   // A link from another console asked for a character.
-  usePendingOpen('char', c.status === 'ready', id => { void c.open(id) })
+  usePendingOpen('char', c.status === 'ready' && !characterId, id => { void c.open(id) })
 
   if (c.status === 'error') {
     return (
@@ -79,7 +83,7 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
   return (
     <div className="charPage">
         <div className="charBar">
-          <h2 className="charBarTitle">Characters</h2>
+          {!characterId && <h2 className="charBarTitle">Characters</h2>}
           <div className="charTools" role="toolbar" aria-label="What to work on">
             {(doc ? SECTIONS : []).map(({ section: x, label, Icon }) => (
               <button key={x} type="button" className="charIconBtn" aria-pressed={section === x} aria-label={label} title={label} onClick={() => setSection(x)}><Icon size={18} /></button>
@@ -101,12 +105,12 @@ export default function CharactersConsole({ projectId, outline = [], plotNodes =
         {sheetNote && <p className="charNote charNote--error" role="alert">{sheetNote}</p>}
         {c.notice && <p className="charNote charNote--error" role="alert">{c.notice}</p>}
         <div className="charSplit">
-          <CharacterList c={c} />
+          {!characterId && <CharacterList c={c} />}
           {doc && section === 'appearance' && <AppearanceSection doc={doc} edit={c.edit} rename={c.rename} />}
           {doc && section === 'portrait' && <CreatorSection projectId={projectId} doc={doc} edit={c.edit} outline={outline} points={points} at={lookAt} onAt={setLookAt} />}
           {doc && section === 'profile' && <ProfileSection doc={doc} edit={c.edit} />}
           {doc && section === 'relationships' && <RelationshipsSection projectId={projectId} c={c} doc={doc} points={points} />}
-          {doc && section === 'cast' && <CastSection c={c} cast={all} doc={doc} onOpen={id => { void c.open(id) }} />}
+          {doc && section === 'cast' && <CastSection c={c} cast={all} doc={doc} onOpen={id => { if (onOpenCharacter) onOpenCharacter(id); else void c.open(id) }} />}
           {V2_FEATURES && doc && section === 'readers' && <ForReadersSection projectId={projectId} doc={doc} edit={c.edit} savedAt={c.saveStatus.lastSavedAt} />}
           {doc && section === 'story' && <StorySection doc={doc} edit={c.edit} points={points} onOpenLook={id => { setLookAt(id); setSection('portrait') }} links={<><Inventory key={doc.id} projectId={projectId} characterId={doc.id} outline={outline} /><CarriedItems projectId={projectId} characterId={doc.id} outline={outline} /><WorldLinks projectId={projectId} self={`char:${doc.id}`} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} /></>} />}
           {doc ? null : (

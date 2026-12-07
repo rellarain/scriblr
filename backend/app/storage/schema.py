@@ -522,6 +522,9 @@ class PlotNode(BaseModel):
     # keywords and fields are put back from the preset whenever the plot is read or saved; the writer adds only `writerAdds` under it.
     locked: bool = False
     writerAdds: list[WriterAddKind] = Field(default_factory=list)
+    # Set only on a "plotline": the character it is (SL5a, storage/plot_elements.py). Every character of the project has one such plotline in the
+    # Character element; its title follows the character's name.
+    characterId: Optional[str] = None
 
     @field_validator("element", mode="before")
     @classmethod
@@ -574,6 +577,8 @@ class PlotNode(BaseModel):
         self.awareness = None
         if self.kind != "category":
             self.element = None
+        if self.kind != "plotline":
+            self.characterId = None
         return self
 
 

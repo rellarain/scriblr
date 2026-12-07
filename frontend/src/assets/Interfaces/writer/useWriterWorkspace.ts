@@ -16,6 +16,8 @@ import {
 } from '../../../api/projectsApi'
 import { putOutline as apiPutOutline } from '../../../api/outlineApi'
 import { putPlot as apiPutPlot } from '../../../api/plotApi'
+import { createCharacter } from '../../../api/charactersApi'
+import { notifyCastChanged } from './characters/castStore'
 import { booksOf, buildChildIndex, chaptersOfBook, dissolveSeries, moveNodeTo, nearestOfKind } from './outlineTree'
 import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, toggleOption,
@@ -897,6 +899,40 @@ export function useWriterWorkspace() {
     return id
   }
 
+  // A character made from the Plot (SL5a): the character first (it is the cast's), then its plotline under `parentId`, titled with its name. Undo takes
+  // the plotline back; the character stays, and its plotline comes back under Character the next time the plot is read. Returns the plotline's id.
+  async function addCharacter(parentId: string): Promise<string | null> {
+    const projectId = activeProjectIdRef.current
+    if (!projectId) return null
+    const doc = await createCharacter(projectId, { name: 'New character' })
+    notifyCastChanged()
+    if (activeProjectIdRef.current !== projectId) return null
+    const id = newId('plot')
+    const prev = plotNodesRef.current
+    const node: PlotNode = {
+      id, kind: 'plotline', parentId, order: nextOrderAmong(prev, parentId), title: doc.name, body: '', characterId: doc.id,
+      sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null,
+    }
+    commitPlot([...prev, node], true)
+    return id
+  }
+
+  // A character's plotline is titled with its name: when the cast changes (a character renamed in its tiles), the plotlines follow here at once, with
+  // nothing to undo or save (the backend titles them the same way).
+  function followCharacterNames(names: Map<string, string>) {
+    const prev = plotNodesRef.current
+    let changed = false
+    const next = prev.map(n => {
+      const name = n.characterId ? names.get(n.characterId)?.trim() : undefined
+      if (!name || n.title === name) return n
+      changed = true
+      return { ...n, title: name }
+    })
+    if (!changed) return
+    plotNodesRef.current = next
+    setPlotNodes(next)
+  }
+
   // Add a plot preset (see plotPreset.ts): its category, subcategories and clusters are made together as one step, so one Undo takes them all back.
   // Returns the new category's id.
   function addPlotPreset(preset: PresetContent): string {
@@ -1232,7 +1268,7 @@ export function useWriterWorkspace() {
     plotNodes, plotStatus, plotError, plotSaving: plotSave.saving, plotSaveError: plotSave.error,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
     plotSelection, setPlotSelection, togglePlotSelection,
-    focusPlotNode, addPlotNode, addPlotPreset, updatePlotNodeField, setPlotHue, deletePlotNode,
+    focusPlotNode, addPlotNode, addCharacter, followCharacterNames, addPlotPreset, updatePlotNodeField, setPlotHue, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, movePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,

@@ -88,3 +88,54 @@ def test_a_preset_for_custom_and_an_elements_category_may_share_a_name(client: T
     assert client.put("/api/presets", json=body).status_code == 200
     body["presets"].append({"id": "c", "draft": {"name": "main cast", "element": "character"}})
     assert client.put("/api/presets", json=body).status_code == 422
+
+
+def test_every_character_is_a_plotline_of_character_titled_with_its_name(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Cast"}).json()["projectId"]
+    wren = client.post(f"/api/projects/{pid}/characters", json={"name": "Wren Ashby"}).json()
+    nodes = _plot(client, pid)
+    home = nodes["sys-character"]
+    assert (home["kind"], home["element"], home["title"], home["locked"]) == ("category", "character", "Characters", True)
+    line = next(n for n in nodes.values() if n.get("characterId") == wren["id"])
+    assert (line["kind"], line["parentId"], line["title"]) == ("plotline", "sys-character", "Wren Ashby")
+
+    # renamed, the plotline follows; the writer's title for it does not stick
+    client.put(f"/api/projects/{pid}/characters/{wren['id']}", json={**wren, "name": "Wren Vane"})
+    assert _plot(client, pid)[line["id"]]["title"] == "Wren Vane"
+    tree = client.get(f"/api/projects/{pid}/plot").json()
+    for n in tree["nodes"]:
+        if n["id"] == line["id"]:
+            n["title"] = "Someone else"
+    assert {n["id"]: n for n in client.put(f"/api/projects/{pid}/plot", json=tree).json()["nodes"]}[line["id"]]["title"] == "Wren Vane"
+
+
+def test_a_characters_plotline_goes_under_the_admins_character_category_and_goes_when_the_character_does(client: TestClient) -> None:
+    _publish(client, [{"_id": "cast", **CAST}])
+    pid = client.post("/api/projects", json={"title": "Cast"}).json()["projectId"]
+    tom = client.post(f"/api/projects/{pid}/characters", json={"name": "Tom"}).json()
+    mara = client.post(f"/api/projects/{pid}/characters", json={"name": "Mara"}).json()
+    nodes = _plot(client, pid)
+    assert "sys-character" not in nodes
+    tom_line = next(n for n in nodes.values() if n.get("characterId") == tom["id"])
+    mara_line = next(n for n in nodes.values() if n.get("characterId") == mara["id"])
+    assert tom_line["parentId"] == "adm-cast"
+    # Mara's plotline holds a plotpoint; Tom's holds nothing
+    tree = client.get(f"/api/projects/{pid}/plot").json()
+    tree["nodes"].append({"id": "pp1", "kind": "plotpoint", "parentId": mara_line["id"], "order": 0, "title": "Leaves"})
+    client.put(f"/api/projects/{pid}/plot", json=tree)
+    client.delete(f"/api/projects/{pid}/characters/{tom['id']}")
+    client.delete(f"/api/projects/{pid}/characters/{mara['id']}")
+    nodes = _plot(client, pid)
+    assert tom_line["id"] not in nodes
+    assert nodes[mara_line["id"]]["characterId"] is None and nodes["pp1"]["parentId"] == mara_line["id"]
+
+
+def test_the_sync_of_the_cast_is_steady() -> None:
+    from app.storage.schema import CharacterDoc
+
+    cast = [CharacterDoc(id="c1", name="Wren", order=0), CharacterDoc(id="c2", name="", order=1)]
+    once, changed = plot_elements.sync_characters([], cast)
+    assert changed and [n.title for n in once] == ["Characters", "Wren", "Unnamed character"]
+    twice, again = plot_elements.sync_characters(once, cast)
+    assert not again and twice == once
+
