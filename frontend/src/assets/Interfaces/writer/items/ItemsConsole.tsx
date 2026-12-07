@@ -28,8 +28,9 @@ interface Choice { ref: string; label: string }
 // more characters together, a place, another item it is inside (it goes wherever that goes) or nobody known, with how many for a counted item. The library lists who has
 // each item at a chosen point. Beside it all are the links to the characters, places, plot nodes and scenes it belongs to. Edits save the way the Writer's do: the Save
 // button, and autosave when the user has turned it on.
-export default function ItemsConsole({ projectId, outline = [], plotNodes = [], onOpenPlot, onOpenScene }: {
-  projectId: string; outline?: OutlineNode[]; plotNodes?: PlotNode[]; onOpenPlot?: (nodeId: string) => void; onOpenScene?: (nodeId: string) => void
+// With `itemId` it is that one item, without the library (the Plot's editor of an item's plotline, SL5b).
+export default function ItemsConsole({ projectId, outline = [], plotNodes = [], onOpenPlot, onOpenScene, itemId }: {
+  projectId: string; outline?: OutlineNode[]; plotNodes?: PlotNode[]; onOpenPlot?: (nodeId: string) => void; onOpenScene?: (nodeId: string) => void; itemId?: string
 }) {
   const it = useItems(projectId)
   const { ui } = useSettings()
@@ -45,13 +46,14 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
 
   // The first item opens by itself.
   useEffect(() => {
+    if (it.status === 'ready' && itemId && it.openId === null) { void it.open(itemId); return }
     if (it.status === 'ready' && it.openId === null && it.list.length > 0 && !hasPending('item')) void it.open(it.list[0].id)
     // Only when the list has loaded (opening is not repeated after an item is closed by deleting it).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [it.status])
 
   // A link from another console asked for an item.
-  usePendingOpen('item', it.status === 'ready', id => { void it.open(id) })
+  usePendingOpen('item', it.status === 'ready' && !itemId, id => { void it.open(id) })
 
   if (it.status === 'error') {
     return (
@@ -79,7 +81,7 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
   return (
     <div className="charPage">
       <div className="charBar">
-        <h2 className="charBarTitle">Items</h2>
+        {!itemId && <h2 className="charBarTitle">Items</h2>}
         <SaveCluster
           status={it.saveStatus} onSave={() => { void it.saveNow() }} scope=".charPage"
           history={{ canUndo: it.canUndo, canRedo: it.canRedo, onUndo: it.undo, onRedo: it.redo }}
@@ -89,7 +91,7 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
       {it.saveStatus.error && <p className="charNote charNote--error" role="alert">{it.saveStatus.error}</p>}
       {it.notice && <p className="charNote charNote--error" role="alert">{it.notice}</p>}
       <div className="charSplit">
-        <nav className="charList" aria-label="Items">
+        {!itemId && <nav className="charList" aria-label="Items">
           <header className="charPanelHead">
             <h3 className="charPanelTitle">Library</h3>
             <button type="button" className="charIconBtn" aria-label="New item" title="New item" onClick={() => { void it.create() }}><PlusIcon size={16} /></button>
@@ -137,7 +139,7 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
               )
             })}
           </ul>
-        </nav>
+        </nav>}
         {doc ? (
           <div className="charSheet">
             <ItemPanel doc={doc} edit={it.edit} rename={it.rename} kinds={kinds} />

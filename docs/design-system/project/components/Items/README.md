@@ -1,5 +1,7 @@
 # Items (the library of things that change hands)
 
+Since SL5b the Items console has no tab of its own: every item is a plotline of the Plot's **Items** element (`PlotNode.itemId`, kept by `backend/app/storage/plot_elements.py` like the characters'), and the console opens for that one item (without the library list) in the Plot editor of its plotline, as **Item** beside **Beats**; + Item in the element makes an item and its plotline.
+
 **Back in version 1** (2026-12-04): the character creator's inventory brought Items back, improved (`wui-v1.md`, Items, slices I1 to I4). This page describes I1 to I4 (the items near writing, hand-overs and quick add, the names spotted in the draft) and the items' pictures (C2d), from the character creator's library ([Item pictures](../ItemPictures/README.md)).
 
 The **Items** console keeps the things of the story that pass from hand to hand: a sword, a letter, a ring, 30 silver coins. It is a tab of the Writer's **Project** level (after Characters, before History), with the bag icon. An item is a name, a **kind**, a **picture** and a colour, a description and notes; it may be **counted**; its **states** say how it is from a chapter or scene on; its **holdings** say who has it from when. It reuses the Characters console's page, list and panels (`characters.scss`); only what is its own is in `items.scss`.

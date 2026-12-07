@@ -139,3 +139,14 @@ def test_the_sync_of_the_cast_is_steady() -> None:
     twice, again = plot_elements.sync_characters(once, cast)
     assert not again and twice == once
 
+
+def test_every_item_is_a_plotline_of_items(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Things"}).json()["projectId"]
+    ledger = client.post(f"/api/projects/{pid}/items", json={"name": "The orchard ledger"}).json()
+    nodes = _plot(client, pid)
+    assert (nodes["sys-items"]["element"], nodes["sys-items"]["title"]) == ("items", "Items")
+    line = next(n for n in nodes.values() if n.get("itemId") == ledger["id"])
+    assert (line["parentId"], line["title"], line["characterId"]) == ("sys-items", "The orchard ledger", None)
+    client.delete(f"/api/projects/{pid}/items/{ledger['id']}")
+    assert line["id"] not in _plot(client, pid)
+

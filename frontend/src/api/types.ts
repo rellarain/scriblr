@@ -143,6 +143,8 @@ export interface PlotNode {
   awareness?: Awareness | null
   // Plotline only: the character it is (SL5a). Every character has one in the Character element, titled with its name (the backend keeps them so).
   characterId?: string | null
+  // Plotline only: the item it is (SL5b), in the Items element, titled with the item's name.
+  itemId?: string | null
 }
 export type Awareness = 'front' | 'back' | 'mid' | 'off'
 // One place a plotpoint is put in the outline: a chapter, act, scene or moment. A plotpoint can have many (at most one to a target), each

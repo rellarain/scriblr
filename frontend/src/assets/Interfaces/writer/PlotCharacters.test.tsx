@@ -8,6 +8,9 @@ import { plotNode, startingPlot, useFakeWorkspace } from './plotTestWorkspace'
 vi.mock('./characters/CharactersConsole', () => ({
   default: ({ characterId }: { characterId?: string }) => <div>the tiles of {characterId}</div>,
 }))
+vi.mock('./items/ItemsConsole', () => ({
+  default: ({ itemId }: { itemId?: string }) => <div>the item tiles of {itemId}</div>,
+}))
 
 function Editor({ start, focused }: { start: PlotNode[]; focused: string }) {
   const { w } = useFakeWorkspace(start, focused)
@@ -50,3 +53,29 @@ describe('characters as plotlines of Character (SL5a)', () => {
     expect(tile('Editor').queryByRole('group', { name: /What to show of/ })).toBeNull()
   })
 })
+
+describe('items as plotlines of Items (SL5b)', () => {
+  const things = (): PlotNode[] => [
+    ...startingPlot(),
+    plotNode('shelf', 'category', null, { title: 'Items', element: 'items', locked: true, writerAdds: ['cluster', 'plotline'] }),
+    plotNode('ledger', 'plotline', 'shelf', { title: 'The orchard ledger', itemId: 'itm-ledger' }),
+  ]
+
+  it('makes an item with + Item, and opens an item on its own tiles with its beats beside', async () => {
+    render(<Editor start={things()} focused="shelf" />)
+    expect(tile('Editor').getByText('Items', { selector: '.wrLabel' })).toBeInTheDocument()
+    fireEvent.click(tile('Editor').getByRole('button', { name: /Item$/ }))
+    await waitFor(() => expect(tile('Editor').getByText(/^the item tiles of itm-/)).toBeInTheDocument())
+    expect(tile('Items').getByRole('button', { name: 'New item' })).toBeInTheDocument()
+  })
+
+  it('names the item from its own tiles and deletes the item with it', () => {
+    render(<Editor start={things()} focused="ledger" />)
+    const choice = tile('Editor').getByRole('group', { name: 'What to show of The orchard ledger' })
+    expect(within(choice).getByRole('button', { name: 'Item' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(choice).getByRole('button', { name: 'Beats' }))
+    expect(tile('Editor').getByRole('heading', { name: 'The orchard ledger' })).toBeInTheDocument()
+    expect(tile('Editor').getByText('item', { selector: '.wrKindBadge' })).toBeInTheDocument()
+  })
+})
+

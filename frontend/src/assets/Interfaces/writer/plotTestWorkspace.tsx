@@ -112,7 +112,12 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
       commit([...ref.current, plotNode(id, 'plotline', parent, { title: 'New character', characterId: `chr-${id}`, order: ref.current.filter(n => n.parentId === parent).length })])
       return id
     },
-    followCharacterNames: () => {},
+    addItem: async (parent: string) => {
+      const id = randomId('plot')
+      commit([...ref.current, plotNode(id, 'plotline', parent, { title: 'New item', itemId: `itm-${id}`, order: ref.current.filter(n => n.parentId === parent).length })])
+      return id
+    },
+    followNames: () => {},
     addPlotPreset: (preset: PresetContent) => {
       const added = nodesFromPreset(ref.current, preset, randomId)
       commit(added.nodes)

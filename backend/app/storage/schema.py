@@ -525,6 +525,8 @@ class PlotNode(BaseModel):
     # Set only on a "plotline": the character it is (SL5a, storage/plot_elements.py). Every character of the project has one such plotline in the
     # Character element; its title follows the character's name.
     characterId: Optional[str] = None
+    # Set only on a "plotline": the item it is (SL5b), in the Items element, titled with the item's name.
+    itemId: Optional[str] = None
 
     @field_validator("element", mode="before")
     @classmethod
@@ -579,6 +581,7 @@ class PlotNode(BaseModel):
             self.element = None
         if self.kind != "plotline":
             self.characterId = None
+            self.itemId = None
         return self
 
 
