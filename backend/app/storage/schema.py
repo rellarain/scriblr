@@ -79,6 +79,9 @@ REQUIRED_OUTLINE_LEVELS: list[OutlineNodeKind] = ["book", "chapter"]
 # content unit and may be assigned to a moment (and, optionally, a specific
 # paragraph within that moment's draft) in the outline tree.
 PlotNodeKind = Literal["category", "subcategory", "cluster", "plotline", "plotpoint"]
+# The element a category belongs to (the Shelf level's Plot elements, SL3): the six the admin sets up, and Custom, the writer's own.
+PlotElement = Literal["character", "items", "setting", "style", "conflict", "theme", "custom"]
+PLOT_ELEMENTS: tuple[str, ...] = ("character", "items", "setting", "style", "conflict", "theme", "custom")
 PLOT_KIND_ORDER: list[PlotNodeKind] = ["category", "subcategory", "cluster", "plotline", "plotpoint"]
 
 
@@ -510,6 +513,14 @@ class PlotNode(BaseModel):
     # either end. The client keeps a link on both ends; the server keeps what it is given, cut not refused (a non-text id, a repeat and a surplus
     # beyond PLOT_MAX_LINKS are dropped), so one odd node cannot set the whole plot aside.
     links: list[str] = Field(default_factory=list)
+    # Set only on a "category": the element it belongs to (SL3). None is Custom, where every category made before there were elements stays.
+    # An unknown element, or one on another kind, is dropped rather than refused, so one odd node cannot set the whole plot aside.
+    element: Optional[PlotElement] = None
+
+    @field_validator("element", mode="before")
+    @classmethod
+    def _known_element(cls, value: Any) -> Any:
+        return value if value in PLOT_ELEMENTS else None
 
     @field_validator("links", mode="before")
     @classmethod
@@ -550,6 +561,8 @@ class PlotNode(BaseModel):
         self.assignedMomentId = None
         self.assignedParagraphIndex = None
         self.awareness = None
+        if self.kind != "category":
+            self.element = None
         return self
 
 

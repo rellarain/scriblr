@@ -21,7 +21,7 @@ const toggle = (name: RegExp) => fireEvent.click(screen.getByRole('button', { na
 const titles = () => screen.queryAllByLabelText(/value title$/).map(i => (i as HTMLInputElement).value)
 const openAll = () => screen.queryAllByRole('button', { expanded: false, name: /^Expand/ }).forEach(b => fireEvent.click(b))
 // The console's tiles are regions too; the field groups are the others.
-const TILES = ['Contents', 'Editor', 'Chapters', 'Compare', 'Plotpoints']
+const TILES = ['Custom', 'Character', 'Items', 'Setting', 'Style', 'Conflict', 'Theme', 'Editor', 'Chapters', 'Compare', 'Plotpoints']
 const fieldGroups = () => screen.getAllByRole('region').map(g => g.getAttribute('aria-label')).filter(l => !TILES.includes(l ?? ''))
 const tile = (name: string) => within(screen.getByRole('region', { name }))
 
@@ -534,7 +534,7 @@ describe('ticking plotlines in the contents', () => {
     expect(screen.queryByRole('region', { name: 'Compare' })).toBeNull()
     tick('Second thread')
     expect(screen.getByRole('group', { name: 'Plotlines being compared' })).toBeInTheDocument()
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Second thread' })) // the row's name
+    fireEvent.click(tile('Custom').getByRole('button', { name: 'Second thread' })) // the row's name
     expect(screen.getByDisplayValue('Second thread')).toBeInTheDocument() // its editor
     expect(screen.getByRole('group', { name: 'Plotlines being compared' })).toBeInTheDocument() // the comparison stays
   })
@@ -551,7 +551,7 @@ describe('ticking plotlines in the contents', () => {
   it('keeps the ticks while browsing, and unticking down to one leaves the compare tile empty', () => {
     render(<Editor start={twoLines()} />)
     tick('Meet cute'); tick('Second thread')
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Romance' }))
+    fireEvent.click(tile('Custom').getByRole('button', { name: 'Romance' }))
     expect((screen.getByLabelText('Select Meet cute') as HTMLInputElement).checked).toBe(true)
     tick('Second thread')
     expect(screen.queryByRole('group', { name: 'Plotlines being compared' })).toBeNull() // the tile asks for two
@@ -736,7 +736,7 @@ describe('the parent chips', () => {
     expect(chips().getByPlaceholderText('Add keyword or @link…')).toBeInTheDocument()
     fireEvent.change(chips().getByLabelText('Category title'), { target: { value: 'Love stories' } })
     fireEvent.change(chips().getByLabelText('Category description'), { target: { value: 'Always two people.' } })
-    expect(tile('Contents').getByRole('button', { name: 'Love stories' })).toBeInTheDocument() // the contents follow
+    expect(tile('Custom').getByRole('button', { name: 'Love stories' })).toBeInTheDocument() // the contents follow
     expect(chips().getByLabelText('Category description')).toHaveValue('Always two people.')
   })
 
@@ -748,7 +748,7 @@ describe('the parent chips', () => {
     fireEvent.click(chips().getByRole('button', { name: 'Edit Slow burn' }))
     fireEvent.change(chips().getByLabelText('Subcategory title'), { target: { value: 'Long winter' } })
     expect(chips().getByLabelText('Category title')).toHaveValue('Romance') // the other one is unchanged
-    expect(tile('Contents').getByRole('button', { name: 'Long winter' })).toBeInTheDocument()
+    expect(tile('Custom').getByRole('button', { name: 'Long winter' })).toBeInTheDocument()
   })
 
   it('show on a cluster\'s and a subcategory\'s editor, and not on a category\'s', () => {
@@ -1215,12 +1215,12 @@ describe('fieldsets', () => {
 describe('the Plot console\'s tiles', () => {
   const rail = () => within(screen.getByRole('toolbar', { name: 'Plot tiles tabs' }))
 
-  it('has a tab for each tile, the contents, editor and chapters on and the compare and plotpoints off', () => {
+  it('has a tab for each tile but the trees, the editor and chapters on and the compare and plotpoints off', () => {
     render(<Editor />)
     expect(rail().getAllByRole('button').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([
-      ['Contents', 'true'], ['Editor', 'true'], ['Chapters', 'true'], ['Compare', 'false'], ['Plotpoints', 'false'],
+      ['Editor', 'true'], ['Chapters', 'true'], ['Compare', 'false'], ['Plotpoints', 'false'],
     ])
-    expect(screen.getAllByRole('region').map(r => r.getAttribute('aria-label')).filter(l => TILES.includes(l ?? ''))).toEqual(expect.arrayContaining(['Contents', 'Editor', 'Chapters']))
+    expect(screen.getAllByRole('region').map(r => r.getAttribute('aria-label')).filter(l => TILES.includes(l ?? ''))).toEqual(expect.arrayContaining(['Custom', 'Editor', 'Chapters']))
     expect(screen.queryByRole('region', { name: 'Plotpoints' })).toBeNull()
   })
 
@@ -1249,7 +1249,7 @@ describe('the Plot console\'s tiles', () => {
     render(<Editor focused="cat" />)
     fireEvent.click(rail().getByRole('button', { name: 'Editor' }))
     expect(screen.queryByRole('region', { name: 'Editor' })).toBeNull()
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Meet cute' }))
+    fireEvent.click(tile('Custom').getByRole('button', { name: 'Meet cute' }))
     expect(screen.getByDisplayValue('Meet cute')).toBeInTheDocument()
   })
 })
@@ -1362,5 +1362,44 @@ describe('the child rows of an editor', () => {
     expect(within(line).getByText('They meet.')).toBeInTheDocument()
     fireEvent.click(within(line).getByRole('button', { name: 'Open Meet cute' }))
     expect(screen.getByPlaceholderText('Plotline title')).toHaveValue('Meet cute')
+  })
+})
+
+describe('the Plot console\'s elements (SL3)', () => {
+  const elements = () => within(screen.getByRole('navigation', { name: 'Plot elements' }))
+  const admin = (): PlotNode[] => [
+    ...startingPlot(),
+    plotNode('cast', 'category', null, { title: 'Main cast', element: 'character' }),
+    plotNode('wren', 'plotline', 'cast', { title: 'Wren Ashby' }),
+  ]
+
+  it('lists the six elements the admin sets up, then Custom, each with its plotlines counted, Custom\'s tree open to begin with', () => {
+    render(<Editor start={admin()} focused="cat" />)
+    expect(elements().getAllByRole('button').map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
+      ['Character1', 'false'], ['Items0', 'false'], ['Setting0', 'false'], ['Style0', 'false'], ['Conflict0', 'false'], ['Theme0', 'false'], ['Custom1', 'true'],
+    ])
+    expect(tile('Custom').getByRole('button', { name: 'Romance' })).toBeInTheDocument()
+    expect(tile('Custom').queryByRole('button', { name: 'Main cast' })).toBeNull() // a category of another element
+    expect(screen.queryByRole('region', { name: 'Character' })).toBeNull()
+  })
+
+  it('opens an element\'s tree beside the others, without + Category (the admin sets it up), and closes it again', () => {
+    render(<Editor start={admin()} focused="cat" />)
+    fireEvent.click(elements().getByRole('button', { name: /^Items/ }))
+    expect(elements().getByRole('button', { name: /^Items/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('Items').getByText(/No categories in Items yet: the admin sets them up/)).toBeInTheDocument()
+    expect(tile('Items').queryByRole('button', { name: /Category/ })).toBeNull()
+    expect(tile('Custom').getByRole('button', { name: /Category/ })).toBeInTheDocument()
+    fireEvent.click(elements().getByRole('button', { name: /^Character/ }))
+    expect(tile('Character').getByRole('button', { name: 'Main cast' })).toBeInTheDocument()
+    fireEvent.click(elements().getByRole('button', { name: /^Items/ }))
+    expect(screen.queryByRole('region', { name: 'Items' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Character' })).toBeInTheDocument()
+  })
+
+  it('opens the tree of a node opened from elsewhere', () => {
+    render(<Editor start={admin()} focused="wren" />)
+    expect(elements().getByRole('button', { name: /^Character/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('Character').getByRole('button', { name: 'Wren Ashby' })).toBeInTheDocument()
   })
 })

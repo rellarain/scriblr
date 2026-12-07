@@ -396,3 +396,20 @@ def test_a_links_value_that_is_not_a_list_is_cut_not_refused(client: TestClient)
     tree["nodes"].append({"id": "cat_1", "kind": "category", "parentId": None, "order": 0, "title": "A", "links": "pl_1"})
     assert client.put(f"/api/projects/{project_id}/plot", json=tree).status_code == 200
     assert client.get(f"/api/projects/{project_id}/plot").json()["nodes"][0]["links"] == []
+
+
+def test_a_category_keeps_its_element_and_nothing_else_has_one(client: TestClient) -> None:
+    project_id = client.post("/api/projects", json={"title": "Elements Test"}).json()["projectId"]
+    tree = client.get(f"/api/projects/{project_id}/plot").json()
+    tree["nodes"] += [
+        {"id": "cat_c", "kind": "category", "parentId": None, "order": 0, "title": "Main cast", "element": "character"},
+        {"id": "cat_old", "kind": "category", "parentId": None, "order": 1, "title": "Romance"},
+        {"id": "cat_odd", "kind": "category", "parentId": None, "order": 2, "title": "Odd", "element": "weather"},
+        {"id": "pl_1", "kind": "plotline", "parentId": "cat_c", "order": 0, "title": "Wren", "element": "theme"},
+    ]
+    assert client.put(f"/api/projects/{project_id}/plot", json=tree).status_code == 200
+    nodes = {n["id"]: n for n in client.get(f"/api/projects/{project_id}/plot").json()["nodes"]}
+    assert nodes["cat_c"]["element"] == "character"
+    assert nodes["cat_old"]["element"] is None  # Custom: a category from before there were elements
+    assert nodes["cat_odd"]["element"] is None
+    assert nodes["pl_1"]["element"] is None

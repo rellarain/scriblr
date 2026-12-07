@@ -4,7 +4,25 @@
 .wr {
   // ---------------------------------------------------------------- plot
   // The Plot console: five tiles on a split grid (PlotView.tsx), as the Schedule console's are. The console fills its tab's tile; the grid takes its whole height.
-  .wrPlotConsole { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; > .wrSplit { flex: 1 1 0; } }
+  .wrPlotConsole { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: row; gap: var(--space-base);
+    > .wrSplit { flex: 1 1 0; min-width: 0; } }
+  // In one column (at Mid) the elements are a row of buttons above the tiles.
+  .wrPlotConsole--one { flex-direction: column; }
+  // The elements (SL3: plotElements.ts), the level above the categories: a column of buttons at the console's left, each with its plotlines
+  // counted, pressed (the ink, its words the tile's fill) while its tree is open; a line before Custom; a note at the foot. A tile's depth (fill-3).
+  .wrPlotElements { flex: none; width: 150px; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-button);
+    background: var(--wr-fill-3); color: var(--level-ink); overflow: auto;
+    > button { display: flex; align-items: center; gap: var(--space-3); min-height: 34px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-button);
+      background: transparent; color: inherit; font: inherit; font-size: var(--text-ui); font-weight: 700; text-align: left; cursor: pointer;
+      > small { margin-left: auto; font-weight: 400; color: var(--level-ink-soft); font-variant-numeric: tabular-nums; }
+      &:hover { background: var(--level-wash); }
+      &.on { background: var(--level-ink); color: var(--wr-fill-3); > small { color: var(--wr-fill-3); } } } }
+  .wrPlotElementsSep { display: block; height: 1px; margin: var(--space-2) var(--space-2); background: var(--level-line); }
+  .wrPlotElementsNote { margin: auto var(--space-2) var(--space-2); padding-top: var(--space-4); font-size: var(--text-small); color: var(--level-ink-soft); line-height: 1.35; }
+  .wrPlotConsole--one .wrPlotElements { width: auto; flex-direction: row; flex-wrap: wrap;
+    > button { min-height: 30px; }
+    .wrPlotElementsSep { width: 1px; height: auto; margin: var(--space-2) var(--space-1); }
+    .wrPlotElementsNote { display: none; } }
   // Its tiles are one step deeper than the tab's tile (fill-3, their title bars fill-4), as the Schedule console's. The icons in a title bar are 20px at least.
   .wrPlotConsole .wrTabTile { background: var(--wr-fill-3); }
   .wrPlotConsole .wrTabTileTitle { background: var(--wr-fill-4); color: var(--level-ink); }

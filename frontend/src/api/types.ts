@@ -78,6 +78,8 @@ export interface OutlineTree {
 }
 
 export type PlotNodeKind = 'category' | 'subcategory' | 'cluster' | 'plotline' | 'plotpoint'
+// The element a category belongs to (the Shelf level's Plot elements, SL3: writer/plotElements.ts): the six the admin sets up, and Custom.
+export type PlotElement = 'character' | 'items' | 'setting' | 'style' | 'conflict' | 'theme' | 'custom'
 export const PLOT_KIND_ORDER: PlotNodeKind[] = ['category', 'subcategory', 'cluster', 'plotline', 'plotpoint']
 
 // Any kind strictly deeper than parentKind -- mirrors childKindOptions above.
@@ -130,6 +132,8 @@ export interface PlotNode {
   optionId?: string | null
   placements?: PlotPlacement[]
   // Before placements each had their own: set only while placed on a moment (see assignedMomentId).
+  // Category only: the element it belongs to (none = Custom, where every category from before there were elements stays).
+  element?: PlotElement | null
   awareness?: Awareness | null
 }
 export type Awareness = 'front' | 'back' | 'mid' | 'off'

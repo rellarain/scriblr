@@ -1,0 +1,31 @@
+import type { PlotElement, PlotNode } from '../../../api/types'
+
+// The Plot's elements (the WUI levels redesign, SL3; wui-v1.md, The Shelf level's consoles): a level above the categories. Six are set up by the
+// admin (Character, Items, Setting, Style, Conflict, Theme: their categories, subcategories, clusters and fields come from AUI); the seventh,
+// Custom, holds the writer's own categories, and every category made before there were elements. Only a category carries its element; everything
+// under it belongs to the same one.
+
+export const PLOT_ELEMENTS: PlotElement[] = ['character', 'items', 'setting', 'style', 'conflict', 'theme', 'custom']
+export const ADMIN_ELEMENTS: PlotElement[] = PLOT_ELEMENTS.filter(e => e !== 'custom')
+export const ELEMENT_LABEL: Record<PlotElement, string> = {
+  character: 'Character', items: 'Items', setting: 'Setting', style: 'Style', conflict: 'Conflict', theme: 'Theme', custom: 'Custom',
+}
+
+// A category's element: Custom when it has none.
+export const elementOfCategory = (node: PlotNode): PlotElement => (node.kind === 'category' && node.element ? node.element : 'custom')
+
+// The element any node belongs to: its category's (the top of its branch).
+export function elementOf(node: PlotNode, byId: Map<string, PlotNode>): PlotElement {
+  let top = node
+  const seen = new Set<string>()
+  while (top.parentId && byId.has(top.parentId) && !seen.has(top.id)) { seen.add(top.id); top = byId.get(top.parentId) as PlotNode }
+  return elementOfCategory(top)
+}
+
+// How many plotlines each element holds (the counts beside the elements).
+export function plotlinesByElement(nodes: PlotNode[]): Record<PlotElement, number> {
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  const out = Object.fromEntries(PLOT_ELEMENTS.map(e => [e, 0])) as Record<PlotElement, number>
+  for (const n of nodes) if (n.kind === 'plotline') out[elementOf(n, byId)] += 1
+  return out
+}
