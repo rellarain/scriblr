@@ -2,6 +2,8 @@
 
 What the Admin UI must do to be complete for phase 1 (see the [roadmap](../roadmap.md)). AUI is a side interface with four modes by resizing (mini, small, medium, max); its meters are in the band under the header.
 
+**The shell round (2026-12-06, [`shell-v1.md`](shell-v1.md))** gives AUI its own **rail** (Outbox, Inbox, Office, Plan, Designer, Instructor, Config; Settings at the bottom), on the side the user picks, in 300 px columns by dragging (in place of the four modes), several consoles at once. The **Outbox** is the work an admin has claimed or been assigned; the **Inbox** is the work no one has claimed yet and the completed cases and orders to put into use; Office › Desk's items move to them. **Dashboard folds away** (Notifications are UUI's, the Schedule is the Clock's drawer); **Resources** goes inside Instructor; a Help button in every console; AUI takes accent 1. Claiming, assigning and work orders are this round's to design.
+
 **Interview**: the phase 1 round is done (2026-11-26). The AUI round (the open questions below) comes before its mockup. AUI is built last in phase 1.
 
 ## Admin levels

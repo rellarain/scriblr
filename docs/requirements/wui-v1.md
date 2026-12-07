@@ -149,6 +149,16 @@ Items was held back for WUI v2. The character creator's inventory needs it, so i
   - I4: spotted in the draft;
   - with the creator: C2 adds item pictures and the starter items to the library, C3 the inventory and worn items, C4 drawing items and keeping the kinds.
 
+## The levels redesigned (interview, 2026-12-06)
+
+From the shell round (`shell-v1.md`): **all four levels stay, redesigned**, in a round of their own after the shell. Its starting points are the 12/6 Mockup's WUI boards (the Shelves level: the Dashboard large and each project a card of series dividers and book spines; the Shelf level: the Dashboard a column and the project large, its details, its series and Plot) and the canvas's WUI page (Dash, Project, Outline and Draft each at Min, Mid or Max).
+
+- **Plot and Outline at the Project (Shelf) level.**
+- **Plot**: the plot tree as it is; the other tiles (Editor, Chapters, Compare, Plotpoints) become **one editor** that shows the selected node's editor.
+- **Plotpoints are assigned in the Outline**, not in Plot. Selecting a series, book, arc or chapter opens that node's editor, with a **sidebar of the plot tree**: categories, subcategories and clusters as collapsibles, plotlines as check boxes. Checking a plotline marks it relevant to that node, and it is **inherited down, always** (relevant in everything under it, never unchecked lower down). In a chapter's outline, its relevant plotlines show their plotpoints as **draggable** elements, assigned on moments.
+- **Outline**: series, books, arcs and chapters together as a **compact tree list** (indented, collapsible rows), in place of today's nested cards. Clicking a chapter opens the **next level**, where its outline is edited into acts, scenes and moments, nested.
+- **The binder** (page edges, with arc and chapter tabs down the page's edge): decided in that round.
+
 ## Outline (Book console)
 
 | Tile | Today | Version 1 |

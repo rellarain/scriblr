@@ -42,6 +42,8 @@ There is **one ink** per zone: white in Dusk and Night; in Dawn and Day a near-b
 
 Recesses are black overlays (`ov-sink-1..3` at 0.16, 0.25, 0.35, softened by 0.55 in a light zone); lifts are the ink at 8, 14 and 22%.
 
+**White and black overlays never mix** (the user, 2026-12-06): a translucent white over a translucent black, or a black over a white, makes a dull grey. A black overlay (`ov-sink-*`, a lift of a dark zone's ink) sits on an opaque colour or on another black overlay; a white overlay (a wash, a lift of a light zone's ink) sits on an opaque colour or on another white overlay. Either kind may sit on any opaque colour. Where a recess holds something lifted, or a wash holds something sunk, give the inner part an opaque step of the surface instead.
+
 ## The Writer's paper
 
 The Preview page's own **day and night tones** (the reader's choice, whatever the zone) are the Day and the Night paper in the theme hue: `page-day`, `page-night` with `-ink`, `-line` and `-muted`; they read like the paper of those zones (the audit's "Preview page" rows). The chapter page and the preview follow the zone: a light sheet by day and dawn (L97), a dark one at dusk and night (L18, L12). Shades step toward the text (`paper-l - n * dir`, where `dir` is 1 on a light sheet and -1 on a dark one); fields step the other way. The chapter page is 4 points off the sheet, and the five nested cards (`frame-1..5`) are 6, 9, 12, 15 and 18 points (a light sheet), or 5, 8, 10, 12 and 14 (a dark one): deep enough to see, shallow enough that the five paper inks (`paper-ink`, `-ink2`, `-label`, `-muted`, `-placeholder`) still read on the deepest card.
@@ -53,3 +55,4 @@ The Preview page's own **day and night tones** (the reader's choice, whatever th
 - Take colours by token name; inside a book they are re-derived for the book's hue.
 - Don't use a literal white or black for text on a themed ground; use `ink`, `on-accent`, `on-alert` or a level's white.
 - Don't set a lightness for a new colour by eye. Add its pair to `contrastAudit.ts` and let the test tell you.
+- Don't stack a white overlay on a black one or a black on a white: black on black, white on white, or either on an opaque colour.

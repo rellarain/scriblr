@@ -41,7 +41,7 @@ RUI and LUI already have early builds; phase 2 completes RUI's version 1. LUI's 
 
 WUI, UUI, LUI, VUI, HUI and AUI completely built out with their version 1 functionality. What each one includes is in its requirements: [WUI](requirements/wui-v1.md), [UUI](requirements/uui-v1.md), [LUI](requirements/lui-v1.md), [VUI](requirements/vui-v1.md), [HUI](requirements/hui-v1.md), [AUI](requirements/aui-v1.md).
 
-**How it runs**: interface by interface, each finished before the next: WUI, UUI, LUI, VUI, HUI, AUI. For each one:
+**How it runs**: interface by interface, each finished before the next: WUI, UUI, LUI, the shell (2026-12-06), VUI, HUI, AUI. For each one:
 1. its interview round settles the open questions in its requirements;
 2. a **mockup** (a Design artifact) of its new and changed consoles and tiles, approved before any code;
 3. the build, in slices, each committed with its tests and checked live on scratch data;
@@ -56,7 +56,7 @@ WUI, UUI, LUI, VUI, HUI and AUI completely built out with their version 1 functi
 
 Tasks:
 - [x] Version 1 interviews: WUI (four rounds) and the phase 1 round for UUI, VUI, HUI and AUI.
-- [ ] Each interface's own round, before its mockup: UUI (done 2026-12-05), LUI (done 2026-12-05), VUI, HUI, AUI (their open questions are in their requirements).
+- [ ] Each interface's own round, before its mockup: UUI (done 2026-12-05), LUI (done 2026-12-05), the shell (done 2026-12-06), VUI, HUI, AUI (their open questions are in their requirements).
 
 WUI (mockup first):
 - [x] Take Dash > Readers, Project > Items and Outline > Publish out of v1 behind the `V2_FEATURES` switch (they return in WUI v2), with what only works with them: the chapter's Publish and published versions, For readers, the Footnote tool's content flags, item links and carried items.
@@ -99,6 +99,7 @@ WUI (mockup first):
     - [x] C5b Expressions: move the face's landmarks; the starter set's eyes, brows and mouths pinned to the landmarks (weighted), and its 8 expressions.
     - [x] C5c The writers' pose and expression tiles in the creator.
   - [ ] Later: the character sheet with the picture; heads in scenes at the look for that point.
+- [ ] The levels redesigned, in a round of their own after the shell (`wui-v1.md`, The levels redesigned): Plot and Outline at the Project level; Plot's tiles one editor beside the tree; plotpoints assigned in the Outline (a node's editor with the plot tree's plotlines as check boxes, inherited down; a chapter's plotpoints dragged onto moments); the Outline a compact tree list, a chapter opening the next level; the binder decided there.
 - [x] Finish Maps: shapes only with biome hues; lock the environment layer; places over time; routes and travel; story links; generated maps.
   - [x] M0 The mockup: a Maps v1 page on the WUI v1 canvas with a board for each slice below, approved before any code.
   - [x] M1 Regions as shapes, lines stay: the Region pen goes; regions placed from the templates and libraries and reshaped by their points, their kind shown by outline and fill; the regions drawn before kept as shapes.
@@ -128,6 +129,13 @@ LUI (mockup first; the LUI round's decisions are in `lui-v1.md`):
 - [x] L6 Time: 10-minute intervals of activity on Learning pages, in the Writer on a course project and in checks; the Desk's time this week against the study sessions; Portfolio's time learning in hours; the Activity Log's learning line.
 - [x] L7 Disputes and the Instructor role: a dispute with its rationale through the feedback pipeline; approve (an accepted answer, full or partial credit, past attempts re-scored) or deny (the explanation joins the score reasoning); Instructor on the Office roster; a course console's question statistics, course progress and qualified helpers, live.
 - [x] L8 Staff training and role gates: staff curricula; Helper, Admin, Instructor, Designer, Organizer, Manager, Director and Planner gated by their courses; recertification after a time the admins set (the post-test retaken). VUI's course outlines are built with VUI.
+
+The shell (mockup first; the shell round's decisions are in `shell-v1.md`), before VUI:
+- [ ] SH0 Record and the mockup: the decisions written down; a mockup of the frame, All Interfaces, the rails and their panels, approved before code.
+- [ ] SH1 The frame: the UUI bar (the Account card opening UUI; the Clock, today's sky toggle, with a schedule toggle opening the Schedule drawer; one drawer at a time; the Schedule strip, today's timeline of every role); HUI's and AUI's rails in place of the header's switcher and the band, shown to whom they belong, each on the side the user picks.
+- [ ] SH2 All Interfaces: every interface the plan opens, minimized (WUI's dash bar and project cards, RUI's dash bar and shelves, LUI's Continue and To review, VUI's news and welcome), each with its expand button; an expanded interface with its minimize button.
+- [ ] SH3 Panels: a console opening from its rail button; both panels dragged in 300 px columns, tiles in 300 px rows; several consoles at once; a Help button in every console; HUI's rail with New chat and the work and break meters, its Schedule in the Clock's drawer; accent 2 for HUI, offered to everyone.
+- [ ] SH4 AUI's rail: Outbox (the work claimed or assigned) and Inbox (unclaimed and completed) from today's Desk items and My work; Office, Plan, Designer, Instructor (with Resources), Config, Settings (preferences, the rail's setup and side); Dashboard folded away; accent 1 for AUI.
 
 VUI (mockup first):
 - [ ] Welcome: Writer Services and Reader Services, with plans, the training curriculum and live read-only demos on sample data.
@@ -268,3 +276,4 @@ More items will be added.
 - 2026-12-06: L6 done: learning time. Activity on a course enrolled in (on its Learning pages, in a check being taken, every minute, and in the Writer on its project) counts the local 10-minute block it falls in, once (`POST /api/training/time/{courseId}`, progress `time`: course, day, the blocks on Learning pages and in the Writer). The Desk gains Time this week (a bar a day against the study sessions on the Schedule, each course's time and what of it was in the Writer); Continue rows and a course's Home show its time; Portfolio's Learning by week is in hours and its Courses table has each course's hours; the Activity Log's learning line leads with the day's time and has a line for each course.
 - 2026-12-05: L5 done: practice and the course project. Enrolling in a writing course makes its Writer project (progress `projects`; the project carries `courseId` and stays off the shelves, so it uses no shelf, until the course is complete and Portfolio shelves it). Each article's practice is checked on that project by the server (`POST /api/training/practice/{courseId}`): outline nodes of a kind, plotlines, plotpoints, placed plotpoints and keyworded nodes, draft words and manual revisions, characters, maps and items with fields filled, each optionally inside a titled node; a reading course's checks count the notes and highlights in the book chosen for it (`PUT /api/training/books/{courseId}`), optionally in one chapter. A practice whose checks are all met is complete; one with no checks is still marked by hand. The course's Project shows each practice with Met or Not yet and Check again; an article's Practice shows each check with how much the project has; Open in the Writer opens the project there.
 - 2026-12-05: L4 done: the exam both ways. Each sitting draws at least one question an article from the test bank (and every question covering no article). The pre-test is due before the first article (Continue's first step), taken once or skipped (progress `pretests`); an article answered all right is tested out of, one half right is flagged to refresh, a lesson or module whose articles are all tested out of is complete. The post-test opens once the rest of the course is complete (the server holds it until then); once taken, every lock is lifted; passing it completes the course. A course with no exam is complete once the rest is. The course's Home gains Exam, project and certificate (the pre-test, the post-test, the project's practice, the certificate with Save as PDF); articles and lessons show Tested out.
+- 2026-12-06: The shell round (the user's 12/6 Mockup, six rounds of questions), recorded in `requirements/shell-v1.md`: the UUI bar with the Account card, the Clock (the sky toggle, with a schedule toggle and drawer) and the Schedule strip; HUI's and AUI's rails, shown to whom they belong, on the side each user picks; All Interfaces (every interface minimized, expand and minimize); panels in 300 px columns, several consoles at once; AUI's Outbox and Inbox; Dashboard folded away, Resources into Instructor. Built first (SH0 to SH4), before the VUI round. The WUI levels' redesign (Plot and Outline at the Project level) recorded in `wui-v1.md` for a round of its own.

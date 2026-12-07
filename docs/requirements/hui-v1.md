@@ -2,6 +2,8 @@
 
 What the Helper UI must do to be complete for phase 1 (see the [roadmap](../roadmap.md)). HUI is a side interface: its mini form is in the band under the header, and its panel opens in the sidebar.
 
+**The shell round (2026-12-06, [`shell-v1.md`](shell-v1.md))** replaces the band and the sidebar with HUI's own **rail** (Settings at the top; the chat heads and New chat; the Queue meter; the work and break meters with the Break button; the Outbox at the bottom), on the side the user picks; a console opens from its rail button, in 300 px columns, several at once; helper time moves to the Clock's Schedule drawer; HUI takes accent 2. Where this page says *the band*, read *the rail*.
+
 **Interview**: the phase 1 round is done (2026-11-26). The HUI round (the open questions below) comes before its mockup. HUI is built after VUI.
 
 ## The band
