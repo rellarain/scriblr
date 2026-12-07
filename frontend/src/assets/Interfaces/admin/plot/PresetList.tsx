@@ -16,8 +16,10 @@ export function StatusBadge({ entry }: { entry: PresetEntry }) {
 export const presetLabel = (entry: PresetEntry) => entry.draft.name.trim() || 'Untitled preset'
 
 // The presets, in the order the Writer's list shows them. On a narrow page the list folds into one picker above the editor.
-export function PresetList({ entries, current, open, onToggle, onSelect, onNew, onImport, onExportAll, onMove }: {
+export function PresetList({ entries, current, open, onToggle, onSelect, onNew, onImport, onExportAll, onMove, title = 'Presets' }: {
   entries: PresetEntry[]
+  // What the list is of: Presets (for Custom), or an element's Categories (SL4).
+  title?: string
   current: PresetEntry | undefined
   open: boolean
   onToggle: () => void
@@ -43,7 +45,7 @@ export function PresetList({ entries, current, open, onToggle, onSelect, onNew, 
       )}
       <aside id="plp-list" className={`plpList${open ? ' plpList--open' : ''}`} aria-label="Presets">
         <div className="plpListHead">
-          <span className="plpListTitle">Presets · {entries.length}</span>
+          <span className="plpListTitle">{title} · {entries.length}</span>
           <button type="button" className="plpBtn plpBtn--small" onClick={onNew}><PlusIcon size={12} /> New</button>
         </div>
         <ul className="plpRows" ref={drag.listRef}>

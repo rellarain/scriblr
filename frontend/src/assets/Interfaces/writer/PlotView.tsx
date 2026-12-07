@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PlotElement, PlotNode } from '../../../api/types'
 import type { WriterWorkspace } from './useWriterWorkspace'
-import { GridViewIcon, OutlineIcon, PencilIcon, PlusIcon, QueueIcon, TreeIcon } from '../../icons'
+import { GridViewIcon, LockIcon, OutlineIcon, PencilIcon, PlusIcon, QueueIcon, TreeIcon } from '../../icons'
 import { AutoTextarea, DeleteControl } from './shared'
 import { focusNodeField, useNodeKeys } from '../../../lib/nodeKeys'
 import HueSlider from './HueSlider'
@@ -42,15 +42,21 @@ import { ELEMENT_LABEL, PLOT_ELEMENTS, elementOf, plotlinesByElement } from './p
 
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
+// What the writer may add under a node: anything under their own; under the admin's locked one (SL4) only what the admin allows.
+export const mayAdd = (node: PlotNode, kind: PlotNode['kind']) => !node.locked || (kind !== 'subcategory' && (node.writerAdds ?? []).includes(kind as 'cluster' | 'plotline'))
+
 function ChildRows({ w, node, kind, addLabel }: { w: WriterWorkspace; node: PlotNode; kind: 'subcategory' | 'cluster' | 'plotline'; addLabel: string }) {
   const kids = sortByTitle((w.plotChildrenByParentId.get(node.id) ?? []).filter(c => c.kind === kind))
+  if (!mayAdd(node, kind) && kids.length === 0) return null
   return (
     <div className="wrChildRows">
       <div className="wrChildRowsHead">
         <span className="wrLabel">{kind === 'subcategory' ? 'Subcategories' : kind === 'cluster' ? 'Clusters' : 'Plotlines'}</span>
-        <button type="button" className="wrSmallBtn" onClick={() => w.focusPlotNode(w.addPlotNode(node.id, kind))}>
-          <PlusIcon size={13} /> {addLabel}
-        </button>
+        {mayAdd(node, kind) && (
+          <button type="button" className="wrSmallBtn" onClick={() => w.focusPlotNode(w.addPlotNode(node.id, kind))}>
+            <PlusIcon size={13} /> {addLabel}
+          </button>
+        )}
       </div>
       {kids.length === 0 && <p className="wrMuted">None yet.</p>}
       {kids.map(k => (
@@ -84,6 +90,7 @@ function DescriptionField({ w, node, label }: { w: WriterWorkspace; node: PlotNo
 // What a parent chip opens onto in an editor (PlotParents.tsx): the parent's own title, description, colour, keywords and links, changed in place.
 function ParentFields({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
   const kind = `${node.kind.charAt(0).toUpperCase()}${node.kind.slice(1)}`
+  if (node.locked) return <div className="wrParentEdit"><LockedNote node={node} /><HueField w={w} node={node} /></div>
   return (
     <div className="wrParentEdit">
       <input
@@ -103,6 +110,41 @@ const NO_DRAG: PlotDrag = {
   dragSetId: null, setDragSetId: () => {}, noPlacing: true,
 }
 
+// The admin's node (SL4): set up in AUI, so its name, description, keywords and fields are read here, not changed; the colour stays the writer's.
+function LockedNote({ node }: { node: PlotNode }) {
+  const adds = node.writerAdds ?? []
+  const what = adds.length === 2 ? 'plotlines and groups (clusters)' : adds.includes('cluster') ? 'groups (clusters)' : adds.includes('plotline') ? 'plotlines' : 'nothing'
+  return <p className="wrLockedNote"><LockIcon size={13} /> Set up by the admin. You add {what} under it.</p>
+}
+
+function LockedFields({ node }: { node: PlotNode }) {
+  if (node.customFieldDefs.length === 0) return null
+  const kindOf = (d: PlotNode['customFieldDefs'][number]) => (d.kind === 'text' ? 'text' : d.kind === 'multi' || d.kind === 'dropdown' ? `a choice: ${(d.options ?? []).map(o => o.label).join(', ')}` : 'plotpoints')
+  return (
+    <div>
+      <div className="wrLabel">Fields its plotlines take</div>
+      <ul className="wrLockedFields">{node.customFieldDefs.map(d => <li key={d.id}><b>{d.name}</b><span>{kindOf(d)}</span></li>)}</ul>
+    </div>
+  )
+}
+
+function LockedCategoryEditor({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
+  const colors = plotColors(node, w.plotNodeById, w.projectHue)
+  return (
+    <>
+      <div className="wrCardPanelHead">
+        <span className="wrKindBadge">{node.kind}</span>
+        <h3 className="wrTitleField wrTitleField--locked">{nodeLabel(node)}</h3>
+      </div>
+      <LockedNote node={node} />
+      {node.body.trim() !== '' && <div><div className="wrLabel">Description</div><p className="wrLockedText">{node.body}</p></div>}
+      <HueField w={w} node={node} />
+      {node.keywords.length > 0 && <p className="wrNavChips" role="list" aria-label={`Keywords of ${nodeLabel(node)}`} style={plotColorVars(colors)}>{node.keywords.map(k => <span key={k} className="wrNavChip" role="listitem">{k}</span>)}</p>}
+      <LockedFields node={node} />
+    </>
+  )
+}
+
 function CategoryEditor({ w, node, ui }: { w: WriterWorkspace; node: PlotNode; ui: PlotUi }) {
   const [dragFieldId, setDragFieldId] = useState<string | null>(null)
   const [dragSetId, setDragSetId] = useState<string | null>(null)
@@ -111,21 +153,25 @@ function CategoryEditor({ w, node, ui }: { w: WriterWorkspace; node: PlotNode; u
   return (
     <div className={`wrCardPanel wrCardPanel--${node.kind}`} data-knode={node.id} style={plotColorVars(colors)}>
       <PlotParents node={node} byId={w.plotNodeById} projectHue={w.projectHue} states={ui.parentStates} onState={ui.setParentState} onOpen={w.focusPlotNode} renderEditor={p => <ParentFields w={w} node={p} />} />
-      <div className="wrCardPanelHead">
-        <span className="wrKindBadge">{node.kind}</span>
-        <input className="wrTitleField" data-kf="" value={node.title} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} placeholder={`${node.kind.charAt(0).toUpperCase()}${node.kind.slice(1)} title`} />
-        <DeleteControl
-          tone="dark" message={`Delete ${nodeLabel(node)}? Its plotlines move to Unassigned.`}
-          onConfirm={() => w.deletePlotNode(node.id)}
-        />
-      </div>
-      <div>
-        <div className="wrLabel">Description</div>
-        <DescriptionField w={w} node={node} />
-      </div>
-      <HueField w={w} node={node} />
-      <PlotChipField w={w} node={node} />
-      <FieldEditor w={w} owner={node} ui={ui} drag={{ ...NO_DRAG, dragFieldId, setDragFieldId, dragSetId, setDragSetId }} />
+      {node.locked ? <LockedCategoryEditor w={w} node={node} /> : (
+        <>
+          <div className="wrCardPanelHead">
+            <span className="wrKindBadge">{node.kind}</span>
+            <input className="wrTitleField" data-kf="" value={node.title} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} placeholder={`${node.kind.charAt(0).toUpperCase()}${node.kind.slice(1)} title`} />
+            <DeleteControl
+              tone="dark" message={`Delete ${nodeLabel(node)}? Its plotlines move to Unassigned.`}
+              onConfirm={() => w.deletePlotNode(node.id)}
+            />
+          </div>
+          <div>
+            <div className="wrLabel">Description</div>
+            <DescriptionField w={w} node={node} />
+          </div>
+          <HueField w={w} node={node} />
+          <PlotChipField w={w} node={node} />
+          <FieldEditor w={w} owner={node} ui={ui} drag={{ ...NO_DRAG, dragFieldId, setDragFieldId, dragSetId, setDragSetId }} />
+        </>
+      )}
       {isCategory && <ChildRows w={w} node={node} kind="subcategory" addLabel="Subcategory" />}
       {node.kind === 'subcategory' && <ChildRows w={w} node={node} kind="cluster" addLabel="Cluster" />}
       <ChildRows w={w} node={node} kind="plotline" addLabel="Plotline" />
@@ -354,6 +400,9 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
         ui.setOpen(n.fieldId, true)
         return w.addPlotValue(n.parentId, n.fieldId, id)
       }
+      if (n.locked) return null
+      const parentNode = n.parentId ? w.plotNodeById.get(n.parentId) : undefined
+      if (parentNode && !mayAdd(parentNode, n.kind)) return null
       const made = w.addPlotNode(n.parentId, n.kind, undefined, id)
       created.current.set(made, n.kind)
       return made
@@ -376,7 +425,10 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
         ui.setOpen(fieldId, true)
         return w.addPlotValue(n.id, fieldId)
       }
-      const kind = n.kind === 'category' ? 'subcategory' : n.kind === 'subcategory' ? 'cluster' : 'plotline'
+      const kind = n.locked
+        ? (n.kind === 'subcategory' && mayAdd(n, 'cluster') ? 'cluster' : 'plotline')
+        : n.kind === 'category' ? 'subcategory' : n.kind === 'subcategory' ? 'cluster' : 'plotline'
+      if (!mayAdd(n, kind)) return null
       const made = w.addPlotNode(n.id, kind)
       created.current.set(made, kind)
       return made
@@ -407,7 +459,7 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
         return made
       }
       const parent = n.parentId ? w.plotNodeById.get(n.parentId) : undefined
-      if (!parent) return null
+      if (!parent || parent.locked) return null
       const made = w.addPlotNode(parent.parentId, parent.kind, undefined, parent.id)
       created.current.set(made, parent.kind)
       return made
@@ -421,9 +473,9 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
     },
     remove: id => {
       const f = fields.get(id)
-      if (f) w.removePlotField(f.owner.id, id)
+      if (f) { if (!f.owner.locked) w.removePlotField(f.owner.id, id) }
       else if (w.plotNodeById.get(id)?.kind === 'plotpoint') w.removePlotValue(id)
-      else w.deletePlotNode(id)
+      else if (!w.plotNodeById.get(id)?.locked) w.deletePlotNode(id)
     },
     focusNode: (id, which) => {
       const v = w.plotNodeById.get(id)

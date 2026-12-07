@@ -181,3 +181,17 @@
   .plpPick { display: flex; }
   .plpList { display: none; flex: 0 0 auto; &--open { display: flex; } }
 }
+
+// ---- what the presets are for (SL4) ----
+// Custom's presets, or one of the six elements' categories: a row of buttons, the chosen one sunk deeper and underlined in the accent.
+.plpFor { display: flex; flex-wrap: wrap; gap: var(--space-2);
+  > button { min-height: 28px; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-1); color: var(--ink);
+    font: inherit; font-size: var(--text-ui); font-weight: 700; cursor: pointer;
+    &:hover { background: var(--ov-sink-2); }
+    &.plpFor--on { background: var(--ov-sink-3); box-shadow: inset 0 -3px 0 var(--accent); } } }
+// Under an element's category: what writers may add. Categories and subcategories stay Custom's, so that box is shown off.
+.plpWriterAdds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); margin: 0; padding: var(--space-4) var(--space-5); border: 0;
+  background: var(--ov-sink-1);
+  > legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  > label { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .plpWriterAddsOff { opacity: 0.7; } }

@@ -4,7 +4,7 @@ import {
   FIELDS_MAX, ROOT, addCluster, addFieldName, addFieldNameToSet, addFieldset, addKeyword, addSubcategory, blankContent, copyName, countOf, describeChanges,
   findCard, isBlankCard, isEmptyChange, moveBefore, moveCard, moveFieldTo, moveFieldsetTo, moveSetFieldTo, nameTaken, normalizeContent, nudge, publishFaults,
   OPTIONS_MAX, addOptionAt, fieldKind, fieldName, fieldOptions, moveOptionTo, removeCard, removeFieldAt, removeFieldsetAt, removeKeyword, removeOptionAt,
-  removeSetFieldAt, renameFieldsetAt, sameContent, setFieldKindAt, siblingIds, statusOf, updateCard, withKind, withNewIds,
+  removeSetFieldAt, renameFieldsetAt, sameContent, setFieldKindAt, siblingIds, statusOf, updateCard, withKind, withNewIds, blankFor,
 } from './presetModel'
 
 const content = (over: Partial<PresetContent> = {}): PresetContent => ({
@@ -416,3 +416,27 @@ describe('fields of other kinds', () => {
     expect(describeChanges(before, after).changed[0]).toBe('fields (1 added), field kinds or options (1 changed), fieldset Tone: field kinds or options (1 changed)')
   })
 })
+
+describe("an element's category (SL4)", () => {
+  it('keeps its element and what writers may add, and a preset for Custom has neither', () => {
+    expect(normalizeContent(content({ element: 'character', writerAdds: ['cluster', 'plotline'] }))).toMatchObject({ element: 'character', writerAdds: ['cluster', 'plotline'] })
+    expect(normalizeContent(content({ element: 'items' })).writerAdds).toEqual(['plotline'])
+    const custom = normalizeContent(content({ element: null, writerAdds: ['plotline'] }))
+    expect('element' in custom || 'writerAdds' in custom).toBe(false)
+    expect(sameContent(content(), content({ element: 'custom', writerAdds: ['plotline'] }))).toBe(true)
+  })
+
+  it('starts blank for the element shown', () => {
+    expect(blankFor('setting')).toEqual({ ...blankContent(), element: 'setting', writerAdds: ['plotline'] })
+    expect(blankFor('custom')).toEqual(blankContent())
+  })
+
+  it('takes a name only once within its element', () => {
+    const list = [entry('a', content({ name: 'Main cast' })), entry('b', content({ name: 'Main cast', element: 'character' }))]
+    expect(nameTaken(list, 'main cast', undefined, 'character')).toBe(true)
+    expect(nameTaken(list, 'Main cast', 'b', 'character')).toBe(false)
+    expect(nameTaken(list, 'Main cast', undefined, 'items')).toBe(false)
+    expect(nameTaken(list, 'Main cast')).toBe(true)
+  })
+})
+

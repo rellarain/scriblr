@@ -244,8 +244,8 @@ def discard_changes(root: Path, preset_id: str) -> PresetCatalog:
         entry = _entry(catalog, preset_id)
         if entry.published:
             entry.draft = entry.published.content.model_copy(deep=True)
-        else:
-            entry.draft = PresetContent(name=entry.draft.name)
+        else:  # an element's category stays that element's
+            entry.draft = PresetContent(name=entry.draft.name, element=entry.draft.element, writerAdds=entry.draft.writerAdds)
 
     return _mutate(root, change)
 
@@ -264,9 +264,10 @@ def restore_version(root: Path, preset_id: str, version: int) -> PresetCatalog:
 
 
 def published_presets(root: Path) -> PublishedPresetList:
-    """The presets the Writer can offer: those with a published copy, in the catalog's order."""
+    """The presets the Writer can offer under + Preset: those for Custom with a published copy, in the catalog's order. (An element's are not
+    offered: they stand in every project already, storage/plot_elements.py.)"""
     catalog = load_presets(root)
     return PublishedPresetList(presets=[
         PublishedPresetOut(id=e.id, version=e.published.version, publishedAt=e.published.publishedAt, content=e.published.content)
-        for e in catalog.presets if e.published
+        for e in catalog.presets if e.published and not e.published.content.element
     ])

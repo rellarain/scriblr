@@ -2,21 +2,24 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query
 
-from ..deps import get_storage_root
+from ..deps import get_app_data_storage_root, get_storage_root
 from ..models import PlotRevertResponse, PlotSnapshotDetail
-from ..storage import activity, facet_activity, project_store as store, tree_history
+from ..storage import activity, facet_activity, plot_elements, project_store as store, tree_history
 from ..storage.schema import PlotNode, PlotTree, TreeDiffResponse, TreeSnapshotSummary
 
 router = APIRouter(prefix="/api/projects/{project_id}/plot", tags=["plot"])
 
 
 @router.get("", response_model=PlotTree)
-def get_plot(project_id: str, root: Path = Depends(get_storage_root)) -> PlotTree:
-    return store.load_plot(root, project_id)
+def get_plot(project_id: str, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root)) -> PlotTree:
+    """The plot, with the admin's published elements in it (plot_elements.py)."""
+    return plot_elements.synced_plot(root, app_root, project_id)
 
 
 @router.put("", response_model=PlotTree)
-def put_plot(project_id: str, body: PlotTree, root: Path = Depends(get_storage_root)) -> PlotTree:
+def put_plot(
+    project_id: str, body: PlotTree, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root)
+) -> PlotTree:
     with store.transaction(root, project_id):
         try:
             old_nodes = [n.model_dump() for n in store.load_plot(root, project_id).nodes]
@@ -28,7 +31,8 @@ def put_plot(project_id: str, body: PlotTree, root: Path = Depends(get_storage_r
         snapshot = tree_history.maybe_create_snapshot(root, project_id, "plot", node_dicts)
         if snapshot is not None:
             activity.record_daily_activity(root, project_id, plot_saves=1)
-        return store.load_plot(root, project_id)
+        # The admin's nodes are put back as the admin has them, whatever came in.
+        return plot_elements.synced_plot(root, app_root, project_id)
 
 
 @router.get("/history", response_model=list[TreeSnapshotSummary])
@@ -69,7 +73,7 @@ def get_plot_history_snapshot(
 
 @router.post("/history/{snapshot_id}/revert", response_model=PlotRevertResponse)
 def revert_plot_history(
-    project_id: str, snapshot_id: str, root: Path = Depends(get_storage_root)
+    project_id: str, snapshot_id: str, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root)
 ) -> PlotRevertResponse:
     with store.transaction(root, project_id):
         current_nodes = [n.model_dump() for n in store.load_plot(root, project_id).nodes]
@@ -80,5 +84,5 @@ def revert_plot_history(
         store.save_plot(root, project_id, restored)
         return PlotRevertResponse(
             safetySnapshotId=safety.snapshotId if safety else None,
-            plot=store.load_plot(root, project_id),
+            plot=plot_elements.synced_plot(root, app_root, project_id),
         )

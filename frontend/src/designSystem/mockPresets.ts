@@ -33,7 +33,7 @@ export function createMockPresets(initial: PresetEntry[]) {
     }
     if (parts[0] === 'published' && method === 'GET') {
       const list: PublishedPresetList = {
-        presets: state.entries.filter(e => e.published).map(e => ({ id: e.id, version: e.published!.version, publishedAt: e.published!.publishedAt, content: e.published!.content })),
+        presets: state.entries.filter(e => e.published && !e.published.content.element).map(e => ({ id: e.id, version: e.published!.version, publishedAt: e.published!.publishedAt, content: e.published!.content })),
       }
       return ok(list)
     }

@@ -272,7 +272,9 @@ def test_discard_clears_a_preset_with_no_published_copy_but_keeps_its_name(clien
     ]))
     body = client.post("/api/presets/b/discard").json()
     b = entry_of(body, "b")
-    assert b["draft"] == {"name": "Never published", "description": "", "keywords": [], "fields": [], "fieldsets": [], "subcategories": []}
+    assert b["draft"] == {
+        "name": "Never published", "description": "", "keywords": [], "fields": [], "fieldsets": [], "subcategories": [], "element": None, "writerAdds": ["plotline"],
+    }
     assert b["published"] is None and b["nextVersion"] == 1
     # An unpublished preset that was published once is cleared the same way, and its versions stay.
     save(client, draft("c", "Was live", fields=["Name"]))

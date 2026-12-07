@@ -1,4 +1,4 @@
-import type { PlotFieldKind, PresetCard, PresetCluster, PresetContent, PresetEntry, PresetField, PresetFieldset, PresetSubcategory } from '../../../../api/types'
+import type { PlotElement, PlotFieldKind, PresetCard, PresetCluster, PresetContent, PresetEntry, PresetField, PresetFieldset, PresetSubcategory } from '../../../../api/types'
 import { BODY_MAX, FIELD_NAME_MAX, FIELDSET_NAME_MAX, MAX_FIELDSETS, TITLE_MAX } from '../../writer/plotFields'
 import { MAX_OPTIONS, OPTION_LABEL_MAX } from '../../writer/plotKinds'
 
@@ -144,11 +144,18 @@ function cleanBase<T extends PresetCard>(card: T): T {
 // What the server stores for a draft: text trimmed and cut to its limits, blank fields and keywords dropped, repeated keywords merged. A
 // card with no name is kept (a card still being written); Publish is what asks for it.
 export function normalizeContent(content: PresetContent): PresetContent {
-  return {
-    ...cleanBase(content),
+  const { element, writerAdds, ...rest } = content
+  const base: PresetContent = {
+    ...cleanBase(rest as PresetContent),
     subcategories: content.subcategories.map(sub => ({ ...cleanBase(sub), clusters: sub.clusters.map(c => cleanBase(c)) })),
   }
+  // An element's category keeps its element and what writers may add (plotlines when unsaid); a preset for Custom has neither.
+  return element && element !== 'custom' ? { ...base, element, writerAdds: writerAdds ?? ['plotline'] } : base
 }
+
+// A new, blank card for the presets being shown: a preset for Custom, or a category of an element (SL4).
+export const blankFor = (element: PlotElement | null | undefined): PresetContent =>
+  (element && element !== 'custom' ? { ...blankContent(), element, writerAdds: ['plotline'] } : blankContent())
 
 export function sameContent(a: PresetContent, b: PresetContent): boolean {
   return JSON.stringify(normalizeContent(a)) === JSON.stringify(normalizeContent(b))
@@ -377,9 +384,11 @@ export function moveOptionTo(content: PresetContent, id: string, set: number | n
 export const nameKey = (name: string) => name.trim().toLocaleLowerCase()
 
 // Whether another preset already has this name (compared without case); a blank name is never taken.
-export function nameTaken(entries: PresetEntry[], name: string, exceptId?: string): boolean {
+// A name is unique among the presets for Custom, and among each element's categories (SL4).
+export function nameTaken(entries: PresetEntry[], name: string, exceptId?: string, element?: PlotElement | null): boolean {
   const key = nameKey(name)
-  return key !== '' && entries.some(e => e.id !== exceptId && nameKey(e.draft.name) === key)
+  const mine = element && element !== 'custom' ? element : null
+  return key !== '' && entries.some(e => e.id !== exceptId && (e.draft.element ?? null) === mine && nameKey(e.draft.name) === key)
 }
 
 // `name`, or `name (copy)`, `name (copy 2)`... when taken, within the name limit.

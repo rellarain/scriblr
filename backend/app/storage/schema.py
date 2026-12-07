@@ -82,6 +82,8 @@ PlotNodeKind = Literal["category", "subcategory", "cluster", "plotline", "plotpo
 # The element a category belongs to (the Shelf level's Plot elements, SL3): the six the admin sets up, and Custom, the writer's own.
 PlotElement = Literal["character", "items", "setting", "style", "conflict", "theme", "custom"]
 PLOT_ELEMENTS: tuple[str, ...] = ("character", "items", "setting", "style", "conflict", "theme", "custom")
+# What a writer may add under an admin's locked node (SL4): plotlines, and clusters when the admin allows them.
+WriterAddKind = Literal["cluster", "plotline"]
 PLOT_KIND_ORDER: list[PlotNodeKind] = ["category", "subcategory", "cluster", "plotline", "plotpoint"]
 
 
@@ -516,11 +518,20 @@ class PlotNode(BaseModel):
     # Set only on a "category": the element it belongs to (SL3). None is Custom, where every category made before there were elements stays.
     # An unknown element, or one on another kind, is dropped rather than refused, so one odd node cannot set the whole plot aside.
     element: Optional[PlotElement] = None
+    # The admin's (SL4, storage/plot_elements.py): a category, subcategory or cluster from a published element preset. Its name, description,
+    # keywords and fields are put back from the preset whenever the plot is read or saved; the writer adds only `writerAdds` under it.
+    locked: bool = False
+    writerAdds: list[WriterAddKind] = Field(default_factory=list)
 
     @field_validator("element", mode="before")
     @classmethod
     def _known_element(cls, value: Any) -> Any:
         return value if value in PLOT_ELEMENTS else None
+
+    @field_validator("writerAdds", mode="before")
+    @classmethod
+    def _known_adds(cls, value: Any) -> Any:
+        return [v for v in value if v in ("cluster", "plotline")] if isinstance(value, list) else []
 
     @field_validator("links", mode="before")
     @classmethod
@@ -1166,6 +1177,21 @@ class PresetContent(_PresetNode):
     """A preset's category and everything under it (its id is its PresetEntry's)."""
 
     subcategories: list[PresetSubcategory] = Field(default_factory=list, max_length=PRESET_MAX_CHILDREN)
+    # The element it is for (SL4). None (or "custom") is a preset the Writer's + Preset offers in Custom; one of the six built-in elements makes it
+    # the admin's category of that element, which stands locked in every project once published (storage/plot_elements.py).
+    element: Optional[PlotElement] = None
+    # Under an element's category: what writers may add (plotlines, and clusters when allowed).
+    writerAdds: list[WriterAddKind] = Field(default_factory=lambda: ["plotline"])
+
+    @field_validator("element", mode="before")
+    @classmethod
+    def _known_element(cls, value: Any) -> Any:
+        return value if value in PLOT_ELEMENTS and value != "custom" else None
+
+    @field_validator("writerAdds", mode="before")
+    @classmethod
+    def _known_adds(cls, value: Any) -> Any:
+        return [v for v in value if v in ("cluster", "plotline")] if isinstance(value, list) else ["plotline"]
 
 
 class PublishedPreset(BaseModel):
@@ -1207,7 +1233,8 @@ class PresetDraftList(BaseModel):
         ids = [p.id for p in self.presets]
         if len(set(ids)) != len(ids):
             raise ValueError("two presets share an id")
-        names = [p.draft.name.casefold() for p in self.presets if p.draft.name]
+        # A name is unique within its element (Custom's presets, and each element's categories).
+        names = [(p.draft.element or "custom", p.draft.name.casefold()) for p in self.presets if p.draft.name]
         if len(set(names)) != len(names):
             raise ValueError("two presets share a name")
         return self

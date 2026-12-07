@@ -667,3 +667,37 @@ describe('fields of other kinds', () => {
     expect(screen.getByRole('button', { name: /^Publish v1/ })).toBeDisabled()
   })
 })
+
+describe("the elements' categories (SL4)", () => {
+  const cast = { ...content('Main cast', { fields: ['Want'] }), element: 'character' as const, writerAdds: ['plotline' as const] }
+  const forGroup = () => screen.getByRole('group', { name: 'What the presets are for' })
+
+  it("shows Custom's presets first, and an element's categories with what writers may add under them when it is chosen", async () => {
+    const { user } = await open([...initial(), liveEntry('m', cast)])
+    expect(within(forGroup()).getByRole('button', { name: 'Presets (for Custom)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(list()).getByText('Presets · 3')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'What writers may add here' })).toBeNull()
+    await user.click(within(forGroup()).getByRole('button', { name: 'Character' }))
+    expect(screen.getByRole('heading', { name: 'Character: categories' })).toBeInTheDocument()
+    expect(within(list()).getByText('Categories · 1')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Preset name' })).toHaveValue('Main cast')
+    expect(screen.getByText(/Every project.s plot has it, locked/)).toBeInTheDocument()
+    const adds = screen.getByRole('group', { name: 'What writers may add here' })
+    expect(within(adds).getByRole('checkbox', { name: 'Plotlines' })).toBeChecked()
+    expect(within(adds).getByRole('checkbox', { name: /Categories and subcategories/ })).toBeDisabled()
+    await user.click(within(adds).getByRole('checkbox', { name: 'Groups (clusters)' }))
+    expect(within(adds).getByRole('checkbox', { name: 'Groups (clusters)' })).toBeChecked()
+  })
+
+  it('makes a new category of the element chosen, and keeps it out of the presets for Custom', async () => {
+    const { user } = await open()
+    await user.click(within(forGroup()).getByRole('button', { name: 'Items' }))
+    expect(screen.getByRole('heading', { name: 'No categories in Items yet' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'New category' }))
+    expect(within(list()).getByText('Categories · 1')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'What writers may add here' })).toBeInTheDocument()
+    await user.click(within(forGroup()).getByRole('button', { name: 'Presets (for Custom)' }))
+    expect(within(list()).getByText('Presets · 3')).toBeInTheDocument()
+  })
+})
+

@@ -4,6 +4,12 @@ Plot presets are ready-made plot categories (a category with its subcategories, 
 
 Code: `admin/plot/` (`PlotPresetsConsole.tsx`, `PresetList.tsx`, `PresetPane.tsx`, `PresetCards.tsx`, `usePlotPresets.ts`, `presetModel.ts`, `presetFile.ts`, `plotPresets.scss`), `writer/PresetPicker.tsx`, `writer/PlotNav.tsx`, `writer/plotPreset.ts`.
 
+## The elements' categories (SL4)
+
+The same page sets up the categories of the six built-in **plot elements** (Character, Items, Setting, Style, Conflict, Theme; see the Plot tool on the Level panels page). A row of buttons above the list (`.plpFor`, *What the presets are for*: **Presets (for Custom)**, then the six; the chosen one sunk deeper with an accent underline) says which are shown; the title becomes "Character: categories", the list "Categories · N", the empty page "No categories in Items yet" with **New category**. An element's category is a preset with its `element`, drafted, versioned and published the same way, and it carries **What writers may add here** (`.plpWriterAdds`, under the tools): *Groups (clusters)* and *Plotlines* (on by default), with *Categories and subcategories (only in Custom)* shown off. A name is unique within Custom's presets and within each element.
+
+Once published, it is **not** offered under + Preset: it stands, **locked**, in every project's plot (`backend/app/storage/plot_elements.py`, brought in or up to date whenever the plot is read or saved; its nodes' ids follow from the preset's, `adm-<preset>`, and so do their fields' and options', from their names). The writer adds what the admin allows under it and keeps its colour; its name, description, keywords and fields are the admin's (the Plot editor shows them as text, with "Set up by the admin. You add plotlines under it."). Unpublished or deleted, it leaves every project, except where a writer built under it: that stays, unlocked, as theirs. The status line and Publish say so ("Every project's plot has it, locked").
+
 ## Two places
 
 - **Admin > Configuration > Plot** (`PlotPresetsConsole`): the list of presets on the left, the open preset as a card tree on the right. Below 640px of its own width the list folds into a single picker button (`.plpPick`) above the preset, as the Plot tool does.

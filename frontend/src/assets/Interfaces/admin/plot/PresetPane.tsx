@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PresetContent, PresetEntry } from '../../../../api/types'
+import type { PresetContent, PresetEntry, WriterAddKind } from '../../../../api/types'
 import { focusNodeField, useNodeKeys, type NodeKeysAdapter } from '../../../../lib/nodeKeys'
 import { CopyIcon, EyeOffIcon, ExportIcon, HistoryIcon, UndoIcon } from '../../../icons'
 import { PresetTree, type TreeCtx } from './PresetCards'
 import { StatusBadge, presetLabel } from './PresetList'
 import {
-  NAME_MAX, ROOT, addCluster, addSubcategory, blankContent, countOf, describeChanges, findCard, isBlankCard, nameTaken, publishFaults,
+  NAME_MAX, ROOT, addCluster, addSubcategory, blankContent, blankFor, countOf, describeChanges, findCard, isBlankCard, nameTaken, publishFaults,
   removeCard, sameContent, siblingIds, statusOf, updateCard, type MakeId,
 } from './presetModel'
 import type { PlotPresets } from './usePlotPresets'
@@ -27,7 +27,7 @@ function PresetNameField({ entry, entries, onRename }: { entry: PresetEntry; ent
         onChange={e => {
           const next = e.target.value
           setText(next)
-          const clash = nameTaken(entries, next, entry.id)
+          const clash = nameTaken(entries, next, entry.id, entry.draft.element)
           setTaken(clash)
           if (!clash) onRename(next)
         }}
@@ -81,7 +81,9 @@ function PublishDialog({ entry, onCancel, onPublish }: { entry: PresetEntry; onC
       >
         <h3>Publish {presetLabel(entry)} as v{entry.nextVersion}?</h3>
         <ul>{lines.map(l => <li key={l}>{l}</li>)}</ul>
-        <p>The Plot sidebar&rsquo;s + Preset list will show this version. Projects that already added {presetLabel(entry)} keep their copy.</p>
+        <p>{entry.draft.element
+          ? <>Every project&rsquo;s plot gets this version, locked, the next time it opens. What writers added under it stays.</>
+          : <>The Plot sidebar&rsquo;s + Preset list will show this version. Projects that already added {presetLabel(entry)} keep their copy.</>}</p>
         <div className="plpFoot">
           <button type="button" ref={first} className="plpBtn" onClick={onCancel}>Cancel</button>
           <button type="button" ref={last} className="plpBtn plpBtn--primary" onClick={onPublish}>Publish v{entry.nextVersion}</button>
@@ -92,6 +94,20 @@ function PublishDialog({ entry, onCancel, onPublish }: { entry: PresetEntry; onC
 }
 
 type Confirm = { kind: 'delete' } | { kind: 'discard' } | { kind: 'restore'; version: number }
+
+// Under an element's category: what writers may add in their projects (plotlines, and clusters as groups). Their own categories and
+// subcategories belong in Custom only.
+function WriterAdds({ adds, onChange }: { adds: WriterAddKind[]; onChange: (adds: WriterAddKind[]) => void }) {
+  const toggle = (kind: WriterAddKind, on: boolean) => onChange(on ? [...adds.filter(a => a !== kind), kind] : adds.filter(a => a !== kind))
+  return (
+    <fieldset className="plpWriterAdds">
+      <legend>What writers may add here</legend>
+      <label><input type="checkbox" checked={adds.includes('cluster')} onChange={e => toggle('cluster', e.target.checked)} /> Groups (clusters)</label>
+      <label><input type="checkbox" checked={adds.includes('plotline')} onChange={e => toggle('plotline', e.target.checked)} /> Plotlines</label>
+      <label className="plpWriterAddsOff"><input type="checkbox" checked={false} disabled /> Categories and subcategories (only in Custom)</label>
+    </fieldset>
+  )
+}
 
 // One preset: what it can do (publish, discard, unpublish, versions, duplicate, export), where it stands, and its card tree.
 export function PresetPane({ entry, presets, makeId, onSelect, onRemove, onExport }: {
@@ -143,7 +159,7 @@ export function PresetPane({ entry, presets, makeId, onSelect, onRemove, onExpor
       return isBlankCard(found.card) && (id !== entry.id || (!entry.published && entry.history.length === 0))
     },
     createSibling: id => {
-      if (id === entry.id) { const next = presets.addPreset(blankContent(), entry.id); onSelect(next); return next }
+      if (id === entry.id) { const next = presets.addPreset(blankFor(entry.draft.element), entry.id); onSelect(next); return next }
       const found = findCard(entry.draft, id)
       const created = makeId(found?.kind === 'cluster' ? 'cluster' : 'sub')
       if (found?.kind === 'cluster') edit(c => addCluster(c, found.parentId!, created, id), true)
@@ -164,7 +180,7 @@ export function PresetPane({ entry, presets, makeId, onSelect, onRemove, onExpor
     createParentSibling: id => {
       const found = findCard(entry.draft, id)
       if (found?.kind === 'cluster') { const created = makeId('sub'); edit(c => addSubcategory(c, created, found.parentId!), true); return created }
-      const next = presets.addPreset(blankContent(), entry.id)
+      const next = presets.addPreset(blankFor(entry.draft.element), entry.id)
       onSelect(next)
       return next
     },
@@ -181,7 +197,15 @@ export function PresetPane({ entry, presets, makeId, onSelect, onRemove, onExpor
   }
   const bring = (version: number) => (draftWouldBeLost ? ask({ kind: 'restore', version }) : void presets.restore(entry.id, version))
 
+  const forElement = Boolean(entry.draft.element)
   const summary = (() => {
+    if (faults.length > 0) return <><b>Cannot publish yet.</b> {faults[0].message}{faults.length > 1 ? ` (${faults.length - 1} more)` : ''}</>
+    if (forElement) {
+      if (status === 'live') return <>Live since {when(entry.published!.publishedAt)}. Every project&rsquo;s plot has it, locked; writers add under it.</>
+      if (status === 'pending') return <>Live since {when(entry.published!.publishedAt)}. The draft differs: publish it and every project&rsquo;s plot gets it.</>
+      if (status === 'off') return <>No project gets it now. What writers built under it stayed, as theirs.</>
+      return <>Publish it to put it, locked, in every project&rsquo;s plot.</>
+    }
     if (faults.length > 0) return <><b>Cannot publish yet.</b> {faults[0].message}{faults.length > 1 ? ` (${faults.length - 1} more)` : ''}</>
     if (status === 'live') return <>Live since {when(entry.published!.publishedAt)}. The draft matches it. Projects keep the copy they already made.</>
     if (status === 'pending') {
@@ -253,6 +277,7 @@ export function PresetPane({ entry, presets, makeId, onSelect, onRemove, onExpor
             </span>
           </div>
         )}
+        {forElement && <WriterAdds adds={entry.draft.writerAdds ?? ['plotline']} onChange={adds => edit(c => ({ ...c, writerAdds: adds }), true)} />}
         <div className="plpTree">
           <PresetTree
             content={entry.draft} entryId={entry.id} ctx={ctx}

@@ -80,6 +80,8 @@ export interface OutlineTree {
 export type PlotNodeKind = 'category' | 'subcategory' | 'cluster' | 'plotline' | 'plotpoint'
 // The element a category belongs to (the Shelf level's Plot elements, SL3: writer/plotElements.ts): the six the admin sets up, and Custom.
 export type PlotElement = 'character' | 'items' | 'setting' | 'style' | 'conflict' | 'theme' | 'custom'
+// What a writer may add under the admin's locked node (SL4): plotlines, and clusters when the admin allows them.
+export type WriterAddKind = 'cluster' | 'plotline'
 export const PLOT_KIND_ORDER: PlotNodeKind[] = ['category', 'subcategory', 'cluster', 'plotline', 'plotpoint']
 
 // Any kind strictly deeper than parentKind -- mirrors childKindOptions above.
@@ -134,6 +136,10 @@ export interface PlotNode {
   // Before placements each had their own: set only while placed on a moment (see assignedMomentId).
   // Category only: the element it belongs to (none = Custom, where every category from before there were elements stays).
   element?: PlotElement | null
+  // The admin's (SL4): a category, subcategory or cluster of a published element preset, put back as the admin has it whenever the plot is read
+  // or saved; the writer keeps its colour and adds only `writerAdds` under it.
+  locked?: boolean
+  writerAdds?: WriterAddKind[]
   awareness?: Awareness | null
 }
 export type Awareness = 'front' | 'back' | 'mid' | 'off'
@@ -317,7 +323,13 @@ export interface PresetNodeBase {
 export interface PresetCluster extends PresetNodeBase { id: string }
 export interface PresetSubcategory extends PresetNodeBase { id: string; clusters: PresetCluster[] }
 // A preset's category and what is under it (its id is its PresetEntry's).
-export interface PresetContent extends PresetNodeBase { subcategories: PresetSubcategory[] }
+export interface PresetContent extends PresetNodeBase {
+  subcategories: PresetSubcategory[]
+  // The element it is for (SL4): none is a preset for Custom (the Writer's + Preset); one of the six makes it that element's category, which
+  // stands locked in every project once published, with what writers may add under it.
+  element?: PlotElement | null
+  writerAdds?: WriterAddKind[]
+}
 export type PresetCard = PresetContent | PresetSubcategory | PresetCluster
 
 // One numbered, frozen copy of a preset.

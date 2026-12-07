@@ -1403,3 +1403,36 @@ describe('the Plot console\'s elements (SL3)', () => {
     expect(tile('Character').getByRole('button', { name: 'Wren Ashby' })).toBeInTheDocument()
   })
 })
+
+describe("the admin's locked nodes (SL4)", () => {
+  const locked = (adds: Array<'cluster' | 'plotline'>): PlotNode[] => [
+    ...startingPlot(),
+    plotNode('cast', 'category', null, {
+      title: 'Main cast', body: 'Who the story follows.', element: 'character', locked: true, writerAdds: adds,
+      customFieldDefs: [{ id: 'fRole', name: 'Role', kind: 'dropdown', options: [{ id: 'o1', label: 'Protagonist' }, { id: 'o2', label: 'Foil' }] }],
+    }),
+    plotNode('leads', 'subcategory', 'cast', { title: 'Leads', locked: true, writerAdds: adds }),
+  ]
+
+  it('reads the name, description and fields, and adds only what the admin allows', () => {
+    render(<Editor start={locked(['plotline'])} focused="cast" />)
+    const editor = tile('Editor')
+    expect(editor.getByRole('heading', { name: 'Main cast' })).toBeInTheDocument()
+    expect(editor.queryByRole('textbox', { name: /title/i })).toBeNull()
+    expect(editor.getByText(/Set up by the admin. You add plotlines under it./)).toBeInTheDocument()
+    expect(editor.getByText('Who the story follows.')).toBeInTheDocument()
+    expect(editor.getByText('a choice: Protagonist, Foil')).toBeInTheDocument()
+    expect(editor.queryByRole('button', { name: /Delete/ })).toBeNull()
+    expect(editor.queryByRole('button', { name: /Subcategory/ })).toBeNull()
+    expect(editor.getByRole('button', { name: /Plotline/ })).toBeInTheDocument()
+    expect(editor.getByRole('slider', { name: /Category colour/ })).toBeInTheDocument() // the colour stays the writer's
+  })
+
+  it('lets the writer add groups under a subcategory when the admin allows them', () => {
+    render(<Editor start={locked(['cluster', 'plotline'])} focused="leads" />)
+    const editor = tile('Editor')
+    expect(editor.getByText(/You add plotlines and groups \(clusters\) under it/)).toBeInTheDocument()
+    expect(editor.getByRole('button', { name: /Cluster/ })).toBeInTheDocument()
+  })
+})
+

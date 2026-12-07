@@ -906,6 +906,7 @@ export function useWriterWorkspace() {
   }
 
   function updatePlotNodeField(nodeId: string, field: 'title' | 'body', value: string) {
+    if (plotNodesRef.current.find(n => n.id === nodeId)?.locked) return // the admin's (SL4)
     commitPlot(plotNodesRef.current.map(n => (n.id === nodeId ? { ...n, [field]: value } : n)), false)
   }
 
@@ -1158,6 +1159,7 @@ export function useWriterWorkspace() {
   // category/subcategory instead. Nested subcategories and clusters are removed with their
   // parent; a plotline keeps its own plotpoints (only its parentId changes).
   function deletePlotNode(nodeId: string) {
+    if (plotNodesRef.current.find(n => n.id === nodeId)?.locked) return // the admin's (SL4)
     let prev = plotNodesRef.current
     const target = prev.find(n => n.id === nodeId)
     if (!target) return

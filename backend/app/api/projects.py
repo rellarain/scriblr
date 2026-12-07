@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from ..deps import get_app_data_storage_root, get_storage_root
 from ..models import CreateProjectRequest, ProjectOverview, ProjectSummaryResponse, UpdateProjectRequest
-from ..storage import account_store, book_progress, facet_activity
+from ..storage import account_store, book_progress, facet_activity, plot_elements
 from ..storage import project_store as store
 from ..storage import settings_log
 from ..storage.schema import ProjectIndex, SettingsLogEntry, utcnow
@@ -47,7 +47,9 @@ def shelve_project(
 
 
 @router.get("/{project_id}", response_model=ProjectSummaryResponse)
-def get_project(project_id: str, root: Path = Depends(get_storage_root)) -> ProjectSummaryResponse:
+def get_project(
+    project_id: str, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root)
+) -> ProjectSummaryResponse:
     index = store.load_index(root, project_id)
     warnings: list[str] = []
     warnings.extend(store.consolidate_project_history(root, project_id))
@@ -59,7 +61,7 @@ def get_project(project_id: str, root: Path = Depends(get_storage_root)) -> Proj
         warnings.append(f"outline is corrupt and was quarantined: {e.reason}")
     plot = None
     try:
-        plot = store.load_plot(root, project_id)
+        plot = plot_elements.synced_plot(root, app_root, project_id)
     except store.ShardCorruptError as e:
         warnings.append(f"plot tree is corrupt and was quarantined: {e.reason}")
     return ProjectSummaryResponse(index=index, outline=outline, plot=plot, warnings=warnings)
