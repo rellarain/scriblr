@@ -10,7 +10,7 @@ npx vitest run            # includes the contrast audit and the design-system te
 
 ## Add a tab to a level
 
-1. Add an entry to the level's tab list: `levels/dashTabs.tsx`, `projectTabs.tsx` or `outlineTabs.tsx` (`LevelTab`: `id`, `label`, an `Icon`, `render(ctx)`; `newLabel` / `onNew` if it has something to add; `searchable` if it filters; `surface` or `fill` for an editor; `end` for Settings and Help).
+1. Add an entry to the level's tab list: `levels/dashTabs.tsx`, `projectTabs.tsx` or `outlineTabs.tsx` (`LevelTab`: `id`, `label`, an `Icon`, `render(ctx)`; `newLabel` / `onNew` if it has something to add; `searchable` if it filters; `surface` or `fill` for an editor; `band: 'settings'` or `band: 'help'` for the level's Settings and Help, which grow the header band instead of being tabs; `end` to set a tab a little apart).
 2. Draw its body with the class conventions of the others: content goes in `.wrTabPane` (Mid) and `.wrTabTileBody` (Max), which carry the level's text and washes; use `.wrCard` or `.wrNote` for cards, `.wrSmallBtn` for buttons, `.wrField` for inputs. An editor on a light surface sets `surface`.
 3. Put its label first in `content-voice.md`'s table if it is new copy.
 4. The tab works at Mid (one at a time) and Max (a tile on the split grid) with nothing else to do; its tile joins the grid when opened.

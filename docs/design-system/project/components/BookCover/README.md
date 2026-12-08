@@ -6,7 +6,7 @@ Code: `writer/outline/OutlineMax.tsx`, `OutlineNav.tsx`, `BookEditor.tsx`, `Book
 
 ## Anatomy
 
-- **Cover** `.wrBookCover`: the book's flat fill (`--wr-fill`), white text, a soft shadow on its right edge. The title is 20px bold; the tabs row is the Outline's tabs (Book outline, Book details, Settings, Help) and quick actions. The column is at most 860px wide and centred.
+- **Cover** `.wrBookCover`: the book's flat fill (`--wr-fill`), white text, a soft shadow on its right edge. The title is 20px bold; the tabs row is the Outline's tabs (Book outline, Book details) with Help and Settings at its end, which grow the cover's header band (SR3) and quick actions. The column is at most 860px wide and centred.
 - **Spine** down the left: a flat strip, the fill mixed with 40% black.
 - **Contents** `.wrOutlineNav`: a card for each arc (`.wrArcCard`) and chapter (`.wrChapterCard`), each with a 7px left stripe in its colour (lifted brighter: `stripeColorCss`), one header row (grip, number badge, title edited in place, a fold chevron, and a Write pencil on a chapter) over its counts. An arc holds its chapter cards and ends in a footer (*+ Chapter*, its colour slider, its trash); the open chapter holds its [cards](../OutlineCards/README.md) and ends in *+ Act*, its colour slider and its trash.
 - **Page edges** `.wrEdgeLeaves i`: ten or more, each 4px further out and a little deeper than the one before, on the book's back-cover colour (`--wr-cover`). The rail is 15px wider than the last edge.

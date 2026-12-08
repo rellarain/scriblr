@@ -23,10 +23,22 @@ function Harness({ size }: { size: 'mid' | 'max' }) {
 }
 
 describe('the Dash tabs', () => {
-  it('are schedule (the agenda and analytics are in it), scratchpad and the project, ending with Settings and Help (Readers is WUI v2)', () => {
+  it('are schedule (the agenda and analytics are in it), scratchpad and the project (Readers is WUI v2); Help and Settings are the header band\'s (SR3)', async () => {
+    const user = userEvent.setup()
     render(<Harness size="max" />)
     const names = within(screen.getByRole('toolbar', { name: 'Tabs' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
-    expect(names).toEqual(['Schedule', 'Scratchpad', 'Project', 'Settings', 'Help'])
+    expect(names).toEqual(['Schedule', 'Scratchpad', 'Project'])
+    const gear = screen.getByRole('button', { name: 'Settings' })
+    expect(gear).toHaveAttribute('aria-expanded', 'false')
+    expect(gear.previousElementSibling).toBe(screen.getByRole('button', { name: 'Help' })) // help, then the gear
+    await user.click(gear)
+    expect(gear).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('region', { name: 'Settings' })).toHaveClass('wrHeaderBand')
+    await user.click(screen.getByRole('button', { name: 'Help' })) // one at a time
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Help' })).toHaveClass('wrHeaderBand')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'Help' })).toBeNull()
   })
 
   it('open the schedule alone at Max, with the full width for its tiles, and the scratchpad beside it from its tab', async () => {

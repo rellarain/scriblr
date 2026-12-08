@@ -105,8 +105,8 @@ export function outlineTabs(w: WriterWorkspace): LevelTab[] {
     { id: 'details', label: 'Book details', Icon: InfoIcon, render: () => <BookDetails w={w} /> },
     // Publishing to readers comes in a later version (features.ts).
     ...(V2_FEATURES ? [{ id: 'publish', label: 'Publish', Icon: ExportIcon, render: () => <BookPublish w={w} /> }] : []),
-    { id: 'settings', label: 'Settings', Icon: GearIcon, end: true, render: () => <SettingsPane w={w} /> },
-    { id: 'help', label: 'Help', Icon: HelpIcon, render: () => <HelpTile target={HELP_TARGETS.writerBook} fallback={OUTLINE_HELP_FALLBACK} /> },
+    { id: 'settings', label: 'Settings', Icon: GearIcon, band: 'settings', render: () => <SettingsPane w={w} /> },
+    { id: 'help', label: 'Help', Icon: HelpIcon, band: 'help', render: () => <HelpTile target={HELP_TARGETS.writerBook} fallback={OUTLINE_HELP_FALLBACK} /> },
   ]
 }
 

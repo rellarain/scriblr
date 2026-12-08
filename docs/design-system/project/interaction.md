@@ -8,7 +8,7 @@ Four stacked levels, each Min, Mid or Max (`levels/levelSizes.ts`). Exactly one 
 
 ## Tabs
 
-A level's header carries its **tabs**: 30 x 30 icon buttons, ending with Settings and Help, then the quick actions (Search, and the Save component). There is no New button in the header: a tab adds things from its own body (+ Book, + Category, + Note, an add box). The tab bar and the Save component are rounded containers (`radius-button`) of rounded buttons.
+A level's header carries its **tabs**: 30 x 30 icon buttons, then the quick actions (Search, and the Save component), then **Help and Settings** (the shell's round 2, SR3): two buttons in a container of their own at the header's right end, help first, then the gear. They are not tabs: pressed, the **header band grows** into the level's help or settings (`.wrHeaderBand`, a line of its own under the title and the tabs, the width of the header, a tile's step deeper on the level's colour or a light surface for an editor made for one, scrolling itself past 60% of the window), pushing the level's body down; the button wears the accent while it is open (`aria-expanded`). Pressed again, or Escape inside, it folds; one is open at a time. A link that asks for a level's Settings opens its band. There is no New button in the header: a tab adds things from its own body (+ Book, + Category, + Note, an add box). The tab bar and the Save component are rounded containers (`radius-button`) of rounded buttons.
 
 - At **Mid** one tab shows at a time, in one column, and the current tab is remembered.
 - At **Max** each tab is the minimised form of a tile: pressing it opens or closes that tile (`aria-pressed`), and the open tiles sit on a split grid.

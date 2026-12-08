@@ -34,8 +34,8 @@ export function dashTabs(w: WriterWorkspace): LevelTab[] {
         return <ProjectConsole scope="dash" titleSlot={c.titleSlot} columns={c.size === 'max' ? 'auto' : 'one'} projectIds={ids} titles={titles} />
       },
     },
-    { id: 'settings', label: 'Settings', Icon: GearIcon, end: true, surface: true, render: () => <ThemeSettingsPanel /> },
-    { id: 'help', label: 'Help', Icon: HelpIcon, render: () => <HelpTile target={HELP_TARGETS.writerDashboard} fallback={DASH_HELP_FALLBACK} /> },
+    { id: 'settings', label: 'Settings', Icon: GearIcon, band: 'settings', surface: true, render: () => <ThemeSettingsPanel /> },
+    { id: 'help', label: 'Help', Icon: HelpIcon, band: 'help', render: () => <HelpTile target={HELP_TARGETS.writerDashboard} fallback={DASH_HELP_FALLBACK} /> },
   ]
 }
 

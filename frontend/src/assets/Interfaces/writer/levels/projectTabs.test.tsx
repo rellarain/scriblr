@@ -48,10 +48,15 @@ function Harness({ size }: { size: 'mid' | 'max' }) {
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement | null
 
 describe('the Shelf level\'s tabs (SL1: the Project, Plot and Outline consoles)', () => {
-  it('are the three consoles, then Settings and Help (the characters, items and places are in Plot since SL5), ending with Settings and Help', () => {
+  it('are the three consoles (the characters, items and places are in Plot since SL5); Help and Settings grow the header band (SR3)', async () => {
+    const user = userEvent.setup()
     render(<Harness size="max" />)
     const names = within(screen.getByRole('toolbar', { name: 'Tabs' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
-    expect(names).toEqual(['Project', 'Plot', 'Outline', 'Settings', 'Help'])
+    expect(names).toEqual(['Project', 'Plot', 'Outline'])
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(within(screen.getByRole('region', { name: 'Settings' })).getByText('project editor')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
   })
 
   it('open on the Project console: Summary beside Plan and Analytics, the plan first, and the schedule and the activity log from its title bar', async () => {

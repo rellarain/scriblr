@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import { SearchIcon, type IconProps } from '../../../icons'
 import { useStoredState } from '../storage'
 import SplitArea, { columnsTree } from '../SplitArea'
@@ -29,15 +29,18 @@ export interface LevelTab {
   fill?: boolean
   // The tab is a console of tiles: at Mid (the level beside the focused one) it is the same console, in one column, in a pane of its own height.
   console?: boolean
-  // Starts the closing group of tabs (Settings, Help), set a little apart.
+  // Starts the closing group of tabs, set a little apart.
   end?: boolean
+  // The level's Settings or Help (the shell's round 2, SR3): not a tab but a button at the header's right end (help, then the gear) that grows the
+  // header band into it, under the title and the tabs; pressed again, or Escape in it, it folds. One at a time.
+  band?: 'settings' | 'help'
 }
 
 // The tabs of a level and what they show. At Mid one tab at a time, in one column; at Max each tab is the
 // minimised form of a tile, clicking it opens or closes that tile, and the open tiles are laid out on a split
 // grid the user rearranges (drag a title bar to move a tile, a divider to resize).
 // The tab strip and quick actions (New, Search, Save) go in the level's header; the body is the tiles.
-export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab, save, flush, customMax = false }: {
+export function useTabbedLevel({ storageKey, tabs: given, size, defaultOpen, defaultTab, save, flush, customMax = false }: {
   storageKey: string
   tabs: LevelTab[]
   size: 'min' | 'mid' | 'max'
@@ -52,11 +55,14 @@ export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab
   // The level lays its Max tiles out itself, by `isOpen`; no two-column body is made.
   customMax?: boolean
 }): { headerExtras: ReactNode; body: ReactNode; isOpen: (id: string) => boolean } {
+  let tabs = given
   const [active, setActive] = useStoredState<string>(`${storageKey}.tab`, defaultTab ?? tabs[0].id)
   const [open, setOpen] = useStoredState<string[]>(`${storageKey}.open`, defaultOpen)
   // The order of the tab icons, when the user has dragged one (at Max).
   const [order, setOrder] = useStoredState<string[]>(`${storageKey}.order`, [])
   const [query, setQuery] = useState('')
+  // The header band that is open (a level's Settings or Help), if any: for this visit only.
+  const [bandOpen, setBandOpen] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [focusedTile, setFocusedTile] = useState<string | undefined>(undefined)
   // The title-bar slots of the tabs that ask for one: a callback ref for each (kept, so it is not called again on every render).
@@ -66,6 +72,7 @@ export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab
   // A link elsewhere asked for one of the tabs: it becomes the current one, and its tile opens.
   useTabRequest(storageKey, id => {
     if (!tabs.some(t => t.id === id)) return
+    if (tabs.find(t => t.id === id)?.band) { setBandOpen(id); return }
     setActive(id)
     setOpen(prev => (prev.includes(id) ? prev : [...prev, id]))
   })
@@ -73,6 +80,11 @@ export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab
   if (size === 'min') return { headerExtras: null, body: null, isOpen: () => false }
 
   const max = size === 'max'
+  // Settings and Help are the header band's, not tabs (SR3): help first, then the gear, at the header's right end.
+  const bands = tabs.filter(t => t.band).sort((a, b) => (a.band === 'help' ? 0 : 1) - (b.band === 'help' ? 0 : 1))
+  const band = bands.find(t => t.id === bandOpen)
+  const allTabs = tabs
+  tabs = tabs.filter(t => !t.band)
   const shown = tabs.filter(t => open.includes(t.id))
   const known = (id: string) => tabs.some(t => t.id === id)
   const current = max
@@ -89,7 +101,9 @@ export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab
   const focused = max && focusedTile && shown.some(t => t.id === focusedTile) ? focusedTile : current?.id
   const ctxOf = (tab: LevelTab): TabContext => ({ query: query.trim().toLowerCase(), size: max ? 'max' : 'mid', ...(max && tab.titleSlot ? { titleSlot: slots[tab.id] ?? null } : {}) })
 
+  const foldOnEscape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setBandOpen(null) } }
   const headerExtras = (
+    <>
     <div className="wrHeaderExtras">
       {/* At Max the bar is where a tile is dropped to minimize it, and the icons are dragged out to put a tile back (TileArea.tsx). */}
       <div className="wrTabBar" role="toolbar" aria-label="Tabs" data-tile-bar={max ? storageKey : undefined}>
@@ -120,7 +134,25 @@ export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab
         )}
         {typeof save === 'function' ? save(focused) : save}
       </div>
+      {bands.length > 0 && (
+        <div className="wrHeaderBandBtns" onKeyDown={foldOnEscape}>
+          {bands.map(t => (
+            <button
+              key={t.id} type="button" className={`wrTabBtn${bandOpen === t.id ? ' wrTabBtn--on' : ''}`} aria-label={t.label} title={t.label} aria-expanded={bandOpen === t.id}
+              onClick={() => setBandOpen(bandOpen === t.id ? null : t.id)}
+            >
+              <t.Icon size={18} />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+    {band && (
+      <div className={`wrHeaderBand wrTabPane${band.surface ? ' wrTabPane--surface' : ''}`} role="region" aria-label={band.label} onKeyDown={foldOnEscape}>
+        {band.render(ctxOf(band))}
+      </div>
+    )}
+    </>
   )
 
   let body: ReactNode
@@ -150,5 +182,5 @@ export function useTabbedLevel({ storageKey, tabs, size, defaultOpen, defaultTab
       )
   }
 
-  return { headerExtras, body, isOpen: id => (max ? open.includes(id) : current?.id === id) }
+  return { headerExtras, body, isOpen: id => (allTabs.find(t => t.id === id)?.band ? bandOpen === id : max ? open.includes(id) : current?.id === id) }
 }

@@ -3,14 +3,11 @@ import type { WriterWorkspace } from '../useWriterWorkspace'
 import { Placeholder } from '../shared'
 import { useWordCounts } from '../useWordCounts'
 import EdgeTabs from '../EdgeTabs'
-import HelpTile from '../../../../components/help/HelpTile'
-import { HELP_TARGETS } from '../../../../channels/helpTargets'
-import { OUTLINE_HELP_FALLBACK, useOutlineTabs } from '../levels/outlineTabs'
+import { useOutlineTabs } from '../levels/outlineTabs'
 import BookEditor from './BookEditor'
 import BookGoals from './BookGoals'
 import BookPublish from './BookPublish'
 import { V2_FEATURES } from '../../../../features'
-import BookSettings from './BookSettings'
 import DraftStats from './DraftStats'
 import OutlineCards from './OutlineCards'
 import OutlineNav, { type OutlineFocus } from './OutlineNav'
@@ -69,12 +66,10 @@ function OutlineMax({ w }: { w: WriterWorkspace }) {
         <BookEditor w={w} book={book} bookWords={counts.books[book.id] ?? 0} tabs={tabs.headerExtras} />
         {w.saveStatus.error && <p className="wrError">{w.saveStatus.error}</p>}
         {/* The book's cover is the whole Outline, in one column: the sections the tabs open, then the contents, the open
-            chapter unfolding its acts, scenes and moments. */}
+            chapter unfolding its acts, scenes and moments. Its Settings and Help grow the cover's own header band (SR3). */}
         <div className="wrCoverScroll">
           <div className="wrCoverColumn">
-            {tabs.isOpen('settings') && <BookSettings w={w} book={book} bookWords={counts.books[book.id] ?? 0} compact />}
             {V2_FEATURES && tabs.isOpen('publish') && <BookPublish w={w} />}
-            {tabs.isOpen('help') && <div className="wrBookEdHelp"><HelpTile target={HELP_TARGETS.writerBook} fallback={OUTLINE_HELP_FALLBACK} /></div>}
             {tabs.isOpen('details') && <DraftStats book={book} chapters={chapters} nodeWords={counts.nodes} settings={w.activeProject?.settings} />}
             {tabs.isOpen('details') && <BookGoals w={w} book={book} nodeWords={counts.nodes} />}
             <OutlineNav

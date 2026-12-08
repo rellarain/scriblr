@@ -17,11 +17,11 @@ The words in the app are part of the design. They are short, plain and in the wr
 
 | Where | Text |
 |---|---|
-| Dash | "Writer Dashboard"; tabs Schedule, Readers, Scratchpad, Project, Settings, Help |
+| Dash | "Writer Dashboard"; tabs Schedule, Readers, Scratchpad, Project; Help and Settings in the header |
 | Dash, empty | "Nothing here yet." "No projects yet. Create one below." "No notes yet. Add one to jot down a thought." |
 | Search, no match | "Nothing matches." |
 | A tab at Max | "Pick a tab above to open it." |
-| Project | "Project Shelves"; tabs Plot, Outline, Plotpoints, Schedule, History, Settings, Help |
+| Project | the project's name; tabs Project, Plot, Outline; Help and Settings in the header |
 | Plot, empty | "No plot yet." "No categories yet." "Select a category or plotline to edit it, or add a category." |
 | Choice fields | "Add option…" · "Add the options to choose from." · "No options yet. Add them on the node that defines this field." · "That option is there already." · "This plotline" · "A field keeps its kind once it has values." · "Untick Fantasy? Its 2 places go too." · "Remove Fantasy? 2 answers use it and 2 places go." |
 | Plotpoints | "Plotpoints" · "Still to place" · "No plotpoints yet. Add some in the Plot." · "Every plotpoint has a place. Add more in the Plot." · "None placed yet." |

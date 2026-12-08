@@ -89,7 +89,7 @@ The Project level's **Outline** tab at Max (`ProjectOutline.tsx`; at Mid a list 
 
 At the Dash, the project shelves are a column on the right (`.wrLevelsShelves`), a third of the width by default. A **handle on the column's left edge** (`.wrSideResizer--left`, `role="separator"`, "Shelves width") sets its width: drag left to widen, right to narrow. It is held between **200px and 60%** of the Writer (so the Dash keeps its room), shown live, and **kept on this machine** (`scriblr.writer.shelvesWidth`); a double click puts it back to the default.
 
-A shelf has **no delete**: a project is deleted only from its own **Settings** (the Project level's Settings tab, `ProjectEditor.tsx`: the time systems, then the last card, **Delete project**, which asks "Delete <title>?" before it does). Deleting the open project brings you back to the Dash.
+A shelf has **no delete**: a project is deleted only from its own **Settings** (the Project level's Settings, the gear at its header's right end that grows the header band, `ProjectEditor.tsx`: the time systems, then the last card, **Delete project**, which asks "Delete <title>?" before it does). Deleting the open project brings you back to the Dash.
 
 ## The Plot tool
 
