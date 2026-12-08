@@ -130,10 +130,29 @@ class TimeUnit(BaseModel):
     names: list[str] = Field(default_factory=list)
 
 
+# A time system's link to another of the project's (the Outline console's Time systems tile, SL7): its largest unit's value `at` is the other's
+# largest unit's value `equals`, and one step of the one is one step of the other ("Year 412 is 1871"). The Timeline uses it to put chapters dated in
+# linked systems in one order. Only the largest units are linked; a link to a system the project no longer has is dropped.
+class TimeLink(BaseModel):
+    systemId: str
+    at: int
+    equals: int
+
+
 class TimeSystem(BaseModel):
     id: str
     name: str
     units: list[TimeUnit] = Field(default_factory=list)
+    link: Optional[TimeLink] = None
+
+
+def drop_dangling_links(systems: list[TimeSystem]) -> list[TimeSystem]:
+    """The systems, each link to itself or to a system not among them removed."""
+    ids = {s.id for s in systems}
+    return [
+        s.model_copy(update={"link": None}) if s.link is not None and (s.link.systemId == s.id or s.link.systemId not in ids) else s
+        for s in systems
+    ]
 
 
 def default_time_systems() -> list[TimeSystem]:
@@ -188,6 +207,11 @@ class ProjectSettings(BaseModel):
     @classmethod
     def _hue_range_is_an_option(cls, value: Optional[int]) -> Optional[int]:
         return _hue_range_or_none(value)
+
+    @field_validator("timeSystems")
+    @classmethod
+    def _links_point_at_systems(cls, value: list[TimeSystem]) -> list[TimeSystem]:
+        return drop_dangling_links(value)
 
 
 class ProjectIndex(BaseModel):

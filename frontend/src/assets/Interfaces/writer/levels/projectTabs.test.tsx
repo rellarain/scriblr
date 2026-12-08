@@ -83,7 +83,7 @@ describe('the Shelf level\'s tabs (SL1: the Project, Plot and Outline consoles)'
     render(<Harness size="mid" />)
     expect(document.querySelector('.wrTabPane--console')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Outline' }))
-    await user.click(screen.getByRole('button', { name: /Book One/ }))
+    await user.click(screen.getByRole('button', { name: /^Book One\s*\d+ ch$/ })) // Structure's summary row (the Timeline names it too)
     expect(w.openBook).toHaveBeenCalledWith('b1')
   })
 

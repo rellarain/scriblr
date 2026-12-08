@@ -53,6 +53,31 @@ def test_patching_other_settings_keeps_the_time_systems(client: TestClient) -> N
     assert systems[0]["id"] == "standard"
 
 
+def test_a_time_system_links_its_largest_unit_to_another(client: TestClient) -> None:
+    project_id = _create_project(client)
+    tides = {
+        "id": "tides", "name": "The Tidal Reckoning", "units": [{"id": "year", "label": "Year", "kind": "number", "names": []}],
+        "link": {"systemId": "standard", "at": 412, "equals": 1871},
+    }
+    systems = client.get(f"/api/projects/{project_id}").json()["index"]["settings"]["timeSystems"]
+    resp = client.patch(f"/api/projects/{project_id}", json={"timeSystems": [*systems, tides]})
+    assert resp.status_code == 200
+    reloaded = client.get(f"/api/projects/{project_id}").json()["index"]["settings"]["timeSystems"]
+    assert reloaded[0]["link"] is None
+    assert reloaded[1]["link"] == {"systemId": "standard", "at": 412, "equals": 1871}
+
+
+def test_a_link_to_a_missing_system_or_to_itself_is_dropped(client: TestClient) -> None:
+    project_id = _create_project(client)
+    unit = [{"id": "day", "label": "Day", "kind": "number", "names": []}]
+    systems = [
+        {"id": "watch", "name": "Ship's watch", "units": unit, "link": {"systemId": "gone", "at": 1, "equals": 2}},
+        {"id": "self", "name": "Itself", "units": unit, "link": {"systemId": "self", "at": 1, "equals": 2}},
+    ]
+    resp = client.patch(f"/api/projects/{project_id}", json={"timeSystems": systems})
+    assert [s["link"] for s in resp.json()["settings"]["timeSystems"]] == [None, None]
+
+
 def test_book_time_system_and_scene_time_value_round_trip(client: TestClient) -> None:
     project_id = _create_project(client)
     nodes = [

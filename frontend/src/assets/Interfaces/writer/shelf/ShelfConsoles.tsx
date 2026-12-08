@@ -7,6 +7,8 @@ import { useStoredState } from '../shared'
 import { ICON_PX } from '../schedule/IconBtn'
 import HueSlider from '../HueSlider'
 import StructureTile from './StructureTile'
+import TimelineTile from './TimelineTile'
+import TimeSystemsTile from './TimeSystemsTile'
 import HistoryTab from '../history/HistoryTab'
 import { TemplatesTile } from '../outline/OutlineTemplates'
 import ProjectConsole from '../plan/ProjectConsole'
@@ -18,7 +20,8 @@ import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, type WriterWorkspace } from 
 
 // The Shelf level's consoles (the WUI levels redesign, SL1: wui-v1.md, The Shelf level's consoles). The level's tabs are three consoles, Project, Plot and
 // Outline, each a split grid of its own tiles, with the console's rail of tile tabs in the title bar of its tab's tile (as the Plot console's). This file
-// holds the Project console (Summary, Plan and Analytics, SL2: ShelfAnalytics.tsx) and the Outline console (Structure and Templates; Timeline comes in SL7).
+// holds the Project console (Summary, Plan and Analytics, SL2: ShelfAnalytics.tsx) and the Outline console (Structure and Templates, SL6; Timeline and
+// Time systems, SL7).
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -152,14 +155,21 @@ function StructureSummary({ w }: { w: WriterWorkspace }) {
   )
 }
 
-// Structure beside Templates (the writer's own outline templates, for every project: the book templates are saved from and used in Structure).
-const OUTLINE_TREE: SplitNode = { dir: 'row', ratio: 0.68, a: { id: 'structure' }, b: { id: 'templates' } }
+// Structure beside Templates (the writer's own outline templates, for every project: the book templates are saved from and used in Structure), over the
+// Timeline beside the Time systems (SL7).
+const OUTLINE_TREE: SplitNode = {
+  dir: 'col', ratio: 0.56,
+  a: { dir: 'row', ratio: 0.68, a: { id: 'structure' }, b: { id: 'templates' } },
+  b: { dir: 'row', ratio: 0.72, a: { id: 'timeline' }, b: { id: 'systems' } },
+}
 
 export function ShelfOutlineConsole({ w, size, titleSlot, columns = 'auto' }: { w: WriterWorkspace; size: 'mid' | 'max'; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
   const tiles: SplitTile[] = [
     // At Max the tree and the chosen node's editor (SL6, StructureTile.tsx); at Mid the books, each opening its outline.
     { id: 'structure', title: 'Structure', Icon: OutlineIcon, children: size === 'max' ? <StructureTile w={w} /> : <StructureSummary w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
     { id: 'templates', title: 'Templates', Icon: StampIcon, children: <TemplatesTile />, bodyClassName: 'wrTabTileBody--surface wrShelfSurfaceBody' },
+    { id: 'timeline', title: 'Timeline', Icon: ClockIcon, children: <TimelineTile w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody', maximizable: true },
+    { id: 'systems', title: 'Time systems', Icon: CalendarIcon, children: <TimeSystemsTile w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
   ]
   return <Console gridId="scriblr.writer.shelf.outline.tiles" label="Outline tiles" tiles={tiles} tree={OUTLINE_TREE} titleSlot={titleSlot} columns={columns} className="wrShelfOutline" />
 }

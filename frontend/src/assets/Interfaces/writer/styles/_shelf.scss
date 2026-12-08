@@ -49,6 +49,46 @@
   .wrStructLine { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-ui);
     > small { margin-left: auto; color: var(--level-ink-soft); font-size: var(--text-small); } }
 
+  // Timeline (SL7, TimelineTile.tsx): the order and the books as choices, then a grid a story order (a recess like the Structure tree's: a column of lane
+  // names, a column a chapter, the axes' ticks along the top where they change), each chapter a block in its own level fill with the level's ink (white on
+  // a level, as everywhere), the chosen one ringed in the ink; then the chapters not dated yet and the chosen one told. Scrolls sideways when narrow.
+  .wrTimeline { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+  .wrTimelineHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+  .wrTimelineSection { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+  .wrTimelineNote { margin: 0; font-size: var(--text-small); font-weight: 700; color: var(--level-ink-soft); }
+  .wrTimelineScroll { overflow-x: auto; padding: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4); }
+  .wrTimelineGrid { display: grid; gap: var(--space-2); align-items: stretch; min-width: min-content; font-size: var(--text-small); }
+  .wrTimelineAxisName, .wrTimelineLaneName { max-width: 14em; padding-right: var(--space-3); overflow: hidden; text-overflow: ellipsis; color: var(--level-ink-soft); white-space: nowrap; align-self: center; }
+  .wrTimelineLaneName { color: var(--level-ink); font-weight: 700; }
+  .wrTimelineTick { padding-left: var(--space-2); border-left: 1px solid var(--level-line); color: var(--level-ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wrTimelineBlock { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; min-height: 44px; padding: var(--space-2) var(--space-3);
+    border: 0; border-radius: var(--radius-button); background: var(--wr-tl-fill, var(--wr-fill)); color: var(--level-ink); font: inherit; text-align: left; cursor: pointer;
+    // the name in up to two lines, the time in one
+    > b { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+    > small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    > small { color: var(--level-ink-soft); }
+    &:hover { box-shadow: inset 0 0 0 1px var(--level-ink-soft); }
+    &.on { box-shadow: inset 0 0 0 2px var(--level-ink); } }
+  .wrTimelineTag { font-style: normal; font-size: 0.85em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .wrTimelineUndated { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .wrTimelineChip { padding: var(--space-1) var(--space-3); border: 1px solid var(--level-ink-soft); border-radius: var(--radius-button); background: transparent;
+    color: var(--level-ink); font: inherit; font-size: var(--text-small); cursor: pointer;
+    &:hover { background: var(--level-wash); }
+    &.on { background: var(--level-ink); color: var(--wr-fill-3); } }
+  .wrTimelineDetail { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--level-line); }
+  .wrTimelineDetailHead { display: flex; align-items: center; gap: var(--space-3); > b { flex: 1 1 auto; min-width: 0; } }
+
+  // Time systems (SL7, TimeSystemsTile.tsx): a card a system, a step deeper than the tile (fill-4) in the level's ink, its link with the link icon, the
+  // link's fields and the units' editor folding open inside it.
+  .wrTimeSys { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .wrTimeSysCard { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-button); background: var(--wr-fill-4); color: var(--level-ink);
+    > .wrHint { margin: 0; } }
+  .wrTimeSysHead { display: flex; align-items: center; gap: var(--space-3); > b { flex: 1 1 auto; min-width: 0; } > small { color: var(--level-ink-soft); font-size: var(--text-small); } }
+  .wrTimeSysLink { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-small); > span { flex: 1 1 12em; min-width: 0; } }
+  .wrTimeSysForm { display: flex; flex-direction: column; gap: var(--space-3);
+    > label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-small); > span { color: var(--level-ink-soft); } } }
+  .wrTimeSysFormFoot, .wrTimeSysAdd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
   // Analytics (SL2): the choice of books, then Progress, Complexity, Balance and Pace, side by side as the tile widens. Everything is drawn in the
   // level's ink on the tile's opaque fill: the bars and the heat map are the ink at a share (a white wash on an opaque ground, never on a dark one).
   .wrShelfAnalytics { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }

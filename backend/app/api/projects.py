@@ -7,7 +7,7 @@ from ..models import CreateProjectRequest, ProjectOverview, ProjectSummaryRespon
 from ..storage import account_store, book_progress, facet_activity, plot_elements
 from ..storage import project_store as store
 from ..storage import settings_log
-from ..storage.schema import ProjectIndex, SettingsLogEntry, utcnow
+from ..storage.schema import ProjectIndex, SettingsLogEntry, drop_dangling_links, utcnow
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -105,7 +105,7 @@ def update_project(
         if body.readLevels is not None:
             index.settings.readLevels = body.readLevels
         if body.timeSystems is not None:
-            index.settings.timeSystems = body.timeSystems
+            index.settings.timeSystems = drop_dangling_links(body.timeSystems)
         if body.themeHue is not None:
             index.settings.themeHue = body.themeHue
         if body.hueInherit is not None:

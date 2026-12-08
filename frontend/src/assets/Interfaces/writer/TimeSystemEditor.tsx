@@ -3,7 +3,7 @@ import type { TimeSystem, TimeUnit, TimeUnitKind } from '../../../api/types'
 import type { WriterWorkspace } from './useWriterWorkspace'
 import { ChevronDownIcon, PlusIcon } from '../../icons'
 import { DeleteControl } from './shared'
-import { TIME_PRESETS, formatTime } from './timeSystem'
+import { TIME_PRESETS, dropLinksTo, formatTime } from './timeSystem'
 
 // The Project Editor: the project's time systems. A system is an ordered list
 // of units, largest to smallest (Year > Month > Day > Time, or Week > Day...),
@@ -22,7 +22,7 @@ function sampleValue(system: TimeSystem): Record<string, number> {
   return out
 }
 
-function SystemCard({ system, canDelete, onChange, onDelete }: {
+export function SystemCard({ system, canDelete, onChange, onDelete }: {
   system: TimeSystem
   canDelete: boolean
   onChange: (next: TimeSystem, immediate: boolean) => void
@@ -96,6 +96,16 @@ function SystemCard({ system, canDelete, onChange, onDelete }: {
   )
 }
 
+// A new system for the project: from a preset (by its key), or blank (null), with an id no other system has.
+export function newSystem(systems: TimeSystem[], preset: string | null): TimeSystem {
+  const base: TimeSystem = preset === null
+    ? { id: '', name: 'New time system', units: [{ id: newId('unit'), label: 'Day', kind: 'number', names: [] }] }
+    : (TIME_PRESETS.find(p => p.key === preset) ?? TIME_PRESETS[0]).build()
+  let id = base.id || newId('sys')
+  while (systems.some(s => s.id === id)) id = newId('sys')
+  return { ...base, id }
+}
+
 export default function TimeSystemEditor({ w }: { w: WriterWorkspace }) {
   const systems = w.activeProject?.settings.timeSystems ?? []
   const [preset, setPreset] = useState(TIME_PRESETS[0].key)
@@ -103,14 +113,7 @@ export default function TimeSystemEditor({ w }: { w: WriterWorkspace }) {
   const replace = (index: number, next: TimeSystem, immediate: boolean) =>
     w.updateTimeSystems(systems.map((s, i) => (i === index ? next : s)), immediate)
 
-  function addSystem(blank: boolean) {
-    const base: TimeSystem = blank
-      ? { id: '', name: 'New time system', units: [{ id: newId('unit'), label: 'Day', kind: 'number', names: [] }] }
-      : TIME_PRESETS.find(p => p.key === preset)!.build()
-    let id = base.id || newId('sys')
-    while (systems.some(s => s.id === id)) id = newId('sys')
-    w.updateTimeSystems([...systems, { ...base, id }], true)
-  }
+  const addSystem = (blank: boolean) => w.updateTimeSystems([...systems, newSystem(systems, blank ? null : preset)], true)
 
   return (
     <div className="wrTimeSystems">
@@ -133,7 +136,7 @@ export default function TimeSystemEditor({ w }: { w: WriterWorkspace }) {
         <SystemCard
           key={s.id} system={s} canDelete={systems.length > 1}
           onChange={(next, immediate) => replace(i, next, immediate)}
-          onDelete={() => w.updateTimeSystems(systems.filter((_, j) => j !== i), true)}
+          onDelete={() => w.updateTimeSystems(dropLinksTo(systems.filter((_, j) => j !== i), s.id), true)}
         />
       ))}
     </div>

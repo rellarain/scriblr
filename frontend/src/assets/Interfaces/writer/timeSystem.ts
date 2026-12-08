@@ -1,4 +1,4 @@
-import type { OutlineNode, TimeSystem, TimeUnit } from '../../../api/types'
+import type { OutlineNode, TimeLink, TimeSystem, TimeUnit } from '../../../api/types'
 
 // A project's time systems (see backend TimeSystem): an ordered list of units,
 // largest to smallest. A scene's Time is one number per unit (blank units are
@@ -60,7 +60,7 @@ export function formatClock(minutes: number): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-function formatUnit(u: TimeUnit, value: number): string {
+export function formatUnit(u: TimeUnit, value: number): string {
   if (u.kind === 'clock') return formatClock(value)
   if (u.kind === 'named') return u.names[value] ?? `${u.label} ${value + 1}`
   return `${u.label} ${value}`
@@ -111,3 +111,45 @@ export function pruneTimeValue(system: TimeSystem, value: TimeValue | undefined)
   for (const u of system.units) if (has(value, u.id)) out[u.id] = value![u.id]
   return out
 }
+
+// ---------------------------------------------------------------- links between systems (SL7)
+
+// A system's link, when it points at another system the project has (else none: a link to itself or to a deleted system is dropped).
+export function linkOf(systems: TimeSystem[], system: TimeSystem): TimeLink | null {
+  const link = system.link
+  if (!link || link.systemId === system.id || !systems.some(s => s.id === link.systemId)) return null
+  return link
+}
+
+// Following links either way from `fromId`: each system reached, with the number that puts the value of its largest unit in `fromId`'s (a value v
+// of its largest unit is v + offset there). `fromId` itself is 0; systems not reached are absent.
+export function linkOffsets(systems: TimeSystem[], fromId: string): Map<string, number> {
+  const edges = new Map<string, Array<[string, number]>>()
+  const edge = (a: string, b: string, off: number) => edges.set(a, [...(edges.get(a) ?? []), [b, off]])
+  for (const s of systems) {
+    const link = linkOf(systems, s)
+    if (!link) continue
+    // the other's largest unit = this one's + (equals - at)
+    edge(s.id, link.systemId, link.equals - link.at)
+    edge(link.systemId, s.id, link.at - link.equals)
+  }
+  const out = new Map<string, number>([[fromId, 0]])
+  const queue = [fromId]
+  while (queue.length > 0) {
+    const at = queue.shift() as string
+    for (const [next, off] of edges.get(at) ?? []) {
+      if (out.has(next)) continue
+      out.set(next, (out.get(at) ?? 0) - off)
+      queue.push(next)
+    }
+  }
+  return out
+}
+
+// The systems without any link to `id` (when `id` is deleted).
+export function dropLinksTo(systems: TimeSystem[], id: string): TimeSystem[] {
+  return systems.map(s => (s.link?.systemId === id ? { ...s, link: null } : s))
+}
+
+// A system can be linked when its largest unit is a number (a year, a day): the link counts in it.
+export const linkable = (system: TimeSystem): boolean => system.units[0]?.kind === 'number'

@@ -198,10 +198,18 @@ export interface TimeUnit {
 }
 
 // How a project's scenes structure their Time (see backend TimeSystem).
+// A time system's link to another (SL7): its largest unit's value `at` is the other's largest unit's value `equals`, one step for one step.
+export interface TimeLink {
+  systemId: string
+  at: number
+  equals: number
+}
+
 export interface TimeSystem {
   id: string
   name: string
   units: TimeUnit[]
+  link?: TimeLink | null
 }
 
 export interface ProjectSettings {
