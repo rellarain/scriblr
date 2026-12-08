@@ -35,7 +35,8 @@
     background: transparent; color: var(--level-ink); font: inherit; font-size: var(--text-ui); text-align: left; cursor: pointer;
     > small { margin-left: auto; color: var(--level-ink-soft); font-size: var(--text-small); }
     &:hover { background: var(--level-wash); }
-    &.on { background: var(--level-ink); color: var(--wr-fill-4); > small { color: var(--wr-fill-4); } } }
+    // The chosen row is the user's accent, not the level's white ink as a fill (colour-zones.md, No black or white ground).
+    &.on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); > small { color: var(--user-on-accent, var(--zone-on-accent)); } } }
   .wrStructRow--series, .wrStructRow--book { font-weight: 700; }
   .wrStructRowName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wrStructFoot, .wrStructAdd { display: flex; flex-wrap: wrap; gap: var(--space-3); }
