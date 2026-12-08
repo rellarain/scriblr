@@ -102,25 +102,28 @@ describe('Draft level: the plotpoint footnotes', () => {
 })
 
 describe('Draft level: Settings and Help', () => {
-  it('are tiles of their own that the Settings and Help buttons turn on and off, and are not in the rail of the page tiles', async () => {
+  it('grow a band across the top of the page from Help and the gear in the chapter tile (SR4), one at a time, and are not tiles', async () => {
     const { user } = setup()
-    expect(sectionOf('settings')).toBeNull()
-    expect(sectionOf('help')).toBeNull()
     const rail = screen.getByRole('toolbar', { name: 'Chapter tiles tabs' })
     expect(within(rail).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Chapter', 'Plotpoints', 'Draft', 'Items'])
-    await user.click(within(tile()).getByRole('button', { name: 'Settings' }))
-    expect(within(sectionOf('settings')).getByRole('region', { name: 'Chapter settings' })).toBeTruthy()
-    expect(within(sectionOf('settings')).getByLabelText('Chapter colour')).toBeTruthy()
-    expect(within(sectionOf('settings')).queryByText('Colour')).toBeNull() // the slider has no label over it
-    expect(sectionOf('draft')).toBeTruthy() // the draft stays beside it
+    const gear = within(tile()).getByRole('button', { name: 'Settings' })
+    expect(gear.previousElementSibling).toBe(within(tile()).getByRole('button', { name: 'Help' })) // help, then the gear
+    await user.click(gear)
+    expect(gear).toHaveAttribute('aria-expanded', 'true')
+    const settings = screen.getByRole('region', { name: 'Chapter settings' })
+    expect(settings).toHaveClass('wrDraftBand')
+    expect(within(settings).getByLabelText('Chapter colour')).toBeTruthy()
+    expect(within(settings).queryByText('Colour')).toBeNull() // the slider has no label over it
+    expect(sectionOf('settings')).toBeNull() // not a tile
+    expect(sectionOf('draft')).toBeTruthy() // the draft stays, under it
     await user.click(within(tile()).getByRole('button', { name: 'Help' }))
-    expect(within(sectionOf('help')).getByRole('region', { name: 'Draft help' })).toBeTruthy()
-    expect(sectionOf('settings')).toBeTruthy()
-    expect(within(rail).getAllByRole('button')).toHaveLength(4)
+    expect(screen.getByRole('region', { name: 'Draft help' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Chapter settings' })).toBeNull() // one at a time
+    await user.keyboard('{Escape}') // from its button, or from inside it
+    expect(screen.queryByRole('region', { name: 'Draft help' })).toBeNull()
     await user.click(within(tile()).getByRole('button', { name: 'Help' }))
-    expect(sectionOf('help')).toBeNull()
-    await user.click(within(tile()).getByRole('button', { name: 'Settings' }))
-    expect(sectionOf('settings')).toBeNull()
+    await user.click(within(tile()).getByRole('button', { name: 'Help' })) // pressed again
+    expect(screen.queryByRole('region', { name: 'Draft help' })).toBeNull()
   })
 })
 

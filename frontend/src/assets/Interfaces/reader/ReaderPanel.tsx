@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react'
+import { useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import TileArea, { type AreaTile } from '../../../components/tiles/TileArea'
 import TileTabBar from '../../../components/tiles/TileTabBar'
 import type { SplitNode } from '../../../components/tiles/splitTree'
@@ -16,6 +16,9 @@ export interface ConsoleDef {
   render: (size: Exclude<ConsoleState, 'min'>) => ReactNode
   // Takes the whole row of the grid (the e-reader's page).
   wide?: boolean
+  // The page's Help or Settings (the shell's round 2, SR4): not a console but a button at the header's right end (help, then settings) that grows the
+  // header band into it; pressed again, or Escape, it folds; one at a time.
+  band?: boolean
 }
 
 interface ReaderPanelProps {
@@ -49,7 +52,12 @@ function rowsTree(consoles: ConsoleDef[]): SplitNode {
   return stack(rows)
 }
 
-export function ReaderPanel({ gridId, title, Icon, color, consoles, states, onStates, right, notice, edge, className }: ReaderPanelProps) {
+export function ReaderPanel({ gridId, title, Icon, color, consoles: given, states, onStates, right, notice, edge, className }: ReaderPanelProps) {
+  const bands = given.filter(c => c.band).sort((a, b) => (a.id === 'help' ? 0 : 1) - (b.id === 'help' ? 0 : 1))
+  const consoles = given.filter(c => !c.band)
+  const [bandOpen, setBandOpen] = useState<string | null>(null)
+  const band = bands.find(c => c.id === bandOpen)
+  const fold = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setBandOpen(null) } }
   const isOpen = (id: string) => (states[id] ?? 'min') !== 'min'
   const full = consoles.find(c => states[c.id] === 'full')?.id ?? null
   const tiles: AreaTile[] = consoles.map(c => ({
@@ -68,8 +76,18 @@ export function ReaderPanel({ gridId, title, Icon, color, consoles, states, onSt
             onToggle={id => onStates(toggleIcon(states, id))}
           />
         </div>
+        {bands.length > 0 && (
+          <div className="rdBandBtns" onKeyDown={fold}>
+            {bands.map(c => (
+              <button key={c.id} type="button" className={`rdBandBtn${bandOpen === c.id ? ' rdBandBtn--on' : ''}`} aria-label={c.label} title={c.label} aria-expanded={bandOpen === c.id} onClick={() => setBandOpen(bandOpen === c.id ? null : c.id)}>
+                <c.Icon size={20} />
+              </button>
+            ))}
+          </div>
+        )}
         <div className="rdLevelRight">{right}</div>
       </header>
+      {band && <div className="rdBand" role="region" aria-label={`${title}: ${band.label}`} onKeyDown={fold}>{band.render('tile')}</div>}
       {notice}
       {consoles.every(c => !isOpen(c.id)) && <p className="rdEmpty">Every console is an icon. Open one from the bar above.</p>}
       <TileArea

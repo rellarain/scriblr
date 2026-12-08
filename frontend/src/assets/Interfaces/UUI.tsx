@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useState, type ComponentType, type ReactNode, type KeyboardEvent } from 'react'
 import {
   BarChartIcon, CalendarIcon, EnvelopeIcon, PencilIcon, UserIcon,
   FlagIcon, GearIcon, HelpIcon,
@@ -69,23 +69,23 @@ const SECTIONS: UuiSection[] = [
 function UUI() {
   const slots = useRailSlots()
   const [rail, setRail] = useState<HTMLElement | null>(null)
-  // The consoles: each section holds its pages as tiles (their rail in its title bar); Settings and Help are consoles too, last in the panel's rail.
+  // The consoles: each section holds its pages as tiles (their rail in its title bar). Settings and Help are the panel header's (the shell's round 2,
+  // SR4): help, then the gear, at the title row's right end, growing the header band into them; pressed again, or Escape, it folds.
+  const [band, setBand] = useState<'settings' | 'help' | null>(null)
+  const fold = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setBand(null) } }
   const tiles: AreaTile[] = [
     ...SECTIONS.map(section => consoleTile(slots, {
       panel: 'uui', id: section.key, title: section.label, Icon: section.Icon,
       pages: section.pages.map(page => ({ id: page.key, label: page.label, Icon: page.Icon, children: page.Console ? <page.Console /> : <p>{page.body}</p> })),
     })),
-    {
-      id: 'settings', title: 'Settings', Icon: GearIcon,
-      children: (
+  ]
+  const bands = {
+    settings: (
         <div className="uUISection">
           {SECTIONS.filter(s => s.settings).map(s => <section key={s.key} className="uUIPage" aria-label={`${s.label} settings`}><h2>{s.label}</h2>{s.settings!()}</section>)}
         </div>
-      ),
-    },
-    {
-      id: 'help', title: 'Help', Icon: HelpIcon,
-      children: (
+    ),
+    help: (
         <HelpTile
           target={HELP_TARGETS.user}
           fallback={(
@@ -94,16 +94,20 @@ function UUI() {
             </div>
           )}
         />
-      ),
-    },
-  ]
+    ),
+  }
+  const bandBtn = (id: 'settings' | 'help', label: string, icon: ReactNode) => (
+    <button type="button" className={`uUIBandBtn${band === id ? ' uUIBandBtn--on' : ''}`} aria-label={label} title={label} aria-expanded={band === id} onClick={() => setBand(band === id ? null : id)}>{icon}</button>
+  )
   return (
     <section className="uUIPanel" aria-label="User panel">
       <div className="uUIContent uUIContent--tiles">
         <div className="uUIConsoleTitleRow">
           <h1 className="uUIConsoleTitle">User</h1>
           <span ref={setRail} className="gtRailSlot" />
+          <span className="uUIBandBtns" onKeyDown={fold}>{bandBtn('help', 'Help', <HelpIcon size={18} />)}{bandBtn('settings', 'Settings', <GearIcon size={18} />)}</span>
         </div>
+        {band && <div className="uUIBand" role="region" aria-label={band === 'settings' ? 'User settings' : 'User help'} onKeyDown={fold}>{bands[band]}</div>}
         <TileArea gridId="uui" label="User panel consoles" bar barHost={rail} tiles={tiles} />
       </div>
     </section>

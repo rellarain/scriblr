@@ -65,6 +65,8 @@
   // The title bar is the level's own deep fill, so its name, icons, grip and rail are white (--on-accent) in every zone, not the zone's ink (dark by day).
   .wrTabTileTitle { margin: 0; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; background: var(--wr-fill-3); color: var(--on-accent); }
   .wrTabTileBody { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  // A tile's help or settings band (SR4) is its title bar grown: the same deep fill and white ink.
+  .wrSplitTile > .gtBand { background: var(--wr-fill-3); color: var(--on-accent); font-size: var(--text-ui); }
   // What the tabs hold, on the level's own colour: cards one step deeper, light inputs.
   .wrTabPane:not(.wrTabPane--surface), .wrTabTileBody:not(.wrTabTileBody--surface) {
     color: var(--on-accent);

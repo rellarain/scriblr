@@ -399,7 +399,12 @@
   .wrSchedHeatLabel { text-align: center; line-height: 14px; &--row { text-align: right; padding-right: var(--space-3); white-space: nowrap; } }
   .wrSchedReviewRow { display: grid; grid-template-columns: 14px 1fr auto; gap: var(--space-4); align-items: baseline; small { grid-column: 2 / -1; color: var(--level-ink-soft); } }
   // The settings open over the console, from its top right (the button is in the title bar of the tab's tile).
-  .wrSchedPopover { position: absolute; right: var(--space-4); top: var(--space-4); z-index: 30; width: 360px; max-width: calc(100% - var(--space-6)); max-height: calc(100% - var(--space-6)); overflow: auto; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); background: var(--wr-fill-4); color: var(--level-ink); border: 1px solid var(--level-ink-soft); border-radius: var(--radius-button); font-size: var(--text-field); }
+  // The Schedule's settings (SR4): the band under the title bar its gear is in, the width of the console, in the flow above the tiles (which move down),
+  // its fields in columns as wide as there is room for; it scrolls itself past half the console.
+  .wrSchedPopover { flex: 0 1 auto; max-height: 50%; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; gap: var(--space-3) var(--space-6);
+    padding: var(--space-4) var(--space-6) var(--space-5); background: var(--wr-fill-4); color: var(--level-ink); border-bottom: 2px solid var(--level-line); font-size: var(--text-field);
+    > .wrSchedSub, > .wrSchedRest, > .wrSchedFormActions { grid-column: 1 / -1; } }
+  .wrSmallBtn--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); }
   .wrSchedPopover .wrField { background: var(--level-input); color: var(--level-input-ink); border-radius: var(--radius-input); font-size: var(--text-field); &::placeholder { color: var(--level-input-hint); } }
   .wrSchedPopover .wrSmallBtn { font-size: var(--text-ui); padding: var(--space-3) var(--space-5); }
   .wrSchedConsoleBar { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-4); }

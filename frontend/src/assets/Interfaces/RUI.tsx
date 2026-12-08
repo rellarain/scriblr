@@ -48,7 +48,7 @@ const PAGES_DEFAULTS: ConsoleStates = { body: 'tile' }
 
 // Each page's Help console (closed until opened): its guides, Send feedback and My feedback.
 const helpConsole = (target: (typeof HELP_TARGETS)[keyof typeof HELP_TARGETS]): ConsoleDef => ({
-  id: 'help', label: 'Help', Icon: HelpIcon, render: () => <HelpTile target={target} fallback="Guides for this page are on the way." />,
+  id: 'help', label: 'Help', Icon: HelpIcon, band: true, render: () => <HelpTile target={target} fallback="Guides for this page are on the way." />,
 })
 
 // The page's consoles: what is stored for them (and the URL's full console on top), and how a change is stored and written to the URL.
@@ -225,7 +225,7 @@ function PagesBook({ loc, ctx, color, right, book }: PageProps & { book: Catalog
     { id: 'body', label: 'Body', Icon: BodyIcon, wide: true, render: () => <ReadingPage ctx={ctx} session={session} /> },
     { id: 'footnotes', label: 'Footnotes', Icon: FootnoteIcon, render: () => <FootnotesConsole ctx={ctx} session={session} /> },
     { id: 'annotations', label: 'Annotations', Icon: NoteIcon, render: () => <AnnotationsConsole ctx={ctx} session={session} /> },
-    { id: 'settings', label: 'Settings', Icon: SlidersIcon, render: () => <SettingsConsole ctx={ctx} session={session} /> },
+    { id: 'settings', label: 'Settings', Icon: SlidersIcon, band: true, render: () => <SettingsConsole ctx={ctx} session={session} /> },
     helpConsole(HELP_TARGETS.readerPages),
   ]
   return (

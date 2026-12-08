@@ -32,26 +32,32 @@ afterEach(() => { vi.unstubAllGlobals() })
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement
 
 describe('UUI (the User panel as tiles)', () => {
-  it('shows Dashboard and Account as consoles holding their pages as tiles, with Settings and Help as consoles of their own', async () => {
+  it('shows Dashboard and Account as consoles holding their pages as tiles; Settings and Help grow the panel header (SR4)', async () => {
+    const user = userEvent.setup()
     render(<UUI />)
     const top = Array.from(document.querySelectorAll('[data-tile-id]')).map(t => t.getAttribute('data-tile-id')).filter(id => ['dashboard', 'account', 'training', 'settings', 'help'].includes(id!))
-    expect(top).toEqual(['dashboard', 'account', 'settings', 'help']) // Learning is an interface of its own now (LUI)
+    expect(top).toEqual(['dashboard', 'account']) // Learning is an interface of its own now (LUI); Settings and Help are the header's
     expect(within(tile('dashboard')).getByText('Activity Log')).toBeTruthy()
     // Account › Profile and Author profile (U2) read the account.
     expect(await within(tile('profile')).findByLabelText('Name')).toBeTruthy()
     expect(await within(tile('authorProfile')).findByLabelText('Pen name')).toBeTruthy()
-    // Settings and Help are not tiles of a section: they are the panel's own consoles.
+    // Settings and Help are not tiles of a section: they are the panel header's bands.
     expect(within(tile('dashboard')).queryByText(/using the Dashboard console/)).toBeNull()
-    expect(await within(tile('help')).findByText(/using the Dashboard console/)).toBeTruthy()
-    expect(within(tile('help')).queryByText(/Learning/)).toBeNull()
-    expect(within(tile('settings')).getByRole('heading', { name: 'Account' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Help' }))
+    const help = screen.getByRole('region', { name: 'User help' })
+    expect(await within(help).findByText(/using the Dashboard console/)).toBeTruthy()
+    expect(within(help).queryByText(/Learning/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(screen.queryByRole('region', { name: 'User help' })).toBeNull() // one at a time
+    expect(within(screen.getByRole('region', { name: 'User settings' })).getByRole('heading', { name: 'Account' })).toBeTruthy()
   })
 
-  it('has a rail of consoles in the panel header (Settings and Help last), and a rail of tiles in each console tile title bar', async () => {
+  it('has a rail of consoles in the panel header (Help and Settings after it, SR4), and a rail of tiles in each console tile title bar', async () => {
     const user = userEvent.setup()
     render(<UUI />)
     const consoles = screen.getByRole('toolbar', { name: 'User panel consoles tabs' })
-    expect(within(consoles).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Dashboard', 'Account', 'Settings', 'Help'])
+    expect(within(consoles).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Dashboard', 'Account'])
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false')
     const pages = within(tile('dashboard').querySelector('.gtTitle') as HTMLElement).getByRole('toolbar', { name: 'Dashboard tiles tabs' })
     expect(within(pages).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Activity Log', 'Notifications'])
     // A tile has no minimize button; its icon in the rail turns it off and on.
@@ -76,9 +82,11 @@ describe('UUI (the User panel as tiles)', () => {
     expect(calls.find(c => c.url === '/api/reader/flag-classes/grief')?.body).toEqual({ flagClass: 'spoiler' })
   })
 
-  it('has Account settings in the Settings console, with the theme tool embedded inline', () => {
+  it('has Account settings in the Settings band, with the theme tool embedded inline', async () => {
+    const user = userEvent.setup()
     render(<UUI />)
-    const settings = within(tile('settings')).getByRole('region', { name: 'Account settings' })
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    const settings = within(screen.getByRole('region', { name: 'User settings' })).getByRole('region', { name: 'Account settings' })
     expect(within(settings).getByRole('button', { name: /Helper rail/ })).toBeTruthy()
     expect(within(settings).getByRole('list', { name: 'Hues' })).toBeTruthy() // the account theme tool: the list of hues, the day bar and the cards
     expect(within(settings).getByRole('region', { name: 'Day colours' })).toBeTruthy()

@@ -227,13 +227,19 @@ describe('the Schedule console', () => {
     expect(heads[0]).toMatch(/^Sun/)
   })
 
-  it('has the settings button in the console header, not in the schedule tile, and the settings open over the console', async () => {
+  it('has the gear in the console header, not in the schedule tile, and the settings grow a band over the tiles of the console (SR4)', async () => {
     const user = userEvent.setup()
     await open()
     expect(within(tile('schedule')).queryByRole('button', { name: 'Schedule settings' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Schedule settings' }))
-    expect(screen.getByRole('dialog', { name: 'Schedule settings' }).closest('.wrSchedConsole')).not.toBeNull()
+    const gear = screen.getByRole('button', { name: 'Schedule settings' })
+    await user.click(gear)
+    expect(gear).toHaveAttribute('aria-expanded', 'true')
+    const band = screen.getByRole('region', { name: 'Schedule settings' })
+    expect(band.closest('.wrSchedConsole')).not.toBeNull()
+    expect(band.compareDocumentPosition(screen.getByRole('group', { name: 'Schedule tiles' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // above the tiles, which move down
     expect(tile('schedule').querySelector('.wrSchedPopover')).toBeNull()
+    await user.click(gear)
+    expect(screen.queryByRole('region', { name: 'Schedule settings' })).toBeNull()
   })
 
   it('puts the settings button in the slot of the title bar when it is given one', () => {

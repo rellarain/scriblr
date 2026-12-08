@@ -8,7 +8,8 @@ import { ColorRange } from '../../../../components/ColorRange'
 import { FACET_COLOR } from '../../../../theme/zoneLooks'
 import { newId } from './ids'
 
-// The console's settings, from the Settings button in the console's title bar (SettingsButton; the popover, ScheduleSettings, opens over the console): the week's first day, the facets' hues, shift reminders, the project's timeline and its
+// The console's settings, from the gear in the console's title bar (SettingsButton): the title bar's band grown into them over the console's tiles (the
+// shell's round 2, SR4; Escape folds it): the week's first day, the facets' hues, shift reminders, the project's timeline and its
 // rest days (routines pause and shifts are skipped, not missed, and streaks hold), and the export and print of the week.
 
 export type FacetHues = Record<Facet, number>
@@ -18,7 +19,7 @@ export const facetHueVars = (hues: FacetHues): Record<string, string> => Object.
 
 // The gear in the console's title bar that opens and closes the settings.
 export function SettingsButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return <button type="button" className="wrSmallBtn" aria-expanded={open} aria-haspopup="dialog" aria-label="Schedule settings" title="Schedule settings" onClick={onToggle}><GearIcon size={ICON_PX} /></button>
+  return <button type="button" className={`wrSmallBtn${open ? ' wrSmallBtn--on' : ''}`} aria-expanded={open} aria-label="Schedule settings" title="Schedule settings" onClick={onToggle}><GearIcon size={ICON_PX} /></button>
 }
 
 export function ScheduleSettings({
@@ -38,7 +39,7 @@ export function ScheduleSettings({
 }) {
   const [rest, setRest] = useState({ start: '', end: '', label: '' })
   return (
-    <div className="wrSchedPopover" role="dialog" aria-label="Schedule settings" onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
+    <div className="wrSchedPopover" role="region" aria-label="Schedule settings" onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onClose() } }}>
           <label className="wrKv"><span>Week starts on</span>
             <select className="wrField" aria-label="Week starts on" value={weekStart} onChange={e => onWeekStart(e.target.value as WeekStart)}><option value="monday">Monday</option><option value="sunday">Sunday</option></select>
           </label>

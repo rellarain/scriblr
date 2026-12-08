@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useStoredState } from '../storage'
 import type { OutlineNode } from '../../../../api/types'
 import type { WriterWorkspace } from '../useWriterWorkspace'
@@ -54,23 +54,23 @@ export function DraftPreviewToggle({ preview, hasDraft, onDraft, onPreview }: {
 }
 
 // Where the page's tiles sit until one is moved: the chapter on top, the plotpoints above the draft, the chapter's items beside it.
-// Settings and Help sit under the items, and take no room until they are turned on.
 const DRAFT_LAYOUT: SplitNode = {
   dir: 'col', ratio: 0.19, a: { id: 'chapter' },
-  b: { dir: 'col', ratio: 0.18, a: { id: 'points' }, b: { dir: 'row', ratio: 0.66, a: { id: 'draft' }, b: { dir: 'col', ratio: 0.5, a: { id: 'items' }, b: { dir: 'col', ratio: 0.5, a: { id: 'settings' }, b: { id: 'help' } } } } },
+  b: { dir: 'col', ratio: 0.18, a: { id: 'points' }, b: { dir: 'row', ratio: 0.66, a: { id: 'draft' }, b: { id: 'items' } } },
 }
 
 const DRAFT_HELP_FALLBACK = 'The Draft level is the open chapter as an open book: write each moment in its card, and switch to Preview to read the chapter as it will be published.'
 
-// Settings and Help, the last two console tabs of the Draft level: icons in the chapter tile's tools that turn the Settings tile and the Help tile
-// on and off. They are tiles of their own, never tabs in the rail of the page's tiles (the chapter, the plotpoints and the draft).
-const PANELS = ['settings', 'help']
-function DraftPanelButtons({ closed, onToggle }: { closed: string[]; onToggle: (id: string) => void }) {
-  const on = (id: string) => !closed.includes(id)
+// The Draft level's Help and Settings (the shell's round 2, SR4): help, then the gear, at the end of the chapter tile's tools (the chapter tile is the
+// level's header). Pressed, the band grows across the top of the page, over the tiles, which move down; pressed again, or Escape in it, it folds.
+type DraftBand = 'settings' | 'help'
+function DraftPanelButtons({ band, onBand }: { band: DraftBand | null; onBand: (b: DraftBand | null) => void }) {
+  const btn = (id: DraftBand, label: string, icon: ReactNode) => (
+    <button type="button" className={`wrTabBtn${band === id ? ' wrTabBtn--on' : ''}`} aria-label={label} title={label} aria-expanded={band === id} onClick={() => onBand(band === id ? null : id)}>{icon}</button>
+  )
   return (
-    <span className="wrTabBar">
-      <button type="button" className={`wrTabBtn${on('settings') ? ' wrTabBtn--on' : ''}`} aria-label="Settings" title="Settings" aria-pressed={on('settings')} onClick={() => onToggle('settings')}><GearIcon size={18} /></button>
-      <button type="button" className={`wrTabBtn${on('help') ? ' wrTabBtn--on' : ''}`} aria-label="Help" title="Help" aria-pressed={on('help')} onClick={() => onToggle('help')}><HelpIcon size={18} /></button>
+    <span className="wrTabBar" onKeyDown={e => { if (e.key === 'Escape' && band && !e.defaultPrevented) { e.preventDefault(); onBand(null) } }}>
+      {btn('help', 'Help', <HelpIcon size={18} />)}{btn('settings', 'Settings', <GearIcon size={18} />)}
     </span>
   )
 }
@@ -86,8 +86,9 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
   pagesComponent: string
   onPagesComponent: (key: string) => void
 }) {
-  // The tiles that are off: Settings and Help until their console tabs are pressed, then whatever the user turns off in the rail.
-  const [closed, setClosed] = useStoredState<string[]>('scriblr.writer.draft.closed', PANELS)
+  // The tiles the user turned off in the rail; and the band open over the page (its Settings or Help), for this visit.
+  const [closed, setClosed] = useStoredState<string[]>('scriblr.writer.draft.closed', [])
+  const [band, setBand] = useState<DraftBand | null>(null)
   const setClosedTile = (id: string, off: boolean) => setClosed(prev => (off ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter(x => x !== id)))
   const draft = useChapterDraft(w.activeProjectId, chapter.id)
   const pubs = usePublications(w.activeProjectId, chapter.id)
@@ -121,7 +122,17 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
           <div className="wrSpreadLeft" aria-hidden="true" />
           <div className="wrCrease" aria-hidden="true" />
           <div className="wrSpreadRight">
-            {/* The page's three tiles on a split grid: drag a title bar to move one, a divider to resize. */}
+            {band && (
+              <div
+                className="wrDraftBand wrDraftPanel" role="region" aria-label={band === 'settings' ? 'Chapter settings' : 'Draft help'}
+                onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setBand(null) } }}
+              >
+                {band === 'settings'
+                  ? <><HueSlider label="Chapter colour" className="wrNodeHue" {...w.hueSliderOf(chapter)} /><StyleAidsSettings /></>
+                  : <HelpTile target={HELP_TARGETS.writerDraft} fallback={DRAFT_HELP_FALLBACK} />}
+              </div>
+            )}
+            {/* The page's tiles on a split grid: drag a title bar to move one, a divider to resize. */}
             <SplitArea
               gridId="scriblr.writer.draft" label="Chapter tiles" bar defaultTree={DRAFT_LAYOUT} onFocusTile={setFocusedTile}
               minimized={closed} onMinimizedChange={setClosedTile}
@@ -147,7 +158,7 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
                             />
                           )}
                           <DraftPreviewToggle preview={preview} hasDraft={hasDraft} onDraft={w.showDraft} onPreview={w.showPreview} />
-                          <DraftPanelButtons closed={closed} onToggle={id => setClosedTile(id, !closed.includes(id))} />
+                          <DraftPanelButtons band={band} onBand={setBand} />
                         </>
                       )}
                     />
@@ -167,23 +178,6 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
                   // The chapter's items, beside the draft (items/ChapterItems.tsx).
                   id: 'items', title: 'Items', Icon: BagIcon, bodyClassName: 'wrDraftTileBody wrDraftTileBody--padded',
                   children: <ChapterItems w={w} chapter={chapter} bodies={draft.bodies} />,
-                },
-                {
-                  id: 'settings', title: 'Settings', Icon: GearIcon, railless: true, bodyClassName: 'wrDraftTileBody wrDraftTileBody--flush',
-                  children: (
-                    <div className="wrSpreadScroll wrDraftPanel" role="region" aria-label="Chapter settings">
-                      <HueSlider label="Chapter colour" className="wrNodeHue" {...w.hueSliderOf(chapter)} />
-                      <StyleAidsSettings />
-                    </div>
-                  ),
-                },
-                {
-                  id: 'help', title: 'Help', Icon: HelpIcon, railless: true, bodyClassName: 'wrDraftTileBody wrDraftTileBody--flush',
-                  children: (
-                    <div className="wrSpreadScroll wrDraftPanel" role="region" aria-label="Draft help">
-                      <HelpTile target={HELP_TARGETS.writerDraft} fallback={DRAFT_HELP_FALLBACK} />
-                    </div>
-                  ),
                 },
               ]}
             />
