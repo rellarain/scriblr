@@ -11,5 +11,8 @@
   .wrLevel--outline .wrField, .wrLevel--outline .wrGoalInput input { color: var(--on-accent); background: var(--ov-sink-2); &::placeholder { color: color-mix(in srgb, var(--on-accent) 55%, transparent); } }
   .wrLevel--outline .wrField option { color: black; }
   .wrDraftStats { background: var(--wr-frame-1); }
-  .wrLevel--outline .wrBookEdHead .wrSmallBtn, .wrLevel--outline .wrBookEdHead .saveIconBtn, .wrLevel--outline .wrOutlineCardsHead .wrSmallBtn { @include wrLevelWash; }
+  // Washes of the level's ink, hovered a stronger wash (the cover's own small buttons deepen into a recess, which a white wash may not do:
+  // colour-zones.md, Surfaces and ink); the unsaved Save keeps its accent.
+  .wrLevel--outline .wrBookEdHead .wrSmallBtn, .wrLevel--outline .wrBookEdHead .saveIconBtn, .wrLevel--outline .wrOutlineCardsHead .wrSmallBtn {
+    @include wrLevelWash; &:hover:not(:disabled):not(.saveBtnState--unsaved) { background: var(--level-wash-hi); } }
 }

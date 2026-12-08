@@ -225,7 +225,12 @@ export function paperGrounds(zone: ZoneKey, hues: Pick<PaperHues, 'theme' | 'acc
 
 // The inks of the page, as colours (theme.scss `--paper-ink`..`--paper-placeholder`): each starts at its PAPER_LOOKS lightness and is moved toward
 // the text's side only as far as it needs to read (4.5:1) on every ground it can sit on (the placeholder only in an input or on the sheet).
+// Fitted once per zone and hues (every book's tokens ask for them, on every render).
+const paperInksCache = new Map<string, Record<'ink' | 'ink2' | 'label' | 'muted' | 'placeholder', HSL>>()
 export function paperInks(zone: ZoneKey, hues: Pick<PaperHues, 'theme' | 'accent'>): Record<'ink' | 'ink2' | 'label' | 'muted' | 'placeholder', HSL> {
+  const key = `${zone}/${hues.theme}/${hues.accent}`
+  const cached = paperInksCache.get(key)
+  if (cached) return cached
   const p = PAPER_LOOKS[ZONE_LOOKS[zone].mode]
   const g = paperGrounds(zone, hues)
   const sheet = [rgbOf(g.paper), rgbOf(g.soft), rgbOf(g.page), g.field, g.fieldDeep]
@@ -234,14 +239,22 @@ export function paperInks(zone: ZoneKey, hues: Pick<PaperHues, 'theme' | 'accent
   // The ink also reads at 88% (the page's own muted text, --wr-page-muted).
   const fit = (s: number, l: number, grounds: RGB[], strength = 1): HSL =>
     ({ h: hues.theme, s, l: fitLightness(hues.theme, s, l, dir, c => grounds.every(b => ratioOfRgb(over(rgbOf(c), strength, b), b) >= TEXT_TARGET && ratioOfRgb(rgbOf(c), b) >= TEXT_TARGET)) })
-  return { ink: fit(12, p.ink, every, 0.88), ink2: fit(10, p.ink2, every), label: fit(8, p.label, every), muted: fit(8, p.muted, every), placeholder: fit(6, p.placeholder, sheet) }
+  const inks = { ink: fit(12, p.ink, every, 0.88), ink2: fit(10, p.ink2, every), label: fit(8, p.label, every), muted: fit(8, p.muted, every), placeholder: fit(6, p.placeholder, sheet) }
+  paperInksCache.set(key, inks)
+  return inks
 }
 
 // The reaction bars' lightness (`--paper-react-l`): PAPER_LOOKS's, moved the least that keeps all six bars off white (a light zone) or black (a dark one).
+const reactCache = new Map<string, number>()
 export function reactLightness(zone: ZoneKey, hues: Pick<PaperHues, 'accent' | 'alert'>): number {
+  const key = `${zone}/${hues.accent}/${hues.alert}`
+  const cached = reactCache.get(key)
+  if (cached !== undefined) return cached
   const p = PAPER_LOOKS[ZONE_LOOKS[zone].mode]
   const bars = (l: number): HSL[] => [...LIKE_BAR_SATURATIONS.map(s => ({ h: hues.accent, s, l })), ...DISLIKE_BAR_SATURATIONS.map(s => ({ h: hues.alert, s, l }))]
-  return fitLightness(hues.accent, 30, p.react, p.dir === 1 ? -1 : 1, c => bars(c.l).every(b => !isBlackOrWhite(rgbOf(b))))
+  const l = fitLightness(hues.accent, 30, p.react, p.dir === 1 ? -1 : 1, c => bars(c.l).every(b => !isBlackOrWhite(rgbOf(b))))
+  reactCache.set(key, l)
+  return l
 }
 
 // The reaction bars' fills at their three strengths: the accent's hue for a like, the alert's for a dislike.
