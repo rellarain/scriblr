@@ -10,7 +10,7 @@ import { makeWorkspace } from '../../../../test/makeWorkspace'
 
 // The big editors are stood in for: they have their own tests.
 vi.mock('../PlotView', () => ({ default: () => <div>plot editor</div> }))
-vi.mock('../ProjectOutline', () => ({ default: () => <div>outline editor</div> }))
+vi.mock('../shelf/StructureTile', () => ({ default: () => <div>structure editor</div> }))
 vi.mock('../ProjectEditor', () => ({ default: () => <div>project editor</div> }))
 vi.mock('../plan/ProjectConsole', () => ({ default: () => <div>plan console</div> }))
 vi.mock('../schedule/ScheduleConsole', () => ({ default: () => <div>schedule console</div> }))
@@ -70,11 +70,11 @@ describe('the Shelf level\'s tabs (SL1: the Project, Plot and Outline consoles)'
     expect(within(choice).getByRole('button', { name: 'Activity log' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('open the Outline console beside it: Structure (the project outline) and Templates', async () => {
+  it('open the Outline console beside it: Structure (the tree and its editor, SL6) and Templates', async () => {
     const user = userEvent.setup()
     render(<Harness size="max" />)
     await user.click(screen.getByRole('button', { name: 'Outline' }))
-    expect(within(tile('structure')!).getByText('outline editor')).toBeTruthy()
+    expect(within(tile('structure')!).getByText('structure editor')).toBeTruthy()
     expect(within(tile('templates')!).getByText('templates')).toBeTruthy()
   })
 

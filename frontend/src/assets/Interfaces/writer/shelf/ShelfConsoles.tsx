@@ -6,7 +6,7 @@ import type { SplitNode } from '../../../../components/tiles/splitTree'
 import { useStoredState } from '../shared'
 import { ICON_PX } from '../schedule/IconBtn'
 import HueSlider from '../HueSlider'
-import ProjectOutline from '../ProjectOutline'
+import StructureTile from './StructureTile'
 import HistoryTab from '../history/HistoryTab'
 import { TemplatesTile } from '../outline/OutlineTemplates'
 import ProjectConsole from '../plan/ProjectConsole'
@@ -157,7 +157,8 @@ const OUTLINE_TREE: SplitNode = { dir: 'row', ratio: 0.68, a: { id: 'structure' 
 
 export function ShelfOutlineConsole({ w, size, titleSlot, columns = 'auto' }: { w: WriterWorkspace; size: 'mid' | 'max'; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
   const tiles: SplitTile[] = [
-    { id: 'structure', title: 'Structure', Icon: OutlineIcon, children: size === 'max' ? <ProjectOutline w={w} /> : <StructureSummary w={w} />, bodyClassName: 'wrTabTileBody--surface wrShelfSurfaceBody' },
+    // At Max the tree and the chosen node's editor (SL6, StructureTile.tsx); at Mid the books, each opening its outline.
+    { id: 'structure', title: 'Structure', Icon: OutlineIcon, children: size === 'max' ? <StructureTile w={w} /> : <StructureSummary w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
     { id: 'templates', title: 'Templates', Icon: StampIcon, children: <TemplatesTile />, bodyClassName: 'wrTabTileBody--surface wrShelfSurfaceBody' },
   ]
   return <Console gridId="scriblr.writer.shelf.outline.tiles" label="Outline tiles" tiles={tiles} tree={OUTLINE_TREE} titleSlot={titleSlot} columns={columns} className="wrShelfOutline" />

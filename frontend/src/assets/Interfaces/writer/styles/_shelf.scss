@@ -25,6 +25,30 @@
   // The Plan tile's choice of what it shows, at the right end of its title bar.
   .wrShelfPlanTabs { margin-left: auto; }
 
+  // Structure (SL6, StructureTile.tsx): the tree of series, books, arcs and chapters at the left (a recess, each row a button, the chosen one the ink
+  // with the tile's fill for its words), the chosen node's editor beside it; in one column under 560px. In the level's ink on the tile's opaque fill.
+  .wrStructure { display: grid; grid-template-columns: minmax(180px, 32%) 1fr; gap: var(--space-6); min-width: 0; align-items: start;
+    @container (max-width: 560px) { grid-template-columns: 1fr; } }
+  .wrStructTree { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4);
+    > ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); } }
+  .wrStructRow { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; min-height: 28px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-button);
+    background: transparent; color: var(--level-ink); font: inherit; font-size: var(--text-ui); text-align: left; cursor: pointer;
+    > small { margin-left: auto; color: var(--level-ink-soft); font-size: var(--text-small); }
+    &:hover { background: var(--level-wash); }
+    &.on { background: var(--level-ink); color: var(--wr-fill-4); > small { color: var(--wr-fill-4); } } }
+  .wrStructRow--series, .wrStructRow--book { font-weight: 700; }
+  .wrStructRowName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrStructFoot, .wrStructAdd { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+  .wrStructEditor { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+  .wrStructHead { display: flex; align-items: center; gap: var(--space-3); > .wrStructTitle { flex: 1 1 auto; min-width: 0; font-weight: 700; } }
+  .wrStructOrder { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-ui); > span { margin-right: auto; } }
+  .wrStructSub { margin: 0; font-size: var(--text-ui); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .wrStructPlot { display: flex; flex-direction: column; gap: var(--space-3); }
+  .wrStructGroup { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2);
+    > legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--text-small); font-weight: 700; color: var(--level-ink-soft); } }
+  .wrStructLine { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-ui);
+    > small { margin-left: auto; color: var(--level-ink-soft); font-size: var(--text-small); } }
+
   // Analytics (SL2): the choice of books, then Progress, Complexity, Balance and Pace, side by side as the tile widens. Everything is drawn in the
   // level's ink on the tile's opaque fill: the bars and the heat map are the ink at a share (a white wash on an opaque ground, never on a dark one).
   .wrShelfAnalytics { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
