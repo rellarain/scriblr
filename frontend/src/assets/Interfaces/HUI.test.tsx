@@ -5,6 +5,7 @@ import { __resetSettingsForTests } from '../../settings/settingsStore'
 import type { HelperChats } from './helper/useHelperChats'
 import type { HuiConsole } from '../../interfaceShellTypes'
 import HUI from './HUI'
+import type { PanelHeadState } from '../../shell/PanelHead'
 import { mockFetch } from '../../test/mockFetch'
 
 vi.mock('./helper/QueueSection', () => ({ default: () => <div>queue console</div> }))
@@ -20,12 +21,15 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const helper = (selectedChatId: string | null = null) => ({ selectedChatId } as unknown as HelperChats)
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement | null
-const view = (open: HuiConsole[], chat: string | null = null, onClose = vi.fn()) => <HUI side="right" helper={helper(chat)} open={open} onClose={onClose} />
+let headState: PanelHeadState = { open: false, band: null }
+const head = { get state() { return headState }, set: (next: PanelHeadState) => { headState = next } }
+const view = (open: HuiConsole[], chat: string | null = null, onClose = vi.fn()) => <HUI side="right" helper={helper(chat)} open={open} onClose={onClose} head={head} />
 
 describe('HUI (the Helper panel: its consoles in columns, the shell round, SH3)', () => {
   it('shows the consoles the rail opened, side by side, and the chat only while one is chosen', () => {
-    const { rerender } = render(view(['settings']))
-    expect(tile('settings')).toBeTruthy()
+    const { rerender } = render(view([]))
+    expect(tile('settings')).toBeNull() // Settings is the panel header's (SR5)
+    expect(screen.getByText(/Open a console from the rail/)).toBeTruthy()
     expect(tile('queue')).toBeNull()
     rerender(view(['queue', 'outbox']))
     expect(screen.getByText('queue console')).toBeTruthy()
@@ -53,5 +57,22 @@ describe('HUI (the Helper panel: its consoles in columns, the shell round, SH3)'
     expect(screen.queryByRole('region', { name: 'Queue help' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Close Queue' }))
     expect(onClose).toHaveBeenCalledWith('queue')
+  })
+})
+
+describe("HUI's panel header (SR5)", () => {
+  it('names the panel, and grows its band into its settings or its help, one at a time', async () => {
+    headState = { open: true, band: null }
+    const user = userEvent.setup()
+    const { rerender } = render(view(['queue']))
+    expect(screen.getByRole('heading', { name: 'Helper' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Helper: settings' }))
+    expect(headState.band).toBe('settings')
+    rerender(view(['queue']))
+    expect(screen.getByRole('region', { name: 'Helper settings' })).toBeTruthy()
+    expect(screen.getByText('queue console')).toBeTruthy() // the console stays, under it
+    await user.click(screen.getByRole('button', { name: 'Helper: help' }))
+    expect(headState.band).toBe('help')
+    headState = { open: false, band: null }
   })
 })

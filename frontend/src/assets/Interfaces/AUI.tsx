@@ -1,4 +1,5 @@
 import { ChannelTile, DepartmentTile, DeskTile, SiteTile, StaffTile, TeamTile, UserTile } from './admin/office/OfficeTiles'
+import PanelHead, { usePanelHead, type PanelHeadControl } from '../../shell/PanelHead'
 import { BoardPage, ClaimPage, DonePage, NodePlanPage, OutboxPage, TimelinePage } from './admin/plan/PlanPages'
 import { SlaPage } from './admin/office/StaffPages'
 import InboxSection from './admin/office/inbox/InboxSection'
@@ -129,13 +130,13 @@ const CONSOLES: ConsoleDef[] = [
 ]
 
 const OUTBOX_HELP = 'The Outbox: the work you claimed or were given (Mine), and work that came up to you because it is late under its SLA (Came up to me). Its meter counts them, the late ones in the alert colour.'
-const SETTINGS_HELP = "Settings: the rail's side, which consoles it shows and in what order (Settings stays at its foot), the panel's width, and which pages the Inbox shows and counts."
+const PANEL_HELP = "The Admin panel: its consoles open from the rail, one to a column. Its Settings: the rail's side, which consoles it shows and in what order, the panel's width, and which pages the Inbox shows and counts."
 
-// The consoles in AUI's rail, in their first order (Settings last): App.tsx keeps which are open (one to a column of the panel) and which the
-// rail shows (railSetup.ts).
-export const AUI_CONSOLE_IDS: AuiConsoleKey[] = ['outbox', 'inbox', 'office', 'projectPlan', 'designer', 'instructor', 'configuration', 'organizer', 'settings']
-// The consoles Settings can show, hide and move (all but Settings).
-export const AUI_RAIL_IDS = AUI_CONSOLE_IDS.filter(id => id !== 'settings')
+// The consoles in AUI's rail, in their first order: App.tsx keeps which are open (one to a column of the panel) and which the rail shows
+// (railSetup.ts). Settings is the panel header's (the shell's round 2, SR5: shell/PanelHead.tsx), not a console.
+export const AUI_CONSOLE_IDS: AuiConsoleKey[] = ['outbox', 'inbox', 'office', 'projectPlan', 'designer', 'instructor', 'configuration', 'organizer']
+// The consoles Settings can show, hide and move: all of them.
+export const AUI_RAIL_IDS = AUI_CONSOLE_IDS
 
 // The Office's tiles, each drawn with the slot in its title bar where its tabs go.
 const OFFICE_TILES: Partial<Record<string, ComponentType<{ host: HTMLElement | null }>>> = {
@@ -167,11 +168,15 @@ function consoleHelp(text: string) {
 // `consoles` are the consoles open and how to open and close them (App.tsx keeps them, one to a column of the panel); without it AUI keeps them
 // itself (the design system's previews). `single` holds each console to one of its tiles (a console under two columns wide). `barHost` is
 // AUI's rail (the shell round, 2026-12-06): its console tabs are drawn there instead of in a title row of its own.
-function AUI({ consoles, single = false, barHost }: {
+function AUI({ consoles, single = false, barHost, head }: {
   consoles?: { open: readonly string[]; set: (id: string, open: boolean) => void }
   single?: boolean
   barHost?: HTMLElement | null
+  // The panel's header (its help and settings, SR5): App.tsx keeps it; without it AUI keeps its own (the previews).
+  head?: PanelHeadControl
 }) {
+  const ownHead = usePanelHead('aui.local')
+  const panelHead = head ?? ownHead
   const slots = useRailSlots()
   const [rail, setRail] = useState<HTMLElement | null>(null)
   const [setup, changeSetup] = useRailSetup(AUI_RAIL_IDS)
@@ -219,26 +224,24 @@ function AUI({ consoles, single = false, barHost }: {
   const railConsoles: RailConsole[] = AUI_RAIL_IDS.map(id => ({
     id, label: id === 'outbox' ? 'Outbox' : CONSOLES.find(c => c.key === id)!.label, Icon: id === 'outbox' ? OutboxIcon : id === 'inbox' ? InboxIcon : CONSOLES.find(c => c.key === id)!.Icon,
   }))
-  byKey.set('settings', { id: 'settings', title: 'Settings', Icon: GearIcon, help: consoleHelp(SETTINGS_HELP), onClose: close('settings'), children: <AdminSettings consoles={railConsoles} /> })
-  // In the rail's order, without those hidden, Settings last.
-  const tiles = [...shownInRail(setup), 'settings'].map(id => byKey.get(id)!).filter(Boolean)
+  // In the rail's order, without those hidden.
+  const tiles = shownInRail(setup).map(id => byKey.get(id)!).filter(Boolean)
   const ids = tiles.map(t => t.id)
 
   return (
     <section className="aUI" aria-label="Admin panel">
       <div className="aUIPanel">
         <div className="aUIContent aUIContent--tiles">
-          {barHost === undefined && (
-            <div className="aUIConsoleTitleRow">
-              <h1 className="aUIConsoleTitle">Admin</h1>
-              <span ref={setRail} className="gtRailSlot" />
-            </div>
-          )}
+          <PanelHead
+            name="Admin" head={panelHead} empty={consoles !== undefined && consoles.open.length === 0}
+            extra={barHost === undefined ? <span ref={setRail} className="gtRailSlot" /> : undefined}
+            settings={<AdminSettings consoles={railConsoles} />} help={consoleHelp(PANEL_HELP)}
+          />
           <TileArea
             gridId="aui.panel" label="Admin panel consoles" bar barHost={barHost === undefined ? rail : barHost} tiles={tiles} defaultTree={consoles ? ROW : undefined} columns={consoles ? 'row' : 'auto'}
             minimized={consoles ? ids.filter(id => !consoles.open.includes(id)) : undefined}
             onMinimizedChange={consoles ? (id, minimized) => consoles.set(id, !minimized) : undefined}
-            onReorderTabs={(id, beforeId) => { if (id !== 'settings') changeSetup(s => moveBefore(s, id, beforeId === 'settings' ? null : beforeId)) }}
+            onReorderTabs={(id, beforeId) => changeSetup(s => moveBefore(s, id, beforeId))}
           />
         </div>
       </div>

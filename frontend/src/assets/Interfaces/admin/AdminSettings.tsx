@@ -57,7 +57,7 @@ export default function AdminSettings({ consoles }: { consoles: RailConsole[] })
             )
           })}
         </ol>
-        <p className="auiSettingsNote">Settings stays at the foot of the rail. A button can also be dragged along the rail.</p>
+        <p className="auiSettingsNote">A button can also be dragged along the rail. These settings are behind the gear in the panel header; the A at the top of the rail opens the header on its own.</p>
       </section>
 
       <fieldset className="auiSettingsGroup">

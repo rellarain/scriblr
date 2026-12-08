@@ -184,6 +184,21 @@
 .shellUnit--left .shellRail { .shellRailBtn--on, .shellRailHead--on, .tileTabBtn--on, .queueMeter--on { @include railGrown(left); } }
 .shellUnit--right .shellRail { .shellRailBtn--on, .shellRailHead--on, .tileTabBtn--on, .queueMeter--on { @include railGrown(right); } }
 .shellRailGap { flex: 1 1 auto; }
+// The interface's mark at the top of its rail (H, A; SR5): it opens the panel's header alone. Its letter in the rail's ink, ringed.
+.shellRailMark { font-size: 12px; font-weight: 800; letter-spacing: 0.5px; box-shadow: inset 0 0 0 1.5px var(--rail-ink); flex: 0 0 auto; }
+// HUI's and AUI's panel header (PanelHead.tsx, SR5): the interface's name, then Help and the gear; the band grown under it into the panel's help
+// or settings, a console's step (opaque) in the panel's ink, the consoles moved down under it; it scrolls itself past half the panel.
+.shellPanelHead { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 0 6px; color: var(--ink); }
+.shellPanelHeadName { margin: 0; flex: 0 1 auto; min-width: 0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.shellPanelHeadBtns { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.shellPanelHeadBtn {
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  &:hover { background: var(--ov-lift-2); }
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  &--on, &--on:hover { background: var(--console-fill); }
+}
+.shellPanelBand { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; scrollbar-width: thin; margin: 0 0 8px; padding: 10px 12px; background: var(--console-fill); color: var(--ink); }
+.shellPanelEmpty { margin: 4px 0; font-size: 12px; color: var(--ink-muted); }
 .shellRailBtn {
   position: relative;
   flex: 0 0 auto;
@@ -279,7 +294,6 @@
   }
   // a meter (the Outbox, the Inbox): as tall as what it holds
   .tileTabBtn--tall { height: auto; min-height: 32px; padding: 4px 0; }
-  .tileTabBtn[data-tab-id='settings'] { margin-top: auto; }
 }
 // A tall rail button's face (admin/RailMeter.tsx): the count, the work stacked up from the foot in the ink (and the alert for what is late,
 // a wash of the ink for what is waiting to be claimed), then the icon.

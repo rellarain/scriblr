@@ -1,4 +1,4 @@
-import { GearIcon, OutboxIcon, PlusIcon } from '../assets/icons'
+import { OutboxIcon, PlusIcon } from '../assets/icons'
 import { useStaff } from '../feedback/staffStore'
 import { initialsOf } from '../lib/initials'
 import type { HuiConsole } from '../interfaceShellTypes'
@@ -18,6 +18,9 @@ interface HuiRailProps {
   activeStandardCount: number
   pendingAdminCount: number
   pendingStandardCount: number
+  // The panel's header (SR5): whether it is open alone, and the mark that opens and closes it.
+  headOpen?: boolean
+  onHead?: () => void
 }
 
 // The queue meter is 100px tall (SR1). Below 20 chats each gets a 5px slot, stacked up from its foot, so the meter reads as countable blocks;
@@ -25,13 +28,14 @@ interface HuiRailProps {
 const USER_UNIT = 5
 const MAX_FIXED_USERS = 20
 
-// HUI's rail (the shell round, 2026-12-06), down one side of the screen: Settings at the top, today's helper time (the work and break meters,
+// HUI's rail (the shell round, 2026-12-06), down one side of the screen: its mark at the top (H: the panel's header, with its help and settings,
+// the shell's round 2, SR5), today's helper time (the work and break meters,
 // Start a break), then the chats, New chat, the queue meter and, at the foot, the Outbox. A button opens its console in HUI's panel (beside
 // the others while the panel has a column for it, SH3) and grows into it; pressing an open one closes its console, and with none open the
 // panel folds back to the rail. HUI's Schedule (helper time) is the Clock's Schedule drawer.
 function HuiRail({
   conversations, selectedChatId, onActivateChats, onCreateChat, open, onToggle,
-  activeAdminCount, activeStandardCount, pendingAdminCount, pendingStandardCount,
+  activeAdminCount, activeStandardCount, pendingAdminCount, pendingStandardCount, headOpen = false, onHead,
 }: HuiRailProps) {
   const totalChatCount = activeAdminCount + activeStandardCount + pendingAdminCount + pendingStandardCount
   const fixed = totalChatCount < MAX_FIXED_USERS
@@ -43,8 +47,8 @@ function HuiRail({
 
   return (
     <nav className="shellRail shellRail--hui" aria-label="Helper">
-      <button type="button" className={btn(isOn('settings'))} aria-pressed={isOn('settings')} aria-label="Settings" title="Helper settings" onClick={() => onToggle('settings')}>
-        <GearIcon size={20} />
+      <button type="button" className={`shellRailBtn shellRailMark${headOpen ? ' shellRailBtn--on' : ''}`} aria-pressed={headOpen} aria-label="Helper: the panel's header, with its help and settings" title="Helper: help and settings" onClick={onHead}>
+        H
       </button>
       <WorkMeters />
       <span className="shellRailGap" />

@@ -40,8 +40,13 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement
-// AUI's rail, in its first order (SH4): the Organizer is hidden until Settings shows it.
-const RAIL = ['outbox', 'inbox', 'office', 'projectPlan', 'designer', 'instructor', 'configuration', 'settings']
+// AUI's rail, in its first order (SH4): the Organizer is hidden until Settings shows it; Settings is the panel header's (SR5).
+const RAIL = ['outbox', 'inbox', 'office', 'projectPlan', 'designer', 'instructor', 'configuration']
+// The panel header's Settings band (SR5).
+async function openSettings(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Admin: settings' }))
+  return within(screen.getByRole('region', { name: 'Admin settings' }))
+}
 const CONSOLES = [...RAIL, 'organizer']
 const rail = () => screen.getByRole('toolbar', { name: 'Admin panel consoles tabs' })
 
@@ -59,7 +64,7 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(await within(screen.getByRole('region', { name: 'Project Plan help' })).findByText(/using the Project Plan console/)).toBeTruthy()
   })
 
-  it("has the rail of the 12/6 drawing: the Outbox and Inbox meters at the top, Settings at the foot", () => {
+  it("has the rail of the 12/6 drawing: the Outbox and Inbox meters at the top; Settings and Help are the panel header's (SR5)", () => {
     render(<AUI />)
     const buttons = within(rail()).getAllByRole('button')
     expect(buttons.map(b => b.dataset.tabId)).toEqual(RAIL)
@@ -70,7 +75,10 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(buttons[0].querySelector('.railMeterN')).toHaveTextContent('0')
     // the meter is the rail's, not the console's title bar
     expect(tile('outbox').querySelector('.gtTitle .railMeter')).toBeNull()
-    expect(buttons.at(-1)).toHaveAccessibleName('Settings')
+    expect(buttons.map(b => b.getAttribute('aria-label'))).not.toContain('Settings')
+    expect(screen.getByRole('heading', { name: 'Admin' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Admin: settings' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Admin: help' })).toBeTruthy()
   })
 
   it('holds the Outbox (your work), the Inbox (feedback to check, work to claim, your finished work) and the Plan without My work', () => {
@@ -160,10 +168,10 @@ describe('AUI (the Admin panel as tiles)', () => {
 })
 
 describe("AUI's Settings console (SH4)", () => {
-  it('shows a hidden console in the rail, hides one, and moves one, Settings staying at the foot', async () => {
+  it('shows a hidden console in the rail, hides one, and moves one, from the panel header\'s Settings', async () => {
     const user = userEvent.setup()
     render(<AUI />)
-    const settings = within(tile('settings'))
+    const settings = await openSettings(user)
     await user.click(settings.getByRole('checkbox', { name: 'Organizer' }))
     expect(within(rail()).getByRole('button', { name: 'Organizer' })).toBeTruthy()
     await user.click(settings.getByRole('checkbox', { name: 'Designer' }))
@@ -171,14 +179,13 @@ describe("AUI's Settings console (SH4)", () => {
     await user.click(settings.getByRole('button', { name: 'Move Office up' }))
     const order = within(rail()).getAllByRole('button').map(b => b.dataset.tabId)
     expect(order.slice(0, 3)).toEqual(['outbox', 'office', 'inbox'])
-    expect(order.at(-1)).toBe('settings')
     expect(getKv('scriblr.aui.rail')).toMatchObject({ hidden: ['designer'] })
   })
 
   it("sets the panel's width and the Inbox's pages", async () => {
     const user = userEvent.setup()
     render(<AUI />)
-    const settings = within(tile('settings'))
+    const settings = await openSettings(user)
     await user.click(settings.getByRole('radio', { name: /^Small/ }))
     expect(getKv('scriblr.admin.size')).toEqual({ mode: 'small', columns: 1 })
     await user.click(settings.getByRole('checkbox', { name: /^Your finished work/ }))

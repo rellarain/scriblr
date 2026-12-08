@@ -17,6 +17,7 @@ import HuiRail from './shell/HuiRail'
 import AuiRail from './shell/AuiRail'
 import PanelResize from './shell/PanelResize'
 import { railsBySide, RAIL_W, type SideInterface } from './shell/sides'
+import { usePanelHead } from './shell/PanelHead'
 import { AUI_DEFAULT, PANEL_SMALL, atLeastSmall, consoleRoom, oneTileEach, panelSizeOf, panelWidth, sizeLabel, snapPanel, stepPanel, type PanelSize } from './lib/panelSize'
 import { usePanelConsoles } from './shell/panelConsoles'
 import { HUI_CONSOLE_IDS, type Handedness, type HuiConsole } from './interfaceShellTypes'
@@ -90,14 +91,17 @@ function App() {
   const helper = useHelperChats()
   // The chat console shows the chat whose head was pressed (none: it stays closed).
   const huiShown = hui.open.filter(id => id !== 'chat' || helper.selectedChatId != null) as HuiConsole[]
-  const huiPx = helperOpen && huiShown.length > 0 ? huiTarget : 0
+  // The panel's header (SR5): opened alone from the rail's mark, it holds the panel open with no console.
+  const huiHead = usePanelHead('hui')
+  const huiPx = helperOpen && (huiShown.length > 0 || huiHead.state.open) ? huiTarget : 0
   const auiRoom = Math.max(0, panelRoom - huiPx)
   const auiTarget = panelWidth(auiSize, auiRoom)
   const auiAll = usePanelConsoles('aui', AUI_CONSOLE_IDS, consoleRoom(auiTarget))
   // A console the admin hid from the rail (AUI's Settings) is not open.
   const [auiSetup] = useRailSetup(AUI_RAIL_IDS)
   const aui = { ...auiAll, open: auiAll.open.filter(id => !auiSetup.hidden.includes(id)) }
-  const auiPx = isAdmin && aui.open.length > 0 ? auiTarget : 0
+  const auiHead = usePanelHead('aui')
+  const auiPx = isAdmin && (aui.open.length > 0 || auiHead.state.open) ? auiTarget : 0
   // The drawer under the UUI bar: UUI (the account card) or the Schedule (the Clock), one at a time.
   const [drawer, setDrawer] = useState<DrawerKind | null>(null)
   const toggleDrawer = (kind: DrawerKind) => setDrawer(open => (open === kind ? null : kind))
@@ -194,9 +198,10 @@ function App() {
             activeStandardCount={meter.activeFirst}
             pendingAdminCount={meter.waitingEscalated}
             pendingStandardCount={meter.waitingFirst}
+            headOpen={huiHead.state.open} onHead={() => huiHead.set({ ...huiHead.state, open: !huiHead.state.open })}
           />
           <div className="shellPanel" style={{ width: huiPx, '--hui-w': `${huiPx}px`, '--hui-full': `${huiTarget}px` } as CSSProperties}>
-            <HUI side={side} helper={helper} open={huiShown} onClose={id => hui.set(id, false)} />
+            <HUI side={side} helper={helper} open={huiShown} onClose={id => hui.set(id, false)} head={huiHead} />
           </div>
           {huiPx > 0 && (
             <PanelResize
@@ -211,9 +216,9 @@ function App() {
     }
     return (
       <div key="aui" className={`shellUnit shellUnit--${side} shellScope shellScope--a1`}>
-        <AuiRail onHost={setAuiRail} />
+        <AuiRail onHost={setAuiRail} headOpen={auiHead.state.open} onHead={() => auiHead.set({ ...auiHead.state, open: !auiHead.state.open })} />
         <div className="shellPanel" style={{ width: auiPx, '--aui-w': `${auiPx}px` } as CSSProperties}>
-          <AUI consoles={aui} single={oneTileEach(auiTarget, aui.open.length)} barHost={auiRail} />
+          <AUI consoles={aui} single={oneTileEach(auiTarget, aui.open.length)} barHost={auiRail} head={auiHead} />
         </div>
         {auiPx > 0 && (
           <PanelResize

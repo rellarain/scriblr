@@ -11,7 +11,7 @@ const props = {
   selectedChatId: null,
   onActivateChats: vi.fn(),
   onCreateChat: vi.fn(),
-  open: [] as Array<'settings' | 'chat' | 'queue' | 'outbox'>,
+  open: [] as Array<'chat' | 'queue' | 'outbox'>,
   onToggle: vi.fn(),
   activeAdminCount: 1,
   activeStandardCount: 2,
@@ -20,24 +20,26 @@ const props = {
 }
 
 describe("HuiRail, HUI's rail (the shell round)", () => {
-  it('runs Settings, the chats, New chat, the queue meter and the Outbox down the rail, in that order (the Schedule is the Clock’s)', () => {
+  it('runs the mark (the panel header: help and settings, SR5), the chats, New chat, the queue meter and the Outbox down the rail, in that order', () => {
     render(<HuiRail {...props} />)
     expect(screen.getByRole('navigation', { name: 'Helper' })).toBeInTheDocument()
     expect(screen.getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
-      'Settings', 'Ada Lane', 'Ben', 'New chat', 'Queue console: 3 chats in progress (1 escalated), 3 waiting for you (0 escalated)', 'Outbox, 2 to send',
+      "Helper: the panel's header, with its help and settings", 'Ada Lane', 'Ben', 'New chat', 'Queue console: 3 chats in progress (1 escalated), 3 waiting for you (0 escalated)', 'Outbox, 2 to send',
     ])
     expect(screen.getByRole('button', { name: 'Ada Lane' })).toHaveTextContent('AL')
+    expect(screen.getByRole('button', { name: /panel's header/ })).toHaveTextContent('H')
   })
 
   it('opens a console, a chat, or a new chat', () => {
-    const onToggle = vi.fn(), onActivateChats = vi.fn(), onCreateChat = vi.fn()
-    render(<HuiRail {...props} onToggle={onToggle} onActivateChats={onActivateChats} onCreateChat={onCreateChat} />)
+    const onToggle = vi.fn(), onActivateChats = vi.fn(), onCreateChat = vi.fn(), onHead = vi.fn()
+    render(<HuiRail {...props} onToggle={onToggle} onActivateChats={onActivateChats} onCreateChat={onCreateChat} onHead={onHead} />)
     fireEvent.click(screen.getByRole('button', { name: /^Queue console/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Outbox/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: /panel's header/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Ben' }))
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
-    expect(onToggle.mock.calls).toEqual([['queue'], ['outbox'], ['settings']])
+    expect(onToggle.mock.calls).toEqual([['queue'], ['outbox']])
+    expect(onHead).toHaveBeenCalledTimes(1)
     expect(onActivateChats).toHaveBeenCalledWith('c2')
     expect(onCreateChat).toHaveBeenCalledTimes(1)
   })
@@ -50,7 +52,9 @@ describe("HuiRail, HUI's rail (the shell round)", () => {
     expect(screen.getByRole('button', { name: /^Queue console/ })).toHaveAttribute('aria-pressed', 'true')
     rerender(<HuiRail {...props} open={['queue', 'chat', 'outbox']} selectedChatId="c1" />)
     expect(pressed()).toEqual(['Ada Lane', expect.stringMatching(/^Queue console/), 'Outbox, 2 to send'])
-    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /panel's header/ })).toHaveAttribute('aria-pressed', 'false')
+    rerender(<HuiRail {...props} headOpen />)
+    expect(screen.getByRole('button', { name: /panel's header/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('gives each chat a 5px block of the meter below 20 chats, and shares the height out from 20 on', () => {
