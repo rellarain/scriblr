@@ -55,6 +55,17 @@ The 12/6 Mockup's colours label its boxes only. **LUI, UUI and VUI** use the the
 
 **An interface's consoles sit inside its own colour** (the user, on the mockup): HUI's and AUI's rail, panel and consoles are all their accent, with no theme surfaces inside. The panel is the accent itself; a console, and what sits in it, are opaque steps deeper (as a Writer level steps its tiles: the fill mixed with 10, 20 and 30% black), held dark enough for light text in every zone; the open console's rail button takes the console's step and meets it across the rail's edge.
 
+## Round 2 (2026-12-07): tiles, headers, rails
+
+From the user's word ("the interfaces should have the same resizable and rearrangable functionality of consoles and tiles. the interface area shouldn't scroll, the minimized interfaces should scroll instead"; "move settings into the header of the tile/consoles, and clicking the settings button expands the settings button into an editor that causes the header band to expand"; "all the rails should be 40px"; "the title of a plot node should be an automatic, unremovable keyword"), a round of questions and the mockup on the WUI v1 canvas's page **Shell: tiles, headers, rails (12/7)** (eight boards), approved 2026-12-07. Slices SR1 to SR7 in the roadmap.
+
+| Part | Round 2 |
+|---|---|
+| **Every rail 40 px** | The UUI bar is a **40 px row** (the account card on one line, the Clock 32 px tall) with the 10 px Schedule strip under it as before; HUI's and AUI's rails are **40 px wide** with 32 px buttons, an open console's button reaching 36 px across to its panel. |
+| **The interfaces as tiles** | All Interfaces shows every interface in its minimized state and **fills the height under the header**: the centre never scrolls, each interface scrolls inside itself. The interfaces are **tiles**, as a console's are: dragged by the grip in the title bar beside, over or under another, resized by the dividers, the layout kept per user. Each has three states: **minimized** (its preview), **open here** (the whole interface in its tile, beside the others; several at once) and **maximized** (the centre to itself; the header shows a button for each interface to switch, **Restore** puts the layout back). A link to an interface (`/write`) opens it maximized. |
+| **Settings and Help in the headers** | Every **Settings** and **Help** tab leaves its tab bar: a help button and a gear sit at the right end of the header (a level's, a console's, a tile's). Pressed, the **header band grows into the editor** and pushes what is under it down; pressed again, or Escape, it folds; one open at a time in a header. For the levels (the Dash's, the project's and the book's settings and help), for the consoles and tiles (the Schedule's settings; every console's Help), and for HUI and AUI: each panel gets a **header of its own** with help and the gear (HUI's Settings button and AUI's Settings at the rail's foot go); with no console open, the interface's **mark** at the top of its rail (H, A) opens the panel's header alone. |
+| **A plot node's name is its first keyword** | Every plot node that has keywords (all but a plotpoint) shows its name as its **first keyword**: locked, outlined in the ink, with no remove; a rename renames it. It is shown, not stored, so it never falls out of step; the old name is not kept. |
+
 ## Left for later rounds
 
 - The WUI levels redesigned (Plot and Outline at the Project level): `wui-v1.md`, The levels redesigned.
