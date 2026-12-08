@@ -180,8 +180,8 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &::-webkit-scrollbar { display: none; } // Chrome/Safari
 }
 
-// Only one of these is ever mounted at a time, so they share layout and a common theme-derived background: each fills its frame in the shell's
-// centre (shell/ShellFrame.tsx), under the frame's head.
+// They share layout and a common theme-derived background: each fills its tile's body in the shell's centre (shell/InterfaceTiles.tsx), under
+// the tile's title bar; several can be open at once, each in its own tile (the shell's round 2, SR7).
 .uUI, .rUI, .lUI, .wUI {
   position: absolute;
   inset: 0;

@@ -21,6 +21,16 @@
 }
 .shellBarLeft, .shellBarRight { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .headerUserCard--active { background: var(--ov-sink-2); }
+// While an interface is maximized (SR7): a button for each in the middle of the row, the one shown pressed in the recess the account card's
+// pressed state has (the bar is the deep surface: its ink is audited there and under the deepest recess).
+.shellBarIfaces { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+.shellBarIface {
+  height: 28px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap;
+  &:hover { background: var(--ov-sink-1); }
+  &[aria-pressed='true'] { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--ink); }
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
 
 // The Schedule strip: today's 144 ten-minute slots, each role's scheduled blocks in its colour (the Schedule console's role colours), the slot
 // the clock is in, in the ink. It is one button (it opens the Schedule drawer); its words are its name.
@@ -306,26 +316,6 @@
   &--alert { background: var(--alert); }
 }
 
-// --- An expanded interface (ShellFrame.tsx): a slim head (its name, Minimize) on the theme's side surface, over the interface. ---
-.shellFrame { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.shellFrameHead {
-  flex: 0 0 32px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 12px;
-  background: var(--surface-side);
-  color: var(--ink);
-}
-.shellFrameTitle { flex: 1 1 auto; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-.shellFrameBtn {
-  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
-  display: flex; align-items: center; justify-content: center;
-  &:hover { background: var(--ov-sink-2); }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-}
-.shellFrameBody { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
-
 // --- All Interfaces (InterfaceTiles.tsx; tiles since the shell's round 2, SR6): every interface a tile as a console's are, filling the centre under
 // the header, 8px apart on the theme's colour. The centre never scrolls; each interface scrolls inside its tile, with a thin scrollbar. A tile's
 // title bar is the deep surface (as the minimized cards' heads were), its body the raised one.
@@ -342,6 +332,8 @@
 .shellIface > .gtTitle > .gtTitleMain { flex: 0 1 auto; }
 .shellIfaceSummary { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gtBody.shellIfaceBody { padding: 0 10px 10px; scrollbar-width: thin; }
+// An interface open here or maximized (SR7): the whole of it fills its tile's body (each interface's root fills its positioned frame).
+.gtBody.shellIfaceBody--whole { position: relative; padding: 0; gap: 0; overflow: hidden; }
 
 // A minimized interface: what it shows, in its tile's body.
 .miniCard { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--ink); }

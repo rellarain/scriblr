@@ -10,9 +10,8 @@ import { useRailSetup } from './assets/Interfaces/admin/railSetup'
 import HUI from './assets/Interfaces/HUI'
 import ShellBar from './shell/ShellBar'
 import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
-import ShellFrame from './shell/ShellFrame'
 import InterfaceTiles from './shell/InterfaceTiles'
-import { MAIN_PATH, VIEW_PATH, redirectOf, viewOf, type CentreView } from './shell/routes'
+import { MAIN_PATH, VIEW_PATH, redirectOf, viewOf } from './shell/routes'
 import HuiRail from './shell/HuiRail'
 import AuiRail from './shell/AuiRail'
 import PanelResize from './shell/PanelResize'
@@ -21,7 +20,6 @@ import { usePanelHead } from './shell/PanelHead'
 import { AUI_DEFAULT, PANEL_SMALL, atLeastSmall, consoleRoom, oneTileEach, panelSizeOf, panelWidth, sizeLabel, snapPanel, stepPanel, type PanelSize } from './lib/panelSize'
 import { usePanelConsoles } from './shell/panelConsoles'
 import { HUI_CONSOLE_IDS, type Handedness, type HuiConsole } from './interfaceShellTypes'
-import { BookFaceIcon, GlobeIcon, GraduationCapIcon, PencilIcon } from './assets/icons'
 import { useHelperChats } from './assets/Interfaces/helper/useHelperChats'
 import { useQueueMeter } from './support/supportStores'
 import { useStoredState } from './assets/Interfaces/writer/storage'
@@ -50,7 +48,8 @@ function useWindowWidth(): number {
 
 // The app's frame (the shell round, 2026-12-06: shell-v1.md): the UUI bar across the top (the account card, the Clock and the Schedule strip),
 // and under it HUI's and AUI's rails, each on the side the user picks with its panel beside it toward the page, and the centre between them:
-// All Interfaces (`/`: every interface minimized) or one expanded (WUI, RUI, LUI or the Welcome, VUI) with its minimize button. The drawer
+// every interface a tile (WUI, RUI, LUI and the Welcome, VUI: minimized on All Interfaces, `/`; open whole in its tile; or maximized at its
+// address, the shell's round 2, SR6 and SR7). The drawer
 // under the bar (UUI, or the Schedule) slides over the centre.
 function App() {
   const location = useLocation()
@@ -157,9 +156,7 @@ function App() {
   // the queues that are on for them, each split into escalated and first-tier chats.
   const meter = useQueueMeter()
 
-  // An interface's tile on All Interfaces maximizes it; a maximized one minimizes back to All Interfaces. A project on the Writer's card opens the Writer on it.
-  const expand = (next: CentreView) => navigate(VIEW_PATH[next])
-  const minimize = () => navigate('/')
+  // A project on the Writer's minimized tile opens the Writer on it, maximized.
   function openProject(projectId: string) {
     requestOpenProject(projectId)
     navigate(MAIN_PATH.writer)
@@ -167,13 +164,8 @@ function App() {
 
   function renderCentre() {
     if (!pageOpen) return null
-    switch (view) {
-      case 'home': return <InterfaceTiles pages={pages} onMaximize={expand} onOpenProject={openProject} />
-      case 'welcome': return <ShellFrame title="Welcome" Icon={GlobeIcon} onMinimize={minimize}><VUI /></ShellFrame>
-      case 'reader': return <ShellFrame title="Reader" Icon={BookFaceIcon} onMinimize={minimize}><RUI /></ShellFrame>
-      case 'learning': return <ShellFrame title="Learning" Icon={GraduationCapIcon} onMinimize={minimize}><LUI /></ShellFrame>
-      case 'writer': return <ShellFrame title="Writer" Icon={PencilIcon} onMinimize={minimize}><WUI /></ShellFrame>
-    }
+    // Every interface a tile (the shell's round 2, SR6 and SR7): minimized, open here, or maximized at its address.
+    return <InterfaceTiles pages={pages} full={{ welcome: <VUI />, reader: <RUI />, learning: <LUI />, writer: <WUI /> }} onOpenProject={openProject} />
   }
 
   // The rails: HUI's to a person with helper time (the account's roles), AUI's to an admin, each on the side the user picked (UUI › Account ›
@@ -234,7 +226,7 @@ function App() {
 
   return (
     <div className="uiShell">
-      <ShellBar view={view} currentUser={currentUser} drawer={drawer} onDrawer={toggleDrawer} />
+      <ShellBar view={view} pages={pages} onInterface={id => navigate(VIEW_PATH[id])} currentUser={currentUser} drawer={drawer} onDrawer={toggleDrawer} />
       <div className="shellBody">
         {sides.left.map(id => unit(id, 'left'))}
         <div className="shellCentre">

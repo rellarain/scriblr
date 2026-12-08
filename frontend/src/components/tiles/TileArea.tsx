@@ -76,7 +76,7 @@ interface Session {
 // it (the bar shows one icon per tile; press one to bring the tile back, or drag it out into the layout). Drag a divider
 // (or focus it and use the arrow keys) to resize the two tiles it separates. Where each tile sits, and which are minimized,
 // is remembered per `gridId` with the other saved settings. Under 400px the tiles stack.
-export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconSize, minimized, onMinimizedChange, maximized, onMaximizedChange, onReorderTabs, bar = false, barHost, columns = 'auto', gutter }: {
+export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconSize, minimized, onMinimizedChange, maximized, onMaximizedChange, onReorderTabs, bar = false, barHost, columns = 'auto', gutter, keepMounted = false }: {
   gridId: string
   tiles: AreaTile[]
   label?: string
@@ -104,6 +104,8 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
   // The space between the tiles and round them, to the area's edge (the Admin consoles: 10px); without it the tiles are the grid's 8px apart and
   // reach the edge.
   gutter?: number
+  // The tiles a maximized one hides stay mounted, out of sight, so what is open in them stays as it was (the shell's interfaces, SR7).
+  keepMounted?: boolean
 }) {
   const layout = useSplitLayout(gridId, tiles.map(t => ({ id: t.id, defaultShape: t.defaultMinimized ? 'mini' as const : 'mid' as const })), { defaultTree, minimized, onMinimizedChange, maximized, onMaximizedChange })
   const [scrollRef, size] = useContainerSize<HTMLDivElement>()
@@ -277,7 +279,7 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
     const dir = ARROWS[e.key]
     if (!dir || e.altKey) return
     e.preventDefault()
-    const handles = Array.from(stageRef.current!.querySelectorAll<HTMLElement>('.gtTitle'))
+    const handles = Array.from(stageRef.current!.querySelectorAll<HTMLElement>('[data-tile-id]:not([hidden]) > .gtTitle'))
     const boxes = handles.map(h => { const r = h.closest('[data-tile-id]')!.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })
     const to = handles[nextFocus(boxes, handles.indexOf(handle), dir)]
     if (to && to !== handle) to.focus()
@@ -307,14 +309,17 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
         {/* In the tiles' own order, so a move shifts a box and never the element (what is typed in it stays). */}
         {tiles.map(t => {
           const lifted = session?.id === t.id
-          const rect = lifted ? session.origin : rectOf.get(t.id)
-          if (!rect) return null
+          const placed = lifted ? session.origin : rectOf.get(t.id)
+          // Hidden behind the maximized tile, kept mounted when the area asks.
+          const parked = !placed && keepMounted && maxId !== null && !layout.minimized.has(t.id)
+          if (!placed && !parked) return null
+          const rect = placed ?? { x: 0, y: 0, w: 0, h: 0 }
           const classes = ['gtTile', 'wrTabTile', 'wrSplitTile', t.className, lifted ? 'gtTile--lifted' : ''].filter(Boolean).join(' ')
           const sz = t.iconSize ?? iconSize
           return (
             <section
-              key={t.id} className={classes} aria-label={t.title} data-tile-id={t.id}
-              style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+              key={t.id} className={classes} aria-label={t.title} data-tile-id={t.id} hidden={parked || undefined}
+              style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, display: parked ? 'none' : undefined }}
               onPointerDownCapture={onFocusTile ? () => onFocusTile(t.id) : undefined} onFocusCapture={onFocusTile ? () => onFocusTile(t.id) : undefined}
             >
               <h3 className="gtTitle wrTabTileTitle" tabIndex={0} title="Drag to move this tile" onPointerDown={e => onTitleDown(e, t.id)}>

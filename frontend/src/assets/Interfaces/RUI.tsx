@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import type { CatalogBook } from '../../api/reader'
 import RoleSchedule from '../../schedule/RoleSchedule'
 import { BackIcon, BarChartIcon, BellIcon, CalendarIcon, BodyIcon, BookFaceIcon, CardIcon, CatalogIcon, CoverIcon, FaceIcon, FeedIcon, FlagIcon, FootnoteIcon, FrontIcon, GoalIcon, HeartIcon, HelpIcon, HistoryIcon, HomeIcon, JournalIcon, LibraryIcon, MapIcon, NoteIcon, PagesIcon, PlotIcon, RevisionIcon, ShelfIcon, ShelvesIcon, SlidersIcon, StackIcon, TeamIcon, TicketIcon, TreeIcon } from '../icons'
@@ -21,6 +20,7 @@ import { ReviewDialog } from './reader/ReviewDialog'
 import { levelOf } from './reader/readerSocial'
 import { ReaderPanel, type ConsoleDef } from './reader/ReaderPanel'
 import type { ReaderCtx } from './reader/readerContext'
+import { useReaderNav } from './reader/readerNav'
 import { parseReaderPath, readerPath, type ReaderLocation, type ReaderPage } from './reader/readerRoutes'
 import { loadBook, loadReader, useReader } from './reader/readerStore'
 import './reader/reader.scss'
@@ -53,7 +53,7 @@ const helpConsole = (target: (typeof HELP_TARGETS)[keyof typeof HELP_TARGETS]): 
 
 // The page's consoles: what is stored for them (and the URL's full console on top), and how a change is stored and written to the URL.
 function usePageStates(loc: ReaderLocation, ids: string[], defaults: ConsoleStates) {
-  const navigate = useNavigate()
+  const { navigate } = useReaderNav()
   const [stored, setStored] = useStoredState<ConsoleStates>(`scriblr.reader.consoles.${loc.page}`, {})
   const states = useMemo(() => withFull(ids, resolve(ids, stored, defaults), loc.console), [ids, stored, defaults, loc.console])
   const onStates = useCallback((next: ConsoleStates) => {
@@ -65,9 +65,9 @@ function usePageStates(loc: ReaderLocation, ids: string[], defaults: ConsoleStat
 }
 
 function RUI() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const loc = useMemo(() => parseReaderPath(location.pathname), [location.pathname])
+  // The window's address, or the Reader's own while it is open in its tile on All Interfaces (reader/readerNav.ts).
+  const { pathname, navigate } = useReaderNav()
+  const loc = useMemo(() => parseReaderPath(pathname), [pathname])
   const data = useReader()
   const { settings, activeZone } = useThemeState()
   const [planOpen, setPlanOpen] = useState(false)

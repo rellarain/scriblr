@@ -512,7 +512,7 @@ Plus `GET /api/health` (inline in `main.py`, not part of a router).
 ## Frontend design
 
 - **Shell** (`frontend/src/App.tsx`, React Router; the addresses in `shell/routes.ts`): `/` is **All Interfaces** (every interface the plan opens, minimized); `/write` is the Writer (`assets/Interfaces/writer/WUI.tsx`),
-  `/read` the Reader (`RUI`), `/learn` Learning (`LUI`, below; the old `/train` goes there), `/welcome` the Visitor UI (`VUI`), each expanded in its frame; an address the plan does not open goes to `/`. The UUI bar and the side interfaces' rails (Admin `AUI`, Helper `HUI`) are shared.
+  `/read` the Reader (`RUI`), `/learn` Learning (`LUI`, below; the old `/train` goes there), `/welcome` the Visitor UI (`VUI`), each maximized in its tile; an address the plan does not open goes to `/`. The UUI bar and the side interfaces' rails (Admin `AUI`, Helper `HUI`) are shared.
   The Writer is described in the section after next.
 - **State and data**: there is no global query cache. The Writer's workspace hook (`writer/useWriterWorkspace.ts`) loads and saves the project's outline,
   plot and settings through `api/` and keeps them in React state with its own autosave and undo history; other interfaces use small stores
@@ -623,7 +623,8 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   the centre: **All Interfaces** (`InterfaceTiles.tsx`: the Reader, the Welcome over Learning, the Writer, each a tile of the
   global `TileArea`, dragged, resized and kept per user, filling the height and scrolling inside itself, its body the minimized
   interface, `minis/`: the Writer's dash bar and a shelf per project, the Reader's books being read, Learning's Continue and To
-  review, the Welcome's news) or one interface expanded in its frame (`ShellFrame.tsx`, with a minimize button back to All Interfaces), and
+  review, the Welcome's news); an interface opens whole in its tile (Open here, several at once) or maximized at its address (the
+  header then shows a button for each; Restore puts the layout back; the others stay mounted out of sight), and
   `ShellDrawer.tsx`, UUI or the Schedule, one at a time.
 
 ### One pointer drag for lists (`frontend/src/lib/pointerDrag.ts`)

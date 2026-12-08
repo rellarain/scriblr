@@ -343,6 +343,13 @@ export function MinimizeIcon(props: IconProps) {
   </IconBase>
 }
 
+// A window: an interface opened whole in its tile on All Interfaces (Open here, the shell's round 2, SR7).
+export function OpenHereIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <rect x="5" y="5" width="14" height="14" rx="1" />
+  </IconBase>
+}
+
 // The four corners pointing in: a maximised tile, shrunk back to its place.
 export function ShrinkIcon(props: IconProps) {
   return <IconBase {...props}>
