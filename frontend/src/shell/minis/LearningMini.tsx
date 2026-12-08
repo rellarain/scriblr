@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { FlagIcon, GraduationCapIcon } from '../../assets/icons'
+import { FlagIcon } from '../../assets/icons'
 import { loadLearning, useLearning } from '../../assets/Interfaces/learning/learningStore'
 import { continueOrder, nextStep } from '../../assets/Interfaces/learning/learningPlan'
 import { reviewItems } from '../../assets/Interfaces/learning/learningSitting'
@@ -7,7 +7,7 @@ import MiniCard from './MiniCard'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-// Learning minimized (the shell round, SH2): the Desk's Continue (each course enrolled in with its next step, the one worked on last first) and
+// Learning minimized (the shell round, SH2; its tile's body, SR6): the Desk's Continue (each course enrolled in with its next step, the one worked on last first) and
 // To review (what wrong answers point back to), as the Desk has them. Each opens Learning.
 function LearningMini({ onExpand }: { onExpand: () => void }) {
   const data = useLearning()
@@ -17,12 +17,12 @@ function LearningMini({ onExpand }: { onExpand: () => void }) {
   const going = courses.map(c => ({ c, step: nextStep(c, training!.progress) })).filter(x => x.step)
   const review = training ? courses.flatMap(c => reviewItems(c, training.progress).map(i => ({ c, i }))) : []
   return (
-    <MiniCard id="learning" title="Learning" Icon={GraduationCapIcon} summary={training ? plural(courses.length, 'course') : undefined} onExpand={onExpand}>
+    <MiniCard id="learning" title="Learning" summary={training ? plural(courses.length, 'course') : undefined}>
       {!training && <p className="miniNote">{data.status === 'error' ? data.error ?? 'Learning could not be read.' : 'Loading…'}</p>}
       {training && (
         <>
           <h3 className="miniLabel">Continue</h3>
-          {going.length === 0 && <p className="miniNote">No course in progress: expand Learning for the catalog.</p>}
+          {going.length === 0 && <p className="miniNote">No course in progress: open Learning for the catalog.</p>}
           <ul className="miniRows" aria-label="Continue">
             {going.slice(0, 3).map(({ c, step }) => (
               <li key={c.id}>

@@ -34,15 +34,21 @@ vi.mock('../notifications/notificationStore', () => ({
   useNotifications: () => ({ view: { items: [{ id: 'nt1', text: 'Your feedback was answered', open: { page: 'user', target: '', label: 'Open feedback' }, read: false, dismissed: false }] } }),
 }))
 
-import AllInterfaces from './AllInterfaces'
+import InterfaceTiles, { INTERFACES_TREE } from './InterfaceTiles'
+import { leafIds } from '../components/tiles/splitTree'
 
 const ALL = ['writer', 'reader', 'learning'] as const
+const tile = (name: string) => screen.getByRole('region', { name })
 
-describe('All Interfaces (the shell round, SH2)', () => {
-  it('shows every interface the plan opens, minimized: the Reader, the Welcome over Learning, the Writer', async () => {
-    render(<AllInterfaces pages={[...ALL]} onExpand={() => {}} onOpenProject={() => {}} />)
+describe('All Interfaces: the interfaces as tiles (the shell round, SH2; the shell\'s round 2, SR6)', () => {
+  it('shows every interface the plan opens, minimized, each in a tile: the Reader, the Welcome over Learning, the Writer', async () => {
+    render(<InterfaceTiles pages={[...ALL]} onMaximize={() => {}} onOpenProject={() => {}} />)
+    expect(screen.getByRole('group', { name: 'Interfaces' })).toBeInTheDocument()
     const cards = screen.getAllByRole('region').filter(r => /, minimized$/.test(r.getAttribute('aria-label') ?? ''))
     expect(cards.map(c => c.getAttribute('aria-label'))).toEqual(['Reader, minimized', 'Welcome, minimized', 'Learning, minimized', 'Writer, minimized'])
+    // each in its own tile, under its title bar
+    for (const name of ['Reader', 'Welcome', 'Learning', 'Writer']) expect(within(tile(name)).getByRole('region', { name: `${name}, minimized` })).toBeInTheDocument()
+    expect(leafIds(INTERFACES_TREE)).toEqual(['reader', 'welcome', 'learning', 'writer'])
     // the Writer: its dashboard bar and a shelf per project
     const writer = within(screen.getByRole('region', { name: 'Writer, minimized' }))
     await waitFor(() => expect(writer.getByText('1 project · 2 books')).toBeInTheDocument())
@@ -53,23 +59,31 @@ describe('All Interfaces (the shell round, SH2)', () => {
     const learning = within(screen.getByRole('region', { name: 'Learning, minimized' }))
     expect(learning.getByRole('list', { name: 'Continue' })).toHaveTextContent('Scenes that turnNext: Wants and needs › Quiz')
     expect(learning.getByRole('list', { name: 'To review' })).toHaveTextContent('Stakes in a scene')
-    // the Welcome: the account and the news
-    const welcome = within(screen.getByRole('region', { name: 'Welcome, minimized' }))
-    expect(welcome.getByText('Welcome back, Mara')).toBeInTheDocument()
-    expect(welcome.getByRole('list', { name: 'News' })).toHaveTextContent('Your feedback was answered')
+    // the Welcome: the news
+    expect(within(screen.getByRole('region', { name: 'Welcome, minimized' })).getByRole('list', { name: 'News' })).toHaveTextContent('Your feedback was answered')
+  })
+
+  it("puts each mini's line about itself in its tile's title bar", async () => {
+    const { container } = render(<InterfaceTiles pages={[...ALL]} onMaximize={() => {}} onOpenProject={() => {}} />)
+    const titleOf = (id: string) => container.querySelector(`[data-tile-id="${id}"] .gtTitle`)
+    await waitFor(() => expect(titleOf('writer')).toHaveTextContent('1 project'))
+    expect(titleOf('welcome')).toHaveTextContent('Welcome back, Mara')
+    expect(titleOf('reader')).toHaveTextContent('1 book')
+    expect(titleOf('learning')).toHaveTextContent('1 course')
   })
 
   it('hides an interface the plan does not open', () => {
-    render(<AllInterfaces pages={['reader', 'learning']} onExpand={() => {}} onOpenProject={() => {}} />)
+    render(<InterfaceTiles pages={['reader', 'learning']} onMaximize={() => {}} onOpenProject={() => {}} />)
     expect(screen.queryByRole('region', { name: 'Writer, minimized' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Writer' })).toBeNull()
     expect(screen.getByRole('region', { name: 'Reader, minimized' })).toBeInTheDocument()
   })
 
-  it('expands an interface from its button, and opens the Writer on a project from its shelf', async () => {
-    const onExpand = vi.fn(), onOpenProject = vi.fn()
-    render(<AllInterfaces pages={[...ALL]} onExpand={onExpand} onOpenProject={onOpenProject} />)
-    for (const name of ['Reader', 'Welcome', 'Learning', 'Writer']) fireEvent.click(screen.getByRole('button', { name: `Expand ${name}` }))
-    expect(onExpand.mock.calls.map(c => c[0])).toEqual(['reader', 'welcome', 'learning', 'writer'])
+  it('maximizes an interface from its title bar, and opens the Writer on a project from its shelf', async () => {
+    const onMaximize = vi.fn(), onOpenProject = vi.fn()
+    render(<InterfaceTiles pages={[...ALL]} onMaximize={onMaximize} onOpenProject={onOpenProject} />)
+    for (const name of ['Reader', 'Welcome', 'Learning', 'Writer']) fireEvent.click(screen.getByRole('button', { name: `Maximize ${name}` }))
+    expect(onMaximize.mock.calls.map(c => c[0])).toEqual(['reader', 'welcome', 'learning', 'writer'])
     const writer = within(screen.getByRole('region', { name: 'Writer, minimized' }))
     fireEvent.click(await writer.findByRole('button', { name: /Frost/ }))
     expect(onOpenProject).toHaveBeenCalledWith('p1')

@@ -620,9 +620,10 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   and the **Schedule strip**, `ScheduleStrip.tsx`, today's scheduled blocks by role from `schedule/roleEntries.ts`, which also
   keeps the schedule reminders running, `todayActivity.ts`), then a row of the side interfaces (`sides.ts`: each on the side the
   user picked, `ui.huiSide` and `ui.auiSide`, AUI outermost when both share a side; a rail with its panel toward the page) and
-  the centre: **All Interfaces** (`AllInterfaces.tsx`: the Reader, the Welcome over Learning, the Writer, each a minimized card,
-  `minis/`: the Writer's dash bar and a shelf per project, the Reader's books being read, Learning's Continue and To review, the
-  Welcome's news) or one interface expanded in its frame (`ShellFrame.tsx`, with a minimize button back to All Interfaces), and
+  the centre: **All Interfaces** (`InterfaceTiles.tsx`: the Reader, the Welcome over Learning, the Writer, each a tile of the
+  global `TileArea`, dragged, resized and kept per user, filling the height and scrolling inside itself, its body the minimized
+  interface, `minis/`: the Writer's dash bar and a shelf per project, the Reader's books being read, Learning's Continue and To
+  review, the Welcome's news) or one interface expanded in its frame (`ShellFrame.tsx`, with a minimize button back to All Interfaces), and
   `ShellDrawer.tsx`, UUI or the Schedule, one at a time.
 
 ### One pointer drag for lists (`frontend/src/lib/pointerDrag.ts`)

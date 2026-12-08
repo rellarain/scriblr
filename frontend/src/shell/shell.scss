@@ -326,31 +326,25 @@
 }
 .shellFrameBody { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
 
-// --- All Interfaces (AllInterfaces.tsx): every interface minimized, the Reader, the Welcome over Learning, the Writer; stacked when narrow. ---
+// --- All Interfaces (InterfaceTiles.tsx; tiles since the shell's round 2, SR6): every interface a tile as a console's are, filling the centre under
+// the header, 8px apart on the theme's colour. The centre never scrolls; each interface scrolls inside its tile, with a thin scrollbar. A tile's
+// title bar is the deep surface (as the minimized cards' heads were), its body the raised one.
 .shellHome {
   position: absolute;
   inset: 0;
-  overflow-y: auto;
-  padding: 8px;
-  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background-color: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
 }
-.shellHomeGrid { display: grid; grid-template-columns: var(--home-template, minmax(0, 1fr)); gap: 8px; align-items: start; }
-@container (max-width: 860px) { .shellHomeGrid { grid-template-columns: minmax(0, 1fr); } }
-.shellHomeMiddle { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.shellIface { --gt-fill: var(--surface-raised); --gt-title-fill: var(--surface-deep); --gt-ink: var(--ink); }
+.shellIface > .gtTitle { min-height: 36px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.shellIface > .gtTitle > .gtTitleMain { flex: 0 1 auto; }
+.shellIfaceSummary { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gtBody.shellIfaceBody { padding: 0 10px 10px; scrollbar-width: thin; }
 
-// A minimized interface: a head (its name, a line about it, Expand) on the deep surface, its body on the tile surface.
-.miniCard { display: flex; flex-direction: column; min-width: 0; background: var(--surface-raised); color: var(--ink); }
-.miniCardHead { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 5px 0 12px; background: var(--surface-deep); }
-.miniCardTitle { margin: 0; font-size: 13px; font-weight: 700; }
-.miniCardSummary { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.miniCardExpand {
-  margin-left: auto; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
-  display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
-  &:hover { background: var(--ov-sink-2); }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-}
-.miniCardBody { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; }
+// A minimized interface: what it shows, in its tile's body.
+.miniCard { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--ink); }
 .miniDash {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; background: var(--surface-deep);
   b { font-size: 12px; }

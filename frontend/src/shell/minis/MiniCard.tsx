@@ -1,27 +1,19 @@
-import type { ComponentType, ReactNode } from 'react'
-import { ExpandIcon, type IconProps } from '../../assets/icons'
+import { useContext, useEffect, type ReactNode } from 'react'
+import { MiniSummary } from './miniSlot'
 
-// A minimized interface on All Interfaces (the shell round, SH2): its name and a line about it, the button that expands it, and what it
-// shows while minimized.
-function MiniCard({ id, title, Icon, summary, onExpand, children }: {
+// A minimized interface (the shell round, SH2; a tile's body since the shell's round 2, SR6): what it shows while minimized. Its name, its
+// buttons and its line about itself (`summary`) are its tile's title bar (shell/InterfaceTiles.tsx), which this tells the line to.
+function MiniCard({ id, title, summary, children }: {
   id: string
   title: string
-  Icon: ComponentType<IconProps>
   summary?: string
-  onExpand: () => void
   children?: ReactNode
 }) {
+  const report = useContext(MiniSummary)
+  useEffect(() => { report?.(id, summary) }, [report, id, summary])
   return (
-    <section className={`miniCard miniCard--${id}`} aria-label={`${title}, minimized`}>
-      <header className="miniCardHead">
-        <Icon size={18} />
-        <h2 className="miniCardTitle">{title}</h2>
-        {summary && <span className="miniCardSummary">{summary}</span>}
-        <button type="button" className="miniCardExpand" aria-label={`Expand ${title}`} title="Expand" onClick={onExpand}>
-          <ExpandIcon size={16} />
-        </button>
-      </header>
-      {children && <div className="miniCardBody">{children}</div>}
+    <section className={`miniCard miniCard--${id} wr`} aria-label={`${title}, minimized`}>
+      {children}
     </section>
   )
 }

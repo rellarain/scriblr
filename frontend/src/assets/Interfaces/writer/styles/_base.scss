@@ -1,11 +1,11 @@
 @use './mixins' as *;
 
 // The Reader (RUI) shares the Writer's aliases and button reset, and so draws its shelf and spines; Learning (LUI) shares them for its levels.
-// All Interfaces (shell/AllInterfaces.tsx) shares them too, for the minimized Writer's and Reader's shelves.
-.wUI.wr, .rUI.wr, .lUI.wr, .shellHome.wr {
+// A minimized interface (shell/minis/MiniCard.tsx, in its tile on All Interfaces) shares them too, for the minimized Writer's and Reader's
+// shelves: the scope is the mini's own, so the interfaces' tiles round it keep the shell's colours, not a Writer level's.
+.wUI.wr, .rUI.wr, .lUI.wr, .miniCard.wr {
   @include wrAliases;
 
-  flex-direction: row;
   color: var(--ink);
 
   // The app has no global button reset; :where() keeps this at zero extra
@@ -14,3 +14,4 @@
   :where(button:disabled) { cursor: default; }
   input, textarea, select { font-family: inherit; }
 }
+.wUI.wr, .rUI.wr, .lUI.wr { flex-direction: row; }

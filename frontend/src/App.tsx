@@ -11,7 +11,7 @@ import HUI from './assets/Interfaces/HUI'
 import ShellBar from './shell/ShellBar'
 import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
 import ShellFrame from './shell/ShellFrame'
-import AllInterfaces from './shell/AllInterfaces'
+import InterfaceTiles from './shell/InterfaceTiles'
 import { MAIN_PATH, VIEW_PATH, redirectOf, viewOf, type CentreView } from './shell/routes'
 import HuiRail from './shell/HuiRail'
 import AuiRail from './shell/AuiRail'
@@ -157,7 +157,7 @@ function App() {
   // the queues that are on for them, each split into escalated and first-tier chats.
   const meter = useQueueMeter()
 
-  // A minimized interface expands; an expanded one minimizes back to All Interfaces. A project on the Writer's card opens the Writer on it.
+  // An interface's tile on All Interfaces maximizes it; a maximized one minimizes back to All Interfaces. A project on the Writer's card opens the Writer on it.
   const expand = (next: CentreView) => navigate(VIEW_PATH[next])
   const minimize = () => navigate('/')
   function openProject(projectId: string) {
@@ -168,7 +168,7 @@ function App() {
   function renderCentre() {
     if (!pageOpen) return null
     switch (view) {
-      case 'home': return <AllInterfaces pages={pages} onExpand={expand} onOpenProject={openProject} />
+      case 'home': return <InterfaceTiles pages={pages} onMaximize={expand} onOpenProject={openProject} />
       case 'welcome': return <ShellFrame title="Welcome" Icon={GlobeIcon} onMinimize={minimize}><VUI /></ShellFrame>
       case 'reader': return <ShellFrame title="Reader" Icon={BookFaceIcon} onMinimize={minimize}><RUI /></ShellFrame>
       case 'learning': return <ShellFrame title="Learning" Icon={GraduationCapIcon} onMinimize={minimize}><LUI /></ShellFrame>

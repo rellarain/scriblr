@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { getProjectsOverview, PROJECTS_CHANGED } from '../../api/projectsApi'
 import type { ProjectIndex, ProjectOverview } from '../../api/types'
-import { PencilIcon } from '../../assets/icons'
 import { Shelf } from '../../assets/Interfaces/writer/Shelf'
 import { shelfGroups } from '../../assets/Interfaces/writer/outlineTree'
 import { defaultProjectHue } from '../../assets/Interfaces/writer/levelHues'
@@ -11,9 +10,9 @@ import MiniCard from './MiniCard'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-// The Writer minimized (the shell round, SH2): the Writer Dashboard as a bar (the projects and books), then a card per project, each its shelf
+// The Writer minimized (the shell round, SH2; its tile's body, SR6): the Writer Dashboard as a bar (the projects and books), then a card per project, each its shelf
 // of series dividers and book spines in the project's colour, as the Dash shows them. A project (or one of its books) opens the Writer on it.
-function WriterMini({ onExpand, onOpenProject }: { onExpand: () => void; onOpenProject: (projectId: string) => void }) {
+function WriterMini({ onOpenProject }: { onOpenProject: (projectId: string) => void }) {
   const [overview, setOverview] = useState<ProjectOverview[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -30,7 +29,7 @@ function WriterMini({ onExpand, onOpenProject }: { onExpand: () => void; onOpenP
   const shelves = projects.map(o => ({ o, groups: shelfGroups(o.outline) }))
   const books = shelves.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.books.length, 0), 0)
   return (
-    <MiniCard id="writer" title="Writer" Icon={PencilIcon} summary={overview ? plural(projects.length, 'project') : undefined} onExpand={onExpand}>
+    <MiniCard id="writer" title="Writer" summary={overview ? plural(projects.length, 'project') : undefined}>
       <div className="miniDash">
         <b>Writer Dashboard</b>
         <span>{overview ? `${plural(projects.length, 'project')} · ${plural(books, 'book')}` : error ?? 'Loading…'}</span>
@@ -47,7 +46,7 @@ function WriterMini({ onExpand, onOpenProject }: { onExpand: () => void; onOpenP
           </div>
         )
       })}
-      {overview && projects.length === 0 && <p className="miniNote">No projects yet: expand the Writer to start one.</p>}
+      {overview && projects.length === 0 && <p className="miniNote">No projects yet: open the Writer to start one.</p>}
     </MiniCard>
   )
 }
