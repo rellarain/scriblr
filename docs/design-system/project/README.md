@@ -46,7 +46,7 @@ Each has a guideline page (`components/<Name>/README.md`) and a live preview tha
 
 ## Using it
 
-- Take colours from `tokens.json` by name; in the app they are CSS variables set by `theme/tokens.ts` and re-derived inside a book (`.wrBookScope`). Do not hard-code white, black overlays or fixed lightness in new styles, and never stack a white overlay on a black one or a black on a white (black on black, white on white, or either on an opaque colour: [colour-zones](colour-zones.md), Surfaces and ink).
+- Take colours from `tokens.json` by name; in the app they are CSS variables set by `theme/tokens.ts` and re-derived inside a book (`.wrBookScope`). Do not hard-code white, black overlays or fixed lightness in new styles, and never stack a white overlay on a black one or a black on a white (black on black, white on white, or either on an opaque colour: [colour-zones](colour-zones.md), Surfaces and ink). No background is opaque black or white, hovered or not, an input included: a filled control is the user's accent, an input a recess, and every focus ring is the user's accent (the same page).
 - The class names (`wr*`) are the app's own and are in `components/bundle.css`; the Writer's styles live in `frontend/src/assets/Interfaces/writer/`: `writer.scss` is the index, and one partial per area (shared, shelves, levels, plot, draft level, preview, level tabs, ...) is in `styles/`.
 - A new text-on-ground pair belongs in `frontend/src/theme/contrastAudit.ts`, so the test keeps it readable.
 - **No visible scrollbars.** Scrolling areas scroll by wheel, trackpad, touch and keyboard with the bar hidden ([interaction](interaction.md), Scrolling).

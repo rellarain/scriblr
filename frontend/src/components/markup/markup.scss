@@ -49,7 +49,7 @@
     &[type='radio']:checked { background: radial-gradient(circle, currentColor 0 3px, transparent 3.5px); }
     &[type='checkbox'] { border-radius: var(--radius-button); }
     &[type='checkbox']:checked::after { content: ''; position: absolute; left: 5px; top: 2px; width: 3px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
   }
 }
 .mkOptionText { flex: 1 1 auto; min-width: 0; }

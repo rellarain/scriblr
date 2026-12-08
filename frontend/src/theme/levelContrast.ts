@@ -28,6 +28,10 @@ export function levelPairs(fill: HSL): LevelPair[] {
   out.push({ id: 'level/header-button', label: 'Header button text on its wash', ratio: text(WHITE, wash) })
   out.push({ id: 'level/header-hover', label: 'Collapsed header text on its hover', ratio: text(WHITE, mixRgb(f, 88, WHITE)) })
   out.push({ id: 'level/cover-field', label: 'Text on a cover wash', ratio: text(WHITE, over(BLACK, 0.28, f)) })
+  // An input on a level is a recess of the fill (--level-input: --ov-sink-2, at its softest, a light zone's), its text the level's ink and its hint 80% of it.
+  const input = over(BLACK, 0.25 * 0.55, f)
+  out.push({ id: 'level/input', label: 'Text in an input (a recess of the fill)', ratio: text(WHITE, input) })
+  out.push({ id: 'level/input-hint', label: 'Placeholder (80%) in an input', ratio: text(over(WHITE, 0.8, input), input) })
   out.push({ id: 'level/arc-tab', label: 'Arc tab label (92%) on the cover colour', ratio: text(over(WHITE, 0.92, f), f) })
   // A series' section on a shelf (Shelf.tsx, .wrShelfSeries--hued): its title in the level's ink on the series' fill darkened as fill-2.
   out.push({ id: 'level/shelf-series', label: "Shelf series title on its series' darkened colour", ratio: text(WHITE, mixRgb(f, 80, BLACK)) })

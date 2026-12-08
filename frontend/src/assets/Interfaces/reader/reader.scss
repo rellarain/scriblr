@@ -33,9 +33,11 @@
     --rd-f1: color-mix(in srgb, var(--rd-f) 90%, black);
     --rd-f2: color-mix(in srgb, var(--rd-f) 80%, black);
     --rd-f3: color-mix(in srgb, var(--rd-f) 70%, black);
-    --rd-input: hsl(var(--color-theme-h), 28%, 96%);
-    --rd-input-ink: hsl(var(--color-theme-h), 30%, 10%);
-    --rd-input-hint: hsl(var(--color-theme-h), 12%, 42%);
+    --rd-f4: color-mix(in srgb, var(--rd-f) 60%, black);
+    // An input is a recess of the page's fill, in its white ink (no light box: the user, 2026-12-06).
+    --rd-input: var(--ov-sink-2);
+    --rd-input-ink: var(--rd-ink);
+    --rd-input-hint: color-mix(in srgb, var(--rd-ink) 80%, transparent);
     flex: 1 1 0; min-width: 0; position: relative; background: var(--rd-f); color: var(--rd-ink);
     display: flex; flex-direction: column;
     // The Writer's shelf draws with these on a level.
@@ -106,7 +108,8 @@
   .rdGrid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .rdGrid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .rdStat b { font-size: 26px; line-height: 1.1; display: block; }
-  .rdMeter { display: block; position: relative; height: 12px; background: var(--ov-sink-3); }
+  // The track is the level's deepest step (opaque): its fill is a white wash, which may not sit on a black recess (colour-zones.md).
+  .rdMeter { display: block; position: relative; height: 12px; background: var(--rd-f4); }
   .rdMeterFill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--rd-wash-hi); &--accent { background: var(--accent); } }
   .rdCols { display: flex; align-items: flex-end; gap: 8px; height: 110px; div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; font-size: 11px; } i { display: block; width: 100%; background: var(--rd-wash-hi); } }
   // The Analytics charts (ReaderCharts.tsx): bars of the months with the goal dashed across them, and a line of the last days with a ring on each day the goal was met.

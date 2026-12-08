@@ -34,7 +34,7 @@
     &::placeholder { font-style: italic; color: var(--paper-placeholder); }
     &:focus { box-shadow: inset 0 0 0 1px var(--wr-accent); }
     // Its own value, different from what it inherits: the book's accent colour.
-    &--changed { background: var(--wr-accent); color: var(--on-accent); font-weight: 700; &::placeholder { color: var(--on-accent); } &:focus { box-shadow: inset 0 0 0 1px var(--on-accent); } }
+    &--changed { background: var(--wr-accent); color: var(--on-accent); font-weight: 700; &::placeholder { color: var(--on-accent); } &:focus { box-shadow: inset 0 0 0 2px var(--user-accent, var(--accent)); } }
   }
   // A scene's Time: a button showing the formatted value; its popover holds one input per time-system unit.
   .wrTimeWrap { position: relative; display: flex; }

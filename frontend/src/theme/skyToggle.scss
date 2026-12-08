@@ -27,6 +27,8 @@
   margin: 0;
   padding: 0;
   border: 0;
+  // The sky covers it; no button face of the browser's own (light grey, near white) behind it.
+  background: transparent;
   overflow: hidden;
   isolation: isolate;
   container-type: inline-size;
@@ -35,7 +37,7 @@
   text-align: left;
   transition: filter 0.15s;
   &:hover { filter: brightness(1.08); }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -3px; }
   &--stuck { cursor: default; &:hover { filter: none; } }
   &--paused * { animation-play-state: paused; }
 }
@@ -108,7 +110,7 @@
   cursor: pointer;
   transition: color 1s;
   &:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-  &:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -3px; }
 }
 .skySunBtn { left: 0; width: 30px; &[aria-disabled='true'] { cursor: default; opacity: 0.6; &:hover { background: transparent; } } }
 .skyTimeBtn {
@@ -143,7 +145,7 @@
   justify-content: center;
   transition: color 1s;
   &:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-  &:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -3px; }
   &--on { box-shadow: inset 0 0 0 2px currentColor; }
 }
 

@@ -1,6 +1,6 @@
 # Outline cards
 
-The open chapter is outlined as nested, editable cards: a **chapter card** (one card for the chapter, its header in the book's contents) holding **acts**, acts holding **scenes**, scenes holding **moments**. Each step is one shade deeper than the one it sits in and the last is a light input.
+The open chapter is outlined as nested, editable cards: a **chapter card** (one card for the chapter, its header in the book's contents) holding **acts**, acts holding **scenes**, scenes holding **moments**. Each step is one shade deeper than the one it sits in and the last is an input, a recess of its card.
 
 Code: `writer/outline/OutlineNav.tsx` (the arc and chapter cards), `CardHeader.tsx`, `OutlineCards.tsx` (what a chapter holds), `SceneFields.tsx`, `useNodeDnd.tsx`, `lib/nodeKeys.ts`; classes `.wrArcCard`, `.wrChapterCard`, `.wrCardHead`, `.wrNumBadge`, `.wrActCard`, `.wrSceneCard`, `.wrMomentCard`, `.wrOutlineCard`, `.wrDropGap`.
 
@@ -24,7 +24,7 @@ Dragging: the card follows the pointer as it is (full opacity) and the gaps it c
 
 ## Tokens
 
-`level-fill-1..4` on a level, `frame-1..5` on the paper; inputs `paper-field` or the light input; text `level-ink` / `paper-ink`; stripes the node's hue.
+`level-fill-1..4` on a level, `frame-1..5` on the paper; inputs `paper-field` or `level-input` (both recesses); text `level-ink` / `paper-ink`; stripes the node's hue.
 
 ## Don't
 

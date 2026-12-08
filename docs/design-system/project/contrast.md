@@ -28,12 +28,12 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Ink on surface-deep under a recess | 3:1 | 6.2 (6.2) | 6.8 (6.5) | 16.8 (16.6) | 17.6 (17.4) |
 | Muted ink on surface-deep under a recess | 4.5:1 | 6.2 (6.2) | 6.8 (6.5) | 13.8 (13.6) | 14.4 (14.2) |
 | Faint ink on surface-deep under a recess | 4.5:1 | 6.2 (6.2) | 6.8 (6.5) | 12.1 (12.0) | 12.6 (12.5) |
-| Ink on surface-deeper | 3:1 | 6.8 (6.8) | 7.4 (6.8) | 18.0 (17.2) | 19.3 (19.2) |
-| Muted ink on surface-deeper | 4.5:1 | 6.8 (6.8) | 7.4 (6.8) | 14.7 (14.1) | 15.6 (15.5) |
-| Faint ink on surface-deeper | 4.5:1 | 6.8 (6.8) | 7.4 (6.8) | 12.9 (12.4) | 13.6 (13.5) |
-| Ink on surface-deeper under a recess | 3:1 | 4.6 (4.6) | 5.0 (4.6) | 19.2 (18.8) | 19.9 (19.8) |
-| Muted ink on surface-deeper under a recess | 4.5:1 | 4.6 (4.6) | 5.0 (4.6) | 15.5 (15.2) | 16.0 (16.0) |
-| Faint ink on surface-deeper under a recess | 4.5:1 | 4.6 (4.6) | 5.0 (4.6) | 13.6 (13.3) | 13.9 (13.9) |
+| Ink on surface-deeper | 3:1 | 6.8 (6.8) | 7.4 (6.8) | 16.4 (15.8) | 16.3 (15.9) |
+| Muted ink on surface-deeper | 4.5:1 | 6.8 (6.8) | 7.4 (6.8) | 13.4 (13.0) | 13.4 (13.1) |
+| Faint ink on surface-deeper | 4.5:1 | 6.8 (6.8) | 7.4 (6.8) | 11.8 (11.5) | 11.8 (11.5) |
+| Ink on surface-deeper under a recess | 3:1 | 4.6 (4.6) | 5.0 (4.6) | 18.4 (18.0) | 18.3 (18.1) |
+| Muted ink on surface-deeper under a recess | 4.5:1 | 4.6 (4.6) | 5.0 (4.6) | 14.9 (14.7) | 14.9 (14.7) |
+| Faint ink on surface-deeper under a recess | 4.5:1 | 4.6 (4.6) | 5.0 (4.6) | 13.1 (12.9) | 13.0 (12.9) |
 | Ink on surface-sidebar-1 | 3:1 | 7.5 (7.5) | 8.2 (7.7) | 7.8 (7.4) | 8.6 (7.6) |
 | Muted ink on surface-sidebar-1 | 4.5:1 | 7.5 (7.5) | 8.2 (7.7) | 6.7 (6.3) | 7.3 (6.5) |
 | Faint ink on surface-sidebar-1 | 4.5:1 | 7.5 (7.5) | 8.2 (7.7) | 6.1 (5.8) | 6.6 (6.0) |
@@ -96,74 +96,80 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 
 | Pair | Needs | Dawn | Day | Dusk | Night |
 |---|---|---|---|---|---|
-| Paper ink on paper | 4.5:1 | 16.7 (15.5) | 16.7 (15.5) | 12.6 (10.3) | 15.9 (14.2) |
-| Paper ink2 on paper | 4.5:1 | 13.2 (11.7) | 13.2 (11.7) | 11.5 (9.3) | 14.5 (12.9) |
-| Paper label on paper | 4.5:1 | 10.6 (9.3) | 10.6 (9.3) | 10.7 (8.7) | 13.5 (12.0) |
-| Paper muted on paper | 4.5:1 | 9.1 (7.8) | 9.1 (7.8) | 10.2 (8.3) | 12.9 (11.4) |
-| Paper placeholder on paper | 4.5:1 | 7.7 (6.7) | 7.7 (6.7) | 9.5 (7.7) | 12.0 (10.6) |
-| Page muted text (ink at 88%) on paper | 4.5:1 | 11.9 (11.0) | 11.9 (11.0) | 10.2 (8.4) | 12.6 (11.3) |
-| Paper ink on paper-soft | 4.5:1 | 16.0 (14.8) | 16.0 (14.8) | 12.0 (10.3) | 15.1 (13.7) |
-| Paper ink2 on paper-soft | 4.5:1 | 12.6 (11.2) | 12.6 (11.2) | 10.9 (9.3) | 13.8 (12.5) |
-| Paper label on paper-soft | 4.5:1 | 10.1 (8.8) | 10.1 (8.8) | 10.2 (8.7) | 12.8 (11.6) |
-| Paper muted on paper-soft | 4.5:1 | 8.7 (7.4) | 8.7 (7.4) | 9.7 (8.3) | 12.2 (11.1) |
-| Paper placeholder on paper-soft | 4.5:1 | 7.4 (6.4) | 7.4 (6.4) | 9.0 (7.7) | 11.4 (10.3) |
-| Page muted text (ink at 88%) on paper-soft | 4.5:1 | 11.5 (10.6) | 11.5 (10.6) | 9.7 (8.4) | 12.0 (11.0) |
-| Paper ink on page | 4.5:1 | 15.0 (14.9) | 14.8 (14.7) | 12.9 (9.3) | 15.1 (13.6) |
-| Paper ink2 on page | 4.5:1 | 11.8 (11.2) | 11.7 (11.4) | 11.7 (8.6) | 13.8 (12.5) |
-| Paper label on page | 4.5:1 | 9.5 (8.9) | 9.4 (9.0) | 10.9 (8.0) | 12.8 (11.7) |
-| Paper muted on page | 4.5:1 | 8.1 (7.5) | 8.0 (7.6) | 10.4 (7.7) | 12.2 (11.2) |
-| Paper placeholder on page | 4.5:1 | 6.9 (6.4) | 6.8 (6.6) | 9.7 (7.2) | 11.4 (10.5) |
-| Page muted text (ink at 88%) on page | 4.5:1 | 10.9 (10.6) | 10.8 (10.8) | 10.3 (7.6) | 12.0 (10.8) |
-| Paper ink on field | 4.5:1 | 17.7 (17.0) | 17.7 (17.0) | 15.9 (13.1) | 18.2 (17.4) |
-| Paper ink2 on field | 4.5:1 | 14.0 (12.8) | 14.0 (12.8) | 14.5 (12.1) | 16.6 (16.1) |
-| Paper label on field | 4.5:1 | 11.2 (10.1) | 11.2 (10.1) | 13.5 (11.3) | 15.5 (15.1) |
-| Paper muted on field | 4.5:1 | 9.6 (8.5) | 9.6 (8.5) | 12.9 (10.9) | 14.7 (14.4) |
-| Paper placeholder on field | 4.5:1 | 8.2 (7.4) | 8.2 (7.4) | 12.0 (10.1) | 13.7 (13.4) |
-| Page muted text (ink at 88%) on field | 4.5:1 | 12.5 (11.8) | 12.5 (11.8) | 12.6 (10.5) | 14.2 (13.6) |
-| Paper ink on frame-1 | 4.5:1 | 14.3 (14.3) | 14.0 (13.9) | 12.4 (8.8) | 14.7 (13.0) |
-| Paper ink2 on frame-1 | 4.5:1 | 11.3 (10.8) | 11.1 (11.1) | 11.3 (8.1) | 13.4 (12.0) |
-| Paper label on frame-1 | 4.5:1 | 9.0 (8.5) | 8.9 (8.7) | 10.6 (7.6) | 12.5 (11.2) |
-| Paper muted on frame-1 | 4.5:1 | 7.7 (7.2) | 7.6 (7.4) | 10.1 (7.3) | 11.9 (10.8) |
-| Page muted text (ink at 88%) on frame-1 | 4.5:1 | 10.5 (10.3) | 10.4 (10.3) | 10.0 (7.3) | 11.7 (10.4) |
-| Number badge ink on its recess, on frame-1 | 4.5:1 | 10.5 (10.5) | 10.3 (10.2) | 14.9 (11.8) | 16.6 (15.4) |
-| Paper ink on frame-2 | 4.5:1 | 13.2 (13.1) | 12.9 (12.7) | 11.2 (7.6) | 13.3 (11.4) |
-| Paper ink2 on frame-2 | 4.5:1 | 10.4 (10.1) | 10.2 (10.1) | 10.2 (7.0) | 12.1 (10.5) |
-| Paper label on frame-2 | 4.5:1 | 8.4 (8.0) | 8.2 (8.1) | 9.5 (6.5) | 11.3 (9.9) |
-| Paper muted on frame-2 | 4.5:1 | 7.2 (6.7) | 7.0 (7.0) | 9.1 (6.3) | 10.7 (9.5) |
-| Page muted text (ink at 88%) on frame-2 | 4.5:1 | 9.8 (9.8) | 9.7 (9.6) | 9.1 (6.3) | 10.6 (9.3) |
-| Paper ink on frame-3 | 4.5:1 | 12.2 (12.1) | 11.9 (11.5) | 10.4 (6.8) | 12.4 (10.5) |
-| Paper ink2 on frame-3 | 4.5:1 | 9.6 (9.5) | 9.4 (9.2) | 9.5 (6.3) | 11.3 (9.6) |
-| Paper label on frame-3 | 4.5:1 | 7.7 (7.5) | 7.5 (7.4) | 8.9 (5.9) | 10.5 (9.0) |
-| Paper muted on frame-3 | 4.5:1 | 6.6 (6.3) | 6.5 (6.4) | 8.5 (5.7) | 10.0 (8.7) |
-| Page muted text (ink at 88%) on frame-3 | 4.5:1 | 9.2 (9.2) | 9.0 (8.8) | 8.5 (5.7) | 10.0 (8.5) |
-| Paper ink on frame-4 | 4.5:1 | 11.2 (11.1) | 10.9 (10.4) | 9.7 (6.2) | 11.5 (9.6) |
-| Paper ink2 on frame-4 | 4.5:1 | 8.9 (8.9) | 8.6 (8.4) | 8.9 (5.7) | 10.5 (8.8) |
-| Paper label on frame-4 | 4.5:1 | 7.1 (7.0) | 6.9 (6.7) | 8.3 (5.4) | 9.8 (8.3) |
-| Paper muted on frame-4 | 4.5:1 | 6.1 (5.9) | 5.9 (5.8) | 7.9 (5.1) | 9.3 (7.9) |
-| Page muted text (ink at 88%) on frame-4 | 4.5:1 | 8.6 (8.6) | 8.4 (8.1) | 7.9 (5.2) | 9.3 (7.8) |
-| Paper ink on frame-5 | 4.5:1 | 10.3 (10.1) | 10.0 (9.4) | 9.0 (5.6) | 10.7 (8.7) |
-| Paper ink2 on frame-5 | 4.5:1 | 8.2 (8.1) | 7.9 (7.5) | 8.2 (5.2) | 9.8 (8.0) |
-| Paper label on frame-5 | 4.5:1 | 6.5 (6.5) | 6.3 (6.1) | 7.7 (4.9) | 9.1 (7.5) |
-| Paper muted on frame-5 | 4.5:1 | 5.6 (5.6) | 5.4 (5.2) | 7.3 (4.7) | 8.7 (7.2) |
-| Page muted text (ink at 88%) on frame-5 | 4.5:1 | 8.0 (7.9) | 7.8 (7.5) | 7.4 (4.8) | 8.7 (7.2) |
-| Page error text on paper | 4.5:1 | 5.4 (5.0) | 5.6 (4.9) | 6.5 (4.6) | 7.6 (4.8) |
-| Page error text on paper-soft | 4.5:1 | 5.2 (4.8) | 5.4 (4.6) | 6.2 (4.6) | 7.2 (4.6) |
-| Page error text on page | 4.5:1 | 4.9 (4.8) | 5.0 (4.8) | 6.6 (4.7) | 7.2 (4.8) |
-| Page error text on field | 4.5:1 | 5.8 (5.5) | 5.9 (5.3) | 8.2 (5.6) | 8.7 (5.6) |
-| Page error text on frame-1 | 4.5:1 | 4.6 (4.6) | 4.7 (4.6) | 6.4 (4.6) | 7.0 (4.6) |
+| Paper ink on paper | 4.5:1 | 14.3 (13.5) | 14.3 (13.0) | 12.6 (10.3) | 15.9 (14.2) |
+| Paper ink2 on paper | 4.5:1 | 11.3 (10.2) | 11.3 (9.8) | 11.5 (9.3) | 14.5 (12.9) |
+| Paper label on paper | 4.5:1 | 9.6 (8.1) | 10.1 (7.8) | 10.7 (8.7) | 13.5 (12.0) |
+| Paper muted on paper | 4.5:1 | 9.6 (7.6) | 10.1 (6.8) | 10.2 (8.3) | 12.9 (11.4) |
+| Paper placeholder on paper | 4.5:1 | 9.7 (7.6) | 10.0 (6.8) | 9.5 (7.7) | 12.0 (10.6) |
+| Page muted text (ink at 88%) on paper | 4.5:1 | 10.5 (9.9) | 10.5 (9.6) | 10.2 (8.4) | 12.6 (11.3) |
+| Paper ink on paper-soft | 4.5:1 | 13.6 (12.8) | 13.6 (12.6) | 12.0 (10.3) | 15.1 (13.7) |
+| Paper ink2 on paper-soft | 4.5:1 | 10.7 (9.6) | 10.7 (9.5) | 10.9 (9.3) | 13.8 (12.5) |
+| Paper label on paper-soft | 4.5:1 | 9.1 (7.7) | 9.6 (7.5) | 10.2 (8.7) | 12.8 (11.6) |
+| Paper muted on paper-soft | 4.5:1 | 9.1 (7.4) | 9.6 (6.6) | 9.7 (8.3) | 12.2 (11.1) |
+| Paper placeholder on paper-soft | 4.5:1 | 9.2 (7.3) | 9.5 (6.6) | 9.0 (7.7) | 11.4 (10.3) |
+| Page muted text (ink at 88%) on paper-soft | 4.5:1 | 10.1 (9.4) | 10.1 (9.3) | 9.7 (8.4) | 12.0 (11.0) |
+| Paper ink on page | 4.5:1 | 12.4 (10.8) | 12.1 (10.4) | 12.9 (9.3) | 15.1 (10.5) |
+| Paper ink2 on page | 4.5:1 | 9.8 (8.6) | 9.5 (8.5) | 11.7 (8.6) | 13.8 (9.6) |
+| Paper label on page | 4.5:1 | 8.3 (7.6) | 8.5 (7.3) | 10.9 (8.0) | 12.8 (9.0) |
+| Paper muted on page | 4.5:1 | 8.3 (7.6) | 8.5 (7.2) | 10.4 (7.7) | 12.2 (8.7) |
+| Paper placeholder on page | 4.5:1 | 8.4 (7.6) | 8.5 (7.2) | 9.7 (7.2) | 11.4 (8.1) |
+| Page muted text (ink at 88%) on page | 4.5:1 | 9.3 (8.4) | 9.1 (8.1) | 10.3 (7.6) | 12.0 (8.5) |
+| Paper ink on field | 4.5:1 | 11.8 (11.2) | 11.8 (10.7) | 14.2 (12.1) | 17.0 (15.5) |
+| Paper ink2 on field | 4.5:1 | 9.3 (8.4) | 9.3 (8.1) | 12.9 (11.0) | 15.5 (14.1) |
+| Paper label on field | 4.5:1 | 7.9 (6.6) | 8.3 (6.4) | 12.1 (10.2) | 14.4 (13.1) |
+| Paper muted on field | 4.5:1 | 7.9 (6.3) | 8.3 (5.6) | 11.5 (9.7) | 13.7 (12.5) |
+| Paper placeholder on field | 4.5:1 | 8.0 (6.3) | 8.3 (5.6) | 10.7 (9.0) | 12.8 (11.6) |
+| Page muted text (ink at 88%) on field | 4.5:1 | 9.0 (8.4) | 9.0 (8.2) | 11.3 (9.7) | 13.3 (12.3) |
+| Paper ink on field-deep | 4.5:1 | 6.9 (5.8) | 6.6 (5.3) | 10.9 (7.2) | 12.4 (8.4) |
+| Paper ink2 on field-deep | 4.5:1 | 5.5 (4.6) | 5.2 (4.6) | 9.9 (6.7) | 11.3 (7.7) |
+| Paper label on field-deep | 4.5:1 | 4.6 (4.6) | 4.6 (4.6) | 9.2 (6.3) | 10.6 (7.2) |
+| Paper muted on field-deep | 4.5:1 | 4.6 (4.6) | 4.6 (4.6) | 8.8 (6.0) | 10.1 (6.9) |
+| Paper placeholder on field-deep | 4.5:1 | 4.7 (4.6) | 4.6 (4.6) | 8.2 (5.6) | 9.4 (6.5) |
+| Page muted text (ink at 88%) on field-deep | 4.5:1 | 5.7 (4.9) | 5.5 (4.6) | 8.8 (6.1) | 10.0 (6.9) |
+| Paper ink on frame-1 | 4.5:1 | 11.7 (10.1) | 11.4 (9.7) | 12.4 (8.8) | 14.7 (10.0) |
+| Paper ink2 on frame-1 | 4.5:1 | 9.3 (8.1) | 9.0 (8.1) | 11.3 (8.1) | 13.4 (9.2) |
+| Paper label on frame-1 | 4.5:1 | 7.8 (7.3) | 8.0 (7.1) | 10.6 (7.6) | 12.5 (8.6) |
+| Paper muted on frame-1 | 4.5:1 | 7.8 (7.3) | 8.0 (6.9) | 10.1 (7.3) | 11.9 (8.3) |
+| Page muted text (ink at 88%) on frame-1 | 4.5:1 | 8.9 (7.9) | 8.7 (7.7) | 10.0 (7.3) | 11.7 (8.2) |
+| Number badge ink on its recess, on frame-1 | 4.5:1 | 8.7 (7.5) | 8.4 (7.2) | 14.9 (11.8) | 16.6 (12.9) |
+| Paper ink on frame-2 | 4.5:1 | 10.8 (9.2) | 10.4 (8.8) | 11.2 (7.6) | 13.3 (8.7) |
+| Paper ink2 on frame-2 | 4.5:1 | 8.5 (7.4) | 8.2 (7.4) | 10.2 (7.0) | 12.1 (8.0) |
+| Paper label on frame-2 | 4.5:1 | 7.2 (6.8) | 7.4 (6.7) | 9.5 (6.5) | 11.3 (7.5) |
+| Paper muted on frame-2 | 4.5:1 | 7.2 (6.8) | 7.4 (6.6) | 9.1 (6.3) | 10.7 (7.2) |
+| Page muted text (ink at 88%) on frame-2 | 4.5:1 | 8.3 (7.3) | 8.1 (7.0) | 9.1 (6.3) | 10.6 (7.2) |
+| Paper ink on frame-3 | 4.5:1 | 9.9 (8.4) | 9.5 (7.9) | 10.4 (6.8) | 12.4 (8.0) |
+| Paper ink2 on frame-3 | 4.5:1 | 7.8 (6.7) | 7.5 (6.7) | 9.5 (6.3) | 11.3 (7.3) |
+| Paper label on frame-3 | 4.5:1 | 6.6 (6.4) | 6.7 (6.3) | 8.9 (5.9) | 10.5 (6.9) |
+| Paper muted on frame-3 | 4.5:1 | 6.6 (6.4) | 6.7 (6.2) | 8.5 (5.7) | 10.0 (6.6) |
+| Page muted text (ink at 88%) on frame-3 | 4.5:1 | 7.8 (6.8) | 7.5 (6.5) | 8.5 (5.7) | 10.0 (6.6) |
+| Paper ink on frame-4 | 4.5:1 | 9.1 (7.6) | 8.7 (7.1) | 9.7 (6.2) | 11.5 (7.3) |
+| Paper ink2 on frame-4 | 4.5:1 | 7.2 (6.1) | 6.8 (6.1) | 8.9 (5.7) | 10.5 (6.7) |
+| Paper label on frame-4 | 4.5:1 | 6.1 (5.9) | 6.1 (5.9) | 8.3 (5.4) | 9.8 (6.3) |
+| Paper muted on frame-4 | 4.5:1 | 6.1 (5.9) | 6.1 (5.9) | 7.9 (5.1) | 9.3 (6.0) |
+| Page muted text (ink at 88%) on frame-4 | 4.5:1 | 7.2 (6.2) | 6.9 (5.9) | 7.9 (5.2) | 9.3 (6.1) |
+| Paper ink on frame-5 | 4.5:1 | 8.3 (6.9) | 7.9 (6.3) | 9.0 (5.6) | 10.7 (6.7) |
+| Paper ink2 on frame-5 | 4.5:1 | 6.5 (5.5) | 6.2 (5.5) | 8.2 (5.2) | 9.8 (6.1) |
+| Paper label on frame-5 | 4.5:1 | 5.5 (5.5) | 5.6 (5.5) | 7.7 (4.9) | 9.1 (5.8) |
+| Paper muted on frame-5 | 4.5:1 | 5.5 (5.5) | 5.6 (5.5) | 7.3 (4.7) | 8.7 (5.5) |
+| Page muted text (ink at 88%) on frame-5 | 4.5:1 | 6.7 (5.7) | 6.4 (5.4) | 7.4 (4.8) | 8.7 (5.6) |
+| Page error text on paper | 4.5:1 | 5.7 (5.6) | 5.9 (5.6) | 6.5 (4.6) | 7.6 (4.8) |
+| Page error text on paper-soft | 4.5:1 | 5.4 (5.2) | 5.6 (5.2) | 6.2 (4.6) | 7.2 (4.6) |
+| Page error text on page | 4.5:1 | 4.9 (4.8) | 4.9 (4.8) | 6.6 (4.7) | 7.2 (4.7) |
+| Page error text on field | 4.5:1 | 4.7 (4.6) | 4.8 (4.6) | 7.3 (5.4) | 8.1 (5.2) |
+| Page error text on frame-1 | 4.5:1 | 4.7 (4.6) | 4.7 (4.6) | 6.4 (4.6) | 7.0 (4.6) |
 
 ## Preview page
 
 | Pair | Needs | Dawn | Day | Dusk | Night |
 |---|---|---|---|---|---|
-| Preview page text, day tone | 4.5:1 | 14.8 (14.7) | 14.8 (14.7) | 14.8 (14.7) | 14.8 (14.7) |
-| Preview page quiet text, day tone | 4.5:1 | 8.0 (7.6) | 8.0 (7.6) | 8.0 (7.6) | 8.0 (7.6) |
-| Preview page text on a hovered sentence, day tone | 4.5:1 | 15.3 (12.3) | 15.3 (12.3) | 15.3 (12.3) | 15.3 (12.3) |
-| Preview page quiet text on a hovered sentence, day tone | 4.5:1 | 8.3 (6.2) | 8.3 (6.2) | 8.3 (6.2) | 8.3 (6.2) |
+| Preview page text, day tone | 4.5:1 | 12.1 (10.4) | 12.1 (10.4) | 12.1 (10.4) | 12.1 (10.4) |
+| Preview page quiet text, day tone | 4.5:1 | 8.5 (7.2) | 8.5 (7.2) | 8.5 (7.2) | 8.5 (7.2) |
+| Preview page text on a hovered sentence, day tone | 4.5:1 | 14.2 (12.3) | 14.2 (12.3) | 14.2 (12.3) | 14.2 (12.3) |
+| Preview page quiet text on a hovered sentence, day tone | 4.5:1 | 10.1 (6.4) | 10.1 (6.4) | 10.1 (6.4) | 10.1 (6.4) |
 | Preview page text on a selected sentence, day tone | 4.5:1 | 14.2 (10.3) | 14.2 (10.3) | 14.2 (10.3) | 14.2 (10.3) |
-| Preview page quiet text on a selected sentence, day tone | 4.5:1 | 7.7 (5.2) | 7.7 (5.2) | 7.7 (5.2) | 7.7 (5.2) |
-| Preview page text, night tone | 4.5:1 | 15.1 (13.6) | 15.1 (13.6) | 15.1 (13.6) | 15.1 (13.6) |
-| Preview page quiet text, night tone | 4.5:1 | 12.2 (11.2) | 12.2 (11.2) | 12.2 (11.2) | 12.2 (11.2) |
+| Preview page quiet text on a selected sentence, day tone | 4.5:1 | 10.1 (5.4) | 10.1 (5.4) | 10.1 (5.4) | 10.1 (5.4) |
+| Preview page text, night tone | 4.5:1 | 15.1 (10.5) | 15.1 (10.5) | 15.1 (10.5) | 15.1 (10.5) |
+| Preview page quiet text, night tone | 4.5:1 | 12.2 (8.7) | 12.2 (8.7) | 12.2 (8.7) | 12.2 (8.7) |
 | Preview page text on a hovered sentence, night tone | 4.5:1 | 9.0 (6.9) | 9.0 (6.9) | 9.0 (6.9) | 9.0 (6.9) |
 | Preview page quiet text on a hovered sentence, night tone | 4.5:1 | 7.3 (5.5) | 7.3 (5.5) | 7.3 (5.5) | 7.3 (5.5) |
 | Preview page text on a selected sentence, night tone | 4.5:1 | 6.8 (5.6) | 6.8 (5.6) | 6.8 (5.6) | 6.8 (5.6) |
@@ -173,18 +179,18 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 
 | Pair | Needs | Dawn | Day | Dusk | Night |
 |---|---|---|---|---|---|
-| Like heart on its fill (S 30) | 3:1 | 3.2 (3.2) | 3.2 (3.2) | 5.3 (3.3) | 5.3 (3.3) |
-| Like heart on its fill (S 62) | 3:1 | 3.3 (3.3) | 3.3 (3.3) | 4.9 (3.6) | 4.9 (3.6) |
-| Like heart on its fill (S 96) | 3:1 | 3.3 (3.4) | 3.3 (3.4) | 4.4 (3.6) | 4.4 (3.6) |
-| Dislike heart on its fill (S 26) | 3:1 | 3.2 (3.2) | 3.3 (3.2) | 6.1 (3.3) | 5.6 (3.3) |
-| Dislike heart on its fill (S 58) | 3:1 | 3.2 (3.3) | 3.3 (3.3) | 5.7 (3.7) | 5.3 (3.8) |
-| Dislike heart on its fill (S 92) | 3:1 | 3.3 (3.3) | 3.3 (3.2) | 5.2 (3.9) | 4.8 (4.0) |
+| Like heart on its fill (S 30) | 3:1 | 3.2 (3.2) | 3.2 (3.2) | 5.3 (3.2) | 5.3 (3.2) |
+| Like heart on its fill (S 62) | 3:1 | 3.3 (3.3) | 3.3 (3.3) | 4.9 (3.5) | 4.9 (3.5) |
+| Like heart on its fill (S 96) | 3:1 | 3.3 (3.2) | 3.3 (3.2) | 4.4 (3.6) | 4.4 (3.6) |
+| Dislike heart on its fill (S 26) | 3:1 | 3.3 (3.2) | 3.3 (3.2) | 6.1 (3.2) | 5.6 (3.3) |
+| Dislike heart on its fill (S 58) | 3:1 | 3.3 (3.2) | 3.3 (3.2) | 5.7 (3.7) | 5.3 (3.8) |
+| Dislike heart on its fill (S 92) | 3:1 | 3.3 (3.2) | 3.4 (3.2) | 5.2 (3.8) | 4.8 (4.0) |
 
 ## Edge tabs
 
 | Pair | Needs | Dawn | Day | Dusk | Night |
 |---|---|---|---|---|---|
-| Edge tab text on the page edge | 4.5:1 | 15.2 (14.2) | 15.1 (14.5) | 12.9 (9.3) | 15.1 (13.6) |
+| Edge tab text on the page edge | 4.5:1 | 12.6 (11.0) | 12.2 (10.4) | 12.9 (9.3) | 15.1 (10.5) |
 | Edge tab text on its accent | 4.5:1 | 11.3 (10.8) | 12.4 (12.4) | 9.7 (9.7) | 10.7 (9.9) |
 | Edge tab text on any level colour | 4.5:1 | 11.4 (10.0) | 13.3 (10.9) | 9.9 (9.7) | 10.1 (9.9) |
 
@@ -207,6 +213,8 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Header button text on its wash | 4.5:1 | 4.9 (4.8) | 4.7 (4.6) | 4.7 (4.6) | 4.9 (4.6) |
 | Collapsed header text on its hover | 4.5:1 | 5.4 (5.2) | 5.1 (5.0) | 5.1 (5.0) | 5.4 (5.1) |
 | Text on a cover wash | 4.5:1 | 10.8 (10.4) | 10.2 (10.0) | 10.2 (10.0) | 10.8 (10.1) |
+| Text in an input (a recess of the fill) | 4.5:1 | 8.9 (8.6) | 8.3 (8.1) | 8.3 (8.1) | 8.9 (8.2) |
+| Placeholder (80%) in an input | 4.5:1 | 6.4 (6.2) | 6.0 (5.9) | 6.0 (5.9) | 6.4 (6.0) |
 | Arc tab label (92%) on the cover colour | 4.5:1 | 6.6 (6.3) | 6.1 (5.9) | 6.1 (5.9) | 6.6 (6.0) |
 | Shelf series title on its series' darkened colour | 4.5:1 | 9.7 (9.3) | 9.1 (8.9) | 9.1 (8.9) | 9.7 (9.0) |
 | Card stripe (the accent colour, lifted) on the level page | 3:1 | 4.6 (4.0) | 4.6 (3.8) | 4.8 (3.7) | 4.8 (3.8) |
@@ -218,7 +226,7 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Ink on a plot category, the worst hue | 4.5:1 | 12.6 (12.0) | 13.9 (13.8) | 7.3 (6.1) | 9.3 (9.3) |
 | White on a plot category row in the contents, the worst hue | 4.5:1 | 7.5 (7.2) | 7.9 (7.1) | 6.8 (6.8) | 6.8 (6.8) |
 | The place, fieldset and field heading a value card or a plotpoint tile, the worst hue | 4.5:1 | 8.4 (8.1) | 9.1 (8.9) | 5.4 (4.6) | 6.7 (6.7) |
-| The faint kind label on the card of an inherited answer, the worst hue | 4.5:1 | 6.5 (6.2) | 7.0 (6.9) | 5.3 (4.7) | 6.3 (6.3) |
+| The faint kind label on the card of an inherited answer, the worst hue | 4.5:1 | 6.4 (6.1) | 6.9 (6.8) | 7.6 (6.8) | 8.8 (8.8) |
 | White on a plot subcategory, the worst hue | 4.5:1 | 7.4 (7.1) | 7.3 (6.9) | 6.8 (6.8) | 6.8 (6.8) |
 | White on a plot cluster, the worst hue | 4.5:1 | 7.2 (7.1) | 6.6 (6.6) | 6.6 (6.6) | 6.8 (6.8) |
 | A keyword chip on a plotline row of the contents (also hovered), the worst hue | 4.5:1 | 6.0 (5.7) | 6.3 (6.2) | 5.6 (5.0) | 6.7 (6.7) |
@@ -291,9 +299,9 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | AUI: Ink on the panel's surface-deep | 4.5:1 | 11.9 (10.3) | 12.3 (9.6) | 12.3 (9.0) | 11.9 (9.7) |
 | AUI: Muted ink on the panel's surface-deep | 4.5:1 | 9.9 (8.6) | 10.2 (7.9) | 10.2 (7.6) | 9.9 (8.2) |
 | AUI: Faint ink on the panel's surface-deep | 3:1 | 8.9 (7.7) | 9.1 (7.1) | 9.1 (6.7) | 8.9 (7.4) |
-| AUI: Ink on the panel's surface-deeper | 4.5:1 | 17.3 (14.2) | 18.2 (13.8) | 18.2 (12.2) | 17.3 (12.6) |
-| AUI: Muted ink on the panel's surface-deeper | 4.5:1 | 14.1 (11.7) | 14.8 (11.3) | 14.8 (10.1) | 14.1 (10.5) |
-| AUI: Faint ink on the panel's surface-deeper | 3:1 | 12.4 (10.4) | 12.9 (9.9) | 12.9 (8.9) | 12.4 (9.4) |
+| AUI: Ink on the panel's surface-deeper | 4.5:1 | 16.2 (14.2) | 16.2 (13.8) | 16.2 (12.2) | 16.2 (12.6) |
+| AUI: Muted ink on the panel's surface-deeper | 4.5:1 | 13.3 (11.7) | 13.3 (11.3) | 13.3 (10.1) | 13.3 (10.5) |
+| AUI: Faint ink on the panel's surface-deeper | 3:1 | 11.7 (10.4) | 11.7 (9.9) | 11.7 (8.9) | 11.7 (9.4) |
 | AUI: Ink on the panel's surface-sidebar-2 | 4.5:1 | 11.4 (9.9) | 11.7 (9.2) | 11.7 (8.8) | 11.4 (9.4) |
 | AUI: Muted ink on the panel's surface-sidebar-2 | 4.5:1 | 9.5 (8.4) | 9.8 (7.7) | 9.8 (7.3) | 9.5 (8.0) |
 | AUI: Faint ink on the panel's surface-sidebar-2 | 3:1 | 8.6 (7.5) | 8.7 (6.8) | 8.7 (6.5) | 8.6 (7.2) |
@@ -314,8 +322,8 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | AUI: Faint ink on the panel's surface-sidebar-1 | 3:1 | 7.0 (6.4) | 7.0 (5.7) | 7.0 (5.7) | 7.0 (6.4) |
 | AUI: Ink on the strongest wash over the panel | 4.5:1 | 5.3 (5.2) | 5.3 (5.3) | 5.3 (5.3) | 5.3 (5.2) |
 | AUI: Muted ink on the strongest wash over the panel | 4.5:1 | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) |
-| AUI: The deep ink on a white control | 4.5:1 | 12.8 (12.5) | 12.7 (12.0) | 12.7 (12.0) | 12.8 (12.5) |
-| AUI: The deep ink on a white control, hovered | 4.5:1 | 9.7 (9.5) | 9.7 (9.2) | 9.7 (9.2) | 9.7 (9.5) |
+| AUI: The deep ink on a light control | 4.5:1 | 10.2 (9.9) | 10.1 (9.5) | 10.1 (9.5) | 10.2 (9.9) |
+| AUI: The deep ink on a light control, hovered | 4.5:1 | 7.7 (6.9) | 7.7 (6.6) | 7.7 (6.5) | 7.7 (6.7) |
 | HUI: Ink on the panel's surface-base | 4.5:1 | 7.6 (7.2) | 7.5 (6.6) | 7.5 (6.6) | 7.6 (7.2) |
 | HUI: Muted ink on the panel's surface-base | 4.5:1 | 6.5 (6.2) | 6.4 (5.5) | 6.4 (5.5) | 6.5 (6.2) |
 | HUI: Faint ink on the panel's surface-base | 3:1 | 5.9 (5.6) | 5.8 (4.9) | 5.8 (4.9) | 5.9 (5.6) |
@@ -325,9 +333,9 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | HUI: Ink on the panel's surface-deep | 4.5:1 | 11.9 (10.3) | 12.3 (9.6) | 12.3 (9.0) | 11.9 (9.7) |
 | HUI: Muted ink on the panel's surface-deep | 4.5:1 | 9.9 (8.6) | 10.2 (7.9) | 10.2 (7.6) | 9.9 (8.2) |
 | HUI: Faint ink on the panel's surface-deep | 3:1 | 8.9 (7.7) | 9.1 (7.1) | 9.1 (6.7) | 8.9 (7.4) |
-| HUI: Ink on the panel's surface-deeper | 4.5:1 | 17.3 (14.2) | 18.2 (13.8) | 18.2 (12.2) | 17.3 (12.6) |
-| HUI: Muted ink on the panel's surface-deeper | 4.5:1 | 14.1 (11.7) | 14.8 (11.3) | 14.8 (10.1) | 14.1 (10.5) |
-| HUI: Faint ink on the panel's surface-deeper | 3:1 | 12.4 (10.4) | 12.9 (9.9) | 12.9 (8.9) | 12.4 (9.4) |
+| HUI: Ink on the panel's surface-deeper | 4.5:1 | 16.2 (14.2) | 16.2 (13.8) | 16.2 (12.2) | 16.2 (12.6) |
+| HUI: Muted ink on the panel's surface-deeper | 4.5:1 | 13.3 (11.7) | 13.3 (11.3) | 13.3 (10.1) | 13.3 (10.5) |
+| HUI: Faint ink on the panel's surface-deeper | 3:1 | 11.7 (10.4) | 11.7 (9.9) | 11.7 (8.9) | 11.7 (9.4) |
 | HUI: Ink on the panel's surface-sidebar-2 | 4.5:1 | 11.4 (9.9) | 11.7 (9.2) | 11.7 (8.8) | 11.4 (9.4) |
 | HUI: Muted ink on the panel's surface-sidebar-2 | 4.5:1 | 9.5 (8.4) | 9.8 (7.7) | 9.8 (7.3) | 9.5 (8.0) |
 | HUI: Faint ink on the panel's surface-sidebar-2 | 3:1 | 8.6 (7.5) | 8.7 (6.8) | 8.7 (6.5) | 8.6 (7.2) |
@@ -348,8 +356,8 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | HUI: Faint ink on the panel's surface-sidebar-1 | 3:1 | 7.0 (6.4) | 7.0 (5.7) | 7.0 (5.7) | 7.0 (6.4) |
 | HUI: Ink on the strongest wash over the panel | 4.5:1 | 5.3 (5.2) | 5.3 (5.3) | 5.3 (5.3) | 5.3 (5.2) |
 | HUI: Muted ink on the strongest wash over the panel | 4.5:1 | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) | 4.7 (4.6) |
-| HUI: The deep ink on a white control | 4.5:1 | 12.8 (12.5) | 12.7 (12.0) | 12.7 (12.0) | 12.8 (12.5) |
-| HUI: The deep ink on a white control, hovered | 4.5:1 | 9.7 (9.5) | 9.7 (9.2) | 9.7 (9.2) | 9.7 (9.5) |
+| HUI: The deep ink on a light control | 4.5:1 | 10.2 (9.9) | 10.1 (9.5) | 10.1 (9.5) | 10.2 (9.9) |
+| HUI: The deep ink on a light control, hovered | 4.5:1 | 7.7 (6.9) | 7.7 (6.6) | 7.7 (6.5) | 7.7 (6.7) |
 
 ## Hue slider
 

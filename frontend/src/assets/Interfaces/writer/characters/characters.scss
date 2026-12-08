@@ -41,7 +41,7 @@
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
 }
 .charSlider { display: grid; grid-template-columns: 1fr minmax(0, 1.4fr) 44px; align-items: center; gap: var(--space-3); }
-.charRange { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.charRange { width: 100%; min-width: 0; margin: 0; background: transparent; accent-color: var(--accent); cursor: pointer; }
 .charValue { font-size: var(--text-small); color: var(--ink-muted); text-align: right; }
 
 // A colour: quick swatches (the colours are the author's data, so they are inline) and the browser's picker.
@@ -87,7 +87,8 @@
 .charRowItem--card {
   position: relative; align-items: stretch; min-height: 56px; background: var(--cardBg); color: var(--cardInk);
   & + & { margin-top: var(--space-1); }
-  &:hover, &:focus-within { background: var(--cardBg); box-shadow: inset 0 0 0 1px var(--cardInk); }
+  &:hover { background: var(--cardBg); box-shadow: inset 0 0 0 1px var(--cardInk); }
+  &:focus-within { background: var(--cardBg); box-shadow: inset 0 0 0 2px var(--user-accent, var(--accent)); }
   &.charRowItem--on { background: var(--cardBg); box-shadow: inset 0 0 0 2px var(--cardInk); }
   .charRowMain { align-items: stretch; padding: var(--space-1) var(--space-2) 0 var(--space-1); }
   .charIconBtn { color: inherit; &:hover:not(:disabled) { background: none; box-shadow: inset 0 0 0 1px var(--cardInk); opacity: 1; } }

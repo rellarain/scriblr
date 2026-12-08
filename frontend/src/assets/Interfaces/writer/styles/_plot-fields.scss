@@ -7,7 +7,7 @@
   .wrShowAssigned {
     display: inline-flex; align-items: center; gap: var(--space-base); font-size: var(--text-small); cursor: pointer;
     input { appearance: none; position: relative; width: 30px; height: 16px; border-radius: var(--radius-button); background: var(--ov-sink-3); cursor: pointer; transition: background 0.15s;
-      &::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
+      &::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 55%, var(--surface-base)); transition: transform 0.15s; }
       &:checked { background: var(--wr-accent); }
       &:checked::after { transform: translateX(14px); background: var(--on-accent); } }
   }
@@ -59,7 +59,8 @@
   .wrOption--dragging { opacity: 0.7; }
   .wrOptionInput { min-width: 3ch; max-width: 100%; background: transparent; border: 0; outline: none; color: inherit; font-size: var(--text-ui); font-weight: 700; padding: var(--space-1) 0; }
   .wrOptionAdd input { width: 14ch; background: transparent; border: 0; outline: none; color: inherit; font-size: var(--text-ui); padding: var(--space-1) 0; &::placeholder { color: var(--ink-faint); } }
-  .wrOptionX, .wrOptionAdd button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--radius-button); color: inherit; &:hover:not(:disabled) { background: var(--ov-lift-2); } &:disabled { opacity: 0.5; cursor: default; } }
+  // The chip is a recess (--wr-field): hovered, its x deepens it (a lift of the ink would be white on black in a dark zone: colour-zones.md).
+  .wrOptionX, .wrOptionAdd button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--radius-button); color: inherit; &:hover:not(:disabled) { background: var(--ov-sink-2); } &:disabled { opacity: 0.5; cursor: default; } }
   // The options of a multi-select merged with its answers: one column of rows (ChoiceFields.tsx, OptionRows). A row is ink on the field colour; ticked,
   // it is an answer card (`wrPlotValue`, the card's colours: the same audited pair). The rows slide out of the way of the one dragged by its grip (a
   // transform only; see useFieldGroupDrop.ts); `position: relative` makes the rows' offsets measure from the column.
@@ -82,21 +83,23 @@
   // ink and the tick is the card's own colour (the audited ink on the card).
   .wrAnswerBox {
     appearance: none; position: relative; flex: 0 0 auto; width: 14px; height: 14px; margin: 0; border-radius: var(--radius-button); cursor: pointer; color: inherit;
-    background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 75%, transparent);
-    &:checked { background: currentColor; box-shadow: inset 0 0 0 1.5px currentColor; }
-    &:checked::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--wr-point-bg, var(--wr-cat, var(--wr-card))); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    // Unticked, a recess (it sits on a recess or on a card's own colour; a wash of a white ink would be white on black in a dark zone).
+    background: var(--ov-sink-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 75%, transparent);
+    // Ticked, the user's accent with the tick in its ink (not the card's ink: no black or white fill).
+    &:checked { background: var(--user-accent, var(--accent)); box-shadow: none; }
+    &:checked::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--user-on-accent, var(--zone-on-accent)); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
   }
   .wrPlotValue--answer { max-width: 100%; box-sizing: border-box; }
   .wrAnswerText {
     display: flex; align-items: center; gap: var(--space-base); min-width: min(100%, 16rem); max-width: 100%; box-sizing: border-box;
     &:not(.wrPlotValue) { padding: var(--space-1) var(--space-base); background: var(--wr-field); color: var(--ink); border-radius: var(--radius-button); }
   }
-  // The answer of the node above, in a card (a lift of the group it sits in, which is the audited kind of overlay): its title and kind (the group heads' type
-  // and the muted ink) over its answers.
+  // The answer of the node above, in a card (a recess of the group's recess, black on black: a lift of the ink would be white on that black in a dark
+  // zone, colour-zones.md; the audited kind of overlay): its title and kind (the group heads' type and the muted ink) over its answers.
   // The kind label (Category) is fainter than the title: the ink at 80% (ANSWER_KIND_ALPHA, audited as 'plot-answer-kind').
   .wrAnswerFromKind { color: color-mix(in srgb, var(--ink) 80%, transparent); }
-  .wrAnswerFrom { display: flex; flex-direction: column; gap: var(--space-3); background: var(--ov-lift-1); border-radius: var(--radius-button); padding: var(--space-3) var(--space-4); }
+  .wrAnswerFrom { display: flex; flex-direction: column; gap: var(--space-3); background: var(--ov-sink-1); border-radius: var(--radius-button); padding: var(--space-3) var(--space-4); }
   .wrAnswerFromBody { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .wrAnswerWho { font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.9; }
 

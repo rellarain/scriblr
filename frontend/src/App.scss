@@ -17,6 +17,9 @@ footer, header, nav, section, main{
 body{
   line-height: 1;
 }
+// Keyboard focus wears the user's accent wherever a control draws no ring of its own (the browser's own ring is black and white, and no
+// focus ring may be: the user, 2026-12-06). No specificity, so a control's own ring (or its own outline: none) wins.
+:where(:focus-visible) { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
 ol, ul{
   list-style: none;
 }
@@ -85,7 +88,8 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   background: color-mix(in srgb, var(--ink) 60%, transparent); transition: background 0.15s;
   // The click area is wider than the bar (into its gaps).
   &::after { content: ''; position: absolute; inset: -4px; }
-  &:hover:not(:disabled) { background: var(--ink); }
+  // Hovered, it leans toward the accent it wears when lit (never the ink itself: no black or white fill, colour-zones.md).
+  &:hover:not(:disabled) { background: color-mix(in srgb, var(--user-accent, var(--accent)) 70%, transparent); }
   &--active, &--active:hover:not(:disabled) { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l)); }
   &:disabled { opacity: 0.35; cursor: default; }
 }
@@ -215,13 +219,13 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   overflow-y: auto;
   padding: 24px;
   color: var(--ink);
-  background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 10%));
+  background: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 10%), var(--color-theme-l-max, 100%)));
 
   h2 { font-size: 18px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
 }
 
 .customizeGroup {
-  background: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 15%));
+  background: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 15%), var(--color-theme-l-max, 100%)));
   border-radius: 6px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -308,7 +312,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   display: flex;
   flex-direction: row;
   // UUI stays on the plain theme colours (it is in the drawer under the UUI bar), unlike .aUIPanel's accent scheme above.
-  background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 20%));
+  background-color: hsl(var(--color-theme-h), var(--color-theme-s), clamp(var(--color-theme-l-min, 0%), calc(var(--color-theme-l) - 20%), var(--color-theme-l-max, 100%)));
 }
 
 .uUIContent--tiles, .aUIContent--tiles { padding: 20px 14px 14px; .aUIConsoleTitleRow { padding: 0 0 8px; } }
@@ -860,7 +864,8 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &:hover { background: var(--ov-lift-2); }
   &--on, &--on:hover { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l)); color: var(--on-accent); }
 }
-.stageProgress { align-self: stretch; height: 5px; border-radius: 3px; background: var(--ov-sink-3); overflow: hidden; > span { display: block; height: 100%; background: currentColor; opacity: 0.75; transition: width 0.4s; } }
+// The progress fills in the user's accent (the ink itself, even softened, would be white over the black track in a dark zone).
+.stageProgress { align-self: stretch; height: 5px; border-radius: 3px; background: var(--ov-sink-3); overflow: hidden; > span { display: block; height: 100%; background: var(--user-accent, var(--accent)); transition: width 0.4s; } }
 
 .feedbackCard--done { box-shadow: inset 3px 0 0 var(--ov-lift-3); }
 .messageMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; .feedbackCardMeta { margin-bottom: 0; } }
@@ -1000,7 +1005,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   font-size: 12px;
   padding: 0 10px 0 2px;
   outline: none;
-  &:focus-visible { box-shadow: inset 0 0 0 1.5px currentColor; }
+  &:focus-visible { box-shadow: inset 0 0 0 1.5px var(--user-accent, var(--accent)); }
   &::placeholder { color: currentColor; opacity: 0.6; }
 }
 .voteRest { display: flex; gap: 5px; }

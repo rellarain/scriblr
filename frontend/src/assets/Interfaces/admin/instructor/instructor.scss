@@ -83,11 +83,11 @@
 .instFacts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-5); font-size: var(--text-ui); dt { font-weight: 700; } dd { margin: 0; } }
 .instPeople { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .instPerson { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--ov-sink-1); font-size: var(--text-ui); .instHint { margin-left: auto; } }
-// a person's status now, by shape in the ink: active filled, on a break half filled, idle a ring, inactive a dashed ring
+// a person's status now, by shape: a ring in the ink, active filled with the user's accent, on a break half filled, idle a ring, inactive a dashed ring
 .instLive {
   flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--ink);
-  &--active { background: var(--ink); }
-  &--break { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+  &--active { background: var(--user-accent, var(--accent)); }
+  &--break { background: linear-gradient(90deg, var(--user-accent, var(--accent)) 50%, transparent 50%); }
   &--inactive { border-style: dashed; }
 }
 .instHueNone { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-field); color: var(--ink-muted); }
