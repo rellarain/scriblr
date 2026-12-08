@@ -408,7 +408,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &:hover { opacity: 1; background: var(--ov-sink-2); }
   &--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); &:hover { background: var(--user-accent, var(--accent)); } }
 }
-.uUIBand { flex: 0 1 auto; max-height: 50%; overflow-y: auto; scrollbar-width: thin; margin: 0 0 8px; padding: 12px 14px; background: var(--surface-raised); color: var(--ink); }
+.uUIBand { flex: 0 1 auto; max-height: 50%; overflow-y: auto; margin: 0 0 8px; padding: 12px 14px; background: var(--surface-raised); color: var(--ink); }
 
 
 

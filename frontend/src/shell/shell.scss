@@ -207,7 +207,7 @@
   &:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
   &--on, &--on:hover { background: var(--console-fill); }
 }
-.shellPanelBand { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; scrollbar-width: thin; margin: 0 0 8px; padding: 10px 12px; background: var(--console-fill); color: var(--ink); }
+.shellPanelBand { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; margin: 0 0 8px; padding: 10px 12px; background: var(--console-fill); color: var(--ink); }
 .shellPanelEmpty { margin: 4px 0; font-size: 12px; color: var(--ink-muted); }
 .shellRailBtn {
   position: relative;
@@ -317,7 +317,7 @@
 }
 
 // --- All Interfaces (InterfaceTiles.tsx; tiles since the shell's round 2, SR6): every interface a tile as a console's are, filling the centre under
-// the header, 8px apart on the theme's colour. The centre never scrolls; each interface scrolls inside its tile, with a thin scrollbar. A tile's
+// the header, 8px apart on the theme's colour. The centre never scrolls; each interface scrolls inside its tile (no scrollbar shows, as everywhere). A tile's
 // title bar is the deep surface (as the minimized cards' heads were), its body the raised one.
 .shellHome {
   position: absolute;
@@ -331,7 +331,7 @@
 .shellIface > .gtTitle { min-height: 36px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 .shellIface > .gtTitle > .gtTitleMain { flex: 0 1 auto; }
 .shellIfaceSummary { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gtBody.shellIfaceBody { padding: 0 10px 10px; scrollbar-width: thin; }
+.gtBody.shellIfaceBody { padding: 0 10px 10px; }
 // An interface open here or maximized (SR7): the whole of it fills its tile's body (each interface's root fills its positioned frame).
 .gtBody.shellIfaceBody--whole { position: relative; padding: 0; gap: 0; overflow: hidden; }
 

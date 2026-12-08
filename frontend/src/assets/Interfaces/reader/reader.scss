@@ -328,5 +328,5 @@
   &:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
   &--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); &:hover { background: var(--user-accent, var(--accent)); } }
 }
-.rdBand { flex: 0 1 auto; max-height: 50vh; overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; margin: 0 12px 8px; padding: 12px 14px;
+.rdBand { flex: 0 1 auto; max-height: 50vh; overflow-y: auto; box-sizing: border-box; margin: 0 12px 8px; padding: 12px 14px;
   background: var(--rd-f3); color: var(--rd-ink); }

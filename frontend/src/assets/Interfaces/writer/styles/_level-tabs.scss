@@ -22,7 +22,7 @@
   // down. On the level's colour it is a tile's step deeper (fill-2); an editor made for a light surface keeps it (wrTabPane--surface). It
   // scrolls itself past half the window.
   .wrHeaderBand { flex: 1 0 100%; min-width: 0; box-sizing: border-box; max-height: min(60vh, 560px); overflow: auto; margin: var(--space-2) 0 var(--space-3);
-    padding: var(--space-4); border-radius: var(--radius-button); scrollbar-width: thin;
+    padding: var(--space-4); border-radius: var(--radius-button);
     &:not(.wrTabPane--surface) { background: var(--wr-fill-2); } }
   .wrTabBtn {
     display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: var(--radius-button); color: inherit; opacity: 0.7;
