@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PlotElement, PlotNode } from '../../../api/types'
 import type { WriterWorkspace } from './useWriterWorkspace'
@@ -26,7 +26,7 @@ import { useStoredState } from './storage'
 import { PlotOrderToggle, usePlotOrder } from './plotOrder'
 import { fieldIndex, fieldsInOrder, isScrapField, orderValues, valuesIn } from './plotFields'
 import { isChoice } from './plotKinds'
-import { ELEMENT_LABEL, PLOT_ELEMENTS, elementOf, plotlinesByElement } from './plotElements'
+import { PLOT_ELEMENTS, elementOf } from './plotElements'
 import CharactersConsole from './characters/CharactersConsole'
 import { notifyCastChanged, useCast } from './characters/castStore'
 import { usePendingOpen, usePendingPeek } from './links/worldNav'
@@ -325,32 +325,13 @@ const isBlank = (text: string | undefined) => !text || text.trim() === ''
 // (both turned off until wanted, so the others take their room).
 export const PLOT_TREE: SplitNode = {
   dir: 'row', ratio: 0.24,
-  a: { id: 'tree-custom' },
+  a: { id: 'contents' },
   b: { dir: 'row', ratio: 0.55, a: { id: 'editor' }, b: { dir: 'col', ratio: 0.5, a: { id: 'chapters' }, b: { dir: 'col', ratio: 0.5, a: { id: 'compare' }, b: { id: 'plotpoints' } } } },
 }
 const MINIMIZED_KEY = 'scriblr.writer.plot.minimized'
 const STARTS_OFF = ['compare', 'plotpoints']
-// The elements whose trees are open (SL3), each a tile; Custom (today's plot) to begin with.
+// The elements folded open at the top of the Contents (SL3); Custom (today's plot) to begin with.
 const ELEMENTS_KEY = 'scriblr.writer.plot.elements'
-const treeId = (e: PlotElement) => `tree-${e}`
-
-// The elements, the level above the categories: a button each (pressed while its tree is open, several at once) with its plotlines counted; the
-// six the admin sets up, then Custom, the writer's own.
-function ElementList({ counts, open, onToggle }: { counts: Record<PlotElement, number>; open: PlotElement[]; onToggle: (e: PlotElement) => void }) {
-  return (
-    <nav className="wrPlotElements" aria-label="Plot elements">
-      {PLOT_ELEMENTS.map(e => (
-        <Fragment key={e}>
-          {e === 'custom' && <span className="wrPlotElementsSep" aria-hidden />}
-          <button type="button" className={open.includes(e) ? 'on' : undefined} aria-pressed={open.includes(e)} onClick={() => onToggle(e)}>
-            {ELEMENT_LABEL[e]}<small aria-label={`${counts[e]} ${counts[e] === 1 ? 'plotline' : 'plotlines'}`}>{counts[e]}</small>
-          </button>
-        </Fragment>
-      ))}
-      <p className="wrPlotElementsNote">The six above are set up by the admin; your own categories go in Custom.</p>
-    </nav>
-  )
-}
 
 // The compare tile's body: the view lays itself out by this tile's own width.
 function CompareBody({ w, lines, onOpen, onOpenNode, onDeselect, ui }: {
@@ -382,7 +363,6 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
   const [openElements, setOpenElements] = useStoredState<PlotElement[]>(ELEMENTS_KEY, ['custom'])
   const open = PLOT_ELEMENTS.filter(e => openElements.includes(e))
   const setElement = (e: PlotElement, on: boolean) => setOpenElements(prev => (prev.includes(e) === on ? prev : on ? [...prev, e] : prev.filter(x => x !== e)))
-  const counts = useMemo(() => plotlinesByElement(w.plotNodes), [w.plotNodes])
   // The characters' and the items' plotlines follow their names (SL5a, SL5b); a link to a character or an item opens its plotline here.
   const cast = useCast(w.activeProjectId)
   const library = useItemStore(w.activeProjectId)
@@ -593,14 +573,10 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
     },
   })
 
-  // Opening a node from anywhere (a tree, a compare card) brings the editor back if it was turned off. Each element's tree is a tile of its own,
-  // turned on and off from the elements, not the rail.
-  const trees: SplitTile[] = PLOT_ELEMENTS.map(e => ({
-    id: treeId(e), title: ELEMENT_LABEL[e], Icon: TreeIcon, railless: true,
-    children: <PlotNav w={w} element={e} onOpenNode={() => showTile('editor')} onCompare={() => showTile('compare')} />,
-  }))
+  // Opening a node from anywhere (the contents, a compare card) brings the editor back if it was turned off. The contents' top level is the elements.
+  const nav = <PlotNav w={w} openElements={open} onElement={setElement} onOpenNode={() => showTile('editor')} onCompare={() => showTile('compare')} />
   const tiles: SplitTile[] = [
-    ...trees,
+    { id: 'contents', title: 'Contents', Icon: TreeIcon, children: nav },
     {
       // It can fill the console: a character's, an item's or a place's own tiles are a console of their own (SL5).
       id: 'editor', title: 'Editor', Icon: PencilIcon, maximizable: true,
@@ -647,17 +623,11 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
   ]
 
   return (
-    <div className={`wrPlotConsole${columns === 'one' ? ' wrPlotConsole--one' : ''}`}>
+    <div className="wrPlotConsole">
       {titleSlot && createPortal(<span ref={setRailHost} className="wrPlotRail" />, titleSlot)}
-      <ElementList counts={counts} open={open} onToggle={e => setElement(e, !open.includes(e))} />
       <SplitArea
-        iconSize={ICON_PX} gridId="scriblr.writer.plot.console" columns={columns} label="Plot tiles" bar barHost={titleSlot === undefined ? undefined : railHost}
-        minimized={[...minimized, ...PLOT_ELEMENTS.filter(e => !open.includes(e)).map(treeId)]}
-        onMinimizedChange={(id, off) => {
-          const e = PLOT_ELEMENTS.find(x => treeId(x) === id)
-          if (e) setElement(e, !off)
-          else setMinimized(prev => (off ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter(x => x !== id)))
-        }}
+        iconSize={ICON_PX} gridId="scriblr.writer.plot.layout" columns={columns} label="Plot tiles" bar barHost={titleSlot === undefined ? undefined : railHost}
+        minimized={minimized} onMinimizedChange={(id, off) => setMinimized(prev => (off ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter(x => x !== id)))}
         tiles={tiles.map(t => ({ ...t, bodyClassName: 'wrTabTileBody--surface wrPlotTileBody' }))} defaultTree={PLOT_TREE}
       />
     </div>

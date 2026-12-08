@@ -9,7 +9,7 @@ import { linksOf } from './plotLinks'
 import { PlotLinkChips } from './PlotChipField'
 import { PresetPicker } from './PresetPicker'
 import { useStoredState } from './storage'
-import { ELEMENT_LABEL, elementOfCategory } from './plotElements'
+import { ELEMENT_LABEL, PLOT_ELEMENTS, elementOfCategory } from './plotElements'
 
 // The Plot tool's contents: categories > subcategories > clusters > plotlines, alphabetized, each with a checkbox. A plotline's
 // checkbox ticks that plotline; a group's ticks (or unticks) every plotline under it and shows "some" when only part of it is
@@ -19,9 +19,10 @@ import { ELEMENT_LABEL, elementOfCategory } from './plotElements'
 // right): lit while any node of that level is open, a click closes them all, and a click on an unlit one opens them all. A fourth circle, lit in the
 // alert hue, shows the full description of every category, subcategory, cluster and plotline under its name, and a fifth, lit in the accent's lighter
 // shade, shows its keywords as read-only chips under that, and a sixth, lit in the accent, its links to other plot nodes as chips under those, each in
-// that node's colour, a click opening it (each hidden otherwise; each kept across restarts). It is the tree of one of the Plot console's elements
-// (`element`, SL3: plotElements.ts), a tile of its own; only Custom, the writer's own, has + Category and + Preset, the other six being set up by the
-// admin. Without an element it is every category.
+// that node's colour, a click opening it (each hidden otherwise; each kept across restarts). It is the Plot console's Contents tile. Its top level is
+// the seven elements (SL3, plotElements.ts): Character, Items, Setting, Style, Conflict and Theme, set up by the admin, then Custom, the writer's own
+// (where + Category and + Preset put theirs); each folds open to its categories (`openElements`, kept by the console). With `element` it is that one
+// element's categories only.
 
 const LEVELS = [['category', 'categories'], ['subcategory', 'subcategories'], ['cluster', 'clusters']] as const
 
@@ -29,10 +30,13 @@ export function plotlineCount(node: PlotNode, children: Map<string | null, PlotN
   return plotlinesUnder(node, children).length
 }
 
-export function PlotNav({ w, element, onOpenNode, onCompare }: {
+export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCompare }: {
   w: WriterWorkspace
-  // The element whose tree this is (none: every category).
+  // One element's categories only (none: the seven elements at the top, each folding open to its categories).
   element?: PlotElement
+  // The elements folded open, and how one opens or closes (the console keeps them).
+  openElements?: PlotElement[]
+  onElement?: (element: PlotElement, open: boolean) => void
   // A row's name was chosen (its editor opens).
   onOpenNode?: () => void
   // "Compare (n)" was pressed: the compare tile opens.
@@ -53,6 +57,8 @@ export function PlotNav({ w, element, onOpenNode, onCompare }: {
   const ticked = w.plotSelection.filter(id => w.plotNodeById.get(id)?.kind === 'plotline').length
   // Only Custom (or every category) takes the writer's own categories; the element's categories at the top of its tree.
   const mine = !element || element === 'custom'
+  // The seven elements at the top when the console keeps their folds (the Plot console's Contents); else the categories as they are.
+  const byElement = !element && onElement !== undefined
   const tops = (children.get(null) ?? []).filter(n => n.kind === 'category' && (!element || elementOfCategory(n) === element))
 
   // Everything is open by default; the chevron collapses a branch.
@@ -71,11 +77,43 @@ export function PlotNav({ w, element, onOpenNode, onCompare }: {
     return next
   })
 
+  // The seven elements at the top: a row each (its fold, a tick for every plotline in it, its name, its plotlines counted), and, folded open, its
+  // categories under it; an element of the admin's with none yet says so.
+  function elementRows(): React.ReactNode[] {
+    return PLOT_ELEMENTS.flatMap(e => {
+      const cats = (children.get(null) ?? []).filter(n => n.kind === 'category' && elementOfCategory(n) === e)
+      const lines = cats.flatMap(c => plotlinesUnder(c, children))
+      const isOpen = (openElements ?? ['custom']).includes(e)
+      const all = lines.length > 0 && lines.every(l => selected.has(l.id))
+      const some = !all && lines.some(l => selected.has(l.id))
+      const label = ELEMENT_LABEL[e]
+      return [
+        <div key={`element-${e}`} className={`wrNavRow wrNavRow--element${e === 'custom' ? ' wrNavRow--custom' : ''}`}>
+          <button type="button" className="wrNavLabel wrNavElement" aria-expanded={isOpen} onClick={() => onElement?.(e, !isOpen)}>
+            <span className="wrNavElementChevron" aria-hidden style={{ transform: isOpen ? 'rotate(90deg)' : undefined }}><ChevronRightIcon size={12} /></span>
+            {label}
+          </button>
+          <input
+            type="checkbox" className="wrNavCheck" aria-label={`Select every plotline of ${label}`} checked={all} disabled={lines.length === 0}
+            ref={el => { if (el) el.indeterminate = some }}
+            onChange={() => w.togglePlotSelection(lines.map(l => l.id), !all)}
+          />
+          <span className="wrNavCount" aria-label={`${lines.length} ${lines.length === 1 ? 'plotline' : 'plotlines'}`}>{lines.length}</span>
+        </div>,
+        ...(!isOpen ? [] : cats.length > 0 ? rows(null, 0, e) : [
+          <p key={`element-${e}-none`} className="wrMuted wrNavNone">
+            {e === 'custom' ? 'No categories of your own yet.' : `No categories in ${label} yet: the admin sets them up, and you add plotlines under them.`}
+          </p>,
+        ]),
+      ]
+    })
+  }
+
   // Each level of nesting is indented 14px, so a plotline reads as belonging to what it sits directly under.
-  function rows(parentId: string | null, depth: number): React.ReactNode[] {
+  function rows(parentId: string | null, depth: number, only: PlotElement | undefined = element): React.ReactNode[] {
     // What a node holds directly comes first: its plotlines, then its subcategories or clusters, each in title order. At the top, only the
     // element's categories.
-    const here = (children.get(parentId) ?? []).filter(n => n.kind !== 'plotpoint' && (parentId !== null || !element || elementOfCategory(n) === element))
+    const here = (children.get(parentId) ?? []).filter(n => n.kind !== 'plotpoint' && (parentId !== null || !only || elementOfCategory(n) === only))
     return [...sortByTitle(here.filter(n => n.kind === 'plotline')), ...sortByTitle(here.filter(n => n.kind !== 'plotline'))]
       .flatMap(node => {
         const kids = (children.get(node.id) ?? []).filter(c => c.kind !== 'plotpoint')
@@ -133,10 +171,10 @@ export function PlotNav({ w, element, onOpenNode, onCompare }: {
       <div className="wrPlotNavHead">
         {mine ? (
           <div className="wrPlotNavAddRow">
-            <button type="button" className="wrSmallBtn wrPlotNavAdd" onClick={() => { w.focusPlotNode(w.addPlotNode(null, 'category')); onOpenNode?.() }}>
+            <button type="button" className="wrSmallBtn wrPlotNavAdd" title="A category of your own, in Custom" onClick={() => { onElement?.('custom', true); w.focusPlotNode(w.addPlotNode(null, 'category')); onOpenNode?.() }}>
               <PlusIcon size={13} /> Category
             </button>
-            <PresetPicker onChoose={preset => { w.focusPlotNode(w.addPlotPreset(preset)); onOpenNode?.() }} />
+            <PresetPicker onChoose={preset => { onElement?.('custom', true); w.focusPlotNode(w.addPlotPreset(preset)); onOpenNode?.() }} />
           </div>
         ) : <span className="wrPlotNavAddRow" />}
         <LevelDots
@@ -160,8 +198,9 @@ export function PlotNav({ w, element, onOpenNode, onCompare }: {
         </div>
       )}
       <div className="wrPlotNavRows">
-        {tops.length === 0 && <p className="wrMuted">{mine ? 'No categories yet.' : `No categories in ${ELEMENT_LABEL[element as PlotElement]} yet: the admin sets them up, and you add plotlines under them.`}</p>}
-        {rows(null, 0)}
+        {!byElement && tops.length === 0 && <p className="wrMuted">{mine ? 'No categories yet.' : `No categories in ${ELEMENT_LABEL[element as PlotElement]} yet: the admin sets them up, and you add plotlines under them.`}</p>}
+        {byElement ? elementRows() : rows(null, 0)}
+        {byElement && <p className="wrPlotNavNote">The six above Custom are set up by the admin; your own categories go in Custom.</p>}
       </div>
     </div>
   )

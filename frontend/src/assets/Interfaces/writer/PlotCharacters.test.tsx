@@ -34,7 +34,7 @@ describe('characters as plotlines of Character (SL5a)', () => {
     expect(editor.getByText('Characters', { selector: '.wrLabel' })).toBeInTheDocument()
     fireEvent.click(editor.getByRole('button', { name: /Character$/ }))
     await waitFor(() => expect(tile('Editor').getByText(/^the tiles of chr-/)).toBeInTheDocument())
-    expect(tile('Character').getByRole('button', { name: 'New character' })).toBeInTheDocument()
+    expect(tile('Contents').getByRole('button', { name: 'New character' })).toBeInTheDocument()
   })
 
   it("opens a character's plotline on its own tiles, with its beats a click away, and names it from the character", () => {
@@ -69,7 +69,7 @@ describe('items as plotlines of Items (SL5b)', () => {
     expect(tile('Editor').getByText('Items', { selector: '.wrLabel' })).toBeInTheDocument()
     fireEvent.click(tile('Editor').getByRole('button', { name: /Item$/ }))
     await waitFor(() => expect(tile('Editor').getByText(/^the item tiles of itm-/)).toBeInTheDocument())
-    expect(tile('Items').getByRole('button', { name: 'New item' })).toBeInTheDocument()
+    expect(tile('Contents').getByRole('button', { name: 'New item' })).toBeInTheDocument()
   })
 
   it('names the item from its own tiles and deletes the item with it', () => {
@@ -94,7 +94,7 @@ describe('places as plotlines of Setting (SL5c)', () => {
     expect(tile('Editor').getByText('Places', { selector: '.wrLabel' })).toBeInTheDocument()
     fireEvent.click(tile('Editor').getByRole('button', { name: /Place$/ }))
     await waitFor(() => expect(tile('Editor').getByText(/^the map of map-/)).toBeInTheDocument())
-    expect(tile('Setting').getByRole('button', { name: 'New place' })).toBeInTheDocument()
+    expect(tile('Contents').getByRole('button', { name: 'New place' })).toBeInTheDocument()
   })
 
   it('shows a place as a place, named on its map', () => {
