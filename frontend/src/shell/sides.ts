@@ -11,5 +11,5 @@ export function railsBySide(shown: Record<SideInterface, boolean>, sides: Record
   return out
 }
 
-// A rail's width; its panel opens beside it, toward the page.
-export const RAIL_W = 56
+// A rail's width (every rail 40 px, the shell's round 2: SR1); its panel opens beside it, toward the page.
+export const RAIL_W = 40

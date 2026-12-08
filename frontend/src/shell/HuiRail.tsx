@@ -20,10 +20,10 @@ interface HuiRailProps {
   pendingStandardCount: number
 }
 
-// The queue meter is 120px tall. Below 24 chats each gets a 5px slot, stacked up from its foot, so the meter reads as countable blocks; from
-// 24 on, the segments share the whole height in proportion.
+// The queue meter is 100px tall (SR1). Below 20 chats each gets a 5px slot, stacked up from its foot, so the meter reads as countable blocks;
+// from 20 on, the segments share the whole height in proportion.
 const USER_UNIT = 5
-const MAX_FIXED_USERS = 24
+const MAX_FIXED_USERS = 20
 
 // HUI's rail (the shell round, 2026-12-06), down one side of the screen: Settings at the top, today's helper time (the work and break meters,
 // Start a break), then the chats, New chat, the queue meter and, at the foot, the Outbox. A button opens its console in HUI's panel (beside

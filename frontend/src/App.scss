@@ -89,19 +89,20 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &--active, &--active:hover:not(:disabled) { background: hsl(var(--color-accent-h), var(--color-accent-s), var(--color-accent-l)); }
   &:disabled { opacity: 0.35; cursor: default; }
 }
+// On one line in the bar's 40 px row (SR1): the picture, the name, the organisation, the unread pill.
 .headerUserCard {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 5px;
+  margin: 0;
   color: var(--ink);
-  padding: 4px 12px 4px 4px;
+  padding: 2px 10px 2px 2px;
   border-radius: 4px;
   background: transparent;
 }
 .headerUserCardPhoto {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 4px;
   flex: 0 0 auto;
   display: flex;
@@ -117,7 +118,7 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   flex: 0 0 auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; box-sizing: border-box; align-self: center;
   display: inline-flex; align-items: center; justify-content: center; background: var(--alert); color: var(--on-alert); font-size: 11px; font-weight: 700;
 }
-.headerUserCardText { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+.headerUserCardText { display: flex; align-items: baseline; gap: 6px; line-height: 1.2; white-space: nowrap; }
 .headerUserCardName { font-size: 13px; font-weight: 700; }
 .headerUserCardOrg { font-size: 11px; opacity: 0.75; display: flex; align-items: center; gap: 4px; }
 

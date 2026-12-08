@@ -53,11 +53,13 @@ describe("HuiRail, HUI's rail (the shell round)", () => {
     expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('gives each chat a 5px block of the meter below 24 chats, and shares the height out from 24 on', () => {
+  it('gives each chat a 5px block of the meter below 20 chats, and shares the height out from 20 on', () => {
     const { container, rerender } = render(<HuiRail {...props} />)
     const heights = () => [...container.querySelectorAll<HTMLElement>('.queueMeterSegment')].map(s => s.style.height)
     expect(heights()).toEqual(['15px', '5px', '10px'])
     rerender(<HuiRail {...props} pendingStandardCount={30} />)
+    expect(heights()).toEqual(['auto', 'auto', 'auto'])
+    rerender(<HuiRail {...props} pendingStandardCount={17} />) // 20 in all
     expect(heights()).toEqual(['auto', 'auto', 'auto'])
   })
 

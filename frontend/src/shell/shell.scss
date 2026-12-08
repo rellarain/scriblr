@@ -2,7 +2,7 @@
 // top, then a row of the side interfaces (each a rail, with its panel toward the page) and the centre (the page over VUI, the drawer over it).
 // Overlays never mix: a translucent white sits only on an opaque colour or another white, a black on an opaque colour or another black.
 
-// --- The UUI bar: a 60px row (the account card, the page buttons, the Clock) and the 10px Schedule strip at its foot. ---
+// --- The UUI bar: a 40px row (the account card on one line, the Clock) and the 10px Schedule strip at its foot (every rail 40 px, SR1). ---
 .shellBar {
   flex: 0 0 auto;
   position: relative;
@@ -12,12 +12,12 @@
   background-color: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--color-theme-l) - 10%));
 }
 .shellBarRow {
-  height: 60px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 12px;
+  padding: 0 8px;
 }
 .shellBarLeft, .shellBarRight { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .headerUserCard--active { background: var(--ov-sink-2); }
@@ -158,17 +158,17 @@
 .shellUnit--left .aUIContent--tiles, .shellUnit--left .hUIMain--tiles { padding: 6px 6px 6px 0; }
 .shellUnit--right .aUIContent--tiles, .shellUnit--right .hUIMain--tiles { padding: 6px 0 6px 6px; }
 
-// --- The rails: 56px of console buttons, on the panel's own colour (HUI accent 2, AUI accent 1). An open console's button grows into it: the
-// console's step, reaching the rail's inner edge. ---
+// --- The rails: 40px of 32px console buttons (SR1), on the panel's own colour (HUI accent 2, AUI accent 1). An open console's button grows into
+// it: the console's step, 36px across from 4px off the outer edge to the rail's inner edge. ---
 .shellRail {
-  width: 56px;
-  flex: 0 0 56px;
+  width: 40px;
+  flex: 0 0 40px;
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 10px 0;
+  gap: 4px;
+  padding: 4px 0;
   overflow-y: auto;
   --rail-bg: var(--surface-base);
   --rail-ink: var(--ink);
@@ -178,7 +178,7 @@
 }
 // An open console's button (and an open chat's head): the console's step, reaching across to it from the rail's inner edge.
 @mixin railGrown($side) {
-  width: 48px; background: var(--console-fill); color: var(--rail-ink); box-shadow: none;
+  width: 36px; background: var(--console-fill); color: var(--rail-ink); box-shadow: none;
   @if $side == left { align-self: flex-end; border-radius: 6px 0 0 6px; } @else { align-self: flex-start; border-radius: 0 6px 6px 0; }
 }
 .shellUnit--left .shellRail { .shellRailBtn--on, .shellRailHead--on, .tileTabBtn--on, .queueMeter--on { @include railGrown(left); } }
@@ -187,8 +187,8 @@
 .shellRailBtn {
   position: relative;
   flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -205,16 +205,16 @@
   position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
   background: var(--alert); color: var(--on-alert); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; pointer-events: none;
 }
-.shellRailChats { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.shellRailChats { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 // A chat head: the initials of whom the chat is with, ringed in the rail's ink on the rail itself (the audited text on the accent).
 .shellRailHead {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   flex: 0 0 auto;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--rail-ink);
@@ -222,11 +222,11 @@
   &:hover { background: var(--rail-hover); }
   &:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: 2px; }
 }
-// The queue meter: 40 x 120, the chats as segments stacked up from its foot (no icon by design), in a recess of the rail: chats in progress in
+// The queue meter: 32 x 100, the chats as segments stacked up from its foot (no icon by design), in a recess of the rail: chats in progress in
 // the ink, waiting ones in a wash of it, escalated ones (tier 2 and up) in the alert, solid in progress and paler waiting. Its name says it all.
 .queueMeter {
-  width: 40px;
-  height: 120px;
+  width: 32px;
+  height: 100px;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column-reverse;
@@ -249,17 +249,17 @@
 }
 // Today's helper time: the work and break meters standing side by side (a fill rising in the rail's ink; a break used past what was earned
 // is striped), and Start or End a break under them.
-.workMeters { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.workMeterPair { display: flex; gap: 8px; }
+.workMeters { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.workMeterPair { display: flex; gap: 4px; }
 .workMeter { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.workMeterBar { position: relative; display: block; width: 10px; height: 56px; background: color-mix(in srgb, var(--rail-ink) 22%, transparent); }
+.workMeterBar { position: relative; display: block; width: 8px; height: 48px; background: color-mix(in srgb, var(--rail-ink) 22%, transparent); }
 .workMeterFill {
   position: absolute; left: 0; right: 0; bottom: 0; display: block; background: var(--rail-ink); transition: height 0.4s;
   &--over { background: repeating-linear-gradient(0deg, var(--rail-ink) 0 3px, transparent 3px 6px); }
 }
-.workMeterLabel { font-size: 9px; font-weight: 700; line-height: 11px; }
+.workMeterLabel { font-size: 8px; font-weight: 700; line-height: 10px; }
 
-// AUI's console tabs, drawn in its rail (its TileArea's tab bar): a column of 40px buttons.
+// AUI's console tabs, drawn in its rail (its TileArea's tab bar): a column of 32px buttons.
 // AUI's rail: its console tabs fill it, Settings at the foot after a gap (SH4).
 .shellRailTabs {
   flex: 1 1 auto;
@@ -267,10 +267,10 @@
   flex-direction: column;
   align-items: stretch;
   align-self: stretch;
-  .tileTabBar { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; background: transparent; }
+  .tileTabBar { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: transparent; }
   .tileTabBtn {
-    width: 40px;
-    height: 40px;
+    width: 32px;
+    height: 32px;
     border-radius: 6px;
     color: var(--rail-ink);
     background: transparent;
@@ -278,7 +278,7 @@
     &:hover { background: var(--rail-hover); }
   }
   // a meter (the Outbox, the Inbox): as tall as what it holds
-  .tileTabBtn--tall { height: auto; min-height: 40px; padding: 6px 0 5px; }
+  .tileTabBtn--tall { height: auto; min-height: 32px; padding: 4px 0; }
   .tileTabBtn[data-tab-id='settings'] { margin-top: auto; }
 }
 // A tall rail button's face (admin/RailMeter.tsx): the count, the work stacked up from the foot in the ink (and the alert for what is late,
@@ -286,7 +286,7 @@
 .railMeter { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
 .railMeterN { font-size: 11px; font-weight: 700; line-height: 13px; }
 .railMeterSeg {
-  display: block; width: 22px; flex: 0 0 auto; border-radius: 2px;
+  display: block; width: 18px; flex: 0 0 auto; border-radius: 2px;
   &--ink { background: var(--rail-ink); }
   &--soft { background: color-mix(in srgb, var(--rail-ink) 55%, transparent); }
   &--alert { background: var(--alert); }
