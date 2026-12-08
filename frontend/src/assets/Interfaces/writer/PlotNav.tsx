@@ -4,7 +4,7 @@ import type { WriterWorkspace } from './useWriterWorkspace'
 import { ChevronRightIcon, PlusIcon } from '../../icons'
 import { LevelDots } from './LevelDots'
 import { plotColors, plotColorVars } from './plotColors'
-import { nodeLabel, plotlinesUnder, selectionState, sortByTitle } from './plotTree'
+import { nodeLabel, plotlinesUnder, selectionState, sortByTitle, shownKeywords } from './plotTree'
 import { linksOf } from './plotLinks'
 import { PlotLinkChips } from './PlotChipField'
 import { PresetPicker } from './PresetPicker'
@@ -50,7 +50,7 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
   // Every row of the list (a plotpoint is not one) can have a description to show; with none, the toggle has nothing to switch.
   const described = w.plotNodes.some(n => n.kind !== 'plotpoint' && n.body.trim() !== '')
   // The same for the keywords.
-  const keyed = w.plotNodes.some(n => n.kind !== 'plotpoint' && n.keywords.length > 0)
+  const keyed = w.plotNodes.some(n => n.kind !== 'plotpoint' && (n.title.trim() !== '' || n.keywords.length > 0))
   // And for the links.
   const linked = w.plotNodes.some(n => linksOf(n).length > 0)
   const selected = useMemo(() => new Set(w.plotSelection), [w.plotSelection])
@@ -123,7 +123,8 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
         const lines = plotlinesUnder(node, children)
         const state = selectionState(node, children, selected)
         const withDesc = fullDesc && node.body.trim() !== ''
-        const keywords = showKeys ? node.keywords : []
+        const kw = shownKeywords(node)
+        const keywords = showKeys ? [...(kw.name ? [kw.name] : []), ...kw.own] : []
         const links = showLinks && linksOf(node).some(id => w.plotNodeById.has(id))
         const stacked = withDesc || keywords.length > 0 || links
         return [
@@ -151,7 +152,7 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
                 {withDesc && <span className="wrNavDesc">{node.body}</span>}
                 {keywords.length > 0 && (
                   <span className="wrNavChips" role="list" aria-label={`Keywords of ${nodeLabel(node)}`}>
-                    {keywords.map(k => <span key={k} className="wrNavChip" role="listitem">{k}</span>)}
+                    {keywords.map((k, i) => <span key={k} className={i === 0 && kw.name ? 'wrNavChip wrNavChip--name' : 'wrNavChip'} role="listitem">{k}</span>)}
                   </span>
                 )}
                 {links && <PlotLinkChips node={node} byId={w.plotNodeById} projectHue={w.projectHue} label={nodeLabel(node)} look="nav" onOpen={id => { w.focusPlotNode(id); onOpenNode?.() }} />}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { OutlineNode } from '../../../api/types'
 import type { PlotNode } from '../../../api/types'
 import {
-  chapterOfTarget, compareByTitle, levelOfTarget, nodeLabel, orderAssignedPlotpoints, orderPlacements, outlinePositions, plotpointDescriptionAllowed,
+  chapterOfTarget, compareByTitle, levelOfTarget, nodeLabel, shownKeywords, orderAssignedPlotpoints, orderPlacements, outlinePositions, plotpointDescriptionAllowed,
   plotlinesUnder, selectionState, sortByTitle, titleAfterEdit,
 } from './plotTree'
 import { standardSystem } from './timeSystem'
@@ -168,5 +168,12 @@ describe('ticking plotlines', () => {
     expect(selectionState(by('sub'), children, new Set(['a']))).toBe('some')
     expect(selectionState(by('sub'), children, new Set(['a', 'b']))).toBe('all')
     expect(selectionState(by('cat'), children, new Set(['a', 'b']))).toBe('some')
+  })
+})
+
+describe('shownKeywords (SR2)', () => {
+  it('puts the name first and leaves out a keyword that is the name again', () => {
+    expect(shownKeywords({ title: ' Wren Ashby ', keywords: ['wren ashby', 'orchard keeper'] })).toEqual({ name: 'Wren Ashby', own: ['orchard keeper'] })
+    expect(shownKeywords({ title: '', keywords: ['rain'] })).toEqual({ name: null, own: ['rain'] })
   })
 })

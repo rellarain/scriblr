@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { PlotNode } from '../../../api/types'
 import { ChevronDownIcon, ChevronRightIcon, PencilIcon } from '../../icons'
 import { plotColors, plotColorVars } from './plotColors'
-import { nodeLabel, plotTrail } from './plotTree'
+import { nodeLabel, plotTrail, shownKeywords } from './plotTree'
 import { PlotLinkChips } from './PlotChipField'
 
 // The parents of a plot node as chips, top-down (category, subcategory, cluster), each in its own plot colour. A chip has three states:
@@ -17,12 +17,14 @@ import { PlotLinkChips } from './PlotChipField'
 export type ParentState = 'minimized' | 'expanded' | 'editor'
 export type ParentStates = ReadonlyMap<string, ParentState>
 
-// The keywords of a node as small read-only chips (all of them), tinted from the ink of the surface they sit on.
+// The keywords of a node as small read-only chips (all of them, its name first: SR2), tinted from the ink of the surface they sit on.
 export function ParentKeywords({ parent, label }: { parent: PlotNode; label: string }) {
-  if (parent.keywords.length === 0) return null
+  const { name, own } = shownKeywords(parent)
+  if (!name && own.length === 0) return null
   return (
     <span className="wrParentChips" role="list" aria-label={`Keywords of ${label}`}>
-      {parent.keywords.map(k => <span key={k} className="wrParentChip" role="listitem">{k}</span>)}
+      {name && <span className="wrParentChip wrParentChip--name" role="listitem">{name}</span>}
+      {own.map(k => <span key={k} className="wrParentChip" role="listitem">{k}</span>)}
     </span>
   )
 }

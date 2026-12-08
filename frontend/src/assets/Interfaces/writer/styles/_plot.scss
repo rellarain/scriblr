@@ -120,6 +120,8 @@
     padding: var(--space-2); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; overflow-wrap: anywhere;
     background: var(--ov-sink-1); color: color-mix(in srgb, var(--wr-row-ink) 72%, transparent);
   }
+  // A node's name, its first keyword (SR2): outlined in the row's ink, at full strength.
+  .wrNavChip--name { color: var(--wr-row-ink); box-shadow: inset 0 0 0 1px currentColor; }
   .wrNavCount { font-size: var(--text-small); opacity: 0.9; }
   .wrNavRow--category .wrNavCount, .wrNavRow--subcategory .wrNavCount, .wrNavRow--cluster .wrNavCount { opacity: 1; }
   .wrPlotBody { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4); overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
@@ -171,6 +173,7 @@
   .wrParentChips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3) var(--space-4); }
   .wrParentLink + .wrParentChips { padding-top: 0; }
   .wrParentChip { padding: var(--space-2); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; overflow-wrap: anywhere; background: color-mix(in srgb, var(--wr-parent-ink) 10%, transparent); }
+  .wrParentChip--name { box-shadow: inset 0 0 0 1px currentColor; }
   .wrKindBadge { font-size: var(--text-small); text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; flex: 0 0 auto; }
   .wrTitleField { flex: 1; min-width: 0; background: var(--wr-field); border: 0; border-radius: var(--radius-none); color: var(--ink); font-size: var(--text-field); font-weight: 700; padding: 8px var(--space-4); outline: none; &:focus { box-shadow: inset 0 0 0 1px var(--wr-accent); } &::placeholder { color: var(--ink-faint); } }
   // A plot editor's title is as bold as its row in the plot contents (700), and in capitals for a category and a subcategory as there, but larger: the title size plus 1px (16px; the row's is

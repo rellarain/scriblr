@@ -673,10 +673,10 @@ describe('the parent chips', () => {
     const start = described(clustered()).map(n => (n.id === 'cat' ? { ...n, keywords: ['love', 'slow'] } : n))
     render(<Editor start={start} />)
     const cat = document.querySelector('.wrParent--category') as HTMLElement
-    expect(within(within(cat).getByRole('list', { name: 'Keywords of Romance' })).getAllByRole('listitem').map(i => i.textContent)).toEqual(['love', 'slow'])
+    expect(within(within(cat).getByRole('list', { name: 'Keywords of Romance' })).getAllByRole('listitem').map(i => i.textContent)).toEqual(['Romance', 'love', 'slow'])
     const clu = document.querySelector('.wrParent--cluster') as HTMLElement
-    expect(clu.querySelector('.wrParentBody')).toBeNull() // no description, no keywords: only its title
-    expect(within(clu).queryByRole('list')).toBeNull()
+    expect(clu.querySelector('.wrParentBody')).toBeNull() // no description, no keywords of its own: its title and its name as a keyword (SR2)
+    expect(within(within(clu).getByRole('list')).getAllByRole('listitem').map(i => i.textContent)).toEqual(['Household'])
     fireEvent.click(within(cat).getByRole('button', { name: 'Expand Romance' }))
     expect(cat).toHaveClass('wrParent--open')
     expect(within(cat).getByText('Two people, slowly.')).toHaveClass('wrParentBody') // the whole of it
@@ -1340,7 +1340,7 @@ describe('the child rows of an editor', () => {
   it('show all the keywords and the description of a subcategory under a category', () => {
     render(<Editor start={rich(startingPlot())} focused="cat" />)
     const sub = row('Slow burn')
-    expect(within(within(sub).getByRole('list', { name: 'Keywords of Slow burn' })).getAllByRole('listitem').map(i => i.textContent)).toEqual(['k1', 'k2', 'k3', 'k4', 'k5'])
+    expect(within(within(sub).getByRole('list', { name: 'Keywords of Slow burn' })).getAllByRole('listitem').map(i => i.textContent)).toEqual(['Slow burn', 'k1', 'k2', 'k3', 'k4', 'k5'])
     expect(within(sub).getByText('It takes a whole winter.')).toBeInTheDocument()
     expect(within(sub).getByText('1 plotline')).toBeInTheDocument()
   })
@@ -1358,7 +1358,7 @@ describe('the child rows of an editor', () => {
     render(<Editor start={rich(startingPlot())} focused="sub" />)
     const line = row('Meet cute')
     expect(line).toHaveClass('wrChildRow--plotline')
-    expect(within(line).getAllByRole('listitem').map(i => i.textContent)).toEqual(['m1', 'm2', 'm3', 'm4'])
+    expect(within(line).getAllByRole('listitem').map(i => i.textContent)).toEqual(['Meet cute', 'm1', 'm2', 'm3', 'm4'])
     expect(within(line).getByText('They meet.')).toBeInTheDocument()
     fireEvent.click(within(line).getByRole('button', { name: 'Open Meet cute' }))
     expect(screen.getByPlaceholderText('Plotline title')).toHaveValue('Meet cute')

@@ -234,10 +234,11 @@ describe('the keywords toggle', () => {
     expect(keys()).toHaveAttribute('aria-pressed', 'true')
     expect(keys()).toHaveAttribute('aria-label', 'Hide keywords')
     expect(keys()).toHaveClass('wrNavDot--keys', 'wrNavDot--on')
-    expect(chips(row(container, 'category'))).toEqual(['cast', 'people'])
-    expect(chips(row(container, 'subcategory'))).toEqual(['brave'])
-    expect(chips(row(container, 'plotline'))).toEqual(['rain', 'train', 'Coat'])
-    expect(chips(row(container, 'cluster'))).toEqual([]) // a node with none has none
+    expect(chips(row(container, 'category'))).toEqual(['Characters', 'cast', 'people']) // the name first (SR2)
+    expect(chips(row(container, 'subcategory'))).toEqual(['Heroes', 'brave'])
+    expect(chips(row(container, 'plotline'))).toEqual(['Ada', 'rain', 'train', 'Coat'])
+    expect(chips(row(container, 'cluster'))).toEqual(['Core']) // a node with none of its own has its name
+    expect(row(container, 'plotline').querySelector('.wrNavChip')).toHaveClass('wrNavChip--name')
     await userEvent.click(keys())
     expect(container.querySelector('.wrNavChip')).toBeNull()
     expect(keys()).not.toHaveClass('wrNavDot--on')
@@ -247,13 +248,13 @@ describe('the keywords toggle', () => {
     const { container } = render(<Nav start={start()} />)
     await userEvent.click(keys())
     const list = within(row(container, 'plotline')).getByRole('list', { name: 'Keywords of Ada' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4)
     expect(list.querySelectorAll('button, input, a, [tabindex]')).toHaveLength(0)
     await userEvent.click(within(row(container, 'subcategory')).getByRole('button', { name: 'Heroes' }))
     expect(screen.getByLabelText('focused')).toHaveTextContent('sub')
     await userEvent.click(within(list).getByText('rain'))
     expect(screen.getByLabelText('focused')).toHaveTextContent('sub') // a chip is not a way to open its plotline
-    expect(chips(row(container, 'plotline'))).toEqual(['rain', 'train', 'Coat'])
+    expect(chips(row(container, 'plotline'))).toEqual(['Ada', 'rain', 'train', 'Coat'])
   })
 
   it('puts the chips under the description when it is shown, and under the name when it is not, and each circle works without the other', async () => {
@@ -272,9 +273,9 @@ describe('the keywords toggle', () => {
     expect(container.querySelector('.wrNavChip')).toBeNull()
   })
 
-  it('leaves a row without keywords as one line, and the name still opens the node', async () => {
+  it('leaves a row with no name and no keywords as one line, and the name still opens the node', async () => {
     let opened = 0
-    const { container } = render(<Nav start={start()} onOpen={() => { opened += 1 }} />)
+    const { container } = render(<Nav start={start().map(n => (n.id === 'clu' ? { ...n, title: '' } : n))} onOpen={() => { opened += 1 }} />)
     await userEvent.click(keys())
     expect(row(container, 'cluster')).not.toHaveClass('wrNavRow--stack')
     expect(row(container, 'cluster').querySelector('.wrNavText')).toBeNull()
@@ -283,13 +284,13 @@ describe('the keywords toggle', () => {
     expect(opened).toBe(1)
   })
 
-  it('is dimmed and cannot be pressed while no category, subcategory, cluster or plotline has a keyword', () => {
-    render(<Nav start={start().map(n => ({ ...n, keywords: [] }))} />)
+  it('is dimmed and cannot be pressed while no category, subcategory, cluster or plotline has a keyword or a name', () => {
+    render(<Nav start={start().map(n => ({ ...n, title: '', keywords: [] }))} />)
     expect(keys()).toBeDisabled()
   })
 
   it('can be pressed when only a plotline has a keyword', () => {
-    render(<Nav start={start().map(n => ({ ...n, keywords: n.kind === 'plotline' ? n.keywords : [] }))} />)
+    render(<Nav start={start().map(n => ({ ...n, title: '', keywords: n.kind === 'plotline' ? n.keywords : [] }))} />)
     expect(keys()).toBeEnabled()
   })
 
@@ -301,7 +302,7 @@ describe('the keywords toggle', () => {
     first.unmount()
     const { container } = render(<Nav start={start()} />)
     expect(keys()).toHaveAttribute('aria-pressed', 'true')
-    expect(chips(row(container, 'category'))).toEqual(['cast', 'people'])
+    expect(chips(row(container, 'category'))).toEqual(['Characters', 'cast', 'people'])
     expect(desc()).toHaveAttribute('aria-pressed', 'false')
   })
 })

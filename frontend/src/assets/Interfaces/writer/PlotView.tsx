@@ -8,7 +8,7 @@ import { focusNodeField, useNodeKeys } from '../../../lib/nodeKeys'
 import HueSlider from './HueSlider'
 import { plotColors, plotColorVars } from './plotColors'
 import { isPlaced } from './plotPlacement'
-import { nodeLabel, sortByTitle } from './plotTree'
+import { nodeLabel, sortByTitle, shownKeywords } from './plotTree'
 import { FieldEditor, FieldGroups, type PlotDrag, type PlotUi } from './FieldBlocks'
 import { PlotOutlinePanel } from './PlotOutlinePanel'
 import { PlotNav, plotlineCount } from './PlotNav'
@@ -163,7 +163,10 @@ function LockedCategoryEditor({ w, node }: { w: WriterWorkspace; node: PlotNode 
       <LockedNote node={node} />
       {node.body.trim() !== '' && <div><div className="wrLabel">Description</div><p className="wrLockedText">{node.body}</p></div>}
       <HueField w={w} node={node} />
-      {node.keywords.length > 0 && <p className="wrNavChips" role="list" aria-label={`Keywords of ${nodeLabel(node)}`} style={plotColorVars(colors)}>{node.keywords.map(k => <span key={k} className="wrNavChip" role="listitem">{k}</span>)}</p>}
+      <p className="wrNavChips" role="list" aria-label={`Keywords of ${nodeLabel(node)}`} style={plotColorVars(colors)}>
+        {shownKeywords(node).name && <span className="wrNavChip wrNavChip--name" role="listitem">{shownKeywords(node).name}</span>}
+        {shownKeywords(node).own.map(k => <span key={k} className="wrNavChip" role="listitem">{k}</span>)}
+      </p>
       <LockedFields node={node} />
     </>
   )

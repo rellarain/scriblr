@@ -154,3 +154,29 @@ describe('linkSuggestions', () => {
     expect(linkSuggestions(many.find(n => n.id === 'line')!, many, byId, 'plot')).toHaveLength(12)
   })
 })
+
+describe('the name, its first keyword (SR2)', () => {
+  it('shows the name first with a lock and no remove, and follows a rename', () => {
+    const { rerender } = render(<Field />)
+    const name = screen.getByRole('img', { name: 'Keyword Meet cute: the name, always its first keyword' })
+    expect(name.textContent).toBe('Meet cute')
+    expect(screen.queryByRole('button', { name: 'Remove Meet cute' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit keyword Meet cute' })).toBeNull()
+    rerender(<Field start={plot().map(n => (n.id === 'line' ? { ...n, title: 'Meet again' } : n))} key="renamed" />)
+    expect(screen.getByRole('img', { name: 'Keyword Meet again: the name, always its first keyword' })).toBeInTheDocument()
+  })
+
+  it('adds nothing when the name is typed as a keyword, and shows a stored one that is the name only once', () => {
+    render(<Field start={plot().map(n => (n.id === 'line' ? { ...n, keywords: ['meet CUTE', 'rain'] } : n))} />)
+    expect(screen.queryByRole('button', { name: 'Edit keyword meet CUTE' })).toBeNull()
+    type(box(), 'Meet Cute')
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(of('line').keywords).toEqual(['meet CUTE', 'rain'])
+    expect(box()).toHaveValue('')
+  })
+
+  it('has no name chip for a node with no name yet', () => {
+    render(<Field start={plot().map(n => (n.id === 'line' ? { ...n, title: '' } : n))} />)
+    expect(screen.queryByRole('img', { name: /the name, always its first keyword/ })).toBeNull()
+  })
+})

@@ -41,6 +41,16 @@ export function nodeLabel(node: { title: string; kind: string }): string {
   return node.title.trim() !== '' ? node.title : `Untitled ${node.kind}`
 }
 
+// A node's keywords as they are shown (the shell's round 2, SR2: "the title of a plot node should be an automatic, unremovable keyword"): its name
+// first, set by the name and never taken away (shown, not stored, so it never falls out of step), then its own keywords, leaving out one that is
+// the name again (in any case). A node with no name yet has only its own.
+export function shownKeywords(node: { title: string; keywords: string[] }): { name: string | null; own: string[] } {
+  const name = node.title.trim()
+  if (!name) return { name: null, own: node.keywords }
+  const lower = name.toLowerCase()
+  return { name, own: node.keywords.filter(k => k.trim().toLowerCase() !== lower) }
+}
+
 // Case-insensitive, natural ("Act 2" before "Act 10") title order; blank titles
 // sort last, then by the stored order.
 export function compareByTitle(a: { title: string; order: number }, b: { title: string; order: number }): number {
