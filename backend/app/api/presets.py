@@ -27,6 +27,38 @@ def get_published_presets(root: Path = Depends(get_app_data_storage_root)) -> Pu
     return store.published_presets(root)
 
 
+# ---- the elements' cards (PE3): one for each of the six built-in elements, versioned as a preset is
+
+def _element_action(run, *args) -> PresetCatalog:
+    try:
+        return run(*args)
+    except (store.UnknownElementError, store.UnknownVersionError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except store.NotPublishedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/elements/{element}/publish", response_model=PresetCatalog)
+def publish_element(element: str, root: Path = Depends(get_app_data_storage_root)) -> PresetCatalog:
+    """Publish the element's card: every project's element gets it, locked."""
+    return _element_action(store.publish_element, root, element)
+
+
+@router.post("/elements/{element}/unpublish", response_model=PresetCatalog)
+def unpublish_element(element: str, root: Path = Depends(get_app_data_storage_root)) -> PresetCatalog:
+    return _element_action(store.unpublish_element, root, element)
+
+
+@router.post("/elements/{element}/discard", response_model=PresetCatalog)
+def discard_element_changes(element: str, root: Path = Depends(get_app_data_storage_root)) -> PresetCatalog:
+    return _element_action(store.discard_element_changes, root, element)
+
+
+@router.post("/elements/{element}/restore/{version}", response_model=PresetCatalog)
+def restore_element_version(element: str, version: int, root: Path = Depends(get_app_data_storage_root)) -> PresetCatalog:
+    return _element_action(store.restore_element_version, root, element, version)
+
+
 @router.post("/{preset_id}/publish", response_model=PresetCatalog)
 def publish_preset(preset_id: str, root: Path = Depends(get_app_data_storage_root)) -> PresetCatalog:
     try:

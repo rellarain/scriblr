@@ -17,7 +17,10 @@ import { createMap, deleteMap, getMap, listMaps, listPlaces, putMap, createMapVe
 import { getOutline, putOutline } from './outlineApi'
 import { getPlot, putPlot } from './plotApi'
 import { createProject, deleteProject, getProject, getProjectsOverview, updateProject } from './projectsApi'
-import { discardPresetChanges, getPresets, getPublishedPresets, publishPreset, putPresets, restorePresetVersion, unpublishPreset } from './presetsApi'
+import {
+  discardElementCardChanges, discardPresetChanges, getPresets, getPublishedPresets, publishElementCard, publishPreset, putPresets, restoreElementCardVersion,
+  restorePresetVersion, unpublishElementCard, unpublishPreset,
+} from './presetsApi'
 import { listPublications, publishChapter } from './publicationFetch'
 import { clearCompleted, enrol, getTraining, leave, recordAttempt, recordExercises, saveTrainingContent, setCompleted } from './trainingApi'
 
@@ -105,6 +108,10 @@ const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ['unpublishPreset', () => unpublishPreset(ID), 'POST', `/api/presets/${ESC}/unpublish`],
   ['discardPresetChanges', () => discardPresetChanges(ID), 'POST', `/api/presets/${ESC}/discard`],
   ['restorePresetVersion', () => restorePresetVersion(ID, 3), 'POST', `/api/presets/${ESC}/restore/3`],
+  ['publishElementCard', () => publishElementCard('character'), 'POST', '/api/presets/elements/character/publish'],
+  ['unpublishElementCard', () => unpublishElementCard('character'), 'POST', '/api/presets/elements/character/unpublish'],
+  ['discardElementCardChanges', () => discardElementCardChanges('theme'), 'POST', '/api/presets/elements/theme/discard'],
+  ['restoreElementCardVersion', () => restoreElementCardVersion('theme', 2), 'POST', '/api/presets/elements/theme/restore/2'],
   ['putMomentDraft', () => putMomentDraft(ID, ID, ID, 'Text'), 'PUT', `/api/projects/${ESC}/draft/chapter/${ESC}/moment/${ESC}`, { outlineNodeId: ID, body: 'Text' }],
 ]
 

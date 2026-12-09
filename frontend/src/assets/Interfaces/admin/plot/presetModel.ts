@@ -416,7 +416,10 @@ export type PresetStatus = 'live' | 'pending' | 'never' | 'off'
 
 // live: published and the draft matches it. pending: published, with changes in the draft. never: not published yet.
 // off: was published, now unpublished.
-export function statusOf(entry: PresetEntry): PresetStatus {
+// What has versions: a preset, or an element's card (PE3).
+export type Versioned = Pick<PresetEntry, 'draft' | 'published' | 'history' | 'nextVersion'>
+
+export function statusOf(entry: Versioned): PresetStatus {
   if (entry.published) return sameContent(entry.draft, entry.published.content) ? 'live' : 'pending'
   return entry.history.length > 0 ? 'off' : 'never'
 }
@@ -519,8 +522,9 @@ function describeNew(card: PresetCard): string {
   return parts.length ? `, ${parts.join(' and ')} on it` : ''
 }
 
-// What publishing `after` changes against the version now published (`before`; null when there is none).
-export function describeChanges(before: PresetContent | null, after: PresetContent): Changes {
+// What publishing `after` changes against the version now published (`before`; null when there is none). `what` names the whole when it is new
+// (an element's card says "the card", PE3).
+export function describeChanges(before: PresetContent | null, after: PresetContent, what = 'the preset'): Changes {
   const next = normalizeContent(after)
   const out: Changes = { added: [], changed: [], removed: [] }
   if (!before) {
@@ -529,7 +533,7 @@ export function describeChanges(before: PresetContent | null, after: PresetConte
       n.subcategories && plural(n.subcategories, 'subcategory'), n.clusters && plural(n.clusters, 'cluster'),
       n.fields && plural(n.fields, 'field'), n.fieldsets && plural(n.fieldsets, 'fieldset'),
     ].filter(Boolean)
-    out.added.push(parts.length ? `the preset, with ${parts.join(', ')}` : 'the preset')
+    out.added.push(parts.length ? `${what}, with ${parts.join(', ')}` : what)
     return out
   }
   const prev = normalizeContent(before)

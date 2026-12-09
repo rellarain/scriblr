@@ -208,3 +208,97 @@ def test_the_sync_of_the_element_nodes_is_steady_and_mends_a_wrong_kind() -> Non
     odd = [PlotNode(id="el-items", kind="category", parentId=None, order=3, title="Stuff")]
     mended, changed = plot_elements.sync_element_nodes(odd)
     assert changed and [(n.kind, n.title, n.element, n.order) for n in mended if n.id == "el-items"] == [("element", "Items", "items", 1)]
+
+
+
+# --------------------------------------------------------------------------- the admin's element (PE3)
+
+CHARACTER_CARD = {
+    "description": "Everyone the story follows.",
+    "keywords": ["cast", "people"],
+    "fields": [{"name": "Role", "kind": "dropdown", "options": ["Protagonist", "Foil"]}, "Want"],
+    "fieldsets": [{"name": "Voice", "fields": ["Speech"]}],
+}
+
+
+def _publish_card(client: TestClient, element: str, card: dict) -> None:
+    body = {"presets": [], "elements": [{"element": element, "draft": {"name": "", "subcategories": [], **card}}]}
+    assert client.put("/api/presets", json=body).status_code == 200
+    assert client.post(f"/api/presets/elements/{element}/publish").status_code == 200
+
+
+def test_a_published_elements_card_stands_locked_in_every_projects_element_beside_the_writers_own(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Orchard"}).json()["projectId"]
+    tree = client.get(f"/api/projects/{pid}/plot").json()
+    for n in tree["nodes"]:
+        if n["id"] == "el-character":
+            n.update(body="The Ashbys first.", keywords=["the Ashbys"], customFieldDefs=[{"id": "f-debts", "name": "Debts owed"}])
+    client.put(f"/api/projects/{pid}/plot", json=tree)
+
+    _publish_card(client, "character", CHARACTER_CARD)
+    el = _plot(client, pid)["el-character"]
+    assert (el["adminBody"], el["adminKeywords"], el["body"], el["keywords"]) == (
+        "Everyone the story follows.", ["cast", "people"], "The Ashbys first.", ["the Ashbys"])
+    assert [(f["id"], f["name"], f["locked"], f["setId"]) for f in el["customFieldDefs"]] == [
+        ("el-character-f-role", "Role", True, None), ("el-character-f-want", "Want", True, None),
+        ("el-character-f-speech", "Speech", True, "el-character-s-voice"), ("f-debts", "Debts owed", False, None)]
+    assert [o["label"] for o in el["customFieldDefs"][0]["options"]] == ["Protagonist", "Foil"]
+    assert [(s["id"], s["name"], s["locked"]) for s in el["customFieldSets"]] == [("el-character-s-voice", "Voice", True)]
+    # another element, and a project made after, have only what is theirs
+    assert _plot(client, pid)["el-theme"]["adminBody"] is None
+    later = client.post("/api/projects", json={"title": "Later"}).json()["projectId"]
+    assert _plot(client, later)["el-character"]["adminKeywords"] == ["cast", "people"]
+
+
+def test_the_admins_parts_of_an_element_come_back_after_a_save_and_the_writers_stay(client: TestClient) -> None:
+    _publish_card(client, "character", CHARACTER_CARD)
+    pid = client.post("/api/projects", json={"title": "Orchard"}).json()["projectId"]
+    tree = client.get(f"/api/projects/{pid}/plot").json()
+    for n in tree["nodes"]:
+        if n["id"] == "el-character":
+            n["adminBody"], n["adminKeywords"] = "Changed by the writer", []
+            n["customFieldDefs"] = [{**f, "name": "Renamed"} for f in n["customFieldDefs"][1:]] + [{"id": "f-own", "name": "Mine", "locked": True}]
+            n["customFieldSets"] = []
+    saved = {n["id"]: n for n in client.put(f"/api/projects/{pid}/plot", json=tree).json()["nodes"]}
+    el = saved["el-character"]
+    assert (el["adminBody"], el["adminKeywords"]) == ("Everyone the story follows.", ["cast", "people"])
+    # the admin's three are back as the admin has them; a field the writer marked locked (not one of the admin's, answered by nothing) goes
+    assert [f["name"] for f in el["customFieldDefs"]] == ["Role", "Want", "Speech"]
+    assert [s["name"] for s in el["customFieldSets"]] == ["Voice"]
+
+
+def test_an_unpublished_card_leaves_only_the_fields_something_answers_as_the_writers(client: TestClient) -> None:
+    _publish_card(client, "character", CHARACTER_CARD)
+    pid = client.post("/api/projects", json={"title": "Orchard"}).json()["projectId"]
+    tree = client.get(f"/api/projects/{pid}/plot").json()
+    # a plotline under the element answers Speech (in the set Voice)
+    tree["nodes"] += [{"id": "cat", "kind": "category", "parentId": None, "order": 9, "title": "Leads", "element": "character"},
+                      {"id": "wren", "kind": "plotline", "parentId": "cat", "order": 0, "title": "Wren"},
+                      {"id": "ans", "kind": "plotpoint", "parentId": "wren", "order": 0, "title": "Clipped", "fieldId": "el-character-f-speech"}]
+    client.put(f"/api/projects/{pid}/plot", json=tree)
+
+    assert client.post("/api/presets/elements/character/unpublish").status_code == 200
+    el = _plot(client, pid)["el-character"]
+    assert (el["adminBody"], el["adminKeywords"]) == (None, [])
+    assert [(f["name"], f["locked"], f["setId"]) for f in el["customFieldDefs"]] == [("Speech", False, "el-character-s-voice")]
+    assert [(s["name"], s["locked"]) for s in el["customFieldSets"]] == [("Voice", False)]
+
+    # published again, Speech is the admin's once more, its answer still in it
+    assert client.post("/api/presets/elements/character/publish").status_code == 200
+    nodes = _plot(client, pid)
+    assert [f["locked"] for f in nodes["el-character"]["customFieldDefs"] if f["name"] == "Speech"] == [True]
+    assert nodes["ans"]["fieldId"] == "el-character-f-speech"
+
+
+def test_the_sync_of_the_admins_parts_is_steady_and_custom_never_has_them() -> None:
+    from app.storage.schema import PresetContent
+    card = PresetContent.model_validate({"name": "", **CHARACTER_CARD})
+    once, changed = plot_elements.sync_element_nodes([], {"character": card, "custom": card})
+    assert changed
+    twice, changed_again = plot_elements.sync_element_nodes(once, {"character": card})
+    assert not changed_again and twice == once
+    custom = next(n for n in once if n.id == "el-custom")
+    assert (custom.adminBody, custom.adminKeywords, custom.customFieldDefs) == (None, [], [])
+    # the catalog could not be read: the six keep their admin parts as they are
+    kept, changed = plot_elements.sync_element_nodes(once, None)
+    assert not changed and kept == once

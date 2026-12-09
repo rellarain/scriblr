@@ -141,9 +141,12 @@ function LockedNote({ node }: { node: PlotNode }) {
   return <p className="wrLockedNote"><LockIcon size={13} /> Set up by the admin. You add {what} under it.</p>
 }
 
+// What a locked field holds, in words.
+const lockedKindOf = (d: PlotNode['customFieldDefs'][number]) => (d.kind === 'text' ? 'text' : d.kind === 'multi' || d.kind === 'dropdown' ? `a choice: ${(d.options ?? []).map(o => o.label).join(', ')}` : 'plotpoints')
+
 function LockedFields({ node }: { node: PlotNode }) {
   if (node.customFieldDefs.length === 0) return null
-  const kindOf = (d: PlotNode['customFieldDefs'][number]) => (d.kind === 'text' ? 'text' : d.kind === 'multi' || d.kind === 'dropdown' ? `a choice: ${(d.options ?? []).map(o => o.label).join(', ')}` : 'plotpoints')
+  const kindOf = lockedKindOf
   return (
     <div>
       <div className="wrLabel">Fields its plotlines take</div>
@@ -172,6 +175,30 @@ function LockedCategoryEditor({ w, node }: { w: WriterWorkspace; node: PlotNode 
   )
 }
 
+// The admin's fields on an element (PE3): shown, with what each holds, loose ones first and then each fieldset; never changed here (the plotlines
+// under the element answer them).
+function AdminFields({ node, label }: { node: PlotNode; label: string }) {
+  const defs = node.customFieldDefs.filter(d => d.locked)
+  if (defs.length === 0) return null
+  const sets = (node.customFieldSets ?? []).filter(s => s.locked)
+  const loose = defs.filter(d => !sets.some(s => s.id === d.setId))
+  const rows = (list: typeof defs) => <ul className="wrLockedFields">{list.map(d => <li key={d.id}><b>{d.name}</b><span>{lockedKindOf(d)}</span></li>)}</ul>
+  return (
+    <section className="wrFieldGroup wrAdminFields" aria-label="The admin's fields">
+      <div className="wrFieldGroupHead">
+        <span className="wrLabel"><LockIcon size={12} /> From the admin</span>
+        <span className="wrMuted">locked · every project</span>
+      </div>
+      <p className="wrHint">Every plotline under {label} takes them; you answer them there.</p>
+      {loose.length > 0 && rows(loose)}
+      {sets.map(s => {
+        const inSet = defs.filter(d => d.setId === s.id)
+        return inSet.length === 0 ? null : <div key={s.id} className="wrLockedSet"><div className="wrLabel">{s.name}</div>{rows(inSet)}</div>
+      })}
+    </section>
+  )
+}
+
 // The element a node is in, by its category (PE2): its node, when the plot has it.
 const elementAbove = (w: WriterWorkspace, node: PlotNode) => { const cat = categoryOf(node, w.plotNodeById); return cat ? elementNodeOf(cat, w.plotNodeById) : undefined }
 
@@ -187,6 +214,10 @@ function ElementEditor({ w, node, ui }: { w: WriterWorkspace; node: PlotNode; ui
   const custom = element === 'custom'
   const colors = plotColors({ ...node, kind: 'category', hue: null }, w.plotNodeById, w.projectHue)
   const adminBody = (node.adminBody ?? '').trim()
+  const adminFields = node.customFieldDefs.some(d => d.locked)
+  const fromAdmin = adminBody !== '' || (node.adminKeywords ?? []).length > 0 || adminFields
+  // The writer's own fields and fieldsets (the admin's are listed above them, locked).
+  const own = useMemo(() => ({ ...node, customFieldDefs: node.customFieldDefs.filter(d => !d.locked), customFieldSets: (node.customFieldSets ?? []).filter(s => !s.locked) }), [node])
   const cats = sortByTitle((w.plotChildrenByParentId.get(null) ?? []).filter(n => n.kind === 'category' && elementOfCategory(n) === element))
   return (
     <div className="wrCardPanel wrCardPanel--category wrCardPanel--element" data-knode={node.id} style={plotColorVars(colors)}>
@@ -197,14 +228,17 @@ function ElementEditor({ w, node, ui }: { w: WriterWorkspace; node: PlotNode; ui
       </div>
       {custom
         ? <p className="wrHint">Your own element: its description, keywords, fields and fieldsets are yours, and so are its categories.</p>
-        : <p className="wrLockedNote"><LockIcon size={13} /> Set up by the admin, with yours beside it: the admin&apos;s description, keywords and fields are locked; your notes, keywords, fields and values you change.</p>}
+        : fromAdmin
+          ? <p className="wrLockedNote"><LockIcon size={13} /> Set up by the admin, with yours beside it: the admin&apos;s description, keywords and fields are locked; your notes, keywords, fields and values you change.</p>
+          : <p className="wrHint">The admin has not set up {label} yet: its description, keywords and fields here are yours.</p>}
       {adminBody !== '' && <div><div className="wrLabel">Description</div><p className="wrLockedText">{adminBody}</p></div>}
       <div>
         <div className="wrLabel">{adminBody !== '' ? 'Your notes' : 'Description'}</div>
         <DescriptionField w={w} node={node} />
       </div>
       <PlotChipField w={w} node={node} noLinks />
-      <FieldEditor w={w} owner={node} ui={ui} drag={{ ...NO_DRAG, dragFieldId, setDragFieldId, dragSetId, setDragSetId }} />
+      <AdminFields node={node} label={label} />
+      <FieldEditor w={w} owner={own} ui={ui} drag={{ ...NO_DRAG, dragFieldId, setDragFieldId, dragSetId, setDragSetId }} title={adminFields ? 'Your fields' : undefined} />
       <div className="wrChildRows">
         <div className="wrChildRowsHead">
           <span className="wrLabel">Categories</span>

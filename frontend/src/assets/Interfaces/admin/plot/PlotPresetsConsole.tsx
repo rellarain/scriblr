@@ -4,6 +4,7 @@ import { focusNodeField } from '../../../../lib/nodeKeys'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
 import type { PlotElement, PresetEntry } from '../../../../api/types'
+import { ElementCardPane } from './ElementCardPane'
 import { PresetList } from './PresetList'
 import { PresetPane } from './PresetPane'
 import { PresetFileError, downloadTextFile, exportFileName, parsePresetFile, readFileText, serializePresets } from './presetFile'
@@ -31,7 +32,8 @@ function ForChoice({ value, onChange }: { value: PlotElement; onChange: (e: Plot
 interface ImportNotice { tone: 'ok' | 'error'; lines: string[] }
 
 // AUI > Configuration > Plot: the plot presets the Writer's "+ Preset" offers, and (SL4) the categories of the six built-in elements, which stand
-// locked in every project once published; the choice above the list says which. A list of presets and, beside it, the open one as a tree of cards;
+// locked in every project once published; the choice above the list says which. An element chosen shows its own card first (PE3: what every
+// project's element gets, locked), then its categories. A list of presets and, beside it, the open one as a tree of cards;
 // edits save to the draft the way the Writer's do (the Save button, and autosave when the user has turned it on), and each preset is published
 // on its own.
 function PlotPresetsConsole() {
@@ -103,7 +105,7 @@ function PlotPresetsConsole() {
   return (
     <div className="plpPage">
       <div className="plpBar">
-        <h2 className="plpBarTitle">{forElement ? `${ELEMENT_LABEL[element]}: categories` : 'Plot presets'}</h2>
+        <h2 className="plpBarTitle">{forElement ? `The ${ELEMENT_LABEL[element]} element` : 'Plot presets'}</h2>
         <SaveCluster
           status={presets.saveStatus} onSave={() => { void presets.saveNow() }} scope=".plpPage"
           autosave={{ mode: autosaveModeOf(ui), onChange: setAutosaveMode, nextSaveAt: presets.saveCountdown.nextSaveAt, wait: presets.saveCountdown.wait }}
@@ -118,6 +120,8 @@ function PlotPresetsConsole() {
       )}
       <ForChoice value={element} onChange={e => { setElement(e); setSelectedId(null); setListOpen(false) }} />
       <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Import plot presets from a file" onChange={e => void onFile(e)} />
+      {forElement && <ElementCardPane element={element} presets={presets} />}
+      {forElement && <h3 className="plpSubTitle">{ELEMENT_LABEL[element]}: categories</h3>}
       {entries.length === 0 ? (
         <div className="plpEmpty">
           <h3>{forElement ? `No categories in ${ELEMENT_LABEL[element]} yet` : 'No presets yet'}</h3>

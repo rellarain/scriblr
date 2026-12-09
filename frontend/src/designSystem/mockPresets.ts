@@ -1,4 +1,4 @@
-import type { PresetContent, PresetEntry, PublishedPreset, PublishedPresetList } from '../api/types'
+import type { ElementEntry, PlotElement, PresetContent, PresetEntry, PublishedPreset, PublishedPresetList } from '../api/types'
 import { normalizeContent, publishFaults } from '../assets/Interfaces/admin/plot/presetModel'
 
 // A pretend plot presets API (`/api/presets`), shared by the design system's previews (mockBackend.ts) and the tests (test/presetsBackend.ts):
@@ -18,9 +18,25 @@ export function liveEntry(id: string, c: PresetContent, over: Partial<PresetEntr
 export const draftEntry = (id: string, c: PresetContent): PresetEntry => ({ id, draft: c, published: null, history: [], nextVersion: 1 })
 export const presetContent = (name: string, over: Partial<PresetContent> = {}): PresetContent => ({ name, description: '', keywords: [], fields: [], fieldsets: [], subcategories: [], ...over })
 
-export function createMockPresets(initial: PresetEntry[]) {
-  const state = { entries: structuredClone(initial) }
-  const catalog = () => ({ schemaVersion: 2, presets: structuredClone(state.entries) })
+// An element's card (PE3): no name, no subcategories.
+export const elementCard = (over: Partial<PresetContent> = {}): PresetContent => ({ ...presetContent(''), ...over })
+export const elementEntry = (element: PlotElement, draft: PresetContent, over: Partial<ElementEntry> = {}): ElementEntry =>
+  ({ element, draft, published: null, history: [], nextVersion: 1, ...over })
+const ELEMENT_ORDER: PlotElement[] = ['character', 'items', 'setting', 'style', 'conflict', 'theme']
+
+export function createMockPresets(initial: PresetEntry[], elements: ElementEntry[] = []) {
+  const state = { entries: structuredClone(initial), elements: structuredClone(elements) }
+  const catalog = () => ({ schemaVersion: 2, presets: structuredClone(state.entries), elements: structuredClone(state.elements) })
+  // The element's card, made blank the first time it is wanted.
+  function card(element: PlotElement): ElementEntry | null {
+    if (!ELEMENT_ORDER.includes(element)) return null
+    let found = state.elements.find(e => e.element === element)
+    if (!found) {
+      found = elementEntry(element, elementCard())
+      state.elements = [...state.elements, found].sort((a, b) => ELEMENT_ORDER.indexOf(a.element) - ELEMENT_ORDER.indexOf(b.element))
+    }
+    return found
+  }
 
   // `parts` is the path after `/presets`: [], ['published'], [id, 'publish'], [id, 'restore', '2'] ...
   function route(method: string, parts: string[], body: unknown): MockAnswer {
@@ -29,6 +45,10 @@ export function createMockPresets(initial: PresetEntry[]) {
       const drafts = (body as { presets: Array<{ id: string; draft: PresetContent }> }).presets
       const byId = new Map(state.entries.map(e => [e.id, e]))
       state.entries = drafts.map(p => ({ ...(byId.get(p.id) ?? { id: p.id, published: null, history: [], nextVersion: 1 }), draft: normalizeContent(p.draft) }))
+      for (const item of (body as { elements?: Array<{ element: PlotElement; draft: PresetContent }> }).elements ?? []) {
+        const found = card(item.element)
+        if (found) found.draft = { ...normalizeContent(item.draft), name: '', subcategories: [] }
+      }
       return ok(catalog())
     }
     if (parts[0] === 'published' && method === 'GET') {
@@ -36,6 +56,28 @@ export function createMockPresets(initial: PresetEntry[]) {
         presets: state.entries.filter(e => e.published && !e.published.content.element).map(e => ({ id: e.id, version: e.published!.version, publishedAt: e.published!.publishedAt, content: e.published!.content })),
       }
       return ok(list)
+    }
+    if (parts[0] === 'elements' && parts.length >= 3 && method === 'POST') {
+      const entry = card(parts[1] as PlotElement)
+      if (!entry) return fail(404, 'not one of the six built-in elements')
+      if (parts[2] === 'publish') {
+        if (entry.published) entry.history = [entry.published, ...entry.history].slice(0, 10)
+        entry.published = published(entry.nextVersion, entry.draft, new Date().toISOString())
+        entry.nextVersion += 1
+      } else if (parts[2] === 'unpublish') {
+        if (!entry.published) return fail(409, "The element's card is not published.")
+        entry.history = [entry.published, ...entry.history].slice(0, 10)
+        entry.published = null
+      } else if (parts[2] === 'discard') {
+        entry.draft = entry.published ? structuredClone(entry.published.content) : elementCard()
+      } else if (parts[2] === 'restore') {
+        const found = [entry.published, ...entry.history].find(v => v?.version === Number(parts[3]))
+        if (!found) return fail(404, 'no such version')
+        entry.draft = structuredClone(found.content)
+      } else {
+        return fail(404, 'Not found')
+      }
+      return ok(catalog())
     }
     if (parts.length >= 2 && method === 'POST') {
       const entry = state.entries.find(e => e.id === parts[0])
@@ -91,4 +133,17 @@ export function previewPresets(): PresetEntry[] {
     draftEntry('heist', presetContent('Heist crew', { description: 'Excepteur sint occaecat.', keywords: ['crew'], fields: ['Specialty'] })),
     off,
   ]
+}
+
+// The elements' cards the previews open with (PE3): Character's published as v3 with a change in the draft, Conflict's never published.
+export function previewElements(): ElementEntry[] {
+  const character = elementCard({
+    description: 'Everyone the story follows. Each character is a plotline here, and every one of them takes the fields below.', keywords: ['cast', 'people'],
+    fields: [{ name: 'Role', kind: 'dropdown', options: ['Protagonist', 'Antagonist', 'Ally', 'Mentor', 'Foil'] }, { name: 'Want', kind: 'text', options: [] }, { name: 'Need', kind: 'text', options: [] }],
+    fieldsets: [{ name: 'Voice', fields: [{ name: 'Speech', kind: 'text', options: [] }, 'Habits'] }],
+  })
+  const live = elementEntry('character', character, { nextVersion: 4 })
+  live.published = published(3, { ...character, fieldsets: [] })
+  live.history = [published(2, { ...character, fields: character.fields.slice(0, 2), fieldsets: [] }, '2026-01-05T09:00:00.000Z')]
+  return [live, elementEntry('conflict', elementCard({ description: 'Lorem ipsum dolor sit amet.', fields: ['Stakes'] }))]
 }

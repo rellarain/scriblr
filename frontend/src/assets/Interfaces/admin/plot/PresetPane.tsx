@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PresetContent, PresetEntry, WriterAddKind } from '../../../../api/types'
 import { focusNodeField, useNodeKeys, type NodeKeysAdapter } from '../../../../lib/nodeKeys'
 import { CopyIcon, EyeOffIcon, ExportIcon, HistoryIcon, UndoIcon } from '../../../icons'
@@ -6,12 +6,12 @@ import { PresetTree, type TreeCtx } from './PresetCards'
 import { StatusBadge, presetLabel } from './PresetList'
 import {
   NAME_MAX, ROOT, addCluster, addSubcategory, blankContent, blankFor, countOf, describeChanges, findCard, isBlankCard, nameTaken, publishFaults,
-  removeCard, sameContent, siblingIds, statusOf, updateCard, type MakeId,
+  removeCard, sameContent, siblingIds, statusOf, updateCard, type MakeId, type Versioned,
 } from './presetModel'
 import type { PlotPresets } from './usePlotPresets'
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })
-const plural = (n: number, word: string) => `${n} ${n === 1 ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`}`
+export const when = (iso: string) => new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })
+export const plural = (n: number, word: string) => `${n} ${n === 1 ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`}`
 
 // The preset's name, which refuses a name another preset has (the text is kept while it is typed, and put back when the field is left).
 function PresetNameField({ entry, entries, onRename }: { entry: PresetEntry; entries: PresetEntry[]; onRename: (name: string) => void }) {
@@ -38,17 +38,23 @@ function PresetNameField({ entry, entries, onRename }: { entry: PresetEntry; ent
   )
 }
 
-// The versions of a preset: the one published now, and the ten before it, each of which can be brought back into the draft.
-function VersionsMenu({ entry, onBring }: { entry: PresetEntry; onBring: (version: number) => void }) {
+// The versions of a preset (or an element's card): the one published now, and the ten before it, each of which can be brought back into the draft.
+export function VersionsMenu({ entry, label, onBring, describe }: {
+  entry: Versioned
+  label: string
+  onBring: (version: number) => void
+  // What a version held, in a few words (a preset's: its fields and subcategories).
+  describe?: (content: PresetContent) => string
+}) {
   const versions = [...(entry.published ? [entry.published] : []), ...entry.history]
   return (
-    <div className="plpMenu" role="group" aria-label={`Versions of ${presetLabel(entry)}`}>
+    <div className="plpMenu" role="group" aria-label={`Versions of ${label}`}>
       {versions.map(v => {
         const n = countOf(v.content)
         const current = entry.published?.version === v.version
         return (
           <div className="plpMenuItem" key={v.version}>
-            <span>v{v.version} · {when(v.publishedAt)}<small>{current ? 'Published now' : `${plural(n.fields, 'field')}, ${plural(n.subcategories, 'subcategory')}`}</small></span>
+            <span>v{v.version} · {when(v.publishedAt)}<small>{current ? 'Published now' : describe ? describe(v.content) : `${plural(n.fields, 'field')}, ${plural(n.subcategories, 'subcategory')}`}</small></span>
             {current
               ? <span className="plpBadge">Current</span>
               : <button type="button" className="plpBtn plpBtn--small" onClick={() => onBring(v.version)}>Bring into draft</button>}
@@ -59,8 +65,17 @@ function VersionsMenu({ entry, onBring }: { entry: PresetEntry; onBring: (versio
   )
 }
 
-function PublishDialog({ entry, onCancel, onPublish }: { entry: PresetEntry; onCancel: () => void; onPublish: () => void }) {
-  const changes = useMemo(() => describeChanges(entry.published?.content ?? null, entry.draft), [entry.published, entry.draft])
+export function PublishDialog({ entry, label, note, what, onCancel, onPublish }: {
+  entry: Versioned
+  label: string
+  // What the whole is called when it is new (the preset; an element's card).
+  what?: string
+  // What publishing does, under the changes.
+  note: ReactNode
+  onCancel: () => void
+  onPublish: () => void
+}) {
+  const changes = useMemo(() => describeChanges(entry.published?.content ?? null, entry.draft, what), [entry.published, entry.draft, what])
   const first = useRef<HTMLButtonElement>(null)
   const last = useRef<HTMLButtonElement>(null)
   useEffect(() => { last.current?.focus() }, [])
@@ -70,7 +85,7 @@ function PublishDialog({ entry, onCancel, onPublish }: { entry: PresetEntry; onC
   return (
     <div className="plpScrim">
       <div
-        className="plpDialog" role="dialog" aria-modal="true" aria-label={`Publish ${presetLabel(entry)}`}
+        className="plpDialog" role="dialog" aria-modal="true" aria-label={`Publish ${label}`}
         onKeyDown={e => {
           if (e.key === 'Escape') { e.stopPropagation(); onCancel() }
           if (e.key === 'Tab') {
@@ -79,11 +94,9 @@ function PublishDialog({ entry, onCancel, onPublish }: { entry: PresetEntry; onC
           }
         }}
       >
-        <h3>Publish {presetLabel(entry)} as v{entry.nextVersion}?</h3>
+        <h3>Publish {label} as v{entry.nextVersion}?</h3>
         <ul>{lines.map(l => <li key={l}>{l}</li>)}</ul>
-        <p>{entry.draft.element
-          ? <>Every project&rsquo;s plot gets this version, locked, the next time it opens. What writers added under it stays.</>
-          : <>The Plot sidebar&rsquo;s + Preset list will show this version. Projects that already added {presetLabel(entry)} keep their copy.</>}</p>
+        <p>{note}</p>
         <div className="plpFoot">
           <button type="button" ref={first} className="plpBtn" onClick={onCancel}>Cancel</button>
           <button type="button" ref={last} className="plpBtn plpBtn--primary" onClick={onPublish}>Publish v{entry.nextVersion}</button>
@@ -254,7 +267,7 @@ export function PresetPane({ entry, presets, makeId, onSelect, onRemove, onExpor
             <button type="button" className="plpBtn" disabled={!entry.published} onClick={() => void presets.unpublish(entry.id)}><EyeOffIcon size={13} /> Unpublish</button>
             <span className="plpMenuAnchor" ref={menuRoot}>
               <button type="button" className="plpBtn" aria-expanded={versionsOpen} disabled={versions.length === 0} onClick={() => setVersionsOpen(o => !o)}><HistoryIcon size={13} /> Versions</button>
-              {versionsOpen && <VersionsMenu entry={entry} onBring={bring} />}
+              {versionsOpen && <VersionsMenu entry={entry} label={label} onBring={bring} />}
             </span>
           </div>
           <div className="plpToolGroup">
@@ -288,7 +301,10 @@ export function PresetPane({ entry, presets, makeId, onSelect, onRemove, onExpor
       </fieldset>
       {publishing && (
         <PublishDialog
-          entry={entry} onCancel={() => setPublishing(false)}
+          entry={entry} label={label} onCancel={() => setPublishing(false)}
+          note={entry.draft.element
+            ? <>Every project&rsquo;s plot gets this version, locked, the next time it opens. What writers added under it stays.</>
+            : <>The Plot sidebar&rsquo;s + Preset list will show this version. Projects that already added {label} keep their copy.</>}
           onPublish={() => { setPublishing(false); void presets.publish(entry.id) }}
         />
       )}

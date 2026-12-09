@@ -175,7 +175,7 @@ function FieldsetBox({ set, index, cardId, who, ctx, drag }: {
   )
 }
 
-function Fieldsets({ card, cardId, who, noun, ctx }: { card: PresetCard; cardId: string; who: string; noun: string; ctx: TreeCtx }) {
+function Fieldsets({ card, cardId, who, noun, ctx, note }: { card: PresetCard; cardId: string; who: string; noun: string; ctx: TreeCtx; note?: string }) {
   const sets = setsOf(card)
   const drag = useReorder<number>(
     (from, before) => ctx.edit(c => moveFieldsetTo(c, cardId, from, before), true),
@@ -184,7 +184,7 @@ function Fieldsets({ card, cardId, who, noun, ctx }: { card: PresetCard; cardId:
   const full = sets.length >= FIELDSETS_MAX
   return (
     <div>
-      <div className="plpLabel">Fieldsets <span>each becomes a named group of fields on the new {noun}</span></div>
+      <div className="plpLabel">Fieldsets <span>{note ?? `each becomes a named group of fields on the new ${noun}`}</span></div>
       {sets.length > 0 && (
         <div className="plpSets" ref={drag.listRef}>
           <DragGap rect={drag.gap} />
@@ -203,16 +203,20 @@ function Fieldsets({ card, cardId, who, noun, ctx }: { card: PresetCard; cardId:
 
 // ---- a card ----
 
-function CardBody({ kind, card, cardId, ctx }: { kind: CardKind; card: PresetCard; cardId: string; ctx: TreeCtx }) {
-  const noun = kind === 'category' ? 'preset' : kind
-  const who = kind === 'category' ? 'Preset' : KIND_LABEL[kind]
+// A card's description, keywords, fields and fieldsets. An element's card (PE3) passes its own words: `who` names it in the labels, `noun` in the
+// hints, `placeholder`, `fieldsNote` and `setsNote` say what its description, fields and fieldsets are for.
+export function CardBody({ kind, card, cardId, ctx, who: whoAs, noun: nounAs, placeholder, fieldsNote, setsNote }: {
+  kind: CardKind; card: PresetCard; cardId: string; ctx: TreeCtx; who?: string; noun?: string; placeholder?: string; fieldsNote?: string; setsNote?: string
+}) {
+  const noun = nounAs ?? (kind === 'category' ? 'preset' : kind)
+  const who = whoAs ?? (kind === 'category' ? 'Preset' : KIND_LABEL[kind])
   return (
     <>
       <div>
         <div className="plpLabel">Description <span>{card.description.length}/{DESCRIPTION_MAX}</span></div>
         <textarea
           className="plpField" rows={2} maxLength={DESCRIPTION_MAX} data-kf="" aria-label={`${who} description`}
-          placeholder="What is this for? Shown beside the preset when you add it."
+          placeholder={placeholder ?? 'What is this for? Shown beside the preset when you add it.'}
           value={card.description} onChange={e => ctx.edit(c => updateCard(c, cardId, { description: e.target.value }))}
         />
       </div>
@@ -225,10 +229,10 @@ function CardBody({ kind, card, cardId, ctx }: { kind: CardKind; card: PresetCar
         />
       </div>
       <div>
-        <div className="plpLabel">Fields <span>each becomes a field on the new {noun}</span></div>
+        <div className="plpLabel">Fields <span>{fieldsNote ?? `each becomes a field on the new ${noun}`}</span></div>
         <FieldChips fields={card.fields} label={`${who} fields`} cardId={cardId} set={null} ctx={ctx} />
       </div>
-      <Fieldsets card={card} cardId={cardId} who={who} noun={noun} ctx={ctx} />
+      <Fieldsets card={card} cardId={cardId} who={who} noun={noun} ctx={ctx} note={setsNote} />
     </>
   )
 }

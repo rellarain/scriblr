@@ -22,6 +22,8 @@ from .schema import (
     PRESET_HISTORY_MAX,
     PRESET_NAME_MAX,
     PRESETS_SCHEMA_VERSION,
+    ADMIN_ELEMENTS,
+    ElementEntry,
     PresetContent,
     PresetDraftList,
     PresetEntry,
@@ -29,6 +31,7 @@ from .schema import (
     PublishedPreset,
     PublishedPresetList,
     PublishedPresetOut,
+    element_card,
     utcnow,
 )
 
@@ -68,6 +71,10 @@ class NotPublishedError(ValueError):
 
 class PublishRefusedError(ValueError):
     """The draft cannot be published as it is; the message says what to fix."""
+
+
+class UnknownElementError(ValueError):
+    """Not one of the six built-in elements (only they have the admin's card)."""
 
 
 def _presets_path(root: Path) -> Path:
@@ -185,6 +192,9 @@ def save_drafts(root: Path, body: PresetDraftList) -> PresetCatalog:
                 entry.draft = item.draft
             entries.append(entry)
         catalog.presets = entries
+        for item in body.elements or []:
+            if item.element in ADMIN_ELEMENTS:
+                _element_entry(catalog, item.element).draft = element_card(item.draft)
 
     return _mutate(root, change)
 
@@ -215,10 +225,7 @@ def publish_preset(root: Path, preset_id: str) -> PresetCatalog:
         for other in catalog.presets:
             if other.id != preset_id and other.published and other.published.content.name.casefold() == entry.draft.name.casefold():
                 raise PublishRefusedError(f"Another preset is already published as {other.published.content.name!r}. Rename this one first.")
-        if entry.published:
-            entry.history = [entry.published, *entry.history][:PRESET_HISTORY_MAX]
-        entry.published = _published(entry.nextVersion, entry.draft)
-        entry.nextVersion += 1
+        _publish(entry)
 
     return _mutate(root, change)
 
@@ -227,11 +234,7 @@ def unpublish_preset(root: Path, preset_id: str) -> PresetCatalog:
     """Take the preset out of the Writer's selector. Its versions are kept, and numbering carries on from them."""
 
     def change(catalog: PresetCatalog) -> None:
-        entry = _entry(catalog, preset_id)
-        if not entry.published:
-            raise NotPublishedError("The preset is not published.")
-        entry.history = [entry.published, *entry.history][:PRESET_HISTORY_MAX]
-        entry.published = None
+        _unpublish(_entry(catalog, preset_id), "The preset is not published.")
 
     return _mutate(root, change)
 
@@ -254,13 +257,77 @@ def restore_version(root: Path, preset_id: str, version: int) -> PresetCatalog:
     """Bring an earlier published version into the draft (it is not published again until Publish)."""
 
     def change(catalog: PresetCatalog) -> None:
-        entry = _entry(catalog, preset_id)
-        versions = [v for v in ([entry.published] if entry.published else []) + entry.history if v.version == version]
-        if not versions:
-            raise UnknownVersionError(f"the preset has no version {version}")
-        entry.draft = versions[0].content.model_copy(deep=True)
+        _restore(_entry(catalog, preset_id), version, "the preset")
 
     return _mutate(root, change)
+
+
+# ---- what a preset and an element's card share: their versions
+
+def _publish(entry: PresetEntry | ElementEntry) -> None:
+    """Freeze the draft as the next version; the one published until now moves to the history."""
+    if entry.published:
+        entry.history = [entry.published, *entry.history][:PRESET_HISTORY_MAX]
+    entry.published = _published(entry.nextVersion, entry.draft)
+    entry.nextVersion += 1
+
+
+def _unpublish(entry: PresetEntry | ElementEntry, refusal: str) -> None:
+    if not entry.published:
+        raise NotPublishedError(refusal)
+    entry.history = [entry.published, *entry.history][:PRESET_HISTORY_MAX]
+    entry.published = None
+
+
+def _restore(entry: PresetEntry | ElementEntry, version: int, what: str) -> None:
+    versions = [v for v in ([entry.published] if entry.published else []) + entry.history if v.version == version]
+    if not versions:
+        raise UnknownVersionError(f"{what} has no version {version}")
+    entry.draft = versions[0].content.model_copy(deep=True)
+
+
+# ---- the elements' cards (PE3)
+
+def _element_entry(catalog: PresetCatalog, element: str) -> ElementEntry:
+    """The element's card, made (blank, in the elements' order) the first time it is wanted."""
+    if element not in ADMIN_ELEMENTS:
+        raise UnknownElementError(f"{element!r} is not one of the six built-in elements")
+    for entry in catalog.elements:
+        if entry.element == element:
+            return entry
+    entry = ElementEntry(element=element)
+    catalog.elements = sorted([*catalog.elements, entry], key=lambda e: ADMIN_ELEMENTS.index(e.element))
+    return entry
+
+
+def publish_element(root: Path, element: str) -> PresetCatalog:
+    """Freeze the element's draft card as its next version: every project's element gets it, locked, the next time its plot is read."""
+    return _mutate(root, lambda catalog: _publish(_element_entry(catalog, element)))
+
+
+def unpublish_element(root: Path, element: str) -> PresetCatalog:
+    """Take the element's card out of every project (what writers put under its fields stays theirs). Its versions are kept."""
+    return _mutate(root, lambda catalog: _unpublish(_element_entry(catalog, element), "The element's card is not published."))
+
+
+def discard_element_changes(root: Path, element: str) -> PresetCatalog:
+    """Put the element's draft card back to the published one, or clear it when none is published."""
+
+    def change(catalog: PresetCatalog) -> None:
+        entry = _element_entry(catalog, element)
+        entry.draft = entry.published.content.model_copy(deep=True) if entry.published else PresetContent()
+
+    return _mutate(root, change)
+
+
+def restore_element_version(root: Path, element: str, version: int) -> PresetCatalog:
+    """Bring an earlier version of the element's card into its draft (not published again until Publish)."""
+    return _mutate(root, lambda catalog: _restore(_element_entry(catalog, element), version, "the element's card"))
+
+
+def published_element_cards(catalog: PresetCatalog) -> dict[str, PresetContent]:
+    """The published card of each built-in element that has one."""
+    return {e.element: e.published.content for e in catalog.elements if e.published}
 
 
 def published_presets(root: Path) -> PublishedPresetList:

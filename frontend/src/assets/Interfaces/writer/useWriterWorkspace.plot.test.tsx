@@ -772,3 +772,39 @@ describe('useWriterWorkspace: links between plot nodes', () => {
     expect(links(get, 'line2')).toEqual(['line'])
   })
 })
+
+describe("useWriterWorkspace: the admin's fields on an element (PE3)", () => {
+  const ELEMENT = plotNode('el-character', 'element', null, 'Character', {
+    element: 'character',
+    customFieldDefs: [
+      { id: 'el-character-f-role', name: 'Role', kind: 'dropdown', options: [{ id: 'o1', label: 'Lead' }], locked: true },
+      { id: 'el-character-f-speech', name: 'Speech', setId: 'el-character-s-voice', locked: true },
+      { id: 'mine', name: 'Mine' },
+    ],
+    customFieldSets: [{ id: 'el-character-s-voice', name: 'Voice', locked: true }],
+  })
+
+  it("never renames, removes, regroups or re-kinds them or their fieldset; the writer's own change as ever", async () => {
+    standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: [...PLOT, ELEMENT] } })
+    const hook = renderHook(() => useWriterWorkspace())
+    await waitFor(() => expect(hook.result.current.projects).toHaveLength(1))
+    await act(async () => { await hook.result.current.openProject('p1') })
+    await waitFor(() => expect(hook.result.current.plotStatus).toBe('idle'))
+    const el = () => hook.result.current.plotNodes.find(n => n.id === 'el-character')!
+    const before = { defs: el().customFieldDefs, sets: el().customFieldSets }
+    const w = () => hook.result.current
+    act(() => { w().renamePlotField('el-character', 'el-character-f-role', 'Renamed') })
+    act(() => { w().removePlotField('el-character', 'el-character-f-role') })
+    act(() => { w().setPlotFieldKind('el-character', 'el-character-f-role', 'text') })
+    act(() => { expect(w().addPlotOption('el-character', 'el-character-f-role', 'Extra')).toBeNull() })
+    act(() => { w().renamePlotOption('el-character', 'el-character-f-role', 'o1', 'Main') })
+    act(() => { w().removePlotOption('el-character', 'el-character-f-role', 'o1') })
+    act(() => { w().setPlotFieldSet('el-character', 'el-character-f-speech', null) })
+    act(() => { w().setPlotFieldSet('el-character', 'mine', 'el-character-s-voice') })
+    act(() => { w().renamePlotFieldset('el-character', 'el-character-s-voice', 'Renamed') })
+    act(() => { w().removePlotFieldset('el-character', 'el-character-s-voice') })
+    expect({ defs: el().customFieldDefs, sets: el().customFieldSets }).toEqual(before)
+    act(() => { w().renamePlotField('el-character', 'mine', 'Still mine') })
+    expect(el().customFieldDefs.find(d => d.id === 'mine')?.name).toBe('Still mine')
+  })
+})

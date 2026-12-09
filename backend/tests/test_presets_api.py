@@ -341,3 +341,55 @@ def test_put_refuses_choice_fields_the_plot_editor_could_not_hold(client: TestCl
     ):
         assert save(client, {"id": "a", "draft": {**content("ok"), **over}}).status_code == 422, over
     assert save(client, {"id": "a", "draft": {**content("ok"), "fields": [{"name": "Genre", "kind": "multi", "options": [f"o{i}" for i in range(20)]}]}}).status_code == 200
+
+
+# --------------------------------------------------------------------------- the elements' cards (PE3)
+
+
+def _card(**over) -> dict:
+    return {"name": "", "description": "", "keywords": [], "fields": [], "subcategories": [], **over}
+
+
+def test_an_elements_card_is_saved_beside_the_presets_and_keeps_only_a_cards_parts(client: TestClient) -> None:
+    body = {"presets": [draft("a", "Romance")], "elements": [
+        {"element": "character", "draft": _card(name="Ignored", description="Everyone the story follows.", keywords=["cast"], fields=["Want"],
+                                                 subcategories=[{"id": "s", "name": "Ignored too"}])},
+        {"element": "custom", "draft": _card(description="Custom has no card")},
+    ]}
+    saved = client.put("/api/presets", json=body).json()
+    assert [e["element"] for e in saved["elements"]] == ["character"]
+    card = saved["elements"][0]
+    assert (card["draft"]["name"], card["draft"]["subcategories"], card["draft"]["description"], card["draft"]["fields"]) == (
+        "", [], "Everyone the story follows.", ["Want"])
+    assert (card["published"], card["nextVersion"]) == (None, 1)
+    # a save without the elements (a page from before) keeps them as they are
+    kept = save(client, draft("a", "Romance")).json()
+    assert kept["elements"][0]["draft"]["description"] == "Everyone the story follows."
+
+
+def test_an_elements_card_is_published_unpublished_discarded_and_brought_back_like_a_preset(client: TestClient) -> None:
+    put = lambda description: client.put("/api/presets", json={"presets": [], "elements": [{"element": "theme", "draft": _card(description=description)}]})
+    put("What the story is about.")
+    first = client.post("/api/presets/elements/theme/publish").json()["elements"][0]
+    assert (first["published"]["version"], first["published"]["content"]["description"], first["nextVersion"]) == (1, "What the story is about.", 2)
+    put("What it says.")
+    second = client.post("/api/presets/elements/theme/publish").json()["elements"][0]
+    assert second["published"]["version"] == 2 and [v["version"] for v in second["history"]] == [1]
+    put("Something else")
+    assert client.post("/api/presets/elements/theme/discard").json()["elements"][0]["draft"]["description"] == "What it says."
+    back = client.post("/api/presets/elements/theme/restore/1").json()["elements"][0]
+    assert back["draft"]["description"] == "What the story is about." and back["published"]["version"] == 2
+    off = client.post("/api/presets/elements/theme/unpublish").json()["elements"][0]
+    assert off["published"] is None and [v["version"] for v in off["history"]] == [2, 1]
+    assert client.post("/api/presets/elements/theme/unpublish").status_code == 409
+    assert client.post("/api/presets/elements/theme/discard").json()["elements"][0]["draft"]["description"] == ""
+    assert client.post("/api/presets/elements/theme/restore/9").status_code == 404
+
+
+def test_only_the_six_built_in_elements_have_a_card(client: TestClient) -> None:
+    assert client.post("/api/presets/elements/custom/publish").status_code == 404
+    assert client.post("/api/presets/elements/weather/publish").status_code == 404
+    # one published with nothing drafted is a blank card, made in the elements' order
+    client.post("/api/presets/elements/style/publish")
+    client.post("/api/presets/elements/items/publish")
+    assert [e["element"] for e in client.get("/api/presets").json()["elements"]] == ["items", "style"]

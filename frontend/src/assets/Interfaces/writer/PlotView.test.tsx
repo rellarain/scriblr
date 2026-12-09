@@ -1537,3 +1537,51 @@ describe('an element as a level (PE2): its editor, its fields and values', () =>
     expect(nodes.some(n => n.id === 'el-items')).toBe(true)
   })
 })
+
+describe("the admin's element (PE3): its parts locked in the element's editor", () => {
+  const ADMIN: Partial<PlotNode> = {
+    adminBody: 'Everyone the story follows.', adminKeywords: ['cast'],
+    customFieldDefs: [
+      { id: 'el-character-f-role', name: 'Role', kind: 'dropdown', options: [{ id: 'o1', label: 'Lead' }, { id: 'o2', label: 'Foil' }], locked: true },
+      { id: 'el-character-f-speech', name: 'Speech', kind: 'text', setId: 'el-character-s-voice', locked: true },
+      { id: 'mine', name: 'Debts owed' },
+    ],
+    customFieldSets: [{ id: 'el-character-s-voice', name: 'Voice', locked: true }],
+  }
+  const plot = (character: Partial<PlotNode> = ADMIN): PlotNode[] => syncReferences([
+    ...startingPlot(),
+    ...PLOT_ELEMENTS.map((e, i) => plotNode(`el-${e}`, 'element', null, { title: ELEMENT_LABEL[e], element: e, order: i, ...(e === 'character' ? character : {}) })),
+    plotNode('cast', 'category', null, { title: 'Leads', element: 'character' }),
+    plotNode('wren', 'plotline', 'cast', { title: 'Wren Ashby' }),
+  ])
+  const editor = () => tile('Editor')
+
+  it("lists the admin's fields, each fieldset's under its name, apart from the writer's own, which stay editable", () => {
+    render(<Editor start={plot()} focused="el-character" />)
+    expect(editor().getByText(/Set up by the admin, with yours beside it/)).toBeInTheDocument()
+    const admin = within(editor().getByRole('region', { name: "The admin's fields" }))
+    expect(admin.getByText('Role')).toBeInTheDocument()
+    expect(admin.getByText('a choice: Lead, Foil')).toBeInTheDocument()
+    expect(admin.getByText('Voice')).toBeInTheDocument()
+    expect(admin.getByText('Speech')).toBeInTheDocument()
+    expect(admin.queryByRole('textbox')).toBeNull()
+    const own = within(editor().getByRole('region', { name: 'Your fields' }))
+    expect(own.getByDisplayValue('Debts owed')).toBeInTheDocument()
+    expect(own.queryByDisplayValue('Role')).toBeNull()
+    expect(own.queryByDisplayValue('Voice')).toBeNull()
+  })
+
+  it("gives the plotlines under the element the admin's fields to answer", () => {
+    render(<Editor start={plot()} focused="wren" />)
+    expect(fieldGroups()).toContain('From element: Character')
+    expect(editor().getByText('Role')).toBeInTheDocument()
+    expect(editor().getByText('Debts owed')).toBeInTheDocument()
+  })
+
+  it('says when the admin has not set the element up, and keeps the plain Fields', () => {
+    render(<Editor start={plot({})} focused="el-character" />)
+    expect(editor().getByText('The admin has not set up Character yet: its description, keywords and fields here are yours.')).toBeInTheDocument()
+    expect(editor().queryByRole('region', { name: "The admin's fields" })).toBeNull()
+    expect(editor().getByRole('region', { name: 'Fields' })).toBeInTheDocument()
+  })
+})

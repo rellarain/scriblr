@@ -419,6 +419,9 @@ class PlotCustomFieldDef(BaseModel):
     kind: Optional[PlotFieldKind] = None
     # The choices of a "multi" or "dropdown" field, in order (empty otherwise).
     options: list[PlotFieldOption] = Field(default_factory=list)
+    # The admin's (PE3, on an element node only): put in from the admin's published card for the element (storage/plot_elements.py), shown and
+    # answered but never changed by the writer.
+    locked: bool = False
 
     @field_validator("kind", mode="before")
     @classmethod
@@ -447,6 +450,8 @@ class PlotFieldSet(BaseModel):
 
     id: str
     name: str = ""
+    # The admin's (PE3, on an element node only), as a field's `locked` is.
+    locked: bool = False
 
     @field_validator("name", mode="before")
     @classmethod
@@ -554,6 +559,10 @@ class PlotNode(BaseModel):
     # keywords and fields are put back from the preset whenever the plot is read or saved; the writer adds only `writerAdds` under it.
     locked: bool = False
     writerAdds: list[WriterAddKind] = Field(default_factory=list)
+    # Set only on an "element" node (PE3): the admin's description and keywords from the published card for the element, shown locked before the
+    # writer's own (`body` and `keywords` are then the writer's notes and keywords). Put back whenever the plot is read or saved.
+    adminBody: Optional[str] = None
+    adminKeywords: list[str] = Field(default_factory=list)
     # Set only on a "plotline": the character it is (SL5a, storage/plot_elements.py). Every character of the project has one such plotline in the
     # Character element; its title follows the character's name.
     characterId: Optional[str] = None
@@ -1257,9 +1266,49 @@ class PresetEntry(BaseModel):
     nextVersion: int = 1
 
 
+ADMIN_ELEMENTS: tuple[str, ...] = tuple(e for e in PLOT_ELEMENTS if e != "custom")
+
+
+class ElementEntry(BaseModel):
+    """The admin's card for one of the six built-in elements (the plot elements as a level, PE3): the description, keywords, fields and fieldsets
+    every project's element node gets, locked, once published (storage/plot_elements.py). Drafted, published, unpublished and brought back like a
+    preset; its content is a preset's with no name (the element's) and no subcategories."""
+
+    element: PlotElement
+    draft: PresetContent = Field(default_factory=PresetContent)
+    published: Optional[PublishedPreset] = None
+    history: list[PublishedPreset] = Field(default_factory=list, max_length=PRESET_HISTORY_MAX)
+    nextVersion: int = 1
+
+    @field_validator("element")
+    @classmethod
+    def _built_in(cls, value: str) -> str:
+        if value not in ADMIN_ELEMENTS:
+            raise ValueError("only the six built-in elements have the admin's card")
+        return value
+
+    @field_validator("draft")
+    @classmethod
+    def _only_a_card(cls, value: PresetContent) -> PresetContent:
+        return element_card(value)
+
+
+def element_card(content: PresetContent) -> PresetContent:
+    """An element's card as stored: what a preset's content holds less its name, subcategories, element and what writers may add."""
+    return content.model_copy(update={"name": "", "subcategories": [], "element": None, "writerAdds": ["plotline"]})
+
+
 class PresetCatalog(BaseModel):
     schemaVersion: int = PRESETS_SCHEMA_VERSION
     presets: list[PresetEntry] = Field(default_factory=list, max_length=PRESET_MAX_PRESETS)
+    # The admin's cards for the six built-in elements (PE3), one each at most, made the first time one is saved. Absent before there were any.
+    elements: list[ElementEntry] = Field(default_factory=list, max_length=len(ADMIN_ELEMENTS))
+
+    @field_validator("elements")
+    @classmethod
+    def _one_each(cls, value: list[ElementEntry]) -> list[ElementEntry]:
+        seen: set[str] = set()
+        return [e for e in value if not (e.element in seen or seen.add(e.element))]
 
 
 class PresetDraftIn(BaseModel):
@@ -1267,10 +1316,17 @@ class PresetDraftIn(BaseModel):
     draft: PresetContent
 
 
+class ElementDraftIn(BaseModel):
+    element: PlotElement
+    draft: PresetContent
+
+
 class PresetDraftList(BaseModel):
     """What the admin page saves: just the drafts, in order. Published copies and history are never touched by a save, and a preset left out is deleted."""
 
     presets: list[PresetDraftIn] = Field(default_factory=list, max_length=PRESET_MAX_PRESETS)
+    # The elements' cards (PE3): each one given replaces that element's draft; one left out (or None, a page from before) is kept as it is.
+    elements: Optional[list[ElementDraftIn]] = Field(default=None, max_length=len(PLOT_ELEMENTS))
 
     @model_validator(mode="after")
     def _unique(self) -> "PresetDraftList":

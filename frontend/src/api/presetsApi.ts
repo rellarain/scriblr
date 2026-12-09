@@ -37,3 +37,20 @@ export function discardPresetChanges(presetId: string): Promise<PresetCatalog> {
 export function restorePresetVersion(presetId: string, version: number): Promise<PresetCatalog> {
   return api.post<PresetCatalog>(`/presets/${id(presetId)}/restore/${version}`)
 }
+
+// The elements' cards (PE3): each of the six built-in elements has one, published, unpublished, discarded and brought back as a preset is.
+export function publishElementCard(element: string): Promise<PresetCatalog> {
+  return api.post<PresetCatalog>(`/presets/elements/${id(element)}/publish`)
+}
+
+export function unpublishElementCard(element: string): Promise<PresetCatalog> {
+  return api.post<PresetCatalog>(`/presets/elements/${id(element)}/unpublish`)
+}
+
+export function discardElementCardChanges(element: string): Promise<PresetCatalog> {
+  return api.post<PresetCatalog>(`/presets/elements/${id(element)}/discard`)
+}
+
+export function restoreElementCardVersion(element: string, version: number): Promise<PresetCatalog> {
+  return api.post<PresetCatalog>(`/presets/elements/${id(element)}/restore/${version}`)
+}

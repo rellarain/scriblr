@@ -1,11 +1,11 @@
 import type { PresetEntry } from '../../../../api/types'
 import { CheckIcon, ChevronDownIcon, GripIcon, ImportIcon, ExportIcon, PlusIcon } from '../../../icons'
-import { nudge, statusOf } from './presetModel'
+import { nudge, statusOf, type Versioned } from './presetModel'
 import { useReorder } from './useReorder'
 import DragGap from '../../../../components/DragGap'
 
 // Where a preset stands, in words and in a shape (a tick, a filled dot, a hollow dot, a grey dot), so colour is not what tells them apart.
-export function StatusBadge({ entry }: { entry: PresetEntry }) {
+export function StatusBadge({ entry }: { entry: Versioned }) {
   const status = statusOf(entry)
   if (status === 'live') return <span className="plpBadge"><CheckIcon size={11} /> Published v{entry.published!.version}</span>
   if (status === 'pending') return <span className="plpBadge plpBadge--pending"><span className="plpDot" aria-hidden="true" /> v{entry.published!.version} · unpublished changes</span>

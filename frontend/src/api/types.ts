@@ -368,10 +368,22 @@ export interface PresetEntry {
   nextVersion: number
 }
 
-export interface PresetCatalog { schemaVersion: number; presets: PresetEntry[] }
+// The admin's card for one of the six built-in elements (the plot elements as a level, PE3): the description, keywords, fields and fieldsets
+// every project's element gets, locked, once published. Versioned as a preset is; its content has no name (the element's) and no subcategories.
+export interface ElementEntry {
+  element: PlotElement
+  draft: PresetContent
+  published: PublishedPreset | null
+  history: PublishedPreset[]
+  nextVersion: number
+}
 
-// What a save sends: the drafts in order. Published copies are kept by the server; a preset left out is deleted.
-export interface PresetDraftList { presets: Array<{ id: string; draft: PresetContent }> }
+// `elements`: one card for each built-in element the admin has saved one for (absent before there were any).
+export interface PresetCatalog { schemaVersion: number; presets: PresetEntry[]; elements?: ElementEntry[] }
+
+// What a save sends: the drafts in order. Published copies are kept by the server; a preset left out is deleted. The elements' cards given
+// replace their drafts; one left out is kept.
+export interface PresetDraftList { presets: Array<{ id: string; draft: PresetContent }>; elements?: Array<{ element: PlotElement; draft: PresetContent }> }
 
 // What the Writer's selector reads.
 export interface PublishedPresetOut { id: string; version: number; publishedAt: string; content: PresetContent }

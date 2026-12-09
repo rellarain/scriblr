@@ -17,6 +17,12 @@ then it stays, a plain plotline.
 The elements are nodes too (the plot elements as a level, PE1): every project's plot has one `element` node for each of the seven, at the top
 (`el-<element>`, titled with its name, in the elements' order), made when the plot is read or saved; it holds the element's description,
 keywords, fields, fieldsets and values (plotpoints under it). Another node of that kind, or a second one of an element, goes.
+
+The admin's card for each of the six built-in elements (PE3, `PresetCatalog.elements`), once published, is put in its node whenever the plot is
+read or saved: its description and keywords as `adminBody` and `adminKeywords`, its fields and fieldsets first among the node's, `locked`, with
+ids that follow from the element's and the names (`el-character-f-role`), so the answers keep their field from one version to the next. The
+writer's own description, keywords, fields and fieldsets stay beside them. A field of the admin's no longer published goes, unless something
+answers or fills it: then it stays, unlocked, as the writer's own (and so does its fieldset).
 """
 
 from __future__ import annotations
@@ -55,34 +61,83 @@ def element_node_id(element: str) -> str:
     return f"{ELEMENT_NODE_PREFIX}{element}"
 
 
-def sync_element_nodes(nodes: Iterable[PlotNode]) -> tuple[list[PlotNode], bool]:
+def sync_element_nodes(nodes: Iterable[PlotNode], admin: Optional[dict[str, PresetContent]] = None) -> tuple[list[PlotNode], bool]:
     """`nodes` with one `element` node for each of the seven elements, at the top, titled with its name and in their order (PE1); a node of
     that kind that is not one of them, or a second one, is dropped. What an element node holds (its description, keywords, fields, fieldsets)
-    stays. The second value says whether anything changed."""
+    stays. `admin` is the published card of each built-in element (PE3), put in locked beside the writer's own; None (the catalog could not be
+    read) leaves the six's admin parts as they are. The second value says whether anything changed."""
+    nodes = list(nodes)
+    used = _answered_fields(nodes)
     wanted = {element_node_id(e): (e, i) for i, e in enumerate(PLOT_ELEMENTS)}
     out: list[PlotNode] = []
     seen: set[str] = set()
     changed = False
+
+    def fixed(n: PlotNode, element: str, order: int) -> PlotNode:
+        nonlocal changed
+        # what an element never has: a colour (it is drawn in the project's), links, a flag, the admin's lock (PE3 locks parts of it, not it)
+        fix = {"kind": "element", "parentId": None, "order": order, "title": ELEMENT_LABELS[element], "element": element,
+               "hue": None, "hueRange": None, "links": [], "flag": None, "locked": False, "writerAdds": []}
+        if element == "custom" or admin is not None:
+            fix.update(_admin_parts(n, (admin or {}).get(element) if element != "custom" else None, used))
+        patch = {k: v for k, v in fix.items() if getattr(n, k) != v}
+        if patch:
+            changed = True
+            return n.model_copy(update=patch)
+        return n
+
     for n in nodes:
         if n.id in wanted or n.kind == "element":
             if n.id not in wanted or n.id in seen:
                 changed = True
                 continue
             seen.add(n.id)
-            element, order = wanted[n.id]
-            # what an element never has: a colour (it is drawn in the project's), links, a flag, the admin's lock (PE3 locks parts of it, not it)
-            fix = {"kind": "element", "parentId": None, "order": order, "title": ELEMENT_LABELS[element], "element": element,
-                   "hue": None, "hueRange": None, "links": [], "flag": None, "locked": False, "writerAdds": []}
-            patch = {k: v for k, v in fix.items() if getattr(n, k) != v}
-            if patch:
-                n = n.model_copy(update=patch)
-                changed = True
+            n = fixed(n, *wanted[n.id])
         out.append(n)
     for node_id, (element, order) in wanted.items():
         if node_id not in seen:
-            out.append(PlotNode(id=node_id, kind="element", parentId=None, order=order, title=ELEMENT_LABELS[element], element=element))
+            out.append(fixed(PlotNode(id=node_id, kind="element", parentId=None, order=order, title=ELEMENT_LABELS[element], element=element), element, order))
             changed = True
     return out, changed
+
+
+def _answered_fields(nodes: list[PlotNode]) -> set[str]:
+    """The fields something answers or fills: a value (plotpoint) in it, or a plotline's old-style answer."""
+    used = {n.fieldId for n in nodes if n.kind == "plotpoint" and n.fieldId}
+    for n in nodes:
+        used.update(n.customFieldValues)
+    return used
+
+
+def _admin_parts(node: PlotNode, card: Optional[PresetContent], used: set[str]) -> dict:
+    """What an element node's admin parts should be (PE3): the card's description, keywords, and fields and fieldsets (locked, first), then the
+    writer's own. A locked field the card no longer has stays, unlocked, when something answers it; otherwise it goes."""
+    defs, sets = _fields(node.id, card) if card else ([], [])
+    defs = [d.model_copy(update={"locked": True}) for d in defs]
+    sets = [s.model_copy(update={"locked": True}) for s in sets]
+    admin_defs = {d.id for d in defs}
+    admin_sets = {s.id for s in sets}
+    own_defs: list[PlotCustomFieldDef] = []
+    for d in node.customFieldDefs:
+        if d.id in admin_defs:
+            continue
+        if d.locked:
+            if d.id not in used:
+                continue
+            d = d.model_copy(update={"locked": False})
+        own_defs.append(d)
+    kept_in = {d.setId for d in own_defs if d.setId}
+    own_sets = [s if not s.locked else s.model_copy(update={"locked": False})
+                for s in node.customFieldSets if s.id not in admin_sets and (not s.locked or s.id in kept_in)]
+    own_sets = own_sets[:max(0, PLOT_MAX_FIELDSETS - len(sets))]
+    known_sets = admin_sets | {s.id for s in own_sets}
+    own_defs = [d if d.setId is None or d.setId in known_sets else d.model_copy(update={"setId": None}) for d in own_defs]
+    return {
+        "adminBody": (card.description or None) if card else None,
+        "adminKeywords": list(card.keywords) if card else [],
+        "customFieldDefs": defs + own_defs,
+        "customFieldSets": sets + own_sets,
+    }
 
 
 def _slug(text: str) -> str:
@@ -273,13 +328,14 @@ def synced_plot(root: Path, app_root: Path, project_id: str) -> PlotTree:
     """The project's plot with its seven element nodes, the admin's elements and the characters in it, saved first when they changed. A catalog
     that cannot be read leaves the admin's elements as they are."""
     plot = store.load_plot(root, project_id)
-    nodes, changed = sync_element_nodes(plot.nodes)
     try:
-        catalog = presets_store.load_presets(app_root)
+        catalog: Optional[PresetCatalog] = presets_store.load_presets(app_root)
+    except Exception:  # a broken presets file must not keep the plot from opening
+        catalog = None
+    nodes, changed = sync_element_nodes(plot.nodes, presets_store.published_element_cards(catalog) if catalog else None)
+    if catalog is not None:
         nodes, admin_changed = sync(nodes, admin_nodes(catalog))
         changed = changed or admin_changed
-    except Exception:  # a broken presets file must not keep the plot from opening
-        pass
     readers = {
         "characterId": lambda: [(c.id, c.name) for c in store.list_characters(root, project_id)],
         "itemId": lambda: [(i.id, i.name) for i in store.list_items(root, project_id)],

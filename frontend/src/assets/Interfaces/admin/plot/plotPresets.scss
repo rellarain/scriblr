@@ -195,3 +195,10 @@
   > legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
   > label { display: inline-flex; align-items: center; gap: var(--space-2); }
   .plpWriterAddsOff { opacity: 0.7; } }
+
+// ---- an element's own card (PE3) ----
+// Above its categories, a card like a preset's category (the accent down its side), its name fixed as a heading. The publish dialog covers it.
+.plpElementCard { position: relative; }
+.plpElementName { flex: 1 1 auto; margin: 0; font-size: var(--text-title); font-weight: 600; }
+.plpHint { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
+.plpSubTitle { margin: var(--space-3) 0 0; font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }

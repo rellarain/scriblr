@@ -7,7 +7,7 @@ import type { DraftChapter, ProjectAnalytics } from '../types'
 import type { Holding, ReaderState } from '../api/reader'
 import { createMockSocial } from './mockSocial'
 import { READER_BOOKS, READERS, bookDetailFixture, readerFixture, recommendationsFixture } from './readerFixtures'
-import { createMockPresets, previewPresets } from './mockPresets'
+import { createMockPresets, previewElements, previewPresets } from './mockPresets'
 import { createMockCharacters, seedCharacters } from './mockCharacters'
 import { createMockItems, mockItemKinds, seedItems } from './mockItems'
 import { createMockMaps, seedMaps } from './mockMaps'
@@ -204,7 +204,7 @@ export function createMockBackend() {
   const notices = createMockNotifications()
   const socialRoute = createMockSocial(() => reader, next => { reader = next })
   // The plot presets the admin page edits and the Plot sidebar's "+ Preset" offers.
-  const presets = createMockPresets(previewPresets())
+  const presets = createMockPresets(previewPresets(), previewElements())
   // Learning: the sample courses, two enrolled in and one article and its practice done, so the Desk's Continue and a course's Home have something on them.
   const training = createMockLearning(undefined, {
     ...emptyProgress(),

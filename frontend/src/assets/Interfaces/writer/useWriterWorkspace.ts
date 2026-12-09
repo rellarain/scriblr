@@ -1081,40 +1081,52 @@ export function useWriterWorkspace() {
     if (made.id) commitPlot(made.nodes, true)
     return made.id
   }
+  // The admin's fields and fieldsets on an element (PE3) are never changed here (the server puts them back as the admin has them anyway).
+  const ownerOf = (ownerId: string) => plotNodesRef.current.find(n => n.id === ownerId)
+  const adminField = (ownerId: string, fieldId: string) => ownerOf(ownerId)?.customFieldDefs.find(d => d.id === fieldId)?.locked === true
+  const adminSet = (ownerId: string, setId: string | null) => setId !== null && (ownerOf(ownerId)?.customFieldSets ?? []).some(s => s.id === setId && s.locked === true)
   function renamePlotFieldset(ownerId: string, setId: string, name: string) {
+    if (adminSet(ownerId, setId)) return
     commitPlot(renameFieldset(plotNodesRef.current, ownerId, setId, name), false)
   }
   function movePlotFieldset(ownerId: string, setId: string, beforeId: string | null) {
     commitPlot(moveFieldset(plotNodesRef.current, ownerId, setId, beforeId), true)
   }
   function removePlotFieldset(ownerId: string, setId: string) {
+    if (adminSet(ownerId, setId)) return
     commitPlot(deleteFieldset(plotNodesRef.current, ownerId, setId), true)
   }
   // List a field under a set (null: take it out), at the end of that group or before `beforeFieldId`.
   function setPlotFieldSet(ownerId: string, fieldId: string, setId: string | null, beforeFieldId: string | null = null, atEnd = false) {
+    if (adminField(ownerId, fieldId) || adminSet(ownerId, setId)) return
     const next = setFieldSet(plotNodesRef.current, ownerId, fieldId, setId, beforeFieldId, atEnd)
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
   function renamePlotField(ownerId: string, fieldId: string, name: string) {
+    if (adminField(ownerId, fieldId)) return
     commitPlot(renameField(plotNodesRef.current, ownerId, fieldId, name), false)
   }
   function movePlotField(ownerId: string, fieldId: string, beforeId: string | null) {
     commitPlot(moveField(plotNodesRef.current, ownerId, fieldId, beforeId), true)
   }
   function removePlotField(ownerId: string, fieldId: string) {
+    if (adminField(ownerId, fieldId)) return
     commitPlot(deleteField(plotNodesRef.current, ownerId, fieldId, outlineMap()), true)
   }
   // Choice fields (plotAnswers.ts): the kind of a field (while it has no values), its options, and a node's answers.
   function setPlotFieldKind(ownerId: string, fieldId: string, kind: PlotFieldKind) {
+    if (adminField(ownerId, fieldId)) return
     const next = setFieldKind(plotNodesRef.current, ownerId, fieldId, kind)
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
   function addPlotOption(ownerId: string, fieldId: string, label: string): string | null {
+    if (adminField(ownerId, fieldId)) return null
     const made = addOption(plotNodesRef.current, ownerId, fieldId, label)
     if (made.id) commitPlot(made.nodes, true)
     return made.id
   }
   function renamePlotOption(ownerId: string, fieldId: string, optionId: string, label: string) {
+    if (adminField(ownerId, fieldId)) return
     commitPlot(renameOption(plotNodesRef.current, ownerId, fieldId, optionId, label), false)
   }
   function movePlotOption(ownerId: string, fieldId: string, optionId: string, beforeId: string | null) {
@@ -1123,6 +1135,7 @@ export function useWriterWorkspace() {
   }
   // Takes the answers that use the option with it (the editor asks first when they are placed).
   function removePlotOption(ownerId: string, fieldId: string, optionId: string) {
+    if (adminField(ownerId, fieldId)) return
     commitPlot(removeOption(plotNodesRef.current, ownerId, fieldId, optionId), true)
   }
   function togglePlotOption(holderId: string, fieldId: string, optionId: string, on: boolean) {

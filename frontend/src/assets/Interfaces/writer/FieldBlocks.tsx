@@ -438,7 +438,8 @@ export function FieldGroups({ w, plotline, ui, drag, showAssigned }: {
 
 // The category, subcategory and cluster editors: the node's own fields, with the values every
 // plotline under it will show.
-export function FieldEditor({ w, owner, ui, drag }: { w: WriterWorkspace; owner: PlotNode; ui: PlotUi; drag: PlotDrag }) {
+// `title`: the group's name (Fields; an element with the admin's fields calls the writer's own Your fields, PE3).
+export function FieldEditor({ w, owner, ui, drag, title = 'Fields' }: { w: WriterWorkspace; owner: PlotNode; ui: PlotUi; drag: PlotDrag; title?: string }) {
   const scope: FieldScope = owner.kind === 'element' ? 'element' : owner.kind === 'category' ? 'category' : owner.kind === 'cluster' ? 'cluster' : 'subcategory'
   const layout = fieldLayout(owner)
   const infoOf = (def: FieldInfo['def']): FieldInfo => ({ def, owner, scope })
@@ -449,9 +450,9 @@ export function FieldEditor({ w, owner, ui, drag }: { w: WriterWorkspace; owner:
   }
   return (
     <div className="wrFieldGroups">
-      <section className="wrFieldGroup" aria-label="Fields">
+      <section className="wrFieldGroup" aria-label={title}>
         <div className="wrFieldGroupHead">
-          <span className="wrLabel">Fields</span>
+          <span className="wrLabel">{title}</span>
           <AddButtons w={w} owner={owner} ui={ui} />
         </div>
         <p className="wrHint">Each value here appears on every plotline under this {owner.kind}.</p>

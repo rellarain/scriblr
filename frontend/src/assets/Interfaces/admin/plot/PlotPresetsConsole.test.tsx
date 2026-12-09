@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PresetContent, PresetEntry } from '../../../../api/types'
+import type { ElementEntry, PresetContent, PresetEntry } from '../../../../api/types'
+import { previewElements } from '../../../../designSystem/mockPresets'
 import { layOutChips } from '../../../../test/chips'
 import { holdTile } from '../../../../test/tileDrag'
 import { content, draftEntry, liveEntry, presetsBackend } from '../../../../test/presetsBackend'
@@ -678,6 +679,7 @@ describe("the elements' categories (SL4)", () => {
     expect(within(list()).getByText('Presets · 3')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'What writers may add here' })).toBeNull()
     await user.click(within(forGroup()).getByRole('button', { name: 'Character' }))
+    expect(screen.getByRole('heading', { name: 'The Character element' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Character: categories' })).toBeInTheDocument()
     expect(within(list()).getByText('Categories · 1')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Preset name' })).toHaveValue('Main cast')
@@ -701,3 +703,68 @@ describe("the elements' categories (SL4)", () => {
   })
 })
 
+describe("an element's own card (PE3)", () => {
+  const forGroup = () => screen.getByRole('group', { name: 'What the presets are for' })
+  const card = () => within(screen.getByRole('region', { name: 'The element: Character' }))
+
+  async function openCard(elements: ElementEntry[] = []) {
+    const backend = presetsBackend(initial(), elements)
+    const user = userEvent.setup()
+    render(<PlotPresetsConsole />)
+    await screen.findByRole('heading', { name: 'Plot presets' })
+    expect(screen.queryByRole('region', { name: /^The element/ })).toBeNull() // Custom has none: it is the writer's
+    await user.click(within(forGroup()).getByRole('button', { name: 'Character' }))
+    return { backend, user }
+  }
+
+  it('shows the card above the categories, drafts its description, keywords and fields, and saves them with the page', async () => {
+    const { backend, user } = await openCard()
+    expect(card().getByRole('heading', { name: 'Character' })).toBeInTheDocument()
+    expect(card().getByText('Not published')).toBeInTheDocument()
+    expect(card().getByText(/Publish it to put it, locked, in every project.s Character element/)).toBeInTheDocument()
+    expect(card().getByText("each becomes a locked fieldset in every project's element")).toBeInTheDocument()
+    await user.type(card().getByRole('textbox', { name: 'Character description' }), 'Everyone the story follows.')
+    await user.type(card().getByRole('textbox', { name: 'Add keyword…' }), 'cast{Enter}')
+    await user.type(card().getByRole('textbox', { name: 'Add field…' }), 'Want{Enter}')
+    expect(within(card().getByRole('group', { name: 'Character fields' })).getByText('Want')).toBeInTheDocument()
+    expect(card().getByText('1 field')).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => expect(backend.elements.map(e => e.element)).toEqual(['character']))
+    expect(backend.elements[0].draft).toMatchObject({ name: '', description: 'Everyone the story follows.', keywords: ['cast'], fields: ['Want'], subcategories: [] })
+    expect(backend.elements[0].published).toBeNull()
+  })
+
+  it('publishes the card on its own, asking first, and then says every project has it', async () => {
+    const { backend, user } = await openCard()
+    await user.type(card().getByRole('textbox', { name: 'Character description' }), 'The cast.')
+    await user.click(card().getByRole('button', { name: /^Publish v1/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Publish the Character element' })
+    expect(dialog).toHaveTextContent(/Every project.s Character element gets this version, locked/)
+    expect(dialog).toHaveTextContent('Added: the card')
+    await user.click(within(dialog).getByRole('button', { name: 'Publish v1' }))
+    await waitFor(() => expect(backend.elements[0].published?.version).toBe(1))
+    expect(backend.elements[0].published?.content.description).toBe('The cast.')
+    expect(card().getByText(/Every project.s Character element has it, locked/)).toBeInTheDocument()
+    expect(card().getByRole('button', { name: /^Publish v2/ })).toBeDisabled()
+    expect(backend.entries.every(e => !e.published || e.id !== 'character')).toBe(true) // the presets are not touched
+  })
+
+  it('discards changes, brings back an earlier version and unpublishes, each on the card alone', async () => {
+    const { backend, user } = await openCard(previewElements())
+    expect(card().getByText(/v3 · unpublished changes/)).toBeInTheDocument()
+    await user.click(card().getByRole('button', { name: /Discard changes/ }))
+    expect(card().getByRole('alertdialog', { name: 'Confirm' })).toHaveTextContent('go back to v3')
+    await user.click(card().getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(backend.elements[0].draft.fieldsets).toEqual([]))
+    await user.click(card().getByRole('button', { name: /Versions/ }))
+    const menu = screen.getByRole('group', { name: 'Versions of the Character element' })
+    expect(menu).toHaveTextContent('2 fields, 0 fieldsets')
+    await user.click(within(menu).getByRole('button', { name: 'Bring into draft' }))
+    await waitFor(() => expect(backend.elements[0].draft.fields).toHaveLength(2))
+    expect(backend.elements[0].published?.version).toBe(3)
+    await user.click(card().getByRole('button', { name: /Unpublish/ }))
+    await waitFor(() => expect(backend.elements[0].published).toBeNull())
+    expect(card().getByText('Unpublished (was v3)')).toBeInTheDocument()
+    expect(card().getByText(/No project gets it now/)).toBeInTheDocument()
+  })
+})

@@ -134,7 +134,7 @@ def test_a_cluster_sits_between_a_subcategory_and_a_plotline_with_its_own_fields
     assert reloaded["cl_1"]["kind"] == "cluster"
     assert reloaded["cl_1"]["parentId"] == "sub_1"
     assert reloaded["cl_1"]["hue"] == 180
-    assert reloaded["cl_1"]["customFieldDefs"] == [{"id": "f1", "name": "Motive", "setId": None, "kind": None, "options": []}]
+    assert reloaded["cl_1"]["customFieldDefs"] == [{"id": "f1", "name": "Motive", "setId": None, "kind": None, "options": [], "locked": False}]
     assert reloaded["pl_1"]["parentId"] == "cl_1"
     assert reloaded["pl_2"]["parentId"] == "sub_1"
 
@@ -149,7 +149,7 @@ def test_fieldsets_round_trip_with_the_fields_listed_under_them(client: TestClie
     ]
     assert client.put(f"/api/projects/{project_id}/plot", json=tree).status_code == 200
     cat = {n["id"]: n for n in client.get(f"/api/projects/{project_id}/plot").json()["nodes"]}["cat_1"]
-    assert cat["customFieldSets"] == [{"id": "set_1", "name": "Looks"}, {"id": "set_2", "name": "Past"}]
+    assert cat["customFieldSets"] == [{"id": "set_1", "name": "Looks", "locked": False}, {"id": "set_2", "name": "Past", "locked": False}]
     assert [(d["id"], d["setId"]) for d in cat["customFieldDefs"]] == [("f1", "set_1"), ("f2", None), ("f3", "set_2")]
 
 
