@@ -9,6 +9,7 @@ import PlotView from './PlotView'
 import { holdTile } from '../../../test/tileDrag'
 import { OUTLINE, outlineNode, placing, plotNode, startingPlot, useFakeWorkspace } from './plotTestWorkspace'
 import { syncReferences } from './plotFields'
+import { ELEMENT_LABEL, PLOT_ELEMENTS } from './plotElements'
 
 function Editor({ start = startingPlot(), focused = 'line', onNodes, outline }: { start?: PlotNode[]; focused?: string; onNodes?: (n: PlotNode[]) => void; outline?: OutlineNode[] }) {
   const { w, plotNodes } = useFakeWorkspace(start, focused, outline)
@@ -1371,7 +1372,8 @@ describe('the Plot console\'s elements (SL3): the top level of the Contents', ()
     plotNode('cast', 'category', null, { title: 'Main cast', element: 'character' }),
     plotNode('wren', 'plotline', 'cast', { title: 'Wren Ashby' }),
   ]
-  const element = (name: string) => tile('Contents').getByRole('button', { name })
+  // An element's fold is its chevron (PE2: its name opens its editor).
+  const element = (name: string) => tile('Contents').getByRole('button', { name: new RegExp(`^(Fold|Unfold) ${name}$`) })
 
   it('lists the six elements the admin sets up, then Custom, each with its plotlines counted, Custom open to begin with', () => {
     render(<Editor start={admin()} focused="cat" />)
@@ -1440,3 +1442,98 @@ describe("the admin's locked nodes (SL4)", () => {
   })
 })
 
+
+describe('an element as a level (PE2): its editor, its fields and values', () => {
+  // The seven element nodes; Conflict holds a field with a value; Tension, a category of Conflict, with a plotline; the starting plot in Custom.
+  const elements = (over: Partial<Record<string, Partial<PlotNode>>> = {}) =>
+    PLOT_ELEMENTS.map((e, i) => plotNode(`el-${e}`, 'element', null, { title: ELEMENT_LABEL[e], element: e, order: i, ...over[e] }))
+  const plot = (over: Partial<Record<string, Partial<PlotNode>>> = {}): PlotNode[] => syncReferences([
+    ...startingPlot(),
+    ...elements({ conflict: { customFieldDefs: [{ id: 'fTurns', name: 'Turning points' }] }, ...over }),
+    plotNode('turn', 'plotpoint', 'el-conflict', { title: 'The tithe falls due', fieldId: 'fTurns' }),
+    plotNode('tension', 'category', null, { title: 'Tension', element: 'conflict', customFieldDefs: [{ id: 'fStakes', name: 'Stakes' }] }),
+    plotNode('poison', 'plotline', 'tension', { title: 'Who poisoned the frost?' }),
+  ])
+  const editor = () => tile('Editor')
+
+  it('opens from its name in the Contents: its kind and fixed name, no Delete, its row chosen', () => {
+    const { container } = render(<Editor start={plot()} focused="cat" />)
+    fireEvent.click(tile('Contents').getByRole('button', { name: 'Conflict' }))
+    expect(editor().getByRole('heading', { name: 'Conflict' })).toBeInTheDocument()
+    expect(editor().getByText('element')).toBeInTheDocument()
+    expect(editor().getByText(/Its name is fixed/)).toBeInTheDocument()
+    const head = container.querySelector('.wrCardPanel--element > .wrCardPanelHead') as HTMLElement
+    expect(within(head).queryByRole('button', { name: 'Delete' })).toBeNull() // the element itself is never deleted (its fields have their own)
+    expect(screen.queryByPlaceholderText(/title$/)).toBeNull() // no title to type
+    expect(container.querySelector('.wrNavRow--element.wrNavRow--active')?.textContent).toContain('Conflict')
+    // its fold still folds
+    expect(tile('Contents').getByRole('button', { name: 'Fold Conflict' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('takes a description, keywords (no links) and fields of its own', () => {
+    let nodes: PlotNode[] = []
+    render(<Editor start={plot()} focused="el-conflict" onNodes={n => { nodes = n }} />)
+    const el = () => nodes.find(n => n.id === 'el-conflict')!
+    fireEvent.change(editor().getByPlaceholderText('Description'), { target: { value: 'What is at stake.' } })
+    expect(el().body).toBe('What is at stake.')
+    const box = editor().getByLabelText('Add a keyword to Conflict')
+    fireEvent.change(box, { target: { value: '@Rom' } })
+    expect(screen.queryByRole('listbox')).toBeNull() // an element links to nothing
+    fireEvent.change(box, { target: { value: 'tension' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(el().keywords).toEqual(['tension'])
+    fireEvent.change(box, { target: { value: 'conflict' } }) // its name again: nothing
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(el().keywords).toEqual(['tension'])
+    fireEvent.click(editor().getByRole('button', { name: /Field$/ }))
+    expect(el().customFieldDefs.length).toBe(2)
+    expect(editor().getByText('Each value here appears on every plotline under this element.')).toBeInTheDocument()
+  })
+
+  it('lists its categories; only Custom adds one', () => {
+    let nodes: PlotNode[] = []
+    const { unmount } = render(<Editor start={plot()} focused="el-conflict" onNodes={n => { nodes = n }} />)
+    expect(editor().getByRole('button', { name: 'Open Tension' })).toBeInTheDocument()
+    expect(editor().getByText(/Its categories are the admin/)).toBeInTheDocument()
+    expect(editor().queryByRole('button', { name: /^Category$/ })).toBeNull()
+    unmount()
+    render(<Editor start={plot()} focused="el-custom" onNodes={n => { nodes = n }} />)
+    expect(editor().getByRole('button', { name: 'Open Romance' })).toBeInTheDocument()
+    expect(editor().getByText(/Your own element/)).toBeInTheDocument()
+    const before = nodes.filter(n => n.kind === 'category').length
+    fireEvent.click(editor().getByRole('button', { name: /^Category$/ }))
+    expect(nodes.filter(n => n.kind === 'category').length).toBe(before + 1)
+    expect(screen.getByPlaceholderText('Category title')).toBeInTheDocument() // the new one is open
+  })
+
+  it("gives a plotline under it the element's fields last, its values as references, and a chip that opens the element", () => {
+    render(<Editor start={plot()} focused="poison" />)
+    expect(fieldGroups()).toEqual(['Plotline fields', 'From category: Tension', 'From element: Conflict'])
+    toggle(/^Expand Turning points/)
+    expect(editor().getByText('The tithe falls due')).toBeInTheDocument()
+    const parents = within(editor().getByRole('group', { name: 'Parents' }))
+    fireEvent.click(parents.getByRole('button', { name: 'Open Conflict' }))
+    expect(editor().getByRole('heading', { name: 'Conflict' })).toBeInTheDocument()
+  })
+
+  it("shows the admin's description and keywords locked, and the writer's notes and keywords beside them", () => {
+    let nodes: PlotNode[] = []
+    render(<Editor start={plot({ conflict: { adminBody: 'Tension and its payoff.', adminKeywords: ['tension'], keywords: ['the frost'] } })} focused="el-conflict" onNodes={n => { nodes = n }} />)
+    expect(editor().getByText('Tension and its payoff.')).toBeInTheDocument()
+    expect(editor().getByText('Your notes')).toBeInTheDocument()
+    expect(editor().getByRole('img', { name: "Keyword tension: the admin's, locked" })).toBeInTheDocument()
+    expect(editor().queryByRole('button', { name: 'Remove tension' })).toBeNull()
+    expect(editor().getByRole('button', { name: 'Remove the frost' })).toBeInTheDocument()
+    const box = editor().getByLabelText('Add a keyword to Conflict')
+    fireEvent.change(box, { target: { value: 'Tension' } }) // the admin's already
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(nodes.find(n => n.id === 'el-conflict')!.keywords).toEqual(['the frost'])
+  })
+
+  it('is never deleted from the keys', () => {
+    let nodes: PlotNode[] = []
+    render(<Editor start={plot()} focused="el-items" onNodes={n => { nodes = n }} />)
+    fireEvent.keyDown(editor().getByPlaceholderText('Description'), { key: 'Delete', ctrlKey: true, shiftKey: true })
+    expect(nodes.some(n => n.id === 'el-items')).toBe(true)
+  })
+})

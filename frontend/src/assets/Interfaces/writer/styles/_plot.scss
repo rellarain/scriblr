@@ -21,12 +21,16 @@
       &:hover { background: var(--ov-sink-2); }
       &.on { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--accent); } } }
   .wrCharLineTiles { min-height: 0; > .charPage { min-height: 480px; } }
-  // The Contents' top level (SL3): the seven elements, each a row of its own (a step deeper than the contents' recess, in the ink, its name in small
-  // capitals with the fold beside it), Custom set apart below the six; folded open, its categories under it.
+  // The Contents' top level (SL3): the seven elements, each a row of its own (a step deeper than the contents' recess, in the ink, its fold, its
+  // tick, its name in small capitals, which opens its editor: PE2), Custom set apart below the six; folded open, its categories under it.
   .wrNavRow.wrNavRow--element { background: var(--ov-sink-2); color: var(--ink); border-radius: var(--radius-button); margin-top: var(--space-2);
-    .wrNavElement { display: inline-flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; text-align: left; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); }
-    .wrNavElementChevron { display: inline-flex; transition: transform 0.12s; } }
+    .wrNavElement { display: inline-flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; text-align: left; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); } }
   .wrNavRow--element.wrNavRow--custom { margin-top: var(--space-5); }
+  // Chosen (its editor open, PE2), an element's row wears the user's accent, never the ink as a fill (colour-zones.md, No black or white ground).
+  .wrNavRow.wrNavRow--element.wrNavRow--active { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent));
+    .wrNavElement { color: inherit; } }
+  // An element's name is fixed: said quietly at the head of its editor.
+  .wrFixedNote { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-small); opacity: 0.9; flex: 0 0 auto; }
   .wrNavNone { margin: var(--space-1) 0 var(--space-2) 14px; font-size: var(--text-small); }
   .wrPlotNavNote { margin: var(--space-4) 0 0; font-size: var(--text-small); color: var(--ink-muted); }
   // Its tiles are one step deeper than the tab's tile (fill-3, their title bars fill-4), as the Schedule console's. The icons in a title bar are 20px at least.

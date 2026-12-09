@@ -9,7 +9,7 @@ import { linksOf } from './plotLinks'
 import { PlotLinkChips } from './PlotChipField'
 import { PresetPicker } from './PresetPicker'
 import { useStoredState } from './storage'
-import { ELEMENT_LABEL, PLOT_ELEMENTS, elementOfCategory } from './plotElements'
+import { ELEMENT_LABEL, PLOT_ELEMENTS, elementNodeId, elementOfCategory } from './plotElements'
 
 // The Plot tool's contents: categories > subcategories > clusters > plotlines, alphabetized, each with a checkbox. A plotline's
 // checkbox ticks that plotline; a group's ticks (or unticks) every plotline under it and shows "some" when only part of it is
@@ -77,8 +77,9 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
     return next
   })
 
-  // The seven elements at the top: a row each (its fold, a tick for every plotline in it, its name, its plotlines counted), and, folded open, its
-  // categories under it; an element of the admin's with none yet says so.
+  // The seven elements at the top: a row each (its fold, a tick for every plotline in it, its name, which opens its editor (PE2), its plotlines
+  // counted; its description and keywords under it when they are shown), and, folded open, its categories under it; an element of the admin's
+  // with none yet says so.
   function elementRows(): React.ReactNode[] {
     return PLOT_ELEMENTS.flatMap(e => {
       const cats = (children.get(null) ?? []).filter(n => n.kind === 'category' && elementOfCategory(n) === e)
@@ -87,17 +88,39 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
       const all = lines.length > 0 && lines.every(l => selected.has(l.id))
       const some = !all && lines.some(l => selected.has(l.id))
       const label = ELEMENT_LABEL[e]
+      const node = w.plotNodeById.get(elementNodeId(e))
+      const active = node !== undefined && node.id === w.focusedPlotNodeId
+      const kw = node ? shownKeywords({ title: node.title, keywords: [...(node.adminKeywords ?? []), ...node.keywords] }) : { name: null, own: [] }
+      const keywords = showKeys && node ? [...(kw.name ? [kw.name] : []), ...kw.own] : []
+      const desc = fullDesc && node ? [node.adminBody ?? '', node.body].filter(s => s.trim() !== '').join('\n') : ''
+      const stacked = keywords.length > 0 || desc !== ''
+      const name = node
+        ? <button type="button" className="wrNavLabel wrNavElement" onClick={() => { w.focusPlotNode(node.id); onElement?.(e, true); onOpenNode?.() }}>{label}</button>
+        : <span className="wrNavLabel wrNavElement">{label}</span>
       return [
-        <div key={`element-${e}`} className={`wrNavRow wrNavRow--element${e === 'custom' ? ' wrNavRow--custom' : ''}`}>
-          <button type="button" className="wrNavLabel wrNavElement" aria-expanded={isOpen} onClick={() => onElement?.(e, !isOpen)}>
-            <span className="wrNavElementChevron" aria-hidden style={{ transform: isOpen ? 'rotate(90deg)' : undefined }}><ChevronRightIcon size={12} /></span>
-            {label}
+        <div key={`element-${e}`} className={`wrNavRow wrNavRow--element${e === 'custom' ? ' wrNavRow--custom' : ''}${active ? ' wrNavRow--active' : ''}${stacked ? ' wrNavRow--stack' : ''}`}>
+          <button
+            type="button" className="wrNavChevron" aria-expanded={isOpen} aria-label={`${isOpen ? 'Fold' : 'Unfold'} ${label}`} title={`${isOpen ? 'Fold' : 'Unfold'} ${label}`}
+            style={{ transform: isOpen ? 'rotate(90deg)' : undefined }} onClick={() => onElement?.(e, !isOpen)}
+          >
+            <ChevronRightIcon size={12} />
           </button>
           <input
             type="checkbox" className="wrNavCheck" aria-label={`Select every plotline of ${label}`} checked={all} disabled={lines.length === 0}
             ref={el => { if (el) el.indeterminate = some }}
             onChange={() => w.togglePlotSelection(lines.map(l => l.id), !all)}
           />
+          {stacked ? (
+            <span className="wrNavText">
+              {name}
+              {desc !== '' && <span className="wrNavDesc">{desc}</span>}
+              {keywords.length > 0 && (
+                <span className="wrNavChips" role="list" aria-label={`Keywords of ${label}`}>
+                  {keywords.map((k, i) => <span key={k} className={i === 0 && kw.name ? 'wrNavChip wrNavChip--name' : 'wrNavChip'} role="listitem">{k}</span>)}
+                </span>
+              )}
+            </span>
+          ) : name}
           <span className="wrNavCount" aria-label={`${lines.length} ${lines.length === 1 ? 'plotline' : 'plotlines'}`}>{lines.length}</span>
         </div>,
         ...(!isOpen ? [] : cats.length > 0 ? rows(null, 0, e) : [

@@ -1233,6 +1233,7 @@ export function useWriterWorkspace() {
   // parent; a plotline keeps its own plotpoints (only its parentId changes).
   function deletePlotNode(nodeId: string) {
     if (plotNodesRef.current.find(n => n.id === nodeId)?.locked) return // the admin's (SL4)
+    if (plotNodesRef.current.find(n => n.id === nodeId)?.kind === 'element') return // the seven elements stay (PE1)
     let prev = plotNodesRef.current
     const target = prev.find(n => n.id === nodeId)
     if (!target) return

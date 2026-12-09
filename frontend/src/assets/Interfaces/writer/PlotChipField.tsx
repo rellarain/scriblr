@@ -81,7 +81,8 @@ export function PlotLinkChips({ node, byId, projectHue, label, look, onOpen }: {
   )
 }
 
-export function PlotChipField({ w, node, label = 'Keywords' }: { w: WriterWorkspace; node: PlotNode; label?: string }) {
+// An element's (PE2) has no links (`noLinks`: @ is no search there), and shows the admin's keywords (PE3) locked after its name.
+export function PlotChipField({ w, node, label = 'Keywords', noLinks = false }: { w: WriterWorkspace; node: PlotNode; label?: string; noLinks?: boolean }) {
   const listId = useId()
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<{ keyword: string; text: string } | null>(null)
@@ -93,7 +94,9 @@ export function PlotChipField({ w, node, label = 'Keywords' }: { w: WriterWorksp
 
   // The box being typed in (a keyword being edited, else the add box) searches for a link while its text starts with @.
   const typed = editing ? editing.text : draft
-  const searching = typed.trimStart().startsWith('@') && !dismissed
+  const searching = !noLinks && typed.trimStart().startsWith('@') && !dismissed
+  const adminKeywords = node.adminKeywords ?? []
+  const taken = (k: string) => [node.title, ...adminKeywords].some(t => t.trim().toLowerCase() === k.trim().toLowerCase())
   const suggestions = searching ? linkSuggestions(node, w.plotNodes, w.plotNodeById, typed.trimStart().slice(1)) : []
   const at = Math.min(active, Math.max(0, suggestions.length - 1))
 
@@ -103,10 +106,10 @@ export function PlotChipField({ w, node, label = 'Keywords' }: { w: WriterWorksp
     setActive(0)
   }
   const addDraft = () => {
-    if (draft.trimStart().startsWith('@')) { if (suggestions[at]) link(suggestions[at].id); return }
+    if (!noLinks && draft.trimStart().startsWith('@')) { if (suggestions[at]) link(suggestions[at].id); return }
     if (!draft.trim()) return
-    // the name is a keyword already
-    if (draft.trim().toLowerCase() !== node.title.trim().toLowerCase()) w.addPlotKeyword(node.id, draft)
+    // the name (and an admin's keyword) is a keyword already
+    if (!taken(draft)) w.addPlotKeyword(node.id, draft)
     setDraft('')
   }
   const saveEdit = () => {
@@ -149,7 +152,12 @@ export function PlotChipField({ w, node, label = 'Keywords' }: { w: WriterWorksp
             <LockIcon size={11} /><span>{shown.name}</span>
           </span>
         )}
-        {shown.own.map(k => (editing?.keyword === k ? (
+        {adminKeywords.map(k => (
+          <span key={`admin-${k}`} className="wrChip wrChip--name wrChip--admin" role="img" aria-label={`Keyword ${k}: the admin's, locked`} title="The admin's keyword: locked">
+            <LockIcon size={11} /><span>{k}</span>
+          </span>
+        ))}
+        {shown.own.filter(k => !adminKeywords.some(a => a.toLowerCase() === k.toLowerCase())).map(k => (editing?.keyword === k ? (
           <span key={k} className="wrChip wrChip--editing">
             <GrowBox value={editing.text} placeholder={k}>
               <input
@@ -172,16 +180,16 @@ export function PlotChipField({ w, node, label = 'Keywords' }: { w: WriterWorksp
           </PlotLinkChip>
         ))}
         <span className="wrChipAdd">
-          <GrowBox value={draft} placeholder="Add keyword or @link…">
+          <GrowBox value={draft} placeholder={noLinks ? 'Add keyword…' : 'Add keyword or @link…'}>
             <input
-              size={1} value={draft} placeholder="Add keyword or @link…" aria-label={`Add a keyword or a link to ${name}`} data-kf="" {...combo(searching && !editing)}
+              size={1} value={draft} placeholder={noLinks ? 'Add keyword…' : 'Add keyword or @link…'} aria-label={noLinks ? `Add a keyword to ${name}` : `Add a keyword or a link to ${name}`} data-kf="" {...combo(searching && !editing)}
               onChange={e => type(e.target.value, setDraft)}
               onKeyDown={e => keys(e, addDraft, () => setDraft(''))}
             />
           </GrowBox>
           <button
-            type="button" aria-label={draft.trimStart().startsWith('@') ? 'Link the first match' : 'Add keyword'} title={draft.trimStart().startsWith('@') ? 'Link the first match' : 'Add keyword'}
-            disabled={draft.trimStart().startsWith('@') ? suggestions.length === 0 || !!editing : !draft.trim()} onClick={addDraft}
+            type="button" aria-label={searching ? 'Link the first match' : 'Add keyword'} title={searching ? 'Link the first match' : 'Add keyword'}
+            disabled={searching ? suggestions.length === 0 || !!editing : !draft.trim()} onClick={addDraft}
           ><PlusIcon size={12} /></button>
         </span>
       </div>

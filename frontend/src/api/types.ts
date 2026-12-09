@@ -99,9 +99,10 @@ export type PlotFieldKind = 'points' | 'multi' | 'dropdown' | 'text'
 // One choice of a multi-select or dropdown field.
 export interface PlotFieldOption { id: string; label: string }
 // A field a node defines. `setId` is the fieldset (a PlotFieldSet of the same node) it is listed under; absent or null = a loose field.
-export interface PlotCustomFieldDef { id: string; name: string; setId?: string | null; kind?: PlotFieldKind | null; options?: PlotFieldOption[] }
+// `locked`: the admin's, on an element (PE3): shown, never changed by the writer.
+export interface PlotCustomFieldDef { id: string; name: string; setId?: string | null; kind?: PlotFieldKind | null; options?: PlotFieldOption[]; locked?: boolean }
 // A named group of the fields a node defines (on a category, subcategory, cluster or plotline); it shows on every plotline under the node as its fields do.
-export interface PlotFieldSet { id: string; name: string }
+export interface PlotFieldSet { id: string; name: string; locked?: boolean }
 export interface PlotNode {
   id: string
   kind: PlotNodeKind
@@ -137,6 +138,9 @@ export interface PlotNode {
   optionId?: string | null
   placements?: PlotPlacement[]
   // Before placements each had their own: set only while placed on a moment (see assignedMomentId).
+  // Element node only (PE3): the admin's description and keywords, locked, shown before the writer's own (`body` is then the writer's notes).
+  adminBody?: string | null
+  adminKeywords?: string[]
   // Category: the element it belongs to (none = Custom, where every category from before there were elements stays). Element node: the element it is.
   element?: PlotElement | null
   // The admin's (SL4): a category, subcategory or cluster of a published element preset, put back as the admin has it whenever the plot is read

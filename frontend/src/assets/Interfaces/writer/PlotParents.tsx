@@ -29,7 +29,7 @@ export function ParentKeywords({ parent, label }: { parent: PlotNode; label: str
   )
 }
 
-export function PlotParents({ node, byId, projectHue, states, onState, onOpen, renderEditor }: {
+export function PlotParents({ node, byId, projectHue, states, onState, onOpen, renderEditor, element }: {
   node: PlotNode
   byId: Map<string, PlotNode>
   // What a category with no colour of its own shows.
@@ -38,12 +38,19 @@ export function PlotParents({ node, byId, projectHue, states, onState, onOpen, r
   onState: (kind: PlotNode['kind'], state: ParentState) => void
   onOpen: (id: string) => void
   renderEditor?: (parent: PlotNode) => ReactNode
+  // The element the node is in (PE2): a chip first, in the project's colour, that opens the element's editor.
+  element?: PlotNode
 }) {
   const parents = plotTrail(node, byId)
-  if (parents.length === 0) return null
+  if (parents.length === 0 && !element) return null
 
   return (
     <div className="wrParents" role="group" aria-label="Parents">
+      {element && (
+        <div className="wrParent wrParent--category wrParent--element" style={plotColorVars(plotColors({ ...element, kind: 'category', hue: null }, byId, projectHue))}>
+          <button type="button" className="wrParentLink" aria-label={`Open ${nodeLabel(element)}`} title={`Open ${nodeLabel(element)}: the element`} onClick={() => onOpen(element.id)}>{nodeLabel(element)}</button>
+        </div>
+      )}
       {parents.map(parent => {
         const label = nodeLabel(parent)
         const body = parent.body.trim()
