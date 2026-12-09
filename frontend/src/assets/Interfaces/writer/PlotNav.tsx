@@ -135,8 +135,8 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
   // Each level of nesting is indented 14px, so a plotline reads as belonging to what it sits directly under.
   function rows(parentId: string | null, depth: number, only: PlotElement | undefined = element): React.ReactNode[] {
     // What a node holds directly comes first: its plotlines, then its subcategories or clusters, each in title order. At the top, only the
-    // element's categories.
-    const here = (children.get(parentId) ?? []).filter(n => n.kind !== 'plotpoint' && (parentId !== null || !only || elementOfCategory(n) === only))
+    // element's categories (never the element's own node: it is the row above them, shown once).
+    const here = (children.get(parentId) ?? []).filter(n => n.kind !== 'plotpoint' && n.kind !== 'element' && (parentId !== null || !only || elementOfCategory(n) === only))
     return [...sortByTitle(here.filter(n => n.kind === 'plotline')), ...sortByTitle(here.filter(n => n.kind !== 'plotline'))]
       .flatMap(node => {
         const kids = (children.get(node.id) ?? []).filter(c => c.kind !== 'plotpoint')

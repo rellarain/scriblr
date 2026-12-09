@@ -1470,6 +1470,17 @@ describe('an element as a level (PE2): its editor, its fields and values', () =>
     expect(tile('Contents').getByRole('button', { name: 'Fold Conflict' })).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('shows each element once in the Contents, its row above its categories, never again among them', () => {
+    const { container } = render(<Editor start={plot()} focused="cat" />)
+    fireEvent.click(tile('Contents').getByRole('button', { name: 'Conflict' })) // unfolds it too
+    expect(tile('Contents').getAllByRole('button', { name: 'Conflict' })).toHaveLength(1)
+    expect(tile('Contents').getByRole('button', { name: 'Tension' })).toBeInTheDocument()
+    fireEvent.click(tile('Contents').getByRole('button', { name: 'Custom' }))
+    expect(tile('Contents').getAllByRole('button', { name: 'Custom' })).toHaveLength(1)
+    expect(container.querySelectorAll('.wrNavRow--element')).toHaveLength(PLOT_ELEMENTS.length)
+    expect(editor().getByRole('heading', { name: 'Custom' })).toBeInTheDocument() // its title opened its editor
+  })
+
   it('takes a description, keywords (no links) and fields of its own', () => {
     let nodes: PlotNode[] = []
     render(<Editor start={plot()} focused="el-conflict" onNodes={n => { nodes = n }} />)
