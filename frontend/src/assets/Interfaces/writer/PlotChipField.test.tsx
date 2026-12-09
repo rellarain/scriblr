@@ -156,10 +156,11 @@ describe('linkSuggestions', () => {
 })
 
 describe('the name, its first keyword (SR2)', () => {
-  it('shows the name first with a lock and no remove, and follows a rename', () => {
+  it('shows the name first, with no lock and no remove, and follows a rename', () => {
     const { rerender } = render(<Field />)
     const name = screen.getByRole('img', { name: 'Keyword Meet cute: the name, always its first keyword' })
     expect(name.textContent).toBe('Meet cute')
+    expect(name.querySelector('svg')).toBeNull() // no lock on it
     expect(screen.queryByRole('button', { name: 'Remove Meet cute' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit keyword Meet cute' })).toBeNull()
     rerender(<Field start={plot().map(n => (n.id === 'line' ? { ...n, title: 'Meet again' } : n))} key="renamed" />)

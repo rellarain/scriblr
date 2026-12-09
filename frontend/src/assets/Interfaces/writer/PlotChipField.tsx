@@ -12,8 +12,8 @@ import { nodeLabel, plotTrail, shownKeywords } from './plotTree'
 // arrows choose). A keyword's text is edited by clicking it (Enter or leaving keeps it, Escape puts it back; edited into one the node already has,
 // the two become one; @ there turns it into a link). A link chip is a keyword chip in the linked node's hue (the user, 2026-11-18: the same padding,
 // corners and brightness as the keywords beside it); it opens that node, and asks before it is taken away (from both ends). The box grows with what is
-// typed and takes a line of its own when it no longer fits beside the chips. The node's name is always its first keyword (SR2): a chip with a lock
-// and no remove, outlined in the ink, which follows a rename; typing the name again adds nothing.
+// typed and takes a line of its own when it no longer fits beside the chips. The node's name is always its first keyword (SR2): a chip with no lock
+// (the user, 2026-12-09) and no remove, outlined in the ink, which follows a rename; typing the name again adds nothing.
 
 const MAX_SUGGESTIONS = 12
 
@@ -149,7 +149,7 @@ export function PlotChipField({ w, node, label = 'Keywords', noLinks = false }: 
       <div className="wrChipRow">
         {shown.name && (
           <span className="wrChip wrChip--name" role="img" aria-label={`Keyword ${shown.name}: the name, always its first keyword`} title="The name: always its first keyword, and it follows a rename">
-            <LockIcon size={11} /><span>{shown.name}</span>
+            <span>{shown.name}</span>
           </span>
         )}
         {adminKeywords.map(k => (
