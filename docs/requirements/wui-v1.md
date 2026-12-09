@@ -190,6 +190,19 @@ The **Shelf** is the level (the page) for managing writing projects. Its project
 - **Today's plot moves under Custom.** Every category a writer has now goes under Custom, unchanged; the admin's plot presets are offered when adding a category in Custom.
 - The mockup (the WUI v1 canvas's page *WUI: the Shelf level (12/6)*, nine boards) was **approved on 2026-12-06**, with the groups answered as above.
 
+**Elements as a level** (the user, 2026-12-09: "the plot elements should retain the functionality of other plot tree levels (keywords, fields, fieldsets, inherited values for children nodes, etc.)"; a round of questions; the mockup on the WUI v1 canvas's page *WUI: plot elements as a level (12/9)*, four boards, approved 2026-12-09):
+
+| Part | Decided |
+|---|---|
+| **What an element has** | What the other levels have, but colour, links and a flag: a **description**, **keywords** (its name the locked first one), **fields** and **fieldsets** that every plotline under it takes (and every subcategory and cluster sees), and **values** in its fields, which every plotline under it holds as **references**, placed on its own, as a category's values are. |
+| **Colour** | None of its own: an element is drawn in the **project's colour**. |
+| **Who fills it** | The six built-in elements: **the admin, plus the writer**. The admin sets the element's description, keywords, fields and fieldsets in AUI (Configuration > Plot, the element's own card above its categories, drafted and published as the categories are); in every project they stand **locked**. The writer adds **their own notes, keywords, fields, fieldsets and values** beside them. **Custom** is the writer's alone. |
+| **The set** | **Fixed**: the seven elements, their names and order stay as they are. |
+| **In the Plot console** | An element pressed in **Contents** opens in the **Editor** like the other levels (its kind, its fixed name, the admin's locked parts and the writer's own, its categories). A plotline (subcategory, cluster) lists its **element's fields last**, after its category's, *from its element*. |
+| **In the data** | Each element is a plot node of its own kind (`element`, one per element in every project, ids `el-<element>`, at the top); a category keeps its `element`, and its parent in the chain of fields and values is its element's node. |
+
+Slices PE0 to PE3 in the roadmap.
+
 ## Outline (Book console)
 
 | Tile | Today | Version 1 |
