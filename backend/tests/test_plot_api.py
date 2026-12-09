@@ -8,7 +8,8 @@ def test_get_and_replace_plot_tree(client: TestClient) -> None:
 
     resp = client.get(f"/api/projects/{project_id}/plot")
     assert resp.status_code == 200
-    assert resp.json()["nodes"] == []
+    # a new project's plot holds only its seven element nodes (PE1)
+    assert [(n["id"], n["kind"]) for n in resp.json()["nodes"]] == [(f"el-{e}", "element") for e in ("character", "items", "setting", "style", "conflict", "theme", "custom")]
 
     tree = resp.json()
     tree["nodes"].append(
@@ -46,10 +47,10 @@ def test_get_and_replace_plot_tree(client: TestClient) -> None:
     )
     resp = client.put(f"/api/projects/{project_id}/plot", json=tree)
     assert resp.status_code == 200
-    assert len(resp.json()["nodes"]) == 3
+    assert len([n for n in resp.json()["nodes"] if n["kind"] != "element"]) == 3
 
     resp = client.get(f"/api/projects/{project_id}/plot")
-    nodes = resp.json()["nodes"]
+    nodes = [n for n in resp.json()["nodes"] if n["kind"] != "element"]
     assert [n["id"] for n in nodes] == ["cat_1", "pl_1", "pp_1"]
     # A plotpoint saved with its one old place holds it as its first placement, and the old field is left empty.
     assert nodes[2]["assignedMomentId"] is None
@@ -395,7 +396,7 @@ def test_a_links_value_that_is_not_a_list_is_cut_not_refused(client: TestClient)
     tree = client.get(f"/api/projects/{project_id}/plot").json()
     tree["nodes"].append({"id": "cat_1", "kind": "category", "parentId": None, "order": 0, "title": "A", "links": "pl_1"})
     assert client.put(f"/api/projects/{project_id}/plot", json=tree).status_code == 200
-    assert client.get(f"/api/projects/{project_id}/plot").json()["nodes"][0]["links"] == []
+    assert {n["id"]: n for n in client.get(f"/api/projects/{project_id}/plot").json()["nodes"]}["cat_1"]["links"] == []
 
 
 def test_a_category_keeps_its_element_and_nothing_else_has_one(client: TestClient) -> None:

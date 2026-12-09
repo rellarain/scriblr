@@ -8,7 +8,8 @@ export const PLOT_MAX_LINKS = 100 // as the server's PLOT_MAX_LINKS
 
 export type LinkKind = Extract<PlotNodeKind, 'category' | 'subcategory' | 'cluster' | 'plotline'>
 export const LINK_KINDS: LinkKind[] = ['category', 'subcategory', 'cluster', 'plotline']
-const linkable = (node: PlotNode) => node.kind !== 'plotpoint'
+// An element has no links (the plot elements as a level: the user's answers), nor a plotpoint.
+const linkable = (node: PlotNode) => node.kind !== 'plotpoint' && node.kind !== 'element'
 
 export const linksOf = (node: PlotNode): string[] => node.links ?? []
 

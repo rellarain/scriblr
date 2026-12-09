@@ -104,4 +104,11 @@ describe('pathLabel and linkChoices', () => {
     expect(linkChoices(nodes.find(n => n.id === 'line')!, nodes).map(c => c.heading)).toEqual(['Clusters', 'Plotlines'])
     expect(linkChoices(nodes.find(n => n.id === 'pt')!, nodes)).toEqual([])
   })
+
+  it('never offers an element, and has nothing to offer one (an element has no links, PE1)', () => {
+    const nodes = [...plot(), plotNode('el-custom', 'element', null, { title: 'Custom', element: 'custom' })]
+    expect(linkChoices(nodes.find(n => n.id === 'line')!, nodes).flatMap(c => c.items.map(i => i.id))).not.toContain('el-custom')
+    expect(linkChoices(nodes.find(n => n.id === 'el-custom')!, nodes)).toEqual([])
+    expect(links(linkNodes(nodes, 'line', 'el-custom'), 'line')).toEqual([])
+  })
 })

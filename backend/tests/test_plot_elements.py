@@ -1,4 +1,5 @@
-"""The admin's plot elements in every project (SL4): an element preset, once published, stands locked in each project's plot."""
+"""The admin's plot elements in every project (SL4): an element preset, once published, stands locked in each project's plot. And the
+elements as nodes (PE1): every project's plot has an element node for each of the seven."""
 
 from fastapi.testclient import TestClient
 
@@ -161,3 +162,49 @@ def test_every_map_of_its_own_is_a_place_of_setting(client: TestClient) -> None:
     assert [(n["mapId"], n["title"], n["parentId"]) for n in places] == [(orchard["id"], "The Glass Orchard", "sys-setting")]
     assert inside["id"] not in {n["mapId"] for n in places}  # a map inside another is opened from it
 
+
+
+ELEMENTS = ("character", "items", "setting", "style", "conflict", "theme", "custom")
+LABELS = ("Character", "Items", "Setting", "Style", "Conflict", "Theme", "Custom")
+
+
+def test_every_plot_has_an_element_node_for_each_of_the_seven_in_their_order(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Orchard"}).json()["projectId"]
+    nodes = [n for n in client.get(f"/api/projects/{pid}/plot").json()["nodes"] if n["kind"] == "element"]
+    assert [(n["id"], n["title"], n["element"], n["parentId"], n["order"]) for n in nodes] == [
+        (f"el-{e}", label, e, None, i) for i, (e, label) in enumerate(zip(ELEMENTS, LABELS))
+    ]
+
+
+def test_an_element_keeps_what_it_holds_but_never_its_own_name_colour_links_or_flag(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Orchard"}).json()["projectId"]
+    tree = client.get(f"/api/projects/{pid}/plot").json()
+    for n in tree["nodes"]:
+        if n["id"] == "el-conflict":
+            n.update(title="Renamed", hue=120, hueRange=60, links=["el-theme"], flag={"type": "review", "note": ""}, locked=True, body="What is at stake.",
+                     keywords=["tension"], customFieldDefs=[{"id": "f-turns", "name": "Turning points", "setId": "s-acts"}],
+                     customFieldSets=[{"id": "s-acts", "name": "Acts"}])
+    # a value of the element's own field: a plotpoint under it, which every plotline under Conflict references
+    tree["nodes"].append({"id": "v1", "kind": "plotpoint", "parentId": "el-conflict", "order": 0, "title": "The frost-tithe falls due", "fieldId": "f-turns"})
+    # a stray element node, and a second Theme, go
+    tree["nodes"] += [{"id": "el-weather", "kind": "element", "parentId": None, "order": 9, "title": "Weather"},
+                      {"id": "el-theme", "kind": "element", "parentId": None, "order": 5, "title": "Theme again"}]
+    saved = client.put(f"/api/projects/{pid}/plot", json=tree).json()["nodes"]
+    by_id = {n["id"]: n for n in saved}
+    el = by_id["el-conflict"]
+    assert (el["title"], el["hue"], el["hueRange"], el["links"], el["flag"], el["locked"]) == ("Conflict", None, None, [], None, False)
+    assert (el["body"], el["keywords"], [f["name"] for f in el["customFieldDefs"]], [s["name"] for s in el["customFieldSets"]]) == (
+        "What is at stake.", ["tension"], ["Turning points"], ["Acts"])
+    assert by_id["v1"]["parentId"] == "el-conflict" and by_id["v1"]["fieldId"] == "f-turns"
+    assert "el-weather" not in by_id
+    assert [n["title"] for n in saved if n["id"] == "el-theme"] == ["Theme"]
+
+
+def test_the_sync_of_the_element_nodes_is_steady_and_mends_a_wrong_kind() -> None:
+    nodes, changed = plot_elements.sync_element_nodes([])
+    assert changed and [n.id for n in nodes] == [f"el-{e}" for e in ELEMENTS]
+    again, changed = plot_elements.sync_element_nodes(nodes)
+    assert not changed and again == nodes
+    odd = [PlotNode(id="el-items", kind="category", parentId=None, order=3, title="Stuff")]
+    mended, changed = plot_elements.sync_element_nodes(odd)
+    assert changed and [(n.kind, n.title, n.element, n.order) for n in mended if n.id == "el-items"] == [("element", "Items", "items", 1)]

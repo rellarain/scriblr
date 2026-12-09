@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode, PlotNode } from '../../../api/types'
 import {
-  BODY_MAX, DEFAULT_FIELD_NAME, FIELDSET_NAME_MAX, MAX_FIELDSETS, SCRAP_FIELD_NAME, TITLE_MAX, addField, addFieldset, addValue,
+  BODY_MAX, chainOf, DEFAULT_FIELD_NAME, FIELDSET_NAME_MAX, MAX_FIELDSETS, SCRAP_FIELD_NAME, TITLE_MAX, addField, addFieldset, addValue,
   canMoveValue, deleteField, deleteFieldset, deleteValue, fieldGroups, fieldLayout, fieldsInOrder, migratePlot, moveField, moveFieldset, moveValue,
   orderValues, renameField, renameFieldset, scopeLayouts, scrapFieldId, setFieldSet, syncReferences, textOf, updateValue, valueHeader, valuesIn,
 } from './plotFields'
@@ -585,5 +585,49 @@ describe('fieldsets', () => {
     // A node with no sets stays as it was (no customFieldSets key is made up).
     expect(find(once, 'plain').customFieldSets).toBeUndefined()
     expect(migratePlot(once, outline, makeId)).toEqual(once)
+  })
+})
+
+describe('an element\'s fields and values (the plot elements as a level, PE1)', () => {
+  // The Conflict element's node holds a field and a value; its category Tension, a subcategory and a plotline under it; and a category of
+  // Custom whose element's node the plot lacks (a plot saved before there were element nodes).
+  function plot(): PlotNode[] {
+    return syncReferences([
+      node('el-conflict', 'element', null, { element: 'conflict', customFieldDefs: [{ id: 'fTurns', name: 'Turning points' }] }),
+      node('turn', 'plotpoint', 'el-conflict', { title: 'The tithe falls due', fieldId: 'fTurns' }),
+      node('tension', 'category', null, { element: 'conflict', customFieldDefs: [{ id: 'fStakes', name: 'Stakes' }] }),
+      node('intrigue', 'subcategory', 'tension'),
+      node('poison', 'plotline', 'intrigue'),
+      node('mine', 'category', null),
+      node('line2', 'plotline', 'mine'),
+    ], outlineById, makeId)
+  }
+
+  it('puts a category\'s element next in its chain, and stops there', () => {
+    const nodes = plot()
+    const index = new Map(nodes.map(n => [n.id, n]))
+    expect(ids(chainOf(find(nodes, 'poison'), index))).toEqual(['poison', 'intrigue', 'tension', 'el-conflict'])
+    expect(ids(chainOf(find(nodes, 'el-conflict'), index))).toEqual(['el-conflict'])
+    // a plot without Custom's element node: the chain ends at the category
+    expect(ids(chainOf(find(nodes, 'line2'), index))).toEqual(['line2', 'mine'])
+  })
+
+  it('lists the element\'s fields last on a plotline, in a group of their own', () => {
+    const nodes = plot()
+    const index = new Map(nodes.map(n => [n.id, n]))
+    const groups = fieldGroups(find(nodes, 'poison'), index)
+    expect(groups.element.map(f => [f.def.name, f.owner.id])).toEqual([['Turning points', 'el-conflict']])
+    expect(groups.category.map(f => f.def.name)).toEqual(['Stakes'])
+    expect(scopeLayouts(find(nodes, 'poison'), index).element.owners.map(o => o.id)).toEqual(['el-conflict'])
+  })
+
+  it('gives every plotline under the element a reference to its values, and none to a plotline of another element', () => {
+    const nodes = plot()
+    const refs = nodes.filter(n => n.kind === 'plotpoint' && n.refId === 'turn')
+    expect(refs.map(r => [r.parentId, r.fieldId])).toEqual([['poison', 'fTurns']])
+    expect(syncReferences(nodes, outlineById, makeId)).toBe(nodes)
+    // a value added to the element later reaches the plotline
+    const more = syncReferences(addValue(nodes, 'el-conflict', 'fTurns', makeId).nodes, outlineById, makeId)
+    expect(more.filter(n => n.parentId === 'poison' && n.refId).length).toBe(2)
   })
 })

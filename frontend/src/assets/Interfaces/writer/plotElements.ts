@@ -11,8 +11,18 @@ export const ELEMENT_LABEL: Record<PlotElement, string> = {
   character: 'Character', items: 'Items', setting: 'Setting', style: 'Style', conflict: 'Conflict', theme: 'Theme', custom: 'Custom',
 }
 
-// A category's element: Custom when it has none.
-export const elementOfCategory = (node: PlotNode): PlotElement => (node.kind === 'category' && node.element ? node.element : 'custom')
+// Every element is a node too (the plot elements as a level, PE1): `el-<element>`, kind 'element', at the top of every project's plot, titled with
+// its name (the backend keeps the seven: storage/plot_elements.py). It holds the element's description, keywords, fields, fieldsets and values; a
+// category keeps its `element`, and its element's node is the next one up in its chain of fields and values (plotFields.ts chainOf).
+export const ELEMENT_NODE_PREFIX = 'el-'
+export const elementNodeId = (element: PlotElement): string => `${ELEMENT_NODE_PREFIX}${element}`
+export const isElementNode = (node: { kind: string }): boolean => node.kind === 'element'
+
+// A category's element (or an element node's own): Custom when it has none.
+export const elementOfCategory = (node: PlotNode): PlotElement => ((node.kind === 'category' || node.kind === 'element') && node.element ? node.element : 'custom')
+
+// The node of the element a category belongs to (when the plot has it).
+export const elementNodeOf = (category: PlotNode, byId: Map<string, PlotNode>): PlotNode | undefined => byId.get(elementNodeId(elementOfCategory(category)))
 
 // The element any node belongs to: its category's (the top of its branch).
 export function elementOf(node: PlotNode, byId: Map<string, PlotNode>): PlotElement {

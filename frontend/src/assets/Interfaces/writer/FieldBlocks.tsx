@@ -364,18 +364,20 @@ function AddButtons({ w, owner, ui }: { w: WriterWorkspace; owner: PlotNode; ui:
 }
 
 // The origin of an inherited group, shown at the far right of its head (the title on the left is the parent's own).
-const GROUP_ORIGIN: Partial<Record<FieldScope, string>> = { cluster: 'Cluster', subcategory: 'Subcategory', category: 'Category' }
+const GROUP_ORIGIN: Partial<Record<FieldScope, string>> = { cluster: 'Cluster', subcategory: 'Subcategory', category: 'Category', element: 'Element' }
 const GROUP_TITLE: Record<FieldScope, (owners: PlotNode[]) => string> = {
   plotline: () => 'Plotline fields',
   cluster: owners => `From cluster: ${owners.map(nodeLabel).join(', ')}`,
   subcategory: owners => `From subcategory: ${owners.map(nodeLabel).join(', ')}`,
   category: owners => `From category: ${owners.map(nodeLabel).join(', ')}`,
+  element: owners => `From element: ${owners.map(nodeLabel).join(', ')}`,
 }
 
-// The scopes a node's fields come from above its own, nearest first: a cluster has its subcategory's and its category's, a subcategory its category's,
-// a plotline all three.
+// The scopes a node's fields come from above its own, nearest first: a cluster has its subcategory's, its category's and its element's, a
+// subcategory its category's and its element's, a category its element's (PE1), a plotline all four.
 const INHERITED: Record<PlotNode['kind'], FieldScope[]> = {
-  plotpoint: [], category: [], subcategory: ['category'], cluster: ['subcategory', 'category'], plotline: ['cluster', 'subcategory', 'category'],
+  plotpoint: [], element: [], category: ['element'], subcategory: ['category', 'element'], cluster: ['subcategory', 'category', 'element'],
+  plotline: ['cluster', 'subcategory', 'category', 'element'],
 }
 
 // The groups of fields a node inherits, each collapsible and read-only: the values are the node's own, the fields are defined above it.
@@ -437,7 +439,7 @@ export function FieldGroups({ w, plotline, ui, drag, showAssigned }: {
 // The category, subcategory and cluster editors: the node's own fields, with the values every
 // plotline under it will show.
 export function FieldEditor({ w, owner, ui, drag }: { w: WriterWorkspace; owner: PlotNode; ui: PlotUi; drag: PlotDrag }) {
-  const scope: FieldScope = owner.kind === 'category' ? 'category' : owner.kind === 'cluster' ? 'cluster' : 'subcategory'
+  const scope: FieldScope = owner.kind === 'element' ? 'element' : owner.kind === 'category' ? 'category' : owner.kind === 'cluster' ? 'cluster' : 'subcategory'
   const layout = fieldLayout(owner)
   const infoOf = (def: FieldInfo['def']): FieldInfo => ({ def, owner, scope })
   const parts: FieldParts = {

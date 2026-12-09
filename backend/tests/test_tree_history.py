@@ -121,14 +121,14 @@ def test_plot_history_dedup_diff_and_revert(client: TestClient) -> None:
     assert len(resp.json()) == 1
     v1_id = resp.json()[0]["snapshotId"]
 
-    plot["nodes"][0]["title"] = "Themes Renamed"
+    next(n for n in plot["nodes"] if n["id"] == "cat_1")["title"] = "Themes Renamed"
     client.put(f"/api/projects/{project_id}/plot", json=plot)
     resp = client.get(f"/api/projects/{project_id}/plot/history")
     assert len(resp.json()) == 2
 
     resp = client.post(f"/api/projects/{project_id}/plot/history/{v1_id}/revert")
     assert resp.status_code == 200
-    assert resp.json()["plot"]["nodes"][0]["title"] == "Themes"
+    assert {n["id"]: n for n in resp.json()["plot"]["nodes"]}["cat_1"]["title"] == "Themes"
 
 
 def test_plot_history_diff_reports_a_link_only_change(client: TestClient) -> None:
@@ -141,10 +141,11 @@ def test_plot_history_diff_reports_a_link_only_change(client: TestClient) -> Non
     client.put(f"/api/projects/{project_id}/plot", json=plot)
     v1_id = client.get(f"/api/projects/{project_id}/plot/history").json()[0]["snapshotId"]
 
-    plot["nodes"][0]["links"] = ["pl_1"]
-    plot["nodes"][1]["links"] = ["cat_1"]
+    by_id = {n["id"]: n for n in plot["nodes"]}
+    by_id["cat_1"]["links"] = ["pl_1"]
+    by_id["pl_1"]["links"] = ["cat_1"]
     client.put(f"/api/projects/{project_id}/plot", json=plot)
 
     entries = client.get(f"/api/projects/{project_id}/plot/history/diff", params={"from": v1_id, "to": "current"}).json()["entries"]
-    assert {e["nodeId"]: e["changedFields"] for e in entries} == {"cat_1": ["links"], "pl_1": ["links"]}
+    assert {e["nodeId"]: e["changedFields"] for e in entries if e["kind"] != "unchanged"} == {"cat_1": ["links"], "pl_1": ["links"]}
     assert client.get(f"/api/projects/{project_id}/plot/history").json()[0]["summary"]

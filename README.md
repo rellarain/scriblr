@@ -220,8 +220,11 @@ which Portfolio calls when the course is complete).
 - **Plot tree** (`PlotNode`/`PlotTree`) — the same flat-list-with-`parentId`
   shape, five kinds: `category < subcategory < cluster < plotline < plotpoint`
   (`PlotNodeKind`/`PLOT_KIND_ORDER`; a cluster is an optional grouping under a
-  subcategory, and a plotline may sit under any of the three). **Fields and values:** any category,
-  subcategory, cluster or plotline defines fields (`customFieldDefs`); each field
+  subcategory, and a plotline may sit under any of the three), and above them the **elements** (PE1): one node of kind
+  `element` for each of the seven (`el-character` ... `el-custom`, titled with its name, at the top; `storage/plot_elements.py`
+  `sync_element_nodes` keeps them, with no colour, links or flag, whenever the plot is read or saved). A category keeps its `element`, and
+  its element's node is the next one up in its chain of fields and values (`writer/plotFields.ts` `chainOf`). **Fields and values:** any element,
+  category, subcategory, cluster or plotline defines fields (`customFieldDefs`); each field
   holds many **values**, and every value is a plotpoint (`fieldId`; title 1-50
   characters, description up to 255). **Fieldsets:** a node can group some of its
   fields in named, collapsible sets (`customFieldSets`, `{ id, name }`, the name up to 30

@@ -79,7 +79,7 @@ def test_category_and_subcategory_hues_round_trip(client: TestClient) -> None:
     nodes = [_plot_node("c1", "category", None, 0, hue=200), _plot_node("s1", "subcategory", "c1", 0, hue=230), _plot_node("c2", "category", None, 1)]
     resp = client.put(f"/api/projects/{project_id}/plot", json={"schemaVersion": 1, "nodes": nodes})
     assert resp.status_code == 200
-    saved = {n["id"]: n["hue"] for n in client.get(f"/api/projects/{project_id}").json()["plot"]["nodes"]}
+    saved = {n["id"]: n["hue"] for n in client.get(f"/api/projects/{project_id}").json()["plot"]["nodes"] if n["kind"] != "element"}
     assert saved == {"c1": 200, "s1": 230, "c2": None}
 
 
@@ -92,7 +92,7 @@ def test_cluster_hue_round_trips_under_a_subcategory(client: TestClient) -> None
         _plot_node("k2", "cluster", "s1", 1),
     ]
     assert client.put(f"/api/projects/{project_id}/plot", json={"schemaVersion": 1, "nodes": nodes}).status_code == 200
-    saved = {n["id"]: n["hue"] for n in client.get(f"/api/projects/{project_id}").json()["plot"]["nodes"]}
+    saved = {n["id"]: n["hue"] for n in client.get(f"/api/projects/{project_id}").json()["plot"]["nodes"] if n["kind"] != "element"}
     assert saved == {"c1": 200, "s1": 230, "k1": 170, "k2": None}
     bad = [_plot_node("k1", "cluster", None, 0, hue=361)]
     assert client.put(f"/api/projects/{project_id}/plot", json={"schemaVersion": 1, "nodes": bad}).status_code == 422
@@ -163,7 +163,7 @@ def test_a_project_saved_with_the_old_swatches_is_converted_once_on_load(client:
     # brown -> orange (a darker orange once, now plain); black, gray and white are neutrals, which no longer exist: back to no colour of their own;
     # red -> 360; a plain hue is unchanged.
     assert [n["themeHue"] for n in body["outline"]["nodes"]] == [28, None, None, None, 360, 200]
-    assert [n["hue"] for n in body["plot"]["nodes"]] == [360, 120]
+    assert [n["hue"] for n in body["plot"]["nodes"] if n["kind"] != "element"] == [360, 120]
     # The next change keeps the converted colours, and loading again does not convert them twice.
     client.put(f"/api/projects/{project_id}/outline", json={"schemaVersion": 2, "nodes": body["outline"]["nodes"]})
     assert json.loads(path.read_text(encoding="utf-8"))["hueScheme"] == 4
@@ -193,7 +193,7 @@ def test_a_project_with_desaturated_and_neutral_colours_loses_them_once_on_load(
     assert body["index"]["settings"]["themeHue"] is None
     # desaturated -> the same hue; neutrals and 0 -> none; darker (-500 -> 140) and lighter (500 -> 140) become their hue.
     assert [n["themeHue"] for n in body["outline"]["nodes"]] == [120, 360, 20, None, None, None, None, None, 140, 140, 200]
-    assert [n["hue"] for n in body["plot"]["nodes"]] == [90, None]
+    assert [n["hue"] for n in body["plot"]["nodes"] if n["kind"] != "element"] == [90, None]
     client.put(f"/api/projects/{project_id}/outline", json={"schemaVersion": 2, "nodes": body["outline"]["nodes"]})
     assert json.loads(path.read_text(encoding="utf-8"))["hueScheme"] == 4
 
@@ -217,7 +217,7 @@ def test_a_project_with_brightness_codes_becomes_plain_hues_once_on_load(client:
     assert body["index"]["settings"]["themeHue"] == 340
     # base (1..360) is unchanged; lighter (361..720) and darker (-720..-361) become their hue (1..360).
     assert [n["themeHue"] for n in body["outline"]["nodes"]] == [360, 1, 360, 1, 360, 200, 200]
-    assert [n["hue"] for n in body["plot"]["nodes"]] == [140, 120]
+    assert [n["hue"] for n in body["plot"]["nodes"] if n["kind"] != "element"] == [140, 120]
     client.put(f"/api/projects/{project_id}/outline", json={"schemaVersion": 2, "nodes": body["outline"]["nodes"]})
     assert json.loads(path.read_text(encoding="utf-8"))["hueScheme"] == 4
     assert [n["themeHue"] for n in client.get(f"/api/projects/{project_id}").json()["outline"]["nodes"]] == [360, 1, 360, 1, 360, 200, 200]  # not converted twice
@@ -237,7 +237,7 @@ def test_a_hue_range_is_kept_per_node_and_an_unknown_one_reads_as_the_default(cl
     assert got == {"b1": 120, "a1": None, "a2": None}  # 45 is not an option: no range of its own (not a rejected node)
     plot = [_plot_node("c1", "category", None, 0, hue=200, hueRange=180), _plot_node("s1", "subcategory", "c1", 0, hueRange=60)]
     assert client.put(f"/api/projects/{project_id}/plot", json={"schemaVersion": 1, "nodes": plot}).status_code == 200
-    got = {n["id"]: n["hueRange"] for n in client.get(f"/api/projects/{project_id}").json()["plot"]["nodes"]}
+    got = {n["id"]: n["hueRange"] for n in client.get(f"/api/projects/{project_id}").json()["plot"]["nodes"] if n["kind"] != "element"}
     assert got == {"c1": 180, "s1": 60}
 
 

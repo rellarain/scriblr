@@ -13,6 +13,10 @@ Characters are plotlines too (SL5a), and so are items (SL5b) and places (SL5c): 
 Character element (`characterId`), every item one in Items (`itemId`), every map of its own one in Setting (`mapId`), titled with its name. A character without one gets it under the first category of Character, or, when the project has none, under a category of its own,
 "Characters" (`sys-character`, locked, for groups and characters). A plotline whose character is gone goes with it, unless it holds plotpoints:
 then it stays, a plain plotline.
+
+The elements are nodes too (the plot elements as a level, PE1): every project's plot has one `element` node for each of the seven, at the top
+(`el-<element>`, titled with its name, in the elements' order), made when the plot is read or saved; it holds the element's description,
+keywords, fields, fieldsets and values (plotpoints under it). Another node of that kind, or a second one of an element, goes.
 """
 
 from __future__ import annotations
@@ -24,6 +28,9 @@ from typing import Iterable, Optional
 from . import presets_store
 from . import project_store as store
 from .schema import (
+    ELEMENT_LABELS,
+    ELEMENT_NODE_PREFIX,
+    PLOT_ELEMENTS,
     PLOT_MAX_FIELDSETS,
     PLOT_MAX_OPTIONS,
     PlotCustomFieldDef,
@@ -41,6 +48,41 @@ from .schema import (
 ADMIN_ELEMENTS = ("character", "items", "setting", "style", "conflict", "theme")
 ID_PREFIX = "adm-"
 CHARACTER_HOME_ID = "sys-character"
+
+
+def element_node_id(element: str) -> str:
+    """The id of an element's node in every project's plot."""
+    return f"{ELEMENT_NODE_PREFIX}{element}"
+
+
+def sync_element_nodes(nodes: Iterable[PlotNode]) -> tuple[list[PlotNode], bool]:
+    """`nodes` with one `element` node for each of the seven elements, at the top, titled with its name and in their order (PE1); a node of
+    that kind that is not one of them, or a second one, is dropped. What an element node holds (its description, keywords, fields, fieldsets)
+    stays. The second value says whether anything changed."""
+    wanted = {element_node_id(e): (e, i) for i, e in enumerate(PLOT_ELEMENTS)}
+    out: list[PlotNode] = []
+    seen: set[str] = set()
+    changed = False
+    for n in nodes:
+        if n.id in wanted or n.kind == "element":
+            if n.id not in wanted or n.id in seen:
+                changed = True
+                continue
+            seen.add(n.id)
+            element, order = wanted[n.id]
+            # what an element never has: a colour (it is drawn in the project's), links, a flag, the admin's lock (PE3 locks parts of it, not it)
+            fix = {"kind": "element", "parentId": None, "order": order, "title": ELEMENT_LABELS[element], "element": element,
+                   "hue": None, "hueRange": None, "links": [], "flag": None, "locked": False, "writerAdds": []}
+            patch = {k: v for k, v in fix.items() if getattr(n, k) != v}
+            if patch:
+                n = n.model_copy(update=patch)
+                changed = True
+        out.append(n)
+    for node_id, (element, order) in wanted.items():
+        if node_id not in seen:
+            out.append(PlotNode(id=node_id, kind="element", parentId=None, order=order, title=ELEMENT_LABELS[element], element=element))
+            changed = True
+    return out, changed
 
 
 def _slug(text: str) -> str:
@@ -228,13 +270,14 @@ def sync_characters(nodes: Iterable[PlotNode], characters: list[CharacterDoc]) -
 
 
 def synced_plot(root: Path, app_root: Path, project_id: str) -> PlotTree:
-    """The project's plot with the admin's elements and the characters in it, saved first when they changed. A catalog that cannot be read
-    leaves the admin's elements as they are."""
+    """The project's plot with its seven element nodes, the admin's elements and the characters in it, saved first when they changed. A catalog
+    that cannot be read leaves the admin's elements as they are."""
     plot = store.load_plot(root, project_id)
-    nodes, changed = list(plot.nodes), False
+    nodes, changed = sync_element_nodes(plot.nodes)
     try:
         catalog = presets_store.load_presets(app_root)
-        nodes, changed = sync(nodes, admin_nodes(catalog))
+        nodes, admin_changed = sync(nodes, admin_nodes(catalog))
+        changed = changed or admin_changed
     except Exception:  # a broken presets file must not keep the plot from opening
         pass
     readers = {

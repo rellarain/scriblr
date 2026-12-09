@@ -74,14 +74,21 @@ OutlineNodeKind = Literal["series", "book", "arc", "chapter", "act", "scene", "m
 OUTLINE_KIND_ORDER: list[OutlineNodeKind] = ["series", "book", "arc", "chapter", "act", "scene", "moment"]
 REQUIRED_OUTLINE_LEVELS: list[OutlineNodeKind] = ["book", "chapter"]
 
-# Plot tree: category -> subcategory -> cluster -> plotline -> plotpoint, mirroring the
+# Plot tree: (element) -> category -> subcategory -> cluster -> plotline -> plotpoint, mirroring the
 # outline tree's flat-list-with-parentId shape. Plotpoints are the leaf/
 # content unit and may be assigned to a moment (and, optionally, a specific
 # paragraph within that moment's draft) in the outline tree.
-PlotNodeKind = Literal["category", "subcategory", "cluster", "plotline", "plotpoint"]
+PlotNodeKind = Literal["element", "category", "subcategory", "cluster", "plotline", "plotpoint"]
 # The element a category belongs to (the Shelf level's Plot elements, SL3): the six the admin sets up, and Custom, the writer's own.
 PlotElement = Literal["character", "items", "setting", "style", "conflict", "theme", "custom"]
 PLOT_ELEMENTS: tuple[str, ...] = ("character", "items", "setting", "style", "conflict", "theme", "custom")
+# Each element is a plot node of its own (the plot elements as a level, PE1; wui-v1.md): kind "element", at the top, one for each of the seven in
+# every project (storage/plot_elements.py keeps them), titled with its name. It holds the element's description, keywords, fields, fieldsets
+# and values; a category keeps its `element`, and its element's node is the next one up in its chain of fields and values.
+ELEMENT_LABELS: dict[str, str] = {
+    "character": "Character", "items": "Items", "setting": "Setting", "style": "Style", "conflict": "Conflict", "theme": "Theme", "custom": "Custom",
+}
+ELEMENT_NODE_PREFIX = "el-"
 # What a writer may add under an admin's locked node (SL4): plotlines, and clusters when the admin allows them.
 WriterAddKind = Literal["cluster", "plotline"]
 PLOT_KIND_ORDER: list[PlotNodeKind] = ["category", "subcategory", "cluster", "plotline", "plotpoint"]
@@ -539,7 +546,8 @@ class PlotNode(BaseModel):
     # either end. The client keeps a link on both ends; the server keeps what it is given, cut not refused (a non-text id, a repeat and a surplus
     # beyond PLOT_MAX_LINKS are dropped), so one odd node cannot set the whole plot aside.
     links: list[str] = Field(default_factory=list)
-    # Set only on a "category": the element it belongs to (SL3). None is Custom, where every category made before there were elements stays.
+    # Set on a "category": the element it belongs to (SL3). None is Custom, where every category made before there were elements stays. And on an
+    # "element" node (PE1): the element it is.
     # An unknown element, or one on another kind, is dropped rather than refused, so one odd node cannot set the whole plot aside.
     element: Optional[PlotElement] = None
     # The admin's (SL4, storage/plot_elements.py): a category, subcategory or cluster from a published element preset. Its name, description,
@@ -604,7 +612,7 @@ class PlotNode(BaseModel):
         self.assignedMomentId = None
         self.assignedParagraphIndex = None
         self.awareness = None
-        if self.kind != "category":
+        if self.kind not in ("category", "element"):
             self.element = None
         if self.kind != "plotline":
             self.characterId = None

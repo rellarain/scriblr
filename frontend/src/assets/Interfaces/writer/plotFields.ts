@@ -4,11 +4,12 @@ import { insertAfter } from '../../../lib/siblingOrder'
 import { isChoice, repairChoices } from './plotKinds'
 import { isPlaced, placementsOf, repairPlacements } from './plotPlacement'
 import { orderAssignedPlotpoints } from './plotTree'
+import { elementNodeOf } from './plotElements'
 
-// Fields and their values. A field (a PlotCustomFieldDef) is defined on a
-// category, a subcategory, a cluster or a plotline; each value in it is a plotpoint.
+// Fields and their values. A field (a PlotCustomFieldDef) is defined on an
+// element, a category, a subcategory, a cluster or a plotline; each value in it is a plotpoint.
 //   - a value defined on a plotline is that plotline's own;
-//   - a value defined on a category, subcategory or cluster is shown on every plotline
+//   - a value defined on an element (PE1), a category, subcategory or cluster is shown on every plotline
 //     under it as a REFERENCE (a plotpoint with `refId`, whose text is the
 //     original's), which the plotline places on its own chapters, acts, scenes and moments (as many times as it likes: plotPlacement.ts);
 //   - a plotline can also add its own values to an inherited field.
@@ -31,7 +32,7 @@ export const SCRAP_FIELD_NAME = 'Scrap'
 export type MakeId = (prefix: string) => string
 export const randomId: MakeId = prefix => `${prefix}-${Math.random().toString(36).slice(2, 9)}`
 
-export type FieldScope = 'plotline' | 'cluster' | 'subcategory' | 'category'
+export type FieldScope = 'plotline' | 'cluster' | 'subcategory' | 'category' | 'element'
 export interface FieldInfo { def: PlotCustomFieldDef; owner: PlotNode; scope: FieldScope }
 
 const byId = (nodes: PlotNode[]) => new Map(nodes.map(n => [n.id, n]))
@@ -56,12 +57,12 @@ export const clampFieldName = (s: string) => s.trim().slice(0, FIELD_NAME_MAX)
 
 // ---- reading ----
 
-// `node` and its ancestors, nearest first.
+// `node` and its ancestors, nearest first: a category's is its element's node (PE1).
 export function chainOf(node: PlotNode, index: Map<string, PlotNode>): PlotNode[] {
   const out: PlotNode[] = []
-  for (let current: PlotNode | undefined = node, guard = 0; current && guard < 8; guard += 1) {
+  for (let current: PlotNode | undefined = node, guard = 0; current && guard < 9; guard += 1) {
     out.push(current)
-    current = current.parentId ? index.get(current.parentId) : undefined
+    current = current.parentId ? index.get(current.parentId) : current.kind === 'category' ? elementNodeOf(current, index) : undefined
   }
   return out
 }
@@ -70,7 +71,7 @@ const scopeOf = (n: PlotNode): FieldScope | null => (n.kind === 'plotpoint' ? nu
 
 // The fields a plotline shows, grouped by where they are defined (Scrap is the plotline's last).
 export function fieldGroups(plotline: PlotNode, index: Map<string, PlotNode>): Record<FieldScope, FieldInfo[]> {
-  const groups: Record<FieldScope, FieldInfo[]> = { plotline: [], cluster: [], subcategory: [], category: [] }
+  const groups: Record<FieldScope, FieldInfo[]> = { plotline: [], cluster: [], subcategory: [], category: [], element: [] }
   for (const owner of chainOf(plotline, index)) {
     const scope = scopeOf(owner)
     if (scope) groups[scope].push(...owner.customFieldDefs.map(def => ({ def, owner, scope })))
@@ -123,7 +124,7 @@ export function fieldsInOrder(node: PlotNode): PlotCustomFieldDef[] {
   return [...layout.loose, ...layout.sets.flatMap(s => s.fields), ...(layout.scrap ? [layout.scrap] : [])]
 }
 
-// What a plotline shows from one place its fields come from (its own, its cluster's, its subcategory's, its category's): the owners that
+// What a plotline shows from one place its fields come from (its own, its cluster's, its subcategory's, its category's, its element's): the owners that
 // define something there, and their loose fields, sets and Scrap field with where each comes from.
 export interface ScopeLayout {
   owners: PlotNode[]
@@ -133,7 +134,7 @@ export interface ScopeLayout {
 }
 export function scopeLayouts(plotline: PlotNode, index: Map<string, PlotNode>): Record<FieldScope, ScopeLayout> {
   const empty = (): ScopeLayout => ({ owners: [], loose: [], sets: [], scrap: null })
-  const out: Record<FieldScope, ScopeLayout> = { plotline: empty(), cluster: empty(), subcategory: empty(), category: empty() }
+  const out: Record<FieldScope, ScopeLayout> = { plotline: empty(), cluster: empty(), subcategory: empty(), category: empty(), element: empty() }
   for (const owner of chainOf(plotline, index)) {
     const scope = scopeOf(owner)
     if (!scope) continue
@@ -452,7 +453,7 @@ export function deleteField(nodes: PlotNode[], ownerId: string, fieldId: string,
 
 // ---- references ----
 
-// Make every plotline hold exactly one reference per value held by its category,
+// Make every plotline hold exactly one reference per value held by its element, category,
 // subcategory and cluster (in their own fields or the ones they inherit). Idempotent; returns the same array when nothing changes. A
 // reference whose original is gone (or no longer above its plotline) is kept as the
 // plotline's own value when placed, and dropped otherwise.
@@ -461,7 +462,7 @@ export function syncReferences(nodes: PlotNode[], outlineById: Map<string, Outli
   const index = byId(nodes)
   for (const plotline of nodes.filter(n => n.kind === 'plotline')) {
     const wanted = new Map<string, { original: PlotNode; fieldId: string }>()
-    const above = chainOf(plotline, index).slice(1).filter(n => n.kind === 'category' || n.kind === 'subcategory' || n.kind === 'cluster')
+    const above = chainOf(plotline, index).slice(1).filter(n => n.kind === 'element' || n.kind === 'category' || n.kind === 'subcategory' || n.kind === 'cluster')
     // A node holds values of its own fields and of the fields it inherits (a subcategory's of its category's, a cluster's of its subcategory's and its category's).
     above.forEach((owner, at) => {
       for (const def of above.slice(at).flatMap(n => n.customFieldDefs)) {

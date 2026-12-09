@@ -77,7 +77,8 @@ export interface OutlineTree {
   nodes: OutlineNode[]
 }
 
-export type PlotNodeKind = 'category' | 'subcategory' | 'cluster' | 'plotline' | 'plotpoint'
+// An element (the plot elements as a level, PE1) is a node of its own at the top: one for each of the seven in every project (writer/plotElements.ts).
+export type PlotNodeKind = 'element' | 'category' | 'subcategory' | 'cluster' | 'plotline' | 'plotpoint'
 // The element a category belongs to (the Shelf level's Plot elements, SL3: writer/plotElements.ts): the six the admin sets up, and Custom.
 export type PlotElement = 'character' | 'items' | 'setting' | 'style' | 'conflict' | 'theme' | 'custom'
 // What a writer may add under the admin's locked node (SL4): plotlines, and clusters when the admin allows them.
@@ -85,7 +86,9 @@ export type WriterAddKind = 'cluster' | 'plotline'
 export const PLOT_KIND_ORDER: PlotNodeKind[] = ['category', 'subcategory', 'cluster', 'plotline', 'plotpoint']
 
 // Any kind strictly deeper than parentKind -- mirrors childKindOptions above.
+// (An element is never a parent by `parentId` but of its values; its categories are its by their `element`.)
 export function plotChildKindOptions(parentKind: PlotNodeKind): PlotNodeKind[] {
+  if (parentKind === 'element') return ['category']
   return PLOT_KIND_ORDER.slice(PLOT_KIND_ORDER.indexOf(parentKind) + 1)
 }
 
@@ -134,7 +137,7 @@ export interface PlotNode {
   optionId?: string | null
   placements?: PlotPlacement[]
   // Before placements each had their own: set only while placed on a moment (see assignedMomentId).
-  // Category only: the element it belongs to (none = Custom, where every category from before there were elements stays).
+  // Category: the element it belongs to (none = Custom, where every category from before there were elements stays). Element node: the element it is.
   element?: PlotElement | null
   // The admin's (SL4): a category, subcategory or cluster of a published element preset, put back as the admin has it whenever the plot is read
   // or saved; the writer keeps its colour and adds only `writerAdds` under it.
