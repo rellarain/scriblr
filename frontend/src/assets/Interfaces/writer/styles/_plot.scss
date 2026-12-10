@@ -5,6 +5,15 @@
   // ---------------------------------------------------------------- plot
   // The Plot console: five tiles on a split grid (PlotView.tsx), as the Schedule console's are. The console fills its tab's tile; the grid takes its whole height.
   .wrPlotConsole { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; > .wrSplit { flex: 1 1 0; } }
+  // The plot tree (R3): the whole console, on a light surface in the ink; the rows scroll under the head (+ Category, + Preset and the circles). The
+  // node chosen opens its editor in place, under its row, at its full height (the rows scroll, not the editor); a character's, an item's or a
+  // place's console inside it takes most of the console's height.
+  .wrPlotConsole--tree { padding: var(--space-4); box-sizing: border-box; background: var(--surface-side); color: var(--ink); overflow: hidden; }
+  .wrNavOpen { flex: none; margin: var(--space-1) 0 var(--space-3); display: flex; flex-direction: column; }
+  .wrNavOpen > .wrPlotOpen { flex: none; overflow: visible; }
+  .wrNavOpen .wrCharLineTiles > .charPage { height: clamp(480px, 70vh, 900px); }
+  // A placement dragged over the tree is taken out of the outline where it is let go: the rows are ringed in the accent.
+  .wrPlotNavRows--unplace { box-shadow: inset 0 0 0 2px var(--user-accent, var(--accent)); border-radius: var(--radius-button); }
   // The admin's node in the editor (SL4): a note with a lock, the title and description as text, the fields its plotlines take listed; in the
   // card's own colours.
   .wrLockedNote { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-ui); font-weight: 700; }

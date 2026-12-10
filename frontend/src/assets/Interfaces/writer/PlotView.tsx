@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import type { PlotElement, PlotNode } from '../../../api/types'
 import type { WriterWorkspace } from './useWriterWorkspace'
-import { GridViewIcon, LockIcon, OutlineIcon, PencilIcon, PlusIcon, QueueIcon, TreeIcon } from '../../icons'
+import { LockIcon, PlusIcon } from '../../icons'
 import { AutoTextarea, DeleteControl } from './shared'
 import { focusNodeField, useNodeKeys } from '../../../lib/nodeKeys'
 import HueSlider from './HueSlider'
@@ -10,18 +9,11 @@ import { plotColors, plotColorVars } from './plotColors'
 import { isPlaced } from './plotPlacement'
 import { categoryOf, nodeLabel, sortByTitle, shownKeywords } from './plotTree'
 import { FieldEditor, FieldGroups, type PlotDrag, type PlotUi } from './FieldBlocks'
-import { PlotOutlinePanel } from './PlotOutlinePanel'
 import { PlotNav, plotlineCount } from './PlotNav'
-import { PlotCompare } from './PlotCompare'
 import { PlotParents, type ParentState, type ParentStates } from './PlotParents'
 import { PlotNodeChip } from './PlotNodeChip'
 import { PlotChipField } from './PlotChipField'
 import { linksOf } from './plotLinks'
-import PlotpointsTab from './levels/PlotpointsTab'
-import { SplitArea, type SplitTile } from './SplitArea'
-import type { SplitNode } from '../../../components/tiles/splitTree'
-import { ICON_PX } from './schedule/IconBtn'
-import { PLOT_BREAKPOINTS, plotSizeOf, useElementWidth } from './useElementWidth'
 import { useStoredState } from './storage'
 import { PlotOrderToggle, usePlotOrder } from './plotOrder'
 import { fieldIndex, fieldsInOrder, isScrapField, orderValues, valuesIn } from './plotFields'
@@ -38,17 +30,15 @@ import ItemsConsole from './items/ItemsConsole'
 import { notifyItemsChanged, useItemStore } from './items/itemStore'
 import { nearestOfKind } from './outlineTree'
 
-// The Plot console: five tiles on a split grid (drag a title bar to move one, a divider to resize), with a rail of tile tabs in its tile's title bar
-// to turn each on and off.
-//   Contents    categories > subcategories > clusters > plotlines, alphabetized, each with a tick box (PlotNav.tsx)
-//   Editor      the category/subcategory/cluster editor, or the plotline editor: its fields and their plotpoints. Above its title the parents
-//               (category, subcategory, cluster) are collapsibles by level, each opening onto its own fields to change in place
-//   Chapters    the open plotline's books and chapters (PlotOutlinePanel.tsx): a plotpoint is dragged from the Editor onto a chapter. A plotpoint
-//               assigned within a chapter (to an act, scene or moment, from the Outline level) is locked here; the others can be unassigned
-//   Compare     the ticked plotlines side by side (PlotCompare.tsx); it opens by itself when a second plotline is ticked
-//   Plotpoints  the tray of every plotpoint, to drag onto the Outline's cards, and what is placed in the open book (levels/PlotpointsTab.tsx)
-// Compare and Plotpoints start turned off. The layout and which tiles are off are kept per user. Each tile follows its own width, so the Compare
-// tile's columns and its chapters panel come and go with the tile.
+// The Plot console (the four consoles, R3: wui-v1.md, The four consoles): the plot tree, no tiles. Its head keeps the contents' tools (+ Category,
+// + Preset, the circles that fold a level and show the descriptions, keywords and links); choosing a node's name opens its editor in place, under
+// its row, one at a time (PlotNav.tsx):
+//   an element, a category, subcategory or cluster: its own editor (its parents above its title as collapsibles by level, each opening onto its own
+//   fields to change in place), with its children;
+//   a plotline: its fields and their plotpoints, to drag onto a scene or a moment in the Outline (or, from R5, a box in the Draft); a character's,
+//   an item's or a place's plotline keeps its switch: Character | Beats, Item | Beats, Map | Beats, its whole console inside the open node.
+// A placed plotpoint dragged back onto the tree is taken out of the outline. The compare is Review's (review/ComparePane.tsx), the tray's work
+// the plotline editors' (Show assigned, and the counts on each field).
 
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 // The scenes of the project, with their locations, for a place's map (its places, and the old-locations tool).
@@ -408,45 +398,16 @@ function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace
 
 const isBlank = (text: string | undefined) => !text || text.trim() === ''
 
-// Where the tiles sit before any is moved: the contents beside the editor, the chapters beside that, the compare and the plotpoints under the chapters
-// (both turned off until wanted, so the others take their room).
-export const PLOT_TREE: SplitNode = {
-  dir: 'row', ratio: 0.24,
-  a: { id: 'contents' },
-  b: { dir: 'row', ratio: 0.55, a: { id: 'editor' }, b: { dir: 'col', ratio: 0.5, a: { id: 'chapters' }, b: { dir: 'col', ratio: 0.5, a: { id: 'compare' }, b: { id: 'plotpoints' } } } },
-}
-const MINIMIZED_KEY = 'scriblr.writer.plot.minimized'
-const STARTS_OFF = ['compare', 'plotpoints']
-// The elements folded open at the top of the Contents (SL3); Custom (today's plot) to begin with.
+// The elements folded open at the top of the tree (SL3); Custom (today's plot) to begin with.
 const ELEMENTS_KEY = 'scriblr.writer.plot.elements'
 
-// The compare tile's body: the view lays itself out by this tile's own width.
-function CompareBody({ w, lines, onOpen, onOpenNode, onDeselect, ui }: {
-  w: WriterWorkspace; lines: PlotNode[]; ui: PlotUi
-  onOpen: (plotlineId: string, pointId: string) => void; onOpenNode: (id: string) => void; onDeselect: (id: string) => void
-}) {
-  const [ref, width] = useElementWidth<HTMLDivElement>(PLOT_BREAKPOINTS)
-  return (
-    <div className="wrPlotBody" ref={ref}>
-      {lines.length < 2
-        ? <p className="wrMuted">Tick two or more plotlines in the contents to compare them.</p>
-        : <PlotCompare w={w} lines={lines} size={plotSizeOf(width)} onOpen={onOpen} onOpenNode={onOpenNode} onDeselect={onDeselect} parentStates={ui.parentStates} onParentState={ui.setParentState} />}
-    </div>
-  )
-}
-
-// `titleSlot` is the element in the console's tab-tile title bar where the rail of the console's tiles goes (null while it is not drawn yet); without
-// one (undefined) the rail is a bar above the tiles.
-export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
+// `titleSlot` and `columns` are what the project's tabs give every console; the tree has no tiles of its own to put in them.
+export default function PlotView({ w }: { w: WriterWorkspace; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
   const [plotOrder] = usePlotOrder()
   const node = w.focusedPlotNode
   // Kinds of nodes created a moment ago (the workspace maps have not updated yet),
   // so focusing one can also open its editor.
   const created = useRef(new Map<string, PlotNode['kind']>())
-  // The tiles that are turned off, and the element in the title bar that holds the rail of tile tabs.
-  const [minimized, setMinimized] = useStoredState<string[]>(MINIMIZED_KEY, STARTS_OFF)
-  const [railHost, setRailHost] = useState<HTMLElement | null>(null)
-  const showTile = (id: string) => setMinimized(prev => (prev.includes(id) ? prev.filter(x => x !== id) : prev))
   const [openElements, setOpenElements] = useStoredState<PlotElement[]>(ELEMENTS_KEY, ['custom'])
   const open = PLOT_ELEMENTS.filter(e => openElements.includes(e))
   const setElement = (e: PlotElement, on: boolean) => setOpenElements(prev => (prev.includes(e) === on ? prev : on ? [...prev, e] : prev.filter(x => x !== e)))
@@ -458,7 +419,7 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
   useEffect(() => { if (library.ready) follow('itemId', new Map(library.items.map(i => [i.id, i.name]))) }, [library, follow])
   const openLine = (field: 'characterId' | 'itemId', id: string) => {
     const line = w.plotNodes.find(n => n[field] === id)
-    if (line) { showTile('editor'); w.focusPlotNode(line.id) }
+    if (line) w.focusPlotNode(line.id)
   }
   usePendingOpen('char', w.plotStatus === 'idle', id => openLine('characterId', id))
   usePendingOpen('item', w.plotStatus === 'idle', id => openLine('itemId', id))
@@ -467,7 +428,7 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
     const projectId = w.activeProjectId
     const mapId = key.split('/')[0]
     const direct = w.plotNodes.find(n => n.mapId === mapId)
-    if (direct) { showTile('editor'); w.focusPlotNode(direct.id); return }
+    if (direct) { w.focusPlotNode(direct.id); return }
     if (!projectId) return
     void listMaps(projectId).then(maps => {
       const byId = new Map(maps.map(m => [m.id, m]))
@@ -475,23 +436,22 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
       const seen = new Set<string>()
       while (at && (at.parentId || at.versionOf) && !seen.has(at.id)) { seen.add(at.id); at = byId.get((at.parentId ?? at.versionOf) as string) }
       const line = at ? w.plotNodes.find(n => n.mapId === at?.id) : undefined
-      if (line) { showTile('editor'); w.focusPlotNode(line.id) }
+      if (line) w.focusPlotNode(line.id)
     }, () => {})
   })
-  // The plotpoint being dragged from a field to a chapter (the Editor's fields to the Chapters tile).
-  const [dragId, setDragId] = useState<string | null>(null)
-  useEffect(() => setDragId(null), [node?.id])
-  // Ticking a second plotline turns the compare tile on.
-  const selectedLines = w.plotSelection.map(id => w.plotNodeById.get(id)).filter((n): n is PlotNode => n?.kind === 'plotline')
-  const tickedCount = selectedLines.length
-  const lastTicked = useRef(0)
+  // The plotpoint being dragged: the Writer's own (useWriterWorkspace), so a value from a plotline here drops onto a scene or a moment in the
+  // Outline console beside it, and into another field here.
+  const dragId = w.plotDragId
+  const setDragId = (id: string | null) => w.setPlotDragId(id)
+  const bodyRef = useRef<HTMLElement>(null)
+  // A plotpoint is not a row of the tree: opened from elsewhere, its plotline opens, the plotpoint pointed at.
   useEffect(() => {
-    if (tickedCount >= 2 && tickedCount > lastTicked.current) setMinimized(prev => (prev.includes('compare') ? prev.filter(x => x !== 'compare') : prev))
-    lastTicked.current = tickedCount
-  }, [tickedCount, setMinimized])
-  // A node opens at the top of its editor, not where the last one was scrolled to.
-  const bodyRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (bodyRef.current) { bodyRef.current.scrollTop = 0; bodyRef.current.scrollLeft = 0 } }, [node?.id])
+    if (node?.kind !== 'plotpoint' || !node.parentId) return
+    w.focusPlotNode(node.parentId)
+    w.highlightPlotpoint(node.id)
+    // Only the node opened counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node?.id])
 
   // Which fields are open (collapsed by default), and the value just created (it takes focus).
   const [openFields, setOpenFields] = useState<Set<string>>(new Set())
@@ -513,7 +473,11 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
     newValueId, setNewValueId,
   }
 
-  // A plotpoint pointed at (a click in the compare view or the chapter outline) is brought into view, its field opened.
+  // A plotpoint pointed at (a card in Review's compare, a chip in the outline) is brought into view, its field opened.
+  const pointedField = w.highlightedPointId ? w.plotNodeById.get(w.highlightedPointId)?.fieldId ?? null : null
+  useEffect(() => {
+    if (pointedField) setOpenFields(prev => (prev.has(pointedField) ? prev : new Set([...prev, pointedField])))
+  }, [pointedField])
   useEffect(() => {
     if (!w.highlightedPointId) return
     bodyRef.current?.querySelector(`[data-point="${w.highlightedPointId}"]`)?.scrollIntoView?.({ block: 'center' })
@@ -666,65 +630,22 @@ export default function PlotView({ w, titleSlot, columns }: { w: WriterWorkspace
     },
   })
 
-  // Opening a node from anywhere (the contents, a compare card) brings the editor back if it was turned off. The contents' top level is the elements.
-  const nav = <PlotNav w={w} openElements={open} onElement={setElement} onOpenNode={() => showTile('editor')} onCompare={() => showTile('compare')} />
-  const tiles: SplitTile[] = [
-    { id: 'contents', title: 'Contents', Icon: TreeIcon, children: nav },
-    {
-      // It can fill the console: a character's, an item's or a place's own tiles are a console of their own (SL5).
-      id: 'editor', title: 'Editor', Icon: PencilIcon, maximizable: true,
-      children: (
-        <div className="wrPlotBody wrPlotBody--editor" ref={bodyRef} onKeyDown={keys.onKeyDown}>
-          {w.plotSaveError && <p className="wrError">{w.plotSaveError}</p>}
-          {w.plotStatus === 'loading' && <p className="wrMuted">Loading plot…</p>}
-          {w.plotStatus === 'error' && <p className="wrError">{w.plotError ?? 'Failed to load plot.'}</p>}
-          {w.plotStatus === 'idle' && !node && <p className="wrMuted">Select an element, a category or a plotline to edit it, or add a category.</p>}
-          {w.plotStatus === 'idle' && node && (node.kind === 'plotline'
-            ? <PlotlineEditor key={node.id} w={w} node={node} ui={ui} dragId={dragId} setDragId={setDragId} />
-            : node.kind === 'plotpoint'
-              ? <p className="wrMuted">Plotpoints are edited from their plotline.</p>
-              : node.kind === 'element'
-                ? <ElementEditor key={node.id} w={w} node={node} ui={ui} />
-                : <CategoryEditor key={node.id} w={w} node={node} ui={ui} />)}
-        </div>
-      ),
-    },
-    {
-      id: 'chapters', title: 'Chapters', Icon: OutlineIcon,
-      children: (
-        <div className="wrPlotBody">
-          {w.plotStatus === 'idle' && node?.kind === 'plotline'
-            ? <PlotOutlinePanel key={node.id} w={w} plotlines={[node]} dragId={dragId} onDropChapter={chapterId => { if (dragId) w.placePlotpoint(dragId, chapterId); setDragId(null) }} />
-            : <p className="wrMuted">Open a plotline to place its plotpoints in the chapters.</p>}
-        </div>
-      ),
-    },
-    {
-      id: 'compare', title: 'Compare', Icon: GridViewIcon,
-      children: (
-        <CompareBody
-          w={w} lines={selectedLines} ui={ui}
-          onOpen={(plotlineId, pointId) => {
-            const fieldId = w.plotNodeById.get(pointId)?.fieldId
-            if (fieldId) ui.setOpen(fieldId, true)
-            showTile('editor'); w.focusPlotNode(plotlineId); w.highlightPlotpoint(pointId)
-          }}
-          onDeselect={id => w.togglePlotSelection(id, false)}
-          onOpenNode={id => { showTile('editor'); w.focusPlotNode(id) }}
-        />
-      ),
-    },
-    { id: 'plotpoints', title: 'Plotpoints', Icon: QueueIcon, children: <div className="wrPlotBody"><PlotpointsTab w={w} /></div> },
-  ]
-
+  // The open node's editor, under its row.
+  const editorOf = (open: PlotNode) => (
+    <section className="wrPlotBody wrPlotBody--editor wrPlotOpen" aria-label="Editor" onKeyDown={keys.onKeyDown}>
+      {open.kind === 'plotline'
+        ? <PlotlineEditor key={open.id} w={w} node={open} ui={ui} dragId={dragId} setDragId={setDragId} />
+        : open.kind === 'element'
+          ? <ElementEditor key={open.id} w={w} node={open} ui={ui} />
+          : <CategoryEditor key={open.id} w={w} node={open} ui={ui} />}
+    </section>
+  )
   return (
-    <div className="wrPlotConsole">
-      {titleSlot && createPortal(<span ref={setRailHost} className="wrPlotRail" />, titleSlot)}
-      <SplitArea
-        iconSize={ICON_PX} gridId="scriblr.writer.plot.layout" columns={columns} label="Plot tiles" bar barHost={titleSlot === undefined ? undefined : railHost}
-        minimized={minimized} onMinimizedChange={(id, off) => setMinimized(prev => (off ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter(x => x !== id)))}
-        tiles={tiles.map(t => ({ ...t, bodyClassName: 'wrTabTileBody--surface wrPlotTileBody' }))} defaultTree={PLOT_TREE}
-      />
-    </div>
+    <section className="wrPlotConsole wrPlotConsole--tree" aria-label="Plot tree" ref={bodyRef}>
+      {w.plotSaveError && <p className="wrError">{w.plotSaveError}</p>}
+      {w.plotStatus === 'loading' && <p className="wrMuted">Loading plot…</p>}
+      {w.plotStatus === 'error' && <p className="wrError">{w.plotError ?? 'Failed to load plot.'}</p>}
+      {w.plotStatus === 'idle' && <PlotNav w={w} openElements={open} onElement={setElement} renderOpen={editorOf} unplace />}
+    </section>
   )
 }

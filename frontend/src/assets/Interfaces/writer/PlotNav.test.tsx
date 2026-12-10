@@ -19,10 +19,11 @@ const PUBLISHED = {
   }],
 }
 
-function Nav({ start = startingPlot(), onNodes, onOpen }: { start?: PlotNode[]; onNodes?: (n: PlotNode[]) => void; onOpen?: () => void }) {
+// `pick`: the tree as Review's Compare picker, a tick box on each row (R3); without it, as in the Plot console, there is none.
+function Nav({ start = startingPlot(), onNodes, onOpen, pick = false }: { start?: PlotNode[]; onNodes?: (n: PlotNode[]) => void; onOpen?: () => void; pick?: boolean }) {
   const { w, plotNodes } = useFakeWorkspace(start, 'line')
   onNodes?.(plotNodes)
-  return <><PlotNav w={w} onOpenNode={onOpen} /><output aria-label="focused">{w.focusedPlotNodeId}</output></>
+  return <><PlotNav w={w} onOpenNode={onOpen} pick={pick} /><output aria-label="focused">{w.focusedPlotNodeId}</output></>
 }
 
 describe('+ Category and + Preset', () => {
@@ -149,9 +150,9 @@ describe('the full descriptions toggle', () => {
     expect(opened).toBe(1)
   })
 
-  it('a plotline\'s name still opens it and its checkbox still ticks it while the description shows', async () => {
+  it('a plotline\'s name still opens it and its checkbox (as a picker) still ticks it while the description shows', async () => {
     let opened = 0
-    const { container } = render(<Nav start={start()} onOpen={() => { opened += 1 }} />)
+    const { container } = render(<Nav start={start()} onOpen={() => { opened += 1 }} pick />)
     await userEvent.click(toggle())
     await userEvent.click(within(row(container, 'plotline')).getByRole('button', { name: 'Ada' }))
     expect(screen.getByLabelText('focused')).toHaveTextContent('line')

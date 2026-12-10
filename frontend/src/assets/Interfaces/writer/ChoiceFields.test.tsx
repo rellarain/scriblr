@@ -425,17 +425,15 @@ describe('answering on a plotline', () => {
     expect(block('fGenre').getAllByRole('checkbox')).toHaveLength(3)
   })
 
-  it("counts the category's answer where it is placed, and drags it onto a chapter from the plotline", () => {
+  it("counts the category's answer where it is placed, and drags it from the plotline (to a scene or a moment in the Outline)", () => {
     const start = world([answer('c1', 'cat', 'fGenre', 'Crime', { optionId: 'o3', placements: [placing('ch1'), placing('ch2')] })])
-    const { container } = render(<Editor start={start} />)
+    render(<Editor start={start} />)
     open('Genre')
     const card = block('fGenre').getByTitle('Answered on Romance. Change it there.')
     expect(within(card).getByLabelText('Placed 2 times')).toHaveTextContent('×2')
     const dataTransfer = { setData: () => {}, getData: () => '', effectAllowed: '', setDragImage: () => {} }
     fireEvent.dragStart(within(card).getByLabelText('Drag plotpoint'), { dataTransfer })
     expect(card).toHaveClass('wrPlotValue--dragging')
-    // it is listed in the plotline's outline too, where its places are
-    expect(container.querySelectorAll('.wrPlotChip[data-point="c1"]')).toHaveLength(2)
   })
 
   it.each([['Genre', 'fGenre'], ['Tone', 'fTone'], ['Motto', 'fMotto']])('shows no card at all for an inherited %s the category has not answered, nor the caption that sets the plotline\'s own answer apart from it', (name, id) => {

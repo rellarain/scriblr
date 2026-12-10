@@ -69,7 +69,8 @@ function Harness({ chapterId = 'c1', console_ = 'page', spies }: { chapterId?: s
   const byId = new Map(outlineNodes.map(n => [n.id, n]))
   const w = makeWorkspace({
     activeProjectId: 'p1', activeProject: { createdAt: '2026-01-01T00:00:00Z', settings: { timeSystems: [], chapterWordCountTarget: 100 } },
-    outlineNodes, plotNodes: PLOT, plotNodeById: new Map(PLOT.map(n => [n.id, n])),
+    outlineNodes, plotNodes: PLOT, plotNodeById: new Map(PLOT.map(n => [n.id, n])), plotSelection: [], focusedPlotNodeId: null, projectHue: 200,
+    plotChildrenByParentId: PLOT.reduce((m, n) => m.set(n.parentId, [...(m.get(n.parentId) ?? []), n]), new Map<string | null, PlotNode[]>()),
     activeBook: byId.get('b'), activeChapter: byId.get(chapterId), activeChapterId: chapterId, activeConsole: 'shelf',
     activeBookChapters: descendantsOf(buildChildIndex(outlineNodes), 'b').filter(n => n.kind === 'chapter'),
     levelHueOf: () => 200, levelTintOf: () => 'hsl(200, 30%, 50%)', levelFillOf: () => 'hsl(200, 60%, 40%)', hueCentreOf: () => null, hueSliderOf: () => ({ hue: 200, centre: null, range: 360, onChange: vi.fn() }), highlightedPointId: null,
@@ -311,6 +312,19 @@ describe('Draft and Review (R2: the formatted copy is the Review console\'s)', (
     const { user } = setup({ console_: 'both' })
     await user.type(within(right()).getByLabelText('Moment 1 draft'), 'The pier groaned.')
     expect(within(document.querySelector<HTMLElement>('.wrPreviewPane')!).getByText('The pier groaned.')).toBeTruthy()
+  })
+
+  it('shows the chapter or Compare, chosen at its top, and keeps the choice (R3)', async () => {
+    INITIAL.bodies = { m1: 'The ice gave way beneath the pier.' }
+    const { user, unmount } = setup({ console_: 'pages' })
+    const views = screen.getByRole('group', { name: 'What Review shows' })
+    expect(within(views).getByRole('button', { name: 'Chapter' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(views).getByRole('button', { name: 'Compare' }))
+    expect(screen.getByRole('region', { name: 'Plotlines to compare' })).toBeTruthy()
+    expect(document.querySelector('.wrPreviewPane')).toBeNull()
+    unmount()
+    setup({ console_: 'pages' })
+    expect(within(screen.getByRole('group', { name: 'What Review shows' })).getByRole('button', { name: 'Compare' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('says what to do when no chapter is open', () => {

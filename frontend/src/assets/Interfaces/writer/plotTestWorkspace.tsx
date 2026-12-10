@@ -49,6 +49,7 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
   const [focusedId, setFocusedId] = useState<string | null>(focused)
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const [selection, setSelection] = useState<string[]>([])
+  const [drag, setDrag] = useState<{ pointId: string; placementId: string | null } | null>(null)
   const ref = useRef(plotNodes)
   const outlineById = new Map(outlineNodes.map(n => [n.id, n]))
   const commit = (next: PlotNode[]) => { const synced = syncLinks(syncReferences(next, outlineById)); ref.current = synced; setPlotNodes(synced) }
@@ -72,6 +73,8 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
       return [...set]
     }),
     highlightPlotpoint: (id: string | null) => setHighlighted(id),
+    plotDragId: drag?.pointId ?? null, plotDragPlacementId: drag?.placementId ?? null,
+    setPlotDragId: (id: string | null, placementId: string | null = null) => setDrag(id ? { pointId: id, placementId } : null),
     focusPlotNode: (id: string | null) => setFocusedId(id),
     openChapter: vi.fn(),
     addPlotField: (owner: string, name = '', after?: string, setId?: string | null) => { const r = addField(ref.current, owner, name, randomId, after, setId); if (r.id) commit(r.nodes); return r.id },

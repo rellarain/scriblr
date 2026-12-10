@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PlotElement, PlotNode } from '../../../api/types'
 import type { WriterWorkspace } from './useWriterWorkspace'
 import { ChevronRightIcon, PlusIcon } from '../../icons'
@@ -11,9 +11,10 @@ import { PresetPicker } from './PresetPicker'
 import { useStoredState } from './storage'
 import { ELEMENT_LABEL, PLOT_ELEMENTS, elementNodeId, elementOfCategory } from './plotElements'
 
-// The Plot tool's contents: categories > subcategories > clusters > plotlines, alphabetized, each with a checkbox. A plotline's
-// checkbox ticks that plotline; a group's ticks (or unticks) every plotline under it and shows "some" when only part of it is
-// ticked. Two or more ticked plotlines open the compare view (PlotCompare.tsx); "Compare (n)" brings it back after browsing.
+// The Plot tool's contents: categories > subcategories > clusters > plotlines, alphabetized. In the Plot console (the four consoles, R3) it is the
+// whole console: choosing a row's name opens that node's editor in place, under its row (`renderOpen`), one at a time; choosing it again closes it.
+// A placed plotpoint dragged back onto it is taken out of the outline (`unplace`). As a picker (`pick`: Review's Compare) each row has a tick box
+// instead: a plotline's ticks that plotline; a group's ticks (or unticks) every plotline under it and shows "some" when only part of it is ticked.
 // "+ Category" and "+ Preset" (a published plot preset, see PresetPicker.tsx) head the panel at the left, in capitals; when they don't fit beside the
 // circles they drop to a second line. Three small circles at the top right fold a whole level at once (categories, subcategories, clusters, left to
 // right): lit while any node of that level is open, a click closes them all, and a click on an unlit one opens them all. A fourth circle, lit in the
@@ -30,7 +31,7 @@ export function plotlineCount(node: PlotNode, children: Map<string | null, PlotN
   return plotlinesUnder(node, children).length
 }
 
-export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCompare }: {
+export function PlotNav({ w, element, openElements, onElement, onOpenNode, pick = false, renderOpen, unplace = false }: {
   w: WriterWorkspace
   // One element's categories only (none: the seven elements at the top, each folding open to its categories).
   element?: PlotElement
@@ -39,8 +40,12 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
   onElement?: (element: PlotElement, open: boolean) => void
   // A row's name was chosen (its editor opens).
   onOpenNode?: () => void
-  // "Compare (n)" was pressed: the compare tile opens.
-  onCompare?: () => void
+  // Each row has a tick box, for picking plotlines (Review's Compare).
+  pick?: boolean
+  // The open node's editor, drawn under its row (the Plot console).
+  renderOpen?: (node: PlotNode) => ReactNode
+  // A placement dragged onto the rows is taken out of the outline.
+  unplace?: boolean
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [fullDesc, setFullDesc] = useStoredState<boolean>('scriblr.writer.plotNavDescriptions', false)
@@ -55,6 +60,28 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
   const linked = w.plotNodes.some(n => linksOf(n).length > 0)
   const selected = useMemo(() => new Set(w.plotSelection), [w.plotSelection])
   const ticked = w.plotSelection.filter(id => w.plotNodeById.get(id)?.kind === 'plotline').length
+  const openId = renderOpen ? w.focusedPlotNodeId : null
+  // A name chosen: its node opens (in place, when the editors are drawn here; chosen again, it closes).
+  const choose = (id: string) => { w.focusPlotNode(renderOpen && id === w.focusedPlotNodeId ? null : id); onOpenNode?.() }
+  // A node opened from anywhere (a link, a card) shows: the branches above it unfold, and its row comes into view.
+  const rowsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!openId) return
+    setCollapsed(prev => {
+      let next = prev
+      for (let at = w.plotNodeById.get(openId)?.parentId ?? null; at; at = w.plotNodeById.get(at)?.parentId ?? null) {
+        if (next.has(at)) { if (next === prev) next = new Set(prev); next.delete(at) }
+      }
+      return next
+    })
+    // Only a newly opened node counts, not the plot changing under it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId])
+  useEffect(() => {
+    if (!openId) return
+    rowsRef.current?.querySelector(`[data-nav-row="${openId}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [openId])
+  const dragged = unplace && w.plotDragId && w.plotDragPlacementId ? { point: w.plotDragId, placement: w.plotDragPlacementId } : null
   // Only Custom (or every category) takes the writer's own categories; the element's categories at the top of its tree.
   const mine = !element || element === 'custom'
   // The seven elements at the top when the console keeps their folds (the Plot console's Contents); else the categories as they are.
@@ -95,21 +122,23 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
       const desc = fullDesc && node ? [node.adminBody ?? '', node.body].filter(s => s.trim() !== '').join('\n') : ''
       const stacked = keywords.length > 0 || desc !== ''
       const name = node
-        ? <button type="button" className="wrNavLabel wrNavElement" onClick={() => { w.focusPlotNode(node.id); onElement?.(e, true); onOpenNode?.() }}>{label}</button>
+        ? <button type="button" className="wrNavLabel wrNavElement" aria-expanded={renderOpen ? active : undefined} onClick={() => { onElement?.(e, true); choose(node.id) }}>{label}</button>
         : <span className="wrNavLabel wrNavElement">{label}</span>
       return [
-        <div key={`element-${e}`} className={`wrNavRow wrNavRow--element${e === 'custom' ? ' wrNavRow--custom' : ''}${active ? ' wrNavRow--active' : ''}${stacked ? ' wrNavRow--stack' : ''}`}>
+        <div key={`element-${e}`} data-nav-row={node?.id} className={`wrNavRow wrNavRow--element${e === 'custom' ? ' wrNavRow--custom' : ''}${active ? ' wrNavRow--active' : ''}${stacked ? ' wrNavRow--stack' : ''}`}>
           <button
             type="button" className="wrNavChevron" aria-expanded={isOpen} aria-label={`${isOpen ? 'Fold' : 'Unfold'} ${label}`} title={`${isOpen ? 'Fold' : 'Unfold'} ${label}`}
             style={{ transform: isOpen ? 'rotate(90deg)' : undefined }} onClick={() => onElement?.(e, !isOpen)}
           >
             <ChevronRightIcon size={12} />
           </button>
-          <input
-            type="checkbox" className="wrNavCheck" aria-label={`Select every plotline of ${label}`} checked={all} disabled={lines.length === 0}
-            ref={el => { if (el) el.indeterminate = some }}
-            onChange={() => w.togglePlotSelection(lines.map(l => l.id), !all)}
-          />
+          {pick && (
+            <input
+              type="checkbox" className="wrNavCheck" aria-label={`Select every plotline of ${label}`} checked={all} disabled={lines.length === 0}
+              ref={el => { if (el) el.indeterminate = some }}
+              onChange={() => w.togglePlotSelection(lines.map(l => l.id), !all)}
+            />
+          )}
           {stacked ? (
             <span className="wrNavText">
               {name}
@@ -123,6 +152,7 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
           ) : name}
           <span className="wrNavCount" aria-label={`${lines.length} ${lines.length === 1 ? 'plotline' : 'plotlines'}`}>{lines.length}</span>
         </div>,
+        ...(node && openId === node.id && renderOpen ? [<div key={`element-${e}-open`} className="wrNavOpen">{renderOpen(node)}</div>] : []),
         ...(!isOpen ? [] : cats.length > 0 ? rows(null, 0, e) : [
           <p key={`element-${e}-none`} className="wrMuted wrNavNone">
             {e === 'custom' ? 'No categories of your own yet.' : `No categories in ${label} yet: the admin sets them up, and you add plotlines under them.`}
@@ -152,7 +182,7 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
         const stacked = withDesc || keywords.length > 0 || links
         return [
           <div
-            key={node.id}
+            key={node.id} data-nav-row={node.id}
             className={`wrNavRow wrNavRow--${node.kind}${withDesc ? ' wrNavRow--desc' : ''}${stacked ? ' wrNavRow--stack' : ''}${node.id === w.focusedPlotNodeId ? ' wrNavRow--active' : ''}`}
             style={{ ...plotColorVars(plotColors(node, w.plotNodeById, w.projectHue)), marginLeft: depth * 14 }}
           >
@@ -163,15 +193,17 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
             >
               <ChevronRightIcon size={12} />
             </button>
-            <input
-              type="checkbox" className="wrNavCheck" aria-label={`Select ${nodeLabel(node)}`}
-              checked={state === 'all'} disabled={lines.length === 0}
-              ref={el => { if (el) el.indeterminate = state === 'some' }}
-              onChange={() => w.togglePlotSelection(lines.map(l => l.id), state !== 'all')}
-            />
+            {pick && (
+              <input
+                type="checkbox" className="wrNavCheck" aria-label={`Select ${nodeLabel(node)}`}
+                checked={state === 'all'} disabled={lines.length === 0}
+                ref={el => { if (el) el.indeterminate = state === 'some' }}
+                onChange={() => w.togglePlotSelection(lines.map(l => l.id), state !== 'all')}
+              />
+            )}
             {stacked ? (
               <span className="wrNavText">
-                <button type="button" className="wrNavLabel" onClick={() => { w.focusPlotNode(node.id); onOpenNode?.() }}>{nodeLabel(node)}</button>
+                <button type="button" className="wrNavLabel" aria-expanded={renderOpen ? node.id === openId : undefined} onClick={() => choose(node.id)}>{nodeLabel(node)}</button>
                 {withDesc && <span className="wrNavDesc">{node.body}</span>}
                 {keywords.length > 0 && (
                   <span className="wrNavChips" role="list" aria-label={`Keywords of ${nodeLabel(node)}`}>
@@ -181,10 +213,11 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
                 {links && <PlotLinkChips node={node} byId={w.plotNodeById} projectHue={w.projectHue} label={nodeLabel(node)} look="nav" onOpen={id => { w.focusPlotNode(id); onOpenNode?.() }} />}
               </span>
             ) : (
-              <button type="button" className="wrNavLabel" onClick={() => { w.focusPlotNode(node.id); onOpenNode?.() }}>{nodeLabel(node)}</button>
+              <button type="button" className="wrNavLabel" aria-expanded={renderOpen ? node.id === openId : undefined} onClick={() => choose(node.id)}>{nodeLabel(node)}</button>
             )}
             {!isLine && <span className="wrNavCount">{lines.length}</span>}
           </div>,
+          ...(openId === node.id && renderOpen ? [<div key={`${node.id}-open`} className="wrNavOpen" style={{ marginLeft: depth * 14 }}>{renderOpen(node)}</div>] : []),
           ...(open ? rows(node.id, depth + 1) : []),
         ]
       })
@@ -193,7 +226,7 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
   return (
     <div className="wrPlotNav">
       <div className="wrPlotNavHead">
-        {mine ? (
+        {mine && !pick ? (
           <div className="wrPlotNavAddRow">
             <button type="button" className="wrSmallBtn wrPlotNavAdd" title="A category of your own, in Custom" onClick={() => { onElement?.('custom', true); w.focusPlotNode(w.addPlotNode(null, 'category')); onOpenNode?.() }}>
               <PlusIcon size={13} /> Category
@@ -213,15 +246,17 @@ export function PlotNav({ w, element, openElements, onElement, onOpenNode, onCom
           links={{ on: showLinks, disabled: !linked, onClick: () => setShowLinks(!showLinks) }}
         />
       </div>
-      {ticked > 0 && (
+      {pick && ticked > 0 && (
         <div className="wrPlotNavPicked">
-          {ticked >= 2 && onCompare
-            ? <button type="button" className="wrSmallBtn wrSmallBtn--accent" onClick={onCompare}>Compare ({ticked})</button>
-            : <span className="wrOutlineMeta">{ticked} selected</span>}
+          <span className="wrOutlineMeta">{ticked} selected</span>
           <button type="button" className="wrNavClear" onClick={() => w.setPlotSelection([])}>Clear</button>
         </div>
       )}
-      <div className="wrPlotNavRows">
+      <div
+        ref={rowsRef} className={`wrPlotNavRows${dragged ? ' wrPlotNavRows--unplace' : ''}`}
+        onDragOver={dragged ? e => e.preventDefault() : undefined}
+        onDrop={dragged ? e => { e.preventDefault(); w.unplacePlotpoint(dragged.point, dragged.placement); w.setPlotDragId(null) } : undefined}
+      >
         {!byElement && tops.length === 0 && <p className="wrMuted">{mine ? 'No categories yet.' : `No categories in ${ELEMENT_LABEL[element as PlotElement]} yet: the admin sets them up, and you add plotlines under them.`}</p>}
         {byElement ? elementRows() : rows(null, 0)}
         {byElement && <p className="wrPlotNavNote">The six above Custom are set up by the admin; your own categories go in Custom.</p>}

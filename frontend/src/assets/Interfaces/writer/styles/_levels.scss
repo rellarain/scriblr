@@ -50,6 +50,20 @@
   }
   .wrShelfBookBody { padding: 0; overflow: hidden; }
   .wrReviewCopy { padding: var(--space-4); overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  // The Review console (R3, until R6): what it shows chosen at its top (a wash of the level's ink on its own fill, the chosen one underlined in the
+  // accent), then the chapter's copy or Compare.
+  .wrReviewConsole { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: var(--space-3); container-type: inline-size; }
+  .wrReviewViews { flex: 0 0 auto; display: flex; gap: var(--space-2);
+    > button { min-height: 28px; padding: var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-button); background: var(--level-wash-lo); color: var(--level-ink);
+      font: inherit; font-size: var(--text-ui); font-weight: 700; cursor: pointer;
+      &:hover { background: var(--level-wash); }
+      &.on { background: var(--level-wash); box-shadow: inset 0 -2px 0 var(--user-accent, var(--accent)); }
+      &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; } } }
+  // Compare: the picker (the plot tree with its tick boxes) beside the compared plotlines, on a light surface in the ink.
+  .wrComparePane { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: var(--space-4);
+    padding: var(--space-4); background: var(--surface-side); color: var(--ink); overflow: hidden; }
+  .wrComparePick, .wrCompareMain { min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  @container (max-width: 560px) { .wrComparePane { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(160px, auto); } }
   // Outline focus: the book panel runs to the top, bottom and right edges (the tile column keeps its margin).
   .wrLevels--focus-outline { padding: 0 0 0 var(--space-3); > .wrLevelsSide { padding: var(--space-3) 0; box-sizing: border-box; } }
   .wrLevels--focus-dash .wrLevel--dash { flex: 2 1 0; }

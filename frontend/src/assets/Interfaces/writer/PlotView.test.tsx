@@ -22,7 +22,7 @@ const toggle = (name: RegExp) => fireEvent.click(screen.getByRole('button', { na
 const titles = () => screen.queryAllByLabelText(/value title$/).map(i => (i as HTMLInputElement).value)
 const openAll = () => screen.queryAllByRole('button', { expanded: false, name: /^Expand/ }).forEach(b => fireEvent.click(b))
 // The console's tiles are regions too; the field groups are the others.
-const TILES = ['Contents', 'Editor', 'Chapters', 'Compare', 'Plotpoints']
+const TILES = ['Plot tree', 'Editor']
 const fieldGroups = () => screen.getAllByRole('region').map(g => g.getAttribute('aria-label')).filter(l => !TILES.includes(l ?? ''))
 const tile = (name: string) => within(screen.getByRole('region', { name }))
 
@@ -175,41 +175,6 @@ describe('field editing', () => {
   })
 })
 
-describe('the plot outline', () => {
-  it('nests series, book, arc and chapter cards, and only chapters take a drop', () => {
-    const { container } = render(<Editor />)
-    expect([...container.querySelectorAll('.wrPlotCard')].map(c => c.classList[1])).toEqual(['wrPlotCard--series', 'wrPlotCard--book', 'wrPlotCard--arc'])
-    expect([...container.querySelectorAll('.wrPlotChapter')].map(c => c.querySelector('.wrPlotCardTitle')!.textContent)).toEqual(['1 · Arrival', '2 · Storm'])
-  })
-
-  it('drags a value onto a chapter: a box with an x appears under the chapter title', async () => {
-    const { container } = render(<Editor />)
-    toggle(/^Expand Setback/)
-    const grip = screen.getByLabelText('Drag plotpoint')
-    const data = new Map<string, string>()
-    const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', setDragImage: () => {} }
-    fireEvent.dragStart(grip, { dataTransfer })
-    const storm = [...container.querySelectorAll('.wrPlotChapter')][1]
-    fireEvent.dragOver(storm, { dataTransfer })
-    fireEvent.drop(storm, { dataTransfer })
-    await waitFor(() => expect(storm.querySelector('.wrPlotChip')).not.toBeNull())
-    expect(storm.querySelector('.wrPlotChipTitle')).toHaveTextContent('Missed train')
-    expect(storm.querySelector('.wrPlotChipX')).not.toBeNull()
-    expect(storm.querySelector('.wrEye')).toBeNull()
-    // the card in the field list is now assigned, and has an x too
-    expect(screen.getAllByRole('button', { name: 'Unassign Missed train' }).length).toBeGreaterThan(0)
-  })
-
-  it('a book, arc or series card does nothing on a drop', () => {
-    const { container } = render(<Editor />)
-    toggle(/^Expand Setback/)
-    const dataTransfer = { setData: () => {}, getData: () => '', effectAllowed: '', setDragImage: () => {} }
-    fireEvent.dragStart(screen.getByLabelText('Drag plotpoint'), { dataTransfer })
-    for (const card of container.querySelectorAll('.wrPlotCard')) fireEvent.drop(card, { dataTransfer })
-    expect(container.querySelector('.wrPlotChip')).toBeNull()
-  })
-})
-
 describe('the colour slider in a plot editor', () => {
   const unlabelled = (container: HTMLElement) => {
     expect(container.querySelector('.wrCardPanel .wrLabel')?.textContent).toBe('Description') // the first label is the description's: none over the colour
@@ -221,56 +186,6 @@ describe('the colour slider in a plot editor', () => {
     const { container } = render(<Editor focused={id} />)
     expect(screen.getByRole('slider', { name })).toBeInTheDocument()
     unlabelled(container)
-  })
-})
-
-describe('the eye', () => {
-  const placed = () => startingPlot().map(n => (n.id === 'own' ? { ...n, placements: [placing('m1', 'front')] } : n))
-
-  it('shows on a placement on a moment, in the chapter\'s box, replaces the x there, and cycles the four states', () => {
-    const { container } = render(<Editor start={placed()} />)
-    toggle(/^Expand Setback/)
-    const eyes = () => [...container.querySelectorAll<HTMLElement>('.wrEye')].map(e => e.dataset.awareness)
-    // The eye belongs to the placement, not to the plotpoint: the card in its field has none.
-    expect(eyes()).toEqual(['front'])
-    expect(container.querySelector('.wrPlotValue .wrEye')).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Unassign/ })).toBeNull()
-    fireEvent.click(container.querySelector('.wrPlotChip .wrEye')!)
-    expect(eyes()).toEqual(['back'])
-    fireEvent.click(container.querySelector('.wrPlotChip .wrEye')!)
-    fireEvent.click(container.querySelector('.wrPlotChip .wrEye')!)
-    fireEvent.click(container.querySelector('.wrPlotChip .wrEye')!)
-    expect(eyes()).toEqual(['front'])
-  })
-
-  it('gives each placement its own awareness: two on moments cycle on their own', () => {
-    const start = startingPlot().map(n => (n.id === 'own' ? { ...n, placements: [placing('m1', 'front'), placing('m2', 'off')] } : n))
-    const { container } = render(<Editor start={start} outline={[...OUTLINE, outlineMoment2]} />)
-    const eyes = () => [...container.querySelectorAll<HTMLElement>('.wrPlotChip .wrEye')].map(e => e.dataset.awareness)
-    expect(eyes()).toEqual(['front', 'off'])
-    fireEvent.click(container.querySelectorAll('.wrPlotChip .wrEye')[0])
-    expect(eyes()).toEqual(['back', 'off'])
-  })
-
-  it('shows a lock, not an eye, for a plotpoint placed on an act', () => {
-    const start = startingPlot().map(n => (n.id === 'own' ? { ...n, placements: [placing('act')] } : n))
-    const { container } = render(<Editor start={start} />)
-    toggle(/^Expand Setback/)
-    expect(container.querySelector('.wrEye')).toBeNull()
-    expect(container.querySelectorAll('.wrPlotValueLock').length).toBeGreaterThan(0)
-  })
-
-  it('colours a placement\'s box with its book (a chapter) or its awareness shade (a moment), and the card in the field keeps its category colours', () => {
-    const chapterOnly = startingPlot().map(n => (n.id === 'own' ? { ...n, placements: [placing('ch1')] } : n))
-    const first = render(<Editor start={chapterOnly} />)
-    toggle(/^Expand Setback/)
-    const style = (first.container.querySelector('.wrPlotChip') as HTMLElement).style
-    expect(style.getPropertyValue('--wr-point-bg')).toContain('--color-theme-s') // book primary, from the theme's variables
-    expect(style.getPropertyValue('--wr-point-edge')).toContain('200') // the book's one hue
-    expect((first.container.querySelector('.wrPlotValue--assigned') as HTMLElement).style.getPropertyValue('--wr-point-bg')).toBe('')
-    first.unmount()
-    const withEye = render(<Editor start={placed()} />)
-    expect((withEye.container.querySelector('.wrPlotChip') as HTMLElement).style.getPropertyValue('--wr-point-bg')).toMatch(/^hsl\(200,/)
   })
 })
 
@@ -290,32 +205,6 @@ describe('placing a value many times', () => {
     expect(head.querySelector('.wrFieldCount')).toHaveTextContent('0 / 1') // none left to place
     expect(within(head).getByTitle('2 placements in all').textContent).toBe('×2')
     expect(titles()).toEqual(['Missed train'])
-  })
-
-  it('shows a box in each chapter it is placed in, and the x of one takes only that placement away', () => {
-    const { container } = render(<Editor start={several()} />)
-    const chips = () => [...container.querySelectorAll('.wrPlotChapter .wrPlotChip')].map(c => c.closest('.wrPlotChapter')!.querySelector('.wrPlotCardTitle')!.textContent)
-    expect(chips()).toEqual(['1 · Arrival', '2 · Storm'])
-    fireEvent.click(screen.getAllByRole('button', { name: 'Unassign Missed train' })[0])
-    expect(chips()).toEqual(['2 · Storm'])
-    toggle(/^Expand Setback/)
-    expect(screen.getByLabelText('Placed once').textContent).toBe('×1')
-  })
-
-  it('drags a placed value onto another chapter for one more placement, and onto one it is already on for none', () => {
-    const start = startingPlot().map(n => (n.id === 'own' ? { ...n, placements: [placing('ch1')] } : n))
-    const { container } = render(<Editor start={start} />)
-    toggle(/^Expand Setback/)
-    const dt = dataTransfer()
-    const chapters = [...container.querySelectorAll('.wrPlotChapter')]
-    fireEvent.dragStart(screen.getByLabelText('Drag plotpoint'), { dataTransfer: dt }) // a placed value still has its grip
-    fireEvent.dragOver(chapters[1], { dataTransfer: dt })
-    fireEvent.drop(chapters[1], { dataTransfer: dt })
-    expect(container.querySelectorAll('.wrPlotChip')).toHaveLength(2)
-    expect(screen.getByLabelText('Placed 2 times')).toBeInTheDocument()
-    fireEvent.dragStart(screen.getByLabelText('Drag plotpoint'), { dataTransfer: dt })
-    fireEvent.drop(chapters[0], { dataTransfer: dt })
-    expect(container.querySelectorAll('.wrPlotChip')).toHaveLength(2)
   })
 
   it('cannot be deleted while it has a placement, and says how many', () => {
@@ -472,12 +361,23 @@ describe('the plot contents', () => {
     expect(screen.queryByText('1 plotlines')).toBeNull()
   })
 
-  it('scrolls the editor back to the top when another node is opened', () => {
+  it('opens a node\'s editor in place, under its row, one at a time; its name again closes it (R3)', () => {
     const { container } = render(<Editor start={clustered()} focused="sub" />)
-    const body = container.querySelector('.wrPlotBody--editor') as HTMLElement
-    body.scrollTop = 120
+    const openRow = () => container.querySelector('.wrNavOpen')?.previousElementSibling?.querySelector('.wrNavLabel')?.textContent
+    expect(openRow()).toBe('Slow burn')
+    expect(screen.getAllByRole('region', { name: 'Editor' })).toHaveLength(1)
     fireEvent.click(container.querySelector('.wrNavRow--cluster .wrNavLabel') as HTMLElement)
-    expect(body.scrollTop).toBe(0)
+    expect(openRow()).toBe('Household')
+    expect(screen.getByPlaceholderText('Cluster title')).toHaveValue('Household')
+    expect(screen.getAllByRole('region', { name: 'Editor' })).toHaveLength(1) // one at a time
+    expect(container.querySelector('.wrNavRow--cluster .wrNavLabel')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(container.querySelector('.wrNavRow--cluster .wrNavLabel') as HTMLElement)
+    expect(screen.queryByRole('region', { name: 'Editor' })).toBeNull()
+  })
+
+  it('has no tick boxes: Compare picks its plotlines in Review (R3)', () => {
+    render(<Editor start={clustered()} />)
+    expect(screen.queryAllByRole('checkbox', { name: /^Select / })).toHaveLength(0)
   })
 })
 
@@ -500,158 +400,9 @@ const twoLines = () => syncReferences([
   plotNode('loose', 'plotpoint', 'line2', { title: 'Loose end', fieldId: 'fTwist', order: 1 }),
 ], new Map(OUTLINE.map(n => [n.id, n])))
 
-const tick = (name: string) => fireEvent.click(screen.getByLabelText(`Select ${name}`))
-const cardTitles = () => [...document.querySelectorAll('.wrCompareList .wrPointTileTitle')].map(e => e.textContent)
 
-// A narrow tile: the tool measures itself through a ResizeObserver.
-function narrow(width: number) {
-  vi.stubGlobal('ResizeObserver', class {
-    constructor(private cb: (entries: unknown[]) => void) {}
-    observe() { this.cb([{ contentRect: { width } }]) }
-    disconnect() {}
-  })
-}
 beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests() })
 afterEach(() => { vi.unstubAllGlobals() })
-// A card in the compare list (a title also shows on the chapters' chips).
-const listCard = (title: string) => [...document.querySelectorAll<HTMLElement>('.wrCompareList .wrPointTile')].find(t => t.textContent?.includes(title))!
-
-describe('ticking plotlines in the contents', () => {
-  it('ticks a plotline, and a group ticks every plotline under it (the group shows some, then all)', () => {
-    render(<Editor start={twoLines()} />)
-    tick('Meet cute')
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-    expect((screen.getByLabelText('Select Slow burn') as HTMLInputElement).indeterminate).toBe(true)
-    tick('Slow burn')
-    expect((screen.getByLabelText('Select Slow burn') as HTMLInputElement).checked).toBe(true)
-    expect((screen.getByLabelText('Select Second thread') as HTMLInputElement).checked).toBe(true)
-    tick('Slow burn') // all ticked: unticks them all
-    expect((screen.getByLabelText('Select Meet cute') as HTMLInputElement).checked).toBe(false)
-  })
-
-  it('turns the compare tile on at two ticked plotlines, and a row\'s name opens its editor beside it', () => {
-    render(<Editor start={twoLines()} />)
-    tick('Meet cute')
-    expect(screen.queryByRole('region', { name: 'Compare' })).toBeNull()
-    tick('Second thread')
-    expect(screen.getByRole('group', { name: 'Plotlines being compared' })).toBeInTheDocument()
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Second thread' })) // the row's name
-    expect(screen.getByDisplayValue('Second thread')).toBeInTheDocument() // its editor
-    expect(screen.getByRole('group', { name: 'Plotlines being compared' })).toBeInTheDocument() // the comparison stays
-  })
-
-  it('brings the compare tile back with Compare (n) after it is turned off', () => {
-    render(<Editor start={twoLines()} />)
-    tick('Meet cute'); tick('Second thread')
-    fireEvent.click(screen.getByRole('button', { name: 'Compare', pressed: true })) // its tab in the rail
-    expect(screen.queryByRole('region', { name: 'Compare' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Compare (2)' }))
-    expect(screen.getByRole('group', { name: 'Plotlines being compared' })).toBeInTheDocument()
-  })
-
-  it('keeps the ticks while browsing, and unticking down to one leaves the compare tile empty', () => {
-    render(<Editor start={twoLines()} />)
-    tick('Meet cute'); tick('Second thread')
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Romance' }))
-    expect((screen.getByLabelText('Select Meet cute') as HTMLInputElement).checked).toBe(true)
-    tick('Second thread')
-    expect(screen.queryByRole('group', { name: 'Plotlines being compared' })).toBeNull() // the tile asks for two
-  })
-
-  it('clears the ticks', () => {
-    render(<Editor start={twoLines()} />)
-    tick('Meet cute'); tick('Second thread')
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
-    expect((screen.getByLabelText('Select Meet cute') as HTMLInputElement).checked).toBe(false)
-    expect(screen.queryByRole('group', { name: 'Plotlines being compared' })).toBeNull()
-  })
-})
-
-describe('the compare view', () => {
-  const open = () => { render(<Editor start={twoLines()} />); tick('Meet cute'); tick('Second thread') }
-
-  it('lists the plotpoints of both plotlines in one list, unassigned first and the placed ones in story order', () => {
-    open()
-    fireEvent.click(tile('Compare').getByRole('button', { name: 'In story' }))
-    const titles = cardTitles()
-    expect(titles.indexOf('Betrayal reveal')).toBeLessThan(titles.indexOf('Missed train')) // chapter 1 before chapter 2
-    expect(titles.indexOf('Loose end')).toBeLessThan(titles.indexOf('Betrayal reveal')) // unassigned before placed
-    expect(titles).toContain('Trust') // a reference shows its original's text
-  })
-
-  it('tags each card with its plotline and says where it is placed', () => {
-    open()
-    const card = listCard('Betrayal reveal')
-    expect(card).toHaveTextContent('Romance › Slow burn')
-    expect(card).toHaveTextContent('Second thread · Twist')
-    expect(card).toHaveTextContent('1 · Arrival and 1 more') // its first place in story order, and how many more it has
-    expect(listCard('Missed train')).toHaveTextContent('2 · Storm')
-    expect(listCard('Missed train')).not.toHaveTextContent('more')
-    expect(listCard('Loose end')).toHaveTextContent('Not placed yet')
-    expect(within(card).getByLabelText('Placed 2 times')).toBeInTheDocument()
-  })
-
-  it('hides a plotline\'s cards from its chip, and takes it out with the x', () => {
-    open()
-    const chip = within(screen.getByRole('group', { name: 'Plotlines being compared' }))
-    fireEvent.click(chip.getByRole('button', { name: 'Romance › Slow burn › Second thread' }))
-    expect(cardTitles()).not.toContain('Betrayal reveal')
-    expect(cardTitles()).toContain('Missed train')
-    fireEvent.click(chip.getByRole('button', { name: 'Deselect Second thread' }))
-    expect(screen.queryByRole('group', { name: 'Plotlines being compared' })).toBeNull() // one left: the tile asks for another
-    expect(tile('Compare').getByText(/Tick two or more plotlines/)).toBeInTheDocument()
-  })
-
-  it('opens the plotline\'s editor from a card', () => {
-    open()
-    fireEvent.click(listCard('Betrayal reveal'))
-    expect(screen.getByDisplayValue('Second thread')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Plotlines being compared' })).toBeInTheDocument() // the comparison stays open beside it
-  })
-
-  it('opens the field of the plotpoint it jumps to, so it can be seen', () => {
-    open()
-    fireEvent.click(listCard('Betrayal reveal'))
-    expect(screen.getAllByLabelText('Twist value title')).toHaveLength(2) // the Twist field is open, not collapsed
-  })
-
-  it('is read-only: no unassign button, and cards do not drag', () => {
-    open()
-    expect(tile('Compare').queryByRole('button', { name: /^Unassign/ })).toBeNull()
-    expect(document.querySelectorAll('.wrCompareList [draggable="true"]')).toHaveLength(0)
-  })
-
-  it('groups by plotline: a header and the plotline\'s own cards, side by side where there is room', () => {
-    open()
-    fireEvent.click(screen.getByRole('switch', { name: 'Group by plotline' }))
-    expect(document.querySelector('.wrCompareGroups--columns')).not.toBeNull()
-    const group = screen.getByRole('region', { name: 'Romance › Slow burn › Second thread' })
-    expect(group).toHaveTextContent('Betrayal reveal')
-    expect(group).not.toHaveTextContent('Missed train')
-  })
-
-  it('shows the chapters of every plotline beside the list', () => {
-    open()
-    const chips = [...screen.getByRole('region', { name: 'Compare' }).querySelectorAll('.wrPlotChip')].map(c => c.textContent)
-    expect(chips.join(' ')).toContain('Betrayal reveal')
-    expect(chips.join(' ')).toContain('Missed train')
-  })
-})
-
-describe('on a narrow tile', () => {
-  it('compares in one column, with plotline sections that fold and the chapters folded away', () => {
-    narrow(500)
-    render(<Editor start={twoLines()} />)
-    tick('Meet cute'); tick('Second thread')
-    const compare = tile('Compare')
-    fireEvent.click(compare.getByRole('switch', { name: 'Group by plotline' }))
-    const section = compare.getByRole('button', { name: /Second thread/, expanded: true })
-    fireEvent.click(section)
-    expect(compare.queryByText('Betrayal reveal')).toBeNull()
-    expect(compare.getByRole('button', { name: 'Chapters', expanded: false })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Compare' }).querySelector('.wrPlotChip')).toBeNull()
-  })
-})
 
 // The parents above an editor's title: read-only chips, top-down, each with its description.
 const described = (nodes: PlotNode[]) => nodes.map(n => (n.id === 'cat' ? { ...n, body: 'Two people, slowly.' } : n.id === 'sub' ? { ...n, body: 'It takes a whole winter.' } : n))
@@ -737,7 +488,7 @@ describe('the parent chips', () => {
     expect(chips().getByPlaceholderText('Add keyword or @link…')).toBeInTheDocument()
     fireEvent.change(chips().getByLabelText('Category title'), { target: { value: 'Love stories' } })
     fireEvent.change(chips().getByLabelText('Category description'), { target: { value: 'Always two people.' } })
-    expect(tile('Contents').getByRole('button', { name: 'Love stories' })).toBeInTheDocument() // the contents follow
+    expect(tile('Plot tree').getByRole('button', { name: 'Love stories' })).toBeInTheDocument() // the contents follow
     expect(chips().getByLabelText('Category description')).toHaveValue('Always two people.')
   })
 
@@ -749,7 +500,7 @@ describe('the parent chips', () => {
     fireEvent.click(chips().getByRole('button', { name: 'Edit Slow burn' }))
     fireEvent.change(chips().getByLabelText('Subcategory title'), { target: { value: 'Long winter' } })
     expect(chips().getByLabelText('Category title')).toHaveValue('Romance') // the other one is unchanged
-    expect(tile('Contents').getByRole('button', { name: 'Long winter' })).toBeInTheDocument()
+    expect(tile('Plot tree').getByRole('button', { name: 'Long winter' })).toBeInTheDocument()
   })
 
   it('show on a cluster\'s and a subcategory\'s editor, and not on a category\'s', () => {
@@ -763,19 +514,6 @@ describe('the parent chips', () => {
     expect(screen.queryByRole('group', { name: 'Parents' })).toBeNull()
   })
 
-  it('head each plotline in the compare view\'s groups, and a title there opens that parent in the editor', () => {
-    render(<Editor start={described(twoLines())} />)
-    tick('Meet cute'); tick('Second thread')
-    fireEvent.click(screen.getByRole('switch', { name: 'Group by plotline' }))
-    const group = screen.getByRole('region', { name: 'Romance › Slow burn › Second thread' })
-    const parents = within(within(group).getByRole('group', { name: 'Parents' }))
-    expect(parents.getByRole('button', { name: /Romance/ })).toBeInTheDocument()
-    fireEvent.click(parents.getByRole('button', { name: /Slow burn/ }))
-    expect(parents.getByText('It takes a whole winter.')).toBeInTheDocument() // expanded: the description
-    expect(parents.queryByRole('button', { name: /^Edit / })).toBeNull() // and no editor in Compare
-    fireEvent.click(parents.getByRole('button', { name: 'Open Slow burn' }))
-    expect(screen.getByPlaceholderText('Subcategory title')).toHaveValue('Slow burn') // the editor goes to the parent; the comparison stays
-  })
 })
 
 describe('the contents order', () => {
@@ -888,7 +626,7 @@ describe('the level fold circles', () => {
 })
 
 describe('the parent chips between pages', () => {
-  it('stay open when another plotline is opened, in the editor and in the compare view\'s groups', () => {
+  it('stay open when another plotline is opened', () => {
     render(<Editor start={described(twoLines())} />)
     const parents = () => within(screen.getByRole('group', { name: 'Parents' }))
     fireEvent.click(parents().getByRole('button', { name: /Romance/ }))
@@ -897,10 +635,6 @@ describe('the parent chips between pages', () => {
     expect(screen.getByPlaceholderText('Plotline title')).toHaveValue('Second thread')
     expect(parents().getByRole('button', { name: 'Collapse Romance' })).toBeInTheDocument() // still open
     expect(parents().getByRole('button', { name: /Slow burn/ })).toHaveAttribute('aria-expanded', 'false') // the others were never opened
-    tick('Meet cute'); tick('Second thread')
-    fireEvent.click(screen.getByRole('switch', { name: 'Group by plotline' }))
-    const group = screen.getByRole('region', { name: 'Romance › Slow burn › Second thread' })
-    expect(within(group).getByRole('button', { name: 'Collapse Romance' })).toBeInTheDocument()
   })
 })
 
@@ -1213,45 +947,52 @@ describe('fieldsets', () => {
   })
 })
 
-describe('the Plot console\'s tiles', () => {
-  const rail = () => within(screen.getByRole('toolbar', { name: 'Plot tiles tabs' }))
+describe('the plot tree (R3): the whole Plot console, no tiles', () => {
+  const dataTransfer = () => { const data = new Map<string, string>(); return { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', setDragImage: () => {} } }
 
-  it('has a tab for each tile, the contents, editor and chapters on and the compare and plotpoints off', () => {
+  it('has no tiles: the tree with the open node\'s editor inside it', () => {
     render(<Editor />)
-    expect(rail().getAllByRole('button').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([
-      ['Contents', 'true'], ['Editor', 'true'], ['Chapters', 'true'], ['Compare', 'false'], ['Plotpoints', 'false'],
-    ])
-    expect(screen.getAllByRole('region').map(r => r.getAttribute('aria-label')).filter(l => TILES.includes(l ?? ''))).toEqual(expect.arrayContaining(['Contents', 'Editor', 'Chapters']))
-    expect(screen.queryByRole('region', { name: 'Plotpoints' })).toBeNull()
-  })
-
-  it('turns a tile on and off from its tab, and keeps the choice', () => {
-    const first = render(<Editor />)
-    fireEvent.click(rail().getByRole('button', { name: 'Plotpoints' }))
-    expect(tile('Plotpoints').getByRole('complementary', { name: 'Plotpoints' })).toBeInTheDocument() // the tray
-    fireEvent.click(rail().getByRole('button', { name: 'Chapters' }))
+    expect(screen.queryByRole('toolbar', { name: 'Plot tiles tabs' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Chapters' })).toBeNull()
-    first.unmount()
-    render(<Editor />)
-    expect(screen.getByRole('region', { name: 'Plotpoints' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Chapters' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Compare' })).toBeNull()
+    expect(tile('Plot tree').getByRole('region', { name: 'Editor' })).toBeInTheDocument()
   })
 
-  it('shows the open plotline\'s chapters in their own tile, and asks for a plotline when a category is open', () => {
-    const line = render(<Editor />)
-    expect(tile('Chapters').getByText('Outline')).toBeInTheDocument()
-    expect(tile('Editor').queryByText('Outline')).toBeNull() // no longer under the fields
-    line.unmount()
+  it('opens a row chosen in the tree', () => {
     render(<Editor focused="cat" />)
-    expect(tile('Chapters').getByText(/Open a plotline/)).toBeInTheDocument()
-  })
-
-  it('brings the editor back when a row is chosen in the contents', () => {
-    render(<Editor focused="cat" />)
-    fireEvent.click(rail().getByRole('button', { name: 'Editor' }))
-    expect(screen.queryByRole('region', { name: 'Editor' })).toBeNull()
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Meet cute' }))
+    fireEvent.click(tile('Plot tree').getByRole('button', { name: 'Meet cute' }))
     expect(screen.getByDisplayValue('Meet cute')).toBeInTheDocument()
+  })
+
+  it('drags a plotpoint from the open plotline as the Writer\'s own drag, for the Outline\'s scenes and moments to take', () => {
+    function Dragging() {
+      const { w } = useFakeWorkspace(startingPlot())
+      return <><PlotView w={w} /><span data-testid="drag">{w.plotDragId ?? ''}</span></>
+    }
+    render(<Dragging />)
+    toggle(/^Expand Setback/)
+    const grip = screen.getByLabelText('Drag plotpoint')
+    fireEvent.dragStart(grip, { dataTransfer: dataTransfer() })
+    expect(screen.getByTestId('drag').textContent).toBe('own')
+    fireEvent.dragEnd(grip)
+    expect(screen.getByTestId('drag').textContent).toBe('')
+  })
+
+  it('takes a placement dragged back onto the tree out of the outline', () => {
+    function Placed() {
+      const { w } = useFakeWorkspace(startingPlot().map(n => (n.id === 'own' ? { ...n, placements: [placing('m1', 'front')] } : n)))
+      return <><button type="button" onClick={() => w.setPlotDragId('own', 'at-m1')}>lift</button><PlotView w={w} /><span data-testid="placed">{(w.plotNodeById.get('own')?.placements ?? []).length}</span></>
+    }
+    render(<Placed />)
+    expect(screen.getByTestId('placed').textContent).toBe('1')
+    fireEvent.click(screen.getByRole('button', { name: 'lift' }))
+    const rows = document.querySelector('.wrPlotNavRows') as HTMLElement
+    expect(rows).toHaveClass('wrPlotNavRows--unplace')
+    const dt = dataTransfer()
+    fireEvent.dragOver(rows, { dataTransfer: dt })
+    fireEvent.drop(rows, { dataTransfer: dt })
+    expect(screen.getByTestId('placed').textContent).toBe('0')
+    expect(rows).not.toHaveClass('wrPlotNavRows--unplace')
   })
 })
 
@@ -1373,15 +1114,15 @@ describe('the Plot console\'s elements (SL3): the top level of the Contents', ()
     plotNode('wren', 'plotline', 'cast', { title: 'Wren Ashby' }),
   ]
   // An element's fold is its chevron (PE2: its name opens its editor).
-  const element = (name: string) => tile('Contents').getByRole('button', { name: new RegExp(`^(Fold|Unfold) ${name}$`) })
+  const element = (name: string) => tile('Plot tree').getByRole('button', { name: new RegExp(`^(Fold|Unfold) ${name}$`) })
 
   it('lists the six elements the admin sets up, then Custom, each with its plotlines counted, Custom open to begin with', () => {
     render(<Editor start={admin()} focused="cat" />)
     const names = ['Character', 'Items', 'Setting', 'Style', 'Conflict', 'Theme', 'Custom']
     expect(names.map(n => element(n).getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false', 'false', 'false', 'false', 'true'])
     expect(element('Character').parentElement?.querySelector('.wrNavCount')?.textContent).toBe('1')
-    expect(tile('Contents').getByRole('button', { name: 'Romance' })).toBeInTheDocument()
-    expect(tile('Contents').queryByRole('button', { name: 'Main cast' })).toBeNull() // Character is folded
+    expect(tile('Plot tree').getByRole('button', { name: 'Romance' })).toBeInTheDocument()
+    expect(tile('Plot tree').queryByRole('button', { name: 'Main cast' })).toBeNull() // Character is folded
     expect(screen.queryByRole('navigation', { name: 'Plot elements' })).toBeNull() // no column of its own
   })
 
@@ -1389,24 +1130,17 @@ describe('the Plot console\'s elements (SL3): the top level of the Contents', ()
     render(<Editor start={admin()} focused="cat" />)
     fireEvent.click(element('Items'))
     expect(element('Items')).toHaveAttribute('aria-expanded', 'true')
-    expect(tile('Contents').getByText(/No categories in Items yet: the admin sets them up/)).toBeInTheDocument()
+    expect(tile('Plot tree').getByText(/No categories in Items yet: the admin sets them up/)).toBeInTheDocument()
     fireEvent.click(element('Character'))
-    expect(tile('Contents').getByRole('button', { name: 'Main cast' })).toBeInTheDocument()
+    expect(tile('Plot tree').getByRole('button', { name: 'Main cast' })).toBeInTheDocument()
     fireEvent.click(element('Items'))
-    expect(tile('Contents').queryByText(/No categories in Items yet/)).toBeNull()
-  })
-
-  it('ticks every plotline of an element at once', () => {
-    render(<Editor start={admin()} focused="cat" />)
-    const tick = tile('Contents').getByRole('checkbox', { name: 'Select every plotline of Character' })
-    fireEvent.click(tick)
-    expect(tick).toBeChecked()
+    expect(tile('Plot tree').queryByText(/No categories in Items yet/)).toBeNull()
   })
 
   it('folds open the element of a node opened from elsewhere', () => {
     render(<Editor start={admin()} focused="wren" />)
     expect(element('Character')).toHaveAttribute('aria-expanded', 'true')
-    expect(tile('Contents').getByRole('button', { name: 'Wren Ashby' })).toBeInTheDocument()
+    expect(tile('Plot tree').getByRole('button', { name: 'Wren Ashby' })).toBeInTheDocument()
   })
 })
 
@@ -1458,7 +1192,7 @@ describe('an element as a level (PE2): its editor, its fields and values', () =>
 
   it('opens from its name in the Contents: its kind and fixed name, no Delete, its row chosen', () => {
     const { container } = render(<Editor start={plot()} focused="cat" />)
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Conflict' }))
+    fireEvent.click(tile('Plot tree').getByRole('button', { name: 'Conflict' }))
     expect(editor().getByRole('heading', { name: 'Conflict' })).toBeInTheDocument()
     expect(editor().getByText('element')).toBeInTheDocument()
     expect(editor().getByText(/Its name is fixed/)).toBeInTheDocument()
@@ -1467,16 +1201,16 @@ describe('an element as a level (PE2): its editor, its fields and values', () =>
     expect(screen.queryByPlaceholderText(/title$/)).toBeNull() // no title to type
     expect(container.querySelector('.wrNavRow--element.wrNavRow--active')?.textContent).toContain('Conflict')
     // its fold still folds
-    expect(tile('Contents').getByRole('button', { name: 'Fold Conflict' })).toHaveAttribute('aria-expanded', 'true')
+    expect(tile('Plot tree').getByRole('button', { name: 'Fold Conflict' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('shows each element once in the Contents, its row above its categories, never again among them', () => {
     const { container } = render(<Editor start={plot()} focused="cat" />)
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Conflict' })) // unfolds it too
-    expect(tile('Contents').getAllByRole('button', { name: 'Conflict' })).toHaveLength(1)
-    expect(tile('Contents').getByRole('button', { name: 'Tension' })).toBeInTheDocument()
-    fireEvent.click(tile('Contents').getByRole('button', { name: 'Custom' }))
-    expect(tile('Contents').getAllByRole('button', { name: 'Custom' })).toHaveLength(1)
+    fireEvent.click(tile('Plot tree').getByRole('button', { name: 'Conflict' })) // unfolds it too
+    expect(tile('Plot tree').getAllByRole('button', { name: 'Conflict' })).toHaveLength(1)
+    expect(tile('Plot tree').getByRole('button', { name: 'Tension' })).toBeInTheDocument()
+    fireEvent.click(tile('Plot tree').getByRole('button', { name: 'Custom' }))
+    expect(tile('Plot tree').getAllByRole('button', { name: 'Custom' })).toHaveLength(1)
     expect(container.querySelectorAll('.wrNavRow--element')).toHaveLength(PLOT_ELEMENTS.length)
     expect(editor().getByRole('heading', { name: 'Custom' })).toBeInTheDocument() // its title opened its editor
   })
