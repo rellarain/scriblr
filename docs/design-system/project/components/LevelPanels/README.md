@@ -67,7 +67,7 @@ The project's tabs (`levels/projectTabs.tsx`; the four consoles, `docs/requireme
 | Draft | the outline pane (pick only), the chapter's page on paper and the plot pane ([Draft page](../DraftPage/README.md)) |
 | Review | its own pick pane, two jump buttons and the picked level's tabs (below) |
 
-The Draft and Review share one copy of the open chapter's draft (`draft/openChapter.tsx`), so what is typed in one is in the other at once. The header's Save covers the whole project, the draft text too; its Undo acts on what the console last used edits: the plot in Plot, the outline in Outline and Review, the text in the Draft.
+The Draft and Review share one copy of the open chapter's draft (`draft/openChapter.tsx`), so what is typed in one is in the other at once. The header's Save covers the whole project, the draft text too; its Undo acts on what the console last used edits: the plot in Plot, the outline in Outline, the text in the Draft, and in Review the revision flags made and changed there (the formatted copy's flag pane and the notes tabs).
 
 ## Review
 

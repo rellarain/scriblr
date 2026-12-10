@@ -143,3 +143,70 @@ def test_a_resolved_flag_is_opened_again_without_its_outcome(client: TestClient)
     assert again["resolvedAt"] is None and again["outcome"] == ""
     assert _flags(client, pid)[0]["resolvedAt"] is None
     assert client.post(f"/api/projects/{pid}/revision-flags/nope/reopen").status_code == 404
+
+
+def test_a_reopened_passage_is_put_on_its_text_as_the_text_is_now(client: TestClient) -> None:
+    pid = _project(client)
+    _draft(client, pid, "m1", "She had coins. And a letter.")
+    flag = client.post(
+        f"/api/projects/{pid}/revision-flags", json={"scope": "passage", "type": "review", "chapterId": "c1", "momentId": "m1", "start": 15, "end": 27},
+    ).json()
+    client.post(f"/api/projects/{pid}/revision-flags/{flag['id']}/resolve", json={"outcome": ""})
+    # Resolved, it does not follow the edit; opened again it finds its text.
+    _draft(client, pid, "m1", "At dawn: she had coins. And a letter.")
+    again = client.post(f"/api/projects/{pid}/revision-flags/{flag['id']}/reopen").json()
+    assert (again["start"], again["end"], again["stale"]) == (24, 36, False)
+
+
+# --- Review's Undo and Redo (the four consoles) -------------------------------------------------------------------------------------------
+
+
+def test_a_deleted_flag_is_given_back_and_can_be_put_back_as_it_was(client: TestClient) -> None:
+    pid = _project(client)
+    flag = client.post(f"/api/projects/{pid}/revision-flags", json={"scope": "project", "type": "review", "note": "Check the ending"}).json()
+    done = client.post(f"/api/projects/{pid}/revision-flags/{flag['id']}/resolve", json={"outcome": "rewritten"}).json()
+    gone = client.delete(f"/api/projects/{pid}/revision-flags/{flag['id']}")
+    assert gone.status_code == 200 and gone.json() == done
+    assert _flags(client, pid) == []
+    back = client.post(f"/api/projects/{pid}/revision-flags/restore", json=gone.json())
+    assert back.status_code == 200 and back.json() == done  # its id, dates and outcome kept
+    assert client.get(f"/api/projects/{pid}/revision-flags?includeResolved=true").json() == [done]
+    # Only once: a flag with its id is there now.
+    assert client.post(f"/api/projects/{pid}/revision-flags/restore", json=gone.json()).status_code == 409
+
+
+def test_a_passage_put_back_finds_its_text_or_is_marked_gone(client: TestClient) -> None:
+    pid = _project(client)
+    _draft(client, pid, "m1", "She had coins. And a letter.")
+    flag = client.post(
+        f"/api/projects/{pid}/revision-flags", json={"scope": "passage", "type": "review", "chapterId": "c1", "momentId": "m1", "start": 15, "end": 27},
+    ).json()
+    gone = client.delete(f"/api/projects/{pid}/revision-flags/{flag['id']}").json()
+    _draft(client, pid, "m1", "At dawn: she had coins. And a letter.")
+    back = client.post(f"/api/projects/{pid}/revision-flags/restore", json=gone).json()
+    assert (back["start"], back["end"], back["snippet"], back["stale"]) == (24, 36, "And a letter", False)
+    gone = client.delete(f"/api/projects/{pid}/revision-flags/{flag['id']}").json()
+    _draft(client, pid, "m1", "At dawn: she had coins.")
+    assert client.post(f"/api/projects/{pid}/revision-flags/restore", json=gone).json()["stale"] is True
+
+
+def test_an_edit_can_put_back_a_merge_passage_and_the_resolution(client: TestClient) -> None:
+    pid = _project(client)
+    _draft(client, pid, "m1", "She had coins. And a letter.")
+    _draft(client, pid, "m2", "They were enough. Almost.")
+    flag = _merge(client, pid).json()
+    url = f"/api/projects/{pid}/revision-flags/{flag['id']}"
+    assert client.patch(url, json={"type": "simplify"}).json()["mergeWith"] is None
+    # Undo: the kind and its second passage, which finds its text as it is now.
+    _draft(client, pid, "m2", "Then: They were enough. Almost.")
+    back = client.patch(url, json={"type": "merge", "mergeWith": flag["mergeWith"]}).json()
+    assert back["type"] == "merge" and (back["mergeWith"]["start"], back["mergeWith"]["stale"]) == (6, False)
+    assert client.patch(url, json={"type": "simplify", "mergeWith": flag["mergeWith"]}).status_code == 422  # only on a merge
+    # The resolution as it was, and open again.
+    done = client.post(f"{url}/resolve", json={"outcome": "joined"}).json()
+    opened = client.patch(url, json={"resolvedAt": None}).json()
+    assert opened["resolvedAt"] is None and opened["outcome"] == ""
+    redone = client.patch(url, json={"resolvedAt": done["resolvedAt"], "outcome": "joined"}).json()
+    assert (redone["resolvedAt"], redone["outcome"]) == (done["resolvedAt"], "joined")
+    # A note alone leaves the resolution as it is.
+    assert client.patch(url, json={"note": "n"}).json()["resolvedAt"] == done["resolvedAt"]

@@ -66,6 +66,30 @@ def _nearest(occurrences: list[int], near: int) -> int:
     return min(occurrences, key=lambda at: abs(at - near))
 
 
+def settle(pf: ProjectFile, flag: RevisionFlag) -> None:
+    """Put a passage flag that comes back open (reopened, or put back by Review's Undo or Redo) on its text as the text is now: it did not follow
+    the edits while it was resolved or gone. Each passage stays where its text still is, else goes to the nearest copy of it in its moment, else is
+    marked gone (a later save that brings the text back finds it, as rescue does)."""
+    if flag.scope != "passage" or flag.resolvedAt is not None or flag.chapterId is None:
+        return
+    chapter = pf.drafts.get(flag.chapterId)
+    passages: list[RevisionFlag | FlagPassage] = [flag] + ([flag.mergeWith] if flag.mergeWith is not None else [])
+    for passage in passages:
+        if not passage.snippet or passage.momentId is None:
+            continue
+        moment = chapter.moments.get(passage.momentId) if chapter is not None else None
+        body = moment.body if moment is not None else ""
+        if body[passage.start:passage.start + len(passage.snippet)] == passage.snippet:
+            passage.stale = False
+            continue
+        copies = _occurrences(body, passage.snippet)
+        if copies:
+            at = _nearest(copies, passage.start)
+            passage.start, passage.end, passage.stale = at, at + len(passage.snippet), False
+        else:
+            passage.stale = True
+
+
 def rescue(pf: ProjectFile, chapter_id: str, moment_id: str) -> bool:
     """Keep the open passage flags on their text when it moves as a whole (a paragraph moved up or down, or to another moment, by the Draft's
     paragraph tools). After a save of `moment_id`:

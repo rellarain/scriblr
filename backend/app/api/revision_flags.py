@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -5,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..deps import get_storage_root
-from ..storage import facet_activity, project_store as store
+from ..storage import facet_activity, project_store as store, revision_flags
 from ..storage.schema import FlagPassage, FlagType, ProjectFile, RevisionFlag, utcnow
 
 router = APIRouter(prefix="/api/projects/{project_id}/revision-flags", tags=["revision-flags"])
@@ -35,6 +36,11 @@ class CreateRevisionFlagRequest(BaseModel):
 class UpdateRevisionFlagRequest(BaseModel):
     type: Optional[FlagType] = None
     note: Optional[str] = Field(default=None, max_length=1000)
+    # Review's Undo and Redo (the four consoles): a merge's second passage put back with its kind, and the resolution set as it was (resolvedAt
+    # null opens the flag again). Each only when sent.
+    mergeWith: Optional[FlagPassage] = None
+    resolvedAt: Optional[datetime] = None
+    outcome: Optional[str] = Field(default=None, max_length=1000)
 
 
 class ResolveRevisionFlagRequest(BaseModel):
@@ -119,6 +125,8 @@ def update_revision_flag(
 ) -> RevisionFlag:
     result: list[RevisionFlag] = []
 
+    sent = body.model_fields_set
+
     def _do(pf: ProjectFile) -> None:
         flag = _find(pf.revisionFlags, flag_id)
         if body.type is not None:
@@ -127,6 +135,19 @@ def update_revision_flag(
                 flag.mergeWith = None
         if body.note is not None:
             flag.note = body.note
+        if "mergeWith" in sent:
+            if body.mergeWith is not None and (flag.scope != "passage" or flag.type != "merge"):
+                raise HTTPException(status_code=422, detail="only a merge flag on a passage has a passage to merge with")
+            flag.mergeWith = body.mergeWith
+        reopened = False
+        if "resolvedAt" in sent:
+            reopened = flag.resolvedAt is not None and body.resolvedAt is None
+            flag.resolvedAt = body.resolvedAt
+            flag.outcome = (body.outcome or "") if body.resolvedAt is not None else ""
+        elif body.outcome is not None and flag.resolvedAt is not None:
+            flag.outcome = body.outcome
+        if reopened or "mergeWith" in sent:
+            revision_flags.settle(pf, flag)
         result.append(flag)
 
     store.mutate(root, project_id, _do)
@@ -163,16 +184,40 @@ def reopen_revision_flag(project_id: str, flag_id: str, root: Path = Depends(get
         flag = _find(pf.revisionFlags, flag_id)
         flag.resolvedAt = None
         flag.outcome = ""
+        # It did not follow the text while it was resolved.
+        revision_flags.settle(pf, flag)
         result.append(flag)
 
     store.mutate(root, project_id, _do)
     return result[0]
 
 
-@router.delete("/{flag_id}", status_code=204)
-def delete_revision_flag(project_id: str, flag_id: str, root: Path = Depends(get_storage_root)) -> None:
+@router.delete("/{flag_id}", response_model=RevisionFlag)
+def delete_revision_flag(project_id: str, flag_id: str, root: Path = Depends(get_storage_root)) -> RevisionFlag:
+    """Delete a flag; the answer is the flag as it was, so Review's Undo can put it back (restore)."""
+    result: list[RevisionFlag] = []
+
     def _do(pf: ProjectFile) -> None:
-        _find(pf.revisionFlags, flag_id)
+        result.append(_find(pf.revisionFlags, flag_id))
         pf.revisionFlags = [f for f in pf.revisionFlags if f.id != flag_id]
 
     store.mutate(root, project_id, _do)
+    return result[0]
+
+
+@router.post("/restore", response_model=RevisionFlag)
+def restore_revision_flag(project_id: str, body: RevisionFlag, root: Path = Depends(get_storage_root)) -> RevisionFlag:
+    """Put a deleted flag back as it was, its id, dates and outcome kept (Review's Undo of a delete, or Redo of a flag made), an open passage on its
+    text as the text is now. Refused (409) while a flag with its id is there."""
+    result: list[RevisionFlag] = []
+
+    def _do(pf: ProjectFile) -> None:
+        if any(f.id == body.id for f in pf.revisionFlags):
+            raise HTTPException(status_code=409, detail=f"revision flag already there: {body.id}")
+        flag = body.model_copy(deep=True)
+        revision_flags.settle(pf, flag)
+        pf.revisionFlags.append(flag)
+        result.append(flag)
+
+    store.mutate(root, project_id, _do)
+    return result[0]

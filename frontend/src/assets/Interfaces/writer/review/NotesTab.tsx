@@ -40,7 +40,7 @@ function ProjectFlagForm({ onAdd }: { onAdd: (type: FlagType, note: string) => v
 }
 
 export function NotesTab({ w, kind, under }: { w: WriterWorkspace; kind: NotesKind; under: { kind: 'project' } | { kind: 'book' | 'chapter'; id: string } }) {
-  const revision = useRevisionFlags(w.activeProjectId, true)
+  const revision = useRevisionFlags(w.activeProjectId, true, { undoable: true })
   const flags = notesFor(revision.flags, w, kind, under)
   const actions = {
     update: (id: string, body: { type?: FlagType; note?: string }) => void revision.update(id, body),

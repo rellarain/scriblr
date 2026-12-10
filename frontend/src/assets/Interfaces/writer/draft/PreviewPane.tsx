@@ -199,8 +199,8 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
     : []
 
   // The revision flags (the four consoles, R8): the page marks the open flags on this chapter's text; the flag pane lists those on the sentence clicked
-  // (the text [start, end) of its moment) and on what holds it.
-  const revision = useRevisionFlags(w.activeProjectId, component === 'flag')
+  // (the text [start, end) of its moment) and on what holds it. What is done to them here, Review's Undo takes back (review/flagHistory.ts).
+  const revision = useRevisionFlags(w.activeProjectId, component === 'flag', { undoable: true })
   const { dictionary } = useDictionary()
   const momentIds = new Set(moments.map(m => m.id))
   const chapterFlags = revision.flags.filter(f => f.scope === 'passage' && f.chapterId === chapter.id && f.momentId !== null && momentIds.has(f.momentId))

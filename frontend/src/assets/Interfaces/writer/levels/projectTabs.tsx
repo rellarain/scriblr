@@ -32,8 +32,8 @@ export function projectTabs(w: WriterWorkspace, pages: PagesTool): LevelTab[] {
 }
 
 // What each console edits, for the header's Undo and Redo (Settings holds the Summary, which edits the project's settings): the Draft its page's
-// text (R5); Review, until R8 gives it notes, the outline.
-const PROJECT_SCOPES: Record<string, HistoryScope | 'draft'> = { plot: 'plot', outline: 'outline', draft: 'draft', review: 'outline', settings: 'settings' }
+// text (R5); Review its revision flags, made and changed in the formatted copy's flag pane and the notes tabs (review/flagHistory.ts).
+const PROJECT_SCOPES: Record<string, HistoryScope | 'draft' | 'flags'> = { plot: 'plot', outline: 'outline', draft: 'draft', review: 'flags', settings: 'settings' }
 
 // The project level's tabs and quick actions (Save, the project's own).
 export function useProjectTabs(w: WriterWorkspace, size: 'min' | 'mid' | 'max', pages: PagesTool = { pagesComponent: 'reaction', onPagesComponent: () => {} }) {

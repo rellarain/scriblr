@@ -6,7 +6,7 @@ import { OpenChapterProvider } from '../draft/openChapter'
 import { ProjectSaveCluster } from './WorkspaceSaveCluster'
 
 // The project level's Save and Undo (the four consoles, R5): Save covers the open chapter's draft and the Draft console's free draft as well as
-// the outline and plot; with the Draft the console last used, Undo acts on the text on its page.
+// the outline and plot; with the Draft the console last used, Undo acts on the text on its page; with Review, on its revision flags.
 
 // Each draft the provider keeps (the chapter's, then the free one) is a stand-in that says which it is.
 const DRAFTS = vi.hoisted(() => ({ made: [] as Array<{ key: string | null; undo: ReturnType<typeof import('vitest').vi.fn>; flush: ReturnType<typeof import('vitest').vi.fn>; dirty: boolean }> }))
@@ -24,6 +24,12 @@ vi.mock('../useChapterDraft', async () => {
     },
   }
 })
+const FLAGS = vi.hoisted(() => ({ undo: null as null | ReturnType<typeof import('vitest').vi.fn>, project: null as string | null }))
+vi.mock('../review/flagHistory', async () => {
+  const { vi: v } = await import('vitest')
+  FLAGS.undo = v.fn()
+  return { useFlagHistory: (projectId: string | null) => { FLAGS.project = projectId; return { canUndo: true, canRedo: false, undo: FLAGS.undo, redo: () => {} } } }
+})
 vi.mock('../usePublications', () => ({ usePublications: () => ({ publications: [], publishing: false, error: undefined, publish: async () => {} }) }))
 
 beforeEach(() => {
@@ -32,11 +38,12 @@ beforeEach(() => {
   DRAFTS.made = []
 })
 
-function setup(scope: 'draft' | 'plot', outlined = true) {
+function setup(scope: 'draft' | 'plot' | 'flags', outlined = true) {
   const history = { canUndo: () => true, canRedo: () => false, undo: vi.fn(), redo: vi.fn() }
   const saveNow = vi.fn(async () => {})
   const w = makeWorkspace({
     saveStatus: { dirty: false, saving: false, error: undefined, lastSavedAt: null }, saveNow, saveCountdown: { nextSaveAt: null, wait: null }, history,
+    activeProjectId: 'p1',
   })
   render(
     <OpenChapterProvider projectId="p1" chapterId="c1" projectFreeId="pf" outlined={outlined}>
@@ -65,6 +72,15 @@ describe('ProjectSaveCluster', () => {
     const { history, draft } = setup('plot')
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(history.undo).toHaveBeenCalledWith('plot')
+    expect(draft('c1').undo).not.toHaveBeenCalled()
+  })
+
+  it("undoes Review's last change to the revision flags when Review is the console last used", () => {
+    const { history, draft } = setup('flags')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(FLAGS.undo).toHaveBeenCalledTimes(1)
+    expect(FLAGS.project).toBe('p1')
+    expect(history.undo).not.toHaveBeenCalled()
     expect(draft('c1').undo).not.toHaveBeenCalled()
   })
 
