@@ -8,8 +8,8 @@ import { ColorRange } from '../../../../components/ColorRange'
 import { FACET_COLOR } from '../../../../theme/zoneLooks'
 import { newId } from './ids'
 
-// The console's settings, from the gear in the console's title bar (SettingsButton): the title bar's band grown into them over the console's tiles (the
-// shell's round 2, SR4; Escape folds it): the week's first day, the facets' hues, shift reminders, the project's timeline and its
+// The console's settings, from the gear in the console's title bar (SettingsButton): a column along the console's right side, its tiles narrowing
+// beside it (the shell's round 3, PC1: ScheduleConsole puts them in a SideColumn, whose Close and Escape fold it): the week's first day, the facets' hues, shift reminders, the project's timeline and its
 // rest days (routines pause and shifts are skipped, not missed, and streaks hold), and the export and print of the week.
 
 export type FacetHues = Record<Facet, number>
@@ -23,7 +23,7 @@ export function SettingsButton({ open, onToggle }: { open: boolean; onToggle: ()
 }
 
 export function ScheduleSettings({
-  weekStart, onWeekStart, hues, onHues, planner, onPlanner, onReminders, onIcs, onPrint, scopeLabel, onClose,
+  weekStart, onWeekStart, hues, onHues, planner, onPlanner, onReminders, onIcs, onPrint, scopeLabel,
 }: {
   weekStart: WeekStart
   onWeekStart: (w: WeekStart) => void
@@ -35,11 +35,10 @@ export function ScheduleSettings({
   onIcs: () => void
   onPrint: () => void
   scopeLabel: string
-  onClose: () => void
 }) {
   const [rest, setRest] = useState({ start: '', end: '', label: '' })
   return (
-    <div className="wrSchedPopover" role="region" aria-label="Schedule settings" onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onClose() } }}>
+    <div className="wrSchedSettings">
           <label className="wrKv"><span>Week starts on</span>
             <select className="wrField" aria-label="Week starts on" value={weekStart} onChange={e => onWeekStart(e.target.value as WeekStart)}><option value="monday">Monday</option><option value="sunday">Sunday</option></select>
           </label>

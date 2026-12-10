@@ -403,8 +403,9 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   padding: 0 0 8px;
   .uUIConsoleTitle { padding: 0; }
 }
-// The User panel's Help and Settings (the shell's round 2, SR4): help, then the gear, at the title row's right end; the one whose band is open wears the
-// user's accent. The band grows under the title row on the raised surface in the ink, the consoles moved down under it; it scrolls past half the panel.
+// The User panel's Help and Settings (the shell's round 2, SR4): help, then the gear, at the title row's right end; the one whose column is open
+// wears the user's accent. The column (the shell's round 3, PC1: components/SideColumn.tsx) runs along the panel's right side under the title row,
+// a tile in its colours (opaque), its title bar a tile's; the consoles narrow beside it.
 .uUIBandBtns { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
 .uUIBandBtn {
   width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-button); background: transparent; color: var(--ink); opacity: 0.8;
@@ -412,7 +413,9 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &:hover { opacity: 1; background: var(--ov-sink-2); }
   &--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); &:hover { background: var(--user-accent, var(--accent)); } }
 }
-.uUIBand { flex: 0 1 auto; max-height: 50%; overflow-y: auto; margin: 0 0 8px; padding: 12px 14px; background: var(--surface-raised); color: var(--ink); }
+.uUISideCol { background: var(--gt-fill, var(--surface-raised)); color: var(--gt-ink, var(--ink));
+  > .sideColHead { background: var(--gt-title-fill, color-mix(in srgb, var(--ink) 10%, var(--surface-raised))); } }
+.uUISideBody { padding: 12px 14px; }
 
 
 

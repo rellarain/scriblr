@@ -5,7 +5,7 @@ import './sideColumn.scss'
 // A level's Settings or Help as a column (the shell's round 3, SC1: docs/requirements/shell-v1.md, Round 3): one column, the full height of the
 // level's body, along its right side, in place of the band that grew under the header. Its title bar has the gear or help icon, what it is, and
 // Close; Escape in it folds it too. The colours are the interface's (`className` on the column, `bodyClassName` on what it holds); the layout is here.
-export function SideColumn({ kind, label, title, onClose, className, bodyClassName, children }: {
+export function SideColumn({ kind, label, title, onClose, className, bodyClassName, iconSize = 14, children }: {
   kind: 'settings' | 'help'
   // The region's name (what a screen reader announces, and what tests find it by).
   label: string
@@ -14,6 +14,8 @@ export function SideColumn({ kind, label, title, onClose, className, bodyClassNa
   onClose: () => void
   className?: string
   bodyClassName?: string
+  // The title bar's icons (14px; a console whose icons are larger gives its own).
+  iconSize?: number
   children: ReactNode
 }) {
   const Icon = kind === 'settings' ? GearIcon : HelpIcon
@@ -22,9 +24,9 @@ export function SideColumn({ kind, label, title, onClose, className, bodyClassNa
   return (
     <aside className={['sideCol', className].filter(Boolean).join(' ')} role="region" aria-label={label} onKeyDown={fold}>
       <div className="sideColHead">
-        <Icon size={14} />
+        <Icon size={iconSize} />
         <span className="sideColTitle">{name}</span>
-        <button type="button" className="sideColClose" aria-label={`Close ${name}`} title="Close (or Escape)" onClick={onClose}><CloseIcon size={14} /></button>
+        <button type="button" className="sideColClose" aria-label={`Close ${name}`} title="Close (or Escape)" onClick={onClose}><CloseIcon size={iconSize} /></button>
       </div>
       <div className={['sideColBody', bodyClassName].filter(Boolean).join(' ')}>{children}</div>
     </aside>

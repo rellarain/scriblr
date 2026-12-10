@@ -8,8 +8,10 @@
   // The grid's colour: the source of a cell's four shades (--cal-src) is the facet with the most activity that day (--wr-f-<facet>), else the accent hue.
   --cal-src: #{'hsl(var(--color-accent-h) 90% 50%)'};
   .wrSchedConsole { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column;
-    // The split grid takes the console's whole height (it is sized from this box), not the height its tiles would need.
-    > .wrSplit { flex: 1 1 0; } }
+    // The split grid takes the console's whole height (it is sized from this box), not the height its tiles would need; the settings column
+    // (PC1) runs beside it, the full height.
+    > .wrSchedSplit { flex: 1 1 0; }
+    > .wrSchedSplit > .sideSplitMain > .wrSplit { flex: 1 1 0; } }
   // The console sits on the Dash (or Project) level, so it reads like the rest of the level: the tile's fill, white ink, cards one shade deeper, light fields.
   // The tab-tile rules (level-tabs) already give the tile its ink and a small button its wash; this adds the console's own parts.
   .wrSchedTileBody { padding: var(--space-6); overflow: auto; font-size: var(--text-field); line-height: 1.45;
@@ -403,12 +405,14 @@
   // The settings open over the console, from its top right (the button is in the title bar of the tab's tile).
   // The Schedule's settings (SR4): the band under the title bar its gear is in, the width of the console, in the flow above the tiles (which move down),
   // its fields in columns as wide as there is room for; it scrolls itself past half the console.
-  .wrSchedPopover { flex: 0 1 auto; max-height: 50%; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; gap: var(--space-3) var(--space-6);
-    padding: var(--space-4) var(--space-6) var(--space-5); background: var(--wr-fill-4); color: var(--level-ink); border-bottom: 2px solid var(--level-line); font-size: var(--text-field);
-    > .wrSchedSub, > .wrSchedRest, > .wrSchedFormActions { grid-column: 1 / -1; } }
+  // The console's settings as a column along its right side (the shell's round 3, PC1): a tile of the console (fill-3, its title bar fill-4), its
+  // fields stacked; the tiles narrow beside it.
+  .wrSchedSideCol { background: var(--wr-fill-3); color: var(--level-ink); > .sideColHead { background: var(--wr-fill-4); } }
+  .wrSchedSideBody { padding: var(--space-4) var(--space-5) var(--space-5); }
+  .wrSchedSettings { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); font-size: var(--text-field); }
   .wrSmallBtn--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); }
-  .wrSchedPopover .wrField { background: var(--level-input); color: var(--level-input-ink); border-radius: var(--radius-input); font-size: var(--text-field); &::placeholder { color: var(--level-input-hint); } }
-  .wrSchedPopover .wrSmallBtn { font-size: var(--text-ui); padding: var(--space-3) var(--space-5); }
+  .wrSchedSettings .wrField { background: var(--level-input); color: var(--level-input-ink); border-radius: var(--radius-input); font-size: var(--text-field); &::placeholder { color: var(--level-input-hint); } }
+  .wrSchedSettings .wrSmallBtn { font-size: var(--text-ui); padding: var(--space-3) var(--space-5); }
   .wrSchedConsoleBar { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-4); }
   // A button in a title bar (the Settings of the console, in the tab tile's title): small, in the level's wash.
   .wrTabTileTitleSlot { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); text-transform: none; letter-spacing: normal; font-weight: 400; }

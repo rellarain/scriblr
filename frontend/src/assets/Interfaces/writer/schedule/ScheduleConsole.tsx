@@ -27,6 +27,7 @@ import { GoalsCard, type OwnedProgress } from './GoalsCard'
 import { ScheduleCard, type ScheduleOwner, type TicksApi } from './ScheduleCard'
 import { ICON_PX } from './IconBtn'
 import { DEFAULT_HUES, ScheduleSettings, SettingsButton, facetHueVars, type FacetHues } from './ScheduleSettings'
+import { SideColumn, SideSplit } from '../../../../components/SideColumn'
 import type { TargetOption } from './ShiftPanel'
 import { getTicks, putTicks } from './scheduleApi'
 import { ACCOUNT_OWNER, ownedProgress, useOwners } from './useOwners'
@@ -288,14 +289,17 @@ export default function ScheduleConsole({ scope, projectIds, titles, titleSlot, 
   return (
     <div className="wrSchedConsole" style={facetHueVars(hues) as CSSProperties}>
       {titleSlot === undefined ? <div className="wrSchedConsoleBar">{settingsButton}</div> : titleSlot && createPortal(<><span ref={setRailHost} className="wrSchedRail" />{settingsButton}</>, titleSlot)}
-      {settingsOpen && (
-        <ScheduleSettings
-          weekStart={weekStart} onWeekStart={setWeekStart} hues={hues} onHues={setHues} planner={planner} onPlanner={goalOwner.setPlanner}
-          onReminders={lead => { if (lead !== null) void requestReminderPermission() }} onIcs={exportIcs} onPrint={print}
-          scopeLabel={scope === 'dash' ? 'Account' : 'This project'} onClose={() => setSettingsOpen(false)}
-        />
-      )}
-      <SplitArea iconSize={ICON_PX} gridId={`scriblr.writer.schedule.tiles.${scope}`} columns={columns} label="Schedule tiles" bar barHost={titleSlot === undefined ? undefined : railHost} tiles={tiles.map(t => ({ ...t, bodyClassName: `wrSchedTileBody${t.id === 'analytics' ? ' wrSchedTileBody--chart' : ''}` }))} defaultTree={DEFAULT_TREE} />
+      <SideSplit className="wrSchedSplit" side={settingsOpen && (
+        <SideColumn kind="settings" label="Schedule settings" title="Settings" onClose={() => setSettingsOpen(false)} className="wrSchedSideCol" bodyClassName="wrSchedSideBody" iconSize={ICON_PX}>
+          <ScheduleSettings
+            weekStart={weekStart} onWeekStart={setWeekStart} hues={hues} onHues={setHues} planner={planner} onPlanner={goalOwner.setPlanner}
+            onReminders={lead => { if (lead !== null) void requestReminderPermission() }} onIcs={exportIcs} onPrint={print}
+            scopeLabel={scope === 'dash' ? 'Account' : 'This project'}
+          />
+        </SideColumn>
+      )}>
+        <SplitArea iconSize={ICON_PX} gridId={`scriblr.writer.schedule.tiles.${scope}`} columns={columns} label="Schedule tiles" bar barHost={titleSlot === undefined ? undefined : railHost} tiles={tiles.map(t => ({ ...t, bodyClassName: `wrSchedTileBody${t.id === 'analytics' ? ' wrSchedTileBody--chart' : ''}` }))} defaultTree={DEFAULT_TREE} />
+      </SideSplit>
     </div>
   )
 }

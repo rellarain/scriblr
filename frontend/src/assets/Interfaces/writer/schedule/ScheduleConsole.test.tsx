@@ -227,18 +227,27 @@ describe('the Schedule console', () => {
     expect(heads[0]).toMatch(/^Sun/)
   })
 
-  it('has the gear in the console header, not in the schedule tile, and the settings grow a band over the tiles of the console (SR4)', async () => {
+  it('has the gear in the console header, not in the schedule tile, and the settings open as a column beside the tiles of the console (PC1)', async () => {
     const user = userEvent.setup()
     await open()
     expect(within(tile('schedule')).queryByRole('button', { name: 'Schedule settings' })).toBeNull()
     const gear = screen.getByRole('button', { name: 'Schedule settings' })
     await user.click(gear)
     expect(gear).toHaveAttribute('aria-expanded', 'true')
-    const band = screen.getByRole('region', { name: 'Schedule settings' })
-    expect(band.closest('.wrSchedConsole')).not.toBeNull()
-    expect(band.compareDocumentPosition(screen.getByRole('group', { name: 'Schedule tiles' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // above the tiles, which move down
-    expect(tile('schedule').querySelector('.wrSchedPopover')).toBeNull()
+    const col = screen.getByRole('region', { name: 'Schedule settings' })
+    expect(col).toHaveClass('sideCol', 'wrSchedSideCol')
+    expect(col.closest('.wrSchedConsole')).not.toBeNull()
+    expect(col.parentElement).toHaveClass('sideSplit', 'sideSplit--open')
+    expect(col.parentElement?.querySelector(':scope > .sideSplitMain')).toContainElement(screen.getByRole('group', { name: 'Schedule tiles' })) // beside the tiles
+    expect(within(col).getByLabelText('Week starts on')).toBeInTheDocument()
+    expect(tile('schedule').querySelector('.wrSchedSettings')).toBeNull()
     await user.click(gear)
+    expect(screen.queryByRole('region', { name: 'Schedule settings' })).toBeNull()
+    await user.click(gear)
+    await user.click(screen.getByRole('button', { name: 'Close Settings' }))
+    expect(screen.queryByRole('region', { name: 'Schedule settings' })).toBeNull()
+    await user.click(gear)
+    fireEvent.keyDown(screen.getByLabelText('Week starts on'), { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Schedule settings' })).toBeNull()
   })
 

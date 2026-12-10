@@ -8,6 +8,7 @@ import CustomizeControls from '../../CustomizeControls'
 import FlagSettings from './FlagSettings'
 import ThemeSettingsPanel from '../../theme/ThemeSettingsPanel'
 import TileArea, { type AreaTile } from '../../components/tiles/TileArea'
+import { SideColumn, SideSplit } from '../../components/SideColumn'
 import { consoleTile, useRailSlots } from '../../components/tiles/consoleTiles'
 import HelpTile from '../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../channels/helpTargets'
@@ -69,8 +70,9 @@ const SECTIONS: UuiSection[] = [
 function UUI() {
   const slots = useRailSlots()
   const [rail, setRail] = useState<HTMLElement | null>(null)
-  // The consoles: each section holds its pages as tiles (their rail in its title bar). Settings and Help are the panel header's (the shell's round 2,
-  // SR4): help, then the gear, at the title row's right end, growing the header band into them; pressed again, or Escape, it folds.
+  // The consoles: each section holds its pages as tiles (their rail in its title bar). Settings and Help are the title row's (the shell's round 2,
+  // SR4): help, then the gear, at its right end, opening as a column along the panel's right side, the full height under the title row, the
+  // consoles narrowing beside it (the shell's round 3, PC1); pressed again, Close or Escape, it folds.
   const [band, setBand] = useState<'settings' | 'help' | null>(null)
   const fold = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setBand(null) } }
   const tiles: AreaTile[] = [
@@ -107,8 +109,16 @@ function UUI() {
           <span ref={setRail} className="gtRailSlot" />
           <span className="uUIBandBtns" onKeyDown={fold}>{bandBtn('help', 'Help', <HelpIcon size={18} />)}{bandBtn('settings', 'Settings', <GearIcon size={18} />)}</span>
         </div>
-        {band && <div className="uUIBand" role="region" aria-label={band === 'settings' ? 'User settings' : 'User help'} onKeyDown={fold}>{bands[band]}</div>}
-        <TileArea gridId="uui" label="User panel consoles" bar barHost={rail} tiles={tiles} />
+        <SideSplit className="uUISplit" side={band && (
+          <SideColumn
+            kind={band} label={band === 'settings' ? 'User settings' : 'User help'} title={band === 'settings' ? 'Settings' : 'Help'} onClose={() => setBand(null)}
+            className="uUISideCol" bodyClassName="uUISideBody"
+          >
+            {bands[band]}
+          </SideColumn>
+        )}>
+          <TileArea gridId="uui" label="User panel consoles" bar barHost={rail} tiles={tiles} />
+        </SideSplit>
       </div>
     </section>
   )

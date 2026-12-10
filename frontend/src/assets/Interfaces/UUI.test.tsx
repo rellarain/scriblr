@@ -41,15 +41,20 @@ describe('UUI (the User panel as tiles)', () => {
     // Account › Profile and Author profile (U2) read the account.
     expect(await within(tile('profile')).findByLabelText('Name')).toBeTruthy()
     expect(await within(tile('authorProfile')).findByLabelText('Pen name')).toBeTruthy()
-    // Settings and Help are not tiles of a section: they are the panel header's bands.
+    // Settings and Help are not tiles of a section: they are the title row's, opening as a column beside the consoles (PC1).
     expect(within(tile('dashboard')).queryByText(/using the Dashboard console/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Help' }))
     const help = screen.getByRole('region', { name: 'User help' })
+    expect(help).toHaveClass('sideCol', 'uUISideCol')
+    expect(help.parentElement).toHaveClass('sideSplit', 'sideSplit--open')
+    expect(help.parentElement?.querySelector(':scope > .sideSplitMain')).toContainElement(tile('dashboard')) // the consoles stay, beside it
     expect(await within(help).findByText(/using the Dashboard console/)).toBeTruthy()
     expect(within(help).queryByText(/Learning/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.queryByRole('region', { name: 'User help' })).toBeNull() // one at a time
     expect(within(screen.getByRole('region', { name: 'User settings' })).getByRole('heading', { name: 'Account' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Close Settings' }))
+    expect(screen.queryByRole('region', { name: 'User settings' })).toBeNull()
   })
 
   it('has a rail of consoles in the panel header (Help and Settings after it, SR4), and a rail of tiles in each console tile title bar', async () => {
