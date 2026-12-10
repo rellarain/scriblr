@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { TimeSystem, TimeUnit, TimeUnitKind } from '../../../api/types'
 import type { WriterWorkspace } from './useWriterWorkspace'
-import { ChevronDownIcon, PlusIcon } from '../../icons'
+import { ChevronDownIcon, LinkIcon, PlusIcon } from '../../icons'
 import { DeleteControl } from './shared'
-import { TIME_PRESETS, dropLinksTo, formatTime } from './timeSystem'
+import { STANDARD_SYSTEM_ID, TIME_PRESETS, dropLinksTo, formatTime, formatUnit, linkOf, linkable, standardSystem, systemForBook } from './timeSystem'
+import { timelineBooks } from './shelf/timeline'
 
 // The Project Editor: the project's time systems. A system is an ordered list
 // of units, largest to smallest (Year > Month > Day > Time, or Week > Day...),
@@ -106,8 +107,81 @@ export function newSystem(systems: TimeSystem[], preset: string | null): TimeSys
   return { ...base, id }
 }
 
+// Linking a system's largest unit to another's ("Year 412 is Year 1871 in Standard date & time"), so the Timeline puts their chapters in one
+// order (out of the Outline console's Time systems tile since the four consoles' R4).
+function LinkForm({ system, systems, onSave, onCancel }: { system: TimeSystem; systems: TimeSystem[]; onSave: (next: TimeSystem[]) => void; onCancel: () => void }) {
+  // The systems it can be linked to: the others counted in a number, and the standard calendar even when the project has put it away.
+  const targets = [
+    ...systems.filter(s => s.id !== system.id && linkable(s)),
+    ...(systems.some(s => s.id === STANDARD_SYSTEM_ID) ? [] : [standardSystem()]),
+  ]
+  const current = linkOf(systems, system)
+  const [target, setTarget] = useState(current?.systemId ?? targets[0]?.id ?? '')
+  const [at, setAt] = useState(String(current?.at ?? 1))
+  const [equals, setEquals] = useState(String(current?.equals ?? 1))
+  const other = targets.find(s => s.id === target)
+  const whole = (v: string) => /^-?\d+$/.test(v.trim())
+  const ready = Boolean(other) && whole(at) && whole(equals)
+  const save = () => {
+    if (!other || !ready) return
+    const withTarget = systems.some(s => s.id === other.id) ? systems : [...systems, other]
+    onSave(withTarget.map(s => (s.id === system.id ? { ...s, link: { systemId: other.id, at: Number(at), equals: Number(equals) } } : s)))
+  }
+  if (targets.length === 0) return <p className="wrHint">No other system counts in a number to link it to.</p>
+  const top = system.units[0]
+  return (
+    <div className="wrTimeSysForm" role="group" aria-label={`Link ${system.name}`}>
+      <label>
+        <span>Linked to</span>
+        <select className="wrField" value={target} onChange={e => setTarget(e.target.value)}>
+          {targets.map(s => <option key={s.id} value={s.id}>{s.name}{systems.some(x => x.id === s.id) ? '' : ' (built in)'}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>{top?.label || 'Unit'} in {system.name}</span>
+        <input className="wrField" inputMode="numeric" value={at} onChange={e => setAt(e.target.value)} />
+      </label>
+      <label>
+        <span>is {other?.units[0]?.label || 'unit'} in {other?.name ?? 'the other'}</span>
+        <input className="wrField" inputMode="numeric" value={equals} onChange={e => setEquals(e.target.value)} />
+      </label>
+      <div className="wrTimeSysFormFoot">
+        <button type="button" className="wrSmallBtn" disabled={!ready} onClick={save}><LinkIcon size={13} /> Link</button>
+        <button type="button" className="wrSmallBtn" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+// A system's link, and the books dated in it.
+function SystemLink({ system, systems, dates, onSave }: { system: TimeSystem; systems: TimeSystem[]; dates: string[]; onSave: (next: TimeSystem[]) => void }) {
+  const [linking, setLinking] = useState(false)
+  const link = linkOf(systems, system)
+  const other = link ? systems.find(x => x.id === link.systemId) : undefined
+  return (
+    <div className="wrTimeSysLinks">
+      <p className="wrHint">{dates.length > 0 ? `Dates ${dates.join(', ')}` : 'No book is dated in it'}</p>
+      {link && other && system.units[0] && other.units[0] ? (
+        <div className="wrTimeSysLink">
+          <LinkIcon size={14} />
+          <span>{formatUnit(system.units[0], link.at)} is {formatUnit(other.units[0], link.equals)} in {other.name}</span>
+          <button type="button" className="wrSmallBtn" onClick={() => setLinking(true)}>Change</button>
+          <button type="button" className="wrSmallBtn" onClick={() => onSave(systems.map(x => (x.id === system.id ? { ...x, link: null } : x)))}>Unlink</button>
+        </div>
+      ) : (
+        <div className="wrTimeSysLink">
+          <span>{linkable(system) ? 'Not linked: in an order of its own' : 'Its largest unit is not a number, so it cannot be linked'}</span>
+          {linkable(system) && !linking && <button type="button" className="wrSmallBtn" onClick={() => setLinking(true)}><LinkIcon size={13} /> Link</button>}
+        </div>
+      )}
+      {linking && linkable(system) && <LinkForm system={system} systems={systems} onSave={next => { onSave(next); setLinking(false) }} onCancel={() => setLinking(false)} />}
+    </div>
+  )
+}
+
 export default function TimeSystemEditor({ w }: { w: WriterWorkspace }) {
-  const systems = w.activeProject?.settings.timeSystems ?? []
+  const systems = useMemo(() => w.activeProject?.settings.timeSystems ?? [], [w.activeProject?.settings.timeSystems])
+  const books = useMemo(() => timelineBooks(w.outlineNodes, systems), [w.outlineNodes, systems])
   const [preset, setPreset] = useState(TIME_PRESETS[0].key)
 
   const replace = (index: number, next: TimeSystem, immediate: boolean) =>
@@ -122,7 +196,8 @@ export default function TimeSystemEditor({ w }: { w: WriterWorkspace }) {
         <p className="wrHint">
           Scenes have a Time that orders the story. Define how it is structured: a system is a list of units from the largest
           to the smallest (for example Year, Month, Day, Time of day, or Week and Day). A book chooses the system its scenes use;
-          scenes are ordered by comparing units from the first to the last.
+          scenes are ordered by comparing units from the first to the last. Link a system's largest unit to another's to put their
+          chapters in one order on the Timeline.
         </p>
         <div className="wrTimeAdd">
           <select value={preset} aria-label="Start from" onChange={e => setPreset(e.target.value)}>
@@ -133,11 +208,17 @@ export default function TimeSystemEditor({ w }: { w: WriterWorkspace }) {
         </div>
       </div>
       {systems.map((s, i) => (
-        <SystemCard
-          key={s.id} system={s} canDelete={systems.length > 1}
-          onChange={(next, immediate) => replace(i, next, immediate)}
-          onDelete={() => w.updateTimeSystems(dropLinksTo(systems.filter((_, j) => j !== i), s.id), true)}
-        />
+        <section key={s.id} className="wrTimeSysEntry" aria-label={s.name || 'Untitled system'}>
+          <SystemCard
+            system={s} canDelete={systems.length > 1}
+            onChange={(next, immediate) => replace(i, next, immediate)}
+            onDelete={() => w.updateTimeSystems(dropLinksTo(systems.filter((_, j) => j !== i), s.id), true)}
+          />
+          <SystemLink
+            system={s} systems={systems} onSave={next => w.updateTimeSystems(next, true)}
+            dates={books.filter(b => systemForBook(systems, b.node).id === s.id).map(b => b.label)}
+          />
+        </section>
       ))}
     </div>
   )

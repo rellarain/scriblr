@@ -8,7 +8,9 @@
   // The plot tree (R3): the whole console, on a light surface in the ink; the rows scroll under the head (+ Category, + Preset and the circles). The
   // node chosen opens its editor in place, under its row, at its full height (the rows scroll, not the editor); a character's, an item's or a
   // place's console inside it takes most of the console's height.
-  .wrPlotConsole--tree { padding: var(--space-4); box-sizing: border-box; background: var(--surface-side); color: var(--ink); overflow: hidden; }
+  .wrPlotConsole--tree { box-sizing: border-box; overflow: hidden; }
+  // At Mid the console's pane has no padding of its own (a console's tiles fill it): the tree and the cards keep theirs.
+  .wrTabPane--console > .wrPlotConsole--tree, .wrTabPane--console > .wrOutlineConsole { padding: var(--space-4); }
   .wrNavOpen { flex: none; margin: var(--space-1) 0 var(--space-3); display: flex; flex-direction: column; }
   .wrNavOpen > .wrPlotOpen { flex: none; overflow: visible; }
   .wrNavOpen .wrCharLineTiles > .charPage { height: clamp(480px, 70vh, 900px); }
@@ -240,6 +242,47 @@
   .wrParentChips + .wrLinkChips { padding-top: 0; }
   .wrNavChips + .wrLinkChips { margin-top: var(--space-1); }
   .wrProjectOutline { display: flex; flex-direction: column; gap: var(--space-4); max-width: 720px; }
+  // The Outline console (the four consoles, R4: OutlineConsole.tsx): the project's nested cards, on a light surface in the ink, that scroll under its head
+  // (+ Series, + Book and the circles). A card's editor opens in place under its header, a step deeper than the card; the chosen chapter's outline is
+  // its book's own panel (the dark cover the Book level had), with + Act under it.
+  .wrOutlineConsole { height: 100%; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4);
+    overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    > .wrProjStack { max-width: 960px; } }
+  .wrOutlineHead { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: var(--space-3); position: sticky; top: 0; z-index: 2; padding-bottom: var(--space-3); background: var(--surface-side); }
+  .wrOutlineEditor { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); background: var(--ov-sink-1); min-width: 0; }
+  .wrOutlineField { display: flex; flex-direction: column; gap: var(--space-2); .wrLabel { margin: 0; } }
+  .wrOutlineEditorFoot { display: flex; justify-content: flex-end; gap: var(--space-3); }
+  .wrOutlineFold { > summary { cursor: pointer; display: flex; align-items: baseline; gap: var(--space-3); font-size: var(--text-ui); font-weight: 700;
+      > small { font-weight: 400; opacity: 0.9; } }
+    &[open] > summary { margin-bottom: var(--space-3); } }
+  .wrOutlineSynopsis { margin: 0; padding-left: 24px; font-size: var(--text-small); white-space: pre-wrap; opacity: 0.9; }
+  .wrProjChapter--active { box-shadow: inset 7px 0 0 var(--wr-node-color, transparent), inset 0 0 0 2px var(--user-accent, var(--accent)); }
+  .wrChapterOutline { flex: none; .wrLevelBody { padding: var(--space-4); gap: var(--space-4); } }
+  .wrProjActions .wrIconBtn.on { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--user-accent, var(--accent)); }
+  // A book's or a chapter's Plotlines (PlotlinesSection.tsx): its three modes chosen at its head. Chips and cards are recesses in the card's ink, each
+  // with a stripe of its plotline's colours at its left edge; one inherited from the book is ringed. The picker is the plot tree, folding, with a tick
+  // on each plotline.
+  .wrPlotlines { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+  .wrPlotlinesHead { display: flex; align-items: center; gap: var(--space-3); > .wrLabel { flex: 1 1 auto; margin: 0; } }
+  .wrPlotlinesModes, .wrPlotlinesToggles { display: inline-flex; gap: var(--space-1); }
+  .wrPlotlines .wrIconBtn.on { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--user-accent, var(--accent)); }
+  .wrPlChips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .wrPlChip { padding: var(--space-1) var(--space-3) var(--space-1) calc(var(--space-3) + 4px); background: var(--ov-sink-1); color: var(--ink); font-size: var(--text-small); font-weight: 700;
+    box-shadow: inset 4px 0 0 var(--wr-edge, var(--wr-cat, currentColor)); }
+  .wrPlChip--inherited, .wrPlCard--inherited { outline: 1px dashed currentColor; outline-offset: -1px; }
+  .wrPlCards { display: flex; flex-direction: column; gap: var(--space-3); }
+  .wrPlCard { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) + 4px); background: var(--ov-sink-1);
+    box-shadow: inset 4px 0 0 var(--wr-edge, var(--wr-cat, transparent)); min-width: 0; }
+  .wrPlCardTitle { font-size: var(--text-ui); > small { font-weight: 400; } }
+  .wrPlCardDesc { font-size: var(--text-small); white-space: pre-wrap; }
+  .wrPlCardKeys { display: flex; flex-wrap: wrap; gap: var(--space-1); > span { font-size: var(--text-small); padding: 0 var(--space-2); background: var(--ov-sink-1); } }
+  .wrPlPick { display: flex; flex-direction: column; gap: var(--space-1); max-height: 320px; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  .wrPlPickFold { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-1) 0; background: none; border: 0; color: inherit; font: inherit;
+    font-size: var(--text-ui); font-weight: 700; text-align: left; cursor: pointer; > small { margin-left: auto; font-weight: 400; }
+    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; } }
+  .wrPlPickLine { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--text-ui); > small { margin-left: auto; font-size: var(--text-small); opacity: 0.9; } }
+  // Review's Timeline (R4, until R6): the Timeline as the Outline console's tile drew it, on the level's own fill.
+  .wrReviewTimeline { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   .wrProjHead { display: flex; align-items: center; justify-content: space-between; .wrLabel { margin-bottom: 0; } }
   .wrProjHeadActions { display: flex; gap: var(--space-3); }
   .wrProjStack { display: flex; flex-direction: column; }

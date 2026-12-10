@@ -35,7 +35,8 @@ export function dropPlotpoint(w: WriterWorkspace, plotDrag: PlotDrag, targetId: 
 // What a node may hold one level down.
 const CHILD_KIND: Partial<Record<OutlineNode['kind'], OutlineNode['kind']>> = { arc: 'chapter', chapter: 'act', act: 'scene', scene: 'moment' }
 // Only these take a plotpoint (see plotPlacement.placeValue).
-const TAKES_PLOTPOINTS = new Set<OutlineNode['kind']>(['chapter', 'act', 'scene', 'moment'])
+// Only a scene or a moment takes a plotpoint (the four consoles, R1 and R4).
+const TAKES_PLOTPOINTS = new Set<OutlineNode['kind']>(['scene', 'moment'])
 
 const KIND_WORD: Partial<Record<OutlineNode['kind'], string>> = { arc: 'Arc', chapter: 'Chapter', act: 'Act', scene: 'Scene', moment: 'Moment' }
 
@@ -118,7 +119,7 @@ export function OutlineCards({ w, book, counts, plotDrag, chapterId }: {
   const cardClass = (base: string, id: string) =>
     `${dnd.cardClass(base, id)}${plotOverId === id ? ' wrOutlineCard--plotOver' : ''}`
 
-  // While a plotpoint is being dragged, a chapter, act, scene or moment card takes it (places it here).
+  // While a plotpoint is being dragged, a scene or moment card takes it (places it here).
   const dropProps = (node: OutlineNode) => {
     if (!plotDrag.dragId || !TAKES_PLOTPOINTS.has(node.kind)) return {}
     return {

@@ -10,18 +10,16 @@ import { makeWorkspace } from '../../../../test/makeWorkspace'
 
 // The big editors are stood in for: they have their own tests.
 vi.mock('../PlotView', () => ({ default: () => <div>plot editor</div> }))
-vi.mock('../shelf/StructureTile', () => ({ default: () => <div>structure editor</div> }))
+vi.mock('../outline/OutlineConsole', () => ({ default: () => <div>outline console</div> }))
 vi.mock('../ProjectEditor', () => ({ default: () => <div>project editor</div> }))
 vi.mock('../plan/ProjectConsole', () => ({ default: () => <div>plan console</div> }))
 vi.mock('../schedule/ScheduleConsole', () => ({ default: () => <div>schedule console</div> }))
 vi.mock('../history/HistoryTab', () => ({ default: () => <div>activity log</div> }))
-vi.mock('../outline/OutlineTemplates', () => ({ TemplatesTile: () => <div>templates</div> }))
 vi.mock('../HueSlider', () => ({ default: () => <div>colour slider</div> }))
 vi.mock('../shelf/ShelfAnalytics', () => ({ default: () => <div>analytics</div> }))
 vi.mock('./projectConsoles', () => ({
   DraftConsole: () => <div>draft console</div>,
   ReviewConsole: ({ pagesComponent }: { pagesComponent: string }) => <div>review console ({pagesComponent})</div>,
-  OpenBookTile: () => <div>open book</div>,
 }))
 
 beforeEach(() => {
@@ -72,13 +70,13 @@ describe('the project\'s tabs (the four consoles, R2: Plot, Outline, Draft and R
     expect(tile('summary')).toBeNull()
   })
 
-  it('open the Outline console beside it: Structure (the tree and its editor, SL6), the open book and Templates', async () => {
+  it('open the Outline console beside it, with no tiles of its own (R4)', async () => {
     const user = userEvent.setup()
     render(<Harness size="max" />)
     await user.click(screen.getByRole('button', { name: 'Outline' }))
-    expect(within(tile('structure')!).getByText('structure editor')).toBeTruthy()
-    expect(within(tile('book')!).getByText('open book')).toBeTruthy()
-    expect(within(tile('templates')!).getByText('templates')).toBeTruthy()
+    expect(within(tile('outline')!).getByText('outline console')).toBeTruthy()
+    expect(tile('structure')).toBeNull()
+    expect(tile('templates')).toBeNull()
   })
 
   it('open the Draft and Review consoles side by side, Review told which of the formatted copy\'s tools is open', async () => {
@@ -91,13 +89,12 @@ describe('the project\'s tabs (the four consoles, R2: Plot, Outline, Draft and R
     expect(tile('plot')).toBeTruthy() // still open beside them
   })
 
-  it('show a console in one column at Mid, and open a book from Structure\'s summary', async () => {
+  it('show a console in one column at Mid', async () => {
     const user = userEvent.setup()
     render(<Harness size="mid" />)
     expect(document.querySelector('.wrTabPane--console')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Outline' }))
-    await user.click(screen.getByRole('button', { name: /^Book One\s*\d+ ch$/ })) // Structure's summary row (the Timeline names it too)
-    expect(w.openBook).toHaveBeenCalledWith('b1')
+    expect(screen.getByText('outline console')).toBeTruthy()
   })
 
   it('show the plot editor under Plot, and the project editor under Settings', async () => {

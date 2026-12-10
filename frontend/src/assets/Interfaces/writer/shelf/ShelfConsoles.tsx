@@ -1,28 +1,19 @@
-import { createPortal } from 'react-dom'
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { ArcIcon, BarChartIcon, CalendarIcon, ClockIcon, OutlineIcon, PagesIcon, PencilIcon, StampIcon, type IconProps } from '../../../icons'
-import { SplitArea, type SplitTile } from '../SplitArea'
-import type { SplitNode } from '../../../../components/tiles/splitTree'
+import { ArcIcon, BarChartIcon, CalendarIcon, ClockIcon, PencilIcon, type IconProps } from '../../../icons'
 import { useStoredState } from '../shared'
 import { ICON_PX } from '../schedule/IconBtn'
 import HueSlider from '../HueSlider'
-import StructureTile from './StructureTile'
-import TimelineTile from './TimelineTile'
-import TimeSystemsTile from './TimeSystemsTile'
 import HistoryTab from '../history/HistoryTab'
-import { TemplatesTile } from '../outline/OutlineTemplates'
 import ProjectConsole from '../plan/ProjectConsole'
 import ScheduleConsole from '../schedule/ScheduleConsole'
 import ShelfAnalytics from './ShelfAnalytics'
-import { OpenBookTile } from '../levels/projectConsoles'
 import { nearestOfKind } from '../outlineTree'
 import { bookRows } from '../tiles/tileData'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, type WriterWorkspace } from '../useWriterWorkspace'
 
-// The Shelf level's consoles (the WUI levels redesign, SL1: wui-v1.md, The Shelf level's consoles). The level's tabs are three consoles, Project, Plot and
-// Outline, each a split grid of its own tiles, with the console's rail of tile tabs in the title bar of its tab's tile (as the Plot console's). This file
-// holds the Project console (Summary, Plan and Analytics, SL2: ShelfAnalytics.tsx) and the Outline console (Structure and Templates, SL6; Timeline and
-// Time systems, SL7).
+// The project's Summary, Plan and Analytics (SL2: ShelfAnalytics.tsx), sections of its Settings column since SC2, and `openNode`. The Outline console
+// that was here (Structure, Templates, Timeline, Time systems) is outline/OutlineConsole.tsx since the four consoles' R4: the Timeline is Review's,
+// the time systems' links are in Settings and the templates are gone.
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -33,19 +24,6 @@ export function openNode(w: WriterWorkspace, tree: 'outline' | 'plot', id: strin
   if (node?.kind === 'book') { w.openBook(id); return }
   const chapter = nearestOfKind(w.outlineNodes, id, 'chapter')
   if (chapter) w.openChapter(chapter.id)
-}
-
-// A console's own split grid, its rail of tile tabs in the title bar of the tab's tile (at Mid, where the tab has no title bar, the rail is above the tiles).
-function Console({ gridId, label, tiles, tree, titleSlot, columns, className }: {
-  gridId: string; label: string; tiles: SplitTile[]; tree: SplitNode; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one'; className: string
-}) {
-  const [railHost, setRailHost] = useState<HTMLElement | null>(null)
-  return (
-    <div className={`wrShelfConsole ${className}`}>
-      {titleSlot && createPortal(<span ref={setRailHost} className="wrPlotRail" />, titleSlot)}
-      <SplitArea iconSize={ICON_PX} gridId={gridId} columns={columns} label={label} bar barHost={titleSlot === undefined ? undefined : railHost} tiles={tiles} defaultTree={tree} />
-    </div>
-  )
 }
 
 // ---------------------------------------------------------------- the Project console
@@ -146,43 +124,4 @@ export function ShelfProjectSections({ w }: { w: WriterWorkspace }) {
       <ShelfSection title="Analytics" Icon={BarChartIcon}><div className="wrShelfSectionBody"><ShelfAnalytics w={w} /></div></ShelfSection>
     </>
   )
-}
-
-// ---------------------------------------------------------------- the Outline console
-
-// At Mid the Structure tile summarises: the books, each opening its outline.
-function StructureSummary({ w }: { w: WriterWorkspace }) {
-  const books = bookRows(w.outlineNodes)
-  return (
-    <div className="wrSummary">
-      {books.length === 0 && <p className="wrMuted">No books yet.</p>}
-      {books.map(b => (
-        <button key={b.id} type="button" className="wrOutlineRow" onClick={() => w.openBook(b.id)}>
-          <span>{b.title}</span><span className="wrOutlineMeta">{b.chapters} ch</span>
-        </button>
-      ))}
-      <p className="wrHint">Open the Project level to arrange series, books, arcs and chapters.</p>
-    </div>
-  )
-}
-
-// Structure beside the open book (the Book level's cover, in the console since the four consoles' R2), over Templates (the writer's own outline
-// templates, for every project: the book templates are saved from and used in Structure), the Timeline and the Time systems (SL7).
-const OUTLINE_TREE: SplitNode = {
-  dir: 'col', ratio: 0.62,
-  a: { dir: 'row', ratio: 0.42, a: { id: 'structure' }, b: { id: 'book' } },
-  b: { dir: 'row', ratio: 0.3, a: { id: 'templates' }, b: { dir: 'row', ratio: 0.62, a: { id: 'timeline' }, b: { id: 'systems' } } },
-}
-
-export function ShelfOutlineConsole({ w, size, titleSlot, columns = 'auto' }: { w: WriterWorkspace; size: 'mid' | 'max'; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
-  const tiles: SplitTile[] = [
-    // At Max the tree and the chosen node's editor (SL6, StructureTile.tsx); at Mid the books, each opening its outline.
-    { id: 'structure', title: 'Structure', Icon: OutlineIcon, children: size === 'max' ? <StructureTile w={w} /> : <StructureSummary w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
-    // The open book (a book's Open in Structure, or its spine on a shelf), as the Book level showed it.
-    { id: 'book', title: w.activeBook ? `Book · ${w.activeBook.title || 'Untitled'}` : 'Book', Icon: PagesIcon, children: <OpenBookTile w={w} />, bodyClassName: 'wrShelfBookBody', maximizable: true },
-    { id: 'templates', title: 'Templates', Icon: StampIcon, children: <TemplatesTile />, bodyClassName: 'wrTabTileBody--surface wrShelfSurfaceBody' },
-    { id: 'timeline', title: 'Timeline', Icon: ClockIcon, children: <TimelineTile w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody', maximizable: true },
-    { id: 'systems', title: 'Time systems', Icon: CalendarIcon, children: <TimeSystemsTile w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
-  ]
-  return <Console gridId="scriblr.writer.project.outline.tiles" label="Outline tiles" tiles={tiles} tree={OUTLINE_TREE} titleSlot={titleSlot} columns={columns} className="wrShelfOutline" />
 }

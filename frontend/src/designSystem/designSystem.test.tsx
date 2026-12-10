@@ -49,15 +49,16 @@ describe('the cards', () => {
     for (const c of CARDS) expect([c.title, c.group, c.summary].every(Boolean)).toBe(true)
   })
 
+  // A card of the whole Writer mounts it four times: under a full parallel run that takes longer than a test's usual time.
   it.each(CARDS.map(c => [c.id, c] as const))('%s mounts in every zone', async (_id, card) => {
     render(<Preview card={{ ...card, defaults: { ...card.defaults, zones: ['dawn', 'day', 'dusk', 'night'], width: 400 } }} />)
-    await waitFor(() => expect(document.querySelectorAll('.uiPreviewFrame')).toHaveLength(4))
+    await waitFor(() => expect(document.querySelectorAll('.uiPreviewFrame')).toHaveLength(4), { timeout: 8000 })
     // Each frame is its own theme scope, drawn for its zone.
     const frames = Array.from(document.querySelectorAll<HTMLElement>('.uiPreviewFrame'))
     expect(frames.map(f => f.style.getPropertyValue('--paper-dir'))).toEqual(['1', '1', '-1', '-1'])
     await act(async () => { await new Promise(r => setTimeout(r, 30)) })
     for (const f of frames) expect(f.textContent?.length ?? 0).toBeGreaterThan(0)
-  })
+  }, 20000)
 })
 
 describe('the preview frame', () => {

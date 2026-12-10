@@ -36,7 +36,7 @@ function NumberField({ label, value, limits, onChange }: {
 
 // How the book's chapters are laid out in the preview: font, size and styling, alignment, line
 // spacing and paragraph indentation and spacing. A book with none of its own has the defaults.
-function PreviewFormatFields({ w, book }: { w: WriterWorkspace; book: OutlineNode }) {
+export function PreviewFormatFields({ w, book }: { w: WriterWorkspace; book: OutlineNode }) {
   const format = formatOf(book)
   const set = (patch: Partial<PreviewFormat>) => w.updateOutlineNode(book.id, { previewFormat: { ...format, ...patch } })
   const custom = book.previewFormat != null

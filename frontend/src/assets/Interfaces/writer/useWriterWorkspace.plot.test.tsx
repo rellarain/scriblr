@@ -12,6 +12,7 @@ import { useWriterWorkspace } from './useWriterWorkspace'
 const OUTLINE = [
   outlineNode('b1', 'book', null, 'Book'),
   outlineNode('c1', 'chapter', 'b1', 'Chapter'),
+  outlineNode('s1', 'scene', 'c1', 'Scene'),
   outlineNode('m1', 'moment', 'c1', 'Moment'),
 ]
 // A plot already in the current shape (its plotpoints sit in fields), so opening it changes nothing.
@@ -195,12 +196,12 @@ describe('useWriterWorkspace: deleting from the plot', () => {
 describe('useWriterWorkspace: placing plotpoints in the outline', () => {
   const placements = (get: (id: string) => PlotNode | undefined, id: string) => (get(id)?.placements ?? []).map(p => [p.targetId, p.awareness])
 
-  it('places a plotpoint on a chapter, on a moment (front-stage), and many times at once, and takes one placement away at a time', async () => {
+  it('places a plotpoint on a scene, on a moment (front-stage), and many times at once, and takes one placement away at a time', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.placePlotpoint('free', 'c1') })
-    expect(placements(get, 'free')).toEqual([['c1', null]])
+    act(() => { result.current.placePlotpoint('free', 's1') })
+    expect(placements(get, 'free')).toEqual([['s1', null]])
     act(() => { result.current.placePlotpoint('free', 'm1') })
-    expect(placements(get, 'free')).toEqual([['c1', null], ['m1', 'front']])
+    expect(placements(get, 'free')).toEqual([['s1', null], ['m1', 'front']])
     act(() => { result.current.placePlotpoint('free', 'm1') }) // not twice on the same node
     expect(placements(get, 'free')).toHaveLength(2)
     const first = get('free')!.placements![0].id
@@ -212,40 +213,42 @@ describe('useWriterWorkspace: placing plotpoints in the outline', () => {
     const { result, get } = await opened()
     act(() => { result.current.placePlotpoint('free', 'm1') })
     const id = get('free')!.placements![0].id
-    act(() => { result.current.movePlotpointPlacement('free', id, 'c1') })
-    expect(placements(get, 'free')).toEqual([['c1', null]])
+    act(() => { result.current.movePlotpointPlacement('free', id, 's1') })
+    expect(placements(get, 'free')).toEqual([['s1', null]])
     act(() => { result.current.history.undo('plot') })
     expect(placements(get, 'free')).toEqual([['m1', 'front']])
     act(() => { result.current.history.undo('plot') })
     expect(placements(get, 'free')).toEqual([])
   })
 
-  it('refuses a book, and a node that is not in the outline', async () => {
+  it('refuses a book, a chapter (only scenes and moments take plotpoints, R4), and a node that is not in the outline', async () => {
     const { result } = await opened()
     const before = result.current.plotNodes
     act(() => { result.current.placePlotpoint('free', 'b1') })
+    act(() => { result.current.placePlotpoint('free', 'c1') })
+    act(() => { result.current.placePlotpoint('placed', 'c1') })
     act(() => { result.current.placePlotpoint('free', 'nowhere') })
     expect(result.current.plotNodes).toBe(before)
   })
 
   it('steps one placement through the four awareness states and round again, and leaves the others', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.placePlotpoint('placed', 'c1') })
+    act(() => { result.current.placePlotpoint('placed', 's1') })
     const seen: Array<string | null | undefined> = []
     for (let i = 0; i < 4; i += 1) {
       act(() => { result.current.cyclePlotAwareness('placed', 'at-m1') })
       seen.push(get('placed')?.placements?.[0].awareness)
     }
     expect(seen).toEqual(['back', 'mid', 'off', 'front'])
-    expect(get('placed')?.placements?.[1]).toMatchObject({ targetId: 'c1', awareness: null })
+    expect(get('placed')?.placements?.[1]).toMatchObject({ targetId: 's1', awareness: null })
   })
 
   it('leaves a plotpoint that is not placed, and a placement with no awareness, alone', async () => {
     const { result, get } = await opened()
     const before = result.current.plotNodes
     act(() => { result.current.cyclePlotAwareness('free', 'nothing') })
-    act(() => { result.current.placePlotpoint('free', 'c1') })
-    act(() => { result.current.cyclePlotAwareness('free', get('free')!.placements![0].id) }) // on a chapter
+    act(() => { result.current.placePlotpoint('free', 's1') })
+    act(() => { result.current.cyclePlotAwareness('free', get('free')!.placements![0].id) }) // on a scene
     expect(get('free')?.placements?.[0].awareness).toBeNull()
     expect(result.current.plotNodes).not.toBe(before)
   })
@@ -565,9 +568,9 @@ describe('useWriterWorkspace: choice fields and their answers', () => {
     const { result, of } = await openedWith(CHOICES)
     act(() => { result.current.togglePlotOption('line', 'fg', 'o1', true) })
     const id = of('line', 'fg')[0].id
-    act(() => { result.current.placePlotpoint(id, 'c1') })
+    act(() => { result.current.placePlotpoint(id, 's1') })
     act(() => { result.current.placePlotpoint(id, 'm1') })
-    expect(of('line', 'fg')[0].placements!.map(p => p.targetId)).toEqual(['c1', 'm1'])
+    expect(of('line', 'fg')[0].placements!.map(p => p.targetId)).toEqual(['s1', 'm1'])
     act(() => { result.current.togglePlotOption('line', 'fg', 'o1', false) })
     expect(of('line', 'fg')).toEqual([])
   })

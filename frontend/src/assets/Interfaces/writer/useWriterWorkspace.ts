@@ -42,7 +42,6 @@ import { effectiveRange, fillColorCss, hueOfCode, outlineSat } from '../../../th
 import { useThemeState } from '../../../theme/useTheme'
 import { autoPickHue, defaultProjectHue, fitToParent, hueCentre, hueSiblings, levelHue, levelRange, levelTint, ownHue, rangeCapOf, reconcileHues } from './levelHues'
 import type { HueSliderValue } from './HueSlider'
-import { nodesFromTemplate, type OutlineTemplate } from '../../../lib/outlineTemplates'
 import { plotHueSiblings, plotParentOf, plotRange, plotRangeCap, reconcilePlotHues, shownPlotHue } from './plotHues'
 
 type AsyncStatus = 'idle' | 'loading' | 'error'
@@ -702,22 +701,6 @@ export function useWriterWorkspace() {
     return node.id
   }
 
-  // A new book (under a series, or none) or chapter (under a book or an arc) from one of the writer's outline templates: the book or chapter,
-  // last among its siblings, and the template's shape under it (its titles and summaries if the template kept them), each arc and chapter
-  // with a colour of its own as if it had been added by hand. One change, undone at once. Returns the new book's or chapter's id.
-  function addFromTemplate(parentId: string | null, template: OutlineTemplate): string {
-    let list = outlineNodesRef.current
-    const root = freshNode(list, parentId, template.kind)
-    list = [...list, root]
-    for (const made of nodesFromTemplate(template, root.id, () => newId('node'))) {
-      const { id, kind, parentId: under, order, ...fields } = made
-      const node = { ...freshNode(list, under, kind, fields), id, order }
-      list = [...list, node]
-    }
-    commitOutline(list, true)
-    return root.id
-  }
-
   // History's Restore: the outline or the plot as it was in one of its snapshots, as one change (undone at once, saved like any other edit,
   // and so kept in the history itself).
   function restoreOutline(nodes: OutlineNode[]) { commitOutline(nodes, true) }
@@ -1186,11 +1169,15 @@ export function useWriterWorkspace() {
   // likes but once to a target: each place is a placement holding that outline node's id (the backend treats it as an opaque id). On a moment
   // a placement has an awareness (front-stage at first). Dragging a placement's tile to another node moves that placement; the x on a tile takes
   // it away. The plotpoint itself stays, in the tray.
+  // A plotpoint is placed only on a scene or a moment (the four consoles, R1 and R4): any other target is refused.
+  const takesPlotpoints = (outlineNodeId: string) => { const kind = outlineMap().get(outlineNodeId)?.kind; return kind === 'scene' || kind === 'moment' }
   function placePlotpoint(pointId: string, outlineNodeId: string) {
+    if (!takesPlotpoints(outlineNodeId)) return
     const next = placeValue(plotNodesRef.current, pointId, outlineNodeId, outlineMap())
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
   function movePlotpointPlacement(pointId: string, placementId: string, outlineNodeId: string) {
+    if (!takesPlotpoints(outlineNodeId)) return
     const next = movePlacement(plotNodesRef.current, pointId, placementId, outlineNodeId, outlineMap())
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
@@ -1321,7 +1308,7 @@ export function useWriterWorkspace() {
     setProjectHue, setProjectHueRange, setProjectInherit, setPlotHueRange, setPlotInherit,
     loadProjects, createProject, openProject, backToShelves, deleteProject,
     showDash, showProject, openBook, selectChapter, openChapter, showDraft, showPreview, backToBook,
-    addOutlineNode, addFromTemplate, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto, toggleNodeFlag,
+    addOutlineNode, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto, toggleNodeFlag,
 
     plotNodes, plotStatus, plotError, plotSaving: plotSave.saving, plotSaveError: plotSave.error,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,

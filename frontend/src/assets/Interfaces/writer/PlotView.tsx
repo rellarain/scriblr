@@ -401,8 +401,7 @@ const isBlank = (text: string | undefined) => !text || text.trim() === ''
 // The elements folded open at the top of the tree (SL3); Custom (today's plot) to begin with.
 const ELEMENTS_KEY = 'scriblr.writer.plot.elements'
 
-// `titleSlot` and `columns` are what the project's tabs give every console; the tree has no tiles of its own to put in them.
-export default function PlotView({ w }: { w: WriterWorkspace; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
+export default function PlotView({ w }: { w: WriterWorkspace }) {
   const [plotOrder] = usePlotOrder()
   const node = w.focusedPlotNode
   // Kinds of nodes created a moment ago (the workspace maps have not updated yet),
