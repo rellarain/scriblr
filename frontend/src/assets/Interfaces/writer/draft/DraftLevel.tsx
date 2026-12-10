@@ -17,6 +17,7 @@ import { PublishControl } from '../PublishControl'
 import { V2_FEATURES } from '../../../../features'
 import { Placeholder } from '../shared'
 import SplitArea from '../SplitArea'
+import { SideColumn, SideSplit } from '../../../../components/SideColumn'
 import { useChapterDraft } from '../useChapterDraft'
 import { usePublications } from '../usePublications'
 import { countWords } from '../wordCount'
@@ -62,7 +63,8 @@ const DRAFT_LAYOUT: SplitNode = {
 const DRAFT_HELP_FALLBACK = 'The Draft level is the open chapter as an open book: write each moment in its card, and switch to Preview to read the chapter as it will be published.'
 
 // The Draft level's Help and Settings (the shell's round 2, SR4): help, then the gear, at the end of the chapter tile's tools (the chapter tile is the
-// level's header). Pressed, the band grows across the top of the page, over the tiles, which move down; pressed again, or Escape in it, it folds.
+// level's header). Pressed, it opens as a column, the full height of the page, along its right side, the tiles narrowing beside it (round 3, SC1);
+// pressed again, Close, or Escape in it, it folds.
 type DraftBand = 'settings' | 'help'
 function DraftPanelButtons({ band, onBand }: { band: DraftBand | null; onBand: (b: DraftBand | null) => void }) {
   const btn = (id: DraftBand, label: string, icon: ReactNode) => (
@@ -122,16 +124,16 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
           <div className="wrSpreadLeft" aria-hidden="true" />
           <div className="wrCrease" aria-hidden="true" />
           <div className="wrSpreadRight">
-            {band && (
-              <div
-                className="wrDraftBand wrDraftPanel" role="region" aria-label={band === 'settings' ? 'Chapter settings' : 'Draft help'}
-                onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setBand(null) } }}
+            <SideSplit side={band && (
+              <SideColumn
+                kind={band} label={band === 'settings' ? 'Chapter settings' : 'Draft help'} title={band === 'settings' ? 'Settings' : 'Help'}
+                onClose={() => setBand(null)} className="wrDraftSide" bodyClassName="wrDraftPanel"
               >
                 {band === 'settings'
                   ? <><HueSlider label="Chapter colour" className="wrNodeHue" {...w.hueSliderOf(chapter)} /><StyleAidsSettings /></>
                   : <HelpTile target={HELP_TARGETS.writerDraft} fallback={DRAFT_HELP_FALLBACK} />}
-              </div>
-            )}
+              </SideColumn>
+            )}>
             {/* The page's tiles on a split grid: drag a title bar to move one, a divider to resize. */}
             <SplitArea
               gridId="scriblr.writer.draft" label="Chapter tiles" bar defaultTree={DRAFT_LAYOUT} onFocusTile={setFocusedTile}
@@ -181,6 +183,7 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
                 },
               ]}
             />
+            </SideSplit>
           </div>
         </div>
         <EdgeTabs

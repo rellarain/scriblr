@@ -102,7 +102,7 @@ describe('Draft level: the plotpoint footnotes', () => {
 })
 
 describe('Draft level: Settings and Help', () => {
-  it('grow a band across the top of the page from Help and the gear in the chapter tile (SR4), one at a time, and are not tiles', async () => {
+  it('open as a column along the page\'s right side from Help and the gear in the chapter tile (SR4, SC1), one at a time, and are not tiles', async () => {
     const { user } = setup()
     const rail = screen.getByRole('toolbar', { name: 'Chapter tiles tabs' })
     expect(within(rail).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Chapter', 'Plotpoints', 'Draft', 'Items'])
@@ -111,7 +111,9 @@ describe('Draft level: Settings and Help', () => {
     await user.click(gear)
     expect(gear).toHaveAttribute('aria-expanded', 'true')
     const settings = screen.getByRole('region', { name: 'Chapter settings' })
-    expect(settings).toHaveClass('wrDraftBand')
+    expect(settings).toHaveClass('sideCol') // the column, beside the page's tiles (not over them)
+    expect(settings.parentElement).toHaveClass('sideSplit')
+    expect(settings.parentElement?.querySelector('.sideSplitMain')).toContainElement(sectionOf('draft'))
     expect(within(settings).getByLabelText('Chapter colour')).toBeTruthy()
     expect(within(settings).queryByText('Colour')).toBeNull() // the slider has no label over it
     expect(sectionOf('settings')).toBeNull() // not a tile
@@ -124,6 +126,9 @@ describe('Draft level: Settings and Help', () => {
     await user.click(within(tile()).getByRole('button', { name: 'Help' }))
     await user.click(within(tile()).getByRole('button', { name: 'Help' })) // pressed again
     expect(screen.queryByRole('region', { name: 'Draft help' })).toBeNull()
+    await user.click(gear)
+    await user.click(screen.getByRole('button', { name: 'Close Settings' })) // or its Close
+    expect(screen.queryByRole('region', { name: 'Chapter settings' })).toBeNull()
   })
 })
 

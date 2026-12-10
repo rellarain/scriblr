@@ -66,7 +66,7 @@ function OutlineMax({ w }: { w: WriterWorkspace }) {
         <BookEditor w={w} book={book} bookWords={counts.books[book.id] ?? 0} tabs={tabs.headerExtras} />
         {w.saveStatus.error && <p className="wrError">{w.saveStatus.error}</p>}
         {/* The book's cover is the whole Outline, in one column: the sections the tabs open, then the contents, the open
-            chapter unfolding its acts, scenes and moments. Its Settings and Help grow the cover's own header band (SR3). */}
+            chapter unfolding its acts, scenes and moments. Its Settings and Help open as the column at the level's right (SC1). */}
         <div className="wrCoverScroll">
           <div className="wrCoverColumn">
             {V2_FEATURES && tabs.isOpen('publish') && <BookPublish w={w} />}
@@ -91,6 +91,7 @@ function OutlineMax({ w }: { w: WriterWorkspace }) {
         }}
         onArc={pickArc}
       />
+      {tabs.side}
     </div>
   )
 }

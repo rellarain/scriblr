@@ -9,9 +9,9 @@
   // The crease down the middle of the open book.
   .wrCrease { flex: 0 0 18px; background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.12) 42%, rgb(0 0 0 / 0.24) 50%, rgb(0 0 0 / 0.12) 58%, transparent); }
   .wrSpreadRight { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  // The Draft level's Settings or Help (SR4): a band across the top of the page in the chapter tile's frame colour, the tiles moved down under it; it
-  // scrolls itself past half the page.
-  .wrDraftBand { flex: 0 1 auto; max-height: 50%; overflow-y: auto; box-sizing: border-box; background: var(--wr-frame-1); border-bottom: 2px solid var(--wr-page-line); }
+  // The Draft level's Settings or Help (SR4) as a column along the page's right side (SC1): the chapter tile's frame colour, in the page's ink.
+  .wrDraftSide { background: var(--wr-frame-1); color: var(--wr-ink); box-shadow: inset 1px 0 0 var(--wr-page-line);
+    > .sideColHead { color: var(--wr-page-muted); border-bottom: 1px solid var(--wr-page-line); } }
   .wrSpreadScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 22px 26px 22px var(--space-3); }
   // The right page's three tiles (SplitArea.tsx) read on the paper: no fill of their own, a quiet title bar to drag them by.
   .wrSpreadRight .wrSplit { padding: 0 0 0 0; }

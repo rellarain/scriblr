@@ -1,0 +1,24 @@
+// A level's Settings or Help as a column (the shell's round 3, SC1; SideColumn.tsx): the layout only. Each interface gives the column its own
+// colours (the Writer's in writer/styles/_level-tabs.scss, the Reader's in reader/reader.scss).
+
+// The level's body and the column beside it. A container, so a level too narrow for both shows the column alone.
+.sideSplit { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; gap: var(--space-4); container-type: inline-size; }
+.sideSplitMain { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+// One column wide: as wide as a tile column is, the full height of the body.
+.sideCol { flex: 0 0 clamp(280px, 30%, 400px); min-width: 0; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box;
+  border-radius: var(--radius-button); overflow: hidden; }
+.sideColHead { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-3); min-height: 32px; padding: 0 var(--space-2) 0 var(--space-4);
+  font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.sideColTitle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sideColClose { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0;
+  border-radius: var(--radius-button); background: transparent; color: inherit; cursor: pointer; opacity: 0.8;
+  &:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+  &:focus-visible { opacity: 1; outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; } }
+.sideColBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; box-sizing: border-box; }
+
+// Too narrow for both: the column takes the body (what was beside it stays, out of sight, as it was).
+@container (max-width: 600px) {
+  .sideSplit--open > .sideSplitMain { display: none; }
+  .sideSplit--open > .sideCol { flex: 1 1 auto; }
+}

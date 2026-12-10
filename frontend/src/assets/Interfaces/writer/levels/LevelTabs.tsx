@@ -5,6 +5,7 @@ import SplitArea, { columnsTree } from '../SplitArea'
 import { dragJustEnded, startBarDrag } from '../../../../components/tiles/tileDragBus'
 import { moveTab, orderTabs } from '../../../../components/tiles/tabOrder'
 import { useTabRequest } from './levelNav'
+import { SideColumn, SideSplit } from '../../../../components/SideColumn'
 
 // What a tab's content is told: the header's search text. (The header has no New button: a tab adds things from its own body.)
 // `titleSlot` is, for a tab that asks for one (`titleSlot: true`), the element at the right end of its tile's title bar, for what the tab puts there
@@ -31,8 +32,9 @@ export interface LevelTab {
   console?: boolean
   // Starts the closing group of tabs, set a little apart.
   end?: boolean
-  // The level's Settings or Help (the shell's round 2, SR3): not a tab but a button at the header's right end (help, then the gear) that grows the
-  // header band into it, under the title and the tabs; pressed again, or Escape in it, it folds. One at a time.
+  // The level's Settings or Help: not a tab but a button at the header's right end (help, then the gear; the shell's round 2, SR3) that opens it as a
+  // column, the full height of the level's body, along its right side (round 3, SC1: SideColumn.tsx); pressed again, Close, or Escape in it, it
+  // folds. One at a time.
   band?: 'settings' | 'help'
 }
 
@@ -54,14 +56,14 @@ export function useTabbedLevel({ storageKey, tabs: given, size, defaultOpen, def
   flush?: () => void
   // The level lays its Max tiles out itself, by `isOpen`; no two-column body is made.
   customMax?: boolean
-}): { headerExtras: ReactNode; body: ReactNode; isOpen: (id: string) => boolean } {
+}): { headerExtras: ReactNode; body: ReactNode; side: ReactNode; isOpen: (id: string) => boolean } {
   let tabs = given
   const [active, setActive] = useStoredState<string>(`${storageKey}.tab`, defaultTab ?? tabs[0].id)
   const [open, setOpen] = useStoredState<string[]>(`${storageKey}.open`, defaultOpen)
   // The order of the tab icons, when the user has dragged one (at Max).
   const [order, setOrder] = useStoredState<string[]>(`${storageKey}.order`, [])
   const [query, setQuery] = useState('')
-  // The header band that is open (a level's Settings or Help), if any: for this visit only.
+  // The column that is open (a level's Settings or Help), if any: for this visit only.
   const [bandOpen, setBandOpen] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [focusedTile, setFocusedTile] = useState<string | undefined>(undefined)
@@ -77,10 +79,10 @@ export function useTabbedLevel({ storageKey, tabs: given, size, defaultOpen, def
     setOpen(prev => (prev.includes(id) ? prev : [...prev, id]))
   })
 
-  if (size === 'min') return { headerExtras: null, body: null, isOpen: () => false }
+  if (size === 'min') return { headerExtras: null, body: null, side: null, isOpen: () => false }
 
   const max = size === 'max'
-  // Settings and Help are the header band's, not tabs (SR3): help first, then the gear, at the header's right end.
+  // Settings and Help are not tabs (SR3): help first, then the gear, at the header's right end; each opens the column (SC1).
   const bands = tabs.filter(t => t.band).sort((a, b) => (a.band === 'help' ? 0 : 1) - (b.band === 'help' ? 0 : 1))
   const band = bands.find(t => t.id === bandOpen)
   const allTabs = tabs
@@ -103,7 +105,6 @@ export function useTabbedLevel({ storageKey, tabs: given, size, defaultOpen, def
 
   const foldOnEscape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setBandOpen(null) } }
   const headerExtras = (
-    <>
     <div className="wrHeaderExtras">
       {/* At Max the bar is where a tile is dropped to minimize it, and the icons are dragged out to put a tile back (TileArea.tsx). */}
       <div className="wrTabBar" role="toolbar" aria-label="Tabs" data-tile-bar={max ? storageKey : undefined}>
@@ -147,13 +148,17 @@ export function useTabbedLevel({ storageKey, tabs: given, size, defaultOpen, def
         </div>
       )}
     </div>
-    {band && (
-      <div className={`wrHeaderBand wrTabPane${band.surface ? ' wrTabPane--surface' : ''}`} role="region" aria-label={band.label} onKeyDown={foldOnEscape}>
-        {band.render(ctxOf(band))}
-      </div>
-    )}
-    </>
   )
+  // The open one as the column on the level's right (SC1); its body keeps the band's surfaces (the level's fill a step deeper, or the light surface
+  // of an editor made for one).
+  const side = band ? (
+    <SideColumn
+      kind={band.band ?? 'settings'} label={band.label} onClose={() => setBandOpen(null)} className="wrSideCol"
+      bodyClassName={`wrTabPane${band.surface ? ' wrTabPane--surface' : ''}`}
+    >
+      {band.render(ctxOf(band))}
+    </SideColumn>
+  ) : null
 
   let body: ReactNode
   if (!max) {
@@ -182,5 +187,7 @@ export function useTabbedLevel({ storageKey, tabs: given, size, defaultOpen, def
       )
   }
 
-  return { headerExtras, body, isOpen: id => (allTabs.find(t => t.id === id)?.band ? bandOpen === id : max ? open.includes(id) : current?.id === id) }
+  // The body with the column beside it; a level that lays its Max out itself (customMax) places `side` where its body is.
+  if (!(max && customMax)) body = <SideSplit side={side}>{body}</SideSplit>
+  return { headerExtras, body, side, isOpen: id => (allTabs.find(t => t.id === id)?.band ? bandOpen === id : max ? open.includes(id) : current?.id === id) }
 }

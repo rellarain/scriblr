@@ -33,10 +33,10 @@ describe('the Dash tabs', () => {
     expect(gear.previousElementSibling).toBe(screen.getByRole('button', { name: 'Help' })) // help, then the gear
     await user.click(gear)
     expect(gear).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('region', { name: 'Settings' })).toHaveClass('wrHeaderBand')
+    expect(screen.getByRole('region', { name: 'Settings' })).toHaveClass('sideCol') // the column on the level's right (SC1)
     await user.click(screen.getByRole('button', { name: 'Help' })) // one at a time
     expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
-    expect(screen.getByRole('region', { name: 'Help' })).toHaveClass('wrHeaderBand')
+    expect(screen.getByRole('region', { name: 'Help' })).toHaveClass('sideCol')
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('region', { name: 'Help' })).toBeNull()
   })

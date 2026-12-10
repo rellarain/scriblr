@@ -558,54 +558,58 @@ describe('Outline Max: the book editor and the draft stats', () => {
     expect(within(editor).getByText('Cold Harbor')).toBeTruthy()
     expect(within(editor).queryByLabelText('Book title')).toBeNull()
     const names = within(within(editor).getByRole('toolbar', { name: 'Tabs' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
-    expect(names).toEqual(['Book outline', 'Book details']) // Publish is WUI v2; Help and Settings grow the cover's header band (SR3)
+    expect(names).toEqual(['Book outline', 'Book details']) // Publish is WUI v2; Help and Settings open the column at the level's right (SR3, SC1)
     expect(within(editor).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false')
     await user.click(within(editor).getByRole('button', { name: 'Settings' }))
-    const title = within(editor).getByLabelText('Book title')
+    const col = screen.getByRole('region', { name: 'Settings' })
+    expect(col).toHaveClass('sideCol')
+    expect(editor).not.toContainElement(col) // beside the cover, not in it
+    const title = within(col).getByLabelText('Book title')
     await user.type(title, '!')
     expect(title).toHaveProperty('value', 'Cold Harbor!')
-    expect(within(editor).getByLabelText('Book colour')).toBeTruthy()
-    expect(within(editor).queryByText('Colour')).toBeNull() // the slider has no label over it
-    expect(within(editor).getByRole('progressbar', { name: 'Word goal progress' }).getAttribute('aria-valuenow')).toBe('1') // 12 of 1,000
+    expect(within(col).getByLabelText('Book colour')).toBeTruthy()
+    expect(within(col).queryByText('Colour')).toBeNull() // the slider has no label over it
+    expect(screen.getByRole('progressbar', { name: 'Word goal progress' }).getAttribute('aria-valuenow')).toBe('1') // 12 of 1,000
   })
 
   it("edits the book's preview formatting under Settings, and resets it to the defaults", async () => {
     const { user } = setup('c1')
     const editor = screen.getByRole('complementary', { name: 'Book cover' })
     await user.click(within(editor).getByRole('button', { name: 'Settings' }))
-    const size = within(editor).getByLabelText('Font size') as HTMLInputElement
+    const col = screen.getByRole('region', { name: 'Settings' })
+    const size = within(col).getByLabelText('Font size') as HTMLInputElement
     expect(size.value).toBe('17')
-    expect((within(editor).getByRole('button', { name: /Reset to the defaults/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(col).getByRole('button', { name: /Reset to the defaults/ }) as HTMLButtonElement).disabled).toBe(true)
     await user.clear(size)
     await user.type(size, '21')
-    expect((within(editor).getByLabelText('Font size') as HTMLInputElement).value).toBe('21')
-    await user.click(within(editor).getByRole('button', { name: 'Italic' }))
-    expect(within(editor).getByRole('button', { name: 'Italic' }).getAttribute('aria-pressed')).toBe('true')
-    await user.selectOptions(within(editor).getByLabelText('Preview font'), 'mono')
-    expect((within(editor).getByLabelText('Preview font') as HTMLSelectElement).value).toBe('mono')
+    expect((within(col).getByLabelText('Font size') as HTMLInputElement).value).toBe('21')
+    await user.click(within(col).getByRole('button', { name: 'Italic' }))
+    expect(within(col).getByRole('button', { name: 'Italic' }).getAttribute('aria-pressed')).toBe('true')
+    await user.selectOptions(within(col).getByLabelText('Preview font'), 'mono')
+    expect((within(col).getByLabelText('Preview font') as HTMLSelectElement).value).toBe('mono')
     // Out-of-range values are held to the limits.
-    const spacing = within(editor).getByLabelText('Line spacing') as HTMLInputElement
+    const spacing = within(col).getByLabelText('Line spacing') as HTMLInputElement
     await user.clear(spacing)
     await user.type(spacing, '9')
     await user.tab() // leaving the field holds it to the limits
-    expect(Number((within(editor).getByLabelText('Line spacing') as HTMLInputElement).value)).toBe(3)
+    expect(Number((within(col).getByLabelText('Line spacing') as HTMLInputElement).value)).toBe(3)
 
     // The paragraph indent is a whole number of spaces, from 0 to 16 (it is measured in em by no label any more).
-    expect(within(editor).queryByLabelText('Paragraph indent (em)')).toBeNull()
-    const indent = within(editor).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement
+    expect(within(col).queryByLabelText('Paragraph indent (em)')).toBeNull()
+    const indent = within(col).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement
     expect(indent.value).toBe('0')
     await user.clear(indent)
     await user.type(indent, '5')
-    expect((within(editor).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement).value).toBe('5')
+    expect((within(col).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement).value).toBe('5')
     await user.clear(indent)
     await user.type(indent, '40')
     await user.tab()
-    expect(Number((within(editor).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement).value)).toBe(16)
+    expect(Number((within(col).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement).value)).toBe(16)
 
-    await user.click(within(editor).getByRole('button', { name: /Reset to the defaults/ }))
-    expect((within(editor).getByLabelText('Font size') as HTMLInputElement).value).toBe('17')
-    expect((within(editor).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement).value).toBe('0')
-    expect(within(editor).getByRole('button', { name: 'Italic' }).getAttribute('aria-pressed')).toBe('false')
+    await user.click(within(col).getByRole('button', { name: /Reset to the defaults/ }))
+    expect((within(col).getByLabelText('Font size') as HTMLInputElement).value).toBe('17')
+    expect((within(col).getByLabelText('Paragraph indent (spaces)') as HTMLInputElement).value).toBe('0')
+    expect(within(col).getByRole('button', { name: 'Italic' }).getAttribute('aria-pressed')).toBe('false')
   })
 
   it("opens and closes the stats (on the cover) and the chapter's cards with their tabs", async () => {
