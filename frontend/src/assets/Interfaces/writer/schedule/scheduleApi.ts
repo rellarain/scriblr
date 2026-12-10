@@ -16,9 +16,11 @@ export const getTicks = (projectId: string, date: string) => api.get<string[]>(`
 export const putTicks = (projectId: string, date: string, ids: string[]) => api.put<string[]>(`/projects/${p(projectId)}/schedule/${date}`, { completedItemIds: ids })
 
 export interface FlagPassage { momentId: string; start: number; end: number; snippet: string; stale: boolean }
+// A flag is on a passage of a moment's draft, on the whole project, or on a plot or outline node (`tree` and `nodeId`; the four consoles' Review).
+export type RevisionFlagScope = 'passage' | 'project' | 'node'
 export interface RevisionFlag {
   id: string
-  scope: 'passage' | 'project'
+  scope: RevisionFlagScope
   type: FlagType
   note: string
   chapterId: string | null
@@ -32,13 +34,16 @@ export interface RevisionFlag {
   createdAt: string
   resolvedAt: string | null
   outcome: string
+  tree?: 'plot' | 'outline' | null
+  nodeId?: string | null
 }
 export const getRevisionFlags = (projectId: string, includeResolved = false) =>
   api.get<RevisionFlag[]>(`/projects/${p(projectId)}/revision-flags${includeResolved ? '?includeResolved=true' : ''}`)
 
 export type RevisionFlagType = RevisionFlag['type']
 export interface NewRevisionFlag {
-  scope: 'passage' | 'project'; type: RevisionFlagType; note?: string; chapterId?: string; momentId?: string; start?: number; end?: number
+  scope: RevisionFlagScope; type: RevisionFlagType; note?: string; chapterId?: string; momentId?: string; start?: number; end?: number
+  tree?: 'plot' | 'outline'; nodeId?: string
   mergeWith?: { momentId: string; start: number; end: number }
 }
 export const createRevisionFlag = (projectId: string, body: NewRevisionFlag) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags`, body)

@@ -20,7 +20,10 @@ SCHEMA_VERSION = 2
 #    `figureModels` are no longer read, so the first save leaves them out (the file of the earlier format is kept beside it, project.json.v8.bak).
 # 10: items back in v1 (2026-12-04): a holding names `holders` (one or more characters, a place or another item) where it named one `holder`, and may have an `amount`;
 #     an item may be `counted` and have `states`. An older holding's `holder` is read into `holders`, and the first save writes the new shape (project.json.v9.bak kept).
-PROJECT_FILE_VERSION = 10
+# 11: the four consoles (2026-12-09): a plotpoint is placed only on a scene or a moment (one on a chapter or an act moves to its first scene,
+#     story_rules), a series or an arc takes no plotlines (dropped when read), a pin is on a sentence (PlotPlacement.sentenceIndex; an old
+#     paragraph pin is its paragraph's first sentence) and a revision flag may be on a plot or outline node (scope "node").
+PROJECT_FILE_VERSION = 11
 
 
 def utcnow() -> datetime:
@@ -361,9 +364,20 @@ class OutlineNode(BaseModel):
     # When the node was created (None on nodes made before this existed: the UI
     # falls back to the project's own creation date).
     createdAt: Optional[datetime] = None
-    # Set only on the one "moment" placed directly under a chapter for free
-    # drafting (writing without acts or scenes). Never numbered; sorts first.
+    # Set only on the one "moment" placed for free drafting (writing without
+    # acts or scenes). Never numbered; sorts first. It sits directly under a
+    # chapter (the chapter's free draft), under a book (the book's, not tied to
+    # its chapters) or, while the project has no outline, at the root (the
+    # project's). Its draft shard is keyed by its parent's id, or by its own id
+    # at the root.
     freeDraft: bool = False
+
+    @model_validator(mode="after")
+    def _plotlines_on_books_and_chapters(self) -> "OutlineNode":
+        # The four consoles (R1): only books and chapters say which plotlines matter to them; a series' or an arc's are dropped.
+        if self.kind in ("series", "arc") and self.plotlineIds:
+            self.plotlineIds = []
+        return self
 
     @model_validator(mode="after")
     def _theme_hue_from_legacy_color(self) -> "OutlineNode":
@@ -473,9 +487,18 @@ class PlotPlacement(BaseModel):
     # Which paragraph (0-indexed, split on blank lines) of the moment's draft this placement is anchored to. Like CommentAnchor below, a
     # fragile, unreconciled anchor -- clamp out-of-range indices to the last paragraph rather than erroring.
     paragraphIndex: Optional[int] = None
+    # Which sentence (0-indexed) of that paragraph the placement is pinned to (the four consoles, R1: a pin is on a sentence). A pin from before
+    # sentences is its paragraph's first sentence.
+    sentenceIndex: Optional[int] = Field(default=None, ge=0)
     # Set only on a placement on a moment: what the audience and the characters know of it. front = both, back = the audience only, mid =
     # the characters only, off = neither.
     awareness: Optional[PlotAwareness] = None
+
+    @model_validator(mode="after")
+    def _pin_on_a_sentence(self) -> "PlotPlacement":
+        if self.paragraphIndex is not None and self.sentenceIndex is None:
+            self.sentenceIndex = 0
+        return self
 
 
 class PlotNode(BaseModel):
@@ -1474,7 +1497,8 @@ class FlagPassage(BaseModel):
 
 class RevisionFlag(BaseModel):
     id: str
-    scope: Literal["passage", "project"]
+    # A passage of a moment's draft, the project as a whole, or (the four consoles, R1) a plot or outline node: `tree` and `nodeId`.
+    scope: Literal["passage", "project", "node"]
     type: FlagType
     note: str = ""
     # A passage flag: the characters [start, end) of the moment's body. `snippet` is the flagged text, kept so the flag can follow it when the
@@ -1487,6 +1511,9 @@ class RevisionFlag(BaseModel):
     stale: bool = False
     # A merge flag on a passage may name the passage to merge it with (optional; dropped when the flag becomes another kind).
     mergeWith: Optional[FlagPassage] = None
+    # A node flag: which tree and which node of it.
+    tree: Optional[Literal["plot", "outline"]] = None
+    nodeId: Optional[str] = None
     createdAt: datetime = Field(default_factory=utcnow)
     resolvedAt: Optional[datetime] = None
     outcome: str = ""
@@ -4362,6 +4389,8 @@ class ProjectFile(BaseModel):
     _unreadable: dict[str, tuple[Any, Any]] = PrivateAttr(default_factory=dict)
     # Set when reading the file upgraded something in memory (maps traced into biome shapes): the store writes it back once.
     _maps_upgraded: bool = PrivateAttr(default=False)
+    # Set when reading the file moved plotpoint placements down to scenes (story_rules): the store writes it back once.
+    _story_upgraded: bool = PrivateAttr(default=False)
 
     @field_validator("mapBiomes", mode="before")
     @classmethod

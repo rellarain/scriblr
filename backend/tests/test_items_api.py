@@ -116,7 +116,7 @@ def test_a_project_file_of_format_9_reads_its_holders_and_saves_the_new_shape(cl
     assert loaded["counted"] is False and loaded["states"] == []
     assert client.put(_url(pid, f"/{item['id']}"), json=loaded).status_code == 200
     saved = json.loads(path.read_text(encoding="utf-8"))
-    assert saved["schemaVersion"] == PROJECT_FILE_VERSION == 10 and (storage_root / pid / "project.json.v9.bak").exists()
+    assert saved["schemaVersion"] == PROJECT_FILE_VERSION == 11 and (storage_root / pid / "project.json.v9.bak").exists()
     assert "holder" not in saved["items"][item["id"]]["holdings"][0] and saved["items"][item["id"]]["holdings"][0]["holders"] == ["char:ada"]
 
 

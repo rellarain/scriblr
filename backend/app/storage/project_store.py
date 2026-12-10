@@ -13,7 +13,7 @@ from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from . import map_trace, settings_log, tree_pack
+from . import map_trace, settings_log, story_rules, tree_pack
 from .ids import InvalidIdError, check_id
 from .schema import (
     HUE_SCHEME,
@@ -390,10 +390,12 @@ def _load_shared(root: Path, project_id: str) -> tuple[ProjectFile, dict[str, Sh
         return kept, {}
     signature = _file_signature(path)
     pf, errors = _load_project_file_locked(root, project_id)
-    if pf._maps_upgraded and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
-        # Reading upgraded the maps (traced into biome shapes): write that back once, so later reads find it done.
+    if (pf._maps_upgraded or pf._story_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
+        # Reading upgraded the maps (traced into biome shapes) or moved placements down to scenes (story_rules): write that back once, so
+        # later reads find it done.
         _write_project_file(root, project_id, pf)
         pf._maps_upgraded = False
+        pf._story_upgraded = False
         signature = _file_signature(path)
     if not errors and not pf._unreadable:
         _cache_put(root, project_id, path, pf, signature)
@@ -644,6 +646,8 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
     ):
         if key in errors:
             pf._unreadable[key] = (raw.get(key), placeholder)
+    # Plotpoints placed on chapters and acts move to their first scene (the four consoles, R1; once: the caller writes the result back).
+    story_rules.upgrade_project(pf)
     return pf, errors
 
 

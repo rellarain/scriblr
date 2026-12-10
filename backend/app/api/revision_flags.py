@@ -18,7 +18,7 @@ class PassageRange(BaseModel):
 
 
 class CreateRevisionFlagRequest(BaseModel):
-    scope: Literal["passage", "project"]
+    scope: Literal["passage", "project", "node"]
     type: FlagType
     note: str = Field(default="", max_length=1000)
     chapterId: Optional[str] = None
@@ -27,6 +27,9 @@ class CreateRevisionFlagRequest(BaseModel):
     end: int = Field(default=0, ge=0)
     # For a merge flag on a passage: the passage to merge it with, in the same chapter.
     mergeWith: Optional[PassageRange] = None
+    # A node flag (the four consoles, R1): the plot or outline node it is on.
+    tree: Optional[Literal["plot", "outline"]] = None
+    nodeId: Optional[str] = None
 
 
 class UpdateRevisionFlagRequest(BaseModel):
@@ -84,10 +87,20 @@ def create_revision_flag(
                 snippet=_snippet(root, project_id, body.chapterId, other.momentId, other.start, other.end),
             )
     elif body.mergeWith is not None:
-        raise HTTPException(status_code=422, detail="a project flag has no passage to merge with")
+        raise HTTPException(status_code=422, detail="only a passage flag has a passage to merge with")
+    if body.scope == "node":
+        if body.tree is None or not body.nodeId:
+            raise HTTPException(status_code=422, detail="a node flag needs its tree and nodeId")
+        tree_name, node_id = body.tree, body.nodeId
+        found = store.read_project(root, project_id, lambda pf: any(n.id == node_id for n in (pf.plot if tree_name == "plot" else pf.outline).nodes))
+        if not found:
+            raise HTTPException(status_code=404, detail=f"{tree_name} node not found: {node_id}")
+    elif body.tree is not None or body.nodeId is not None:
+        raise HTTPException(status_code=422, detail="only a node flag names a tree and a node")
     flag = RevisionFlag(
         id=store.new_id("flag"), scope=body.scope, type=body.type, note=body.note, chapterId=body.chapterId,
         momentId=body.momentId, start=body.start, end=body.end, snippet=snippet, mergeWith=merge_with,
+        tree=body.tree if body.scope == "node" else None, nodeId=body.nodeId if body.scope == "node" else None,
     )
     with store.transaction(root, project_id):
         def _do(pf: ProjectFile) -> None:

@@ -30,7 +30,7 @@ export function localDay(iso: string): string {
 const lastCounted = (pass: RevisionPass, today: string) => (pass.end && pass.end < today ? pass.end : today)
 const inPass = (pass: RevisionPass, day: string, today: string) => day >= pass.start && day <= lastCounted(pass, today)
 
-export interface FlagLike { id: string; scope: 'passage' | 'project'; type: FlagType; resolvedAt: string | null }
+export interface FlagLike { id: string; scope: 'passage' | 'project' | 'node'; type: FlagType; resolvedAt: string | null }
 
 // The pass's flags: those of its kinds that are open, and those resolved while it runs. A flag resolved before it started is not its.
 export function passFlags<F extends FlagLike>(pass: RevisionPass, flags: F[], today: string): { open: F[]; resolved: F[]; total: number } {

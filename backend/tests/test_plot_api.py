@@ -54,7 +54,7 @@ def test_get_and_replace_plot_tree(client: TestClient) -> None:
     assert [n["id"] for n in nodes] == ["cat_1", "pl_1", "pp_1"]
     # A plotpoint saved with its one old place holds it as its first placement, and the old field is left empty.
     assert nodes[2]["assignedMomentId"] is None
-    assert nodes[2]["placements"] == [{"id": "pp_1@moment_1", "targetId": "moment_1", "paragraphIndex": None, "awareness": None}]
+    assert nodes[2]["placements"] == [{"id": "pp_1@moment_1", "targetId": "moment_1", "paragraphIndex": None, "sentenceIndex": None, "awareness": None}]
     assert nodes[2]["body"] == "What if the villain is the narrator's future self?"
 
 
@@ -113,7 +113,7 @@ def test_assigned_paragraph_index_round_trips(client: TestClient) -> None:
 
     resp = client.get(f"/api/projects/{project_id}/plot")
     reloaded = {n["id"]: n for n in resp.json()["nodes"]}
-    assert reloaded["pp_1"]["placements"] == [{"id": "pp_1@moment_1", "targetId": "moment_1", "paragraphIndex": 2, "awareness": None}]
+    assert reloaded["pp_1"]["placements"] == [{"id": "pp_1@moment_1", "targetId": "moment_1", "paragraphIndex": 2, "sentenceIndex": 0, "awareness": None}]
     assert reloaded["pp_1"]["assignedMomentId"] is None and reloaded["pp_1"]["assignedParagraphIndex"] is None
 
 
@@ -266,9 +266,9 @@ def test_a_plotpoint_keeps_many_placements_each_with_its_own_awareness_and_parag
     project_id = client.post("/api/projects", json={"title": "Many"}).json()["projectId"]
     tree = client.get(f"/api/projects/{project_id}/plot").json()
     placements = [
-        {"id": "a", "targetId": "ch1", "paragraphIndex": None, "awareness": None},
-        {"id": "b", "targetId": "m1", "paragraphIndex": 2, "awareness": "back"},
-        {"id": "c", "targetId": "m2", "paragraphIndex": None, "awareness": "off"},
+        {"id": "a", "targetId": "ch1", "paragraphIndex": None, "sentenceIndex": None, "awareness": None},
+        {"id": "b", "targetId": "m1", "paragraphIndex": 2, "sentenceIndex": 1, "awareness": "back"},
+        {"id": "c", "targetId": "m2", "paragraphIndex": None, "sentenceIndex": None, "awareness": "off"},
     ]
     tree["nodes"] = [_point(placements)]
     assert client.put(f"/api/projects/{project_id}/plot", json=tree).status_code == 200
@@ -299,8 +299,8 @@ def test_an_old_place_is_read_into_a_placement_beside_new_ones_and_only_once(cli
     tree["nodes"] = [old, already]
     assert client.put(f"/api/projects/{project_id}/plot", json=tree).status_code == 200
     nodes = {n["id"]: n for n in client.get(f"/api/projects/{project_id}/plot").json()["nodes"]}
-    assert nodes["p"]["placements"] == [{"id": "p@m1", "targetId": "m1", "paragraphIndex": 1, "awareness": "mid"}]
-    assert nodes["q"]["placements"] == [{"id": "own", "targetId": "m1", "paragraphIndex": None, "awareness": "front"}]  # not placed twice
+    assert nodes["p"]["placements"] == [{"id": "p@m1", "targetId": "m1", "paragraphIndex": 1, "sentenceIndex": 0, "awareness": "mid"}]
+    assert nodes["q"]["placements"] == [{"id": "own", "targetId": "m1", "paragraphIndex": None, "sentenceIndex": None, "awareness": "front"}]  # not placed twice
     for n in nodes.values():
         assert (n["assignedMomentId"], n["assignedParagraphIndex"], n["awareness"]) == (None, None, None)
 
