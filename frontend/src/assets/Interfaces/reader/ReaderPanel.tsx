@@ -1,4 +1,5 @@
 import { useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
+import { SideColumn, SideSplit } from '../../../components/SideColumn'
 import TileArea, { type AreaTile } from '../../../components/tiles/TileArea'
 import TileTabBar from '../../../components/tiles/TileTabBar'
 import type { SplitNode } from '../../../components/tiles/splitTree'
@@ -16,8 +17,9 @@ export interface ConsoleDef {
   render: (size: Exclude<ConsoleState, 'min'>) => ReactNode
   // Takes the whole row of the grid (the e-reader's page).
   wide?: boolean
-  // The page's Help or Settings (the shell's round 2, SR4): not a console but a button at the header's right end (help, then settings) that grows the
-  // header band into it; pressed again, or Escape, it folds; one at a time.
+  // The page's Help or Settings (the shell's round 2, SR4): not a console but a button at the header's right end (help, then settings) that opens it as a
+  // column, the full height of the page, along its right side (the shell's round 3, SC3: components/SideColumn.tsx); pressed again, Close, or Escape,
+  // it folds; one at a time.
   band?: boolean
 }
 
@@ -87,16 +89,27 @@ export function ReaderPanel({ gridId, title, Icon, color, consoles: given, state
         )}
         <div className="rdLevelRight">{right}</div>
       </header>
-      {band && <div className="rdBand" role="region" aria-label={`${title}: ${band.label}`} onKeyDown={fold}>{band.render('tile')}</div>}
-      {notice}
-      {consoles.every(c => !isOpen(c.id)) && <p className="rdEmpty">Every console is an icon. Open one from the bar above.</p>}
-      <TileArea
-        gridId={gridId} label={`${title} consoles`} tiles={tiles} iconSize={20} defaultTree={rowsTree(consoles)}
-        minimized={consoles.filter(c => !isOpen(c.id)).map(c => c.id)}
-        onMinimizedChange={(id, minimized) => onStates(minimized ? { ...states, [id]: 'min' } : toggleIcon(states, id))}
-        maximized={full}
-        onMaximizedChange={id => onStates(id ? grow(states, id) : shrink(states, full ?? ''))}
-      />
+      <SideSplit
+        className="rdSideSplit"
+        side={band && (
+          <SideColumn
+            kind={band.id === 'help' ? 'help' : 'settings'} label={`${title}: ${band.label}`} title={band.label} onClose={() => setBandOpen(null)}
+            className="rdSideCol" bodyClassName="rdSideBody"
+          >
+            {band.render('tile')}
+          </SideColumn>
+        )}
+      >
+        {notice}
+        {consoles.every(c => !isOpen(c.id)) && <p className="rdEmpty">Every console is an icon. Open one from the bar above.</p>}
+        <TileArea
+          gridId={gridId} label={`${title} consoles`} tiles={tiles} iconSize={20} defaultTree={rowsTree(consoles)}
+          minimized={consoles.filter(c => !isOpen(c.id)).map(c => c.id)}
+          onMinimizedChange={(id, minimized) => onStates(minimized ? { ...states, [id]: 'min' } : toggleIcon(states, id))}
+          maximized={full}
+          onMaximizedChange={id => onStates(id ? grow(states, id) : shrink(states, full ?? ''))}
+        />
+      </SideSplit>
     </section>
   )
 }
