@@ -154,6 +154,21 @@ def resolve_revision_flag(
     return result[0]
 
 
+@router.post("/{flag_id}/reopen", response_model=RevisionFlag)
+def reopen_revision_flag(project_id: str, flag_id: str, root: Path = Depends(get_storage_root)) -> RevisionFlag:
+    """Open a resolved flag again (Review's notes tabs, the four consoles R8): its outcome is cleared."""
+    result: list[RevisionFlag] = []
+
+    def _do(pf: ProjectFile) -> None:
+        flag = _find(pf.revisionFlags, flag_id)
+        flag.resolvedAt = None
+        flag.outcome = ""
+        result.append(flag)
+
+    store.mutate(root, project_id, _do)
+    return result[0]
+
+
 @router.delete("/{flag_id}", status_code=204)
 def delete_revision_flag(project_id: str, flag_id: str, root: Path = Depends(get_storage_root)) -> None:
     def _do(pf: ProjectFile) -> None:

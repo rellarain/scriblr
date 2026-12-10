@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { OutlineNode } from '../../../../api/types'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import { PAGES_COMPONENTS } from '../consoleDefs'
@@ -13,7 +13,13 @@ import { fullDate, shortDate } from '../chapterDates'
 import { formatOf, formatVars } from '../previewFormat'
 import { useAuthorNotes } from '../useAuthorNotes'
 import { FootnoteTool } from './FootnoteTool'
-import { FlagTool, flagLabel } from './FlagTool'
+import { flagLabel } from '../review/flagKinds'
+import { FlagPane, type FlagTarget, type PickedSentence } from '../review/FlagPane'
+import { openFlag } from '../review/openFlag'
+import { peekPendingPassage, subscribePendingPassage, takePendingPassage } from '../review/reviewNav'
+import { useDictionary } from '../../../../dictionary/dictionaryStore'
+import { choicesAt, nextChoice, wordsOf, type Choice } from '../../../../lib/sentenceParts'
+import type { RevisionFlag } from '../schedule/scheduleApi'
 import { ExportTool } from './ExportTool'
 import { useRevisionFlags } from '../useRevisionFlags'
 import type { FlagType } from '../../../../api/types'
@@ -30,7 +36,27 @@ const cycle = (level: number) => (level + 1) % 4
 
 interface Rect { top: number; height: number }
 
-function Paragraph({ paragraphKey, sentences, marks, selected, mergeKey, onSelect, onCycle, markers, flagged }: {
+// The selected sentence with the Flag tool: its words to click (each choosing the word, then its phrase, its clause, the sentence) and the chosen
+// part marked.
+function chosenParts(s: string, choice: Choice, onWord: (offset: number) => void): ReactNode[] {
+  const words = wordsOf(s, null)
+  const cuts = [...new Set([0, s.length, choice.start, choice.end, ...words.flatMap(w => [w.start, w.end])])].filter(n => n >= 0 && n <= s.length).sort((a, b) => a - b)
+  const out: ReactNode[] = []
+  for (let i = 0; i < cuts.length - 1; i += 1) {
+    const a = cuts[i], b = cuts[i + 1]
+    const text = s.slice(a, b)
+    const word = words.find(w => w.start <= a && b <= w.end)
+    const inside = a >= choice.start && b <= choice.end
+    if (word) {
+      out.push(
+        <span key={a} className={`wrWord${inside ? ' wrChosen' : ''}`} data-offset={word.start} onClick={e => { e.stopPropagation(); onWord(word.start) }}>{text}</span>,
+      )
+    } else out.push(inside ? <span key={a} className="wrChosen">{text}</span> : <Fragment key={a}>{text}</Fragment>)
+  }
+  return out
+}
+
+function Paragraph({ paragraphKey, sentences, marks, selected, mergeKey, onSelect, onCycle, markers, flagged, choice, onWord, reacting }: {
   paragraphKey: string
   sentences: string[]
   // The author's footnotes and flagged passages by sentence key, shown as small markers.
@@ -43,6 +69,11 @@ function Paragraph({ paragraphKey, sentences, marks, selected, mergeKey, onSelec
   mergeKey: string | null
   onSelect: (key: string) => void
   onCycle: (key: string, kind: 'like' | 'dislike') => void
+  // With the Flag tool: the chosen part of the selected sentence (offsets in it), and a click on one of its words.
+  choice: Choice | null
+  onWord: (key: string, offset: number) => void
+  // With the Reaction tool: the selected sentence shows its empty hearts to click (with another tool only the reactions given show).
+  reacting: boolean
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const spanRefs = useRef<Map<string, HTMLSpanElement>>(new Map())
@@ -81,7 +112,7 @@ function Paragraph({ paragraphKey, sentences, marks, selected, mergeKey, onSelec
           const isSelected = selected === key
           const cell = (kind: 'like' | 'dislike') => {
             const level = mark[kind]
-            if (level === 0 && !isSelected) return null
+            if (level === 0 && !(isSelected && reacting)) return null
             return (
               <button
                 key={kind} type="button"
@@ -106,11 +137,11 @@ function Paragraph({ paragraphKey, sentences, marks, selected, mergeKey, onSelec
             <span
               key={key} data-sentence={key}
               ref={el => { if (el) spanRefs.current.set(key, el); else spanRefs.current.delete(key) }}
-              className={`wrSentence${selected === key ? ' wrSentence--selected' : ''}${mergeKey === key ? ' wrSentence--merge' : ''}${flagged[key] ? ' wrSentence--flagged' : ''}`}
+              className={`wrSentence${selected === key ? (choice ? ' wrSentence--picked' : ' wrSentence--selected') : ''}${mergeKey === key ? ' wrSentence--merge' : ''}${flagged[key] ? ' wrSentence--flagged' : ''}`}
               title={flagged[key]}
               onClick={() => onSelect(key)}
             >
-              {s}
+              {selected === key && choice ? chosenParts(s, choice, offset => onWord(key, offset)) : s}
               {markers[key] && <sup className="wrFn" title="Footnote or flagged passage">{markers[key]}</sup>}
             </span>
           )
@@ -167,10 +198,12 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
     ? published.sections.flatMap(sec => splitParagraphs(sec.body).map((text, pi) => ({ key: `${sec.momentId}:${pi}`, text })))
     : []
 
-  // The revision flags: the project's, and the passage flags of this chapter. The sentence clicked is the text [start, end) of its moment.
+  // The revision flags (the four consoles, R8): the page marks the open flags on this chapter's text; the flag pane lists those on the sentence clicked
+  // (the text [start, end) of its moment) and on what holds it.
   const revision = useRevisionFlags(w.activeProjectId, component === 'flag')
+  const { dictionary } = useDictionary()
   const momentIds = new Set(moments.map(m => m.id))
-  const chapterFlags = revision.flags.filter(f => f.scope === 'project' || (f.chapterId === chapter.id && f.momentId !== null && momentIds.has(f.momentId)))
+  const chapterFlags = revision.flags.filter(f => f.scope === 'passage' && f.chapterId === chapter.id && f.momentId !== null && momentIds.has(f.momentId))
   const keyOfRange = (momentId: string, r: { paragraph: number; sentence: number }) => `${momentId}:${r.paragraph}:${r.sentence}`
   const sentenceAt = (key: string | null) => {
     if (!key) return null
@@ -189,7 +222,7 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
   }
   if (component === 'flag') {
     for (const f of chapterFlags) {
-      if (f.scope !== 'passage' || f.resolvedAt !== null) continue
+      if (f.resolvedAt !== null) continue
       const what = `${flagLabel(f.type)}${f.note ? `: ${f.note}` : ''}`
       if (!f.stale && f.momentId) markRange(f.momentId, f.start, f.end, what)
       if (f.mergeWith && !f.mergeWith.stale) markRange(f.mergeWith.momentId, f.mergeWith.start, f.mergeWith.end, `${what} (the passage to merge with)`)
@@ -199,9 +232,18 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
   const [flagType, setFlagType] = useState<FlagType>('review')
   const [mergeKey, setMergeKey] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  // The chosen part of the selected sentence (offsets in it: a word, its phrase, its clause, the sentence), and the word last clicked there.
+  const [choice, setChoice] = useState<Choice | null>(null)
+  const [anchor, setAnchor] = useState<number | null>(null)
   const chooseType = (type: FlagType) => {
     setFlagType(type)
     if (type !== 'merge') { setMergeKey(null); setPicking(false) }
+  }
+  const select = (key: string | null) => {
+    setSelected(key)
+    setChoice(null)
+    setAnchor(null)
+    if (key !== null && key === mergeKey) setMergeKey(null)
   }
   const clickSentence = (key: string) => {
     if (component === 'flag' && picking) {
@@ -209,27 +251,68 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
       setPicking(false)
       return
     }
-    setSelected(key)
-    if (key === mergeKey) setMergeKey(null)
+    if (component === 'flag' && key === selected) return
+    select(key)
   }
-  const flagTarget = sentenceAt(selected)
+  const sentenceText = (r: { momentId: string; start: number; end: number }) => (draft.bodies[r.momentId] ?? '').slice(r.start, r.end)
+  const range = component === 'flag' ? sentenceAt(selected) : null
+  const picked: PickedSentence | null = range && selected ? { key: selected, ...range, text: sentenceText(range) } : null
+  const pickedChoice = picked ? (choice ?? choicesAt(picked.text, -1, dictionary)[0]) : null
+  const clickWord = (key: string, offset: number) => {
+    if (picking) { setPicking(false); return }
+    const r = sentenceAt(key)
+    if (!r) return
+    const fresh = key !== selected
+    if (fresh) select(key)
+    setChoice(nextChoice(sentenceText(r), offset, fresh ? null : pickedChoice, dictionary))
+    setAnchor(offset)
+  }
   const mergeTarget = flagType === 'merge' ? sentenceAt(mergeKey) : null
-  function addFlag(scope: 'passage' | 'project', type: FlagType, note: string) {
-    if (scope === 'project') { void revision.add({ scope, type, note }); return }
-    if (!flagTarget) return
-    const mergeWith = type === 'merge' && mergeTarget ? { momentId: mergeTarget.momentId, start: mergeTarget.start, end: mergeTarget.end } : undefined
-    void revision.add({ scope, type, note, chapterId: chapter.id, momentId: flagTarget.momentId, start: flagTarget.start, end: flagTarget.end, mergeWith })
+  function addFlag(target: FlagTarget, note: string) {
+    if (target.kind === 'node') { void revision.add({ scope: 'node', type: flagType, note, tree: target.tree, nodeId: target.nodeId }); return }
+    if (!picked || !pickedChoice) return
+    const mergeWith = flagType === 'merge' && mergeTarget ? { momentId: mergeTarget.momentId, start: mergeTarget.start, end: mergeTarget.end } : undefined
+    void revision.add({
+      scope: 'passage', type: flagType, note, chapterId: chapter.id, momentId: picked.momentId,
+      start: picked.start + pickedChoice.start, end: picked.start + pickedChoice.end, mergeWith,
+    })
     setMergeKey(null)
     setPicking(false)
   }
-  function showFlag(f: { momentId: string | null; start: number }) {
-    if (!f.momentId) return
-    const hit = sentenceRanges(draft.bodies[f.momentId] ?? '').find(r => f.start >= r.start && f.start < r.end + 1)
+  // A passage shown on the page: its sentence selected, the passage chosen in it.
+  function showPassage(at: { momentId: string | null; start: number; end: number }) {
+    if (!at.momentId) return
+    const hit = sentenceRanges(draft.bodies[at.momentId] ?? '').find(r => at.start >= r.start && at.start < r.end + 1)
     if (!hit) return
-    const key = keyOfRange(f.momentId, hit)
-    setSelected(key)
+    const key = keyOfRange(at.momentId, hit)
+    select(key)
+    const text = (draft.bodies[at.momentId] ?? '').slice(hit.start, hit.end)
+    const start = Math.max(0, at.start - hit.start), end = Math.min(text.length, at.end - hit.start)
+    const exact = choicesAt(text, start, dictionary).find(c => c.start === start && c.end === end)
+    if (exact) setChoice(exact)
+    else if (end > start && (start > 0 || end < text.trimEnd().length)) setChoice({ level: 'phrase', label: 'Flagged passage', start, end })
     document.querySelector(`[data-sentence="${key}"]`)?.scrollIntoView?.({ block: 'center' })
   }
+  const openHere = (f: RevisionFlag) => {
+    if (f.scope === 'passage' && f.chapterId === chapter.id) showPassage(f)
+    else openFlag(w, f)
+  }
+  // A passage sent here from Review's notes (reviewNav.reviewPassage): shown once its moment's text is in, with the Flag tool on.
+  const loading = draft.status === 'loading'
+  const showRef = useRef(showPassage)
+  showRef.current = showPassage
+  useEffect(() => {
+    const take = () => {
+      const waiting = peekPendingPassage(chapter.id)
+      if (!waiting || loading || draft.bodies[waiting.momentId] === undefined) return
+      const target = takePendingPassage(chapter.id)
+      if (!target) return
+      onComponent('flag')
+      showRef.current(target)
+    }
+    take()
+    return subscribePendingPassage(take)
+  }, [chapter.id, loading, draft.bodies, onComponent])
 
   // The selected sentence as the paragraph and sentence numbers the author's notes use (counted from 0 across the whole chapter), and the markers.
   const paragraphAt = (key: string) => paragraphs.findIndex(p => key.startsWith(`${p.key}:`))
@@ -274,14 +357,7 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
           ))}
         </div>
         {component === 'flag' && (
-          <FlagTool
-            type={flagType} onType={chooseType} hasSentence={flagTarget !== null}
-            mergeWith={mergeTarget ? (draft.bodies[mergeTarget.momentId] ?? '').slice(mergeTarget.start, mergeTarget.end) : null}
-            picking={picking} onPicking={setPicking} onClearMerge={() => setMergeKey(null)}
-            flags={chapterFlags} error={revision.error}
-            onAdd={addFlag} onUpdate={(id, body) => void revision.update(id, body)} onResolve={(id, outcome) => void revision.resolve(id, outcome)}
-            onRemove={id => void revision.remove(id)} onShow={showFlag}
-          />
+          <span className="wrHint">Click a sentence to flag it, then a word in it: the word, its phrase, its clause, the sentence.</span>
         )}
         {component === 'export' && w.activeProjectId && (
           <ExportTool
@@ -300,6 +376,7 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
           <span className="wrHint">Click a sentence, then click the hearts in the left margin. Each click raises the reaction one level; a fourth click clears it.</span>
         )}
       </div>
+      <div className="wrPreviewBody">
       <div className="wrPreviewScroll">
         <div className="wrPreviewHead">
           <span className="wrPageKicker">Chapter {chapterNumber}</span>
@@ -317,8 +394,26 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
           <Paragraph
             key={p.key} paragraphKey={p.key} sentences={p.sentences} marks={marks} markers={markers}
             selected={selected} mergeKey={component === 'flag' ? mergeKey : null} onSelect={clickSentence} onCycle={cycleMark} flagged={flagged}
+            choice={picked ? pickedChoice : null} onWord={clickWord} reacting={component === 'reaction'}
           />
         ))}
+      </div>
+      {picked && pickedChoice && !published && (
+        <FlagPane
+          key={picked.key} w={w} chapter={chapter} sentence={picked} choice={pickedChoice} anchor={anchor} dictionary={dictionary}
+          onChoose={setChoice} onWord={offset => clickWord(picked.key, offset)}
+          flags={revision.flags} onOpen={openHere} error={revision.error}
+          actions={{
+            update: (id, body) => void revision.update(id, body), resolve: (id, outcome) => void revision.resolve(id, outcome),
+            reopen: id => void revision.reopen(id), remove: id => void revision.remove(id),
+          }}
+          kind={flagType} onKind={chooseType}
+          merge={{
+            text: mergeTarget ? sentenceText(mergeTarget) : null, picking, onPicking: setPicking, onClear: () => setMergeKey(null),
+          }}
+          onFlag={addFlag} onClose={() => select(null)}
+        />
+      )}
       </div>
     </div>
   )

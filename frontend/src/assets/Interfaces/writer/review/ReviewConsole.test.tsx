@@ -9,13 +9,14 @@ import { ReviewConsole } from '../levels/projectConsoles'
 import { reviewChapterCopy } from './reviewNav'
 
 // Review's frame (the four consoles, R6): its own pick pane (the project, a book or a chapter), each level's tabs, the jump buttons to what the
-// Draft and the Outline have open, and the pick and the tab kept. What each tab draws has its own tests: here they are stand-ins.
+// Draft and the Outline have open, and the pick and the tab kept; each level's revisions/notes tabs (R8). What each tab draws has its own tests: here they are stand-ins.
 vi.mock('../shelf/ShelfAnalytics', () => ({ default: () => <div>analytics</div> }))
 vi.mock('../shelf/TimelineTile', () => ({ default: () => <div>timeline</div> }))
 vi.mock('./ComparePane', () => ({ ComparePane: () => <div>compare</div> }))
 vi.mock('../history/HistoryTab', () => ({ HistoryTab: ({ bookId, chapterId }: { bookId?: string; chapterId?: string }) => <div>history of {bookId ?? chapterId ?? 'the project'}</div> }))
 vi.mock('./ReviewPasses', () => ({ BookPasses: () => <div>passes</div>, ChapterPasses: ({ book }: { book: OutlineNode }) => <div>chapter passes of {book.id}</div> }))
 vi.mock('../draft/ExportTool', () => ({ ExportTool: ({ only, book }: { only: string; book: { id: string } | null }) => <div>export of the {only}{book ? ` ${book.id}` : ''}</div> }))
+vi.mock('./NotesTab', () => ({ NotesTab: ({ kind, under }: { kind: string; under: { id?: string } }) => <div>notes of {kind} under {under.id ?? 'the project'}</div> }))
 vi.mock('../draft/PreviewPane', () => ({ default: ({ chapter }: { chapter: OutlineNode }) => <div>copy of {chapter.title}</div> }))
 vi.mock('../useChapterDraft', () => ({
   useChapterDraft: () => ({
@@ -63,25 +64,33 @@ describe('Review: its pick pane', () => {
   it('starts on the chapter open in the Draft, on its formatted copy', () => {
     setup()
     expect(within(pane()).getByRole('button', { name: /Ice Out/ })).toHaveAttribute('aria-current', 'true')
-    expect(tabs()).toEqual(['Chapter revision history', 'Formatted copy'])
+    expect(tabs()).toEqual([
+      'Chapter revisions/notes', 'Chapter revision history', 'Act revisions/notes', 'Scene revisions/notes', 'Moment revisions/notes', 'Draft revisions/notes', 'Formatted copy',
+    ])
     expect(within(shown()).getByText('copy of Ice Out')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Scene revisions/notes' }))
+    expect(within(shown()).getByText('notes of scene under c1')).toBeTruthy()
   })
 
-  it('reviews the project when no chapter is open: Analytics, Project export, Timeline and Compare', () => {
+  it("reviews the project when no chapter is open: Analytics, Project export, the project's, the plot's and the series' notes, Timeline and Compare", () => {
     setup({ chapterId: null })
     expect(within(pane()).getByRole('button', { name: /^Harbor/ })).toHaveAttribute('aria-current', 'true')
-    expect(tabs()).toEqual(['Analytics', 'Project export', 'Timeline', 'Compare'])
+    expect(tabs()).toEqual(['Analytics', 'Project export', 'Project revisions/notes', 'Plot revisions/notes', 'Series revisions/notes', 'Timeline', 'Compare'])
     expect(within(shown()).getByText('analytics')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Project export' }))
     expect(within(shown()).getByText('export of the project')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Compare' }))
     expect(within(shown()).getByText('compare')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Plot revisions/notes' }))
+    expect(within(shown()).getByText('notes of plot under the project')).toBeTruthy()
   })
 
-  it("reviews a book: its history with the passes, its chapters' passes, Book export", () => {
+  it("reviews a book: its own and its arcs' notes, its history with the passes, its chapters' passes, Book export", () => {
     setup()
     fireEvent.click(within(pane()).getByRole('button', { name: /Cold Harbor/ }))
-    expect(tabs()).toEqual(['Book revision history/passes', 'Chapter revision passes', 'Book export'])
+    expect(tabs()).toEqual(['Book revisions/notes', 'Arc revisions/notes', 'Book revision history/passes', 'Chapter revision passes', 'Book export'])
+    expect(within(shown()).getByText('notes of book under b')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Book revision history/passes' }))
     expect(within(shown()).getByText('history of b')).toBeTruthy()
     expect(within(shown()).getByText('passes')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Chapter revision passes' }))

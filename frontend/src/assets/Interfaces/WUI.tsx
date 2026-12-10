@@ -4,13 +4,11 @@ import WriterLevels from './writer/levels/WriterLevels'
 import { PAGES_COMPONENTS } from './writer/consoleDefs'
 import './writer/writer.scss'
 
-// The Writer page: four stacked levels -- Dash, Project, Outline (the open book)
-// and Draft (the open chapter) -- one focused (Max) and the others Mid or Min
-// (writer/levels/). Opening a project, a book or a chapter moves the focus down a
-// level; each level's title brings it back.
+// The Writer page: the Dash, then the open project with its Plot, Outline, Draft and Review consoles (writer/levels/; the four consoles). The tool of
+// Review's formatted copy is kept here; it starts on Flag, so a click on a sentence opens the flag pane in the margin (R8).
 function WUI() {
   const workspace = useWriterWorkspace()
-  const [pagesComponent, setPagesComponent] = useState<string>(PAGES_COMPONENTS[0].key)
+  const [pagesComponent, setPagesComponent] = useState<string>(PAGES_COMPONENTS.find(c => c.key === 'flag')?.key ?? PAGES_COMPONENTS[0].key)
 
   return (
     <main className="wUI wr">

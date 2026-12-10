@@ -56,9 +56,144 @@
     &--later { font-style: italic; color: var(--level-ink-soft); }
   }
 
-  // A narrow Review: its pick pane above the tabs.
+  // A revisions/notes tab (the four consoles, R8: review/NotesTab.tsx, review/FlagList.tsx): each flag a cell a step deeper than the level's fill
+  // (opaque), in its ink; a resolved one two steps deeper and quieter. Its fields and buttons are washes of the ink on that cell. In the flag pane
+  // on the paper the same list takes the page's inks instead (the --note-* variables, set by .wrFlagPane).
+  .wrNotesTab { display: flex; flex-direction: column; gap: var(--space-4); color: var(--level-ink); }
+  .wrNotes4 {
+    --note-ground: var(--wr-fill-2); --note-ground-done: var(--wr-fill-4); --note-ink: var(--level-ink); --note-soft: var(--level-ink-soft);
+    --note-field: var(--level-wash-lo); --note-hover: var(--level-wash); --note-line: var(--level-line);
+    display: flex; flex-direction: column; gap: var(--space-3);
+  }
+  .wrNotes4List { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+  .wrNote4 {
+    display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--note-ground); color: var(--note-ink);
+    box-shadow: inset 3px 0 0 var(--user-accent, var(--accent)); font-size: var(--text-ui);
+    &--done { background: var(--note-ground-done); box-shadow: inset 3px 0 0 var(--note-soft); }
+  }
+  .wrNote4Head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+  .wrNote4What { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrNote4Where { flex: 0 1 auto; min-width: 0; color: var(--note-soft); font-size: var(--text-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrNote4Text { margin: 0; }
+  .wrNote4Outcome { color: var(--note-soft); }
+  .wrNote4Kind, .wrNote4Note {
+    border: 0; border-radius: var(--radius-button); background: var(--note-field); color: var(--note-ink); font: inherit; font-size: var(--text-ui);
+    padding: var(--space-2) var(--space-3);
+    &::placeholder { color: var(--note-soft); }
+    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; }
+    option { background: var(--wr-fill-2); color: var(--level-ink); }
+  }
+  .wrNote4Kind { flex: 0 0 auto; font-weight: 700; &:disabled { opacity: 1; } }
+  textarea.wrNote4Note { width: 100%; box-sizing: border-box; resize: vertical; min-height: 30px; }
+  .wrNote4Resolve, .wrNote4Add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); > .wrNote4Note { flex: 1 1 200px; min-width: 0; } }
+  .wrNote4Tools { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .wrNote4Btn {
+    display: inline-flex; align-items: center; gap: var(--space-2); min-height: 26px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-button);
+    background: transparent; color: var(--note-ink); font: inherit; font-size: var(--text-small); font-weight: 700; cursor: pointer;
+    &:hover { background: var(--note-field); }
+    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; }
+    &--alert { background: var(--note-hover); box-shadow: inset 0 0 0 1px var(--note-ink); }
+    &--main { background: var(--user-accent, var(--accent)); color: var(--on-accent); &:hover { background: var(--user-accent, var(--accent)); box-shadow: inset 0 0 0 2px var(--on-accent); } }
+  }
+
+  // The formatted copy's body: the page, and the flag pane in its margin.
+  .wrPreviewBody { flex: 1 1 auto; min-height: 0; display: flex; }
+  .wrPreviewBody > .wrPreviewScroll { min-width: 0; }
+  // The selected sentence with the Flag tool: the sentence on the page's highlight, the chosen part (a word, its phrase, its clause) on the
+  // selected highlight with the accent under it; each word can be clicked.
+  .wrSentence--picked { background: var(--wr-hl); &:hover { background: var(--wr-hl); } }
+  .wrPreviewText .wrWord, .wrPreviewText .wrChosen { font: inherit; }
+  .wrWord { border-radius: 2px; cursor: pointer; &:hover { box-shadow: inset 0 -2px 0 var(--wr-page-muted); } }
+  .wrChosen { background: var(--wr-hl-selected); box-shadow: inset 0 -2px 0 var(--wr-accent); }
+  .wrWord.wrChosen:hover { box-shadow: inset 0 -2px 0 var(--wr-accent); }
+
+  // The flag pane (review/FlagPane.tsx): on the paper itself (opaque, its own inks), set off by the accent at its left; its controls are the
+  // page's highlights, the pressed ones the accent.
+  .wrFlagPane {
+    --note-ground: var(--wr-page); --note-ground-done: var(--wr-page); --note-ink: var(--wr-ink); --note-soft: var(--wr-page-muted);
+    --note-field: var(--wr-hl); --note-hover: var(--wr-hl-selected); --note-line: var(--wr-page-line);
+    flex: 0 0 300px; width: 300px; box-sizing: border-box; min-height: 0; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5); background: var(--wr-page); color: var(--wr-ink);
+    box-shadow: inset 3px 0 0 var(--wr-accent); font-size: var(--text-ui);
+    .wrNote4 { box-shadow: inset 0 0 0 1px var(--wr-page-line), inset 3px 0 0 var(--wr-accent); }
+    .wrNote4--done { box-shadow: inset 0 0 0 1px var(--wr-page-line), inset 3px 0 0 var(--wr-page-muted); }
+    .wrNote4Kind option { background: var(--wr-page); color: var(--wr-ink); }
+    .wrReviewSecHead, .wrHint { color: var(--wr-page-muted); }
+    .wrHint { margin: 0; font-size: var(--text-small); white-space: normal; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; }
+  }
+  .wrFlagPaneHead {
+    margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    > span { flex: 1 1 auto; }
+  }
+  .wrFlagPaneClose { display: inline-flex; padding: var(--space-1); border: 0; border-radius: var(--radius-button); background: transparent; color: var(--wr-ink); cursor: pointer; &:hover { background: var(--wr-hl); } }
+  .wrFlagPaneCycle {
+    align-self: flex-start; display: inline-flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-button); background: var(--wr-hl);
+    > button {
+      min-height: 24px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-button); background: transparent; color: var(--wr-ink);
+      font: inherit; font-size: var(--text-small); font-weight: 700; cursor: pointer;
+      &:hover:not(:disabled) { background: var(--wr-hl-selected); }
+      &[aria-pressed='true'] { background: var(--wr-accent); color: var(--on-accent); }
+      &:disabled { color: var(--wr-page-muted); cursor: default; }
+    }
+  }
+  .wrFlagPaneWords { display: flex; flex-wrap: wrap; gap: 3px; }
+  .wrFlagPaneWord {
+    display: inline-flex; flex-direction: column; align-items: center; padding: 1px var(--space-1); border: 0; border-radius: 2px; background: transparent;
+    color: var(--wr-ink); font-family: var(--wr-pv-font, Georgia, 'Times New Roman', serif); font-size: var(--text-ui); cursor: pointer;
+    > small { font-family: system-ui, sans-serif; font-size: var(--text-small); color: var(--wr-page-muted); }
+    &:hover { background: var(--wr-hl); }
+    &--in { background: var(--wr-hl-selected); &:hover { background: var(--wr-hl-selected); } }
+  }
+  .wrFlagPaneChosen { margin: 0; font-size: var(--text-small); }
+  .wrFlagPaneTargets { display: flex; flex-direction: column; gap: var(--space-2); }
+  .wrFlagPaneGroup { display: flex; flex-direction: column; gap: var(--space-1); }
+  .wrFlagPaneLabel { font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--wr-page-muted); }
+  .wrFlagPaneTarget {
+    display: flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-button); cursor: pointer;
+    > input {
+      margin: 0; flex: 0 0 auto; width: 13px; height: 13px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--wr-ink); cursor: pointer;
+      &:checked { background: radial-gradient(circle, var(--wr-accent) 0 3px, transparent 3.5px); }
+      &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; }
+    }
+    > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:hover { background: var(--wr-hl); }
+    &--on, &--on:hover { background: var(--wr-hl-selected); }
+  }
+  .wrFlagPaneKinds {
+    display: flex; flex-wrap: wrap; gap: 3px;
+    > button {
+      min-height: 24px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-button); background: var(--wr-hl); color: var(--wr-ink);
+      font: inherit; font-size: var(--text-small); font-weight: 700; cursor: pointer;
+      &:hover { background: var(--wr-hl-selected); }
+      &[aria-pressed='true'] { background: var(--wr-accent); color: var(--on-accent); }
+    }
+  }
+  .wrFlagPaneHint { font-size: var(--text-small); color: var(--wr-page-muted); }
+  .wrFlagPaneMerge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .wrFlagPaneQuote { flex: 1 1 140px; min-width: 0; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrFlagPaneBtn {
+    display: inline-flex; align-items: center; gap: var(--space-2); min-height: 26px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-button);
+    background: var(--wr-hl); color: var(--wr-ink); font: inherit; font-size: var(--text-small); font-weight: 700; cursor: pointer;
+    &:hover { background: var(--wr-hl-selected); }
+    &[aria-pressed='true'], &--main { background: var(--wr-accent); color: var(--on-accent); &:hover { background: var(--wr-accent); box-shadow: inset 0 0 0 2px var(--on-accent); } }
+  }
+  .wrFlagPaneNote {
+    width: 100%; box-sizing: border-box; resize: vertical; min-height: 52px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-button);
+    background: var(--wr-page); color: var(--wr-ink); box-shadow: inset 0 0 0 1px var(--wr-page-line); font: inherit; font-size: var(--text-ui);
+    &::placeholder { color: var(--wr-page-muted); }
+  }
+  .wrFlagPaneError { margin: 0; padding-left: var(--space-3); box-shadow: inset 3px 0 0 var(--wr-alert); font-size: var(--text-small); }
+  .wrFlagPaneFoot { display: flex; justify-content: flex-end; }
+  .wrFlagPaneHere { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--wr-page-line); }
+
+  // A narrow Review: its pick pane above the tabs; the flag pane under the page.
   @container (max-width: 560px) {
     .wrReviewTool { flex-direction: column; }
     .wrReviewTool > .wrDraftNav { flex: 0 0 auto; max-height: 26%; }
+  }
+  @container (max-width: 760px) {
+    .wrPreviewBody { flex-direction: column; }
+    .wrFlagPane { flex: 0 0 auto; width: auto; max-height: 50%; box-shadow: inset 0 3px 0 var(--wr-accent); }
   }
 }

@@ -129,3 +129,17 @@ def test_reanchor_moves_a_second_passage_in_its_own_moment_and_marks_it_stale_wh
     assert (flag.start, flag.end) == (0, 3)  # the first passage is in another moment
     revision_flags.reanchor([flag], "m2", "Way out there.", "Way out.")
     assert flag.mergeWith.stale is True
+
+
+# --- reopening (Review's notes tabs, the four consoles R8) ---------------------------------------------------------------------------------
+
+
+def test_a_resolved_flag_is_opened_again_without_its_outcome(client: TestClient) -> None:
+    pid = _project(client)
+    flag = client.post(f"/api/projects/{pid}/revision-flags", json={"scope": "project", "type": "review", "note": "Check the ending"}).json()
+    done = client.post(f"/api/projects/{pid}/revision-flags/{flag['id']}/resolve", json={"outcome": "rewritten"}).json()
+    assert done["resolvedAt"] is not None and done["outcome"] == "rewritten"
+    again = client.post(f"/api/projects/{pid}/revision-flags/{flag['id']}/reopen").json()
+    assert again["resolvedAt"] is None and again["outcome"] == ""
+    assert _flags(client, pid)[0]["resolvedAt"] is None
+    assert client.post(f"/api/projects/{pid}/revision-flags/nope/reopen").status_code == 404

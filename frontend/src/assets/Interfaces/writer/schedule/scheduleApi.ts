@@ -49,4 +49,5 @@ export interface NewRevisionFlag {
 export const createRevisionFlag = (projectId: string, body: NewRevisionFlag) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags`, body)
 export const updateRevisionFlag = (projectId: string, id: string, body: { type?: RevisionFlagType; note?: string }) => api.patch<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}`, body)
 export const resolveRevisionFlag = (projectId: string, id: string, outcome: string) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}/resolve`, { outcome })
+export const reopenRevisionFlag = (projectId: string, id: string) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}/reopen`)
 export const deleteRevisionFlag = (projectId: string, id: string) => api.delete<void>(`/projects/${p(projectId)}/revision-flags/${p(id)}`)
