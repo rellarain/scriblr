@@ -17,6 +17,7 @@ import { __resetWorldLinksForTests } from '../assets/Interfaces/writer/links/lin
 import { __resetWorldNavForTests } from '../assets/Interfaces/writer/links/worldNav'
 import { __resetLevelNavForTests } from '../assets/Interfaces/writer/levels/levelNav'
 import { __resetChannelsForTests } from '../channels/channelStore'
+import { __resetDictionaryForTests } from '../dictionary/dictionaryStore'
 import { __resetResourcesForTests } from '../channels/resourcesStore'
 import { __resetStaffForTests } from '../feedback/staffStore'
 import { __resetMineForTests } from '../feedback/mineStore'
@@ -51,6 +52,7 @@ afterEach(() => {
   __resetWorldNavForTests()
   __resetLevelNavForTests()
   __resetChannelsForTests()
+  __resetDictionaryForTests()
   __resetStaffForTests()
   __resetMineForTests()
   __resetPlanForTests()

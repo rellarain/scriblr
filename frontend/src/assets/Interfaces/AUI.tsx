@@ -13,7 +13,7 @@ import { Suspense, lazy, useState, type ComponentType, type ReactNode } from 're
 import {
   LibraryIcon, PeopleIcon, BuildingIcon, BriefcaseIcon, GanttIcon, GlobeIcon, FilterIcon, DeskIcon, ClipboardIcon, UserIcon,
   EnvelopeIcon, ConfigurationIcon, InfoIcon, PlotIcon, MapIcon, GraduationCapIcon, TreeIcon, GridViewIcon, ClockIcon, CheckboxIcon,
-  MannequinIcon, OutboxIcon, InboxIcon, GearIcon, type IconProps,
+  MannequinIcon, OutboxIcon, InboxIcon, GearIcon, BookOpenIcon, type IconProps,
 } from '../icons'
 import TileArea, { type AreaTile } from '../../components/tiles/TileArea'
 import { consoleTile, useRailSlots, type ConsolePage } from '../../components/tiles/consoleTiles'
@@ -28,6 +28,8 @@ const PlotPresetsConsole = lazy(() => import('./admin/plot/PlotPresetsConsole'))
 const MapsConfigConsole = lazy(() => import('./admin/maps/MapsConfigConsole'))
 // The channel list's editor, loaded when Configuration > Channels is opened.
 const ChannelsConsole = lazy(() => import('./admin/channels/ChannelsConsole'))
+// The dictionary Review chooses words, phrases and clauses with (the four consoles, R7), loaded when Configuration > Dictionary is opened.
+const DictionaryConsole = lazy(() => import('./admin/dictionary/DictionaryConsole'))
 // The Designer: the character creator's library (docs/requirements/wui-v1.md, The character creator; roadmap slices C4 and C5), loaded when its console is opened.
 // The older character designer was taken out on 2026-12-04; the console came back with C4 as the creator's editor.
 const DesignerConsole = lazy(() => import('./admin/creator/DesignerConsole'))
@@ -121,6 +123,7 @@ const CONSOLES: ConsoleDef[] = [
       { key: 'configMaps', label: 'Maps', Icon: MapIcon },
       { key: 'configChannels', label: 'Channels', Icon: TreeIcon },
       { key: 'configSla', label: 'SLA', Icon: ClockIcon },
+      { key: 'configDictionary', label: 'Dictionary', Icon: BookOpenIcon },
     ],
   },
   {
@@ -199,6 +202,7 @@ function AUI({ consoles, single = false, barHost, head }: {
       : page.key === 'configMaps' ? <Suspense fallback={null}><MapsConfigConsole /></Suspense>
       : page.key === 'configChannels' ? <Suspense fallback={null}><ChannelsConsole /></Suspense>
       : page.key === 'configSla' ? <SlaPage />
+      : page.key === 'configDictionary' ? <Suspense fallback={null}><DictionaryConsole /></Suspense>
       : page.key === 'designerLibrary' ? <Suspense fallback={null}><DesignerConsole host={slots.host('designer.tabs')} /></Suspense>
       : <p>{page.body}</p>
   }

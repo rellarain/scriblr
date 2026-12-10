@@ -28,6 +28,7 @@ from .api import (
     items,
     world_links,
     map_biomes,
+    dictionary,
     map_shapes,
     maps,
     outline,
@@ -188,6 +189,7 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     app.include_router(export.router)
     app.include_router(presets.router)
     app.include_router(admin_config.router)
+    app.include_router(dictionary.router)
     app.include_router(user_settings.router)
     app.include_router(feedback.router)
     app.include_router(project_plan.router)

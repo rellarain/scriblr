@@ -28,6 +28,7 @@ vi.mock('./admin/resources/ResourcesConsole', () => ({ default: () => <div>resou
 vi.mock('./admin/instructor/InstructorConsole', () => ({ default: () => <div>instructor console</div> }))
 vi.mock('./admin/plot/PlotPresetsConsole', () => ({ default: () => <div>plot presets console</div> }))
 vi.mock('./admin/channels/ChannelsConsole', () => ({ default: () => <div>channels console</div> }))
+vi.mock('./admin/dictionary/DictionaryConsole', () => ({ default: () => <div>dictionary console</div> }))
 vi.mock('./admin/maps/MapsConfigConsole', () => ({ default: () => <div>maps console</div> }))
 // The Designer is covered by admin/creator/CreatorEditor.test.tsx and PosesEditor.test.tsx.
 vi.mock('./admin/creator/DesignerConsole', () => ({ default: () => <div>creator editor</div> }))
@@ -147,6 +148,12 @@ describe('AUI (the Admin panel as tiles)', () => {
     render(<AUI />)
     const channels = within(tile('configuration')).getByRole('region', { name: 'Channels' })
     expect(await within(channels).findByText('channels console')).toBeTruthy()
+  })
+
+  it('shows Configuration > Dictionary as the dictionary editor (the four consoles, R7)', async () => {
+    render(<AUI />)
+    const dictionary = within(tile('configuration')).getByRole('region', { name: 'Dictionary' })
+    expect(await within(dictionary).findByText('dictionary console')).toBeTruthy()
   })
 
   it("shows the Designer with the character creator's parts editor and its help (C4)", async () => {

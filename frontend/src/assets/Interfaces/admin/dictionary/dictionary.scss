@@ -1,0 +1,71 @@
+// Configuration > Dictionary (DictionaryConsole.tsx): the words beside the rules, then a sentence to try them on. Theme tokens only (inside AUI its
+// scope points them at the panel's colour); recesses are the black sinks, one on another, never a white wash beside them.
+
+.dcConsole { container-type: inline-size; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; height: 100%; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+.dcGrid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.3fr); gap: 12px; align-items: start; }
+@container (max-width: 720px) { .dcGrid { grid-template-columns: minmax(0, 1fr); } }
+.dcRules { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dcSection { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--ov-sink-1); color: var(--ink); min-width: 0; }
+.dcHead { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.dcHint { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
+.dcError { margin: 0; padding: 6px 8px; font-size: var(--text-small); color: var(--ink); background: color-mix(in srgb, var(--alert) 22%, transparent); }
+
+.dcInput {
+  min-width: 0; padding: 4px 6px; border: 0; border-radius: var(--radius-none); background: var(--ov-sink-2); color: var(--ink); font: inherit; font-size: var(--text-ui);
+  &::placeholder { color: var(--ink-muted); }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
+}
+textarea.dcInput { resize: vertical; }
+.dcSearch { display: flex; align-items: center; gap: 6px; padding: 0 6px; background: var(--ov-sink-2); color: var(--ink-muted);
+  input { flex: 1 1 auto; min-width: 0; padding: 5px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--text-ui); &::placeholder { color: var(--ink-muted); } &:focus { outline: none; } }
+  &:focus-within { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; } }
+.dcAdd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; > .dcInput { flex: 1 1 140px; } }
+.dcField { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-small); > span { font-weight: 700; color: var(--ink-muted); } }
+
+.dcBtn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 10px; border: 0; border-radius: var(--radius-none); background: var(--ov-sink-2);
+  color: var(--ink); font: inherit; font-size: var(--text-small); font-weight: 700; cursor: pointer;
+  &:hover:not(:disabled) { background: var(--ov-sink-3); }
+  &:disabled { opacity: 0.55; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
+  &--quiet { background: none; box-shadow: inset 0 0 0 1px var(--ov-sink-3); }
+  &--main, &--main:hover:not(:disabled) { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); }
+}
+.dcIconBtn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--ink-muted); cursor: pointer;
+  &:hover:not(:disabled) { background: var(--ov-sink-2); color: var(--ink); }
+  &:disabled { opacity: 0.4; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
+  &--alert { color: var(--ink); box-shadow: inset 0 -2px 0 var(--alert); }
+}
+.dcChips { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.dcChip {
+  display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: 0; border-radius: var(--radius-button); background: var(--ov-sink-2); color: var(--ink);
+  font: inherit; font-size: var(--text-small); cursor: pointer;
+  > small { font-weight: 700; }
+  &:hover { background: var(--ov-sink-3); }
+  &--on, &--on:hover { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; }
+}
+.dcTag { padding: 1px 6px; border-radius: var(--radius-button); background: var(--ov-sink-2); font-size: var(--text-small); }
+
+.dcWords { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.dcWord { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; padding: 2px 4px; &:hover, &:focus-within { background: var(--ov-sink-1); } }
+.dcWordText { flex: 0 0 auto; min-width: 90px; font-size: var(--text-ui); }
+.dcWordParts { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+
+.dcRulesBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; > .dcHint { margin-right: auto; } }
+.dcParts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px;
+  li { display: flex; align-items: center; gap: 2px; > .dcInput { flex: 1 1 auto; } } }
+.dcPhrase { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--ov-sink-1); }
+.dcPhraseHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; > .dcPhraseName { flex: 1 1 160px; font-weight: 700; } }
+.dcPattern { margin: 0; font-size: var(--text-small); overflow-wrap: anywhere; b { font-weight: 700; } i { color: var(--ink-muted); font-style: normal; } }
+.dcSlot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; > .dcChips { flex: 1 1 220px; } }
+.dcSlotNo { flex: 0 0 18px; font-size: var(--text-small); font-weight: 700; color: var(--ink-muted); text-align: right; }
+
+.dcTry { font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-field); }
+.dcPos { display: flex; flex-wrap: wrap; gap: 3px 6px; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-field);
+  > span { display: inline-flex; flex-direction: column; align-items: center; padding: 1px 3px; }
+  small { font-family: inherit; font-size: var(--text-small); color: var(--ink-muted); }
+  .dcPos--none small { font-style: italic; } }
+.dcSpans { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--text-small); b { margin-right: 6px; } }
