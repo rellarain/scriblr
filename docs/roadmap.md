@@ -127,6 +127,17 @@ WUI (mockup first):
     - [x] PC1 The User panel and the Schedule: the User panel's Settings and Help, and the Writer's Schedule console's settings, open as the column along their right side.
     - [x] PC2 HUI's and AUI's panels: the panel's Settings and Help as a column inside the panel, on its right, one 300px column (covering the consoles in a one-column panel).
     - [x] PC3 A console's own Help: a Helper or Admin console's Help button opens its help in the panel's column.
+  - [ ] The four consoles (`wui-v1.md`, The four consoles): the Writer is the Dash and the project's Plot, Outline, Draft and Review consoles, with no tiles inside; the Book and Draft levels go; AUI's Dictionary.
+    - [x] R0 The mockup: the WUI v1 canvas's page *WUI: four consoles (12/9)*, 13 boards, approved 2026-12-09.
+    - [ ] R1 Data: plotpoints on scenes and moments only (chapter and act placements moved to their first scene), plotlines on books and chapters only, sentence pins, flags on plot and outline nodes, book and project free drafts.
+    - [ ] R2 The levels: the Dash and the project's four tabs; the Book and Draft levels removed; Undo by console.
+    - [ ] R3 Plot: the tree, a node opening in place into its editor.
+    - [ ] R4 Outline: nested cards, the book, series, arc and chapter editors, the Plotlines section, scene and moment drops; templates removed.
+    - [ ] R5 Draft: the drafting tool (outline, page, plot), the three free drafts, Make chapters, sentence pins, Settings › Draft.
+    - [ ] R6 Review: the navigation pane and the project, book and chapter tabs (Analytics, export, Timeline, Compare, history, passes, the formatted copy).
+    - [ ] R7 The dictionary: AUI › Configuration › Dictionary, seeded; the word, phrase and clause finder.
+    - [ ] R8 Review's notes: the margin flag pane and the click cycle; flags on draft, plot and outline; the notes tabs.
+    - [ ] R9 Clean-up: the old tiles and levels removed, the docs and design system, the installer.
 - [x] Finish Maps: shapes only with biome hues; lock the environment layer; places over time; routes and travel; story links; generated maps.
   - [x] M0 The mockup: a Maps v1 page on the WUI v1 canvas with a board for each slice below, approved before any code.
   - [x] M1 Regions as shapes, lines stay: the Region pen goes; regions placed from the templates and libraries and reshaped by their points, their kind shown by outline and fill; the regions drawn before kept as shapes.
@@ -351,3 +362,4 @@ More items will be added.
 - 2026-12-09: PC1 done: the User panel's Settings and Help open as a column along the drawer's right side, the full height under its title row, and the Writer's Schedule console (the Dashboard's Schedule tab, a project's schedule) opens its settings as a column along its right side; the consoles and tiles narrow beside them.
 - 2026-12-09: PC2 done: HUI's and AUI's panel Settings and Help open as a column inside the panel, always on its right: one of its 300px columns, the consoles narrowing into the rest; in a panel one column wide it covers them until it closes, and with no console open it takes the panel. The band under the panel's header is gone.
 - 2026-12-09: PC3 done, and with it the panels' Settings and Help as a column: a Helper or Admin console's Help button opens its help in the panel's column (titled with the console's name, its button pressed while it shows), not under its title bar; the panel's Help, its Settings and a console's Help share the one column.
+- 2026-12-09: The four consoles (the user's word, five rounds of questions; `wui-v1.md`, The four consoles): the Writer becomes the Dash and the project's Plot, Outline, Draft and Review consoles with no tiles inside; the Book and Draft levels go; plotpoints only on scenes and moments, plotlines only on books and chapters, pins on sentences; outline templates removed; a parts-of-speech dictionary kept in AUI. R0 done: the mockup approved (13 boards). Slices R1 to R9 added.
