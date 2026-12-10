@@ -1,5 +1,5 @@
 import { ChannelTile, DepartmentTile, DeskTile, SiteTile, StaffTile, TeamTile, UserTile } from './admin/office/OfficeTiles'
-import PanelHead, { usePanelHead, type PanelHeadControl } from '../../shell/PanelHead'
+import PanelHead, { consoleHelpColumn, usePanelHead, type PanelHeadControl } from '../../shell/PanelHead'
 import { BoardPage, ClaimPage, DonePage, NodePlanPage, OutboxPage, TimelinePage } from './admin/plan/PlanPages'
 import { SlaPage } from './admin/office/StaffPages'
 import InboxSection from './admin/office/inbox/InboxSection'
@@ -227,6 +227,9 @@ function AUI({ consoles, single = false, barHost, head }: {
   // In the rail's order, without those hidden.
   const tiles = shownInRail(setup).map(id => byKey.get(id)!).filter(Boolean)
   const ids = tiles.map(t => t.id)
+  // A console's Help opens in the panel's column (PC3), while the console is open.
+  const helpColumn = consoleHelpColumn(panelHead)
+  const helped = tiles.find(t => t.id === helpColumn.open && (!consoles || consoles.open.includes(t.id)))
 
   return (
     <section className="aUI" aria-label="Admin panel">
@@ -235,13 +238,13 @@ function AUI({ consoles, single = false, barHost, head }: {
           <PanelHead
             name="Admin" head={panelHead} empty={consoles !== undefined && consoles.open.length === 0}
             extra={barHost === undefined ? <span ref={setRail} className="gtRailSlot" /> : undefined}
-            settings={<AdminSettings consoles={railConsoles} />} help={consoleHelp(PANEL_HELP)}
+            settings={<AdminSettings consoles={railConsoles} />} help={consoleHelp(PANEL_HELP)} consoleHelp={helped && { title: helped.title, body: helped.help }}
           >
             <TileArea
               gridId="aui.panel" label="Admin panel consoles" bar barHost={barHost === undefined ? rail : barHost} tiles={tiles} defaultTree={consoles ? ROW : undefined} columns={consoles ? 'row' : 'auto'}
               minimized={consoles ? ids.filter(id => !consoles.open.includes(id)) : undefined}
               onMinimizedChange={consoles ? (id, minimized) => consoles.set(id, !minimized) : undefined}
-              onReorderTabs={(id, beforeId) => changeSetup(s => moveBefore(s, id, beforeId))}
+              onReorderTabs={(id, beforeId) => changeSetup(s => moveBefore(s, id, beforeId))} helpColumn={helpColumn}
             />
           </PanelHead>
         </div>

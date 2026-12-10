@@ -10,7 +10,7 @@ import HelpTile from '../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../channels/helpTargets'
 import TileArea, { type AreaTile } from '../../components/tiles/TileArea'
 import type { SplitNode } from '../../components/tiles/splitTree'
-import PanelHead, { type PanelHeadControl } from '../../shell/PanelHead'
+import PanelHead, { consoleHelpColumn, type PanelHeadControl } from '../../shell/PanelHead'
 
 interface HUIProps {
   side: Handedness
@@ -52,16 +52,19 @@ function HUI({ side, helper, open, onClose, head }: HUIProps) {
   tiles.push(consoleOf('queue', 'Queue', QueueIcon, <QueueSection />))
   tiles.push(consoleOf('outbox', 'Outbox', OutboxIcon, <OutboxSection />))
   const hidden = tiles.map(t => t.id).filter(id => !open.includes(id as HuiConsole))
+  // A console's Help opens in the panel's column (PC3), while the console is open.
+  const helpColumn = consoleHelpColumn(head)
+  const helped = tiles.find(t => t.id === helpColumn.open && !hidden.includes(t.id))
 
   return (
     <section className="hUI" aria-label={`Helper panel (${side})`}>
       <div className="hUIMain hUIMain--tiles">
         <PanelHead
-          name="Helper" head={head} empty={open.length === 0} settings={<SettingsSection />}
+          name="Helper" head={head} empty={open.length === 0} settings={<SettingsSection />} consoleHelp={helped && { title: helped.title, body: helped.help }}
           help={<HelpTile target={HELP_TARGETS.helper} fallback={<p className="hUIHelp">{PANEL_HELP}</p>} />}
         >
           <TileArea
-            gridId="hui.panel" label="Helper consoles" tiles={tiles} minimized={hidden} defaultTree={ROW} columns="row"
+            gridId="hui.panel" label="Helper consoles" tiles={tiles} minimized={hidden} defaultTree={ROW} columns="row" helpColumn={helpColumn}
             onMinimizedChange={(id, minimized) => { if (minimized) onClose(id as HuiConsole) }}
           />
         </PanelHead>

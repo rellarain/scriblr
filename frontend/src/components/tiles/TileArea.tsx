@@ -35,7 +35,8 @@ export interface AreaTile {
   // The title bar has a button that fills the whole area with this tile (and puts it back).
   maximizable?: boolean
   // A Help button in the title bar (every console has its Help, the shell round, SH3) and a Settings button (the gear): pressed, the title bar's band
-  // grows into it under the title, the body staying below; pressed again, or Escape in it, it folds; one at a time (the shell's round 2, SR4).
+  // grows into it under the title, the body staying below; pressed again, or Escape in it, it folds; one at a time (the shell's round 2, SR4). In an
+  // area given `helpColumn` (a side panel's consoles, PC3) the Help button opens the help in the panel's column instead.
   help?: ReactNode
   settings?: ReactNode
   // A Close button in the title bar (a panel's console: closing it from here is closing it from its rail).
@@ -76,7 +77,7 @@ interface Session {
 // it (the bar shows one icon per tile; press one to bring the tile back, or drag it out into the layout). Drag a divider
 // (or focus it and use the arrow keys) to resize the two tiles it separates. Where each tile sits, and which are minimized,
 // is remembered per `gridId` with the other saved settings. Under 400px the tiles stack.
-export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconSize, minimized, onMinimizedChange, maximized, onMaximizedChange, onReorderTabs, bar = false, barHost, columns = 'auto', gutter, keepMounted = false }: {
+export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconSize, minimized, onMinimizedChange, maximized, onMaximizedChange, onReorderTabs, bar = false, barHost, columns = 'auto', gutter, keepMounted = false, helpColumn }: {
   gridId: string
   tiles: AreaTile[]
   label?: string
@@ -106,6 +107,9 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
   gutter?: number
   // The tiles a maximized one hides stay mounted, out of sight, so what is open in them stays as it was (the shell's interfaces, SR7).
   keepMounted?: boolean
+  // A tile's help opens in a column the area's owner draws (a side panel's, the shell's round 3, PC3), not under its title bar: which tile's is open,
+  // and the Help button's press.
+  helpColumn?: { open: string | null; toggle: (id: string) => void }
 }) {
   const layout = useSplitLayout(gridId, tiles.map(t => ({ id: t.id, defaultShape: t.defaultMinimized ? 'mini' as const : 'mid' as const })), { defaultTree, minimized, onMinimizedChange, maximized, onMaximizedChange })
   const [scrollRef, size] = useContainerSize<HTMLDivElement>()
@@ -115,6 +119,7 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
   // The band each tile has open under its title bar (its help or its settings), if any.
   const [bands, setBands] = useState<ReadonlyMap<string, 'help' | 'settings'>>(() => new Map())
   const toggleBand = (id: string, kind: 'help' | 'settings') => setBands(prev => { const next = new Map(prev); if (next.get(id) === kind) next.delete(id); else next.set(id, kind); return next })
+  const helpOn = (id: string) => (helpColumn ? helpColumn.open === id : bands.get(id) === 'help')
   const foldBand = (id: string) => (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); setBands(prev => { const next = new Map(prev); next.delete(id); return next }) } }
 
   const oneColumn = columns === 'one' || (columns === 'auto' && isOneColumn(size.width))
@@ -329,7 +334,10 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
                 {t.titleExtras && <span className="gtTitleExtras wrTabTileTitleExtras">{t.titleExtras}</span>}
                 <span className="gtTitleBtns">
                   {t.help !== undefined && (
-                    <button type="button" className={`gtTitleBtn${bands.get(t.id) === 'help' ? ' gtTitleBtn--on' : ''}`} aria-label={`${t.title}: help`} title="Help" aria-expanded={bands.get(t.id) === 'help'} onClick={() => toggleBand(t.id, 'help')}>
+                    <button
+                      type="button" className={`gtTitleBtn${helpOn(t.id) ? ' gtTitleBtn--on' : ''}`} aria-label={`${t.title}: help`} title="Help" aria-expanded={helpOn(t.id)}
+                      onClick={() => (helpColumn ? helpColumn.toggle(t.id) : toggleBand(t.id, 'help'))}
+                    >
                       <HelpIcon size={sz ?? 14} />
                     </button>
                   )}
@@ -350,7 +358,7 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
                   )}
                 </span>
               </h3>
-              {bands.get(t.id) === 'help' && t.help !== undefined && <div className="gtBand" role="region" aria-label={`${t.title} help`} onKeyDown={foldBand(t.id)}>{t.help}</div>}
+              {!helpColumn && bands.get(t.id) === 'help' && t.help !== undefined && <div className="gtBand" role="region" aria-label={`${t.title} help`} onKeyDown={foldBand(t.id)}>{t.help}</div>}
               {bands.get(t.id) === 'settings' && t.settings !== undefined && <div className="gtBand" role="region" aria-label={`${t.title} settings`} onKeyDown={foldBand(t.id)}>{t.settings}</div>}
               <div className={`gtBody wrTabTileBody${t.bodyClassName ? ` ${t.bodyClassName}` : ''}`}>{t.children}</div>
             </section>

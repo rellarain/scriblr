@@ -59,9 +59,16 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(within(tile('office')).getByText('Desk')).toBeTruthy()
     expect(within(tile('office')).queryByText(/The Office has seven tiles/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Office: help' }))
-    expect(await within(screen.getByRole('region', { name: 'Office help' })).findByText(/The Office has seven tiles/)).toBeTruthy()
+    const officeHelp = screen.getByRole('region', { name: 'Office help' })
+    expect(await within(officeHelp).findByText(/The Office has seven tiles/)).toBeTruthy()
+    expect(officeHelp).toHaveClass('shellPanelCol') // in the panel's column, not under the Office's title bar (PC3)
+    expect(tile('office').contains(officeHelp)).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Project Plan: help' }))
+    expect(screen.queryByRole('region', { name: 'Office help' })).toBeNull() // one at a time
+    expect(screen.getByRole('button', { name: 'Office: help' })).toHaveAttribute('aria-expanded', 'false')
     expect(await within(screen.getByRole('region', { name: 'Project Plan help' })).findByText(/using the Project Plan console/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Close Project Plan help' }))
+    expect(screen.queryByRole('region', { name: 'Project Plan help' })).toBeNull()
   })
 
   it("has the rail of the 12/6 drawing: the Outbox and Inbox meters at the top; Settings and Help are the panel header's (SR5)", () => {
