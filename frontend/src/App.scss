@@ -81,10 +81,11 @@ button {border: none; cursor: pointer; border-radius: 4px;}
 }
 
 // Left of the user card on the Writer: the sidebar toggle, a plain vertical bar (lit while the Writer's side column is shown).
-// It keeps 5px either side: from the window's edge (the row's 12px padding is taken back by 7px) and from the user card (its own 5px margin).
+// It keeps 5px either side: from the window's edge and from the user card (the UUI bar's row pads 8px and its left group gaps 8px: each is
+// taken back by 3px, shell.scss).
 .headerNavLeft { display: flex; align-items: center; }
 .headerSideBar {
-  position: relative; flex: 0 0 auto; width: 6px; height: 28px; margin-left: -7px; padding: 0; border-radius: 2px;
+  position: relative; flex: 0 0 auto; width: 6px; height: 28px; margin: 0 -3px; padding: 0; border-radius: 2px;
   background: color-mix(in srgb, var(--ink) 60%, transparent); transition: background 0.15s;
   // The click area is wider than the bar (into its gaps).
   &::after { content: ''; position: absolute; inset: -4px; }
