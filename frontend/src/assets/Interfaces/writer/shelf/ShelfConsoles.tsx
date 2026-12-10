@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useState, type ComponentType } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { ArcIcon, BarChartIcon, CalendarIcon, ClockIcon, OutlineIcon, PencilIcon, StampIcon, type IconProps } from '../../../icons'
 import { SplitArea, type SplitTile } from '../SplitArea'
 import type { SplitNode } from '../../../../components/tiles/splitTree'
@@ -120,21 +120,31 @@ function PlanBody({ w, tab, columns }: { w: WriterWorkspace; tab: PlanTab; colum
   return <ProjectConsole scope="project" columns={columns} projectIds={[id]} titles={titles} />
 }
 
-// Summary beside Plan over Analytics, Plan and Analytics the wider.
-const PROJECT_TREE: SplitNode = { dir: 'row', ratio: 0.32, a: { id: 'summary' }, b: { dir: 'col', ratio: 0.55, a: { id: 'plan' }, b: { id: 'analytics' } } }
+// The Project console's Summary, Plan and Analytics, as sections of the Shelf level's Settings column (the shell's round 3, SC2: shell-v1.md,
+// Round 3): the Project tab is gone. Stacked in the column's one scroll, each as its tile was (a step deeper than the column, its title bar a step
+// more); the Plan keeps its choice of the plan, the schedule or the activity log, in one column.
+function ShelfSection({ title, Icon, extra, className, children }: { title: string; Icon: ComponentType<IconProps>; extra?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={['wrShelfSection', className].filter(Boolean).join(' ')} aria-label={title}>
+      <h4 className="wrShelfSectionHead"><Icon size={14} />{title}{extra}</h4>
+      {children}
+    </section>
+  )
+}
 
-export function ShelfProjectConsole({ w, titleSlot, columns = 'auto' }: { w: WriterWorkspace; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
+export function ShelfProjectSections({ w }: { w: WriterWorkspace }) {
   const [tab, setTab] = useStoredState<PlanTab>('scriblr.writer.shelf.plan.tab', 'plan')
   const shown = PLAN_TABS.some(t => t.id === tab) ? tab : 'plan'
-  const tiles: SplitTile[] = [
-    { id: 'summary', title: 'Summary', Icon: PencilIcon, children: <SummaryTile w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
-    {
-      id: 'plan', title: 'Plan', Icon: ArcIcon, titleExtras: <PlanChoice tab={shown} onTab={setTab} />,
-      children: <PlanBody w={w} tab={shown} columns={columns} />, bodyClassName: 'wrShelfPlanBody',
-    },
-    { id: 'analytics', title: 'Analytics', Icon: BarChartIcon, children: <ShelfAnalytics w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody', maximizable: true },
-  ]
-  return <Console gridId="scriblr.writer.shelf.project.tiles" label="Project tiles" tiles={tiles} tree={PROJECT_TREE} titleSlot={titleSlot} columns={columns} className="wrShelfProject" />
+  return (
+    <>
+      <h3 className="wrShelfSettingsDivider">Project</h3>
+      <ShelfSection title="Summary" Icon={PencilIcon}><div className="wrShelfSectionBody"><SummaryTile w={w} /></div></ShelfSection>
+      <ShelfSection title="Plan" Icon={ArcIcon} extra={<PlanChoice tab={shown} onTab={setTab} />} className="wrShelfSection--plan">
+        <div className="wrShelfPlanBody"><PlanBody w={w} tab={shown} columns="one" /></div>
+      </ShelfSection>
+      <ShelfSection title="Analytics" Icon={BarChartIcon}><div className="wrShelfSectionBody"><ShelfAnalytics w={w} /></div></ShelfSection>
+    </>
+  )
 }
 
 // ---------------------------------------------------------------- the Outline console

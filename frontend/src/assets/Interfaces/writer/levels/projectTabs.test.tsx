@@ -47,32 +47,24 @@ function Harness({ size }: { size: 'mid' | 'max' }) {
 
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement | null
 
-describe('the Shelf level\'s tabs (SL1: the Project, Plot and Outline consoles)', () => {
-  it('are the three consoles (the characters, items and places are in Plot since SL5); Help and Settings grow the header band (SR3)', async () => {
+describe('the Shelf level\'s tabs (SL1: the Plot and Outline consoles; the Project console is in Settings since SC2)', () => {
+  it('are the two consoles (the characters, items and places are in Plot since SL5); Help and Settings open the column on the right (SR3, SC1)', async () => {
     const user = userEvent.setup()
     render(<Harness size="max" />)
     const names = within(screen.getByRole('toolbar', { name: 'Tabs' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
-    expect(names).toEqual(['Project', 'Plot', 'Outline'])
+    expect(names).toEqual(['Plot', 'Outline'])
     await user.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(screen.getByRole('region', { name: 'Settings' })).toHaveClass('sideCol')
     expect(within(screen.getByRole('region', { name: 'Settings' })).getByText('project editor')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
   })
 
-  it('open on the Project console: Summary beside Plan and Analytics, the plan first, and the schedule and the activity log from its title bar', async () => {
-    const user = userEvent.setup()
+  it('open on the Plot console; the Project console has no tab of its own', () => {
     render(<Harness size="max" />)
-    expect(tile('summary')).toBeTruthy()
-    expect(within(tile('summary')!).getByRole('textbox', { name: 'Title' })).toHaveValue('Orchard')
-    expect(within(tile('summary')!).getByRole('textbox', { name: 'Description' })).toHaveValue('A frost-bitten orchard.')
-    expect(within(tile('plan')!).getByText('plan console')).toBeTruthy()
-    expect(within(tile('analytics')!).getByText('analytics')).toBeTruthy()
-    const choice = within(tile('plan')!).getByRole('group', { name: 'What the plan shows' })
-    await user.click(within(choice).getByRole('button', { name: /^Schedule/ }))
-    expect(within(tile('plan')!).getByText('schedule console')).toBeTruthy()
-    await user.click(within(choice).getByRole('button', { name: 'Activity log' }))
-    expect(within(tile('plan')!).getByText('activity log')).toBeTruthy()
-    expect(within(choice).getByRole('button', { name: 'Activity log' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(tile('plot')!).getByText('plot editor')).toBeTruthy()
+    expect(tile('project')).toBeNull()
+    expect(tile('summary')).toBeNull()
   })
 
   it('open the Outline console beside it: Structure (the tree and its editor, SL6) and Templates', async () => {

@@ -3,20 +3,22 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeWorkspace } from '../../../test/makeWorkspace'
 import ProjectEditor from './ProjectEditor'
 
-// The time systems have their own tests. The name, the description and the colour are the Project console's Summary tile (shelf/ShelfConsoles.test.tsx).
+// The time systems have their own tests, and so do the Project console's sections (Summary, Plan, Analytics: shelf/ShelfConsoles.test.tsx).
 vi.mock('./TimeSystemEditor', () => ({ default: () => <div>time systems</div> }))
+vi.mock('./shelf/ShelfConsoles', () => ({ ShelfProjectSections: () => <div>project sections</div> }))
 
-describe('ProjectEditor (the Shelf level\'s Settings): the time systems and the one place to delete the project', () => {
+describe('ProjectEditor (the Shelf level\'s Settings): the time systems, the Project console\'s sections and the one place to delete the project', () => {
   function deletable() {
     const deleteProject = vi.fn(async () => {})
     render(<ProjectEditor w={makeWorkspace({ activeProjectId: 'p1', activeProject: { projectId: 'p1', title: 'First' }, deleteProject })} />)
     return deleteProject
   }
 
-  it('holds the time systems and Delete project, and no longer the name or the colour', () => {
+  it('stacks the time systems, then the Project console\'s sections, then Delete project last (SC2)', () => {
     deletable()
-    expect(screen.getByText('time systems')).toBeInTheDocument()
-    expect(screen.getByText('Delete project')).toBeInTheDocument()
+    const order = ['time systems', 'project sections', 'Delete project'].map(text => screen.getByText(text))
+    order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
+    expect(screen.getByRole('region', { name: 'Time systems' })).toHaveClass('wrTabPane--surface') // an editor made for a light surface
     expect(screen.queryByRole('textbox', { name: 'Project name' })).toBeNull()
     expect(screen.queryByText('Name')).toBeNull()
   })

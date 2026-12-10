@@ -161,6 +161,8 @@ From the shell round (`shell-v1.md`): **all four levels stay, redesigned**, in a
 
 ### The Shelf level's consoles (the user, 2026-12-06, two rounds of questions)
 
+*Since 2026-12-09 (the shell's round 3, `shell-v1.md`): the Project console below is not a tab any more; its Summary, Plan and Analytics are in the Shelf level's Settings, under the project's time systems, with Delete project last.*
+
 The **Shelf** is the level (the page) for managing writing projects. Its project has three consoles, each with its tiles (and, as every console, its Settings and Help):
 
 | Console | Tile | What it holds |

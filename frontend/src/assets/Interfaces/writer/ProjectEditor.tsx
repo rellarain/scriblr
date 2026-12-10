@@ -1,17 +1,22 @@
 import type { WriterWorkspace } from './useWriterWorkspace'
 import TimeSystemEditor from './TimeSystemEditor'
 import { DeleteControl } from './shared'
+import { ShelfProjectSections } from './shelf/ShelfConsoles'
 
-// The Project editor (the Shelf level's Settings tab): the project's time systems, and the one place to delete it. Its name, description and colour are
-// the Project console's Summary tile (shelf/ShelfConsoles.tsx, SL1).
+// The Shelf level's Settings (the column on the level's right: the shell's round 3, SC1 and SC2; shell-v1.md, Round 3), in one scroll: the project's
+// own settings first (its time systems, on a light card: an editor made for one), then the Project console's Summary, Plan and Analytics (its
+// tab is gone: shelf/ShelfConsoles.tsx), and Delete project last, the one place to delete it.
 export default function ProjectEditor({ w }: { w: WriterWorkspace }) {
   const id = w.activeProjectId
   const title = w.activeProject?.title ?? 'this project'
   return (
-    <div className="wrTimeSystems">
-      <TimeSystemEditor w={w} />
+    <div className="wrShelfSettings">
+      <section className="wrShelfSettingsCard wrTabPane--surface" aria-label="Time systems">
+        <div className="wrTimeSystems"><TimeSystemEditor w={w} /></div>
+      </section>
+      <ShelfProjectSections w={w} />
       {id && (
-        <div className="wrCardPanel">
+        <div className="wrShelfSettingsCard wrTabPane--surface wrCardPanel">
           <div className="wrCardPanelHead"><strong>Delete project</strong></div>
           <p className="wrHint">Takes the project off the shelves, with its books, outline, plot and drafts.</p>
           <div className="wrCardPanelFoot">

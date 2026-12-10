@@ -25,6 +25,20 @@
   // The Plan tile's choice of what it shows, at the right end of its title bar.
   .wrShelfPlanTabs { margin-left: auto; }
 
+  // The Shelf level's Settings column (the shell's round 3, SC2; ProjectEditor.tsx), on the level's own fill: the time systems and Delete project on
+  // light cards (editors made for one), the Project console's Summary, Plan and Analytics as its tiles were, a step deeper (fill-3) with their
+  // title bars a step more (fill-4), in the level's ink. The Plan holds a console, so it has a height of its own in the scrolling column.
+  .wrShelfSettings { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .wrShelfSettingsCard { border-radius: var(--radius-button); flex: 0 0 auto; }
+  .wrShelfSettingsDivider { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; font-size: var(--text-small); font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--level-ink-soft);
+    &::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--level-line); } }
+  .wrShelfSection { flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; background: var(--wr-fill-3); color: var(--level-ink); }
+  .wrShelfSectionHead { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) var(--space-4); background: var(--wr-fill-4);
+    font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .wrShelfSectionBody { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .wrShelfSection--plan > .wrShelfPlanBody { height: clamp(420px, 70vh, 640px); }
+
   // Structure (SL6, StructureTile.tsx): the tree of series, books, arcs and chapters at the left (a recess, each row a button, the chosen one the ink
   // with the tile's fill for its words), the chosen node's editor beside it; in one column under 560px. In the level's ink on the tile's opaque fill.
   .wrStructure { display: grid; grid-template-columns: minmax(180px, 32%) 1fr; gap: var(--space-6); min-width: 0; align-items: start;
