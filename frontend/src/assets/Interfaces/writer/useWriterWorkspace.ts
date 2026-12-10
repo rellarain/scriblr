@@ -1,5 +1,6 @@
 import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
+import { requestTab } from './levels/levelNav'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   BookProgress, FlagType, NodeFlag, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, ProjectIndex, TimeSystem,
@@ -53,10 +54,13 @@ export const PROJECT_DESCRIPTION_MAX = 2000
 // The outline kinds that carry a colour of their own (levelHues.ts): acts, scenes and moments show their chapter's.
 const HUED_KINDS = new Set<OutlineNodeKind>(['series', 'book', 'arc', 'chapter'])
 
-// Which of the five Writer consoles is showing.
-export type WuiConsole = 'shelves' | 'shelf' | 'book' | 'page' | 'pages'
+// Which Writer level has the focus: the Dash ('shelves') or the open project ('shelf'), whose Plot, Outline, Draft and Review consoles show its
+// book and chapter (the four consoles, R2: the Book and Draft levels are gone).
+export type WuiConsole = 'shelves' | 'shelf'
 // 'shelves' keeps the project (and its book/chapter) open while the dashboard has the focus.
-type ProjectView = 'shelves' | 'project' | 'book' | 'page' | 'pages'
+type ProjectView = 'shelves' | 'project'
+// The project level's tabs (levels/projectTabs.tsx), asked for by name when something opens a book or a chapter.
+const PROJECT_LEVEL = 'scriblr.writer.project'
 
 function newId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
@@ -189,21 +193,17 @@ export function useWriterWorkspace() {
     }
   }
 
-  const activeConsole: WuiConsole = !hasOpenProject || view === 'shelves' ? 'shelves' : view === 'project' ? 'shelf' : view
+  const activeConsole: WuiConsole = !hasOpenProject || view === 'shelves' ? 'shelves' : 'shelf'
 
   // A selected book/chapter that no longer exists (deleted, or the project
   // changed) falls back one level instead of leaving the interface on a
   // dead selection.
   useEffect(() => {
     if (!hasOpenProject) return
-    if (activeChapterId && !activeChapter) {
-      setActiveChapterId(null)
-      setView(v => (v === 'page' || v === 'pages' ? 'book' : v))
-    }
+    if (activeChapterId && !activeChapter) setActiveChapterId(null)
     if (activeBookId && !activeBook) {
       setActiveBookId(null)
       setActiveChapterId(null)
-      setView('project')
     }
   }, [hasOpenProject, activeBook, activeBookId, activeChapter, activeChapterId])
 
@@ -555,12 +555,12 @@ export function useWriterWorkspace() {
       if (migrated) void plotSave.saveNow({ projectId: id, schemaVersion: summary.plot?.schemaVersion ?? 1, nodes: plot })
 
       setActiveChapterId(null)
+      setView('project')
       if (bookId && nodes.some(n => n.id === bookId && n.kind === 'book')) {
         setActiveBookId(bookId)
-        setView('book')
+        requestTab(PROJECT_LEVEL, 'outline')
       } else {
         setActiveBookId(null)
-        setView('project')
       }
     } catch (err) {
       setOutlineStatus('error')
@@ -621,15 +621,16 @@ export function useWriterWorkspace() {
     setView('project')
   }
 
+  // Opens a book in the project's Outline console.
   function openBook(bookId: string) {
     flushAll()
     setActiveBookId(bookId)
     setActiveChapterId(null)
-    setView('book')
+    setView('project')
+    requestTab(PROJECT_LEVEL, 'outline')
   }
 
-  // Selects a chapter without leaving the current level (the edge tabs pick which
-  // chapter the Outline and Draft levels show).
+  // Selects a chapter without opening anything (the edge tabs pick which chapter the Outline, Draft and Review consoles show).
   function selectChapter(chapterId: string) {
     flushAll()
     const book = nearestOfKind(outlineNodes, chapterId, 'book')
@@ -637,21 +638,27 @@ export function useWriterWorkspace() {
     setActiveChapterId(chapterId)
   }
 
-  // Opens a chapter in the Draft level (its draft, not its preview).
+  // Opens a chapter in the project's Draft console.
   function openChapter(chapterId: string) {
     selectChapter(chapterId)
-    setView('page')
+    setView('project')
+    requestTab(PROJECT_LEVEL, 'draft')
   }
 
-  // The open chapter's draft (from its preview).
+  // The open chapter's draft, in the Draft console.
   function showDraft() {
     flushAll()
-    if (activeChapterId) setView('page')
+    if (!activeChapterId) return
+    setView('project')
+    requestTab(PROJECT_LEVEL, 'draft')
   }
 
+  // The open chapter's formatted copy, in the Review console.
   function showPreview() {
     flushAll()
-    if (activeChapterId) setView('pages')
+    if (!activeChapterId) return
+    setView('project')
+    requestTab(PROJECT_LEVEL, 'review')
   }
 
   function backToBook() {

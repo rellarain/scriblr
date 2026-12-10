@@ -2,24 +2,19 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import { useStoredState } from '../storage'
 import { clampSideWidth, setSideAvailable, shelvesVars, sideVars, useSidebar } from '../sidebarState'
-import { nodeLabel } from '../plotTree'
-import { bookThemeHue } from '../../../../theme/bookColors'
 import BookScope from '../BookScope'
-import OutlineMax from '../outline/OutlineMax'
-import DraftLevel from '../draft/DraftLevel'
+import { OpenChapterProvider } from '../draft/openChapter'
 import LevelPanel from './LevelPanel'
 import SideResizer from './SideResizer'
 import { ProjectMin, ProjectTiles } from './levelBodies'
-import { DashMin, OutlineMin } from './levelMins'
+import { DashMin } from './levelMins'
 import { useDashTabs } from './dashTabs'
-import { NoBook, useOutlineTabs } from './outlineTabs'
 import { useProjectTabs } from './projectTabs'
 import { LEVELS, focusOf, levelSizes, type Level, type LevelSize, type SizeOverrides } from './levelSizes'
 
-// The Writer: four stacked levels (Dash, Project, Outline, Draft), one of them
-// focused (Max) and the rest Mid or Min -- see levelSizes.ts. Opening something
-// (a project, a book, a chapter) moves the focus down a level; clicking a level's
-// title brings the focus back to it, and its header strip opens a Min level to Mid.
+// The Writer: two stacked levels, the Dash and the open project (the four consoles, R2), one of them focused (Max) and the other Mid or Min --
+// see levelSizes.ts. Opening a project moves the focus to it; its book and chapter open in its Outline, Draft and Review consoles. Clicking a
+// level's title brings the focus back to it, and its header strip opens a Min level to Mid.
 function WriterLevels({ w, pagesComponent, onPagesComponent }: {
   w: WriterWorkspace
   pagesComponent: string
@@ -52,14 +47,11 @@ function WriterLevels({ w, pagesComponent, onPagesComponent }: {
     setSideAvailable(focus !== 'dash')
     return () => setSideAvailable(false)
   }, [focus])
-  // Each level's tabs, in its header (the Outline's, at Max, are in the book editor strip instead).
+  // Each level's tabs, in its header.
   const dashTabs = useDashTabs(w, sizes.dash === 'hidden' ? 'min' : sizes.dash)
-  const projectTabs = useProjectTabs(w, sizes.project === 'hidden' ? 'min' : sizes.project)
-  const outlineTabs = useOutlineTabs(w, sizes.outline === 'max' || sizes.outline === 'hidden' ? 'min' : sizes.outline)
+  const projectTabs = useProjectTabs(w, sizes.project === 'hidden' ? 'min' : sizes.project, { pagesComponent, onPagesComponent })
 
   const setSize = (level: Level) => (size: 'min' | 'mid') => setOverrides(prev => ({ ...prev, [level]: size }))
-  const book = w.activeBook
-  const chapterNumber = w.activeChapter ? w.activeBookChapters.findIndex(c => c.id === w.activeChapter!.id) + 1 : 0
 
   function panel(level: Level, size: Exclude<LevelSize, 'hidden'>): ReactNode {
     switch (level) {
@@ -96,40 +88,19 @@ function WriterLevels({ w, pagesComponent, onPagesComponent }: {
             {w.outlineStatus === 'error' && <p className="wrError">{w.outlineError ?? 'Failed to load the project.'}</p>}
             {w.saveError && <p className="wrError">{w.saveError}</p>}
             {w.warnings.length > 0 && <p className="wrMuted">{w.warnings.join(' ')}</p>}
-            {w.outlineStatus !== 'loading' && w.outlineStatus !== 'error' && projectTabs.body}
+            {/* The open chapter's draft, one copy for the Draft and Review consoles (draft/openChapter.tsx). */}
+            {w.outlineStatus !== 'loading' && w.outlineStatus !== 'error' && (
+              <OpenChapterProvider projectId={w.activeProjectId} chapterId={w.activeChapterId}>{projectTabs.body}</OpenChapterProvider>
+            )}
           </LevelPanel>
         )
       }
-      case 'outline':
-        return (
-          <LevelPanel
-            key={level} level={level} size={size} headerless={size === 'max'} title={book ? nodeLabel(book) : 'Book'} hue={book ? w.levelHueOf(book) : undefined}
-            headerExtras={outlineTabs.headerExtras} onPromote={() => { if (book) w.openBook(book.id) }} onSetSize={setSize(level)}
-            minBody={book ? <OutlineMin w={w} /> : undefined}
-          >
-            {size === 'max' ? <OutlineMax w={w} /> : book ? outlineTabs.body : <NoBook />}
-          </LevelPanel>
-        )
-      case 'draft':
-        return (
-          <LevelPanel
-            key={level} level={level} size="max" headerless title={w.activeChapter ? `Chapter ${chapterNumber} · ${nodeLabel(w.activeChapter)}` : 'Chapter'}
-            hue={w.activeChapter ? w.levelHueOf(w.activeChapter) : undefined}
-            tint={w.activeChapter ? w.levelTintOf(w.activeChapter) : undefined}
-            fill={w.activeChapter ? w.levelFillOf(w.activeChapter) : undefined}
-            onPromote={() => {}} onSetSize={setSize(level)}
-          >
-            <DraftLevel w={w} pagesComponent={pagesComponent} onPagesComponent={onPagesComponent} />
-          </LevelPanel>
-        )
     }
   }
 
-  // Every level re-tints what is inside it with its own colour (backgrounds, text, inputs, buttons), except where a
-  // child has a colour of its own: Outline and Draft are a book's own levels (the book's), Project is the project's;
-  // the Dash is the app theme itself.
+  // Every level re-tints what is inside it with its own colour (backgrounds, text, inputs, buttons), except where a child has a colour of its own
+  // (a book's or a chapter's, in the project's consoles: projectConsoles.tsx): the project is the project's; the Dash is the app theme itself.
   const scoped = (level: Level, node: ReactNode) => {
-    if (level === 'outline' || level === 'draft') return <BookScope key={level} book={book} code={book ? w.levelHueOf(book) : undefined} flow>{node}</BookScope>
     if (level === 'project') return <BookScope key={level} code={w.projectHue} flow>{node}</BookScope>
     return node
   }

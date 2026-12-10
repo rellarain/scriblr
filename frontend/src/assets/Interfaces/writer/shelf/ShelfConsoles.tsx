@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { ArcIcon, BarChartIcon, CalendarIcon, ClockIcon, OutlineIcon, PencilIcon, StampIcon, type IconProps } from '../../../icons'
+import { ArcIcon, BarChartIcon, CalendarIcon, ClockIcon, OutlineIcon, PagesIcon, PencilIcon, StampIcon, type IconProps } from '../../../icons'
 import { SplitArea, type SplitTile } from '../SplitArea'
 import type { SplitNode } from '../../../../components/tiles/splitTree'
 import { useStoredState } from '../shared'
@@ -14,6 +14,7 @@ import { TemplatesTile } from '../outline/OutlineTemplates'
 import ProjectConsole from '../plan/ProjectConsole'
 import ScheduleConsole from '../schedule/ScheduleConsole'
 import ShelfAnalytics from './ShelfAnalytics'
+import { OpenBookTile } from '../levels/projectConsoles'
 import { nearestOfKind } from '../outlineTree'
 import { bookRows } from '../tiles/tileData'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, type WriterWorkspace } from '../useWriterWorkspace'
@@ -165,21 +166,23 @@ function StructureSummary({ w }: { w: WriterWorkspace }) {
   )
 }
 
-// Structure beside Templates (the writer's own outline templates, for every project: the book templates are saved from and used in Structure), over the
-// Timeline beside the Time systems (SL7).
+// Structure beside the open book (the Book level's cover, in the console since the four consoles' R2), over Templates (the writer's own outline
+// templates, for every project: the book templates are saved from and used in Structure), the Timeline and the Time systems (SL7).
 const OUTLINE_TREE: SplitNode = {
-  dir: 'col', ratio: 0.56,
-  a: { dir: 'row', ratio: 0.68, a: { id: 'structure' }, b: { id: 'templates' } },
-  b: { dir: 'row', ratio: 0.72, a: { id: 'timeline' }, b: { id: 'systems' } },
+  dir: 'col', ratio: 0.62,
+  a: { dir: 'row', ratio: 0.42, a: { id: 'structure' }, b: { id: 'book' } },
+  b: { dir: 'row', ratio: 0.3, a: { id: 'templates' }, b: { dir: 'row', ratio: 0.62, a: { id: 'timeline' }, b: { id: 'systems' } } },
 }
 
 export function ShelfOutlineConsole({ w, size, titleSlot, columns = 'auto' }: { w: WriterWorkspace; size: 'mid' | 'max'; titleSlot?: HTMLElement | null; columns?: 'auto' | 'one' }) {
   const tiles: SplitTile[] = [
     // At Max the tree and the chosen node's editor (SL6, StructureTile.tsx); at Mid the books, each opening its outline.
     { id: 'structure', title: 'Structure', Icon: OutlineIcon, children: size === 'max' ? <StructureTile w={w} /> : <StructureSummary w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
+    // The open book (a book's Open in Structure, or its spine on a shelf), as the Book level showed it.
+    { id: 'book', title: w.activeBook ? `Book · ${w.activeBook.title || 'Untitled'}` : 'Book', Icon: PagesIcon, children: <OpenBookTile w={w} />, bodyClassName: 'wrShelfBookBody', maximizable: true },
     { id: 'templates', title: 'Templates', Icon: StampIcon, children: <TemplatesTile />, bodyClassName: 'wrTabTileBody--surface wrShelfSurfaceBody' },
     { id: 'timeline', title: 'Timeline', Icon: ClockIcon, children: <TimelineTile w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody', maximizable: true },
     { id: 'systems', title: 'Time systems', Icon: CalendarIcon, children: <TimeSystemsTile w={w} />, bodyClassName: 'wrSchedTileBody wrShelfTileBody' },
   ]
-  return <Console gridId="scriblr.writer.shelf.outline.tiles" label="Outline tiles" tiles={tiles} tree={OUTLINE_TREE} titleSlot={titleSlot} columns={columns} className="wrShelfOutline" />
+  return <Console gridId="scriblr.writer.project.outline.tiles" label="Outline tiles" tiles={tiles} tree={OUTLINE_TREE} titleSlot={titleSlot} columns={columns} className="wrShelfOutline" />
 }

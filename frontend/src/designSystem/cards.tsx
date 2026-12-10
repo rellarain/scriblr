@@ -69,7 +69,8 @@ import type { CardDef } from './Preview'
 
 export type WriterView = 'dash' | 'project' | 'book' | 'chapter' | 'preview'
 
-// The real Writer (useWriterWorkspace and the four levels), taken through its own navigation to the wanted level once its data has loaded.
+// The real Writer (useWriterWorkspace, the Dash and the project's consoles), taken through its own navigation to the wanted console once its data
+// has loaded: a book opens the Outline console, a chapter the Draft, its formatted copy Review (the four consoles, R2).
 function PreviewWriter({ view }: { view: WriterView }) {
   const w = useWriterWorkspace()
   const [pages, setPages] = useState<string>(PAGES_COMPONENTS[0].key)
@@ -597,7 +598,7 @@ function SkyCard() {
 
 // ---------------------------------------------------------------- the registry
 
-const WRITER_VIEWS = [{ id: 'dash', label: 'Dash' }, { id: 'project', label: 'Project' }, { id: 'book', label: 'Outline' }, { id: 'chapter', label: 'Draft' }, { id: 'preview', label: 'Preview' }]
+const WRITER_VIEWS = [{ id: 'dash', label: 'Dash' }, { id: 'project', label: 'Project' }, { id: 'book', label: 'Outline' }, { id: 'chapter', label: 'Draft' }, { id: 'preview', label: 'Review' }]
 
 // The sample course of designSystem/mockLearning.ts.
 const TRAINING_COURSE = openCourse('scenes')

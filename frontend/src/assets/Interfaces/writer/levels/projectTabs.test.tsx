@@ -18,6 +18,11 @@ vi.mock('../history/HistoryTab', () => ({ default: () => <div>activity log</div>
 vi.mock('../outline/OutlineTemplates', () => ({ TemplatesTile: () => <div>templates</div> }))
 vi.mock('../HueSlider', () => ({ default: () => <div>colour slider</div> }))
 vi.mock('../shelf/ShelfAnalytics', () => ({ default: () => <div>analytics</div> }))
+vi.mock('./projectConsoles', () => ({
+  DraftConsole: () => <div>draft console</div>,
+  ReviewConsole: ({ pagesComponent }: { pagesComponent: string }) => <div>review console ({pagesComponent})</div>,
+  OpenBookTile: () => <div>open book</div>,
+}))
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -41,18 +46,18 @@ const w = makeWorkspace({
 })
 
 function Harness({ size }: { size: 'mid' | 'max' }) {
-  const t = useProjectTabs(w, size)
+  const t = useProjectTabs(w, size, { pagesComponent: 'footnote', onPagesComponent: () => {} })
   return <div><header>{t.headerExtras}</header><main>{t.body}</main></div>
 }
 
 const tile = (id: string) => document.querySelector(`[data-tile-id="${id}"]`) as HTMLElement | null
 
-describe('the Shelf level\'s tabs (SL1: the Plot and Outline consoles; the Project console is in Settings since SC2)', () => {
-  it('are the two consoles (the characters, items and places are in Plot since SL5); Help and Settings open the column on the right (SR3, SC1)', async () => {
+describe('the project\'s tabs (the four consoles, R2: Plot, Outline, Draft and Review; the Project console is in Settings since SC2)', () => {
+  it('are the four consoles (the characters, items and places are in Plot since SL5); Help and Settings open the column on the right (SR3, SC1)', async () => {
     const user = userEvent.setup()
     render(<Harness size="max" />)
     const names = within(screen.getByRole('toolbar', { name: 'Tabs' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
-    expect(names).toEqual(['Plot', 'Outline'])
+    expect(names).toEqual(['Plot', 'Outline', 'Draft', 'Review'])
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.getByRole('region', { name: 'Settings' })).toHaveClass('sideCol')
     expect(within(screen.getByRole('region', { name: 'Settings' })).getByText('project editor')).toBeTruthy()
@@ -67,12 +72,23 @@ describe('the Shelf level\'s tabs (SL1: the Plot and Outline consoles; the Proje
     expect(tile('summary')).toBeNull()
   })
 
-  it('open the Outline console beside it: Structure (the tree and its editor, SL6) and Templates', async () => {
+  it('open the Outline console beside it: Structure (the tree and its editor, SL6), the open book and Templates', async () => {
     const user = userEvent.setup()
     render(<Harness size="max" />)
     await user.click(screen.getByRole('button', { name: 'Outline' }))
     expect(within(tile('structure')!).getByText('structure editor')).toBeTruthy()
+    expect(within(tile('book')!).getByText('open book')).toBeTruthy()
     expect(within(tile('templates')!).getByText('templates')).toBeTruthy()
+  })
+
+  it('open the Draft and Review consoles side by side, Review told which of the formatted copy\'s tools is open', async () => {
+    const user = userEvent.setup()
+    render(<Harness size="max" />)
+    await user.click(screen.getByRole('button', { name: 'Draft' }))
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    expect(within(tile('draft')!).getByText('draft console')).toBeTruthy()
+    expect(within(tile('review')!).getByText('review console (footnote)')).toBeTruthy()
+    expect(tile('plot')).toBeTruthy() // still open beside them
   })
 
   it('show a console in one column at Mid, and open a book from Structure\'s summary', async () => {

@@ -1,12 +1,20 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
 import { announceProjectsChanged } from '../../../api/projectsApi'
 import { outlineNode, projectIndex, standInBackend, type StandInProject } from '../../../test/workspaceBackend'
 import { useWriterWorkspace } from './useWriterWorkspace'
 
-// Moving through the Writer's levels: the project, a book, a chapter's outline and draft. What each step selects, which console it shows,
-// and that leaving a page saves what was waiting on it.
+// Moving through the Writer: the Dash and the open project, whose book and chapter open in its Outline, Draft and Review consoles (the four
+// consoles, R2). What each step selects, which of the project's tabs it asks for, and that leaving a page saves what was waiting on it.
+
+// The tabs asked for (levels/levelNav.ts), in order.
+const asked = vi.hoisted(() => [] as Array<[string, string]>)
+vi.mock('./levels/levelNav', async importOriginal => {
+  const real = await importOriginal<typeof import('./levels/levelNav')>()
+  return { ...real, requestTab: (level: string, tab: string) => { asked.push([level, tab]); real.requestTab(level, tab) } }
+})
+const lastTab = () => asked.at(-1)?.[1] ?? null
 
 const PROJECTS = {
   p1: {
@@ -24,6 +32,7 @@ const PROJECTS = {
 beforeEach(() => {
   window.localStorage.clear()
   __resetSettingsForTests()
+  asked.length = 0
 })
 
 async function opened(bookId?: string) {
@@ -74,15 +83,18 @@ describe('useWriterWorkspace: opening a project', () => {
     expect(result.current.books.map(b => b.id)).toEqual(['b1', 'b2'])
   })
 
-  it('opens straight into a book when asked, and ignores an id that is not a book', async () => {
+  it('opens straight into a book (in the Outline console) when asked, and ignores an id that is not a book', async () => {
     const direct = await opened('b2')
-    expect(direct.result.current.activeConsole).toBe('book')
+    expect(direct.result.current.activeConsole).toBe('shelf')
+    expect(asked).toEqual([['scriblr.writer.project', 'outline']])
     expect(direct.result.current.activeBook?.id).toBe('b2')
     expect(direct.result.current.activeBookChapters.map(c => c.id)).toEqual(['c3'])
 
+    asked.length = 0
     const wrong = await opened('c1')
     expect(wrong.result.current.activeConsole).toBe('shelf')
     expect(wrong.result.current.activeBookId).toBeNull()
+    expect(asked).toEqual([])
   })
 
   it('reports a project that cannot be read', async () => {
@@ -96,31 +108,43 @@ describe('useWriterWorkspace: opening a project', () => {
   })
 })
 
-describe('useWriterWorkspace: the levels', () => {
-  it('goes down from the project to a book, a chapter\'s outline and its draft, and back', async () => {
+describe('useWriterWorkspace: the project\'s consoles', () => {
+  it('opens a book in the Outline console, a chapter in the Draft, its formatted copy in Review, and back to the book', async () => {
     const { result } = await opened()
 
     act(() => { result.current.openBook('b1') })
-    expect(result.current.activeConsole).toBe('book')
+    expect(result.current.activeConsole).toBe('shelf')
+    expect(lastTab()).toBe('outline')
     expect(result.current.activeBookChapters.map(c => c.id)).toEqual(['c1', 'c2'])
     expect(result.current.activeChapterId).toBeNull()
 
     act(() => { result.current.openChapter('c2') })
-    expect(result.current.activeConsole).toBe('page')
+    expect(result.current.activeConsole).toBe('shelf')
+    expect(lastTab()).toBe('draft')
     expect(result.current.activeChapter?.id).toBe('c2')
 
     act(() => { result.current.showPreview() })
-    expect(result.current.activeConsole).toBe('pages')
+    expect(lastTab()).toBe('review')
     act(() => { result.current.showDraft() })
-    expect(result.current.activeConsole).toBe('page')
+    expect(lastTab()).toBe('draft')
 
     act(() => { result.current.backToBook() })
-    expect(result.current.activeConsole).toBe('book')
+    expect(lastTab()).toBe('outline')
     expect(result.current.activeBookId).toBe('b1')
     expect(result.current.activeChapterId).toBeNull()
 
+    act(() => { result.current.showDash() })
     act(() => { result.current.showProject() })
     expect(result.current.activeConsole).toBe('shelf')
+  })
+
+  it('brings the project back from the Dash when a chapter is opened', async () => {
+    const { result } = await opened()
+    act(() => { result.current.showDash() })
+    expect(result.current.activeConsole).toBe('shelves')
+    act(() => { result.current.openChapter('c1') })
+    expect(result.current.activeConsole).toBe('shelf')
+    expect(lastTab()).toBe('draft')
   })
 
   it('selecting a chapter keeps the level and takes its book along', async () => {
@@ -140,13 +164,12 @@ describe('useWriterWorkspace: the levels', () => {
     expect(result.current.activeChapterId).toBe('c1')
   })
 
-  it('has no draft or preview to show before a chapter is chosen', async () => {
+  it('has no draft or formatted copy to show before a chapter is chosen', async () => {
     const { result } = await opened()
     act(() => { result.current.openBook('b1') })
     act(() => { result.current.showDraft() })
-    expect(result.current.activeConsole).toBe('book')
     act(() => { result.current.showPreview() })
-    expect(result.current.activeConsole).toBe('book')
+    expect(asked.map(a => a[1])).toEqual(['outline'])
   })
 
   it('closing the project forgets the book and chapter', async () => {
@@ -161,16 +184,16 @@ describe('useWriterWorkspace: the levels', () => {
 })
 
 describe('useWriterWorkspace: a selection that no longer exists', () => {
-  it('falls back to the book when the open chapter is deleted', async () => {
+  it('keeps the book when the open chapter is deleted', async () => {
     const { result } = await opened()
     act(() => { result.current.openChapter('c1') })
     act(() => { result.current.deleteOutlineNode('c1') })
     await waitFor(() => expect(result.current.activeChapterId).toBeNull())
-    expect(result.current.activeConsole).toBe('book')
+    expect(result.current.activeConsole).toBe('shelf')
     expect(result.current.activeBookId).toBe('b1')
   })
 
-  it('falls back to the project when the open book is deleted', async () => {
+  it('forgets the book when it is deleted', async () => {
     const { result } = await opened('b2')
     act(() => { result.current.deleteOutlineNode('b2') })
     await waitFor(() => expect(result.current.activeBookId).toBeNull())

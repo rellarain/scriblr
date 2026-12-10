@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,8 @@ import { descendantsOf, buildChildIndex } from '../outlineTree'
 import { outlineNode, placing, plotNode } from '../plotTestWorkspace'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import DraftLevel from './DraftLevel'
+import { OpenChapterProvider } from './openChapter'
+import { ReviewConsole } from '../levels/projectConsoles'
 import { mockFetch } from '../../../../test/mockFetch'
 import { dragTile } from '../../../../test/tileDrag'
 import { makeWorkspace, type WorkspaceOverrides } from '../../../../test/makeWorkspace'
@@ -59,7 +61,8 @@ const PLOT: PlotNode[] = [
   plotNode('loose', 'plotpoint', 'line', { title: 'Not placed yet' }),
 ]
 
-function Harness({ chapterId = 'c1', console_ = 'page', spies }: { chapterId?: string; console_?: 'page' | 'pages'; spies: Record<string, ReturnType<typeof vi.fn>> }) {
+// `console_`: the Draft console (the page), the Review console (the chapter's formatted copy, R2), or both side by side sharing one draft.
+function Harness({ chapterId = 'c1', console_ = 'page', spies }: { chapterId?: string; console_?: 'page' | 'pages' | 'both'; spies: Record<string, ReturnType<typeof vi.fn>> }) {
   const [outlineNodes, setOutline] = useState<OutlineNode[]>(OUTLINE)
   const ref = useRef(outlineNodes)
   ref.current = outlineNodes
@@ -67,18 +70,21 @@ function Harness({ chapterId = 'c1', console_ = 'page', spies }: { chapterId?: s
   const w = makeWorkspace({
     activeProjectId: 'p1', activeProject: { createdAt: '2026-01-01T00:00:00Z', settings: { timeSystems: [], chapterWordCountTarget: 100 } },
     outlineNodes, plotNodes: PLOT, plotNodeById: new Map(PLOT.map(n => [n.id, n])),
-    activeBook: byId.get('b'), activeChapter: byId.get(chapterId), activeConsole: console_,
+    activeBook: byId.get('b'), activeChapter: byId.get(chapterId), activeChapterId: chapterId, activeConsole: 'shelf',
     activeBookChapters: descendantsOf(buildChildIndex(outlineNodes), 'b').filter(n => n.kind === 'chapter'),
-    levelHueOf: () => 200, levelTintOf: () => 'hsl(200, 30%, 50%)', hueCentreOf: () => null, hueSliderOf: () => ({ hue: 200, centre: null, range: 360, onChange: vi.fn() }), highlightedPointId: null,
+    levelHueOf: () => 200, levelTintOf: () => 'hsl(200, 30%, 50%)', levelFillOf: () => 'hsl(200, 60%, 40%)', hueCentreOf: () => null, hueSliderOf: () => ({ hue: 200, centre: null, range: 360, onChange: vi.fn() }), highlightedPointId: null,
     saveStatus: { dirty: false, saving: false, error: undefined, lastSavedAt: null }, saveNow: async () => {}, saveCountdown: { nextSaveAt: null, wait: null }, history: { canUndo: () => false, canRedo: () => false, undo: () => {}, redo: () => {} }, flushAll: () => {},
     updateOutlineNode: (id: string, patch: Partial<OutlineNode>) => setOutline(prev => prev.map(n => (n.id === id ? { ...n, ...patch } : n))),
     addOutlineNode: spies.addOutlineNode as WriterWorkspace['addOutlineNode'], selectChapter: spies.selectChapter, showDraft: spies.showDraft, showPreview: spies.showPreview,
     cyclePlotAwareness: vi.fn(),
   })
-  return <DraftLevel w={w} pagesComponent="reaction" onPagesComponent={() => {}} />
+  const review = <ReviewConsole w={w} pagesComponent="reaction" onPagesComponent={() => {}} />
+  if (console_ === 'pages') return review
+  if (console_ === 'both') return <OpenChapterProvider projectId="p1" chapterId={chapterId}><DraftLevel w={w} />{review}</OpenChapterProvider>
+  return <DraftLevel w={w} />
 }
 
-function setup(props: { chapterId?: string; console_?: 'page' | 'pages' } = {}) {
+function setup(props: { chapterId?: string; console_?: 'page' | 'pages' | 'both' } = {}) {
   const spies = { addOutlineNode: vi.fn(() => 'free1'), selectChapter: vi.fn(), showDraft: vi.fn(), showPreview: vi.fn() }
   const view = render(<Harness {...props} spies={spies} />)
   return { spies, user: userEvent.setup(), ...view }
@@ -165,10 +171,11 @@ describe('Draft level: the chapter tile', () => {
     expect(within(stats).getByText('2 scenes')).toBeTruthy()
   })
 
-  it('keeps the tools (save, Draft | Preview) in the tile, and no Publish until WUI v2', () => {
+  it('keeps the tools (save, Review) in the tile, and no Publish until WUI v2', () => {
     setup()
     expect(within(tile()).queryByRole('button', { name: 'Publish chapter' })).toBeNull()
-    expect(within(tile()).getByRole('group', { name: 'Chapter view' })).toBeTruthy()
+    expect(within(tile()).getByRole('button', { name: 'Review' })).toBeTruthy()
+    expect(within(tile()).queryByRole('group', { name: 'Chapter view' })).toBeNull() // no Draft | Preview: the preview is Review's (R2)
   })
 })
 
@@ -227,12 +234,9 @@ describe('Draft level: the right page tiles', () => {
     expect(top('draft')).toBe(0)
   })
 
-  it('names the draft tile for what it shows: Draft or Preview', () => {
+  it('names the draft tile Draft', () => {
     setup()
     expect(sectionOf('draft').querySelector('.wrTabTileTitle')?.textContent?.trim()).toBe('Draft')
-    cleanup()
-    setup({ console_: 'pages' })
-    expect(sectionOf('draft').querySelector('.wrTabTileTitle')?.textContent?.trim()).toBe('Preview')
   })
 })
 
@@ -281,31 +285,38 @@ describe('Draft level: the right page', () => {
   })
 })
 
-describe('Draft level: Draft | Preview', () => {
-  it('has Preview off until there is something to preview', () => {
+describe('Draft and Review (R2: the formatted copy is the Review console\'s)', () => {
+  it('has Review off until there is something to review', () => {
     setup()
-    expect((screen.getByRole('button', { name: 'Preview' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(within(screen.getByRole('group', { name: 'Chapter view' })).getByRole('button', { name: 'Draft' }).getAttribute('aria-pressed')).toBe('true')
+    expect((within(tile()).getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('asks for the preview from its button once there is draft text', async () => {
+  it('opens the Review console from its button once there is draft text', async () => {
     INITIAL.bodies = { m1: 'The ice gave way beneath the pier.' }
     const { user, spies } = setup()
-    await user.click(screen.getByRole('button', { name: 'Preview' }))
+    await user.click(within(tile()).getByRole('button', { name: 'Review' }))
     expect(spies.showPreview).toHaveBeenCalled()
   })
 
-  it('shows the preview in place of the right page, with its tools, and goes back to the draft', async () => {
+  it('shows the formatted copy in the Review console, with its tools', () => {
     INITIAL.bodies = { m1: 'The ice gave way beneath the pier.' }
-    const { user, spies } = setup({ console_: 'pages' })
+    setup({ console_: 'pages' })
     const pane = document.querySelector<HTMLElement>('.wrPreviewPane')!
     expect(within(pane).getByText('The ice gave way beneath the pier.')).toBeTruthy()
     expect(within(pane).getByRole('button', { name: 'Reaction' })).toBeTruthy()
     expect(within(pane).queryByLabelText('Version')).toBeNull() // published copies come with publishing, in WUI v2
-    // The tile stays.
-    expect(within(tile()).getByLabelText('Chapter 1').textContent).toBe('1') // the number badge
-    await user.click(within(screen.getByRole('group', { name: 'Chapter view' })).getByRole('button', { name: 'Draft' }))
-    expect(spies.showDraft).toHaveBeenCalled()
+  })
+
+  it('shares one draft between the Draft and Review consoles: what is typed in one is in the other at once', async () => {
+    const { user } = setup({ console_: 'both' })
+    await user.type(within(right()).getByLabelText('Moment 1 draft'), 'The pier groaned.')
+    expect(within(document.querySelector<HTMLElement>('.wrPreviewPane')!).getByText('The pier groaned.')).toBeTruthy()
+  })
+
+  it('says what to do when no chapter is open', () => {
+    const spies = { addOutlineNode: vi.fn(), selectChapter: vi.fn(), showDraft: vi.fn(), showPreview: vi.fn() }
+    render(<Harness chapterId="none" console_="pages" spies={spies} />)
+    expect(screen.getByText('Open a chapter from the Outline or the Draft to review it.')).toBeTruthy()
   })
 
   it("lays the preview out as the book's preview formatting says, and by default as the preview's own look", () => {
@@ -343,11 +354,11 @@ describe('Draft level: Draft | Preview', () => {
     expect(bar('Like').querySelectorAll('svg')).toHaveLength(0)
   })
 
-  it('keeps the tile and takes the cards away when previewing', () => {
+  it('shows only the formatted copy in Review: no draft cards, no chapter tile', () => {
     INITIAL.bodies = { m1: 'Some text' }
     setup({ console_: 'pages' })
     expect(document.querySelector('.wrDraftCards')).toBeNull()
-    expect(document.querySelector('.wrChapterTile')).not.toBeNull()
+    expect(document.querySelector('.wrChapterTile')).toBeNull()
   })
 })
 

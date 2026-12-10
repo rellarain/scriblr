@@ -13,8 +13,6 @@ import { makeWorkspace, type WorkspaceOverrides } from '../../../../test/makeWor
 
 // The consoles inside the levels (tile grids, editors) have their own tests; here
 // they are stand-ins so this file exercises the frame itself.
-vi.mock('../outline/OutlineMax', () => ({ default: () => <div>book console</div> }))
-vi.mock('../draft/DraftLevel', () => ({ default: ({ w }: { w: { activeConsole: string } }) => <div>{w.activeConsole === 'pages' ? 'pages console' : 'page console'}</div> }))
 vi.mock('./dashTabs', () => ({
   useDashTabs: (_w: unknown, size: string) => ({
     headerExtras: size === 'min' ? null : <div>dash tabs</div>,
@@ -27,17 +25,8 @@ vi.mock('./projectTabs', () => ({
     body: size === 'min' ? null : <div>project console ({size})</div>,
   }),
 }))
-vi.mock('./outlineTabs', () => ({
-  useOutlineTabs: (_w: unknown, size: string) => ({
-    headerExtras: size === 'min' ? null : <div>outline tabs</div>,
-    body: size === 'min' ? null : <div>outline mid</div>,
-    isOpen: () => true,
-  }),
-  NoBook: () => <div>no book</div>,
-}))
 vi.mock('./levelMins', () => ({
   DashMin: ({ children }: { children?: ReactNode }) => <div>dash min{children}</div>,
-  OutlineMin: () => <div>outline min</div>,
 }))
 vi.mock('./levelBodies', () => ({
   ProjectMin: () => <div>project spines</div>,
@@ -72,73 +61,51 @@ const renderWithToggle = (w: WriterWorkspace) => render(<><SidebarToggle /><Writ
 const setWindowWidth = (width: number) => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: width }) }
 
 describe('WriterLevels', () => {
-  it('shows each focus as its own set of level sizes', () => {
+  it('shows each focus as its own set of level sizes: the Dash, or the open project (the Book and Draft levels are gone, R2)', () => {
     const { unmount } = renderLevels(workspace('shelves'))
     expect(levelsOf()).toEqual(['dash:max', 'project:min'])
     expect(screen.getByText('project tiles')).toBeTruthy()
     unmount()
 
-    const second = renderLevels(workspace('shelf'))
+    renderLevels(workspace('shelf'))
     expect(levelsOf()).toEqual(['dash:mid', 'project:max'])
     expect(screen.getByText('project console (max)')).toBeTruthy()
-    second.unmount()
-
-    const third = renderLevels(workspace('book'))
-    expect(levelsOf()).toEqual(['dash:min', 'project:mid', 'outline:max'])
-    expect(screen.getByText('book console')).toBeTruthy()
-    third.unmount()
-
-    renderLevels(workspace('page'))
-    expect(levelsOf()).toEqual(['dash:min', 'project:min', 'outline:mid', 'draft:max'])
-    expect(screen.getByText('page console')).toBeTruthy()
-    expect(screen.getByText('outline mid')).toBeTruthy()
-    expect(screen.getByText('project spines')).toBeTruthy()
   })
 
-  it('shows Preview in the Draft level when the Pages console is open', () => {
-    renderLevels(workspace('pages'))
-    expect(screen.getByText('pages console')).toBeTruthy()
-    expect(screen.queryByText('page console')).toBeNull()
+  it('titles the project level with the open project', () => {
+    renderLevels(workspace('shelf'))
+    expect(screen.getByRole('region', { name: 'The Ashfall Cycle (max)' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /Cold Harbor/ })).toBeNull()
   })
 
-  it("titles the levels with the open project, book and chapter", () => {
-    renderLevels(workspace('page'))
-    expect(screen.getByRole('region', { name: 'The Ashfall Cycle (min)' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Cold Harbor (mid)' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Chapter 1 · The Harbor Master (max)' })).toBeTruthy()
-  })
-
-  it("promotes a level when its title is clicked", async () => {
+  it('promotes a level when its title is clicked', async () => {
     const user = userEvent.setup()
-    const w = workspace('page')
-    renderLevels(w)
+    const w = workspace('shelf')
+    const { unmount } = renderLevels(w)
     await user.click(screen.getByRole('button', { name: 'Writer Dashboard' }))
     expect(w.showDash).toHaveBeenCalledOnce()
-    await user.click(screen.getByRole('button', { name: 'The Ashfall Cycle' }))
-    expect(w.showProject).toHaveBeenCalledOnce()
-    await user.click(screen.getByRole('button', { name: 'Cold Harbor' }))
-    expect(w.openBook).toHaveBeenCalledWith('b1')
+    unmount()
+    const dash = workspace('shelves', { hasOpenProject: true })
+    renderLevels(dash)
+    expect(screen.queryByRole('button', { name: 'Writer Dashboard' })).toBeNull() // the focused level's title is not a link
   })
 
-  it("opens a Min level to Mid from its header strip, and minimizes it again with the chevron", async () => {
+  it('opens the Dash from Mid to Min with its chevron, and back', async () => {
     const user = userEvent.setup()
-    renderLevels(workspace('page'))
-    const project = screen.getByRole('region', { name: 'The Ashfall Cycle (min)' })
-    await user.click(within(project).getByRole('button', { name: 'Expand The Ashfall Cycle' }))
-    expect(levelsOf()).toEqual(['dash:min', 'project:mid', 'outline:mid', 'draft:max'])
-    expect(screen.getByText('project console (mid)')).toBeTruthy()
-
-    await user.click(screen.getByRole('button', { name: 'Minimize The Ashfall Cycle' }))
-    expect(levelsOf()).toEqual(['dash:min', 'project:min', 'outline:mid', 'draft:max'])
+    renderLevels(workspace('shelf'))
+    await user.click(screen.getByRole('button', { name: 'Minimize Writer Dashboard' }))
+    expect(levelsOf()).toEqual(['dash:min', 'project:max'])
+    await user.click(screen.getByRole('button', { name: 'Expand Writer Dashboard' }))
+    expect(levelsOf()).toEqual(['dash:mid', 'project:max'])
   })
 
   it("remembers a level's own Min/Mid choice across reloads", async () => {
     const user = userEvent.setup()
-    const first = renderLevels(workspace('page'))
-    await user.click(screen.getByRole('button', { name: 'Expand Writer Dashboard' }))
+    const first = renderLevels(workspace('shelf'))
+    await user.click(screen.getByRole('button', { name: 'Minimize Writer Dashboard' }))
     first.unmount()
-    renderLevels(workspace('page'))
-    expect(levelsOf()[0]).toBe('dash:mid')
+    renderLevels(workspace('shelf'))
+    expect(levelsOf()[0]).toBe('dash:min')
   })
 
   describe('the project shelves in the collapsed Dash', () => {
@@ -155,46 +122,28 @@ describe('WriterLevels', () => {
       expect(within(dash()).getByText('project tiles')).toBeTruthy()
     })
 
-    it('shows only the facts beside an open book or chapter, where the Project tile has the open project\'s shelf', () => {
-      const { unmount } = renderLevels(workspace('book'))
-      expect(dash().dataset.size).toBe('min')
-      expect(within(dash()).getByText('dash min')).toBeTruthy()
-      expect(screen.queryByText('project tiles')).toBeNull()
-      expect(dash()).not.toHaveClass('wrDashShelves')
-      unmount()
-
-      renderLevels(workspace('page'))
-      expect(within(dash()).getByText('dash min')).toBeTruthy()
-      expect(screen.queryByText('project tiles')).toBeNull()
-      expect(screen.getByText('project spines')).toBeTruthy()
-    })
   })
 
-  it("tints each level from its own hue: project, book and chapter (the Dash keeps the theme's)", () => {
-    renderLevels(workspace('page', { projectHue: 150, levelHueOf: () => 280 } as Partial<WriterWorkspace>))
+  it("tints the project level from the project's hue (the Dash keeps the theme's)", () => {
+    renderLevels(workspace('shelf', { projectHue: 150 } as Partial<WriterWorkspace>))
     const hueOf = (level: string) => document.querySelector<HTMLElement>(`[data-level="${level}"]`)!.style.getPropertyValue('--wr-level-h')
     expect(hueOf('dash')).toBe('')
     expect(hueOf('project')).toBe('150')
-    expect(hueOf('outline')).toBe('280') // the book's, as the workspace works it out (its own, else the project's)
-    expect(hueOf('draft')).toBe('280')
   })
 
-  it("gives each tinted level a flat fill, a little less loud than the accent, the Draft's from its chapter", () => {
-    renderLevels(workspace('page', { projectHue: 150 } as Partial<WriterWorkspace>))
+  it('gives the project level a flat fill, a little less loud than the accent', () => {
+    renderLevels(workspace('shelf', { projectHue: 150 } as Partial<WriterWorkspace>))
     const fillOf = (level: string) => document.querySelector<HTMLElement>(`[data-level="${level}"]`)!.style.getPropertyValue('--wr-level-fill')
     expect(fillOf('dash')).toBe('') // the Dash falls back to the theme hue at the same saturation (in the stylesheet)
     expect(fillOf('project')).toBe(fillColorCss(150))
     expect(fillOf('project')).toMatch(/^hsl\(150, calc\(var\(--color-accent-s\) \* 0\.62\), clamp\(0%, calc\(var\(--color-accent-l\) - 8%\), [\d.]+%\)\)$/)
-    expect(fillOf('outline')).toContain('hsl(280, calc(var(--color-accent-s) * 0.62)')
-    expect(fillOf('draft')).toBe('hsl(280, 60%, 40%)') // the chapter's own, from the workspace
   })
 
-  it("sets the text colour of each level from its fill: white, and the zone's own on the Draft paper", () => {
-    renderLevels(workspace('page', { projectHue: 150 } as Partial<WriterWorkspace>))
+  it('sets white text on both levels', () => {
+    renderLevels(workspace('shelf', { projectHue: 150 } as Partial<WriterWorkspace>))
     const onAccent = (level: string) => document.querySelector<HTMLElement>(`[data-level="${level}"]`)!.style.getPropertyValue('--on-accent')
     expect(onAccent('project')).toBe('#ffffff')
     expect(onAccent('dash')).toBe('#ffffff')
-    expect(onAccent('draft')).toBe('')
   })
 
   it('keeps the project shelves beside the Dash with no Min/Mid toggle', () => {

@@ -18,39 +18,24 @@ import { V2_FEATURES } from '../../../../features'
 import { Placeholder } from '../shared'
 import SplitArea from '../SplitArea'
 import { SideColumn, SideSplit } from '../../../../components/SideColumn'
-import { useChapterDraft } from '../useChapterDraft'
-import { usePublications } from '../usePublications'
+import { WithOpenChapter, type ChapterDraft, type ChapterPublications } from './openChapter'
 import { countWords } from '../wordCount'
 import ChapterPoints from './ChapterPoints'
 import ChapterItems from '../items/ChapterItems'
 import ChapterTile from './ChapterTile'
 import DraftCards from './DraftCards'
 import StyleAidsSettings from './StyleAidsSettings'
-import PreviewPane from './PreviewPane'
 import { chapterHasDraft } from './draftModel'
 
-// Draft | Preview, at the top right of the page. Preview is only available once there is
-// draft text to preview.
-export function DraftPreviewToggle({ preview, hasDraft, onDraft, onPreview }: {
-  preview: boolean
-  hasDraft: boolean
-  onDraft: () => void
-  onPreview: () => void
-}) {
-  // Icons only; the selected one expands to show its name.
+// The chapter's formatted copy is the Review console's (the four consoles, R2): this opens it there. Only once there is draft text to read.
+function ReviewButton({ hasDraft, onReview }: { hasDraft: boolean; onReview: () => void }) {
+  const label = hasDraft ? 'Review: the chapter as a reader sees it' : 'Write some draft text to review it'
   return (
-    <div className="wrSegmented" role="group" aria-label="Chapter view">
-      <button type="button" title="Draft" aria-label="Draft" aria-pressed={!preview} className={!preview ? 'wrSegBtn wrSegBtn--active' : 'wrSegBtn'} onClick={onDraft}>
-        <DraftIcon size={16} /><span className="wrSegLabel">Draft</span>
+    <span className="wrTabBar">
+      <button type="button" className="wrTabBtn" disabled={!hasDraft} aria-label="Review" title={label} onClick={onReview}>
+        <EyeIcon size={18} />
       </button>
-      <button
-        type="button" disabled={!hasDraft && !preview} aria-label="Preview" aria-pressed={preview}
-        title={hasDraft || preview ? 'Preview' : 'Write some draft text to preview it'}
-        className={preview ? 'wrSegBtn wrSegBtn--active' : 'wrSegBtn'} onClick={onPreview}
-      >
-        <EyeIcon size={16} /><span className="wrSegLabel">Preview</span>
-      </button>
-    </div>
+    </span>
   )
 }
 
@@ -60,7 +45,7 @@ const DRAFT_LAYOUT: SplitNode = {
   b: { dir: 'col', ratio: 0.18, a: { id: 'points' }, b: { dir: 'row', ratio: 0.66, a: { id: 'draft' }, b: { id: 'items' } } },
 }
 
-const DRAFT_HELP_FALLBACK = 'The Draft level is the open chapter as an open book: write each moment in its card, and switch to Preview to read the chapter as it will be published.'
+const DRAFT_HELP_FALLBACK = 'The Draft console is the open chapter as an open book: write each moment in its card, and open Review to read the chapter as it will be published.'
 
 // The Draft level's Help and Settings (the shell's round 2, SR4): help, then the gear, at the end of the chapter tile's tools (the chapter tile is the
 // level's header). Pressed, it opens as a column, the full height of the page, along its right side, the tiles narrowing beside it (round 3, SC1);
@@ -77,24 +62,19 @@ function DraftPanelButtons({ band, onBand }: { band: DraftBand | null; onBand: (
   )
 }
 
-// The Draft level at Max: the open chapter as an open book: the left page, which is just the strip of
-// paper under the other levels' tiles, the crease beside it, and the right page, which holds three tiles on a
-// split grid (drag a title bar to move one, a divider to resize; remembered): the chapter title tile (what the
-// chapter is, and the page tools), the chapter's plotpoints and its draft (or, from the toggle, its preview or
-// its settings or help), with the arcs' and chapters' tabs on the edge.
-function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
+// The Draft console (until R5 makes it the drafting tool): the open chapter as an open book: the left page, a strip of paper, the crease beside it,
+// and the right page, which holds the tiles on a split grid (drag a title bar to move one, a divider to resize; remembered): the chapter title tile
+// (what the chapter is, and the page tools), the chapter's plotpoints, its draft and its items, with the arcs' and chapters' tabs on the edge.
+function DraftPage({ w, chapter, draft, pubs }: {
   w: WriterWorkspace
   chapter: OutlineNode
-  pagesComponent: string
-  onPagesComponent: (key: string) => void
+  draft: ChapterDraft
+  pubs: ChapterPublications
 }) {
   // The tiles the user turned off in the rail; and the band open over the page (its Settings or Help), for this visit.
   const [closed, setClosed] = useStoredState<string[]>('scriblr.writer.draft.closed', [])
   const [band, setBand] = useState<DraftBand | null>(null)
   const setClosedTile = (id: string, off: boolean) => setClosed(prev => (off ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter(x => x !== id)))
-  const draft = useChapterDraft(w.activeProjectId, chapter.id)
-  const pubs = usePublications(w.activeProjectId, chapter.id)
-  const preview = w.activeConsole === 'pages'
   const hasDraft = chapterHasDraft(draft.bodies)
   const chapterWords = useMemo(() => Object.values(draft.bodies).reduce((sum, body) => sum + countWords(body), 0), [draft.bodies])
   const meta: ChapterMeta = chapterDatesOf(chapter, w.activeProject, hasDraft ? draft.editedAt : null, pubs.publications)
@@ -159,7 +139,7 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
                               onPublish={async () => { await Promise.all([w.saveNow(), draft.flush()]); await pubs.publish() }}
                             />
                           )}
-                          <DraftPreviewToggle preview={preview} hasDraft={hasDraft} onDraft={w.showDraft} onPreview={w.showPreview} />
+                          <ReviewButton hasDraft={hasDraft} onReview={w.showPreview} />
                           <DraftPanelButtons band={band} onBand={setBand} />
                         </>
                       )}
@@ -171,10 +151,8 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
                   children: <ChapterPoints w={w} chapter={chapter} />,
                 },
                 {
-                  id: 'draft', title: preview ? 'Preview' : 'Draft', Icon: preview ? EyeIcon : DraftIcon, bodyClassName: 'wrDraftTileBody wrDraftTileBody--flush',
-                  children: preview
-                    ? <PreviewPane w={w} chapter={chapter} draft={draft} pubs={pubs} component={pagesComponent} onComponent={onPagesComponent} />
-                    : <div className="wrSpreadScroll"><DraftCards w={w} chapter={chapter} draft={draft} /></div>,
+                  id: 'draft', title: 'Draft', Icon: DraftIcon, bodyClassName: 'wrDraftTileBody wrDraftTileBody--flush',
+                  children: <div className="wrSpreadScroll"><DraftCards w={w} chapter={chapter} draft={draft} /></div>,
                 },
                 {
                   // The chapter's items, beside the draft (items/ChapterItems.tsx).
@@ -196,10 +174,14 @@ function DraftPage({ w, chapter, pagesComponent, onPagesComponent }: {
   )
 }
 
-function DraftLevel({ w, pagesComponent, onPagesComponent }: { w: WriterWorkspace; pagesComponent: string; onPagesComponent: (key: string) => void }) {
+function DraftLevel({ w }: { w: WriterWorkspace }) {
   const chapter = w.activeChapter
-  if (!chapter) return <Placeholder title="Chapter" body="Open a chapter from the book editor to draft it." />
-  return <DraftPage key={chapter.id} w={w} chapter={chapter} pagesComponent={pagesComponent} onPagesComponent={onPagesComponent} />
+  if (!chapter) return <Placeholder title="Chapter" body="Open a chapter from the Outline to draft it." />
+  return (
+    <WithOpenChapter projectId={w.activeProjectId} chapterId={chapter.id}>
+      {({ draft, pubs }) => <DraftPage key={chapter.id} w={w} chapter={chapter} draft={draft} pubs={pubs} />}
+    </WithOpenChapter>
+  )
 }
 
 export default DraftLevel

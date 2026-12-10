@@ -40,6 +40,16 @@
     &:hover::after, &--active::after { opacity: 1; }
     &--left { right: auto; left: -8px; }
   }
+  // A book's or a chapter's own panel inside one of the project's consoles (the four consoles, R2: levels/projectConsoles.tsx): the look its level
+  // had, filling the tile. The chapter's is paper: the book's colour, very light by day and deeper (never black) at night.
+  .wrConsoleLevel { flex: 1 1 auto; min-height: 0; height: 100%; }
+  .wrConsoleLevel.wrLevel--draft {
+    color: var(--wr-ink);
+    --wr-canvas: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--paper-l) - 12% * var(--paper-dir)));
+    background: var(--wr-canvas);
+  }
+  .wrShelfBookBody { padding: 0; overflow: hidden; }
+  .wrReviewCopy { padding: var(--space-4); overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   // Outline focus: the book panel runs to the top, bottom and right edges (the tile column keeps its margin).
   .wrLevels--focus-outline { padding: 0 0 0 var(--space-3); > .wrLevelsSide { padding: var(--space-3) 0; box-sizing: border-box; } }
   .wrLevels--focus-dash .wrLevel--dash { flex: 2 1 0; }
