@@ -72,8 +72,19 @@ From the user's word ("move the project tile in WUI into WUI Settings in the hea
 
 | Part | Round 3 |
 |---|---|
-| **Settings and Help as a column** | A level's gear (or help button) opens its Settings (or Help) as **one column, the full height of the level's body, along its right side**, in place of the band that grew under the header. The tiles **narrow beside it** (nothing goes under or over them); in a level too narrow for both, the column takes the body. Its title bar has the gear or help icon, what it is, and **Close**; the button again, Close or Escape folds it. **One at a time**: with Help open, the gear swaps it for Settings. On **every Writer level** (the Dashboard, the Shelf level, the Book level and the Draft level), in **Learning** and in the **Reader**. The User panel (the drawer) and HUI's and AUI's panels keep their header bands: each is one column already. |
+| **Settings and Help as a column** | A level's gear (or help button) opens its Settings (or Help) as **one column, the full height of the level's body, along its right side**, in place of the band that grew under the header. The tiles **narrow beside it** (nothing goes under or over them); in a level too narrow for both, the column takes the body. Its title bar has the gear or help icon, what it is, and **Close**; the button again, Close or Escape folds it. **One at a time**: with Help open, the gear swaps it for Settings. On **every Writer level** (the Dashboard, the Shelf level, the Book level and the Draft level), in **Learning** and in the **Reader**. The User panel and HUI's and AUI's panels followed in the round's second part (below). |
 | **The Shelf level's Project console in its Settings** | The Shelf level's **Project** tab goes (Plot and Outline stay). Its Settings holds, stacked in one scroll: the project's own settings first (**Time systems**), then the Project console's **Summary**, **Plan** and **Analytics**, and **Delete project** last. The Dashboard keeps its own Project tab (the account's, the projects' and the template's plans). |
+
+### Round 3, part 2 (2026-12-09): the panels' Settings and Help as a column
+
+From the user's word ("put the UUI, HUI and AUI settings in the column too"), a round of questions and the mockup on the WUI v1 canvas's page **Shell: the panels' settings and help in a column (12/9)** (five boards), approved 2026-12-09. Slices PC1 to PC3 in the roadmap.
+
+| Part | Round 3, part 2 |
+|---|---|
+| **The User panel** | Its gear and Help open as the column along the right of the drawer, the full height under its title row, in place of the band; the consoles narrow beside it. Its Settings stack each console's (Dashboard, then Account). |
+| **The Schedule console's gear** | The Writer's Schedule console (the Dashboard's Schedule tab, a project's schedule) opens its settings (the week, the facet colours, the planner, rest days) as the column along its right side, its tiles narrowing beside it. The Schedule drawer (the account's calendar on the Clock) has no settings of its own. |
+| **HUI's and AUI's panels** | The panel's gear and Help open the column **inside the panel, always on its right**: it takes one of the panel's 300px columns and the consoles narrow into the rest; the panel keeps its size. In a panel one column wide it **covers the consoles** until it closes; with no console open it takes the panel. The header keeps Help and the gear; the band under it goes. |
+| **A console's own Help** | The Help button in a Helper or Admin console's title bar opens that console's help in the panel's column (titled with the console's name), not in a band under the title bar; its button stays pressed while it shows. The panel's Help, its Settings and a console's Help share the one column: opening one swaps out the other. |
 
 ## Left for later rounds
 
