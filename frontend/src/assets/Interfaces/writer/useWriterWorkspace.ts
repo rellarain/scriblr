@@ -1,6 +1,7 @@
 import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
 import { requestTab } from './levels/levelNav'
+import { reviewChapterCopy } from './review/reviewNav'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   BookProgress, FlagType, NodeFlag, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, ProjectIndex, TimeSystem,
@@ -654,9 +655,11 @@ export function useWriterWorkspace() {
   }
 
   // The open chapter's formatted copy, in the Review console.
+  // The open chapter's formatted copy, in the Review console (its own pick moved to the chapter).
   function showPreview() {
     flushAll()
     if (!activeChapterId) return
+    reviewChapterCopy(activeProjectId, activeChapterId)
     setView('project')
     requestTab(PROJECT_LEVEL, 'review')
   }

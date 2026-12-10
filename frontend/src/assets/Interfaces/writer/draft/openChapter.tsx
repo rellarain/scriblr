@@ -15,6 +15,8 @@ export type ChapterDraft = ReturnType<typeof useChapterDraft>
 export type ChapterPublications = ReturnType<typeof usePublications>
 export type FreePick = { kind: 'book' | 'project'; id: string }
 export interface OpenChapter {
+  // The chapter `draft` and `pubs` are of (the workspace's open chapter).
+  chapterId: string | null
   draft: ChapterDraft
   pubs: ChapterPublications
   // The free draft on the Draft console's page (`freeKey` its key), or null while the page is the open chapter's.
@@ -55,7 +57,7 @@ export function OpenChapterProvider({ projectId, chapterId, projectFreeId = null
   const pick: FreePick | null = !outlined ? { kind: 'project', id: projectFreeId ?? fresh } : freePick
   const free = useChapterDraft(projectId, pick?.id ?? null)
   return (
-    <OpenChapterContext.Provider value={{ draft, pubs, free, freeKey: pick?.id ?? null, freeKind: pick?.kind ?? null, freePick, setFreePick }}>
+    <OpenChapterContext.Provider value={{ chapterId, draft, pubs, free, freeKey: pick?.id ?? null, freeKind: pick?.kind ?? null, freePick, setFreePick }}>
       {children}
     </OpenChapterContext.Provider>
   )
@@ -66,10 +68,10 @@ export function useOpenChapter(): OpenChapter | null {
   return useContext(OpenChapterContext)
 }
 
-// What `children` is given: the shared open chapter, or one of its own for this chapter when there is none to share.
+// What `children` is given: the shared open chapter when it is this one, or one of its own for this chapter (none to share, or Review's own pick).
 export function WithOpenChapter({ projectId, chapterId, children }: { projectId: string | null; chapterId: string; children: (open: OpenChapter) => ReactNode }) {
   const shared = useOpenChapter()
-  if (shared) return <>{children(shared)}</>
+  if (shared && shared.chapterId === chapterId) return <>{children(shared)}</>
   return (
     <OpenChapterProvider projectId={projectId} chapterId={chapterId}>
       <OpenChapterContext.Consumer>{open => children(open!)}</OpenChapterContext.Consumer>

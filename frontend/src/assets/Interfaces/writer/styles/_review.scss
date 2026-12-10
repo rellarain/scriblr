@@ -1,0 +1,64 @@
+// The Review console (the four consoles, R6: review/ReviewConsole.tsx, levels/projectConsoles.tsx): its pick pane (the Draft's outline pane's
+// look: _draft-console.scss), then the picked level's tabs and the two jump buttons, then the tab. All on the level's own opaque fill in its ink:
+// the tabs and buttons lift with washes of that ink, the cells of the passes' table are the fill a step deeper (opaque), never a mix.
+.wr {
+  .wrReviewConsole { flex: 1 1 auto; height: 100%; min-width: 0; min-height: 0; display: flex; container-type: inline-size; }
+  .wrReviewTool { flex: 1 1 auto; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; gap: var(--space-3); }
+  .wrTabPane--console > .wrReviewConsole > .wrReviewTool { padding: var(--space-4); }
+  .wrReviewMain { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); color: var(--level-ink); }
+  .wrReviewHead { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+  .wrReviewTabs {
+    flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--space-1);
+    > button {
+      min-height: 28px; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-button); background: var(--level-wash-lo); color: var(--level-ink);
+      font: inherit; font-size: var(--text-ui); font-weight: 700; cursor: pointer;
+      &:hover { background: var(--level-wash); }
+      &.on { background: var(--level-wash); box-shadow: inset 0 -2px 0 var(--user-accent, var(--accent)); }
+      &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
+    }
+  }
+  .wrReviewJumps { flex: 0 0 auto; display: flex; gap: var(--space-2); margin-left: auto; }
+  .wrReviewJump {
+    display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-button);
+    background: transparent; color: var(--level-ink); box-shadow: inset 0 0 0 1px var(--level-line); font: inherit; font-size: var(--text-small); font-weight: 700; cursor: pointer;
+    &:hover:not(:disabled) { background: var(--level-wash-lo); }
+    &:disabled { opacity: 0.55; cursor: default; }
+    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
+  }
+  .wrReviewBody { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .wrReviewPad {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    display: flex; flex-direction: column; gap: var(--space-5);
+  }
+  // The export tool on the day paper: the page's ink on its own light ground; its plain buttons the page ink on the chapter's highlight, as in the
+  // formatted copy (the level's white wash cannot sit on paper).
+  .wrReviewSheet {
+    flex: 0 0 auto; overflow: visible; padding: var(--space-5) var(--space-6);
+    .wrSmallBtn:not(.wrSmallBtn--accent) { color: var(--wr-ink); background: var(--wr-hl); &:hover:not(:disabled) { background: var(--wr-hl-selected); } }
+  }
+  .wrReviewSecHead { margin: 0; font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--level-ink-soft); }
+  .wrReviewPasses { display: flex; flex-direction: column; gap: var(--space-3); }
+
+  // Each chapter of the book against each pass (ReviewPasses.tsx): a cell a step deeper than the fill, the accent's bar at its left when the chapter
+  // is through the pass (no flag of its kinds open, read while it ran).
+  .wrChapterPasses { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  .wrPassTable {
+    width: 100%; border-collapse: separate; border-spacing: 2px; font-size: var(--text-ui); color: var(--level-ink);
+    th, td { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; }
+    thead th { font-size: var(--text-small); font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--level-ink-soft); }
+    tbody th { font-weight: 700; background: var(--wr-fill-2); }
+  }
+  .wrPassCell {
+    background: var(--wr-fill-2);
+    > span, > small { display: block; }
+    > small { font-size: var(--text-small); color: var(--level-ink-soft); }
+    &--done { box-shadow: inset 3px 0 0 var(--user-accent, var(--accent)); }
+    &--later { font-style: italic; color: var(--level-ink-soft); }
+  }
+
+  // A narrow Review: its pick pane above the tabs.
+  @container (max-width: 560px) {
+    .wrReviewTool { flex-direction: column; }
+    .wrReviewTool > .wrDraftNav { flex: 0 0 auto; max-height: 26%; }
+  }
+}

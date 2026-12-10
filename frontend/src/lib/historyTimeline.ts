@@ -56,6 +56,9 @@ export function chapterPlacesOf(nodes: OutlineNode[]): ChapterPlaces {
     name: id => {
       const c = byId.get(id)
       if (!c) return 'A chapter no longer in the outline'
+      // A book's and the project's free drafts keep their text (and their revisions) under the book's id, or their own (the four consoles, R5).
+      if (c.kind === 'book') return `${c.title.trim() || 'A book'} · its free draft`
+      if (c.kind === 'moment' && c.freeDraft) return 'The project’s free draft'
       return `Chapter ${number.get(id) ?? '?'}${c.title.trim() ? ` · ${c.title.trim()}` : ''}`
     },
     bookOf: id => up(id, 'book'),

@@ -33,6 +33,12 @@ describe('the chapters’ places', () => {
     expect(p.chapterOf('m2')).toBe('c2')
     expect(p.bookOf('m3')).toBe('b2')
   })
+
+  it('name the free drafts kept outside a chapter: a book\'s, under the book\'s id, and the project\'s', () => {
+    const p = chapterPlacesOf([...NODES, { ...node('pf', 'moment', null), freeDraft: true }])
+    expect(p.name('b1')).toBe('The Lantern Road · its free draft')
+    expect(p.name('pf')).toBe('The project’s free draft')
+  })
 })
 
 describe('the history’s items', () => {

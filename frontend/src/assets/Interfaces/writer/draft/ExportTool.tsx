@@ -6,7 +6,8 @@ import { useAccount } from '../../../../account/accountStore'
 import { ExportIcon } from '../../../icons'
 import { useStoredState } from '../shared'
 
-// The Preview's Export tool: the project, this book or this chapter, as a PDF, an EPUB or JSON, made by the backend
+// The Export tool (Review: the project's and a book's Export tabs, and the formatted copy's Export, the four consoles, R6): the project, this book
+// or this chapter (`only`: one of them, without the choice), as a PDF, an EPUB or JSON, made by the backend
 // (`GET /api/projects/{id}/export`, backend/app/api/export.py) and saved under a name made from the titles. The choices are remembered, but for
 // the About the author page (UUI U2), which is asked each time: at the end when the author profile has a bio or links, else none.
 
@@ -112,13 +113,16 @@ function Cards<K extends string>({ label, cards, chosen, onChoose }: {
   )
 }
 
-export function ExportTool({ projectId, projectTitle, bookCount, book, chapter }: {
+export function ExportTool({ projectId, projectTitle, bookCount, book, chapter = null, only }: {
   projectId: string
   projectTitle: string
   bookCount: number
-  // The chapter's book, with its place among the project's books; none for a chapter outside any book.
+  // The book (the chapter's, with its place among the project's books); none for the project alone or a chapter outside any book.
   book: (ExportTarget & { chapterCount: number }) | null
-  chapter: ExportTarget
+  // The chapter, if one is open.
+  chapter?: ExportTarget | null
+  // The one scope to export, the choice not shown.
+  only?: ExportScope
 }) {
   const [stored, setStored] = useStoredState<Partial<Choices>>('scriblr.writer.export', {})
   const c: Choices = { ...DEFAULTS, ...stored }
@@ -130,12 +134,13 @@ export function ExportTool({ projectId, projectTitle, bookCount, book, chapter }
   const [aboutChoice, setAbout] = useState<AboutAt | null>(null)
   const about: AboutAt = aboutChoice ?? (account && (account.bio.trim() || account.links.length) ? 'end' : 'none')
 
-  const scope: ExportScope = c.scope === 'book' && !book ? 'chapter' : c.scope
+  const offered = (key: ExportScope) => key === 'project' || (key === 'book' ? !!book : !!chapter)
+  const scope: ExportScope = only ?? (offered(c.scope) ? c.scope : chapter ? 'chapter' : book ? 'book' : 'project')
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const scopes: Array<{ key: ExportScope; name: string; detail: string }> = [
     { key: 'project', name: 'The project', detail: `${projectTitle || 'Untitled'} · ${plural(bookCount, 'book')}` },
     ...(book ? [{ key: 'book' as const, name: 'This book', detail: `Book ${book.number} · ${book.title || 'Untitled'} · ${plural(book.chapterCount, 'chapter')}` }] : []),
-    { key: 'chapter', name: 'This chapter', detail: `Chapter ${chapter.number} · ${chapter.title || 'Untitled'}` },
+    ...(chapter ? [{ key: 'chapter' as const, name: 'This chapter', detail: `Chapter ${chapter.number} · ${chapter.title || 'Untitled'}` }] : []),
   ]
 
   // A project of several books in PDF or EPUB: a file per book (in a zip) or one file with every book.
@@ -143,7 +148,7 @@ export function ExportTool({ projectId, projectTitle, bookCount, book, chapter }
   const zipped = perBook && c.split
   const base = scope === 'project' ? slug(projectTitle)
     : scope === 'book' && book ? slug(book.title)
-      : book ? `${slug(book.title)}-chapter-${chapter.number}` : slug(chapter.title)
+      : book && chapter ? `${slug(book.title)}-chapter-${chapter.number}` : slug(chapter?.title ?? projectTitle)
   const fileName = `${base}.${zipped ? 'zip' : c.format}`
 
   function options(): ExportOptions {
@@ -158,7 +163,7 @@ export function ExportTool({ projectId, projectTitle, bookCount, book, chapter }
     setBusy(true)
     setError(null)
     try {
-      const id = scope === 'project' ? undefined : scope === 'book' ? book?.id : chapter.id
+      const id = scope === 'project' ? undefined : scope === 'book' ? book?.id : chapter?.id
       await exportFile(projectId, { scope, id, format: c.format, options: options() }, fileName)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The export failed.')
@@ -172,7 +177,7 @@ export function ExportTool({ projectId, projectTitle, bookCount, book, chapter }
 
   return (
     <div className="wrExportTool">
-      <Cards label="What to export" cards={scopes} chosen={scope} onChoose={key => set({ scope: key })} />
+      {!only && <Cards label="What to export" cards={scopes} chosen={scope} onChoose={key => set({ scope: key })} />}
       <Cards label="Format" cards={FORMATS} chosen={c.format} onChoose={key => set({ format: key })} />
       <div className="wrExportOptions" role="group" aria-label="Options">
         <span className="wrLabel">Options</span>

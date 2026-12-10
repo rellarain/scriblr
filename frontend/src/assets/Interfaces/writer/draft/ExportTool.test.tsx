@@ -45,6 +45,23 @@ async function exportIt() {
 }
 
 describe('the Export tool', () => {
+  it("exports only the scope it is given, without the choice (Review's Project export and Book export, R6)", async () => {
+    tool({ only: 'book', chapter: null })
+    expect(screen.queryByRole('group', { name: 'What to export' })).toBeNull()
+    expect(screen.getByText('the-lantern-road.pdf')).toBeTruthy()
+    await exportIt()
+    expect(asked()).toMatchObject({ scope: 'book', id: 'b1' })
+    cleanup()
+    tool({ only: 'project', book: null, chapter: null })
+    expect(screen.getByText('harbour-lights.zip')).toBeTruthy()
+  })
+
+  it('offers no chapter when none is given', () => {
+    tool({ chapter: null })
+    expect(screen.queryByRole('button', { name: /This chapter/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /This book/ })).toBeTruthy()
+  })
+
   it('offers the project, this book and this chapter, and the three formats; this book as a PDF to begin with', () => {
     tool()
     expect(screen.getByRole('button', { name: /The project.*Harbour Lights · 3 books/ })).toBeTruthy()

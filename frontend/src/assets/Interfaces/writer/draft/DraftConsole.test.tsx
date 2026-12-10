@@ -338,7 +338,7 @@ describe("Settings' Draft section", () => {
   })
 })
 
-describe("Review console (until R6): the chapter's formatted copy", () => {
+describe("Review console: a chapter's formatted copy (its frame: review/ReviewConsole.test.tsx)", () => {
   it('shows the formatted copy, with its tools', () => {
     INITIAL.bodies = { m1: 'The ice gave way beneath the pier.' }
     setup({ view: 'review' })
@@ -352,24 +352,6 @@ describe("Review console (until R6): the chapter's formatted copy", () => {
     const { user } = setup({ view: 'both' })
     await user.type(within(page()).getByLabelText('Moment 1 draft'), 'The pier groaned.')
     expect(within(document.querySelector<HTMLElement>('.wrPreviewPane')!).getByText('The pier groaned.')).toBeTruthy()
-  })
-
-  it('shows the chapter or Compare, chosen at its top, and keeps the choice (R3)', async () => {
-    INITIAL.bodies = { m1: 'The ice gave way beneath the pier.' }
-    const { user, unmount } = setup({ view: 'review' })
-    const views = screen.getByRole('group', { name: 'What Review shows' })
-    expect(within(views).getByRole('button', { name: 'Chapter' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(within(views).getByRole('button', { name: 'Compare' }))
-    expect(screen.getByRole('region', { name: 'Plotlines to compare' })).toBeTruthy()
-    expect(document.querySelector('.wrPreviewPane')).toBeNull()
-    unmount()
-    setup({ view: 'review' })
-    expect(within(screen.getByRole('group', { name: 'What Review shows' })).getByRole('button', { name: 'Compare' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('says what to do when no chapter is open', () => {
-    setup({ chapterId: null, view: 'review' })
-    expect(screen.getByText('Open a chapter from the Outline or the Draft to review it.')).toBeTruthy()
   })
 
   it("lays the copy out as the book's preview formatting says, and by default as the preview's own look", () => {

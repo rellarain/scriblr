@@ -1,12 +1,11 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { ArcIcon, BarChartIcon, CalendarIcon, ClockIcon, PencilIcon, type IconProps } from '../../../icons'
+import { ArcIcon, CalendarIcon, ClockIcon, PencilIcon, type IconProps } from '../../../icons'
 import { useStoredState } from '../shared'
 import { ICON_PX } from '../schedule/IconBtn'
 import HueSlider from '../HueSlider'
 import HistoryTab from '../history/HistoryTab'
 import ProjectConsole from '../plan/ProjectConsole'
 import ScheduleConsole from '../schedule/ScheduleConsole'
-import ShelfAnalytics from './ShelfAnalytics'
 import { nearestOfKind } from '../outlineTree'
 import { bookRows } from '../tiles/tileData'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, type WriterWorkspace } from '../useWriterWorkspace'
@@ -121,7 +120,6 @@ export function ShelfProjectSections({ w }: { w: WriterWorkspace }) {
       <ShelfSection title="Plan" Icon={ArcIcon} extra={<PlanChoice tab={shown} onTab={setTab} />} className="wrShelfSection--plan">
         <div className="wrShelfPlanBody"><PlanBody w={w} tab={shown} columns="one" /></div>
       </ShelfSection>
-      <ShelfSection title="Analytics" Icon={BarChartIcon}><div className="wrShelfSectionBody"><ShelfAnalytics w={w} /></div></ShelfSection>
     </>
   )
 }

@@ -3,7 +3,7 @@ import type { OutlineNode } from '../../../../api/types'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import { PAGES_COMPONENTS } from '../consoleDefs'
 import { useStoredState } from '../shared'
-import { buildChildIndex, descendantsOf } from '../outlineTree'
+import { buildChildIndex, descendantsOf, nearestOfKind } from '../outlineTree'
 import { nodeLabel } from '../plotTree'
 import { sentenceRanges, splitParagraphs, splitSentences } from '../sentences'
 import type { useChapterDraft } from '../useChapterDraft'
@@ -135,7 +135,13 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
   // Opened, the chapter counts as read for a revision pass that has a reading goal and is running.
   useRecordRead(w.activeProjectId, chapter.id)
   const [selected, setSelected] = useState<string | null>(null)
-  const authorNotes = useAuthorNotes(w.activeProjectId, chapter.id, w.activeBook?.id ?? null)
+  // The chapter's own book and its chapters (Review picks its own chapter, not always the one open in the Draft).
+  const book = useMemo(() => nearestOfKind(w.outlineNodes, chapter.id, 'book') ?? null, [w.outlineNodes, chapter.id])
+  const bookChapters = useMemo(
+    () => (book ? descendantsOf(buildChildIndex(w.outlineNodes), book.id).filter(n => n.kind === 'chapter') : []),
+    [w.outlineNodes, book],
+  )
+  const authorNotes = useAuthorNotes(w.activeProjectId, chapter.id, book?.id ?? null)
   // Day: a white page with black text; night: a dark page with light text.
   const [tone, setTone] = useStoredState<'day' | 'night'>('scriblr.writer.previewTone', 'day')
   // The current draft, or one of the chapter's kept publications (read-only; publishing is held back for a later version, V2_FEATURES).
@@ -144,7 +150,7 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
 
   const index = useMemo(() => buildChildIndex(w.outlineNodes), [w.outlineNodes])
   const moments = useMemo(() => descendantsOf(index, chapter.id).filter(n => n.kind === 'moment'), [index, chapter.id])
-  const chapterNumber = w.activeBookChapters.findIndex(c => c.id === chapter.id) + 1
+  const chapterNumber = bookChapters.findIndex(c => c.id === chapter.id) + 1
 
   const paragraphs = moments.flatMap(m =>
     splitParagraphs(draft.bodies[m.id] ?? '').map((text, pi) => ({ key: `${m.id}:${pi}`, sentences: splitSentences(text) })))
@@ -233,7 +239,7 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
   if (V2_FEATURES) authorNotes.notes.flags.forEach(f => { const p = paragraphs[f.paragraph]; if (p) markers[`${p.key}:${f.sentence}`] = markers[`${p.key}:${f.sentence}`] ?? '⚑' })
 
   return (
-    <div className={`wrPreviewPane wrPage--${tone}`} style={formatVars(formatOf(w.activeBook))}>
+    <div className={`wrPreviewPane wrPage--${tone}`} style={formatVars(formatOf(book ?? undefined))}>
       <div className="wrPreviewToolbar">
         <div className="wrSegmented" role="group" aria-label="Pages editor">
           {PAGES_COMPONENTS.map(c => (
@@ -280,9 +286,9 @@ export function PreviewPane({ w, chapter, draft, pubs, component, onComponent }:
         {component === 'export' && w.activeProjectId && (
           <ExportTool
             projectId={w.activeProjectId} projectTitle={w.activeProject?.title ?? ''} bookCount={w.books.length}
-            book={w.activeBook ? {
-              id: w.activeBook.id, title: nodeLabel(w.activeBook), number: w.books.findIndex(b => b.id === w.activeBook?.id) + 1,
-              chapterCount: w.activeBookChapters.length,
+            book={book ? {
+              id: book.id, title: nodeLabel(book), number: w.books.findIndex(b => b.id === book.id) + 1,
+              chapterCount: bookChapters.length,
             } : null}
             chapter={{ id: chapter.id, title: nodeLabel(chapter), number: chapterNumber }}
           />

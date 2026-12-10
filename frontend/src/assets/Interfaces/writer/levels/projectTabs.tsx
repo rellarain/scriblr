@@ -9,7 +9,7 @@ import { HELP_TARGETS } from '../../../../channels/helpTargets'
 import { useTabbedLevel, type LevelTab } from './LevelTabs'
 import { DraftConsole, ReviewConsole } from './projectConsoles'
 
-const PROJECT_HELP_FALLBACK = 'The project is four consoles: Plot (what the story holds, its characters, items and places among the plot\'s elements), Outline (its series, books, arcs and chapters as nested cards, a chapter opening into its acts, scenes and moments), Draft (the open chapter, written moment by moment) and Review (the open chapter as a reader sees it). Open two or more to set them side by side. Its Settings, the gear, holds the project\'s time systems, its summary, its plan (goals, routines, processes, tasks and the activity log) and its analytics.'
+const PROJECT_HELP_FALLBACK = 'The project is four consoles: Plot (what the story holds, its characters, items and places among the plot\'s elements), Outline (its series, books, arcs and chapters as nested cards, a chapter opening into its acts, scenes and moments), Draft (pick a chapter and write it moment by moment, with its plotlines beside the page) and Review (pick the project, a book or a chapter: its analytics, exports, timeline and Compare; a book\'s history and revision passes; a chapter\'s revisions and its formatted copy). Open two or more to set them side by side. Its Settings, the gear, holds the project\'s time systems, the Draft\'s settings, its summary and its plan (goals, routines, processes, tasks and the activity log).'
 
 // What the Review console is told: which of the formatted copy's tools is open (the Writer's own, kept across chapters).
 export interface PagesTool { pagesComponent: string; onPagesComponent: (key: string) => void }

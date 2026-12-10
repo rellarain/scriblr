@@ -55,9 +55,9 @@ function backend({ facets = FACETS as unknown, fail = false } = {}) {
   })
 }
 
-function setup(over: Record<string, unknown> = {}) {
+function setup(over: Record<string, unknown> = {}, fixed: { bookId?: string; chapterId?: string } = {}) {
   const w = makeWorkspace({ activeProjectId: 'p1', outlineNodes: OUTLINE, restoreOutline: vi.fn(), restorePlot: vi.fn(), ...over })
-  render(<HistoryTab w={w} />)
+  render(<HistoryTab w={w} {...fixed} />)
   return w
 }
 const rowOf = (text: string | RegExp) => screen.getByText(text).closest('li') as HTMLElement
@@ -94,6 +94,24 @@ describe('the History tab', () => {
     expect(shownTexts()).toEqual(['66 words in Chapter 1 · Tide'])
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search the history' }), ' nowhere')
     expect(screen.getByText('Nothing like that in the history.')).toBeInTheDocument()
+  })
+
+  it("is one book's history in Review (the four consoles, R6): no choice of book", async () => {
+    backend()
+    setup({}, { bookId: 'b2' })
+    await screen.findByRole('heading', { name: /^Today/ })
+    expect(screen.queryByRole('combobox', { name: 'Book' })).toBeNull()
+    expect(shownTexts()).toEqual(['Chapter 1 · Tide · the rolling snapshot after 5 minutes idle', '66 words in Chapter 1 · Tide'])
+  })
+
+  it("is one chapter's revisions in Review: no kinds to choose, nor a book", async () => {
+    backend()
+    setup({}, { chapterId: 'c1' })
+    await screen.findByRole('heading', { name: /^Today/ })
+    expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Book' })).toBeNull()
+    expect(shownTexts()).toEqual(['Chapter 1 · The Courier · saved by you, Before the rewrite (120 words)'])
+    expect(within(rowOf(/Before the rewrite/)).getByRole('button', { name: /Compare/ })).toBeTruthy()
   })
 
   it('compares a revision with the chapter now: what is gone struck through, what is new underlined', async () => {

@@ -137,7 +137,9 @@ function Row({ w, item, onRestored }: { w: WriterWorkspace; item: HistoryItem; o
   )
 }
 
-export function HistoryTab({ w }: { w: WriterWorkspace }) {
+// In Review (the four consoles, R6) it is a book's history (`bookId`: the book choice fixed) or a chapter's revisions (`chapterId`: its snapshots,
+// each to compare with the chapter now or restore); in Settings › Plan (the Activity log) the whole project's.
+export function HistoryTab({ w, bookId = null, chapterId = null }: { w: WriterWorkspace; bookId?: string | null; chapterId?: string | null }) {
   const projectId = w.activeProjectId
   const { data, error, reload } = useProjectHistory(projectId)
   const [hues] = useStoredState<FacetHues>('scriblr.writer.facetHues', DEFAULT_HUES)
@@ -150,7 +152,10 @@ export function HistoryTab({ w }: { w: WriterWorkspace }) {
   const items = useMemo(() => (data ? historyItems({
     events: data.facets.events ?? [], daily: data.facets.daily ?? {}, outline: data.outline, plot: data.plot, revisions: data.revisions, nodes: w.outlineNodes,
   }) : []), [data, w.outlineNodes])
-  const days = useMemo(() => historyDays(filterItems(items, kinds, book || null, search), data?.facets.daily ?? {}, today), [items, kinds, book, search, data, today])
+  const days = useMemo(() => {
+    const about = chapterId ? items.filter(i => i.compare?.chapterId === chapterId || (i.restore?.scope === 'chapter' && i.restore.chapterId === chapterId)) : items
+    return historyDays(filterItems(about, chapterId ? null : kinds, bookId ?? (book || null), search), data?.facets.daily ?? {}, today)
+  }, [items, kinds, book, bookId, chapterId, search, data, today])
   const books = w.outlineNodes.filter(n => n.kind === 'book')
   const toggle = (k: HistoryKind) => setKinds(prev => {
     const now = prev ?? []
@@ -162,23 +167,27 @@ export function HistoryTab({ w }: { w: WriterWorkspace }) {
   return (
     <div className="wrHistory" style={facetHueVars(hues) as CSSProperties}>
       <div className="wrHistoryHead">
-        <div className="wrChoice" role="group" aria-label="Show">
+        {!chapterId && <div className="wrChoice" role="group" aria-label="Show">
           <button type="button" aria-pressed={kinds === null} className={kinds === null ? 'on' : undefined} onClick={() => setKinds(null)}>All</button>
           {HISTORY_KINDS.map(k => (
             <button key={k} type="button" aria-pressed={!!kinds?.includes(k)} className={kinds?.includes(k) ? 'on' : undefined} onClick={() => toggle(k)}>
               {k === 'revision' ? 'Revisions' : KIND_LABEL[k]}
             </button>
           ))}
-        </div>
-        <select className="wrField wrHistoryBook" aria-label="Book" value={book} onChange={e => setBook(e.target.value)}>
+        </div>}
+        {!bookId && !chapterId && <select className="wrField wrHistoryBook" aria-label="Book" value={book} onChange={e => setBook(e.target.value)}>
           <option value="">Every book</option>
           {books.map((b, i) => <option key={b.id} value={b.id}>Book {i + 1}{b.title.trim() ? ` · ${b.title.trim()}` : ''}</option>)}
-        </select>
+        </select>}
         <input className="wrField wrHistorySearch" type="search" aria-label="Search the history" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
       {error && <p className="wrError" role="alert">{error}</p>}
       {!data && !error && <p className="wrHistoryNote" role="status">Reading the history…</p>}
-      {data && days.length === 0 && <p className="wrHistoryNote">{items.length === 0 ? 'Nothing in the history yet.' : 'Nothing like that in the history.'}</p>}
+      {data && days.length === 0 && (
+        <p className="wrHistoryNote">
+          {chapterId ? 'No revisions of this chapter yet: one is kept after five minutes without typing, and each day’s first.' : items.length === 0 ? 'Nothing in the history yet.' : 'Nothing like that in the history.'}
+        </p>
+      )}
       {days.slice(0, shown).map(d => {
         const open = openDays[d.day] ?? false
         return (
