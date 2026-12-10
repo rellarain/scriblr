@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { BookFaceIcon, GlobeIcon, GraduationCapIcon, PencilIcon, type IconProps } from '../assets/icons'
+import { BookFaceIcon, GlobeIcon, GraduationCapIcon, TypewriterIcon, type IconProps } from '../assets/icons'
 import { useStoredState } from '../assets/Interfaces/writer/storage'
 import type { MainInterface } from '../interfaceShellTypes'
 
@@ -10,7 +10,7 @@ export const INTERFACES: ReadonlyArray<{ id: InterfaceId; title: string; Icon: C
   { id: 'reader', title: 'Reader', Icon: BookFaceIcon },
   { id: 'welcome', title: 'Welcome', Icon: GlobeIcon },
   { id: 'learning', title: 'Learning', Icon: GraduationCapIcon },
-  { id: 'writer', title: 'Writer', Icon: PencilIcon },
+  { id: 'writer', title: 'Writer', Icon: TypewriterIcon },
 ]
 
 // The interfaces the account's plan opens (the Welcome always), in their order.

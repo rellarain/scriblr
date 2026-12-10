@@ -40,6 +40,17 @@ export function PencilIcon(props: IconProps) {
   </IconBase>
 }
 
+// A typewriter (the Writer: its interface button and tile, and the buttons that open a project in it): paper in a rounded body, two keys
+// either side and the space bar.
+export function TypewriterIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M7 9V4h10v5" />
+    <path d="M3 11.5A2.5 2.5 0 0 1 5.5 9h13a2.5 2.5 0 0 1 2.5 2.5V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+    <path d="M6.5 13h1M9.5 13h1M13.5 13h1M16.5 13h1" />
+    <path d="M8 16.5h8" />
+  </IconBase>
+}
+
 export function ShieldIcon(props: IconProps) {
   return <IconBase {...props}>
     <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z" />

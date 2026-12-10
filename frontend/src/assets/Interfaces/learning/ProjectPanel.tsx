@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { TrainingCourse, TrainingPractice } from '../../../api/types'
-import { BookOpenIcon, PencilIcon, PlusIcon, RestoreIcon } from '../../icons'
+import { BookOpenIcon, PencilIcon, PlusIcon, RestoreIcon, TypewriterIcon } from '../../icons'
 import { useReader } from '../reader/readerStore'
 import { LearningAbout, LearningEmpty, LearningList } from './LearningPage'
 import { curriculaOf, practicesOf, projectOf } from './learningContent'
@@ -45,7 +45,7 @@ function Workplace({ t, course }: { t: LearningState; course: TrainingCourse }) 
     return (
       <div className="lrNext">
         <span className="lrNextText"><b>{project.title}</b>: a Writer project made when you enrolled; it takes a shelf when the course is complete.</span>
-        <button type="button" className="lrRowAction" aria-label={`Open ${project.title} in the Writer`} title="Open the project in the Writer" onClick={() => openPage('writer', projectId, project.title)}><PencilIcon size={18} /></button>
+        <button type="button" className="lrRowAction" aria-label={`Open ${project.title} in the Writer`} title="Open the project in the Writer" onClick={() => openPage('writer', projectId, project.title)}><TypewriterIcon size={18} /></button>
       </div>
     )
   }
