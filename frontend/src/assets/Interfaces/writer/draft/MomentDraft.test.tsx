@@ -133,7 +133,7 @@ describe('plotpoints pinned to a paragraph', () => {
   it('shows the pin under the paragraph, unpins it, and pins another of the moment’s plotpoints', () => {
     const box = draft({ pins })
     caretAt(box, BODY.indexOf('The coins'))
-    expect(screen.getByText(/Plotpoint: The unopened letter · moves with this paragraph/)).toBeTruthy()
+    expect(screen.getByText(/Plotpoint: The unopened letter · sentence 1 · moves with it/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Unpin The unopened letter' }))
     expect(onPin).toHaveBeenCalledWith('p1', 'pl1', null)
     caretAt(box, 3)

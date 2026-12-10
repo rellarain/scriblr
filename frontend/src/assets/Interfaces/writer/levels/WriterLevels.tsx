@@ -3,7 +3,7 @@ import type { WriterWorkspace } from '../useWriterWorkspace'
 import { useStoredState } from '../storage'
 import { clampSideWidth, setSideAvailable, shelvesVars, sideVars, useSidebar } from '../sidebarState'
 import BookScope from '../BookScope'
-import { OpenChapterProvider } from '../draft/openChapter'
+import { OpenChapterProvider, openChapterProps } from '../draft/openChapter'
 import LevelPanel from './LevelPanel'
 import SideResizer from './SideResizer'
 import { ProjectMin, ProjectTiles } from './levelBodies'
@@ -78,21 +78,22 @@ function WriterLevels({ w, pagesComponent, onPagesComponent }: {
             />
           )
         }
+        // The open chapter's draft (and the Draft console's free draft), one copy for the header's Save and Undo and the Draft and Review consoles
+        // (draft/openChapter.tsx).
         return (
-          <LevelPanel
-            key={level} level={level} size={size} title={w.activeProject?.title ?? 'Project'} hue={w.projectHue}
-            headerExtras={projectTabs.headerExtras}
-            onPromote={w.showProject} onSetSize={setSize(level)} minBody={<ProjectMin w={w} />}
-          >
-            {w.outlineStatus === 'loading' && <p className="wrMuted">Loading project…</p>}
-            {w.outlineStatus === 'error' && <p className="wrError">{w.outlineError ?? 'Failed to load the project.'}</p>}
-            {w.saveError && <p className="wrError">{w.saveError}</p>}
-            {w.warnings.length > 0 && <p className="wrMuted">{w.warnings.join(' ')}</p>}
-            {/* The open chapter's draft, one copy for the Draft and Review consoles (draft/openChapter.tsx). */}
-            {w.outlineStatus !== 'loading' && w.outlineStatus !== 'error' && (
-              <OpenChapterProvider projectId={w.activeProjectId} chapterId={w.activeChapterId}>{projectTabs.body}</OpenChapterProvider>
-            )}
-          </LevelPanel>
+          <OpenChapterProvider key={level} {...openChapterProps(w)}>
+            <LevelPanel
+              level={level} size={size} title={w.activeProject?.title ?? 'Project'} hue={w.projectHue}
+              headerExtras={projectTabs.headerExtras}
+              onPromote={w.showProject} onSetSize={setSize(level)} minBody={<ProjectMin w={w} />}
+            >
+              {w.outlineStatus === 'loading' && <p className="wrMuted">Loading project…</p>}
+              {w.outlineStatus === 'error' && <p className="wrError">{w.outlineError ?? 'Failed to load the project.'}</p>}
+              {w.saveError && <p className="wrError">{w.saveError}</p>}
+              {w.warnings.length > 0 && <p className="wrMuted">{w.warnings.join(' ')}</p>}
+              {w.outlineStatus !== 'loading' && w.outlineStatus !== 'error' && projectTabs.body}
+            </LevelPanel>
+          </OpenChapterProvider>
         )
       }
     }

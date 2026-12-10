@@ -191,7 +191,7 @@ describe('a placement pinned to a paragraph', () => {
     const nodes = [point('p', [pinned('m1', 0), at('m2', 'back')])]
     const moved = moveToMoment('One.\n\nTwo.', 'm1', 0, 'Else.', 'm2', 'start')!
     const after = followParagraphs(nodes, moved.follow)
-    expect(find(after, 'p').placements).toEqual([{ ...at('m2', 'back'), paragraphIndex: 0 }])
+    expect(find(after, 'p').placements).toEqual([{ ...at('m2', 'back'), paragraphIndex: 0, sentenceIndex: 0 }])
   })
 
   it('changes nothing when no pinned paragraph moves', () => {

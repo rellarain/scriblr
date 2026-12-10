@@ -3,7 +3,6 @@ import type { OutlineNode } from '../../../../api/types'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import BookScope from '../BookScope'
 import { Placeholder } from '../shared'
-import DraftLevel from '../draft/DraftLevel'
 import PreviewPane from '../draft/PreviewPane'
 import { WithOpenChapter } from '../draft/openChapter'
 import LevelPanel from './LevelPanel'
@@ -11,8 +10,9 @@ import { ComparePane } from '../review/ComparePane'
 import TimelineTile from '../shelf/TimelineTile'
 import { useStoredState } from '../storage'
 
-// The open chapter in the project's Draft and Review consoles (the four consoles, R2: wui-v1.md, The four consoles). The Draft level is gone; until
-// those consoles are rebuilt (the Draft in R5, Review in R6) what it showed is drawn here, in the book's colours, as it was.
+// The open chapter in the project's Review console (the four consoles, R2: wui-v1.md, The four consoles), until R6 rebuilds it: what the Draft
+// level's Preview showed, in the book's colours, as it was. The Draft console is draft/DraftConsole.tsx (R5).
+export { DraftConsole } from '../draft/DraftConsole'
 
 // A book's or a chapter's own panel inside a console: the colours its level had (the book's scope; the chapter's paper).
 function OwnPanel({ w, book, chapter, level, title, children }: {
@@ -30,15 +30,6 @@ function OwnPanel({ w, book, chapter, level, title, children }: {
       </LevelPanel>
     </BookScope>
   )
-}
-
-// The Draft console: the open chapter's page.
-export function DraftConsole({ w }: { w: WriterWorkspace }) {
-  const chapter = w.activeChapter
-  // A chapter is opened with its book (selectChapter).
-  const book = w.activeBook
-  if (!chapter || !book) return <Placeholder title="Draft" body="Open a chapter from the Outline to draft it." />
-  return <OwnPanel w={w} book={book} chapter={chapter} level="draft" title={chapter.title || 'Chapter'}><DraftLevel w={w} /></OwnPanel>
 }
 
 type ReviewView = 'chapter' | 'compare' | 'timeline'

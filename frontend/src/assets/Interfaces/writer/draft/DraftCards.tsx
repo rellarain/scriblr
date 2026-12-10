@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { OutlineNode } from '../../../../api/types'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import { ChevronDownIcon, ChevronRightIcon } from '../../../icons'
@@ -11,7 +11,8 @@ import { systemForBook } from '../timeSystem'
 import { countWords, formatWords } from '../wordCount'
 import { nodeLabel } from '../plotTree'
 import { textOf } from '../plotFields'
-import { placementsOf } from '../plotPlacement'
+import { placementsOf, pointsByTarget } from '../plotPlacement'
+import { PlotpointTile } from '../PlotpointTile'
 import { gradeLabel, readingGrade } from '../styleAids'
 import { SceneChips } from './SceneChips'
 import { MomentDraft, type ChapterDestination, type MomentPin, type MomentTools, type NameLinks } from './MomentDraft'
@@ -28,11 +29,11 @@ export interface ChapterDraft {
   setBody: (momentId: string, body: string) => void
 }
 
-// The chapter's draft as the right page of the open book: its acts, scenes and moments as
-// read-only cards (the outline is edited in the Outline level), each moment's card wrapping an
-// auto-growing text input with its live word count. Acts and scenes fold up; which are folded
-// is remembered. A chapter with no outline is one free draft; a free draft that has text
-// stays beside an outline as a card of its own.
+// The chapter's page in the Draft console (the four consoles, R5): its acts, scenes and moments as faint read-only boxes (the outline is edited
+// in the Outline console), each moment's box wrapping an auto-growing text input with its live word count. Acts and scenes fold up; which are
+// folded is remembered. A scene's or a moment's box holds the plotpoints placed on it (the eye, the x, dragged to move) and takes one dragged
+// from the plot pane; a sentence takes it as a pin (MomentDraft). A chapter with no outline is one free draft; with one, the chapter's free draft
+// follows the boxes, not tied to any moment.
 export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter: OutlineNode; draft: ChapterDraft }) {
   const index = useMemo(() => buildChildIndex(w.outlineNodes), [w.outlineNodes])
   const nodeById = useMemo(() => new Map(w.outlineNodes.map(n => [n.id, n])), [w.outlineNodes])
@@ -75,7 +76,7 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
       if (point.kind !== 'plotpoint') continue
       for (const placement of placementsOf(point)) {
         const list = map.get(placement.targetId) ?? []
-        list.push({ pointId: point.id, placementId: placement.id, title: textOf(point, w.plotNodeById).title, paragraph: placement.paragraphIndex ?? null })
+        list.push({ pointId: point.id, placementId: placement.id, title: textOf(point, w.plotNodeById).title, paragraph: placement.paragraphIndex ?? null, sentence: placement.sentenceIndex ?? null })
         map.set(placement.targetId, list)
       }
     }
@@ -108,13 +109,61 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
       extra: id => (w.activeProjectId ? <CardHandOver key={`${id}.${pointId}`} projectId={w.activeProjectId} outline={w.outlineNodes} itemId={id} at={pointId} /> : null),
     }
   }
+  // A plotpoint dragged from the plot pane (or a placement from a box) is pinned to the sentence it is let go on.
+  const dragging = w.plotDragId
+  const pinDrag = (momentId: string) => ({
+    active: Boolean(dragging),
+    onPinSentence: (paragraph: number, sentence: number) => {
+      if (w.plotDragId) w.pinPlotpointSentence(w.plotDragId, w.plotDragPlacementId, momentId, paragraph, sentence)
+      w.setPlotDragId(null)
+    },
+  })
   const momentDraft = (momentId: string, label: string, placeholder: string, value: string, onChange: (text: string) => void) => (
     <MomentDraft
       momentId={momentId} label={label} placeholder={placeholder} value={value} onChange={onChange} aids={aids} keyField="draft"
       tools={toolsFor(momentId)} destinations={destinations} chapterId={chapter.id}
-      pins={pinsByMoment.get(momentId) ?? []} onPin={w.pinPlotpointParagraph} links={linksFor(momentId)}
+      pins={pinsByMoment.get(momentId) ?? []} onPin={w.pinPlotpointParagraph} links={linksFor(momentId)} pinDrag={pinDrag(momentId)}
     />
   )
+  // The plotpoints placed on a scene or a moment, in its box: the eye cycles a moment's awareness, the x takes the placement away, and dragged
+  // it moves (to another box, or a sentence).
+  const pointsByNode = useMemo(() => pointsByTarget(w.plotNodes), [w.plotNodes])
+  const [overId, setOverId] = useState<string | null>(null)
+  const placed = (node: OutlineNode) => {
+    const list = pointsByNode.get(node.id)
+    if (!list || list.length === 0) return null
+    return (
+      <div className="wrCardPoints">
+        {list.map(({ point: p, placement }) => (
+          <PlotpointTile
+            key={placement.id} w={w} point={p} placement={placement} variant="placed"
+            dragging={w.plotDragId === p.id && w.plotDragPlacementId === placement.id}
+            unassignTitle="Take this placement away" onUnassign={() => w.unplacePlotpoint(p.id, placement.id)}
+            drag={{
+              onDragStart: e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.id); w.setPlotDragId(p.id, placement.id) },
+              onDragEnd: () => w.setPlotDragId(null),
+            }}
+          />
+        ))}
+      </div>
+    )
+  }
+  // A scene's or a moment's box takes a plotpoint dropped on it (outside its sentences): placed there, or the placement dragged moved there.
+  const dropProps = (node: OutlineNode) => {
+    if (!dragging) return {}
+    return {
+      onDragOver: (e: DragEvent) => { e.preventDefault(); e.stopPropagation(); if (overId !== node.id) setOverId(node.id) },
+      onDragLeave: () => setOverId(prev => (prev === node.id ? null : prev)),
+      onDrop: (e: DragEvent) => {
+        e.preventDefault(); e.stopPropagation()
+        if (w.plotDragPlacementId) w.movePlotpointPlacement(dragging, w.plotDragPlacementId, node.id)
+        else w.placePlotpoint(dragging, node.id)
+        w.setPlotDragId(null)
+        setOverId(null)
+      },
+    }
+  }
+  const over = (id: string) => (overId === id && dragging ? ' wrOutlineCard--plotOver' : '')
   const grade = (momentId: string) => {
     if (!aids.read) return null
     const g = readingGrade(draft.bodies[momentId] ?? '')
@@ -151,9 +200,6 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
     freeIdRef.current = id
     draft.setBody(id, text)
   }
-  // Once the free draft has shown up beside an outline it stays while it is being edited.
-  const [freeShown, setFreeShown] = useState(false)
-  useEffect(() => { if (freeBody.trim()) setFreeShown(true) }, [freeBody])
 
   const toggle = (node: OutlineNode, label: string) => {
     const open = isOpen(node.id)
@@ -175,12 +221,13 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
     if (node.kind === 'moment') {
       const n = numbers.moment.get(node.id)
       return (
-        <div key={node.id} {...common} className="wrMomentCard wrOutlineCard wrOutlineCard--readonly">
+        <div key={node.id} {...common} className={`wrMomentCard wrOutlineCard wrOutlineCard--readonly${over(node.id)}`} {...dropProps(node)}>
           <div className="wrMomentRow">
             <span className="wrNodeHandle"><span className="wrNodeLabel wrNodeLabel--num">{n}</span></span>
             <span className={node.synopsis ? 'wrNodeDescription' : 'wrNodeDescription wrNodeDescription--empty'}>{node.synopsis || 'No synopsis'}</span>
             {grade(node.id)}
           </div>
+          {placed(node)}
           {momentDraft(node.id, `Moment ${n} draft`, 'Start drafting this moment…', draft.bodies[node.id] ?? '', text => draft.setBody(node.id, text))}
           <span className="wrWordCount">{formatWords(words(node.id))}</span>
         </div>
@@ -191,12 +238,13 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
       const n = numbers.scene.get(node.id)
       const open = isOpen(node.id)
       return (
-        <div key={node.id} {...common} className="wrSceneCard wrOutlineCard wrOutlineCard--readonly">
+        <div key={node.id} {...common} className={`wrSceneCard wrOutlineCard wrOutlineCard--readonly${over(node.id)}`} {...dropProps(node)}>
           <div className="wrSceneHead">
             <span className="wrNodeHandle">{toggle(node, `Scene ${n}`)}<span className="wrNodeLabel wrNodeLabel--num">{n}</span></span>
             <SceneChips scene={node} scenes={scenes} system={system} projectId={w.activeProjectId} />
             {!open && <span className="wrWordCount wrFoldedCount">{formatWords(words(node.id))}</span>}
           </div>
+          {placed(node)}
           {open && <div className="wrChildren wrDraftChildren">{kids.map(renderNode)}</div>}
         </div>
       )
@@ -219,15 +267,16 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
     return null
   }
 
-  const freeCard = freeNode && children.length > 0 && (freeBody.trim() || freeShown) ? (
-    <div key={freeNode.id} data-node={freeNode.id} className="wrMomentCard wrFreeCard wrOutlineCard wrOutlineCard--readonly">
+  // Beside an outline the chapter's free draft follows the boxes, not tied to any moment (made with the first text typed).
+  const freeCard = children.length > 0 ? (
+    <div key={freeNode?.id ?? 'free'} data-node={freeNode?.id} className="wrMomentCard wrFreeCard wrOutlineCard wrOutlineCard--readonly">
       <div className="wrMomentRow">
         <span className="wrNodeHandle"><span className="wrNodeLabel wrNodeLabel--num">Free draft</span></span>
-        <span className="wrNodeDescription wrNodeDescription--empty">Not part of the outline</span>
-        {grade(freeNode.id)}
+        <span className="wrNodeDescription wrNodeDescription--empty">The chapter’s, not tied to a moment</span>
+        {freeNode && grade(freeNode.id)}
       </div>
-      {momentDraft(freeNode.id, 'Free draft', 'Free draft…', freeBody, typeFree)}
-      <span className="wrWordCount">{formatWords(words(freeNode.id))}</span>
+      {momentDraft(freeNode?.id ?? `${chapter.id}-free`, 'Free draft', 'Draft freely for this chapter…', freeBody, typeFree)}
+      <span className="wrWordCount">{formatWords(freeNode ? words(freeNode.id) : 0)}</span>
     </div>
   ) : null
 
@@ -243,8 +292,8 @@ export function DraftCards({ w, chapter, draft }: { w: WriterWorkspace; chapter:
           </div>
         </>
       )}
-      {freeCard}
       <div className="wrChildren wrDraftChildren">{children.map(renderNode)}</div>
+      {freeCard}
     </div>
   )
 }

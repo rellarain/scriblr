@@ -79,6 +79,40 @@ describe('useWriterWorkspace: adding to the outline', () => {
   })
 })
 
+describe('useWriterWorkspace: free drafts and Make chapters (R5)', () => {
+  it('makes a node with the id it is given (the project free draft keeps its text under its own id)', async () => {
+    const { result, get, childIds } = await opened()
+    act(() => { result.current.addOutlineNode(null, 'moment', { id: 'free-x', freeDraft: true, order: -1 }) })
+    expect(get('free-x')).toMatchObject({ kind: 'moment', parentId: null, freeDraft: true })
+    expect(childIds(null)).toContain('free-x')
+  })
+
+  it('makes a book with a chapter for each part, each holding its free draft under the id given, as one step', async () => {
+    const { result, get, childIds } = await opened()
+    let made = { bookId: '', chapterIds: [] as string[] }
+    act(() => { made = result.current.addBookOfChapters('Harbor', [{ title: 'The Pier', momentId: 'fm1' }, { title: 'The Fire', momentId: 'fm2' }]) })
+    expect(get(made.bookId)).toMatchObject({ kind: 'book', parentId: null, title: 'Harbor' })
+    expect(childIds(made.bookId)).toEqual(made.chapterIds)
+    expect(made.chapterIds.map(id => get(id)?.title)).toEqual(['The Pier', 'The Fire'])
+    expect(get('fm1')).toMatchObject({ kind: 'moment', parentId: made.chapterIds[0], freeDraft: true })
+    expect(get('fm2')).toMatchObject({ kind: 'moment', parentId: made.chapterIds[1], freeDraft: true })
+    act(() => { result.current.history.undo('outline') })
+    expect(get(made.bookId)).toBeUndefined()
+    expect(get('fm1')).toBeUndefined()
+  })
+
+  it('opens a chapter made in the same step with its book (Make chapters opens the first at once)', async () => {
+    const { result } = await opened()
+    let made = { bookId: '', chapterIds: [] as string[] }
+    act(() => {
+      made = result.current.addBookOfChapters('Harbor', [{ title: 'The Pier', momentId: 'fm1' }])
+      result.current.openChapter(made.chapterIds[0])
+    })
+    expect(result.current.activeChapterId).toBe(made.chapterIds[0])
+    expect(result.current.activeBook?.id).toBe(made.bookId)
+  })
+})
+
 describe('useWriterWorkspace: changing the outline', () => {
   it('edits a node, and edits made in the same tick compose', async () => {
     const { result, get } = await opened()

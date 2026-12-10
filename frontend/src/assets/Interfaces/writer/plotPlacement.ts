@@ -73,7 +73,7 @@ export function placeValue(
   return changePoint(nodes, pointId, point => {
     const have = placementsOf(point)
     if (have.some(p => p.targetId === targetId) || have.length >= MAX_PLACEMENTS) return point
-    const placement: PlotPlacement = { id: makeId(), targetId, paragraphIndex: null, awareness: awarenessOn(target, null) }
+    const placement: PlotPlacement = { id: makeId(), targetId, paragraphIndex: null, sentenceIndex: null, awareness: awarenessOn(target, null) }
     return { ...point, placements: [...have, placement] }
   })
 }
@@ -91,7 +91,7 @@ export function movePlacement(
     if (placementsOf(point).some(p => p.targetId === targetId)) return { ...point, placements: placementsOf(point).filter(p => p.id !== placementId) }
     return {
       ...point,
-      placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, targetId, paragraphIndex: null, awareness: awarenessOn(target, p.awareness) } : p)),
+      placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, targetId, paragraphIndex: null, sentenceIndex: null, awareness: awarenessOn(target, p.awareness) } : p)),
     }
   })
 }
@@ -115,12 +115,15 @@ export function cycleAwareness(nodes: PlotNode[], pointId: string, placementId: 
 
 // Pin one placement on a moment to one of its paragraphs (counted from 0, as the Preview counts them), or unpin it (null). A placement that is
 // not on a moment has no paragraph.
-export function pinPlacement(nodes: PlotNode[], pointId: string, placementId: string, paragraph: number | null, outlineById: Map<string, OutlineNode>): PlotNode[] {
+// A pin is on one sentence (the four consoles, R5): `sentence` of paragraph `paragraph`, counted from 0 (a paragraph's first when not given); null
+// takes the pin away.
+export function pinPlacement(nodes: PlotNode[], pointId: string, placementId: string, paragraph: number | null, outlineById: Map<string, OutlineNode>, sentence = 0): PlotNode[] {
   return changePoint(nodes, pointId, point => {
     const placement = placementsOf(point).find(p => p.id === placementId)
-    if (!placement || placement.paragraphIndex === paragraph) return point
+    const nextSentence = paragraph === null ? null : sentence
+    if (!placement || (placement.paragraphIndex === paragraph && (placement.sentenceIndex ?? null) === nextSentence)) return point
     if (paragraph !== null && outlineById.get(placement.targetId)?.kind !== 'moment') return point
-    return { ...point, placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, paragraphIndex: paragraph } : p)) }
+    return { ...point, placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, paragraphIndex: paragraph, sentenceIndex: nextSentence } : p)) }
   })
 }
 
@@ -136,12 +139,13 @@ export function followParagraphs(nodes: PlotNode[], follow: (at: { momentId: str
     let placements = have
     for (const placement of have) {
       if (placement.paragraphIndex == null) continue
-      const to = follow({ momentId: placement.targetId, paragraph: placement.paragraphIndex, sentence: 0 })
-      if (to.momentId === placement.targetId && to.paragraph === placement.paragraphIndex) continue
+      const sentence = placement.sentenceIndex ?? 0
+      const to = follow({ momentId: placement.targetId, paragraph: placement.paragraphIndex, sentence })
+      if (to.momentId === placement.targetId && to.paragraph === placement.paragraphIndex && to.sentence === sentence) continue
       const there = placements.find(p => p.targetId === to.momentId && p.id !== placement.id)
       placements = there
-        ? placements.filter(p => p.id !== placement.id).map(p => (p.id === there.id && p.paragraphIndex == null ? { ...p, paragraphIndex: to.paragraph } : p))
-        : placements.map(p => (p.id === placement.id ? { ...p, targetId: to.momentId, paragraphIndex: to.paragraph } : p))
+        ? placements.filter(p => p.id !== placement.id).map(p => (p.id === there.id && p.paragraphIndex == null ? { ...p, paragraphIndex: to.paragraph, sentenceIndex: to.sentence } : p))
+        : placements.map(p => (p.id === placement.id ? { ...p, targetId: to.momentId, paragraphIndex: to.paragraph, sentenceIndex: to.sentence } : p))
     }
     if (placements === have) return point
     changed = true

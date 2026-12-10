@@ -27,7 +27,7 @@ import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, toggleOption,
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
-import { cycleAwareness, followParagraphs, isPlaced, movePlacement, pinPlacement, placeValue, retargetPlacements, unplace } from './plotPlacement'
+import { cycleAwareness, followParagraphs, isPlaced, movePlacement, pinPlacement, placeValue, placementsOf, retargetPlacements, unplace } from './plotPlacement'
 import { nodesFromPreset } from './plotPreset'
 import {
   addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, migratePlot, moveField, moveFieldset, moveValue, renameField,
@@ -632,7 +632,8 @@ export function useWriterWorkspace() {
   // Selects a chapter without opening anything (the edge tabs pick which chapter the Outline, Draft and Review consoles show).
   function selectChapter(chapterId: string) {
     flushAll()
-    const book = nearestOfKind(outlineNodes, chapterId, 'book')
+    // The outline as it is now (a chapter made a moment ago, by Make chapters, is not in this render's outline yet).
+    const book = nearestOfKind(outlineNodesRef.current, chapterId, 'book')
     if (book) setActiveBookId(book.id)
     setActiveChapterId(chapterId)
   }
@@ -699,6 +700,23 @@ export function useWriterWorkspace() {
     const node = freshNode(prev, parentId, kind, patch)
     commitOutline(afterId ? insertAfter(prev, node, afterId, n => n.parentId === parentId) : [...prev, node], true)
     return node.id
+  }
+
+  // Make chapters (the Draft console, R5): a book with a chapter for each part of the project's free draft, each chapter with a free-draft moment
+  // of the id given (its text is put under it), as one change. Returns the book's and the chapters' ids.
+  function addBookOfChapters(title: string, chapters: Array<{ title: string; momentId: string }>): { bookId: string; chapterIds: string[] } {
+    let list = outlineNodesRef.current
+    const book = freshNode(list, null, 'book', { title })
+    list = [...list, book]
+    const chapterIds: string[] = []
+    for (const c of chapters) {
+      const chapter = freshNode(list, book.id, 'chapter', { title: c.title })
+      list = [...list, chapter]
+      chapterIds.push(chapter.id)
+      list = [...list, { ...freshNode(list, chapter.id, 'moment', { freeDraft: true }), id: c.momentId, order: -1 }]
+    }
+    commitOutline(list, true)
+    return { bookId: book.id, chapterIds }
   }
 
   // History's Restore: the outline or the plot as it was in one of its snapshots, as one change (undone at once, saved like any other edit,
@@ -1192,6 +1210,22 @@ export function useWriterWorkspace() {
     const next = pinPlacement(plotNodesRef.current, pointId, placementId, paragraph, outlineMap())
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
+  // A plotpoint dropped on a sentence of a moment's draft (the Draft console, R5): pinned to that sentence. The placement dragged (none for one
+  // fresh from the plot pane) moves to the moment, or the one the plotpoint has there already takes the pin, or a new one is made: one change.
+  function pinPlotpointSentence(pointId: string, placementId: string | null, momentId: string, paragraph: number, sentence: number) {
+    const map = outlineMap()
+    if (map.get(momentId)?.kind !== 'moment') return
+    let nodes = plotNodesRef.current
+    const placementsNow = () => { const point = nodes.find(n => n.id === pointId); return point ? placementsOf(point) : [] }
+    const here = () => placementsNow().find(p => p.targetId === momentId)
+    const dragged = placementId ? placementsNow().find(p => p.id === placementId) : undefined
+    if (dragged && dragged.targetId !== momentId) nodes = here() ? unplace(nodes, pointId, dragged.id) : movePlacement(nodes, pointId, dragged.id, momentId, map)
+    else if (!dragged && !here()) nodes = placeValue(nodes, pointId, momentId, map)
+    const target = here()
+    if (!target) return
+    nodes = pinPlacement(nodes, pointId, target.id, paragraph, map, sentence)
+    if (nodes !== plotNodesRef.current) commitPlot(nodes, true)
+  }
   function followPlotParagraphs(follow: Parameters<typeof followParagraphs>[1]) {
     const next = followParagraphs(plotNodesRef.current, follow)
     if (next !== plotNodesRef.current) commitPlot(next, true)
@@ -1308,7 +1342,7 @@ export function useWriterWorkspace() {
     setProjectHue, setProjectHueRange, setProjectInherit, setPlotHueRange, setPlotInherit,
     loadProjects, createProject, openProject, backToShelves, deleteProject,
     showDash, showProject, openBook, selectChapter, openChapter, showDraft, showPreview, backToBook,
-    addOutlineNode, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto, toggleNodeFlag,
+    addOutlineNode, addBookOfChapters, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto, toggleNodeFlag,
 
     plotNodes, plotStatus, plotError, plotSaving: plotSave.saving, plotSaveError: plotSave.error,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
@@ -1319,7 +1353,7 @@ export function useWriterWorkspace() {
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,
     addPlotFieldset, renamePlotFieldset, movePlotFieldset, removePlotFieldset, setPlotFieldSet,
     addPlotValue, updatePlotValue, removePlotValue, movePlotValue, cyclePlotAwareness,
-    placePlotpoint, movePlotpointPlacement, unplacePlotpoint, pinPlotpointParagraph, followPlotParagraphs, highlightedPointId, highlightPlotpoint, plotDragId: plotDrag?.pointId ?? null, plotDragPlacementId: plotDrag?.placementId ?? null, setPlotDragId,
+    placePlotpoint, movePlotpointPlacement, unplacePlotpoint, pinPlotpointParagraph, pinPlotpointSentence, followPlotParagraphs, highlightedPointId, highlightPlotpoint, plotDragId: plotDrag?.pointId ?? null, plotDragPlacementId: plotDrag?.placementId ?? null, setPlotDragId,
   }
 }
 

@@ -1,9 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { BagIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, LinkIcon, MoveToIcon, PinIcon, SplitParagraphIcon } from '../../../icons'
 import { AutoTextarea } from '../shared'
 import { paragraphAt, paragraphRanges, type Range } from '../paragraphs'
 import { longSentences, repeatedWords, type StyleAids } from '../styleAids'
 import { findMentions } from '../items/itemModel'
+import { sentenceRanges } from '../sentences'
 
 // One moment's draft text with the paragraph tools and the style aids (draft/DraftCards.tsx puts one in each moment's card).
 //
@@ -13,10 +14,12 @@ import { findMentions } from '../items/itemModel'
 // gutter: up, down, to another moment, split at the caret, join with the next. Under the box a line for that paragraph: its long sentences,
 // the plotpoints pinned to it (each moves with it) and a picker to pin one of the moment's plotpoints to it. The names of the project's items are marked
 // with a dotted line; a click on one (or the arrow keys onto it, not typing) shows its card under it: what it is, who has it there, and a way to open it.
+// While a plotpoint is dragged (the Draft console's plot pane, R5) each sentence takes it: the mirror comes over the text box, and the sentence it is
+// let go on is the one it is pinned to (`pinDrag`). A pinned sentence is marked in its plotpoint's place.
 
 export interface MomentDestination { id: string; label: string; detail: string }
 export interface ChapterDestination { id: string; label: string; moments: MomentDestination[] }
-export interface MomentPin { pointId: string; placementId: string; title: string; paragraph: number | null }
+export interface MomentPin { pointId: string; placementId: string; title: string; paragraph: number | null; sentence?: number | null }
 // The items' names in the text: the words that link to each (items/itemModel.ts `nameKeys`), an item's card (null when it is gone) and opening it in Items.
 // `extra` is more of the card (the Draft's hand-over), drawn under its buttons.
 // `spot` is the items no holding places in the moment's scene: their names are marked to record.
@@ -30,8 +33,8 @@ export interface MomentTools {
   busy: boolean
 }
 
-// A mark of the mirror; `at` marks an item's name, so its card can be put under it.
-interface Mark extends Range { cls: string; at?: number }
+// A mark of the mirror; `at` marks an item's name, so its card can be put under it; `sent` a sentence ("paragraph:sentence") that takes a pin.
+interface Mark extends Range { cls: string; at?: number; sent?: string }
 
 // The mirror's content: the paragraphs as spans (measured for the gutter), each cut where a mark starts or ends.
 function mirror(body: string, paragraphs: Range[], marks: Mark[], spans: Map<number, HTMLSpanElement>): ReactNode[] {
@@ -51,8 +54,9 @@ function mirror(body: string, paragraphs: Range[], marks: Mark[], spans: Map<num
       const over = marks.filter(m => m.start <= from && to <= m.end)
       const cls = over.map(m => m.cls).join(' ')
       const at = over.find(m => m.at !== undefined)?.at
+      const sent = over.find(m => m.sent !== undefined)?.sent
       const text = body.slice(from, to)
-      pieces.push(cls ? <span key={from} className={cls} data-m={at}>{text}</span> : text)
+      pieces.push(cls ? <span key={from} className={cls} data-m={at} data-s={sent}>{text}</span> : text)
     }
     out.push(<span key={`p${i}`} ref={el => { if (el) spans.set(i, el); else spans.delete(i) }}>{pieces}</span>)
     at = p.end
@@ -68,7 +72,7 @@ const TOOLBAR_HEIGHT = 5 * 26 + 4 * 2
 const CARD_WIDTH = 320
 const NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
 
-export function MomentDraft({ momentId, label, placeholder, value, onChange, aids, tools, destinations, chapterId, pins, onPin, keyField, links }: {
+export function MomentDraft({ momentId, label, placeholder, value, onChange, aids, tools, destinations, chapterId, pins, onPin, keyField, links, pinDrag }: {
   momentId: string
   label: string
   placeholder: string
@@ -84,6 +88,8 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
   onPin: (pointId: string, placementId: string, paragraph: number | null) => void
   keyField?: 'draft'
   links?: NameLinks
+  // A plotpoint is being dragged: each sentence takes it, pinned to the one it is let go on.
+  pinDrag?: { active: boolean; onPinSentence: (paragraph: number, sentence: number) => void }
 }) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const fieldRef = useRef<HTMLDivElement>(null)
@@ -102,11 +108,22 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
   const linkKeys = links?.keys
   const spot = links?.spot
   const mentions = useMemo(() => (linkKeys ? findMentions(value, linkKeys) : []), [value, linkKeys])
+  const sentences = useMemo(() => sentenceRanges(value), [value])
+  const pinning = pinDrag?.active ?? false
+  // The sentence a dragged plotpoint is over ("paragraph:sentence").
+  const [overSent, setOverSent] = useState<string | null>(null)
+  useEffect(() => { if (!pinning) setOverSent(null) }, [pinning])
+  const pinnedSentences = useMemo(() => new Set(pins.filter(p => p.paragraph != null).map(p => `${p.paragraph}:${p.sentence ?? 0}`)), [pins])
   const marks = useMemo<Mark[]>(() => [
+    ...sentences.filter(r => pinning || pinnedSentences.has(`${r.paragraph}:${r.sentence}`)).map(r => {
+      const key = `${r.paragraph}:${r.sentence}`
+      const cls = [pinning ? 'wrSentDrop' : '', pinnedSentences.has(key) ? 'wrSentPinned' : '', overSent === key ? 'wrSentOver' : ''].filter(Boolean).join(' ')
+      return { start: r.start, end: r.end, cls, sent: key }
+    }),
     ...long.map(s => ({ start: s.start, end: s.end, cls: 'wrAidLong' })),
     ...(aids.repeat ? repeatedWords(value, aids.repeatGap).map(r => ({ ...r, cls: 'wrAidRepeat' })) : []),
     ...mentions.map(m => ({ start: m.start, end: m.end, cls: spot?.has(m.id) ? 'wrItemName wrItemSpot' : 'wrItemName', at: m.start })),
-  ], [value, long, aids.repeat, aids.repeatGap, mentions, spot])
+  ], [value, long, aids.repeat, aids.repeatGap, mentions, spot, sentences, pinning, pinnedSentences, overSent])
   const mention = linkAt === null ? undefined : mentions.find(m => m.start <= linkAt && linkAt <= m.end)
   const card = mention && links ? links.card(mention.id) : null
   const mentionStart = mention?.start ?? null
@@ -192,8 +209,26 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
           </div>
         )}
       </div>
-      <div className="wrDraftField" ref={fieldRef} onPointerDown={() => { reveal.current = true }}>
-        <div className="wrDraftMirror" aria-hidden="true">{mirror(value, paragraphs, marks, spans.current)}</div>
+      <div className={`wrDraftField${pinning ? ' wrDraftField--pinning' : ''}`} ref={fieldRef} onPointerDown={() => { reveal.current = true }}>
+        <div
+          className="wrDraftMirror" aria-hidden="true"
+          onDragOver={pinning ? (e: DragEvent) => {
+            const key = (e.target as HTMLElement).closest<HTMLElement>('[data-s]')?.dataset.s ?? null
+            if (key) { e.preventDefault(); e.stopPropagation() }
+            if (key !== overSent) setOverSent(key)
+          } : undefined}
+          onDragLeave={pinning ? () => setOverSent(null) : undefined}
+          onDrop={pinning ? (e: DragEvent) => {
+            const key = (e.target as HTMLElement).closest<HTMLElement>('[data-s]')?.dataset.s
+            if (!key) return
+            e.preventDefault(); e.stopPropagation()
+            const [paragraph, sentence] = key.split(':').map(Number)
+            setOverSent(null)
+            pinDrag?.onPinSentence(paragraph, sentence)
+          } : undefined}
+        >
+          {mirror(value, paragraphs, marks, spans.current)}
+        </div>
         <AutoTextarea
           className="wrDraftText wrDraftText--mirrored" placeholder={placeholder} aria-label={label} value={value} onChange={onChange}
           keyField={keyField} inputRef={inputRef} onCaret={at => { setCaret(at); setLinkAt(reveal.current ? at : null) }}
@@ -223,7 +258,7 @@ export function MomentDraft({ momentId, label, placeholder, value, onChange, aid
           {longHere.map(s => <span key={s.start} className="wrParaLong">Long sentence: {s.words} words</span>)}
           {pinnedHere.map(p => (
             <span key={p.placementId} className="wrParaPin">
-              <PinIcon size={13} />Plotpoint: {p.title || 'Untitled'} · moves with this paragraph
+              <PinIcon size={13} />Plotpoint: {p.title || 'Untitled'} · sentence {(p.sentence ?? 0) + 1} · moves with it
               <button type="button" className="wrParaUnpin" aria-label={`Unpin ${p.title || 'the plotpoint'}`} title="Unpin" onMouseDown={keep} onClick={() => onPin(p.pointId, p.placementId, null)}><CloseIcon size={12} /></button>
             </span>
           ))}

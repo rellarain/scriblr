@@ -1,5 +1,5 @@
 import { DraftIcon, EyeIcon, GearIcon, HelpIcon, OutlineIcon, PlotIcon } from '../../../icons'
-import WorkspaceSaveCluster from './WorkspaceSaveCluster'
+import { ProjectSaveCluster } from './WorkspaceSaveCluster'
 import PlotView from '../PlotView'
 import ProjectEditor from '../ProjectEditor'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
@@ -31,14 +31,14 @@ export function projectTabs(w: WriterWorkspace, pages: PagesTool): LevelTab[] {
   ]
 }
 
-// What each console edits, for the header's Undo and Redo (Settings holds the Summary, which edits the project's settings). The Draft's text has
-// its own Undo in its chapter tile until R5; from the header, the Draft and Review act on the outline (the chapter's own fields).
-const PROJECT_SCOPES: Record<string, HistoryScope> = { plot: 'plot', outline: 'outline', draft: 'outline', review: 'outline', settings: 'settings' }
+// What each console edits, for the header's Undo and Redo (Settings holds the Summary, which edits the project's settings): the Draft its page's
+// text (R5); Review, until R8 gives it notes, the outline.
+const PROJECT_SCOPES: Record<string, HistoryScope | 'draft'> = { plot: 'plot', outline: 'outline', draft: 'draft', review: 'outline', settings: 'settings' }
 
 // The project level's tabs and quick actions (Save, the project's own).
 export function useProjectTabs(w: WriterWorkspace, size: 'min' | 'mid' | 'max', pages: PagesTool = { pagesComponent: 'reaction', onPagesComponent: () => {} }) {
   return useTabbedLevel({
     storageKey: 'scriblr.writer.project', tabs: projectTabs(w, pages), size, defaultOpen: ['plot'], flush: w.flushAll,
-    save: focused => <WorkspaceSaveCluster w={w} scope={focused ? PROJECT_SCOPES[focused] : undefined} />,
+    save: focused => <ProjectSaveCluster w={w} scope={focused ? PROJECT_SCOPES[focused] : undefined} />,
   })
 }

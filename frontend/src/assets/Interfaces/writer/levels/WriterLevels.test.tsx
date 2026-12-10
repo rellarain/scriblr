@@ -48,7 +48,7 @@ function workspace(activeConsole: WriterWorkspace['activeConsole'], over: Worksp
   return makeWorkspace({
     activeConsole, hasOpenProject: activeConsole !== 'shelves' || over.hasOpenProject === true,
     activeProject: { title: 'The Ashfall Cycle' }, activeBook: book, activeBookChapters: [chapter], activeChapter: chapter,
-    warnings: [], outlineStatus: 'idle', saveError: undefined,
+    warnings: [], outlineStatus: 'idle', saveError: undefined, outlineNodes: [book, chapter], activeProjectId: 'p1', activeChapterId: chapter.id,
     showDash: vi.fn(), showProject: vi.fn(), openBook: vi.fn(),
     projectHue: 150, levelHueOf: () => 280, levelTintOf: () => 'hsl(280, 30%, 50%)', levelFillOf: () => 'hsl(280, 60%, 40%)',
     ...over,

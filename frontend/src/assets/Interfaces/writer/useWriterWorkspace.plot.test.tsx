@@ -231,6 +231,38 @@ describe('useWriterWorkspace: placing plotpoints in the outline', () => {
     expect(result.current.plotNodes).toBe(before)
   })
 
+  it('pins a plotpoint to a sentence, placing it on the moment first when it is not there yet (R5)', async () => {
+    const { result, get } = await opened()
+    act(() => { result.current.pinPlotpointSentence('free', null, 'm1', 2, 1) })
+    expect(get('free')?.placements).toHaveLength(1)
+    expect(get('free')?.placements?.[0]).toMatchObject({ targetId: 'm1', paragraphIndex: 2, sentenceIndex: 1 })
+    act(() => { result.current.pinPlotpointSentence('free', null, 'm1', 0, 3) }) // pinned again: moved, not placed twice
+    expect(get('free')?.placements).toHaveLength(1)
+    expect(get('free')?.placements?.[0]).toMatchObject({ paragraphIndex: 0, sentenceIndex: 3 })
+    act(() => { result.current.history.undo('plot') })
+    expect(get('free')?.placements?.[0]).toMatchObject({ paragraphIndex: 2, sentenceIndex: 1 })
+  })
+
+  it('moves a dragged placement onto the sentence it is let go on, and refuses a sentence that is not in a moment', async () => {
+    const { result, get } = await opened()
+    act(() => { result.current.placePlotpoint('free', 's1') })
+    const id = get('free')!.placements![0].id
+    act(() => { result.current.pinPlotpointSentence('free', id, 'm1', 1, 0) })
+    expect(get('free')?.placements).toHaveLength(1)
+    expect(get('free')?.placements?.[0]).toMatchObject({ id, targetId: 'm1', paragraphIndex: 1, sentenceIndex: 0 })
+    const before = result.current.plotNodes
+    act(() => { result.current.pinPlotpointSentence('free', null, 's1', 0, 0) })
+    expect(result.current.plotNodes).toBe(before)
+  })
+
+  it('drops a pin\'s sentence when its placement is moved to another box', async () => {
+    const { result, get } = await opened()
+    act(() => { result.current.pinPlotpointSentence('free', null, 'm1', 0, 2) })
+    const id = get('free')!.placements![0].id
+    act(() => { result.current.movePlotpointPlacement('free', id, 's1') })
+    expect(get('free')?.placements?.[0]).toMatchObject({ targetId: 's1', paragraphIndex: null, sentenceIndex: null })
+  })
+
   it('steps one placement through the four awareness states and round again, and leaves the others', async () => {
     const { result, get } = await opened()
     act(() => { result.current.placePlotpoint('placed', 's1') })

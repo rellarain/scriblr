@@ -1,0 +1,131 @@
+// The Draft console (the four consoles, R5: draft/DraftConsole.tsx): the outline pane on the level's own fill, in its ink; then the page on paper
+// (the book's colours, the chapter's tint), the plot pane beside its text a shade deeper (the chapter's first frame), so the items at its foot keep
+// the paper look they were made for. Overlays never mix: on the level's opaque fill the rows lift with its ink's washes; on the paper everything
+// is an opaque tint of it (the frames), never a wash.
+.wr {
+  .wrDraftConsole { flex: 1 1 auto; height: 100%; min-width: 0; min-height: 0; display: flex; container-type: inline-size; }
+  .wrDraftTool { flex: 1 1 auto; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; gap: var(--space-3); }
+  .wrTabPane--console > .wrDraftConsole > .wrDraftTool { padding: var(--space-4); }
+  .wrDraftPageCol { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; > .wrPlaceholder { margin: auto; } }
+  .wrPaneHead { display: block; padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+
+  // The outline pane: pick only. Each pickable row lifts with the level's ink on hover; the picked one a step more, with the accent's bar at its left.
+  .wrDraftNav {
+    flex: 0 0 clamp(150px, 20%, 230px); min-height: 0; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    display: flex; flex-direction: column; gap: 1px; color: var(--level-ink);
+    > .wrPaneHead { color: var(--level-ink-soft); }
+  }
+  .wrDraftNavRow {
+    display: flex; align-items: baseline; gap: var(--space-2); width: 100%; min-height: 26px; box-sizing: border-box; padding: var(--space-1) var(--space-3);
+    border: 0; border-radius: var(--radius-none); background: transparent; color: inherit; font: inherit; font-size: var(--text-ui); text-align: left;
+    > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    > small { flex: 0 0 auto; font-size: var(--text-small); color: var(--level-ink-soft); }
+  }
+  button.wrDraftNavRow {
+    cursor: pointer;
+    &:hover { background: var(--level-wash-lo); }
+    &.on { background: var(--level-wash); box-shadow: inset 3px 0 0 var(--user-accent, var(--accent)); font-weight: 700; }
+  }
+  .wrDraftNavRow--book { font-weight: 700; }
+  .wrDraftNavRow--moment > span { font-style: italic; }
+  .wrDraftNavRow--static { min-height: 22px; color: var(--level-ink-soft); font-size: var(--text-small); font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+
+  // The page: the chapter's paper, its text scrolling, the plot pane at its right.
+  .wrDraftPageCol > .wrConsoleLevel > .wrLevelBody { padding: 0; }
+  .wrDraftSheet { flex: 1 1 auto; height: 100%; min-height: 0; }
+  .wrDraftSheetScroll {
+    flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    box-sizing: border-box; padding: 22px 26px; display: flex; flex-direction: column; gap: var(--space-5); color: var(--wr-ink);
+  }
+  .wrDraftSheetHead {
+    display: flex; align-items: flex-start; gap: var(--space-4);
+    > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+    .wrChapterTitle { margin: 0; color: var(--wr-ink); }
+    .wrChapterSynopsis { margin: 0; color: var(--wr-page-muted); white-space: pre-wrap; }
+  }
+  .wrDraftSheetTools { flex: 0 0 auto; display: flex; gap: var(--space-2); }
+  // The page's own buttons: the page ink on a frame of the paper; pressed, the accent's bar under it; the main one the accent with its own ink.
+  .wrSheetBtn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 28px; height: 28px; padding: 0; box-sizing: border-box;
+    border: 0; border-radius: var(--radius-none); background: var(--wr-frame-2); color: var(--wr-ink); font: inherit; font-size: var(--text-ui); cursor: pointer;
+    &:hover:not(:disabled) { background: var(--wr-frame-3); }
+    &:disabled { opacity: 0.55; cursor: default; }
+    &--on { box-shadow: inset 0 -2px 0 var(--wr-accent); }
+    &--text { padding: 0 var(--space-4); font-weight: 700; }
+    &--main, &--main:hover:not(:disabled) { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); }
+  }
+
+  // The free drafts (FreeDrafts.tsx): a book's, the project's with Make chapters above it.
+  .wrDraftPage { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .wrDraftPageTitle { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-chapter); font-weight: 700; line-height: 1.25; color: var(--wr-ink); }
+  .wrMakeChapters {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-3) var(--space-4);
+    background: var(--wr-frame-1); color: var(--wr-ink); font-size: var(--text-small);
+    > span { flex: 1 1 220px; min-width: 0; }
+  }
+
+  // The plot pane (PlotPane.tsx): the chapter's plotlines, each a fold of its plotpoints to drag, and the chapter's items at its foot.
+  .wrPlotPane {
+    flex: 0 0 clamp(190px, 28%, 290px); min-height: 0; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    box-sizing: border-box; padding: var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: var(--space-3);
+    background: var(--wr-frame-1); color: var(--wr-ink); box-shadow: inset 1px 0 0 var(--wr-page-line);
+    > .wrPaneHead { padding-left: 0; color: var(--wr-page-muted); }
+    .wrHint { margin: 0; font-size: var(--text-small); color: var(--wr-page-muted); white-space: normal; }
+  }
+  .wrPaneLine { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+  .wrPaneLineHead {
+    display: flex; align-items: center; gap: var(--space-2); width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3) var(--space-2) calc(var(--space-3) + 4px);
+    border: 0; border-radius: var(--radius-none); background: var(--wr-frame-2); color: var(--wr-ink); font: inherit; font-size: var(--text-ui); font-weight: 700; text-align: left;
+    cursor: pointer; box-shadow: inset 4px 0 0 var(--wr-edge, var(--wr-cat, var(--wr-accent)));
+    > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    > small { flex: 0 0 auto; font-size: var(--text-small); font-weight: 400; color: var(--wr-page-muted); }
+    &:hover { background: var(--wr-frame-3); }
+  }
+  .wrPanePoint {
+    display: flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+    background: var(--wr-page); color: var(--wr-ink); box-shadow: inset 0 0 0 1px var(--wr-page-line); font-size: var(--text-small); cursor: grab;
+    &:hover { box-shadow: inset 0 0 0 1px var(--wr-accent); }
+    &--dragging { opacity: 0.5; }
+    > small { flex: 0 0 auto; margin-left: auto; color: var(--wr-page-muted); }
+  }
+  .wrPanePointTitle { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+  .wrPanePointGrip { flex: 0 0 6px; align-self: stretch; background-image: radial-gradient(currentColor 1px, transparent 1.5px); background-size: 3px 4px; opacity: 0.55; }
+  .wrPaneItems { padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--wr-page-line); }
+
+  // Sentence pins (MomentDraft.tsx). While a plotpoint is dragged, the text box lets the pointer through to its mirror, whose sentences take the
+  // drop: the one under the pointer lights in the page's highlight with the accent under it; a sentence with a pin keeps the accent's line.
+  .wrDraftField--pinning { .wrDraftText { pointer-events: none; } .wrDraftMirror { pointer-events: auto; } }
+  .wrSentDrop { cursor: copy; border-radius: 2px; }
+  .wrSentDrop:hover, .wrSentOver { background: var(--wr-frame-3); box-shadow: inset 0 -2px 0 var(--wr-accent); }
+  .wrSentPinned { box-shadow: inset 0 -2px 0 var(--wr-accent); }
+
+  // The Settings column's Draft section (DraftSettings.tsx): on the section's opaque fill, in the level's ink.
+  .wrDraftSettings {
+    .wrDraftFacts { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+    .wrDraftFactsTitle { font-size: var(--text-field); overflow-wrap: anywhere; }
+    .wrParentTag { color: var(--level-ink); }
+    .wrParentKind, .wrNodeStats, .wrPageMetaRow, .wrStatLabel { color: var(--level-ink-soft); }
+    .wrPageMetaRow { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-small); }
+    .wrStatBar { display: block; height: 6px; border-radius: var(--radius-none); background: var(--ov-sink-2); overflow: hidden; }
+    .wrStatBarFill { display: block; height: 100%; background: var(--user-accent, var(--accent)); }
+    .wrHint { margin: 0; color: var(--level-ink-soft); }
+    .wrStatLabel { font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .wrStatValue { color: var(--level-ink); }
+    // The style aids were made for the paper: here their number fields are a recess of the section's fill, in the level's ink.
+    .wrStyleAids { box-shadow: inset 0 1px 0 var(--level-line); }
+    .wrAidCount { color: var(--level-input-ink); background: var(--level-input); box-shadow: inset 0 0 0 1px var(--level-line); }
+  }
+
+  // A narrow console (beside another, or in a small window): the outline pane narrows, and the plot pane goes under the text so the page keeps
+  // a readable width; narrower still, the outline pane sits above the page.
+  // (Last in the file: a container query adds no weight, so it must come after the rules it changes.)
+  @container (max-width: 720px) {
+    .wrDraftNav { flex-basis: 132px; }
+    .wrDraftSheet { flex-direction: column; }
+    .wrPlotPane { flex: 0 1 auto; max-height: 42%; box-shadow: inset 0 1px 0 var(--wr-page-line); }
+  }
+  @container (max-width: 480px) {
+    .wrDraftTool { flex-direction: column; }
+    .wrDraftNav { flex: 0 0 auto; max-height: 28%; }
+  }
+}
