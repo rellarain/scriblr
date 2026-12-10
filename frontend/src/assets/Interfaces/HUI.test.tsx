@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { __resetSettingsForTests } from '../../settings/settingsStore'
@@ -61,7 +61,7 @@ describe('HUI (the Helper panel: its consoles in columns, the shell round, SH3)'
 })
 
 describe("HUI's panel header (SR5)", () => {
-  it('names the panel, and grows its band into its settings or its help, one at a time', async () => {
+  it('names the panel, and opens its settings or its help as a column inside the panel, on its right, one at a time (PC2)', async () => {
     headState = { open: true, band: null }
     const user = userEvent.setup()
     const { rerender } = render(view(['queue']))
@@ -69,10 +69,24 @@ describe("HUI's panel header (SR5)", () => {
     await user.click(screen.getByRole('button', { name: 'Helper: settings' }))
     expect(headState.band).toBe('settings')
     rerender(view(['queue']))
-    expect(screen.getByRole('region', { name: 'Helper settings' })).toBeTruthy()
-    expect(screen.getByText('queue console')).toBeTruthy() // the console stays, under it
+    const col = screen.getByRole('region', { name: 'Helper settings' })
+    expect(col).toHaveClass('sideCol', 'shellPanelCol')
+    expect(col.parentElement).toHaveClass('sideSplit', 'sideSplit--narrow', 'sideSplit--open')
+    expect(col.parentElement?.querySelector(':scope > .sideSplitMain')).toHaveTextContent('queue console') // the console stays, beside it
+    expect(col.previousElementSibling).toHaveClass('sideSplitMain') // on the right
     await user.click(screen.getByRole('button', { name: 'Helper: help' }))
     expect(headState.band).toBe('help')
+    rerender(view(['queue']))
+    await user.click(within(screen.getByRole('region', { name: 'Helper help' })).getByRole('button', { name: 'Close Help' }))
+    expect(headState.band).toBeNull()
+    headState = { open: false, band: null }
+  })
+
+  it('takes the panel with its column when no console is open', () => {
+    headState = { open: true, band: 'settings' }
+    render(view([]))
+    expect(screen.getByRole('region', { name: 'Helper settings' }).parentElement).toHaveClass('shellPanelSplit--alone')
+    expect(screen.queryByText(/Open a console from the rail/)).toBeNull()
     headState = { open: false, band: null }
   })
 })

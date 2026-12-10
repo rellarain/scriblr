@@ -19,6 +19,11 @@
 
 // Too narrow for both: the column takes the body (what was beside it stays, out of sight, as it was).
 @container (max-width: 600px) {
-  .sideSplit--open > .sideSplitMain { display: none; }
-  .sideSplit--open > .sideCol { flex: 1 1 auto; }
+  .sideSplit--open:not(.sideSplit--narrow) > .sideSplitMain { display: none; }
+  .sideSplit--open:not(.sideSplit--narrow) > .sideCol { flex: 1 1 auto; }
+}
+// A split made for a narrow place (a side panel's, in 300px columns: PC2) keeps both down to a column and a half.
+@container (max-width: 449px) {
+  .sideSplit--narrow.sideSplit--open > .sideSplitMain { display: none; }
+  .sideSplit--narrow.sideSplit--open > .sideCol { flex: 1 1 auto; }
 }

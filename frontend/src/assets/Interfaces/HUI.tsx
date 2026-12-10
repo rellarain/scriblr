@@ -59,11 +59,12 @@ function HUI({ side, helper, open, onClose, head }: HUIProps) {
         <PanelHead
           name="Helper" head={head} empty={open.length === 0} settings={<SettingsSection />}
           help={<HelpTile target={HELP_TARGETS.helper} fallback={<p className="hUIHelp">{PANEL_HELP}</p>} />}
-        />
-        <TileArea
-          gridId="hui.panel" label="Helper consoles" tiles={tiles} minimized={hidden} defaultTree={ROW} columns="row"
-          onMinimizedChange={(id, minimized) => { if (minimized) onClose(id as HuiConsole) }}
-        />
+        >
+          <TileArea
+            gridId="hui.panel" label="Helper consoles" tiles={tiles} minimized={hidden} defaultTree={ROW} columns="row"
+            onMinimizedChange={(id, minimized) => { if (minimized) onClose(id as HuiConsole) }}
+          />
+        </PanelHead>
       </div>
     </section>
   )

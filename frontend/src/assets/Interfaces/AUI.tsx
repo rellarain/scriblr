@@ -236,13 +236,14 @@ function AUI({ consoles, single = false, barHost, head }: {
             name="Admin" head={panelHead} empty={consoles !== undefined && consoles.open.length === 0}
             extra={barHost === undefined ? <span ref={setRail} className="gtRailSlot" /> : undefined}
             settings={<AdminSettings consoles={railConsoles} />} help={consoleHelp(PANEL_HELP)}
-          />
-          <TileArea
-            gridId="aui.panel" label="Admin panel consoles" bar barHost={barHost === undefined ? rail : barHost} tiles={tiles} defaultTree={consoles ? ROW : undefined} columns={consoles ? 'row' : 'auto'}
-            minimized={consoles ? ids.filter(id => !consoles.open.includes(id)) : undefined}
-            onMinimizedChange={consoles ? (id, minimized) => consoles.set(id, !minimized) : undefined}
-            onReorderTabs={(id, beforeId) => changeSetup(s => moveBefore(s, id, beforeId))}
-          />
+          >
+            <TileArea
+              gridId="aui.panel" label="Admin panel consoles" bar barHost={barHost === undefined ? rail : barHost} tiles={tiles} defaultTree={consoles ? ROW : undefined} columns={consoles ? 'row' : 'auto'}
+              minimized={consoles ? ids.filter(id => !consoles.open.includes(id)) : undefined}
+              onMinimizedChange={consoles ? (id, minimized) => consoles.set(id, !minimized) : undefined}
+              onReorderTabs={(id, beforeId) => changeSetup(s => moveBefore(s, id, beforeId))}
+            />
+          </PanelHead>
         </div>
       </div>
     </section>

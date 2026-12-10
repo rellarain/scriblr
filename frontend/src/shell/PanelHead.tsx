@@ -1,11 +1,14 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { GearIcon, HelpIcon } from '../assets/icons'
+import { SideColumn, SideSplit } from '../components/SideColumn'
 import { useStoredState } from '../assets/Interfaces/writer/storage'
 
-// HUI's and AUI's panel header (the shell's round 2, SR5: shell-v1.md, Round 2): the interface's name, then Help and the gear at its right end. Pressed,
-// the header band grows into the panel's help or settings under it, the consoles moving down; pressed again, or Escape in it, it folds; one at a
-// time. The interface's mark at the top of its rail opens the header alone when no console is open (`open`); whatever is open, the header is there
-// while the panel is. Its state is the panel's own, apart from the consoles' (it never takes a console's column).
+// HUI's and AUI's panel header (the shell's round 2, SR5: shell-v1.md, Round 2): the interface's name, then Help and the gear at its right end.
+// Pressed, the panel's help or settings open as a column inside the panel, always on its right (the shell's round 3, PC2: shell-v1.md, Round 3,
+// part 2): one of the panel's 300px columns, the consoles narrowing into the rest; in a panel one column wide it covers them until it closes, and
+// with no console open it takes the panel. Pressed again, Close or Escape folds it; one at a time. The interface's mark at the top of its rail
+// opens the header alone when no console is open (`open`); whatever is open, the header is there while the panel is. Its state is the panel's own,
+// apart from the consoles' (it never takes a console's place in the rail).
 
 export type PanelBand = 'help' | 'settings'
 export interface PanelHeadState { open: boolean; band: PanelBand | null }
@@ -23,7 +26,7 @@ export function usePanelHead(key: string): PanelHeadControl {
   return { state, set: setStored }
 }
 
-export default function PanelHead({ name, head, help, settings, extra, empty }: {
+export default function PanelHead({ name, head, help, settings, extra, empty, children }: {
   name: string
   head: PanelHeadControl
   help: ReactNode
@@ -32,10 +35,13 @@ export default function PanelHead({ name, head, help, settings, extra, empty }: 
   extra?: ReactNode
   // No console is open: the panel is the header alone, and says how to open one.
   empty?: boolean
+  // The panel's consoles: the column opens beside them.
+  children: ReactNode
 }) {
   const { state, set } = head
   const toggle = (band: PanelBand) => set({ ...state, band: state.band === band ? null : band })
-  const fold = (e: KeyboardEvent) => { if (e.key === 'Escape' && state.band && !e.defaultPrevented) { e.preventDefault(); set({ ...state, band: null }) } }
+  const close = () => set({ ...state, band: null })
+  const fold = (e: KeyboardEvent) => { if (e.key === 'Escape' && state.band && !e.defaultPrevented) { e.preventDefault(); close() } }
   const btn = (band: PanelBand, label: string, icon: ReactNode) => (
     <button
       type="button" className={`shellPanelHeadBtn${state.band === band ? ' shellPanelHeadBtn--on' : ''}`} aria-label={`${name}: ${label.toLowerCase()}`} title={label}
@@ -44,6 +50,14 @@ export default function PanelHead({ name, head, help, settings, extra, empty }: 
       {icon}
     </button>
   )
+  const column = state.band && (
+    <SideColumn
+      kind={state.band} label={`${name} ${state.band}`} title={state.band === 'settings' ? 'Settings' : 'Help'} onClose={close}
+      className="shellPanelCol" bodyClassName="shellPanelColBody"
+    >
+      {state.band === 'settings' ? settings : help}
+    </SideColumn>
+  )
   return (
     <>
       <div className="shellPanelHead" onKeyDown={fold}>
@@ -51,12 +65,8 @@ export default function PanelHead({ name, head, help, settings, extra, empty }: 
         {extra}
         <span className="shellPanelHeadBtns">{btn('help', 'Help', <HelpIcon size={16} />)}{btn('settings', 'Settings', <GearIcon size={16} />)}</span>
       </div>
-      {state.band && (
-        <div className="shellPanelBand" role="region" aria-label={`${name} ${state.band}`} onKeyDown={fold}>
-          {state.band === 'settings' ? settings : help}
-        </div>
-      )}
       {empty && !state.band && <p className="shellPanelEmpty">Open a console from the rail. Help and Settings are above.</p>}
+      <SideSplit className={`shellPanelSplit sideSplit--narrow${empty ? ' shellPanelSplit--alone' : ''}`} side={column}>{children}</SideSplit>
     </>
   )
 }

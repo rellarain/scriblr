@@ -207,8 +207,10 @@
 .shellRailGap { flex: 1 1 auto; }
 // The interface's mark at the top of its rail (H, A; SR5): it opens the panel's header alone. Its letter in the rail's ink, ringed.
 .shellRailMark { font-size: 12px; font-weight: 800; letter-spacing: 0.5px; box-shadow: inset 0 0 0 1.5px var(--rail-ink); flex: 0 0 auto; }
-// HUI's and AUI's panel header (PanelHead.tsx, SR5): the interface's name, then Help and the gear; the band grown under it into the panel's help
-// or settings, a console's step (opaque) in the panel's ink, the consoles moved down under it; it scrolls itself past half the panel.
+// HUI's and AUI's panel header (PanelHead.tsx, SR5): the interface's name, then Help and the gear. The panel's help or settings open as a column
+// inside the panel, always on its right (the shell's round 3, PC2: components/SideColumn.tsx): one of the panel's 300px columns (PANEL_COLUMN,
+// lib/panelSize.ts, less the gap), a console in its colours (the tiles' fill and title bar, opaque), the consoles narrowing into the rest. In a
+// panel under a column and a half wide it covers them (sideColumn.scss, `sideSplit--narrow`); with no console open it takes the panel.
 .shellPanelHead { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 0 6px; color: var(--ink); }
 .shellPanelHeadName { margin: 0; flex: 0 1 auto; min-width: 0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
 .shellPanelHeadBtns { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
@@ -218,7 +220,11 @@
   &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
   &--on, &--on:hover { background: var(--console-fill); }
 }
-.shellPanelBand { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; margin: 0 0 8px; padding: 10px 12px; background: var(--console-fill); color: var(--ink); }
+.shellPanelSplit { gap: 6px; }
+.shellPanelSplit > .shellPanelCol { flex: 0 0 294px; }
+.shellPanelCol { background: var(--gt-fill); color: var(--gt-ink, var(--ink)); > .sideColHead { background: var(--gt-title-fill); } }
+.shellPanelColBody { padding: 10px 12px; }
+.shellPanelSplit--alone.sideSplit--open { > .sideSplitMain { display: none; } > .sideCol { flex: 1 1 auto; } }
 .shellPanelEmpty { margin: 4px 0; font-size: 12px; color: var(--ink-muted); }
 .shellRailBtn {
   position: relative;
