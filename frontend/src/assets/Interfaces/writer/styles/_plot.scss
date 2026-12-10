@@ -47,10 +47,7 @@
   // Its tiles are one step deeper than the tab's tile (fill-3, their title bars fill-4), as the Schedule console's. The icons in a title bar are 20px at least.
   .wrPlotConsole .wrTabTile { background: var(--wr-fill-3); }
   .wrPlotConsole .wrTabTileTitle { background: var(--wr-fill-4); color: var(--level-ink); }
-  .wrPlotRail { display: contents; }
   .wrPlotConsole .wrTabTileTitle svg[viewBox='0 0 24 24'] { flex: none; min-width: 20px; min-height: 20px; }
-  // A tile is a light surface in the ink colour that holds one tool, which scrolls itself (.wrPlotBody) or, for the contents, holds its rows.
-  .wrPlotConsole .wrSplitTile > .wrPlotTileBody { overflow: hidden; display: flex; flex-direction: column; }
   .wrPlotNav { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-base); background: var(--ov-sink-1); border-radius: var(--radius-button); padding: var(--space-4); }
   // The head: "+ Category" and "+ Preset" at the left, the circles at the right. Wrapped in reverse, so when they don't fit on one line the buttons (the first item) drop to the line
   // under the circles; the preset list anchors to the head and opens under it.
@@ -220,7 +217,6 @@
   .wrChildRowKind { flex: 0 0 auto; font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; }
   .wrChildRowMeta { flex: 0 0 auto; font-size: var(--text-small); opacity: 0.9; padding-right: var(--space-4); }
   .wrChildRowPlace { padding: 0 var(--space-4) var(--space-2); font-size: var(--text-small); opacity: 0.9; overflow-wrap: anywhere; }
-  .wrChildRowTool { display: inline-flex; align-items: center; padding: var(--space-3) var(--space-4); &:hover { background: color-mix(in srgb, var(--wr-parent-ink) 10%, transparent); } }
   .wrChildRow .wrParentChips { padding-top: var(--space-1); }
   .wrChildRow .wrConfirm { margin: 0 var(--space-4) var(--space-3) var(--space-4); }
   // A link to another plot node (PlotChipField.tsx) is the keyword chip of the place it sits in (the field's `.wrChip`, a parent chip's or a child row's
@@ -241,7 +237,6 @@
   .wrParentChips:has(+ .wrLinkChips) { padding-bottom: var(--space-2); }
   .wrParentChips + .wrLinkChips { padding-top: 0; }
   .wrNavChips + .wrLinkChips { margin-top: var(--space-1); }
-  .wrProjectOutline { display: flex; flex-direction: column; gap: var(--space-4); max-width: 720px; }
   // The Outline console (the four consoles, R4: OutlineConsole.tsx): the project's nested cards, on a light surface in the ink, that scroll under its head
   // (+ Series, + Book and the circles). A card's editor opens in place under its header, a step deeper than the card; the chosen chapter's outline is
   // its book's own panel (the dark cover the Book level had), with + Act under it.
@@ -283,7 +278,6 @@
   .wrPlPickLine { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--text-ui); > small { margin-left: auto; font-size: var(--text-small); opacity: 0.9; } }
   // Review's Timeline (R4, until R6): the Timeline as the Outline console's tile drew it, on the level's own fill.
   .wrReviewTimeline { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrProjHead { display: flex; align-items: center; justify-content: space-between; .wrLabel { margin-bottom: 0; } }
   .wrProjHeadActions { display: flex; gap: var(--space-3); }
   .wrProjStack { display: flex; flex-direction: column; }
   // A card of the project outline (ProjectOutline.tsx): a stripe of its colour at its left edge. A series is tinted in its own colour (the
@@ -297,8 +291,6 @@
   .wrProjArc { background: var(--ov-sink-1); }
   .wrProjHue { margin: 0; }
   .wrProjGoals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: var(--space-4) var(--space-6); }
-  // The count above a goal is the ink here (the accent's light shade is for the book's dark cover).
-  .wrProjectOutline .wrGoalCurrent { color: var(--ink); }
   // Two rows: the number over the title; the grip, title input and action buttons share the second row.
   .wrProjTop {
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--space-4); row-gap: var(--space-2); align-items: start;

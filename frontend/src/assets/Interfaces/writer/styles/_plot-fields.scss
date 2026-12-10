@@ -180,7 +180,6 @@
   .wrPlotChipX { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--radius-button); color: inherit; &:hover { background: var(--ov-lift-2); } }
   .wrOutlinePanel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-base); background: var(--ov-sink-1); border-radius: var(--radius-button); padding: var(--space-5) var(--space-6); }
 
-
   // Project Editor: time systems.
   .wrTimeSystems { display: flex; flex-direction: column; gap: var(--space-6); max-width: 760px; }
   .wrTimeAdd { display: flex; align-items: center; gap: var(--space-base); flex-wrap: wrap; select { background: var(--wr-field); color: var(--ink); border: 0; border-radius: var(--radius-none); padding: var(--space-3) 8px; font-size: var(--text-ui); } }

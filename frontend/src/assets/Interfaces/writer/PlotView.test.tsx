@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SAT_QUIET, themeColorCss } from '../../../theme/bookColors'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
 import type { OutlineNode, PlotNode } from '../../../api/types'
-import { DraftPlotNotes } from './DraftPlotNotes'
 import { PlotpointTile } from './PlotpointTile'
 import PlotView from './PlotView'
 import { holdTile } from '../../../test/tileDrag'
@@ -252,37 +251,6 @@ describe('the chapter page tiles', () => {
   it('says nothing of its place when it is the only one', () => {
     render(<Tile variant="placed" position={{ n: 1, of: 1 }} />)
     expect(screen.queryByText(/ of /)).toBeNull()
-  })
-})
-
-describe('draft footnotes', () => {
-  function Notes() {
-    const nodes = startingPlot().map(n => (n.id === 'own' ? { ...n, placements: [placing('m1', 'back')], body: 'On a rainy platform' } : n))
-    const { w } = useFakeWorkspace(nodes)
-    const point = w.plotNodeById.get('own')!
-    return <DraftPlotNotes w={w} points={[{ point, placement: point.placements![0] }]} momentIds={new Set(['m1'])} />
-  }
-
-  it('shows only the title, and the awareness eye, until it is opened', () => {
-    const { container } = render(<Notes />)
-    const note = container.querySelector('.wrPlotNote') as HTMLElement
-    expect(note).toHaveTextContent('Missed train')
-    expect(note.querySelector('.wrEye')).toHaveAttribute('aria-label', 'Back-stage')
-    expect(note).not.toHaveTextContent('Romance')
-    expect(note).not.toHaveTextContent('rainy')
-  })
-
-  it('opens in place to category > subcategory, plotline and field, title and description, and closes again', () => {
-    const { container } = render(<Notes />)
-    const note = container.querySelector('.wrPlotNote') as HTMLElement
-    fireEvent.click(within(note).getByRole('button', { expanded: false }))
-    expect(note).toHaveClass('wrPlotNote--open')
-    expect(note).toHaveTextContent('Romance › Slow burn')
-    expect(note).toHaveTextContent('Meet cute · Setback')
-    expect(note).toHaveTextContent('Missed train')
-    expect(note).toHaveTextContent('On a rainy platform')
-    fireEvent.click(within(note).getByRole('button', { expanded: true }))
-    expect(note).not.toHaveTextContent('rainy')
   })
 })
 

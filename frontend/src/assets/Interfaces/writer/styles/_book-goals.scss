@@ -3,23 +3,10 @@
 // deeper (--wr-fill-4; on the cover, the cover's next step, --wr-fill-2), the level's ink, rules in its line, the pace on its wash. Narrow (the cover, a
 // narrow tab), the dates and the timeline's labels take less room.
 .wr {
-  .wrBookDetailsBody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-5); }
-  .wrBookDetailsFacts { flex: 1 1 240px; max-width: 320px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
-  .wrBookDetailsCover {
-    min-height: 120px; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-1); padding: var(--space-5);
-    background: var(--wr-fill); color: var(--on-accent); font-size: var(--text-ui);
-  }
-  .wrBookDetailsTitle { font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-heading); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-  .wrBookDetailsSynopsis { font-family: Georgia, 'Times New Roman', serif; resize: vertical; }
-  .wrBookDetailsCounts { font-size: var(--text-ui); color: var(--level-ink-soft); }
-
   .wrBookGoals {
     container-type: inline-size; flex: 999 1 360px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5);
     padding: var(--space-5); background: var(--wr-fill-4); color: var(--level-ink);
   }
-  // On the cover the panel is the cover's next step (opaque): it holds the level's washes (the pace, the choice on hover), and a white wash may
-  // not sit on a black recess (colour-zones.md, Surfaces and ink).
-  .wrBookCover .wrBookGoals { flex: 0 0 auto; padding: var(--space-4) var(--space-5); background: var(--wr-fill-2); }
   .wrBookGoalsHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); .wrChoice { margin-left: auto; } }
   .wrBookGoalsTitle { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-heading); }
   .wrBookGoalsFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-4); }

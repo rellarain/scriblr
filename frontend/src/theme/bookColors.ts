@@ -2,7 +2,7 @@ import type { HSL } from './contrast'
 import { worstLevelRatio } from './levelContrast'
 import { TEXT_TARGET, fitLightness, ratioOf } from './readable'
 import { deriveTokens, type ThemeVars } from './tokens'
-import { PAPER_LOOKS, ZONE_LOOKS, resolvePalette, themeLightness } from './zoneLooks'
+import { ZONE_LOOKS, resolvePalette } from './zoneLooks'
 import type { Role, ZoneKey, ZonePalette } from './types'
 
 // Colours for the Writer's levels (project, book, arc, chapter) and plot categories.
@@ -156,15 +156,6 @@ export const chipLight = (hue: number, saturation: number, light: number): numbe
 export function zoneBasis(pal: ZonePalette, zone: ZoneKey): { s: number; l: number } {
   const { theme } = resolvePalette(pal, zone)
   return { s: theme.s, l: theme.l }
-}
-
-// The colours of an edge tab for a level hue in a zone (EdgeTabs.tsx): the hue at the zone's theme saturation with its lightness moved
-// only as far as the page's ink needs to read on it (the ink is the theme's, as the tab sits inside its book's scope).
-export function tabColors(zone: ZoneKey, hue: number, scopeHue: number): { bg: HSL; ink: HSL } {
-  const look = ZONE_LOOKS[zone]
-  const ink: HSL = { h: scopeHue, s: 30, l: PAPER_LOOKS[look.mode].ink }
-  const l = fitLightness(hueOfCode(hue), look.themeS, themeLightness(hueOfCode(hue), look), look.mode === 'dark' ? -1 : 1, c => ratioOf(ink, c) >= TEXT_TARGET)
-  return { bg: { h: hueOfCode(hue), s: look.themeS, l }, ink }
 }
 
 // The colour a book's cover is drawn in for a zone.

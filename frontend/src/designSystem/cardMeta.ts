@@ -6,7 +6,7 @@ export interface CardMeta { id: string; dir: string; title: string; group: strin
 export const CARD_META: CardMeta[] = [
   {
     id: 'level-panels', dir: 'LevelPanels', title: 'Level panels, headers and tabs', group: 'Layout', height: 620,
-    summary: 'The four stacked levels (Dash, Project, Outline, Draft) at Min, Mid and Max, each with its header, 30x30 icon tabs and quick actions.',
+    summary: "The Dash and the open project at Min, Mid and Max, each with its header, 30x30 icon tabs and quick actions; the project's Plot, Outline, Draft and Review consoles side by side at Max.",
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
@@ -21,16 +21,16 @@ export const CARD_META: CardMeta[] = [
     summary: 'The Schedule: goals, activity as a grid or lines, a week of shifts with the backlog beside it, analytics and a review, each a tile; then the scratchpad and the project tiles.',
   },
   {
-    id: 'book-cover', dir: 'BookCover', title: 'Book cover, page edges and edge tabs', group: 'Outline', height: 660,
-    summary: 'The Outline as an open book: the cover with its contents, the stack of page edges and the arc and chapter tabs.',
+    id: 'book-cover', dir: 'BookCover', title: 'Book editor (the Outline console)', group: 'Outline', height: 660,
+    summary: "A book's card in the Outline console opened into its editor: title, synopsis, colour, time system, Plotlines, goals and deadlines with their timeline, stats and preview formatting.",
   },
   {
     id: 'outline-cards', dir: 'OutlineCards', title: 'Outline cards', group: 'Outline', height: 660,
-    summary: 'Arc, chapter, act, scene and moment cards, each a step deeper than the one it sits in, ending in light inputs.',
+    summary: "The Outline console's nested cards: series, books, arcs and chapters, and a chapter's acts, scenes and moments, each a step deeper than the one it sits in, ending in light inputs.",
   },
   {
     id: 'plotpoint-tiles', dir: 'PlotpointTiles', title: 'Plotpoint tiles', group: 'Outline', height: 640,
-    summary: 'The tray of unassigned plotpoints, and plotpoints placed on a moment or standing in the margin, in their category colours.',
+    summary: "Plotpoints placed on a scene or a moment (in the Outline's cards and the Draft's boxes) and listed in Review's Compare, in their category colours.",
   },
   {
     id: 'plot-presets', dir: 'PlotPresets', title: 'Plot presets', group: 'Outline', height: 700,
@@ -93,8 +93,8 @@ export const CARD_META: CardMeta[] = [
     summary: 'Spines on a board, grouped by series; the selected book swivels into its cover.',
   },
   {
-    id: 'draft-page', dir: 'DraftPage', title: 'Draft page, preview and reactions', group: 'Draft', height: 700,
-    summary: 'The open chapter on the paper: the chapter, plotpoints and draft tiles, and the preview with its reaction bars.',
+    id: 'draft-page', dir: 'DraftPage', title: 'Draft page, formatted copy and flag pane', group: 'Draft', height: 700,
+    summary: "The Draft console: the outline pane, the page with its faint boxes and the plot pane; then Review's formatted copy with its reaction bars and the flag pane in the margin.",
   },
   {
     id: 'controls', dir: 'Controls', title: 'Buttons, inputs and alerts', group: 'Controls', height: 620,

@@ -5,7 +5,7 @@ import { emptyDay, emptyPlanner, newTask, type FacetActivityData, type Goal, typ
 import { mockFetch, mockFetchBy } from '../../../../test/mockFetch'
 import { makeWorkspace, type WorkspaceOverrides } from '../../../../test/makeWorkspace'
 import { __resetPlanStoreForTests } from '../schedule/planStore'
-import { DashMin, OutlineMin } from './levelMins'
+import { DashMin } from './levelMins'
 
 // What the Dash and the Outline show under their header strip when they are Min.
 
@@ -66,31 +66,5 @@ describe('DashMin', () => {
     render(<DashMin w={w}><div>the shelves</div></DashMin>)
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByText('the shelves')).toBeTruthy()
-  })
-})
-
-describe('OutlineMin', () => {
-  const book = outline('b1', 'book', null, { title: 'Cold Harbor', chapterCountTarget: 4, wordCountGoal: 10000 } as Partial<OutlineNode>)
-  const c1 = outline('c1', 'chapter', 'b1', { title: 'The Harbor Master' })
-  const c2 = outline('c2', 'chapter', 'b1', { title: 'Low Tide' })
-  const base: WorkspaceOverrides = { activeProjectId: 'p1', activeBook: book, activeBookChapters: [c1, c2], activeChapter: c2 }
-
-  it('shows the chapters and the words against the book goals, and where you are in the book', async () => {
-    backend(emptyPlanner(), 120)
-    render(<OutlineMin w={makeWorkspace(base)} />)
-    expect(screen.getByRole('progressbar', { name: 'Chapters' }).getAttribute('aria-valuenow')).toBe('50') // 2 of 4
-    expect(await screen.findByRole('progressbar', { name: 'Words' })).toBeTruthy()
-    expect(await screen.findByText('Open · Chapter 2')).toBeTruthy()
-    expect(await screen.findByText(/Low Tide · 120 words written today/)).toBeTruthy()
-  })
-
-  it('shows plain counts when the book has no targets, and nothing without a book', async () => {
-    backend(emptyPlanner(), 0)
-    const plain = outline('b1', 'book', null, { title: 'Cold Harbor' })
-    const { container, rerender } = render(<OutlineMin w={makeWorkspace({ ...base, activeBook: plain, activeChapter: undefined })} />)
-    expect(screen.queryByRole('progressbar')).toBeNull()
-    expect(screen.getByText('Chapters').parentElement?.textContent).toContain('2')
-    rerender(<OutlineMin w={makeWorkspace({ ...base, activeBook: undefined })} />)
-    expect(container.textContent).toBe('')
   })
 })

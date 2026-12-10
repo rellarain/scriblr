@@ -1,13 +1,7 @@
-// The Shelf level's consoles (shelf/ShelfConsoles.tsx, the WUI levels redesign, SL1): the Project console (Summary, Plan) and the Outline console
-// (Structure, Templates), each a split grid inside its tab's tile, as the Plot and Schedule consoles are. Colours are the level's tokens: the console's
-// tiles one step deeper than the level (fill-3, their title bars fill-4), white ink, light fields; Structure and Templates are light surfaces in the ink.
+// The project's own sections in its Settings column (shelf/ShelfConsoles.tsx: Summary and Plan) and the Timeline (shelf/TimelineTile.tsx, a Review
+// tab since the four consoles). Colours are the level's tokens: the sections one step deeper than the level (fill-3, their heads fill-4), white ink,
+// light fields.
 .wr {
-  .wrShelfConsole { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column;
-    // The split grid takes the console's whole height (it is sized from this box), not the height its tiles would need.
-    > .wrSplit { flex: 1 1 0; } }
-  .wrShelfConsole .wrTabTile { background: var(--wr-fill-3); }
-  .wrShelfConsole .wrTabTileTitle { background: var(--wr-fill-4); color: var(--level-ink); }
-
   // Summary: the title, the description and the colour, one under another, the labels small capitals in the softer ink.
   .wrShelfSummary { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
   .wrShelfField { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0;
@@ -39,32 +33,7 @@
   .wrShelfSectionBody { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
   .wrShelfSection--plan > .wrShelfPlanBody { height: clamp(420px, 70vh, 640px); }
 
-  // Structure (SL6, StructureTile.tsx): the tree of series, books, arcs and chapters at the left (a recess, each row a button, the chosen one the ink
-  // with the tile's fill for its words), the chosen node's editor beside it; in one column under 560px. In the level's ink on the tile's opaque fill.
-  .wrStructure { display: grid; grid-template-columns: minmax(180px, 32%) 1fr; gap: var(--space-6); min-width: 0; align-items: start;
-    @container (max-width: 560px) { grid-template-columns: 1fr; } }
-  .wrStructTree { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4);
-    > ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); } }
-  .wrStructRow { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; min-height: 28px; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-button);
-    background: transparent; color: var(--level-ink); font: inherit; font-size: var(--text-ui); text-align: left; cursor: pointer;
-    > small { margin-left: auto; color: var(--level-ink-soft); font-size: var(--text-small); }
-    &:hover { background: var(--level-wash); }
-    // The chosen row is the user's accent, not the level's white ink as a fill (colour-zones.md, No black or white ground).
-    &.on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); > small { color: var(--user-on-accent, var(--zone-on-accent)); } } }
-  .wrStructRow--series, .wrStructRow--book { font-weight: 700; }
-  .wrStructRowName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wrStructFoot, .wrStructAdd { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-  .wrStructEditor { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
-  .wrStructHead { display: flex; align-items: center; gap: var(--space-3); > .wrStructTitle { flex: 1 1 auto; min-width: 0; font-weight: 700; } }
-  .wrStructOrder { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-ui); > span { margin-right: auto; } }
-  .wrStructSub { margin: 0; font-size: var(--text-ui); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-  .wrStructPlot { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrStructGroup { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2);
-    > legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--text-small); font-weight: 700; color: var(--level-ink-soft); } }
-  .wrStructLine { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-ui);
-    > small { margin-left: auto; color: var(--level-ink-soft); font-size: var(--text-small); } }
-
-  // Timeline (SL7, TimelineTile.tsx): the order and the books as choices, then a grid a story order (a recess like the Structure tree's: a column of lane
+  // Timeline (SL7, TimelineTile.tsx): the order and the books as choices, then a grid a story order (a recess: a column of lane
   // names, a column a chapter, the axes' ticks along the top where they change), each chapter a block in its own level fill with the level's ink (white on
   // a level, as everywhere), the chosen one ringed in the ink; then the chapters not dated yet and the chosen one told. Scrolls sideways when narrow.
   .wrTimeline { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
@@ -94,16 +63,10 @@
   .wrTimelineDetail { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--level-line); }
   .wrTimelineDetailHead { display: flex; align-items: center; gap: var(--space-3); > b { flex: 1 1 auto; min-width: 0; } }
 
-  // Time systems (SL7, TimeSystemsTile.tsx): a card a system, a step deeper than the tile (fill-4) in the level's ink, its link with the link icon, the
-  // link's fields and the units' editor folding open inside it.
-  .wrTimeSys { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-  .wrTimeSysCard { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-button); background: var(--wr-fill-4); color: var(--level-ink);
-    > .wrHint { margin: 0; } }
-  .wrTimeSysHead { display: flex; align-items: center; gap: var(--space-3); > b { flex: 1 1 auto; min-width: 0; } > small { color: var(--level-ink-soft); font-size: var(--text-small); } }
   .wrTimeSysLink { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-small); > span { flex: 1 1 12em; min-width: 0; } }
   .wrTimeSysForm { display: flex; flex-direction: column; gap: var(--space-3);
     > label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-small); > span { color: var(--level-ink-soft); } } }
-  .wrTimeSysFormFoot, .wrTimeSysAdd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .wrTimeSysFormFoot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   // In the Settings column (R4): each system's units, then the books it dates and its link, on the light card in the ink.
   .wrTimeSysEntry { display: flex; flex-direction: column; gap: var(--space-2); }
   .wrTimeSysLinks { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3);

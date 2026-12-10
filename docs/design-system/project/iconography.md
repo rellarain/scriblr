@@ -7,7 +7,7 @@ Every icon is a component in `frontend/src/assets/icons/index.tsx`, drawn by one
 | Size | Where |
 |---|---|
 | 14 | a tile's title bar, chevrons in a row |
-| 16 | small buttons, the segmented Draft / Preview switch, level toggles |
+| 16 | small buttons, the formatted copy's segmented tool switch (Reaction, Flag, Footnote, Export), the Draft page's Items and Review buttons, level toggles |
 | 18 | header tabs and quick actions (a 30 x 30 button) |
 | 21 | the default, when no size is given |
 | 32 and up | only in this system's own pages |
@@ -18,7 +18,7 @@ An icon is never smaller than 13 (the grip) and never coloured on its own: it ta
 
 | Group | Icons |
 |---|---|
-| Writing | `book-face`, `pencil`, `outline` (boxes in boxes), `plot` (its levels, indented), `draft` (a quill), `revision` (stacked pages with a caret), `folder` (a project), `arc`, `sentence`, `page`, `pages`, `bookmark`, `reaction`, `flag`, `export`, `save`, `restore`, `pin` (a pushpin: pinned to a paragraph), `split-paragraph`, `move-to`, `stamp` (an outline template: Save as a template, and the Templates tab) |
+| Writing | `book-face`, `pencil`, `outline` (boxes in boxes), `plot` (its levels, indented), `draft` (a quill), `revision` (stacked pages with a caret), `folder` (a project), `arc`, `sentence`, `page`, `pages`, `bookmark`, `reaction`, `flag`, `export`, `save`, `restore`, `pin` (a pushpin: a plotpoint pinned to a sentence), `split-paragraph`, `move-to`, `stamp` (the Maps console's Place a shape, and the admin's map Shapes; it was the outline templates' until the four consoles) |
 | Header tabs | `calendar`, `checkbox`, `bar-chart`, `list`, `clock`, `gear`, `help`, `info`, `layout-mini`, `layout-midi`, `layout-max`, `book-open` |
 | Actions | `plus`, `close`, `search`, `trash`, `grip`, `swap`, `expand`, `chevron-right`, `chevron-down`, `chevron-left`, `check` |
 | Time of day | `sunrise`, `sun`, `sunset`, `moon` |

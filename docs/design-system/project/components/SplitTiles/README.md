@@ -1,6 +1,6 @@
 # Tiles, split grid and dividers
 
-Every console is **one global tile** on a split grid: the Dash and Project levels at Max, the Draft page, the Schedule console, the Reader's pages and the User, Admin and Helper panels. The grid always fills its area exactly; you rearrange it by dragging, and every console has a **tab bar** with one icon per tile.
+Every console is **one global tile** on a split grid: the Dash and Project levels at Max (the project's Plot, Outline, Draft and Review consoles side by side, each one tile with none inside it), the Schedule console, the Reader's pages and the User, Admin and Helper panels. The grid always fills its area exactly; you rearrange it by dragging, and every console has a **tab bar** with one icon per tile.
 
 Code: `components/tiles/TileArea.tsx` (the Writer imports it as `writer/SplitArea.tsx`) on `splitTree.ts`, `tileDrop.ts`, `Divider.tsx`, `useSplitLayout.ts`, `TileTabBar.tsx`.
 

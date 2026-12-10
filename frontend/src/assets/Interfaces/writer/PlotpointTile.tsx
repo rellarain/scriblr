@@ -7,13 +7,12 @@ import { textOf, valueHeader } from './plotFields'
 import { plotColors, plotColorVars } from './plotColors'
 import { PlotValueHead, PlotValuePlace } from './PlotValueHead'
 
-// A plotpoint in the Outline level and in the tray, always in its category and subcategory colours, headed like its value card (PlotValueHead.tsx:
+// A plotpoint placed in the outline (the Outline console's cards, the Draft's boxes) or listed in Review's Compare, always in its category and subcategory colours, headed like its value card (PlotValueHead.tsx:
 // category › subcategory › cluster at the top right, then the plotline, fieldset and field), then the title and the description.
-//   'margin'  in the tray (and the compare view's list): the plotpoint itself, with how many
-//             times it is placed (x3); it drags onto a chapter, act, scene or moment, to place it there once more.
-//   'placed'  boxed inside the chapter, act, scene or moment it is placed on: one placement of the plotpoint, with its place among
+//   'margin'  in Compare's list: the plotpoint itself, with how many times it is placed (x3).
+//   'placed'  boxed inside the scene or moment it is placed on: one placement of the plotpoint, with its place among
 //             them when there are several ("2 of 3"). Its x takes
-//             this placement away (the plotpoint stays in the tray); on a moment it also carries the awareness eye of
+//             this placement away (the plotpoint stays in its plotline); on a moment it also carries the awareness eye of
 //             this placement; it drags to another node, which moves it.
 export function PlotpointTile({ w, point, placement, variant, onUnassign, unassignTitle, drag, dragging, onOpen, where, count, position }: {
   w: WriterWorkspace

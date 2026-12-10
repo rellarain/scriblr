@@ -17,7 +17,7 @@ import { stat, structureOfBook } from './outlineModel'
 import { SceneFields } from './SceneFields'
 import { SceneItemCount, SceneItems } from '../items/SceneItems'
 
-// A plotpoint being dragged from the tray (or one of its placements, from another card) onto a card: a plotpoint dropped on a card is
+// A plotpoint being dragged from an open plotline or the Draft's plot pane (or one of its placements, from another card) onto a card: a plotpoint dropped on a card is
 // placed there once more; a placement (`placementId`) dropped on a card moves to it.
 export interface PlotDrag {
   dragId: string | null
@@ -41,9 +41,9 @@ const TAKES_PLOTPOINTS = new Set<OutlineNode['kind']>(['scene', 'moment'])
 const KIND_WORD: Partial<Record<OutlineNode['kind'], string>> = { arc: 'Arc', chapter: 'Chapter', act: 'Act', scene: 'Scene', moment: 'Moment' }
 
 // What an open chapter holds, as nested, editable cards: its acts hold scenes and its scenes hold moments (the arcs and
-// chapters themselves, with their headers, are in the navigation pane, OutlineNav, which shows this under the open chapter's header).
-// Cards are reordered and moved by dragging their grip; plotpoints dragged from the Plot tab's Plotpoints tile land in the
-// chapter, an act, a scene or a moment and are boxed inside it; every card has a word count (the draft's) and a quiet trash icon
+// chapters themselves, with their headers, are the Outline console's cards, outline/OutlineConsole.tsx, which shows this under the open chapter's header).
+// Cards are reordered and moved by dragging their grip; plotpoints dragged from an open plotline (the Plot console) land on a scene or a
+// moment and are boxed inside it; every card has a word count (the draft's) and a quiet trash icon
 // that asks to confirm.
 export function OutlineCards({ w, book, counts, plotDrag, chapterId }: {
   w: WriterWorkspace
@@ -134,7 +134,7 @@ export function OutlineCards({ w, book, counts, plotDrag, chapterId }: {
     }
   }
 
-  // The placements boxed inside a card; the x takes one away (the plotpoint stays in the tray).
+  // The placements boxed inside a card; the x takes one away (the plotpoint stays in its plotline).
   const boxed = (node: OutlineNode) => {
     const list = pointsByNode.get(node.id)
     if (!list || list.length === 0) return null

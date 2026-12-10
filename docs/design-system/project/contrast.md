@@ -186,14 +186,6 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Dislike heart on its fill (S 58) | 3:1 | 3.3 (3.2) | 3.3 (3.2) | 5.7 (3.7) | 5.3 (3.8) |
 | Dislike heart on its fill (S 92) | 3:1 | 3.3 (3.2) | 3.4 (3.2) | 5.2 (3.8) | 4.8 (4.0) |
 
-## Edge tabs
-
-| Pair | Needs | Dawn | Day | Dusk | Night |
-|---|---|---|---|---|---|
-| Edge tab text on the page edge | 4.5:1 | 12.6 (11.0) | 12.2 (10.4) | 12.9 (9.3) | 15.1 (10.5) |
-| Edge tab text on its accent | 4.5:1 | 11.3 (10.8) | 12.4 (12.4) | 9.7 (9.7) | 10.7 (9.9) |
-| Edge tab text on any level colour | 4.5:1 | 11.4 (10.0) | 13.3 (10.9) | 9.9 (9.7) | 10.1 (9.9) |
-
 ## Level panels
 
 | Pair | Needs | Dawn | Day | Dusk | Night |

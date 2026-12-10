@@ -46,7 +46,9 @@ backend/
 │       ├── presets_store.py           # global (non-project) plot-preset catalog
 │       ├── user_settings_store.py      # global user settings: time-of-day theme, UI prefs, Writer UI state (kv)
 │       ├── training_schema.py / training_store.py   # Learning (LUI; stored under its old name): the courses (training.json) and one learner's progress (training-progress.json)
-│       ├── export_content.py           # what an export holds: books, chapters, paragraphs and sentences as the Preview splits them, footnotes, open flags
+│       ├── story_rules.py               # where plot meets the outline since project file version 11: plotpoints only on scenes and moments
+│       ├── dictionary_store.py          # the install's dictionary (dictionary.json; dictionary_seed.py the starter English set): parts of speech, words, phrases, clauses
+│       ├── export_content.py           # what an export holds: books, chapters, paragraphs and sentences as the formatted copy splits them, footnotes, open flags
 │       ├── pdf_export.py               # a project, book or chapter as a PDF (fpdf2, HarfBuzz shaping, the bundled Noto fonts)
 │       ├── epub_export.py              # ... as an EPUB 3 (a zip of XHTML, CSS and an SVG cover, put together by hand)
 │       └── json_export.py              # ... as JSON (the outline and drafts; the plot, flags and chapter revisions as chosen)
@@ -63,6 +65,7 @@ frontend/
 │   ├── api/                      # fetch client (client.ts) and one module per backend area; types.ts mirrors schema.py
 │   ├── components/               # shared pieces: tiles/ (the split-tree grid), ColorRange, ...
 │   ├── settings/ theme/          # the settings store (backend-backed, cached in localStorage) and the time-of-day theme engine
+│   ├── dictionary/               # the dictionary store, read by Review's flagging and edited in AUI > Configuration > Dictionary
 │   ├── designSystem/             # the preview app that generates docs/design-system
 │   ├── lib/                       # pure helpers (nodeKeys, ...) with unit tests
 │   └── test/                      # shared test setup and helpers (setup.ts, mockFetch.ts, makeWorkspace.ts, workspaceBackend.ts)
@@ -165,10 +168,13 @@ which Portfolio calls when the course is complete).
     goes through `storage/ids.check_id` (no `..`, separators, drive letters,
     leading dots) and is answered with HTTP 400; the SPA fallback serves only
     files inside the built frontend.
-  - `ProjectFile.schemaVersion` is `PROJECT_FILE_VERSION` (9: 3 added plot clusters, 4 the packed tree histories, 5 a book's paragraph indent in
+  - `ProjectFile.schemaVersion` is `PROJECT_FILE_VERSION` (11: 3 added plot clusters, 4 the packed tree histories, 5 a book's paragraph indent in
     spaces, 6 the figure models, 7 map levels and biome shapes (painted maps traced once), 8 map markers (symbols become shapes once), 9 the figure models and figures dropped
-    with the old character designer (2026-12-04); the first write of an older file keeps it once as
-    `project.json.v<N>.bak`).
+    with the old character designer (2026-12-04), 10 an item's holding names `holders` (one `holder` before), 11 the four consoles (2026-12-09):
+    a plotpoint placed on a chapter or an act moves to the first scene inside it (an untitled scene is made when there is none; a placement that
+    then shares a target is dropped; `storage/story_rules.py`, run once when an older file is read and written back), a series' or an arc's
+    `plotlineIds` are dropped, a paragraph pin is on its paragraph's first sentence (`sentenceIndex` 0), and a revision flag may be on a plot or
+    outline node; the first write of an older file keeps it once as `project.json.v<N>.bak`).
     A file from a *newer* build is read but never written over
     (`NewerSchemaError` → HTTP 409); an older one is brought up to date on its
     next write.
@@ -213,10 +219,13 @@ which Portfolio calls when the course is complete).
   id used to look up its draft content; draft shard creation is lazy (first
   save). Nodes also carry `flag` (`NodeFlag`: one of the seven kinds,
   `review|add|remove|merge|change|simplify|expand`, + note; the old `edit`
-  and `delete` are read as `change` and `remove`), `color`, `chapterCountTarget`, `plotlineIds`, `wordCountGoal`; a book's goals
+  and `delete` are read as `change` and `remove`), `color`, `chapterCountTarget`, `plotlineIds` (the plotlines that matter there: on a book or
+  a chapter only, a book's inherited by its chapters; a series' or an arc's are dropped when read), `wordCountGoal`; a book's goals
   for the rest of its outline (`sceneCountTarget`, `momentCountTarget`, each 1 or more) and whether they have dates (`goalsDated`,
-  "Deadlines" in Book details), and on a book or an arc the day it is to be done by (`dueDate`, `YYYY-MM-DD`; kept while the book's
-  goals are without dates).
+  "Deadlines" in the book editor's Goals and deadlines), and on a book or an arc the day it is to be done by (`dueDate`, `YYYY-MM-DD`; kept while the book's
+  goals are without dates). A **free draft** is a `moment` with `freeDraft` set (never numbered, sorting first): under a chapter it is the
+  chapter's (not tied to any of its moments), under a book the book's (not tied to any chapter), and at the root, while the project has no
+  outline, the project's; its draft shard is keyed by its parent's id (a book's free draft under the book's id), or by its own id at the root.
 - **Plot tree** (`PlotNode`/`PlotTree`) — the same flat-list-with-`parentId`
   shape, five kinds: `category < subcategory < cluster < plotline < plotpoint`
   (`PlotNodeKind`/`PLOT_KIND_ORDER`; a cluster is an optional grouping under a
@@ -249,14 +258,15 @@ which Portfolio calls when the course is complete).
   under its own, `FieldBlocks.tsx`'s `InheritedGroups`) is shown on every plotline under it as a **reference** (a
   plotpoint with `refId`, whose title and description are the original's, plus a
   description of the plotline's own in the reference's `body`), which that plotline
-  assigns to its own chapters; deleting a category/subcategory/cluster value or field
+  places in the outline like its own values; deleting a category/subcategory/cluster value or field
   turns its assigned references into the plotline's own values in a plotline
   field of the same name, and deleting a plotline field sends its assigned values to
   the plotline's `Scrap` field. **Placements:** a plotpoint is put in the outline by
-  its `placements` (`{ id, targetId, paragraphIndex, awareness }`, at most 100, at
-  most one to a target): each is a chapter (from the plot editor) or an act/scene/moment
-  (from the chapter outline), and the plotpoint can have many, each standing alone
-  (removed, moved or stepped on its own; the plotpoint stays in the tray, and a counter
+  its `placements` (`{ id, targetId, paragraphIndex, sentenceIndex, awareness }`, at most 100, at
+  most one to a target): each is on a **scene or a moment** (dragged from an open plotline in the Plot console onto a scene's or a
+  moment's card in the Outline or its box in the Draft; dropped on a sentence in the Draft it is also **pinned** to that sentence,
+  `paragraphIndex` and `sentenceIndex`, counted from 0; dragged back onto the Plot tree it is taken out), and the plotpoint can have many,
+  each standing alone (removed, moved or stepped on its own; the plotpoint stays in its plotline, and a counter
   says how often it is placed). A plotpoint is *placed* once it has one. Placed on a
   moment a placement has an `awareness` (`front` = audience and characters know,
   `back` = audience only, `mid` = characters only, `off` = neither), changed by clicking
@@ -276,7 +286,7 @@ which Portfolio calls when the course is complete).
   option has that option's id in `optionId` and its label as its title (renaming the
   option retitles it, removing the option removes it); an answer to a short text is a
   plotpoint titled with the text (up to 50 characters). An answer is placed, counted
-  and listed in the tray like any plotpoint; taking one away takes its placements
+  and listed under its field like any plotpoint; taking one away takes its placements
   along, so the editor asks first when it is placed. A kind the backend does not know
   is read as the usual one, labels are cut and repeated option ids dropped (nothing
   here sets the whole plot aside), and the book's *plotting* and *plotpoints placed*
@@ -286,14 +296,15 @@ which Portfolio calls when the course is complete).
   nodes) are free-text tags used to detect keyword mentions in prose. The pure
   rules (references, deletion, migration of older plots, assignment) live in
   `frontend/src/assets/Interfaces/writer/plotFields.ts`, and run on load.
-  A book has one colour, its `themeHue` (arcs and chapters have their own, within 60 and 30 degrees of their parent's; a series has none).
+  A book has one colour, its `themeHue` (series, arcs and chapters have their own, each within its range of its parent's: see the Writer below).
 - **Keyboard shortcuts** (`frontend/src/lib/nodeKeys.ts`, shared by the
   outline, plot, scratchpad and admin config editors): Enter adds a sibling,
   **Shift+Enter adds a child** (one level down; single-line fields only), Ctrl+Enter
   a sibling of the parent, Backspace/Delete in an empty node removes it, Tab moves on.
 - **Drafts** — `DraftChapter`: a per-chapter map of `momentId → { body,
   wordCount, updatedAt }`. Body format is always `"markdown"` (a plain
-  textarea over markdown text, no rich-text conversion layer).
+  textarea over markdown text, no rich-text conversion layer). A book's free draft is a shard under the book's id, the project's under its
+  free-draft moment's own id (see the outline tree above).
 - **Revisions** — `RevisionSnapshot`: **chapter-scoped**, not per-moment —
   one snapshot captures every moment's body in a chapter at once.
   `trigger` is `"manual"` (explicit save) or `"auto"` (a rolling snapshot
@@ -331,11 +342,12 @@ which Portfolio calls when the course is complete).
   `storage/revision_flags.py`, and goes `stale` if the text is cut; text moved as a
   whole, such as a paragraph moved by the Draft's tools, is found again in its moment,
   then the chapter, then the project, and a `stale` flag comes back when its text
-  turns up once in a saved moment: `rescue`) or on the
-  project; a `merge` flag on a passage may hold `mergeWith`, a second passage
+  turns up once in a saved moment: `rescue`), on the
+  project, or (`scope` `node`, project file version 11) on a plot or an outline node (`tree` `plot` or `outline`, and `nodeId`); a `merge`
+  flag on a passage may hold `mergeWith`, a second passage
   of the same chapter that follows its own text the same way (dropped when
   the flag becomes another kind); resolving one (with an outcome note) is
-  activity too.
+  activity too, and a resolved one can be reopened (its outcome cleared).
 - **Planner** — `Planner`: goals (per facet; a project, a book or a chapter;
   daily, weekly and total targets; a deadline), shifts (a day and 10-minute
   slots, repeating, paused, skipped, overridden a day at a time, with an
@@ -351,8 +363,9 @@ which Portfolio calls when the course is complete).
   flag it works through across the whole project, and up to 12 goals (`PassGoal`: resolve its flags, change the word count by
   `words`, negative to cut, or read every chapter once); a pass is upcoming, running or done by its days, its flags are the
   open ones of its kinds and those resolved while it runs, its words the net draft change on its days, its reads the chapters
-  opened in the Preview while it runs (`lib/revisionPasses.ts`); the project Schedule console's **Revision passes** tile,
-  `schedule/PassesCard.tsx`, edits them, and a running pass's open flags are a group in the Backlog, `schedule/PassBacklog.tsx`). A project is also made of **phases** (`Phase`: a title, the
+  opened in Review's formatted copy while it runs (`lib/revisionPasses.ts`); Review's book tab **Book revision history/passes**
+  (`review/ReviewPasses.tsx` over `schedule/PassesCard.tsx`; it was the project Schedule console's Revision passes tile until R6) edits them,
+  and a running pass's open flags are a group in the Backlog, `schedule/PassBacklog.tsx`). A project is also made of **phases** (`Phase`: a title, the
   `result` it builds to, a status of planned, active or done, and dates; it is
   on one row of the plan: the project's, or a book's or chapter's, as `level`
   and `nodeId`, in the sequence `order`, with its start pinned when `fixed`, and
@@ -466,16 +479,16 @@ the one project-independent router).
 | `projects` | `/api/projects` | `GET ""` list · `GET "/overview"` every project with its outline nodes and book progress, each read once (the shelves' one request) · `POST ""` create (seeds a root book node) · `GET "/{id}"` full summary (index+outline+plot+warnings; also triggers auto-compaction) · `PATCH "/{id}"` update title/settings (a title is trimmed and may not be blank or over 100 characters; a change of title, time systems or colour is logged with what it replaced, so Undo can restore it; a time system's `link` to itself or to a system not among them is dropped) · `DELETE "/{id}"` (204) · `POST "/{id}/shelve"` put a course project on a shelf (403 with no shelf free; a project already shelved is left as it is) |
 | `outline` | `/api/projects/{id}/outline` | `GET`/`PUT ""` load/replace tree (PUT also detects scrap orphans, auto-snapshots, records activity) · `GET "/history"` · `GET "/history/diff"` (`from`,`to=current`) · `GET "/history/{snapshotId}"` · `POST "/history/{snapshotId}/revert"` |
 | `plot` | `/api/projects/{id}/plot` | same shape as outline (`GET`/`PUT ""`, `/history`, `/history/diff`, `/history/{id}`, `/history/{id}/revert`) |
-| `draft` | `/api/projects/{id}/draft/chapter/{chapterId}` | `GET ""` whole chapter · `GET "/moment/{momentId}"` · `PUT "/moment/{momentId}"` upsert (computes word count, records activity delta) · `DELETE "/moment/{momentId}"` (204) |
+| `draft` | `/api/projects/{id}/draft/chapter/{chapterId}` | `GET ""` whole chapter · `GET "/moment/{momentId}"` · `PUT "/moment/{momentId}"` upsert (computes word count, records activity delta) · `DELETE "/moment/{momentId}"` (204). A book's free draft is read and written with the book's id as `chapterId`, the project's with its free-draft moment's own id |
 | `revisions` | `/api/projects/{id}/revisions/{chapterId}` | `GET ""` list (runs a one-time legacy migration first) · `GET "/diff"` (`momentId`,`from`,`to=current`) · `GET "/{snapshotId}"` · `POST ""` manual snapshot · `POST "/auto"` rolling auto-snapshot · `POST "/{snapshotId}/revert"` (safety-snapshots first) · `POST "/{snapshotId}/notes"` · `PATCH "/{snapshotId}/notes/{noteId}"` · `DELETE "/{snapshotId}/notes/{noteId}"` (204) |
-| `history` | `/api/projects/{id}` | `GET "/revision-summaries"` every chapter's revisions in one list, oldest first, each with its `chapterId` (the History tab's timeline) |
+| `history` | `/api/projects/{id}` | `GET "/revision-summaries"` every chapter's revisions in one list, oldest first, each with its `chapterId` (the history timeline, `history/HistoryTab.tsx`: Review's book and chapter revision history, Settings › Plan's Activity log) |
 | `activity` | `/api/projects/{id}/activity` | `GET ""` daily aggregate + unified log |
 | `analytics` | `/api/projects/{id}/analytics` | `GET ""` totals/goals/rollups/flagged nodes |
 | `schedule` | `/api/projects/{id}/schedule` | `GET "/{date}"` · `PUT "/{date}"` replace completed ids (a new tick is project activity) |
-| `facets` | `/api/projects/{id}` · `/api/activity` | `GET "/activity/facets"` events, daily and monthly totals, and the drafting sittings of each of the last 28 days (a run of drafting slots; over an hour without any starts another) (compacts first) · `GET "/planner"` · `PUT "/planner"` (dates and shapes checked; a pass's last day not before its first, its kinds once each, a word goal with its words) · `POST "/activity/read"` `{chapterId}` (204; a chapter opened in the Preview while a revision pass with a reading goal runs: an event, facet `revision`, action `read`, kept out of the day's totals; 404 for a node that is not a chapter) · `GET /api/activity/ribbon` today's events per 10-minute slot across every project, and the 28-day average |
-| `revision-flags` | `/api/projects/{id}/revision-flags` | `GET ""` (`includeResolved`) · `POST ""` · `PATCH "/{flagId}"` · `POST "/{flagId}/resolve"` · `DELETE "/{flagId}"` (204) (the Preview's Flag tool, `draft/FlagTool.tsx` and `useRevisionFlags.ts`, is their UI: flag a clicked sentence, `sentenceRanges`, or the project; edit, resolve with an outcome, delete) |
+| `facets` | `/api/projects/{id}` · `/api/activity` | `GET "/activity/facets"` events, daily and monthly totals, and the drafting sittings of each of the last 28 days (a run of drafting slots; over an hour without any starts another) (compacts first) · `GET "/planner"` · `PUT "/planner"` (dates and shapes checked; a pass's last day not before its first, its kinds once each, a word goal with its words) · `POST "/activity/read"` `{chapterId}` (204; a chapter opened in Review's formatted copy while a revision pass with a reading goal runs: an event, facet `revision`, action `read`, kept out of the day's totals; 404 for a node that is not a chapter) · `GET /api/activity/ribbon` today's events per 10-minute slot across every project, and the 28-day average |
+| `revision-flags` | `/api/projects/{id}/revision-flags` | `GET ""` (`includeResolved`) · `POST ""` `{scope, type, note}` plus, for `passage`, `chapterId`, `momentId`, `start`, `end` and a merge's `mergeWith`, and for `node`, `tree` (`plot` or `outline`) and `nodeId` (404 for a node not in that tree; 422 for a passage without its range, or `tree`/`nodeId` on another scope) · `PATCH "/{flagId}"` `{type?, note?}` · `POST "/{flagId}/resolve"` `{outcome}` · `POST "/{flagId}/reopen"` (clears the outcome) · `DELETE "/{flagId}"` (204). The UI is Review's: the formatted copy's margin flag pane (`review/FlagPane.tsx`: a passage, the plot linked to a sentence or the outline holding it) and the revisions/notes tabs (`review/NotesTab.tsx` over `review/flagModel.ts`: edit, resolve with an outcome, reopen, delete, open where it is; the project's tab flags the whole project), both through `useRevisionFlags.ts` |
 | `scrap` | `/api/projects/{id}/scrap` | `GET ""` registry · `POST "/{momentId}/restore"` · `DELETE "/{momentId}"` (204, permanent) |
-| `export` | `/api/projects/{id}/export` | `GET ""` `scope` (`project`, `book`, `chapter`), `id` (the book or chapter), `format` (`pdf`, `epub`, `json`) and the format's options: a PDF `pageSize` (`6x9`, `a5`, `letter`, `a4`), `titlePage`, `contents`, `footnotes` and `marginFlags` (the open revision flags beside their lines, in the book's hue); an EPUB `cover` (the book's title and colour), `contents` and `footnotes` (at each chapter's end); JSON `plot`, `flags` and `revisions` (always the outline and the drafts). `split` makes a project of several books a zip with a file per book. A PDF or EPUB takes `author` (`pen`: the pen name, else the name; `name`; `none`) for its title page and metadata, and `about` (`end`, `front`, `none`) for an About the author page from the account's author profile (UUI U2; nothing before the account is made). The text is laid out in the book's preview formatting and split as the Preview splits it (`storage/export_content.py`); a PDF prints any script in the bundled Noto fonts (`app/fonts/`), embedding only the fallback fonts the text needs. 404 for an unknown book or chapter, 422 for a book or chapter export without its id. The download name carries the real title in `filename*`. The first routes, `GET "/book/{bookId}"` and `GET "/chapter/{chapterId}"`, are the PDF with the defaults |
+| `export` | `/api/projects/{id}/export` | `GET ""` `scope` (`project`, `book`, `chapter`), `id` (the book or chapter), `format` (`pdf`, `epub`, `json`) and the format's options: a PDF `pageSize` (`6x9`, `a5`, `letter`, `a4`), `titlePage`, `contents`, `footnotes` and `marginFlags` (the open revision flags beside their lines, in the book's hue); an EPUB `cover` (the book's title and colour), `contents` and `footnotes` (at each chapter's end); JSON `plot`, `flags` and `revisions` (always the outline and the drafts). `split` makes a project of several books a zip with a file per book. A PDF or EPUB takes `author` (`pen`: the pen name, else the name; `name`; `none`) for its title page and metadata, and `about` (`end`, `front`, `none`) for an About the author page from the account's author profile (UUI U2; nothing before the account is made). The text is laid out in the book's preview formatting and split as Review's formatted copy splits it (`storage/export_content.py`); a PDF prints any script in the bundled Noto fonts (`app/fonts/`), embedding only the fallback fonts the text needs. 404 for an unknown book or chapter, 422 for a book or chapter export without its id. The download name carries the real title in `filename*`. The first routes, `GET "/book/{bookId}"` and `GET "/chapter/{chapterId}"`, are the PDF with the defaults |
 | `maps` | `/api/projects/{id}/maps` | `GET ""` summaries without shapes (tree order, with `level` and `floor`) · `POST ""` `{title, level, units, width, height, cellSize, unit, parentId, base}` -> a new map of levels and biome shapes (201; 422 for a side past 512 or a missing parent; a client that sends only `kind` gets the level its kind becomes) · `GET "/places/all"` the places of every map: named markers, regions and biome shapes (`kind` the marker's kind, such as `castle`, or `area`) · `GET "/{mapId}"` the whole map (409 if it was quarantined) · `PUT "/{mapId}"` replace it (the id must match, 422; a `parentId` that is itself or inside it is refused, 422; repaired, not refused) · `DELETE "/{mapId}"` (204; the maps inside move up). Unknown id 404 |
 | `map biomes` | `/api/map-biomes`, `/api/projects/{id}/map-biomes` | The admin's biome list (app data, `map-biomes.json`): `GET ""` the catalog (`draft`, `published` `{version, publishedAt, biomes}`, `history` of up to 20, `nextVersion`; a new install starts with the starter list of 29 published as v1) · `PUT ""` `{biomes}` the draft · `GET "/published"` what projects draw with (retired ones included) · `POST "/publish"` (422 with the faults: a biome with no name, two of one name; a published biome left out stays as retired) · `POST "/discard"` · `POST "/restore/{version}"` (404 unknown). A biome is `{id, name, color, group: land/water/material/space/star/planet, levels, retired}`. A list from an earlier build (`seedVersion`) gets the starter biomes added later (the kinds of star and planet, seed version 2) once, after its own. A project's own: `GET` / `PUT ""` `{biomes}` (only `own_` ids; 422 past 64; one a map uses and is left out is kept as retired). Publishing a book and the extras preview read the published list from the app data folder. |
 | `world publishing` | `/api/projects/{id}`, `/api/reader` | Maps and characters for readers. A map and a character carry a `reader` share (`published`, `revealAt` = a chapter number of the published edition or none, `reveals` per label or shape id or per character field key, and for a character the public `fields`); it is saved with the document. Publishing a book freezes the published maps and the public side of the published characters into the new `BookEdition` (`maps`, `characters`), as it freezes the chapters. `GET "/reader-extras"` for each book of the project: the chapters of the next edition (the numbers a reveal uses) and the spoiler warnings (a scene whose `location` is a place of a published map, or that a published character is tagged on, in a chapter before the reveal) · `GET "/books/{bookId}/extras-preview?chapter=n"` the saved maps and characters as a reader who has reached chapter n sees them · reader: `GET "/books/{bookId}/extras"` the same for the reader, up to the chapter they last stopped at (all once finished); what is still hidden is only counted (`lockedMaps`, `lockedCharacters`) |
@@ -488,6 +501,7 @@ the one project-independent router).
 | `world links` | `/api/projects/{id}/world-links` | Links between plot nodes (`plot:<id>`), characters (`char:<id>`), places (`place:<mapId>/<shapeId>`), items (`item:<id>`) and outline chapters or scenes (`scene:<id>` (a chapter, a scene or, since M5, a moment)), one record for both ends, never between two of a kind: `GET ""` the links (one whose end is gone is left out) · `POST ""` `{a, b}` links two things that exist (422 for the same kind, a missing end, a bad ref or past 2000 links; the same link again is left as it is) · `DELETE "?a=&b="` takes it away from both ends. Stored as `worldLinks` in `project.json`. |
 | `training` | `/api/training` | `GET ""` the courses and the progress · `PUT "/content"` replace the curricula and courses (progress kept, minus what is gone; 422 on a broken id/reference/limit; only an instructor, the X-Admin-Id staff member or else the owner, 403) · `PUT` / `DELETE "/enrolments/{courseId}"` (a course whose required courses are not complete is refused, 422, unless enrolled in already) · `PUT` / `DELETE "/completions/{itemId}"` (a course, module, lesson, article or practice; anything else is refused, 422) · `POST "/attempts/{assessmentId}"` `{score, answers}` (0-100; each answer `{key, credit, text}`; a test or exam failed last time 409 until its course's wait is over; the exam, as the post-test, 409 until the rest of its course is complete) · `POST "/pretests/{courseId}"` `{skip, score, answers}` (once, before the first article; 409 after; 422 for a course with no exam) · `POST "/exercises/{exercisesId}"` `{answers, done}` (an article's exercises; `done` marks the article done) · `PUT "/books/{courseId}"` `{bookId}` (the Reader book a course's practice is on) · `POST "/disputes"` `{key, checkId, answer, credit, rationale}` (a dispute of an answer marked wrong; 409 while the same answer to the question waits; 422 for an answer starting `+`) · `POST "/disputes/{id}/decision"` `{approve, credit, explanation}` (X-Admin-Id: only an active instructor on the Office roster, 403; approved: the answer is written under its question as an accepted answer, `! answer {N%}` with the rationale as `!!`, and every kept attempt that gave it re-scored, a pass marking what it checks complete; declined: written as `! answer {0%}` with the explanation; the learner gets a Notifications notice; 409 once decided) · `POST "/time/{courseId}"` `{where: learning/writer}` (activity on the course just now: the local 10-minute slot counts as its learning time, once; nothing for a course not enrolled in) · `POST "/practice/{courseId}"` check every practice of the course on its project or book; returns the state and each practice's checks (`{state, results}`). Enrolling in a writing course makes its Writer project. Every route returns the whole state; unknown id 404 |
 | `presets` | `/api/presets` | `GET ""` whole catalog (drafts, published copies, history) · `PUT ""` replace the drafts, in order (published copies and history of the ids kept; an absent id is deleted; `elements`, when given, replaces each of those elements' draft cards) · `GET "/published"` what the Plot sidebar offers (the presets for Custom; an element's category, `element` set, stands locked in every project instead: `storage/plot_elements.py` syncs it into the plot on `GET /plot`, `PUT /plot`, a revert and `GET /api/projects/{id}`) · `POST "/basic"` add the basic adult that comes with the app, published (409 when it is already there; a fresh install gets it on first start: `seed_on_first_start`, marker `character-models.seeded`) · `POST "/{id}/publish"` (422 with the reasons if the draft is invalid) · `POST "/{id}/unpublish"` · `POST "/{id}/discard"` (back to the published copy, or cleared when there is none) · `POST "/{id}/restore/{version}"` · `POST "/elements/{element}/publish"`, `"/unpublish"` (409 when not published), `"/discard"`, `"/restore/{version}"` the element's card (PE3; 404 for Custom or an unknown element) — global (`presets.json`, project-independent) |
+| `dictionary` | `/api/dictionary` | The parts-of-speech dictionary Review's flagging reads (the four consoles, R7; `storage/dictionary_store.py`): `{parts: [{id, name}], words: {word: [part ids, likeliest first]}, phrases: [{id, name, position: any / beforeVerb / afterVerb, slots: [{parts, repeat: one / optional / many}]}], clauses: {punctuation, conjunctions}}`. `GET ""` (a new install is seeded with the starter English set, `storage/dictionary_seed.py`: about 1,900 words, thirteen parts of speech, five phrase types and the clause rules) · `PUT "/words/{word}"` `{parts}` (a word is kept trimmed and lower case, 1 to 40 characters with no spaces; no parts takes it out; at most 50,000 words) · `DELETE "/words/{word}"` · `PUT "/rules"` `{parts, phrases, clauses}` saved together (a part taken out goes from every word; 1 to 40 parts, at most 40 phrase types of 1 to 8 slots, one of them always there) · `POST "/reset"` puts the starter set back. Every route answers with the whole dictionary; a refusal is a 422 with the reason — global (`dictionary.json`) |
 | `feedback` | `/api/feedback` | The feedback pipeline (app-level `feedback.json`, version 3; a statement is a channel id plus a verb, and checked messages with the same pair are one statement). The writer's side, no admin: `GET /mine?authorId=` (what they sent, with its steps and the questions asked of them), `GET /verbs`, `POST /messages` `{author, authorId, text, senderTone, channelId, verbId, fromChannel}`, `PUT /messages/{id}/questions/{qid}/answer` `{authorId, answer}`. Staff, acting as the admin in the `X-Admin-Id` header (none: the owner, `owner`, who is always among the admins and holds every role; universal access), each answered with the whole anonymous staff bundle: `GET ""`, `PUT /messages/{id}` `{channelId?, verbId?, tone?, checked?}` (the check: Checker on Helper > Inbox; a correction: Channel manager on the console, and on the one it moves to; 409 while the message is in a helper's Outbox), `PUT /outbox/{id}` `{channelId?, verbId?, tone?}` and `POST /outbox/{id}/send` `{comment?}` (the Outbox: only the staff member holding it; sending needs a tone and puts it in the Inbox, unchecked; the bundle's `outbox` lists the acting staff member's, and its `messages` leave out everyone's held ones), `POST /messages/{id}/questions`, `POST /messages/{id}/comments`, `PUT /statements/{id}/vote` (yes, no, pass, with notes; 409 once decided), `POST /statements/{id}/decision` `{decision: accepted / vetoed / null, note}` (Planner), `PUT /admins/{id}/roles` `{scope, roles}` (checker, voter, channelManager, planner per interface or console; the owner's are refused: they hold every role), `POST` / `PATCH` / `DELETE /verb-categories[/{id}]` (Channel manager on Helper > Inbox; a verb in use is not deleted). A v1 or v2 file is moved to v3 once (names to channel ids, a backup kept); a file that cannot be read is quarantined (409) |
 | `project-plan` | `/api/project-plan` | The app's own Project Plan (app-level `project-plan.json`, quarantined when it cannot be read; acts as the staff member in the `X-Admin-Id` header, else the owner, who may claim any open item; every call returns the whole plan, each item with what that staff member may do): `GET ""` · `POST /items` `{nodeId, kind: task / process / procedure / routine, title, parentId?, ordered?, priority?, start?, due?, assignee?: {kind: staff / team / department, id}, statementIds?, recurrence?}` (a task goes at the top or in a process or procedure, a process at the top or in a procedure, procedures and routines at the top; only a routine repeats) · `PATCH /items/{id}` (the fields sent; a status alone needs the assignee, the claimer or a Planner, anything else a Planner of the node's console) · `DELETE /items/{id}` (with what it holds) · `PUT /items/reorder` `{nodeId, parentId, orderedIds}` · `POST /items/{id}/claim` `{release?}`. Each assigned item carries its SLA clock (`sla`: due time, late, and who it came up to: a person's late work to their manager, an unclaimed team item to the manager, an unclaimed department item to the director; worked out on read). Linked items set what the writers of a statement see (planned, in progress, done); a channel node with plan items is not deleted |
 | `staff` | `/api/staff` | The staff (app-level `staff.json`, made from the feedback admins on first use, with the owner always first on it: an admin with 30 helper hours, tier 4 on every console, never termed, and always an instructor; a person's `instructor` (LUI L7) lets them write Learning's courses and judge its disputes, set with `PATCH /people/{id}` `{instructor}`; a person's `courses` (LUI L8) are the Learning courses they finished, recorded by hand with `PUT /people/{id}/courses/{courseId}` `{finished}` (the owner's come from this machine's Learning); **role gates** (`storage/role_gates.py`): making someone an admin, an instructor, a manager, a director (here) or a planner (`PUT /api/feedback/admins/{id}/roles`) is refused, 400, while the courses named for that role are not all finished and current; the owner is never held back and hiring is not gated; quarantined when it cannot be read; changes act as the `X-Admin-Id` staff member, else the owner, and return the whole view): `GET ""` (the roster by department, then support tier (per console: 1 a helper promoted on it, 2 a helper promoted on its interface, 3 its channel support, 4 an admin with helper hours promoted on it; the highest anywhere), active above inactive, then name; departments, teams, the SLA in hours per priority) · `POST /people` `{name, kind: helper / admin, departmentId?, teamId?}` (also added to the feedback admins) · `PATCH /people/{id}` `{name?, kind?, active?, departmentId?, teamId?, allotment?: 5 / 10 / 20 / 30 / null, supports?: console ids}` (someone who leaves is kept, inactive, and leads nothing) · `PUT /people/{id}/training` `{nodeId, finished}` (training finished on an interface or a console) · `PUT /people/{id}/promotion` `{nodeId, promoted}` (their director, or the owner; the training must be finished) · `POST` / `PATCH` / `DELETE /departments[/{id}]` (director) · `POST` / `PATCH` / `DELETE /teams[/{id}]` (manager; a department or team is deleted only when empty) · `PUT /sla` `{priority: hours}` |
@@ -520,7 +534,7 @@ Plus `GET /api/health` (inline in `main.py`, not part of a router).
 
 ## Frontend design
 
-- **Shell** (`frontend/src/App.tsx`, React Router; the addresses in `shell/routes.ts`): `/` is **All Interfaces** (every interface the plan opens, minimized); `/write` is the Writer (`assets/Interfaces/writer/WUI.tsx`),
+- **Shell** (`frontend/src/App.tsx`, React Router; the addresses in `shell/routes.ts`): `/` is **All Interfaces** (every interface the plan opens, minimized); `/write` is the Writer (`assets/Interfaces/WUI.tsx`, its code in `writer/`),
   `/read` the Reader (`RUI`), `/learn` Learning (`LUI`, below; the old `/train` goes there), `/welcome` the Visitor UI (`VUI`), each maximized in its tile; an address the plan does not open goes to `/`. The UUI bar and the side interfaces' rails (Admin `AUI`, Helper `HUI`) are shared.
   The Writer is described in the section after next.
 - **State and data**: there is no global query cache. The Writer's workspace hook (`writer/useWriterWorkspace.ts`) loads and saves the project's outline,
@@ -529,7 +543,7 @@ Plus `GET /api/health` (inline in `main.py`, not part of a router).
   is a thin JSON `get/post/put/patch/delete` wrapper (same-origin `/api`, throwing `ApiError`, with optional extra headers such as the feedback's
   `X-Admin-Id`); `api/export.ts` is the one raw `fetch` + Blob download, since an export (PDF, EPUB, JSON file or zip) is a file to save, not data to read.
 - **Styles** — the Writer's stylesheet, `writer/writer.scss`, is an index of one partial per area in `writer/styles/` (shared, shelves, levels,
-  plot, draft level, preview, level tabs, ...), loaded in the order the rules were written in (a later rule overrides an earlier one at equal
+  plot, draft level, preview, level tabs, draft console, review, ...; a few keep the names of the levels they were written for), loaded in the order the rules were written in (a later rule overrides an earlier one at equal
   specificity); tests that scan the stylesheet read the partials too (`src/test/readStyles.ts`). The space, radius and type-size scale is a set of CSS custom
   properties (`theme/_tokens.scss`), kept equal to the design system's `tokens.json` by a test, with 11px as the floor for text. The first load is split: the Reader, Learning and
   the admin article builder are `React.lazy` chunks, and React and the router are a vendor chunk of their own.
@@ -544,7 +558,7 @@ Plus `GET /api/health` (inline in `main.py`, not part of a router).
 
 ## Tile grids (consoles as tiles)
 
-Every console -- the Writer's levels, the Draft page, the Schedule console, the Reader's pages and the User, Admin and
+Every console -- the Writer's levels (the Dash's tabs, the project's four consoles), the Schedule console, the Reader's pages and the User, Admin and
 Helper panels -- is **one global tile** on a grid that always **fills its own container exactly** (no gaps, no ragged
 last row, like Claude Code's own resizable panes). The shared system is `frontend/src/components/tiles/`:
 
@@ -575,8 +589,7 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   per console; **Settings and Help are always consoles, always last**, never tabs of a tile rail). A console that has tiles of
   its own has a rail of **tile tabs in its tile's title bar** (`TileArea`'s `barHost`, the slot `useRailSlots` hands out;
   `consoleTile()` builds such a console). A tile area always has a rail: inline above the tiles (`bar`), in a title bar
-  (`barHost`), or in the level's header. A tile that its console turns on and off itself (the Draft level's Settings and Help)
-  is `railless`.
+  (`barHost`), or in the level's header. A tile that its console turns on and off itself, with no icon in the rail, is `railless`.
 - **Turning a tile off**: pressing its icon in the rail, dropping the tile on the **rail**, or (the Writer) pressing an open tab
   all minimize a tile into **an icon in the bar** (`TileTabBar`, `data-tile-bar=<gridId>`; the Writer draws its own bar in
   the level's header with the same attributes, `levels/LevelTabs.tsx`). Pressing the icon restores the tile to its old
@@ -589,14 +602,15 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   minimizing (`minimized` / `onMinimizedChange`) and maximizing (`maximized` / `onMaximizedChange`) itself: the Writer's
   tabs do the first, the Reader the second. Pure logic in `tileLayout.ts` (`applyLayout`) and `tileNav.ts` (`nextFocus`).
 - **Writer:** the level tabs (`useTabbedLevel`) are console tabs, a tile each; a closed tab is a minimized tile, and Settings and
-  Help are last. The Schedule console's four tiles (Goals, Agenda, Backlog, Analytics; Analytics holds the activity chart with the review and the charts folded under it), and a project's fifth, Revision passes, have their rail in
-  the console tile's title bar. Draft's three tiles have a rail above them; its Settings and Help are `railless` tiles that the
-  two console buttons in the chapter tile turn on and off. The Shelves and Shelf screens, the
-  Book screen (`writer/tiles/`) and the sidebar's Project, Book and Chapter panels are their own thing; the sidebar is
-  **resizable from its right edge** (`scriblr.writer.sidebarWidth`).
+  Help are not tiles but a column on the level's right (`components/SideColumn.tsx`). The project's four consoles (Plot, Outline, Draft,
+  Review) have **no tiles inside them**: at Max the open ones are tiles side by side in the level's grid. The Schedule console's four tiles
+  (Goals, Agenda, Backlog, Analytics; Analytics holds the activity chart with the review and the charts folded under it) have their rail in
+  the console tile's title bar (a project's revision passes are Review's since R6). The side column (the Dash beside the focused project)
+  is **resizable from its edge** and hidden by the UUI bar's toggle (`writer/sidebarState.ts`, `scriblr.writer.sidebar`); the project
+  shelves beside the focused Dash have a width of their own (`scriblr.writer.shelvesWidth`).
 - **Reader** (`reader/ReaderPanel.tsx`): a page's consoles are tiles; an icon in the header bar is a minimized console, an
   open one a tile, and Maximize makes it the full console (the others become icons; the URL names it).
-- **Learning** (LUI: `assets/Interfaces/LUI.tsx`, `learning/`, `/learn`; it was Training, at `/train`, which now goes to `/learn`; it replaced the Translator, and it was the User panel's Training console): five stacked levels like the Writer's (`LearningLevels.tsx`, `learningPath.ts`):
+- **Learning** (LUI: `assets/Interfaces/LUI.tsx`, `learning/`, `/learn`; it was Training, at `/train`, which now goes to `/learn`; it replaced the Translator, and it was the User panel's Training console): five stacked levels on the Writer's level frame (`LearningLevels.tsx` with `writer/levels/LevelPanel.tsx`, `learningPath.ts`):
   the **Desk** (tabs Continue, each course enrolled in with its next step and its time, the one worked on last first, To review, Time this week (`TimePanel.tsx`, LUI L6: the week's learning time, a bar a day against the study sessions on the Schedule, each course's time), and Catalog, every course grouped by **curriculum**, a curriculum being a collection of courses, with what each needs and a chip of its state; Schedule, Settings, Help), the open **Course**
   (Home: its details and prerequisites, progress (with the time spent) and the next step with Continue; Modules; Project (`ProjectPanel.tsx`, LUI L5): the course project, Open it in the Writer (`writer/openProjectRequest.ts`: the app switches page and the Writer opens the project once its list has it) or, for a reading course, the Reader book the practice is on; every article's practice with Met or Not yet and how many of its checks are met, a row opening its article, and Check again; Exam), its **Module** (Lessons, Test), the **Lesson** (Articles, under its introduction, and Quiz) and, deepest, the **Article**
   (Reading, Exercises, Practice: the task and each check in words, `practiceChecks.ts`, with how much the project has of it and Met or Not yet, `PracticeChecks`; Learning checks the practice on the server when the Project or a Practice opens). **Learning time** (LUI L6, `learningTime.ts`, `useActivityTime.ts`): while a course enrolled in is open, a click, key, wheel, scroll or typing in the page (its `main`, not the panels over it) sends its 10-minute block once (`learningStore.noteTime`, a quiet POST that does not make the Writer's stores read again); so does a check being taken, every minute, and the Writer while a course's project is open (`where: writer`). The deepest level on the path has the focus (Max), the one above it is Mid and the rest Min, in a side column; a level's title closes what is below it. Where you are, what you enrolled in and the
@@ -605,7 +619,7 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   the rail in its title bar), then Settings and Help, one of each for the panel (every section's under its own name). Dashboard's settings are the theme tool on its own (`ThemeSettingsPanel`); Account's
   (`CustomizeControls`) are the side of each rail (Helper and Admin, left or right) and autosave plus that same theme tool embedded inline (`showHeader={false}`).
 - **Designer** (`admin/creator/`, the Admin panel's Designer console, beside Configuration): the character creator's library (roadmap slices C4 and C5; the older character designer was deleted on 2026-12-04). One tile, Library (`DesignerConsole.tsx`), with tabs in its title bar over one draft (`useCreatorEditor.ts`): **Parts**, **Poses** (`PosesEditor.tsx`, `poseModel.ts`: drag the joint at a bone's end to turn it, lengths kept, limits, the bones below turning along, the mirror; a bone's bend and seen length) **Items** (`ItemsEditor.tsx`, `itemPictureModel.ts`: the list of item kinds in order, and the item pictures drawn on their square, a grid in tenths, with their colours and shapes) and **Expressions** (`ExpressionsEditor.tsx`, `expressionModel.ts`: drag the face's landmarks, one side or both; the starter face is rigged to them by `follow` pins in `writer/characters/creator/starterRig.ts`, with lid covers and a mouth opening that show only when the lids close or the lips part). The **Parts** tab (`CreatorEditor.tsx`) lists the library by group and category with each part's state, shows the part on the grey base body (`EditorStage.tsx`: the widths, the joints and the part's points; close up, with the other parts or on another body) and edits it (name, category, layer, colour slot, mirror, the area it follows; its shadow shapes, pins, fit on other bodies and the writers' tile, from `writer/characters/creator/tiles.ts`). The stage's tools draw on the base body (C4b): Select moves a shape, Draw and Shadow put down a new one's points, Points drags, puts in and takes out points and makes corners, and Pin (C4c) chooses points to pin to another area or a face landmark, where they are, or to let go; `drawModel.ts` is the pure part, turning places on the figure into an area's frame with the renderer's inverse frames (`layout.unframe`). `editorModel.ts` is the pure part (the draft over the published library, as the server lays it, the tree, the names, new parts and copies, the stage's looks); `useCreatorEditor.ts` holds the draft with undo, autosaves it and publishes or puts back a part or all of them, after which every open creator reads the library again (`reloadCharacterLibrary`). The pretend API for tests is `test/creatorEditorBackend.ts`; see the design system's Designer page.
-- **Maps console** (`writer/maps/`, the Project level's Maps tab; `MapsConsole.tsx`): a list of maps with their levels (nested ones under their map; the New map form takes a level, which fills the scale, base and size from `mapLevels.ts`, a unit system, a size up to 512 x 512 and a cell scale), the open map on a canvas (`MapCanvas.tsx`; `mapRender.ts` draws the base in its biome's colour, then the biome shapes in order, each lighter or darker by the height it gives the land, `mapHeights.ts` `landHeight`, then the layers above, the area names and the grid), and beside it the Biomes panel (the base, the level's biomes to draw with, the project's own biomes), layers and the map's fields with the level and the units (`MapSide.tsx`; `mapUnits.ts` converts metric and imperial or keeps the numbers; `mapBiomes.ts` resolves a biome id, the project's own first, and keeps the published list and the project's own in a small store). There is no brush and no pen for areas (M1): biome areas and regions are shapes placed from the templates and libraries (a biome or a kind of region in the side panel says what the templates make) and reshaped by their points; only lines are drawn point by point (`LinesPanel` in `MapSide.tsx`). The pure parts are `mapModel.ts` (the map's fields, level, base, units, layer changes, the per-map undo log `MapHistory`, the tree of maps) and `mapView.ts` (fit, zoom at a point, pan, pointer to cell, distance), both with tests; `useMaps.ts` holds the list, the open draft and an undo log for each map opened, saves through `useAutosave` (a Save button, autosave off by default, the whole map in one `PUT`) and flushes before another map opens. **Generated maps** (M6: `mapGenerate.ts`, pure and seeded; `GenerateDialog.tsx`): Generate a map makes a new map from a level, a size, a share of land, how many land masses, a smooth or rough coast, the biomes to use, a number of rivers and a seed: value noise and a bump for each land mass on a grid of about 128 samples across, the sea level set for the share of land, lakes filled and the largest masses kept, then the coast traced by marching squares and simplified (Douglas-Peucker), patches of the other biomes, hills and mountains (raised, a hill and a peak) from a second noise field and the height, and rivers run downhill as thin freshwater areas; all biome shapes on the Environment layer over a saltwater base, saved with the new map (`useMaps.create` takes them). **Markers and labels** (`mapMarkerArt.ts`: the old symbols' one-path SVG silhouettes, read into the starter markers by `mapShapeSeed.ts`; `mapItems.ts`: place, move, edit, remove, the hit test, the legend and the scale bar, all pure; `mapThemes.ts`: the land style and the space style, the ink, halo, plate and typeface of everything drawn over the land; `mapDrawItems.ts`: drawing them and the scale bar, compass and legend) are laid out in layer order by `mapRender.ts`. **Lines and regions** (`mapShapes.ts`: the geometry, pure: the curve of a shape as Bezier segments whose handles are dragged or made by the neighbouring points, nearest point and hit tests, snapping to grid corners and cell centres, putting in, moving and taking away points, the pens and presets; `mapDrawShapes.ts`: tracing, the six line styles, region fills and patterns, the points and handles of the chosen shape and the shape being drawn) are drawn in layer order too; `MapCanvas.tsx` draws them with clicks (double-click or Enter finishes) and edits the chosen one by dragging its points, handles or body, a double-click curving or straightening a point or putting one in. The Select tool picks and drags an item (a drag is shown by `useMaps.preview` and is one undo step through `commitMove`), arrow keys nudge it, Delete removes it; a new item goes on the top layer of its kind that is shown and not locked. The pretend API for tests and the design system is `designSystem/mockMaps.ts` and `designSystem/mockMapBiomes.ts` (`test/mapsBackend.ts`). The wheel zooms at the pointer. **Shapes** (`ShapesPanel.tsx`; pure: `mapFloors.ts` the floors of a building and `FloorBar.tsx` its switcher; `mapOpenings.ts` doors, windows and arches in walls: where a click puts one, its gap, keeping it on its piece of the wall; `mapOrbits.ts` orbits: catching a body dropped near the path, keeping it to the orbit when dragged, taking it along when the orbit changes; `mapTemplates.ts` the six templates, `mapLibrary.ts` a library shape placed in a box and a map shape kept as one, `mapCombine.ts` merge, cut out and split by `polygon-clipping`, `mapOutline.ts` the rough edges, holes, inside and edge tests that drawing, heights and picking share; `mapShapeStore.ts` loads the published default shapes and My shapes) are placed with the Place a shape tool by a dragged box or a click. **Configuration > Maps** (`admin/maps/`: `MapsConfigConsole.tsx` with two tabs; `MapBiomesConsole.tsx`, `useMapBiomes.ts`, `mapBiomesModel.ts`; `MapShapesConsole.tsx`, `useMapShapeCatalog.ts`, `mapShapesModel.ts`) is the admin's biome list (colour, name, group and levels) and default shapes (added from My shapes; name, kind, levels and order), each saved as a draft and published as a whole.
+- **Maps console** (`writer/maps/`, `MapsConsole.tsx`; since SL5c no tab of its own: a place plotline of the Plot's Setting element shows it on its map under **Map**, see the Characters console below): a list of maps with their levels (nested ones under their map; the New map form takes a level, which fills the scale, base and size from `mapLevels.ts`, a unit system, a size up to 512 x 512 and a cell scale), the open map on a canvas (`MapCanvas.tsx`; `mapRender.ts` draws the base in its biome's colour, then the biome shapes in order, each lighter or darker by the height it gives the land, `mapHeights.ts` `landHeight`, then the layers above, the area names and the grid), and beside it the Biomes panel (the base, the level's biomes to draw with, the project's own biomes), layers and the map's fields with the level and the units (`MapSide.tsx`; `mapUnits.ts` converts metric and imperial or keeps the numbers; `mapBiomes.ts` resolves a biome id, the project's own first, and keeps the published list and the project's own in a small store). There is no brush and no pen for areas (M1): biome areas and regions are shapes placed from the templates and libraries (a biome or a kind of region in the side panel says what the templates make) and reshaped by their points; only lines are drawn point by point (`LinesPanel` in `MapSide.tsx`). The pure parts are `mapModel.ts` (the map's fields, level, base, units, layer changes, the per-map undo log `MapHistory`, the tree of maps) and `mapView.ts` (fit, zoom at a point, pan, pointer to cell, distance), both with tests; `useMaps.ts` holds the list, the open draft and an undo log for each map opened, saves through `useAutosave` (a Save button, autosave off by default, the whole map in one `PUT`) and flushes before another map opens. **Generated maps** (M6: `mapGenerate.ts`, pure and seeded; `GenerateDialog.tsx`): Generate a map makes a new map from a level, a size, a share of land, how many land masses, a smooth or rough coast, the biomes to use, a number of rivers and a seed: value noise and a bump for each land mass on a grid of about 128 samples across, the sea level set for the share of land, lakes filled and the largest masses kept, then the coast traced by marching squares and simplified (Douglas-Peucker), patches of the other biomes, hills and mountains (raised, a hill and a peak) from a second noise field and the height, and rivers run downhill as thin freshwater areas; all biome shapes on the Environment layer over a saltwater base, saved with the new map (`useMaps.create` takes them). **Markers and labels** (`mapMarkerArt.ts`: the old symbols' one-path SVG silhouettes, read into the starter markers by `mapShapeSeed.ts`; `mapItems.ts`: place, move, edit, remove, the hit test, the legend and the scale bar, all pure; `mapThemes.ts`: the land style and the space style, the ink, halo, plate and typeface of everything drawn over the land; `mapDrawItems.ts`: drawing them and the scale bar, compass and legend) are laid out in layer order by `mapRender.ts`. **Lines and regions** (`mapShapes.ts`: the geometry, pure: the curve of a shape as Bezier segments whose handles are dragged or made by the neighbouring points, nearest point and hit tests, snapping to grid corners and cell centres, putting in, moving and taking away points, the pens and presets; `mapDrawShapes.ts`: tracing, the six line styles, region fills and patterns, the points and handles of the chosen shape and the shape being drawn) are drawn in layer order too; `MapCanvas.tsx` draws them with clicks (double-click or Enter finishes) and edits the chosen one by dragging its points, handles or body, a double-click curving or straightening a point or putting one in. The Select tool picks and drags an item (a drag is shown by `useMaps.preview` and is one undo step through `commitMove`), arrow keys nudge it, Delete removes it; a new item goes on the top layer of its kind that is shown and not locked. The pretend API for tests and the design system is `designSystem/mockMaps.ts` and `designSystem/mockMapBiomes.ts` (`test/mapsBackend.ts`). The wheel zooms at the pointer. **Shapes** (`ShapesPanel.tsx`; pure: `mapFloors.ts` the floors of a building and `FloorBar.tsx` its switcher; `mapOpenings.ts` doors, windows and arches in walls: where a click puts one, its gap, keeping it on its piece of the wall; `mapOrbits.ts` orbits: catching a body dropped near the path, keeping it to the orbit when dragged, taking it along when the orbit changes; `mapTemplates.ts` the six templates, `mapLibrary.ts` a library shape placed in a box and a map shape kept as one, `mapCombine.ts` merge, cut out and split by `polygon-clipping`, `mapOutline.ts` the rough edges, holes, inside and edge tests that drawing, heights and picking share; `mapShapeStore.ts` loads the published default shapes and My shapes) are placed with the Place a shape tool by a dragged box or a click. **Configuration > Maps** (`admin/maps/`: `MapsConfigConsole.tsx` with two tabs; `MapBiomesConsole.tsx`, `useMapBiomes.ts`, `mapBiomesModel.ts`; `MapShapesConsole.tsx`, `useMapShapeCatalog.ts`, `mapShapesModel.ts`) is the admin's biome list (colour, name, group and levels) and default shapes (added from My shapes; name, kind, levels and order), each saved as a draft and published as a whole.
 - **Characters console** (`writer/characters/`; `CharactersConsole.tsx`; since SL5a no tab of its own: every character is a plotline of the Plot's Character element, `PlotNode.characterId`, kept by `storage/plot_elements.py` (a plotline for each character, under the first category of Character, else a locked "Characters" category, `sys-character`; titled with the character's name; gone with the character unless it holds plotpoints), and the Plot editor of that plotline shows **Character** (this console for that one character, without the list) or **Beats** (its fields and plotpoints); + Character in the element makes a character and its plotline; items are the Items element's plotlines the same way since SL5b, `PlotNode.itemId`, + Item, the Items console for one item under **Item**, no Items tab; and every map of its own is a place of the Setting element since SL5c, `PlotNode.mapId`, + Place, the Maps console on that map under **Map**, no Maps tab): the cast list beside seven sections (Appearance, Look, Profile, Relationships, Story, The cast, For readers). **Look** is the character creator (`CreatorSection.tsx`): the stage (the whole figure, the portrait cropped from it, the inventory and Roll) and five tabs of picture tiles, swatches and sliders (the last, Pose and expression, the library's poses on the whole character and its expressions on the face) (`creator/look.ts`: the default look, `choose`, the body presets, the words beside the sliders, `rollLook`, and `lookOfPortrait`, the look an old portrait becomes); see the design system's Characters and Character figure pages. An older **portrait** (the portrait builder's choices, which was taken out in C3c) is kept in the file and read only as the look it becomes (`readOldPortrait`, `lookOfPortrait` in `creator/look.ts`). `PreviewSelect` is an accessible picture dropdown (the age tool's in The cast). `creator/words.ts` turns a look into the Appearance words (`describeLook`) and says what changed between two looks (`lookDiff`); `story.ts` reads the look at a point of the story (`lookAtPoint`: the last state at or before it that holds a look) and changes it there (`withLookAt`); `describe.ts` keeps the fields, the colour names and the word tables; the character sheet PNG is words only. `CharacterArt.tsx` is the one component every place that draws a character uses: the cast cards, Compare, Age, the small heads on scenes (Outline cards, Draft chips), the captured states and the reader's card draw the character's look (or the look its portrait becomes) with the creator's renderer.
 - **Admin panel** (`AUI.tsx`; the shell round, SH4): its rail holds the **Outbox** and **Inbox** as meters (`admin/RailMeter.tsx`, `admin/auiCounts.ts`: the Outbox your plan work, Came up to me and Mine, the late in the alert; the Inbox the Desk's old Inbox, feedback to check, Verbs and Learning's disputes, then the plan work To claim and your Done), then the Office, the Project Plan (Plan, Timeline, Board), the Designer, the Instructor, Configuration, the Organizer (hidden until shown) and **Settings** at its foot (`admin/AdminSettings.tsx`, `admin/railSetup.ts`: the rail's side, which consoles show and their order, `scriblr.aui.rail`; the panel's width; the Inbox's pages, `scriblr.aui.inbox`); the Dashboard folded away (notifications are UUI's, admin work the Clock's Schedule drawer); consoles of pages as tiles (their rail in the title bar), an Instructor console (Courses, the Learning builder: a tree of curricula, courses, modules, lessons, articles (with their exercises and practice) and their quiz, test and exam beside the open item, with requirements, waits, banks and their draw, what each question covers and practice checks, saved whole with `PUT /api/training/content`; and, LUI L7, **Figures**, the open course's question statistics, progress and qualified helpers, live (`CourseFigures.tsx`, `figures.ts`); only an instructor on the Office roster writes the courses; code in `admin/instructor/`; and Resources, the article and quiz builder); every console has its own **Help**
   button (each section's help, over the panel's guides and feedback) and a **Close** button, and there is no Help console; a
@@ -643,8 +657,8 @@ pointer drag as the tiles, not the browser's drag and drop (which draws the drag
 `gripProps`) clones the thing as a `dragPicture` that follows the pointer at full opacity, and a list is a **zone** (`zoneRef`): of
 the zones of the dragged kind under the pointer the innermost is told `over` (the pointer's place, from which it works out the slot), `leave` and `drop`.
 The slot maths is unchanged and pure (`chipSlots.ts`, `fieldSlots.ts`, `outlineTree.moveNodeTo`); the hooks are `useChipDrop`, `useFieldGroupDrop`,
-`useNodeDnd` and the preset lists' `useReorder`, and the gap they open is drawn by `components/DragGap.tsx`. A placement drag (a plotpoint onto a chapter, a
-theme hue, a shift block) is a different thing and still uses its own drag. (`@dnd-kit` is now only used by the unmounted `AuiConfigEditor`.)
+`useNodeDnd` and the preset lists' `useReorder`, and the gap they open is drawn by `components/DragGap.tsx`. A placement drag (a plotpoint onto a scene, a moment or a
+sentence, a theme hue, a shift block) is a different thing and still uses its own drag. (`@dnd-kit` is now only used by the unmounted `AuiConfigEditor`.)
 
 ## Design system
 
@@ -742,7 +756,7 @@ only the hues are kept.
   (so the first paint is already themed) and writes through, debounced. The
   packaged app's backend port — and so its localStorage origin — changes every
   launch, which is why localStorage alone isn't enough. The Writer's saved UI state
-  (`useStoredState`: chapter mode, scratchpad, checklists, reactions) uses the same
+  (`useStoredState`: scratchpad, checklists, reactions, folds, the formatted copy's tone) uses the same
   store, and is migrated from localStorage once.
 
 ## The Writer and the other interfaces (`assets/Interfaces/`)
@@ -750,126 +764,192 @@ only the hues are kept.
 This is the live frontend (`main.tsx` renders `./App`, which mounts these). An earlier React Query / `modes/` frontend was removed once nothing
 mounted it; it remains in git history.
 
-- **`WUI.tsx`** (`writer/` subfolder) — the Writer: four stacked, tinted **levels**
-  (`writer/levels/`) — Dash, Project, Outline (the open book) and Draft (the open
-  chapter) — each Min, Mid or Max. One level has the focus (Max); the level above it
-  is Mid and everything further up Min, the levels below it are not shown
-  (`levelSizes.ts`). Opening a project, book or chapter moves the focus down a level;
-  a level's title brings the focus back, its header strip opens a Min level to Mid and
-  its chevron toggles Min/Mid (remembered). Beside the Dash the Project level is a
-  tile for every project (its books on a shelf, `levelBodies.tsx` `ProjectTiles`), each in its own
-  project's colour (`projectHueOf` in the workspace: its own hue, else the default). While the Project
-  level is the editor, the same shelves stand under the collapsed Dash's facts in the side column, to switch
-  the project being edited (the open one is shown, not reopened). A shelf has no delete: a project is
-  deleted only from its own Settings tab (`ProjectEditor.tsx`, Delete project).
-  A level's header carries its **tabs** (`levels/LevelTabs.tsx`, `useTabbedLevel`): 30×30 icon
-  buttons, ending with Settings and Help, then quick actions (Search, a context-aware New and
-  Save). At Mid one tab shows at a time; at Max each tab is a tile that its button opens or
-  closes (it is minimized, and keeps its slot), the tiles on a **split grid** (`SplitArea.tsx`, the global tile area on the `components/tiles`
-  split-tree engine, see Tile grids): two alternating columns to begin
-  with; drag a tile's title bar onto another tile (its 3x3 zones: the middle swaps, the edges put it beside, above or below, a corner a new row or column across
-  the whole grid), onto a divider to wedge it in, or onto the tab bar to minimize it, with the others sliding aside to show the gap; drag a divider (or focus it and use the arrow keys) to resize the two tiles it separates. The tree always fills the area (a tile that opens is grafted on), stacks in one column under 400px, and is remembered per level with the open tiles and the
-  current tab. A lone open tile has the whole area; every tile scrolls its own body. The Dash's tabs (`levels/dashTabs.tsx`) are Schedule (the console: goals, the agenda, the backlog, analytics (activity, review, charts); `writer/schedule/`; the **Backlog** tile, `Backlog.tsx`, lists Today (the tasks on today's shifts, the one running now first, and the routines due), Overdue, then the tasks by priority (High, Medium, Low, and None in a fold that opens by itself when nothing else waits) and the routines; its order, search, facet and project filters, sorts (priority, due date, newest, manual) and done choices are `lib/backlog.ts`, the quick-add line `Revise ch 3 !high ~2h fri @chapter 3` is `lib/quickAdd.ts`, a task's progress (its subtasks, or the words and nodes done on its node since it was added) is `lib/taskProgress.ts`, and a one-off shift that ends with tasks undone sends them back, marked carried, `lib/carryForward.ts`; how a routine or shift comes round is the shared `RepeatPicker.tsx`; the **Agenda** tile edits a shift in a side panel inside the tile (`ShiftPanel.tsx`: the days a change is for are asked first, every field is applied as it is set from the shift as it was opened, `diffPatch` and `editShift` in `lib/shiftEdit.ts`), a title on its block, with a hover bar of quick actions, lists its days as a checklist below 480px, and takes a task dropped on a shift, an empty slot (`shiftForTask`) or a day of the month or year (its due day); it opens with the next-up bar (`NextUpBar.tsx`, `lib/nextUp.ts`), keeps the now line in view, shows on a block its progress (`lib/shiftProgress.ts`), node and checklist count and marks what is due on the calendar (`dueDays` in `lib/backlog.ts`); at the Dash a project has its colour, one shared project choice and a choice of project for a new shift, and a shift that ends with tasks unticked sends a reminder (`useShiftEndReminders`)),
-  Readers, Scratchpad (the notes; a note being edited converts into an outline node, a plotpoint, draft text or a revision flag in any of the
-  writer's projects, `scratchpad/ConvertNote.tsx` with `scratchpad/noteConversion.ts`: the open project through the workspace, another read and
-  written at once, draft text for a chapter open in the Draft taken by that draft as typed text, `draftInserts.ts`; a kept note is marked with
-  what it became), **Project** (`writer/plan/ProjectConsole.tsx`: where a project's plan is defined, see the design system's Dashboard page; the same console is the Project level's **Project** tab), Settings (the theme panel) and Help (the resource
-  articles written for the level in the Resources builder, `levels/HelpArticles.tsx`). The
-  Project's (`levels/projectTabs.tsx`, the Shelf level's consoles, `shelf/ShelfConsoles.tsx`): **Project** (Summary: the title, the description, `settings.description` up to 2,000 characters, saved, logged and undone with the settings, the colour and the counts; Plan: the plan, the schedule or the activity log, chosen from its title bar; Analytics, `shelf/ShelfAnalytics.tsx` over `lib/shelfAnalytics.ts`: the whole project or one book, its Progress (each book's words against its goal, outline filled, plotlines with plotpoints in it, their plotpoints placed, chapters revised), Complexity (the characters, places, items and plotlines, the plotlines through each chapter, the plotlines quiet the longest), Balance (each plotline's share of each chapter's plotpoints, a heat map) and Pace (words a week, words a sitting, sittings a week, the words of each of the last 8 weeks, and when each book would be done)), Plot, Outline (Structure, SL6: a tree of series, books, arcs and chapters beside the chosen one's editor, its title, description, order, colour, counts and the plotlines that matter there, `plotlineIds`, inherited down; and Templates; then, SL7, Timeline, `shelf/TimelineTile.tsx` over `shelf/timeline.ts`: the chapters of the books shown in story order, each dated by its scenes' earliest time in its book's system, the chapters of linked systems in one order with an axis a system, a system not linked in an order of its own, or in reading order, a flashback marked where a chapter is read after one of its book that happens later, the chosen one told with Write; and Time systems, `shelf/TimeSystemsTile.tsx`: the project's systems side by side, each with its units, the books dated in it and its link, `TimeSystem.link` {systemId, at, equals}, its largest unit's value `at` is the other's `equals`, one for one, a link to itself or to a missing system dropped by the backend), Settings (the time systems and Delete project) and Help. At Mid a console is in one column and the Outline's Structure a summary; the editors at Max; the Outline's Structure at Max, `ProjectOutline.tsx`, is the project's series, books, arcs and chapters as nested cards in one column, each editing its title, summary and colour (a series tinted in its own), a book also its goals and **Save as a template**, + Book with **From a template**, books and arcs folding (remembered), every card dragged into its place; the Plot is a console, `PlotView.tsx`: the elements (SL3, `plotElements.ts`: Character, Items, Setting, Style, Conflict and Theme, set up by the admin, then Custom, the writer's own, where every category from before there were elements stays; a category's `element`, none being Custom), the top level of the Contents tile's tree, each folding open to its categories (several at once, `scriblr.writer.plot.elements`; + Category and + Preset put the writer's own in Custom), then the Editor,
-  Chapters, Compare and Plotpoints, on a split grid with its rail of tile tabs in the tab's title bar, Compare and Plotpoints off until wanted, the layout
-  and what is off kept per user as `scriblr.writer.plot.layout` and `scriblr.writer.plot.minimized`; Compare turns itself on when a second plotline is ticked;
-  in the Editor the parents above a title are chips by level with three states: minimized (title and keywords), expanded (title, keywords and the whole description) and, from expanded only, the editor (its own title, description, colour and keywords to change in place)),
-  Schedule (the same console over the project), **History** (`history/HistoryTab.tsx` over `lib/historyTimeline.ts`: the project's history as one
-  timeline by day, newest first, from the facets' events and daily totals, the outline's and the plot's snapshots and `GET /revision-summaries`: the
-  writing in sittings, the snapshots, every chapter's revisions and the flags added and resolved, kept by kind, by book and by words searched for; a
-  revision compares with the chapter now (the backend's word diff for each moment); Restore puts the outline or the plot back through the workspace,
-  `restoreOutline`/`restorePlot`, one undo step that waits for Save, or a chapter back through the revert route, `changeChapterOnBackend` in
-  `draftInserts.ts` having a chapter open in the Draft save before and read it again after), Settings (the project editor and its colour) and Help. The
-  **Templates** tab (`outline/OutlineTemplates.tsx`, `TemplatesTile`): the writer's own **outline templates**, for every project (kept in the settings
-  store, `scriblr.writer.outlineTemplates`; `lib/outlineTemplates.ts`): a book's or a chapter's shape (its arcs, chapters, acts, scenes and moments,
-  their titles and summaries when kept, a scene's place and what happens counting as its title and summary; never the draft, a colour or a
-  plotpoint), saved from the book's card or an open chapter's tools, renamed and deleted here; a new book (beside + Book) or chapter (beside
-  the book's + Chapter) starts from one through **From a template** (`addFromTemplate` in the workspace: one change, each arc and chapter
-  coloured as if added by hand). The
-  Outline's (`levels/outlineTabs.tsx`): Book outline (New chapter, and From a template), Book details (the book's cover, title, synopsis and counts beside
-  its **goals**, `outline/BookGoals.tsx`: the words, chapters, scenes and moments to reach, without dates (how long the rest would take
-  at the writer's usual pace, "About 6 to 8 months", the pace being the slower and the faster of their last eight weeks of activity,
-  `lib/bookGoals.ts`) or with deadlines (a date for the book and each arc, the pace each needs and whether it is within reach), and a
-  timeline of the arcs one after another at that pace), Settings (the
-  book's fields and colour) and Help. At Max the Outline is the book's **cover**, in one column: the book editor strip with the
-  title and the tabs, then the sections the tabs open (settings, help, draft stats and the goals) and the contents
-  (`outline/OutlineNav.tsx`: the arcs and chapters), narrowed by the edge tabs: an arc's tab shows only
-  that arc and each of its chapters' outlines, a chapter's tab only that chapter's (choosing the focused tab again goes back to the whole book, every chapter open; adding an arc or chapter, by key or button, never focuses it, a narrowed view goes back to the whole book so the new card shows, and only the tabs focus an arc or chapter), each unfolding its
-  title, colour and trash and under them its acts, scenes and moments (`OutlineCards.tsx`; the acts and scenes fold up, and so does the whole chapter section, from the chevron in its tile's top right corner: the chapter's
-  title, colour and counts in the contents fold with the tile, down to its banner and counts, all remembered). The page edges and the arcs'
-  and chapters' tabs (the book's own hue, the arc and chapter colours as accents) stand at its right,
-  as on the Draft level's book, whose pages are the drafting pages. The plotpoints still to place are the Project level's
-  **Plotpoints** tile of the Plot console (`levels/PlotpointsTab.tsx`): drag one onto a card in the Outline (the dragged id
-  is shared through the workspace, `plotDragId`). Level text is white, and a level's fill is held to a lightness white text reads on, by its hue
-  (`theme/bookColors.ts` `fillCap`, from `theme/levelContrast.ts`: yellows and greens come out darker than
-  blues and reds); an editor tab (`surface`) sits on a light surface in the ink colour. Alert messages
-  (`.wrError`) are the alert colour with an outline and text in `--on-alert`, the ink chosen for it in the zone. The Draft level's Settings (the
-  chapter's colour) and Help are icons in the chapter tile that swap the right page.
-  Plotpoints already placed in the outline are listed **By time** (the Time of their scene, in the book's
-  time system) or **In story** (where they sit in the outline): one stored choice
-  (`scriblr.writer.plotOrder`, `writer/plotOrder.tsx`) with a toggle on the Project Plot's plotline
-  editor, the Outline Mid tab's placed list and the Draft footnotes (`orderAssignedPlotpoints`'s `mode`).
-  A book's **preview formatting** (`OutlineNode.previewFormat`, backend `PreviewFormat`: font, size,
-  bold/italic, alignment, line spacing, paragraph indent and spacing, all bounded) is edited in the book's
-  Settings tab (the paragraph indent is a whole number of **spaces**, 0 to 16, drawn as that many times the width of a space in the book's font:
-  `SPACE_EM`, the same table in `previewFormat.ts` and in the backend, which turns an older book's em indent into spaces on read) and applied to the Draft preview as CSS variables (`writer/previewFormat.ts`). The selected book's spine swivels into its cover
-  (`Shelf.tsx`). Levels are tinted by hue (`levelHues.ts`): the project's own
-  (`ProjectSettings.themeHue`, any hue unless it inherits the app theme's: `hueInherit`), series within 90° of it, books within 90° of
-  their series (of the project outside any series), arcs within 60° of their book and chapters within 30° of their arc (each node's
-  `themeHue`; a series' colour also darkens its section on the shelves). The plot's categories are within 90° of the project's hue,
-  subcategories within 60° of their category and clusters within 30° of their subcategory (`plotHues.ts`). Those are the **defaults**
-  (`HUE_RANGES` in `theme/bookColors.ts`): each node can choose its own range (`hueRange`: 30, 60, 90, 120, 180 or 360, held to its
-  parent's range, and set on all its siblings at once, `hueSiblings` / `plotHueSiblings`; the project's is measured from the app theme's hue), and a node can **inherit** (no hue of its own: it shows, and
-  follows, its parent's; not at 360). The slider (`writer/HueSlider.tsx`) is the Inherit toggle, a chip with the hue's degrees, the
-  track and the range button; the workspace hands out each one's values (`hueSliderOf`, `plotHueSliderOf`, `projectHueSlider`) and the
-  setters that keep the rest in line (`setNodeHueRange`, `setNodeInherit`, `setPlotHueRange`, `setPlotInherit`, `setProjectHueRange`,
-  `setProjectInherit`). A new arc or chapter takes a hue spread away from its
-  siblings' and a new book or category starts at the project's hue; changing a parent, or a node's own range, pulls what is under it
-  back inside its range (a colour already outside its range stays until it, or its parent, is changed).
-  A colour is one stored number, a hue in degrees, 0..360 (`theme/bookColors.ts`, mirrored in
-  `backend/app/storage/schema.py`; 0 and 360 are both red). Every colour has the same saturation and lightness
-  (the active time zone's own, kept readable for the hue). The hue slider (`HueSlider.tsx`,
-  `components/ColorRange.tsx`) is one track in two forms: the project runs the whole 360° wheel from 0°; every
-  other level runs its range either side of the parent's hue, with a square button to its left filled with the
-  parent's hue that sets the colour to it. Projects saved with earlier schemes are converted once on load, before validation
-  (`hueScheme` 4): plain hues and swatches (1), the desaturated and gray/white stops (2) and the
-  darker / base / lighter brightnesses (3; a lighter `361..720` or darker `-720..-361` colour becomes its hue).
-  A desaturated hue becomes the same hue, and gray, white and the "of the parent" stops go back to no colour
-  of their own (the parent's, or the default).
-  A book has just the one colour. The levels are flat, square panels filled with their colour at the accent's
-  saturation (a little less loud) and lightness; what sits inside steps one shade deeper each time. At Outline focus the book
-  panel bleeds to the top, bottom and right edges; at Draft focus the whole screen is the book's colour (very light by day,
-  deeper at night) with the other levels' tiles on its left page. The **Outline level** (`writer/outline/`) at Max is the book: a
-  collapsible book editor (title, summary, colour, time system, goals), a column of
-  the **unassigned plotpoints** (drag one onto a chapter, act, scene or moment card to
-  place it; drag it back, or click its x, to unassign), the draft stats, and the book's
-  arcs, chapters, acts, scenes and moments as nested editable cards (drag the grip to
-  reorder; Enter, Shift+Enter and Ctrl+Enter add siblings and children). Each card
-  shows its draft word count (`ProjectAnalytics.nodeWordCounts`); chapters open and
-  close. At Mid it lists the unassigned plotpoints, the book outline and the book
-  details. The arcs' and chapters' **edge tabs** (`EdgeTabs.tsx`, tinted by their own
-  hues) sit on the right edge of the Outline and Draft pages and jump to a chapter or an
-  arc. The **Draft level** (`writer/draft/`) at Max is the chapter as an open book: the left page,
-  a strip of paper that runs under the Dash, Project and Outline tiles, the crease right beside them, and the right
-  page, three tiles on the same split grid (drag a title bar to move one, a divider to resize; remembered): the
-  chapter tile (the series/book/arc above it, its title and synopsis edited in place, dates, draft stats, and the
-  Save, Publish and Draft | Preview tools), the chapter's plotpoints (read-only footnote cards), and the draft:
-  its acts, scenes and moments as read-only cards (fold up, remembered) each around an
-  auto-growing draft input with a live word count (with the **paragraph tools**, `draft/MomentDraft.tsx`,
-  `draft/useParagraphTools.ts`, `paragraphs.ts`: a number beside each paragraph, and beside the paragraph the caret is in its tools,
-  up, down, to another moment of the book, split at the caret, join with the next; a plotpoint's placement pinned to a paragraph
-  (`paragraphIndex`, pinned from the line under the text), the chapter's footnotes and the Preview's reactions go with it; and the
-  **style aids**, `styleAids.ts`, switched in the Draft's Settings and kept on this machine: long sentences underlined, words used
-  again close together marked, each moment's reading level), or, from the toggle, the preview with
-  its Reaction / Flag / Export tools (the Export tool, `draft/ExportTool.tsx`: the project, this book or this chapter as a PDF, an EPUB or
-  JSON, with that format's options, saved under a name made from the titles; the choices are remembered). A sentence's reaction bars show one heart per level, not a stack
-  (`ReactionHeartIcon`): like is an outline, two concentric outlines, a filled heart; dislike is an outline with a
-  line down its middle, two separate outlined halves, two separate filled halves. A chapter with no outline is one free draft.
+- **`WUI.tsx`** (`writer/` subfolder) — the Writer (the four consoles, R1-R8: `docs/requirements/wui-v1.md`, The four consoles): two stacked, tinted
+  **levels** (`writer/levels/`), the **Dash** and the open **project**, each Min, Mid or Max (`levelSizes.ts`); the Book and Draft levels are gone, a
+  book and a chapter opening in the project's consoles. One level has the focus (Max). With the Dash focused the project level stands beside it as the
+  **project shelves** (Min only, `levelBodies.tsx` `ProjectTiles`, as wide as dragged from its left edge, `scriblr.writer.shelvesWidth`): a tile for
+  every project, its books on a shelf (the selected book's spine swivels into its cover, `Shelf.tsx`), each in its own project's colour
+  (`projectHueOf` in the workspace: its own hue, else the default), then New project (with a copy of the account's project template when chosen). A
+  shelf has no delete: a project is deleted only from its own Settings (`ProjectEditor.tsx`, Delete project). With the project focused the Dash is Mid
+  in the **side column** (or Min: the shift running now or the next, today's words against the day's goal and the tasks waiting, `levelMins.tsx`), the
+  same shelves under the collapsed Dash's facts to switch the project being edited (the open one is shown, not reopened); the column is resized from
+  its edge and hidden by the UUI bar's toggle (`sidebarState.ts`, `scriblr.writer.sidebar`). Opening a project moves the focus to it; `openBook` opens
+  a book in the Outline console, `openChapter` a chapter in the Draft and `showPreview` its formatted copy in Review (`requestTab` in
+  `levels/levelNav.ts`). A level's title brings the focus back, its header strip opens a Min level to Mid and its chevron toggles Min/Mid
+  (remembered). A level's header carries its **tabs** (`levels/LevelTabs.tsx`, `useTabbedLevel`): 30×30 icon buttons, then the quick actions (Search,
+  on a tab that can be searched, and Save); **Settings and Help** are buttons at its right end that open a column the full height of the level's body
+  along its right side (`components/SideColumn.tsx`; one at a time; pressed again, Close or Escape folds it). At Mid one tab shows at a time; at Max
+  each tab is a tile that its button opens or closes (it is minimized, and keeps its slot), the tiles on a **split grid** (`SplitArea.tsx`, the global
+  tile area on the `components/tiles` split-tree engine, see Tile grids): two alternating columns to begin with; drag a tile's title bar onto another
+  tile (its 3x3 zones: the middle swaps, the edges put it beside, above or below, a corner a new row or column across the whole grid), onto a divider
+  to wedge it in, or onto the tab bar to minimize it, with the others sliding aside to show the gap; drag a divider (or focus it and use the arrow
+  keys) to resize the two tiles it separates. The tree always fills the area (a tile that opens is grafted on), stacks in one column under 400px, and
+  is remembered per level with the open tiles and the current tab. A lone open tile has the whole area; every tile scrolls its own body.
+  - **The Dash** (`levels/dashTabs.tsx`): Schedule (the console: goals, the agenda, the backlog, analytics (activity, review, charts);
+    `writer/schedule/`; the **Backlog** tile, `Backlog.tsx`, lists Today (the tasks on today's shifts, the one running now first, and the routines
+    due), Overdue, then the tasks by priority (High, Medium, Low, and None in a fold that opens by itself when nothing else waits) and the routines;
+    its order, search, facet and project filters, sorts (priority, due date, newest, manual) and done choices are `lib/backlog.ts`, the quick-add line
+    `Revise ch 3 !high ~2h fri @chapter 3` is `lib/quickAdd.ts`, a task's progress (its subtasks, or the words and nodes done on its node since it was
+    added) is `lib/taskProgress.ts`, and a one-off shift that ends with tasks undone sends them back, marked carried, `lib/carryForward.ts`; how a
+    routine or shift comes round is the shared `RepeatPicker.tsx`; the **Agenda** tile edits a shift in a side panel inside the tile
+    (`ShiftPanel.tsx`: the days a change is for are asked first, every field is applied as it is set from the shift as it was opened, `diffPatch` and
+    `editShift` in `lib/shiftEdit.ts`), a title on its block, with a hover bar of quick actions, lists its days as a checklist below 480px, and takes
+    a task dropped on a shift, an empty slot (`shiftForTask`) or a day of the month or year (its due day); it opens with the next-up bar
+    (`NextUpBar.tsx`, `lib/nextUp.ts`), keeps the now line in view, shows on a block its progress (`lib/shiftProgress.ts`), node and checklist count
+    and marks what is due on the calendar (`dueDays` in `lib/backlog.ts`); at the Dash a project has its colour, one shared project choice and a
+    choice of project for a new shift, and a shift that ends with tasks unticked sends a reminder (`useShiftEndReminders`)), Readers (WUI v2: held
+    back by `V2_FEATURES` in `features.ts`), Scratchpad (the notes; a note being edited converts into an outline node, a plotpoint, draft text or a
+    revision flag in any of the writer's projects, `scratchpad/ConvertNote.tsx` with `scratchpad/noteConversion.ts`: the open project through the
+    workspace, another read and written at once, draft text for a chapter open in the Draft taken by that draft as typed text, `draftInserts.ts`; a
+    kept note is marked with what it became), **Project** (`writer/plan/ProjectConsole.tsx`: where a project's plan is defined, see the design
+    system's Dashboard page; the same console is a project's Settings › Plan), Settings (the theme panel) and Help (`components/help/HelpTile.tsx`:
+    the resource articles written for it in the Resources builder, `levels/HelpArticles.tsx`, and the feedback form).
+  - **The project** (`levels/projectTabs.tsx`): the four consoles **Plot, Outline, Draft and Review**, with **no tiles inside them** (at Max the open
+    ones sit side by side in the level's grid, so a plotpoint is dragged from the Plot onto the Outline or the Draft beside it; the Plot and the
+    Outline on an editor's light surface), then Settings and Help. The header's **Undo** acts on what the console last used edits (`PROJECT_SCOPES`:
+    the plot in Plot, the outline in Outline and Review, the page's text in Draft, the project's settings in Settings); **Save** and autosave cover
+    the outline, the plot, the settings and the open draft (`levels/WorkspaceSaveCluster.tsx`). The open chapter's draft (and the Draft's free draft)
+    is one copy shared by the Draft and Review (`draft/openChapter.tsx`): what is typed in one is in the other at once.
+    - **Settings** (`ProjectEditor.tsx`, one scroll): the project's **time systems** (`TimeSystemEditor.tsx`: each with its units, the books dated in
+      it and its link, `TimeSystem.link` {systemId, at, equals}, its largest unit's value `at` is the other's `equals`, one for one, a link to itself
+      or to a missing system dropped by the backend; out of the Outline console since R4), **Draft** (`draft/DraftSettings.tsx`: the open chapter's
+      facts, the titles above it, its words against the chapter goal, its counts and dates; its colour and the style aids), the **Project** sections
+      (`shelf/ShelfConsoles.tsx` `ShelfProjectSections`: Summary, the title, the description, `settings.description` up to 2,000 characters, saved,
+      logged and undone with the settings, the colour and the counts; Plan, the plan, the schedule or the activity log, chosen from its title bar) and
+      Delete project.
+    - **Plot** (`PlotView.tsx` over `PlotNav.tsx`, R3): the plot tree. Its top level is the elements (SL3, `plotElements.ts`: Character, Items,
+      Setting, Style, Conflict and Theme, set up by the admin, then Custom, the writer's own, where every category from before there were elements
+      stays; a category's `element`, none being Custom), each folding open to its categories (several at once, `scriblr.writer.plot.elements`). Its
+      head keeps + Category and + Preset (they put the writer's own in Custom) and the circles: three fold a whole level (categories, subcategories,
+      clusters), a fourth shows every node's description, a fifth its keywords and a sixth its links (each kept). Choosing a node's name **opens its
+      editor in place**, under its row, one at a time (chosen again, it closes; a node opened from elsewhere, by a link or a card, unfolds the
+      branches above it): an element's (its fixed name, description, keywords, fields and fieldsets; on the six built-in ones the admin's card stands
+      locked beside the writer's own), a category's, subcategory's or cluster's (its own fields, the inherited ones read-only, and its children; an
+      admin's locked category is read, not changed, but for its colour) or a plotline's (its fields and their plotpoints, Show assigned and a count of
+      each one's placements; a plotpoint is dragged from here onto a scene or a moment in the Outline or the Draft, the dragged id being the Writer's
+      own, `plotDragId`). In an editor the parents above its title are chips by level (`PlotParents.tsx`) with three states: minimized (title and
+      keywords), expanded (title, keywords, links and the whole description) and, from expanded only, the editor (its own title, description, colour
+      and keywords to change in place); the state is kept by level from one node to the next. A character's, an item's or a place's plotline keeps its
+      switch inside the open node: **Character | Beats**, **Item | Beats**, **Map | Beats** (the Characters, Items or Maps console for that one
+      character, item or map, below, or the plotline's fields and plotpoints). A placement dragged back onto the tree is taken out of the outline. The
+      tree's tick boxes and the Chapters, Compare and Plotpoints tiles are gone (Compare is Review's; the tray's work is the plotline editors').
+    - **Outline** (`outline/OutlineConsole.tsx`, R4): the project's series, books, arcs and chapters as **nested cards** that fold (remembered per
+      card: a series and an arc start open, a book folded until a chapter in it is chosen), each reordered and moved by its grip (a book into or out
+      of a series, an arc into another book, a chapter into another arc or book; `useNodeDnd.tsx`), Enter, Shift+Enter and Ctrl+Enter adding siblings
+      and children (`lib/nodeKeys.ts`). Its head: + Series, + Book and circles that fold a whole level and show every card's synopsis. A series', a
+      book's or an arc's pencil opens its **editor in place**, one at a time: a series' or an arc's summary, colour and Delete (a series tinted in its
+      own colour); a book's synopsis, colour, time system, chapter target and word goal, **Plotlines**, **Goals and deadlines**
+      (`outline/BookGoals.tsx`: the words, chapters, scenes and moments to reach, without dates (how long the rest would take at the writer's usual
+      pace, "About 6 to 8 months", the pace being the slower and the faster of their last eight weeks of activity, `lib/bookGoals.ts`) or with
+      deadlines (a date for the book and each arc, the pace each needs and whether it is within reach), and a timeline of the arcs one after another
+      at that pace), **Stats** (`outline/DraftStats.tsx`: the book's words and chapters against their goals and each chapter's words against the
+      chapter goal, with the plotpoints placed), **Preview formatting** (below), Publish (WUI v2, `outline/BookPublish.tsx`) and Delete. A book opened
+      from its shelf spine (`openBook`) opens unfolded with its editor. A chapter, chosen, opens its **outline** in its book's colours
+      (`outline/OutlineCards.tsx`): its acts, scenes and moments as nested editable cards (a scene's Location, a dropdown of the places of the
+      project's maps, Time and Action, each inheriting from the scenes before it, `outline/SceneFields.tsx`, with its cast and items; acts and scenes
+      fold, remembered; each card its draft word count, `ProjectAnalytics.nodeWordCounts`, and a quiet trash icon that asks first; the plotpoints
+      placed on a scene or a moment, with the awareness eye and the x, dragged to move), the chapter's free draft and + Act; its pencil expands the
+      chapter's own editor above them (synopsis, colour, Plotlines, Delete) and **Write** opens it in the Draft. Only a scene or a moment takes a
+      plotpoint. The **Plotlines section** (`outline/PlotlinesSection.tsx`, books and chapters only) has three modes, kept per user: chips (the chosen
+      plotlines' titles, read only), cards (the plotlines nested by their place in the plot, each in its colours, the descriptions and keywords to
+      hide) and choose (the plot tree as collapsibles, a tick box on each plotline); a book's plotlines are inherited by its chapters, ringed, ticked
+      and fixed there. The outline templates are gone; the Timeline is Review's and the time systems' links are in Settings.
+    - **Draft** (`draft/DraftConsole.tsx`, R5): three panes. The **outline pane** (`draft/DraftNav.tsx`, pick only: the outline is edited in the
+      Outline) lists the series, books, arcs and chapters: a chapter's row opens its page, a book's row the book's free draft, and, once an outline
+      has grown beside it, a row opens the project's free draft. The **page**, on the chapter's paper, heads with the chapter's number, title and
+      synopsis (with the Items and Review buttons; the Review button turns Review to the chapter's formatted copy), then its acts, scenes and moments
+      as **faint read-only boxes** (`draft/DraftCards.tsx`: acts and scenes fold, remembered; a scene's Location, Time and Action as chips,
+      `draft/SceneChips.tsx`; the plotpoints placed in a scene's or a moment's box) with a draft field in each moment, an auto-growing input with a
+      live word count, and the chapter's free draft after them (a chapter with no outline is that free draft alone). The **plot pane**
+      (`draft/PlotPane.tsx`) holds the chapter's plotlines (its own and its book's, the Items element's among them), each a fold of its plotpoints to
+      drag, each saying where it is placed: dropped on a scene's or a moment's box it is placed there, dropped on a sentence it is pinned to it; the
+      pane is drawn only while the chapter has plotlines or its items are shown (the Items button: the chapter's items at its foot,
+      `items/ChapterItems.tsx`, who has each, the scenes it is in, a name to add one, the names spotted in the text). With **no outline** at all the
+      page is the project's free draft, whole, and **Make chapters** (`draft/makeChapters.ts`) splits it at its headings (`#` to `######`) into a
+      book's chapters, each part that chapter's free draft (`draft/FreeDrafts.tsx`: a book's and the project's free drafts, each made with the first
+      text typed). In each moment (`draft/MomentDraft.tsx`) the **paragraph tools** (`draft/useParagraphTools.ts`, `paragraphs.ts`): a number beside
+      each paragraph, and beside the paragraph the caret is in its tools, up, down, to another moment of the book, split at the caret, join with the
+      next; a plotpoint's placement pinned to a sentence (from the plot pane, or the line under the text), the chapter's footnotes and the formatted
+      copy's reactions go with it; the project's items' names are marked with a dotted line, a click showing the item's card; and the **style aids**
+      (`styleAids.ts`, switched in Settings › Draft and kept on this machine: long sentences underlined, words used again close together marked, each
+      moment's reading level). The chapter tile, the edge tabs and the right page's tiles are gone.
+    - **Review** (`review/ReviewConsole.tsx`, its tabs in `levels/projectConsoles.tsx`, R6-R8): its own **pick pane** (the project, then the series,
+      books, arcs and chapters; only the project, books and chapters are picked) with two buttons that jump it to what the Draft or the Outline has
+      open; its pick and each level's tab are kept (`review/reviewNav.ts`).
+      - The project: **Analytics** (out of Settings; `shelf/ShelfAnalytics.tsx` over `lib/shelfAnalytics.ts`: the whole project or one book, its
+        Progress (each book's words against its goal, outline filled, plotlines with plotpoints in it, their plotpoints placed, chapters revised),
+        Complexity (the characters, places, items and plotlines, the plotlines through each chapter, the plotlines quiet the longest), Balance (each
+        plotline's share of each chapter's plotpoints, a heat map) and Pace (words a week, words a sitting, sittings a week, the words of each of the
+        last 8 weeks, and when each book would be done)), **Project export** (`draft/ExportTool.tsx`: the project, a book or a chapter as a PDF, an
+        EPUB or JSON, with that format's options, saved under a name made from the titles; the choices are remembered), the project's, the Plot's and
+        the Series' revisions/notes, the **Timeline** (out of the Outline console; `shelf/TimelineTile.tsx` over `shelf/timeline.ts`: the chapters of
+        the books shown in story order, each dated by its scenes' earliest time in its book's system, the chapters of linked systems in one order with
+        an axis a system, a system not linked in an order of its own, or in reading order, a flashback marked where a chapter is read after one of its
+        book that happens later, the chosen one told with Write) and **Compare** (out of the Plot console; `review/ComparePane.tsx`: its own picker,
+        the plot tree with a tick box on every row, a group's ticking every plotline under it, beside the ticked plotlines compared,
+        `PlotCompare.tsx`: one list of their plotpoints or grouped by plotline, with their chapters; a card opens its plotline in the Plot).
+      - A book: its own and its arcs' revisions/notes, **Book revision history/passes** (the history below, held to the book, with the revision passes
+        under it, `review/ReviewPasses.tsx`, out of the Schedule, whose backlog still lists their open flags), **Chapter revision passes** (each
+        chapter against each pass: its flags of the pass's kinds, open and resolved in it, and whether it was read in the formatted copy while the
+        pass ran) and **Book export**.
+      - A chapter: its own revisions/notes, **Chapter revision history** (its revisions, each compared with the chapter now or restored), its acts',
+        scenes', moments' and draft's revisions/notes, and the **Formatted copy** (shown first; `draft/PreviewPane.tsx`, the old Preview: the chapter
+        as a reader sees it, in its book's preview formatting, reading its own chapter so Review can show one the Draft does not have open; a toolbar
+        for the version, the page tone and the tools, `PAGES_COMPONENTS` in `consoleDefs.ts`: **Reaction**, **Flag**, **Footnote**,
+        `draft/FootnoteTool.tsx`, and **Export**, the chapter's; the tool is kept in `WUI.tsx` and starts on Flag). A sentence's reaction bars show
+        one heart per level, not a stack (`ReactionHeartIcon`): like is an outline, two concentric outlines, a filled heart; dislike is an outline
+        with a line down its middle, two separate outlined halves, two separate filled halves.
+      - The **revision history** (`history/HistoryTab.tsx` over `lib/historyTimeline.ts`, held to the book or the chapter here, the whole project in
+        Settings › Plan's Activity log): the project's history as one timeline by day, newest first, from the facets' events and daily totals, the
+        outline's and the plot's snapshots and `GET /revision-summaries`: the writing in sittings, the snapshots, every chapter's revisions and the
+        flags added and resolved, kept by kind, by book and by words searched for; a revision compares with the chapter now (the backend's word diff
+        for each moment); Restore puts the outline or the plot back through the workspace, `restoreOutline`/`restorePlot`, one undo step that waits
+        for Save, or a chapter back through the revert route, `changeChapterOnBackend` in `draftInserts.ts` having a chapter open in the Draft save
+        before and read it again after.
+      - **Flagging** (R8): with the Flag tool a click on a sentence opens the **flag pane** in the margin (`review/FlagPane.tsx`); a click on a word
+        of it chooses the word, the next its phrase, then its clause, then the sentence and round again (`lib/sentenceParts.ts`, by the AUI's
+        dictionary, `dictionary/dictionaryStore.ts`; a word not in it has no part of speech, and the click skips to the next level there is). The pane
+        shows the sentence's words with their parts of speech and a button for each level, and flags the chosen text (a passage flag, which follows
+        the text as it is edited; a Merge names its second sentence, picked on the page), the plot linked there (the plotpoints pinned to the sentence
+        or placed on its moment or scene, the chapter's plotlines) or the outline holding it (moment, scene, act, chapter, arc, book, series), with
+        the flag's kind (`review/flagKinds.ts`) and a note; at its foot, the flags already on the sentence and on what holds it
+        (`review/FlagList.tsx`). A **revisions/notes tab** (`review/NotesTab.tsx`; `review/flagModel.ts` says which tab lists a flag) lists that
+        kind's flags under the level, open first, then resolved with what was done, each with its kind and note edited in place, Resolve (with what
+        was done), Reopen, Delete (asked first) and Open (`review/openFlag.ts`: a passage in its chapter's formatted copy, selected; a plot node in
+        the Plot; an outline node in the Outline); the project's own tab makes a flag on the project as a whole. The copy's old toolbar Flag tool is
+        gone.
+  - **Colours.** Level text is white, and a level's fill is held to a lightness white text reads on, by its hue (`theme/bookColors.ts` `fillCap`, from
+    `theme/levelContrast.ts`: yellows and greens come out darker than blues and reds); an editor tab (`surface`) sits on a light surface in the ink
+    colour. Alert messages (`.wrError`) are the alert colour with an outline and text in `--on-alert`, the ink chosen for it in the zone. Levels are
+    tinted by hue (`levelHues.ts`): the project's own (`ProjectSettings.themeHue`, any hue unless it inherits the app theme's: `hueInherit`), series
+    within 90° of it, books within 90° of their series (of the project outside any series), arcs within 60° of their book and chapters within 30° of
+    their arc (each node's `themeHue`; a series' colour also darkens its section on the shelves). The plot's categories are within 90° of the
+    project's hue, subcategories within 60° of their category and clusters within 30° of their subcategory (`plotHues.ts`). Those are the **defaults**
+    (`HUE_RANGES` in `theme/bookColors.ts`): each node can choose its own range (`hueRange`: 30, 60, 90, 120, 180 or 360, held to its parent's range,
+    and set on all its siblings at once, `hueSiblings` / `plotHueSiblings`; the project's is measured from the app theme's hue), and a node can
+    **inherit** (no hue of its own: it shows, and follows, its parent's; not at 360). The slider (`writer/HueSlider.tsx`) is the Inherit toggle, a
+    chip with the hue's degrees, the track and the range button; the workspace hands out each one's values (`hueSliderOf`, `plotHueSliderOf`,
+    `projectHueSlider`) and the setters that keep the rest in line (`setNodeHueRange`, `setNodeInherit`, `setPlotHueRange`, `setPlotInherit`,
+    `setProjectHueRange`, `setProjectInherit`). A new arc or chapter takes a hue spread away from its siblings' and a new book or category starts at
+    the project's hue; changing a parent, or a node's own range, pulls what is under it back inside its range (a colour already outside its range
+    stays until it, or its parent, is changed). A colour is one stored number, a hue in degrees, 0..360 (`theme/bookColors.ts`, mirrored in
+    `backend/app/storage/schema.py`; 0 and 360 are both red). Every colour has the same saturation and lightness (the active time zone's own, kept
+    readable for the hue). The hue slider (`HueSlider.tsx`, `components/ColorRange.tsx`) is one track in two forms: the project runs the whole 360°
+    wheel from 0°; every other level runs its range either side of the parent's hue, with a square button to its left filled with the parent's hue
+    that sets the colour to it. Projects saved with earlier schemes are converted once on load, before validation (`hueScheme` 4): plain hues and
+    swatches (1), the desaturated and gray/white stops (2) and the darker / base / lighter brightnesses (3; a lighter `361..720` or darker
+    `-720..-361` colour becomes its hue). A desaturated hue becomes the same hue, and gray, white and the "of the parent" stops go back to no colour
+    of their own (the parent's, or the default). A book has just the one colour. The levels are flat, square panels filled with their colour at the
+    accent's saturation (a little less loud) and lightness; what sits inside steps one shade deeper each time. Inside the consoles a book's or a
+    chapter's own panel keeps its colours (`BookScope.tsx`), and the Draft's page and the formatted copy sit on the chapter's paper, which follows the
+    time of day (see Theming).
+  - Plotpoints already placed in the outline are listed **By time** (the Time of their scene, in the book's time system) or **In story** (where they
+    sit in the outline): one stored choice (`scriblr.writer.plotOrder`, `writer/plotOrder.tsx`), with a toggle on the Plot's plotline editor and on
+    Review's Compare (`orderAssignedPlotpoints`'s `mode`). A book's **preview formatting** (`OutlineNode.previewFormat`, backend `PreviewFormat`:
+    font, size, bold/italic, alignment, line spacing, paragraph indent and spacing, all bounded) is edited in the book's editor in the Outline
+    (`outline/BookSettings.tsx` `PreviewFormatFields`; the paragraph indent is a whole number of **spaces**, 0 to 16, drawn as that many times the
+    width of a space in the book's font: `SPACE_EM`, the same table in `previewFormat.ts` and in the backend, which turns an older book's em indent
+    into spaces on read) and applied to the formatted copy as CSS variables (`writer/previewFormat.ts`) and to the exports by the backend.
 - **`AUI.tsx`** (`admin/` subfolder) — the Admin panel: one console per section
   (Dashboard, Project Plan, Organizer, Office, Configuration, Resources,
   Instructor, Help), each holding its pages as tiles. The **Office** is seven tiles
@@ -882,8 +962,11 @@ mounted it; it remains in git history.
   `admin/office/StaffPages.tsx` (over `staff.json`) and `StatementPages.tsx`, and parts
   with no data yet say what they will hold. Also real: Configuration > SLA, the
   **Project Plan** (`admin/plan/`: Plan, Timeline and Board, and My work's lists as AUI's Outbox and Inbox, over
-  `project-plan.json`), Configuration > Plot, Maps and **Channels** (the channel list,
-  `admin/channels/`), Resources and Instructor; the rest is placeholder text.
+  `project-plan.json`), Configuration > Plot, Maps, **Dictionary** (`admin/dictionary/DictionaryConsole.tsx`, R7: the words, found,
+  added with their parts of speech in order of likelihood, edited or taken out, saved one at a time; the parts of speech, the phrase types (each
+  part's parts of speech and how many times it comes, once, ? or *, and where the phrase stands) and the clause rules (the marks and the words a
+  clause begins at), saved together or discarded; a sentence to try them on; the starter set put back; see the `dictionary` API) and **Channels**
+  (the channel list, `admin/channels/`), Resources and Instructor; the rest is placeholder text.
 - **`HUI.tsx`** (`helper/` subfolder) — a helper side panel: chats (the support
   chats of `/api/support`: a Help tile's Chat tab starts one, the Conversation tile
   answers it; New chat takes the chat that is next by the queues), the **Queue**

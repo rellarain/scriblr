@@ -17,18 +17,3 @@ export function parentTrail(chapterId: string, nodeById: Map<string, OutlineNode
   return trail
 }
 
-// The plotpoints (or placements) of a chapter as the left page lists them: those placed on the chapter
-// itself first, then those placed on its acts, scenes and moments, in outline order.
-export function chapterPlotpoints<T>(
-  chapterId: string, index: ChildIndex, pointsByNode: Map<string, T[]>,
-): T[] {
-  const out: T[] = [...(pointsByNode.get(chapterId) ?? [])]
-  const walk = (id: string) => {
-    for (const kid of index.get(id) ?? []) {
-      out.push(...(pointsByNode.get(kid.id) ?? []))
-      walk(kid.id)
-    }
-  }
-  walk(chapterId)
-  return out
-}

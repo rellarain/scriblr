@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { OutlineNode, PlotNode } from '../../../../api/types'
 import { buildChildIndex } from '../outlineTree'
 import { pointsByTarget } from '../plotPlacement'
-import { stat, structureOfBook, trayPlotpoints } from './outlineModel'
+import { stat, structureOfBook } from './outlineModel'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order = 0, over: Partial<OutlineNode> = {}): OutlineNode =>
   ({ id, kind, parentId, order, title: id, synopsis: '', draftRef: null, ...over } as OutlineNode)
@@ -67,22 +67,6 @@ describe('plotpoints', () => {
     point('twice', { placements: [on('c1', null, 'twice1'), on('m1', 'front', 'twice2')], order: 4 }),
     point('gone', { placements: [on('deleted-node')], order: 3 }), point('nameless', { title: '' }),
   ]
-  const plotById = new Map(points.map(p => [p.id, p]))
-
-  it('keeps every plotpoint with a title in the tray, placed or not, in plot order', () => {
-    expect(trayPlotpoints(points, outlineById, plotById, false).map(p => p.id)).toEqual(['placed', 'inChapter', 'first', 'loose', 'gone', 'twice'])
-  })
-
-  it('narrows the tray to what is still to place: placed nowhere, or only where there is no outline node any more', () => {
-    expect(trayPlotpoints(points, outlineById, plotById, true).map(p => p.id)).toEqual(['first', 'loose', 'gone'])
-  })
-
-  it('takes a reference title from its original', () => {
-    const original = point('orig', { title: 'The original' })
-    const ref = point('ref', { title: '', refId: 'orig', order: 1 })
-    const all = [original, ref]
-    expect(trayPlotpoints(all, outlineById, new Map(all.map(p => [p.id, p])), true).map(p => p.id)).toEqual(['orig', 'ref'])
-  })
 
   it('groups the placements by the node they sit on, a plotpoint placed twice standing on both', () => {
     const byNode = pointsByTarget(points)

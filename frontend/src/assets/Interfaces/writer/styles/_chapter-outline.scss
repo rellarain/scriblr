@@ -60,4 +60,16 @@
   .wrFreeCard--readonly { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: 8px var(--space-4); border: 1px dashed var(--wr-page-line); border-radius: var(--radius-button); }
   .wrFreeArea { display: flex; flex-direction: column; gap: var(--space-3); }
   .wrPublishConfirm { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--text-small); }
+
+  // The chosen chapter's outline in the Outline console (outline/OutlineConsole.tsx, .wrChapterOutline): its acts, scenes and moments sit on the level's
+  // own fill (in the Draft they sit on the paper), each a step deeper (opaque), in the level's ink, as the four consoles' mockup has them; their light
+  // fields keep their own inks.
+  .wrChapterOutline {
+    .wrActCard { background: var(--wr-fill-2); border-color: var(--level-line); }
+    .wrSceneCard { background: var(--wr-fill-3); border-color: var(--level-line); }
+    .wrMomentCard { background: var(--wr-fill-4); border-color: var(--level-line); }
+    .wrFreeCard--readonly { border-color: var(--level-line); }
+    .wrNodeLabel, .wrNodeLabel--num, .wrWordCount, .wrMomentPreview { color: var(--level-ink-soft); }
+    .wrNodeDescription, .wrNodeDescription--empty { color: color-mix(in srgb, var(--level-ink) 75%, transparent); }
+  }
 }

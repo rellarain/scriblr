@@ -1,20 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TrashIcon } from '../../icons'
 export { useStoredState } from './storage'
-
-export function ConsoleTitleRow({ console: consoleName, component, right }: {
-  console: string
-  component: string
-  right?: ReactNode
-}) {
-  return (
-    <div className="wrTitleRow">
-      <h1 className="wrConsoleTitle">{consoleName}</h1>
-      <span className="wrComponentName">{component}</span>
-      {right && <div className="wrTitleRight">{right}</div>}
-    </div>
-  )
-}
 
 export function Placeholder({ title, body }: { title: string; body?: string }) {
   return (

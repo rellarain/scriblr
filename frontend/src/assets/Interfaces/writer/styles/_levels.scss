@@ -48,7 +48,6 @@
     --wr-canvas: hsl(var(--color-theme-h), var(--color-theme-s), calc(var(--paper-l) - 12% * var(--paper-dir)));
     background: var(--wr-canvas);
   }
-  .wrShelfBookBody { padding: 0; overflow: hidden; }
   .wrReviewCopy { padding: var(--space-4); overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   // Compare: the picker (the plot tree with its tick boxes) beside the compared plotlines, on a light surface in the ink.
   .wrComparePane { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: var(--space-4);
@@ -104,17 +103,10 @@
   .wrLevel--mid .wrLevelBody { overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   .wrLevelMinBody { background: var(--wr-fill-1); flex: 1 1 auto; padding: 8px var(--space-6) var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   .wrNodeHue { max-width: 360px; margin: var(--space-1) 0; }
-  .wrOutlineMid { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--text-ui); line-height: 1.4; padding-top: var(--space-base); }
   // The Outline and Draft pages run their paper flush to the right edge, so the edge tabs sit against it.
   .wrLevel--outline.wrLevel--max .wrLevelBody { padding: 0 0 0 var(--space-3); }
   .wrLevel--draft .wrLevelBody { padding: 0; background: transparent; }
-  .wrConsoleBody--tiles { overflow: hidden; }
-  .wrConsoleBody { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 
-  .wrTitleRow { flex: 0 0 auto; height: 44px; display: flex; align-items: center; gap: var(--space-5); }
-  .wrConsoleTitle { margin: 0; font-size: var(--text-heading); font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; }
-  .wrComponentName { font-size: var(--text-field); opacity: 0.9; }
-  .wrTitleRight { margin-left: auto; display: flex; align-items: center; gap: var(--space-6); }
   // The Book editor has no title row: its Save control is pinned to the cover's top-right corner.
   .wrPlaceholder { padding: var(--space-3) var(--space-1); h2 { font-size: var(--text-title); margin: 0 0 var(--space-3); text-transform: uppercase; letter-spacing: 1px; } p { font-size: var(--text-field); opacity: 0.85; margin: 0; } }
 

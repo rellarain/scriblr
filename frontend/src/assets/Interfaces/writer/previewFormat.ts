@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { PreviewFormat } from '../../../api/types'
 
-// How a book's chapters are laid out in the Draft level's preview. A book with no format of its own
+// How a book's chapters are laid out in Review's formatted copy (and its exports). A book with no format of its own
 // has these (the preview's own look); the backend validates the same bounds (PreviewFormat).
 export const DEFAULT_PREVIEW_FORMAT: PreviewFormat = {
   fontFamily: 'serif', fontSize: 17, fontStyle: 'normal', fontWeight: 'normal', textAlign: 'justify',

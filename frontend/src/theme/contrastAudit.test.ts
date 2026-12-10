@@ -2,10 +2,10 @@ import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { readStyles } from '../test/readStyles'
-import { fillCap, fillHsl, tabColors } from './bookColors'
+import { fillCap, fillHsl } from './bookColors'
 import { audit, levelRatios, MIN_RATIO, paletteRatios, ZONES } from './contrastAudit'
 import { worstLevelRatio } from './levelContrast'
-import { TEXT_TARGET, ratioOf } from './readable'
+import { TEXT_TARGET } from './readable'
 
 // Text is always readable: every pair the design system documents, in every zone, for every hue the user can pick.
 const rows = audit()
@@ -21,10 +21,10 @@ describe('the contrast audit', () => {
     for (const r of rows) expect(r.min).toBe(MIN_RATIO[r.kind])
   })
 
-  it('covers the theme surfaces, hover and press, the fills, the paper, the preview page, the reactions, the edge tabs, the sky toggle, the Inbox tones, the plot colours, the hue slider chip, the Theme panel, the level panels, the Project outline and the HUI and AUI panels in all four zones', () => {
+  it('covers the theme surfaces, hover and press, the fills, the paper, the preview page, the reactions, the sky toggle, the Inbox tones, the plot colours, the hue slider chip, the Theme panel, the level panels, the Project outline and the HUI and AUI panels in all four zones', () => {
     for (const zone of ZONES) {
       const groups = new Set(rows.filter(r => r.zone === zone).map(r => r.group))
-      expect([...groups].sort()).toEqual(['Edge tabs', 'Fills', 'Hover and pressed', 'Hue slider', 'Inbox tones', 'Level panels', 'Panels', 'Paper', 'Plot colours', 'Preview page', 'Project outline', 'Reactions', 'Schedule', 'Sky toggle', 'Theme panel', 'Theme surfaces'])
+      expect([...groups].sort()).toEqual(['Fills', 'Hover and pressed', 'Hue slider', 'Inbox tones', 'Level panels', 'Panels', 'Paper', 'Plot colours', 'Preview page', 'Project outline', 'Reactions', 'Schedule', 'Sky toggle', 'Theme panel', 'Theme surfaces'])
     }
   })
 
@@ -55,17 +55,6 @@ describe('level panel fills', () => {
   it('stay at the zone\'s own lightness where that already reads (a blue or a red in the day)', () => {
     expect(fillHsl(240, { s: 80, l: 42 }).l).toBe(34)
     expect(fillHsl(0, { s: 80, l: 42 }).l).toBe(34)
-  })
-})
-
-describe('edge tab colours', () => {
-  it('fit the ink to read on a level colour, in every zone, for any level and book hue', () => {
-    for (const zone of ZONES) {
-      for (let hue = 0; hue < 360; hue += 20) {
-        const t = tabColors(zone, hue, (hue + 40) % 360)
-        expect(ratioOf(t.ink, t.bg)).toBeGreaterThanOrEqual(TEXT_TARGET)
-      }
-    }
   })
 })
 

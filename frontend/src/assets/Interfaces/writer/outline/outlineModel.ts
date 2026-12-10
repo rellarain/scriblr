@@ -1,11 +1,8 @@
 import type { OutlineNode, PlotNode } from '../../../../api/types'
 import type { ChildIndex } from '../outlineTree'
-import { textOf } from '../plotFields'
-import { isPlaced } from '../plotPlacement'
 
-// Pure helpers behind the Outline level's cards: numbering, the scenes of each
-// chapter (a scene inherits its Location / Time / Action from the scenes before
-// it in its chapter), and which plotpoints wait to be placed.
+// Pure helpers behind the Outline console's cards and the Draft's boxes: numbering, and the scenes of each
+// chapter (a scene inherits its Location / Time / Action from the scenes before it in its chapter).
 
 export interface OutlineNumbers {
   // Arcs and chapters are numbered across the whole book, in outline order...
@@ -66,12 +63,3 @@ export function structureOfBook(index: ChildIndex, bookId: string): BookStructur
 // "1 act", "2 acts".
 export const stat = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
-// The plotpoints in the tray: every one that has a title to show, in plot order (it stays there however often it is placed); with
-// `stillToPlace`, only those placed nowhere yet.
-export function trayPlotpoints(
-  plotNodes: PlotNode[], outlineById: Map<string, OutlineNode>, plotById: Map<string, PlotNode>, stillToPlace: boolean,
-): PlotNode[] {
-  return plotNodes
-    .filter(p => p.kind === 'plotpoint' && textOf(p, plotById).title.trim() !== '' && (!stillToPlace || !isPlaced(p, outlineById)))
-    .sort((a, b) => a.order - b.order)
-}

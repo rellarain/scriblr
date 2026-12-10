@@ -1,46 +1,10 @@
-// The Outline as a book: its cover, banners, contents.
+// The Outline console's cards: their heads (the number, the title edited in place) and the footer of tools.
 @use './mixins' as *;
 
 .wr {
-  // ---------------------------------------------------------------- the Outline as a book
-  // The cover (left): the header with the book's title and tabs, its stats, and the contents. The open chapter's page
-  // (acts, scenes, moments) is beside it, with the tabs on the page edge.
+  // ---------------------------------------------------------------- the Outline's cards
   .wrLevel--outline.wrLevel--max .wrLevelBody { padding: 0; }
-  .wrOutlineMax { flex-direction: row; gap: 0; }
-  .wrBookCover {
-    flex: 0 0 clamp(270px, 26%, 340px); min-width: 0; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box;
-    background: var(--wr-fill); color: var(--on-accent); position: relative; z-index: 1; box-shadow: 3px 0 8px rgb(0 0 0 / 0.28);
-    // The cover's inputs and buttons are on the book's own colour.
-    .wrField, .wrGoalInput input { color: var(--on-accent); background: var(--ov-sink-2); &::placeholder { color: color-mix(in srgb, var(--on-accent) 55%, transparent); } }
-    .wrField option { color: black; }
-    .wrSmallBtn { @include wrLevelWash; &:hover:not(:disabled) { background: var(--level-wash-hi); } }
-  }
-  .wrBookEd { background: transparent; }
-  .wrBookEdHead { flex-wrap: wrap; gap: var(--space-1) 8px; padding: var(--space-5) var(--space-6) 8px; align-items: center; }
-  .wrBookEdTitle { flex: 1 1 100%; margin: 0; font-size: 20px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
-  .wrBookEdMeta { margin-right: auto; }
-  .wrBookCover .wrHeaderExtras { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; margin-top: var(--space-2); }
-  .wrBookCover .wrBookEdBody { padding: var(--space-2) var(--space-6) var(--space-6); }
-  .wrBookCover > .wrError { margin: 0 var(--space-6) 8px; }
-  .wrCoverScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-2) var(--space-5) 16px; display: flex; flex-direction: column; gap: var(--space-5); scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  // The stats card is the cover's next step (opaque), as the goals under it: its bars are the level's line, a white wash.
-  .wrBookCover .wrDraftStats { background: var(--wr-fill-2); border-color: var(--level-line); }
 
-  // The contents: arcs and chapters to move around in.
-  .wrOutlineNav { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrCtHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-base); font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; }
-  .wrCtAdd { display: flex; gap: var(--space-2); }
-  // A card for each arc and chapter: one header row (grip, number, title, tools) over a line of its counts; an open one adds its
-  // contents and a footer (what it can add, its colour, its trash).
-  .wrArcCard, .wrChapterCard {
-    min-width: 0; display: flex; flex-direction: column; gap: var(--space-base); padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--wr-page-line); border-left: 7px solid var(--wr-node-accent, var(--wr-accent)); color: var(--on-accent);
-  }
-  .wrArcCard { background: var(--ov-sink-2); }
-  .wrChapterCard { background: var(--wr-frame-1); }
-  // The open chapter is ringed; one that is not open is a button as a whole.
-  .wrChapterCard--active { box-shadow: inset 0 0 0 1px var(--level-ink-soft); }
-  .wrChapterCard:not(.wrChapterCard--active) { cursor: pointer; &:hover { background-image: linear-gradient(var(--level-wash-lo), var(--level-wash-lo)); } }
   .wrCardHead { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
   // The number, underlined in the node's own colour.
   .wrNumBadge { flex: 0 0 auto; min-width: 22px; text-align: center; font-size: var(--text-ui); font-weight: 700; padding: 1px var(--space-2) 3px; background: var(--ov-sink-2); color: var(--on-accent); box-shadow: inset 0 -3px 0 var(--wr-node-accent, var(--wr-accent)); }
@@ -54,18 +18,12 @@
     // The placeholder is the label tint the audit holds to 4.5:1 on a level page (level/page-label, 75%).
     &::placeholder { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
   }
-  .wrCardBody { display: flex; flex-direction: column; gap: var(--space-base); min-width: 0; }
   // The footer of tools: what the card can add and its colour (which takes what is left, up to a width) at the left, its trash at the right.
   .wrCardFoot--tools {
     flex-wrap: wrap; gap: var(--space-3) var(--space-5);
     .wrCardFootLeft { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
-    // The trash stays at the right when the footer wraps on a narrow cover.
+    // The trash stays at the right when the footer wraps on a narrow card.
     > :last-child { margin-left: auto; }
     .wrNodeHue { flex: 1 1 120px; min-width: 100px; max-width: 220px; margin: 0; }
   }
-
-  // The Plotpoints tile of the Project level's Plot console.
-  .wrPlotpointsTab { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-  .wrPlotpointsTab .wrPlotTray { flex: none; display: flex; flex-direction: column; gap: var(--space-base); padding: 0; border: 0; .wrChapterPointsList { overflow: visible; } }
-  .wrTabPane .wrChapterPointsHead, .wrTabTileBody .wrChapterPointsHead { opacity: 0.9; }
 }

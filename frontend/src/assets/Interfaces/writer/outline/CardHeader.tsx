@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { ChevronDownIcon, ChevronRightIcon, PencilIcon } from '../../../icons'
 
-// The pieces a chapter or arc card is headed with, shared by the Outline level's contents (OutlineNav) and the Draft level's chapter
-// tile: the number badge, the line of counts and the header row itself.
+// The pieces a card is headed with in the Outline console (outline/OutlineConsole.tsx, OutlineCards.tsx) and the Draft's boxes: the number
+// badge, the line of counts and the header row itself.
 
 // The number, underlined in the node's own colour (the stripe colour the card sets as --wr-node-accent). Where nothing near it says
 // what is numbered, `label` does ("Chapter 1").
@@ -31,7 +31,7 @@ export function CardHeader({ grip, number, title, onTitle, label, placeholder, p
   placeholder: string
   // Given on a card that is not open: its button's name, what it reads when it has no title, and what it does.
   pick?: { label: string; untitled: string; onClick: () => void }
-  // The Write pencil: opens the chapter in the Draft level.
+  // The Write pencil: opens the chapter in the Draft console.
   write?: { label: string; onClick: () => void }
   // The fold chevron at the top right: what the card is ("chapter" or "arc"), and whether its contents show.
   toggle?: { kind: string; open: boolean; onClick: () => void }

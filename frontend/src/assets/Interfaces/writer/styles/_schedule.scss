@@ -244,7 +244,6 @@
   .wrSchedPauses { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
   .wrSchedPause { display: inline-flex; gap: var(--space-3); padding: 0 var(--space-4); border: 1px dashed var(--level-ink-soft); border-radius: var(--radius-button); button { background: transparent; border: 0; color: inherit; cursor: pointer; } }
   .wrSchedCheck { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-  .wrSchedScope { border: 1px solid var(--level-line); border-radius: var(--radius-button); display: flex; flex-wrap: wrap; gap: var(--space-5); padding: var(--space-3) var(--space-4); }
 
   // ---- the backlog ----
   .wrSchedBacklogGroup { margin-bottom: var(--space-4); }
@@ -315,9 +314,6 @@
   .wrPickerAll { padding-bottom: var(--space-2); border-bottom: 1px solid var(--level-line); small { margin-left: auto; color: var(--level-ink-soft); } }
   .wrPickerItem { padding-left: var(--space-5); font-size: var(--text-field); span { min-width: 0; overflow-wrap: anywhere; } }
   .wrPickerBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); .wrKv { flex: 1 1 12em; align-items: center; } }
-  // The phase timeline: a chart across the project's days (a ruler of months, a bar for each phase, a flag for each milestone, the rest days shaded, a line for
-  // today). A bar is the level's ink on the card: dashed while planned, filled while active, a wash while done (the same pairs as the chosen button of a choice).
-  .wrPlanTimeline { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-4); }
   .wrTimeline { position: relative; padding-bottom: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4); overflow: hidden; touch-action: none; user-select: none; }
   .wrTimelineRest { position: absolute; inset: 0; pointer-events: none; i { position: absolute; top: 0; bottom: 0; background: var(--level-wash); } }
   .wrTimelineNow { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--user-accent, var(--accent)); z-index: 2; pointer-events: none; }

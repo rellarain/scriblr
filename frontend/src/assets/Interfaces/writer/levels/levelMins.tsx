@@ -59,31 +59,3 @@ export function DashMin({ w, children }: { w: WriterWorkspace; children?: ReactN
     </div>
   )
 }
-
-// The Outline: how far the open book is (its chapters against the target, its words against the goal), and, once a chapter is open, where you are in it.
-export function OutlineMin({ w }: { w: WriterWorkspace }) {
-  const counts = useWordCounts(w.activeProjectId)
-  const ids = useMemo(() => (w.activeProjectId ? [w.activeProjectId] : []), [w.activeProjectId])
-  const s = useSchedule(ids)
-  const book = w.activeBook
-  if (!book) return null
-  const chapters = w.activeBookChapters
-  const words = counts.books[book.id] ?? 0
-  const chapter = w.activeChapter
-  const number = chapter ? chapters.findIndex(c => c.id === chapter.id) + 1 : 0
-  const today = s.loading ? localToday() : s.facets.today
-  return (
-    <div className="wrLevelMinBody">
-      <div className="wrSummary">
-        {book.chapterCountTarget ? <Bar label="Chapters" value={chapters.length} of={book.chapterCountTarget} unit="" /> : <div className="wrKv"><span>Chapters</span><span>{chapters.length}</span></div>}
-        {book.wordCountGoal ? <Bar label="Words" value={words} of={book.wordCountGoal} unit="" /> : <div className="wrKv"><span>Words</span><span>{words.toLocaleString('en-US')}</span></div>}
-        {chapter && (
-          <>
-            <div className="wrKv"><span>Open · Chapter {number}</span><span>{plural(counts.chapters[chapter.id] ?? 0, 'word')}</span></div>
-            <p className="wrHint">{nodeLabel(chapter)} · {plural(dayValue(s.facets.daily[today], 'draft'), 'word')} written today</p>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}

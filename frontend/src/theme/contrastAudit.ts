@@ -1,14 +1,14 @@
-import { chipLight, sliderLight, tabColors, fillCap, fillHsl, stripeHsl, SAT_LOUD, SAT_MIDDLE, SAT_QUIET, SAT_TIERS } from './bookColors'
+import { chipLight, sliderLight, fillCap, fillHsl, stripeHsl, SAT_LOUD, SAT_MIDDLE, SAT_QUIET, SAT_TIERS } from './bookColors'
 import { readableInk, type HSL } from './contrast'
 import { levelPairs } from './levelContrast'
 import { panelFill, panelPairs } from './panelColors'
 import { OFF_SKY_SATURATION, skyLook } from './skyLook'
 import {
-  BLACK, TEXT_TARGET, WHITE, boundLightness, mixRgb, oklchHueOf, oklchToRgb, over, ratioOf, ratioOfRgb, rgbOf, type RGB,
+  BLACK, TEXT_TARGET, WHITE, boundLightness, mixRgb, oklchHueOf, oklchToRgb, over, ratioOfRgb, rgbOf, type RGB,
 } from './readable'
 import {
-  ANSWER_KIND_ALPHA, BLOCK_MIX, CAL_STEPS, ROLE_COLOR, ROLE_HUES, DISLIKE_BAR_SATURATIONS, FACET_COLOR, INK_STRENGTH, LIFT_ALPHA, LIKE_BAR_SATURATIONS, NAV_CHIP_INK_ALPHA, PAPER_LOOKS, PLOT_SUBTLE_ALPHA, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
-  fillInk, pageTone, paperAccents, paperGrounds, paperInks, paperLightness, reactLightness, resolvePalette, shadeK, surfaceAt, toneMarks, zoneInk,
+  ANSWER_KIND_ALPHA, BLOCK_MIX, CAL_STEPS, ROLE_COLOR, ROLE_HUES, DISLIKE_BAR_SATURATIONS, FACET_COLOR, INK_STRENGTH, LIFT_ALPHA, LIKE_BAR_SATURATIONS, NAV_CHIP_INK_ALPHA, PLOT_SUBTLE_ALPHA, SIDEBAR_SHADE_1, SINK_ALPHAS, SURFACE_OFFSETS, ZONE_LOOKS,
+  fillInk, pageTone, paperAccents, paperGrounds, paperInks, reactLightness, resolvePalette, shadeK, surfaceAt, toneMarks, zoneInk,
 } from './zoneLooks'
 import type { ZoneKey, ZonePalette } from './types'
 
@@ -145,12 +145,6 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   const react = reactLightness(zone, hues)
   for (const s of LIKE_BAR_SATURATIONS) add(`like/${s}`, 'Reactions', `Like heart on its fill (S ${s})`, 'ui', rgbOf(accents.like), rgbOf(hsl(hues.accent, s, react)))
   for (const s of DISLIKE_BAR_SATURATIONS) add(`dislike/${s}`, 'Reactions', `Dislike heart on its fill (S ${s})`, 'ui', rgbOf(accents.dislike), rgbOf(hsl(hues.alert, s, react)))
-
-  // ---- edge tabs: the tab's ink on the page edge, and on a level's colour (here the theme's own hue) as its background
-  const leaf = grounds.frames.length ? rgbOf(hsl(hues.theme, look.themeS, paperLightness(zone, hues) - 4 * PAPER_LOOKS[look.mode].dir)) : WHITE
-  const tab = tabColors(zone, hues.theme, hues.theme)
-  add('tab-ink/leaf', 'Edge tabs', 'Edge tab text on the page edge', 'text', rgbOf(tab.ink), leaf)
-  add('tab-ink/active', 'Edge tabs', 'Edge tab text on its accent', 'text', rgbOf(tab.ink), rgbOf(tab.bg))
 
   // ---- a hovered or pressed surface: the ink lifts the surface by 8, 14 or 22% (--ov-lift-1..3), the deepest of which is measured
   const lifted = (surface: RGB) => over(ink, LIFT_ALPHA, surface)
@@ -336,12 +330,6 @@ export function levelRatios(zone: ZoneKey, hue: number): Pair[] {
   return [...worst.values()]
 }
 
-// The edge tab of a level colour in a zone (the tab's background is fitted for the ink: bookColors.tabColors).
-export function tabRatio(zone: ZoneKey, hue: number, scopeHue: number): number {
-  const t = tabColors(zone, hue, scopeHue)
-  return ratioOf(t.ink, t.bg)
-}
-
 // ---------------------------------------------------------------- the whole audit
 
 export const ZONES: ZoneKey[] = ['dawn', 'day', 'dusk', 'night']
@@ -376,15 +364,10 @@ export function audit(): AuditRow[] {
     }
     const levelBase = new Map(levelRatios(zone, DEFAULT_HUES.accent).map(p => [p.id, p]))
     const levelWorst = new Map<string, { ratio: number; at: string }>()
-    let tabWorst = { ratio: Infinity, at: '' }
     for (let h = 0; h < 360; h += LEVEL_HUE_STEP) {
       for (const p of levelRatios(zone, h)) {
         const w = levelWorst.get(p.id)
         if (!w || p.ratio < w.ratio) levelWorst.set(p.id, { ratio: p.ratio, at: `hue ${h}` })
-      }
-      for (let scope = 0; scope < 360; scope += HUE_STEP) {
-        const r = tabRatio(zone, h, scope)
-        if (r < tabWorst.ratio) tabWorst = { ratio: r, at: `tab hue ${h}, scope hue ${scope}` }
       }
     }
     for (const [id, p] of levelBase) {
@@ -392,10 +375,6 @@ export function audit(): AuditRow[] {
       const min = MIN_RATIO[p.kind]
       rows.push({ ...p, zone, min, pass: w.ratio >= min, worst: w.ratio, worstAt: w.at })
     }
-    rows.push({
-      id: 'tab-ink/level', group: 'Edge tabs', label: 'Edge tab text on any level colour', kind: 'text', ratio: tabRatio(zone, DEFAULT_HUES.accent, DEFAULT_HUES.theme),
-      zone, min: MIN_RATIO.text, pass: tabWorst.ratio >= MIN_RATIO.text, worst: tabWorst.ratio, worstAt: tabWorst.at,
-    })
   }
   return rows
 }

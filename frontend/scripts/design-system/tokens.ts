@@ -59,11 +59,8 @@ export const RADIUS: Token[] = [
   { name: 'radius-input', value: px(4), usage: 'Inputs and buttons on the paper, and the segmented switch.' },
 ]
 const SHADOW: Token[] = [
-  { name: 'shadow-tab', value: '1px 1px 3px rgba(0, 0, 0, 0.3)', usage: 'A page-edge tab (softened by 0.55 in a light zone).' },
-  { name: 'shadow-tab-raised', value: '2px 2px 6px rgba(0, 0, 0, 0.4)', usage: 'The open chapter\'s tab and the focused arc\'s tab.' },
-  { name: 'shadow-cover', value: '3px 0 8px rgba(0, 0, 0, 0.28)', usage: 'The book cover beside its page edges.' },
   { name: 'shadow-spine', value: '1px 0 3px rgba(0, 0, 0, 0.35)', usage: 'A book spine on the shelf.' },
-  { name: 'shadow-save-bubble', value: '0 2px 8px rgba(0, 0, 0, 0.35)', usage: 'The save state bubble on hover. Shadows are for what floats over content (this bubble, the time popover, a page-edge tab); a card is a surface colour and a hairline.' },
+  { name: 'shadow-save-bubble', value: '0 2px 8px rgba(0, 0, 0, 0.35)', usage: 'The save state bubble on hover. Shadows are for what floats over content (this bubble, the time popover, a card being dragged); a card is a surface colour and a hairline.' },
 ]
 
 export function buildTokens(): unknown {

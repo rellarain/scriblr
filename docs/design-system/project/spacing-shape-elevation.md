@@ -4,18 +4,18 @@ The Writer is **flat and square**. Depth is a step in colour, not a shadow; pane
 
 ## Shape
 
-- **No radius on a surface or a field** (`radius-none`): levels, tiles (the tile grid, its minimised rail and its console too), tabs, page edges, cards, notes, project cards, the Theme panel (its hue swatches and cards are the exception: rounded at `radius-button`), the helper and admin screens' cards, fields and counts, **chips** (the tag with an x, the chip add box) and every field on a level. The level and card rules set `border-radius: 0` after their own, so a stray rounded rule does not leak through.
+- **No radius on a surface or a field** (`radius-none`): levels, tiles (the tile grid, its minimised rail and its console too), tabs, cards, notes, project cards, the Theme panel (its hue swatches and cards are the exception: rounded at `radius-button`), the helper and admin screens' cards, fields and counts, **chips** (the tag with an x, the chip add box) and every field on a level. The level and card rules set `border-radius: 0` after their own, so a stray rounded rule does not leak through.
 - **Buttons keep their small radius** where they have one (`radius-button`, 4px; the Theme panel's are 6px): the header, a tile's title button. On a level the **header tab buttons, the tab bar that holds them, and the Undo, Redo and Save buttons with the container that holds them** are rounded (`radius-button`); the other small, icon and toggle buttons on a level are square (`radius-none`).
 - **Rounded only where it reads as a control on paper**: inputs and buttons on the sheet and the segmented switch (`radius-input`, 4px), the toggle switch and its knob.
-- A book is the exception that proves it: the spine front has a 3px right corner, and the page edges are square steps.
+- A book on the shelf is the exception that proves it: the spine front has a 3px right corner.
 
 ## Depth
 
 A level is a flat fill. What sits inside steps one shade deeper each time: a level body is `level-fill-1` (the fill mixed with 10% black), a tile `level-fill-2`, a tile's title bar `level-fill-3`, a note or card `level-fill-3`, an editing note `level-fill-4`. On the paper the five nested cards (`frame-1..5`) do the same. The last step is always a **light input** (a field is `hsl(theme, 28%, 96%)` with dark text on a level, `paper-field` on the paper).
 
-Borders are mostly **inset shadows or 1px lines in a token colour**, not drawn borders: a tile's, card's or note's edge is `hairline` (a card is `surface-raised`, one flat colour, with that hairline where it would otherwise merge with its ground); a card on paper has a 1px `paper-line`; an arc or chapter card has a 5px left stripe in its own colour (`--wr-node-tint`). Focus is `outline: 2px solid` in the accent's light shade, offset inside the control.
+Borders are mostly **inset shadows or 1px lines in a token colour**, not drawn borders: a tile's, card's or note's edge is `hairline` (a card is `surface-raised`, one flat colour, with that hairline where it would otherwise merge with its ground); a card on paper has a 1px `paper-line`; a series, book, arc or chapter card in the Outline has a 7px left stripe in its own colour (`--wr-node-color`), drawn as an inset shadow. Focus is `outline: 2px solid` in the accent's light shade, offset inside the control.
 
-Shadows are few (`tokens.json`, `shadow-*`) and are for what floats over content or stands in front of it: a page-edge tab, the raised tab, the book cover beside its page edges, a spine, the time popover. They are black at a fixed alpha, softened by 0.55 in a light zone (`--shade-k`). A card, a tile and a note have none.
+Shadows are few (`tokens.json`, `shadow-*`) and are for what floats over content or stands in front of it: a spine on the shelf, the time popover, the paragraph tools' move dialog. (`shadow-tab`, `shadow-tab-raised` and `shadow-cover` are left from the edge tabs and the book cover that the four consoles retired, 2026-12-10.) They are black at a fixed alpha, softened by 0.55 in a light zone (`--shade-k`). A card, a tile and a note have none.
 
 ## Dragged and disabled
 
@@ -34,7 +34,7 @@ Gaps are small and come from a short list (`space-*`): 2, 4, 6, 8, 10, 12, 14, 1
 | a tile body | padding 10, gap 10 |
 | between stacked cards | 10 (outline) to 12 (dashboard) |
 | a header tab or quick action | 30 x 30, 2 apart, icons 18 |
-| the paper page | padding 26 / 34 |
+| the paper page | padding 26 / 34 (the Draft's page 22 / 26) |
 | a nested card | 12, then 10 / 12, then 8 / 10 down the levels |
 
 ## The split grid
@@ -50,16 +50,15 @@ The Writer answers to the width of the **element** it is in, not the window, bec
 | under 1,000px | the window | the side column (the levels beside the focused one) hides itself (`AUTO_HIDE_BELOW`); it can be shown again by hand |
 | 200px to 60% | the side column | the range its drag handle holds it in (`SIDE_MIN_W`, `SIDE_MAX_FRACTION`); the same limits are in the CSS, so a window that shrinks keeps a stored width |
 | 160px to 40% | the cast list | the range its drag handle holds it in (`LIST_MIN_W`, `LIST_MAX_FRACTION`, never over 420px; 200px by default); the same limits are in the CSS. Only a console of 860px and up has the list beside the page, so only then is there a handle |
-| under 720px | the Plot tool | one column: the contents become a bar on top (`PLOT_COMPACT_BELOW`) |
-| 720px to 1,040px | the Plot tool | the contents beside the editor, a plotline's chapters panel under its fields; from 1,040px (`PLOT_WIDE_FROM`) the chapters sit beside the fields |
-| 860px and up | the compare view | the plotlines sit side by side in columns (`COMPARE_COLUMNS_FROM`) |
+| under 720px | the Draft console | the plot pane goes under the text and the outline pane narrows to 132px (a container query) |
+| under 480px | the Draft console | the outline pane sits above the page |
+| under 760px | Review | the formatted copy's flag pane drops under the page |
+| under 560px | Review | its pick pane sits above the tabs, and Compare's picker above the compared plotlines |
+| 1,040px and up | Review's Compare | the chapters panel stands beside the list (`PLOT_WIDE_FROM`); below that it folds out under it |
+| 860px and up | Review's Compare | the plotlines sit side by side in columns (`COMPARE_COLUMNS_FROM`) |
 | under 400px | a split grid | the tiles stack in one column |
 
-The Plot tool and the compare view read their width once per breakpoint crossed, not once per pixel dragged (`useElementWidth(breakpoints)`), so resizing a tile does not redraw them continuously.
-
-## Page edges
-
-The edge rail beside a book (`EdgeTabs`) is 10 or more stacked page edges, each 4px further out and a little deeper than the one before (`color-mix` of the page edge with black), 15px of back cover beyond the last. Each arc's tabs start at their own edge, the first group from the second.
+The compare view reads its width once per breakpoint crossed, not once per pixel dragged (`useElementWidth(breakpoints)`), so resizing a tile does not redraw it continuously; the Draft console and Review are containers (`container-type: inline-size`), and their own CSS answers their width. The Plot console, a tree, has no breakpoints of its own.
 
 ## Motion
 

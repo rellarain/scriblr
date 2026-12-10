@@ -14,10 +14,8 @@ import TileArea from '../components/tiles/TileArea'
 import { useRailSlots } from '../components/tiles/consoleTiles'
 import { SaveCluster } from '../components/SaveCluster'
 import { ColorRange } from '../components/ColorRange'
-import { PAGES_COMPONENTS } from '../assets/Interfaces/writer/consoleDefs'
 import HueSlider from '../assets/Interfaces/writer/HueSlider'
 import { clampHueToWindow } from '../theme/bookColors'
-import { PlotTray } from '../assets/Interfaces/writer/levels/PlotpointsTab'
 import WriterLevels from '../assets/Interfaces/writer/levels/WriterLevels'
 import { PlotpointTile } from '../assets/Interfaces/writer/PlotpointTile'
 import { PlotNav } from '../assets/Interfaces/writer/PlotNav'
@@ -73,7 +71,7 @@ export type WriterView = 'dash' | 'project' | 'book' | 'chapter' | 'preview'
 // has loaded: a book opens the Outline console, a chapter the Draft, its formatted copy Review (the four consoles, R2).
 function PreviewWriter({ view }: { view: WriterView }) {
   const w = useWriterWorkspace()
-  const [pages, setPages] = useState<string>(PAGES_COMPONENTS[0].key)
+  const [pages, setPages] = useState<string>('flag')
   const latest = useRef(w)
   latest.current = w
   const stage = useRef(0)
@@ -247,12 +245,11 @@ function PlotpointsCard() {
         return (
           <LevelFrame level="project" title="Plotpoints" hue="project">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
-              <PlotTray w={w} />
-              <span className="wrLabel">Placed on a moment</span>
+              <span className="wrLabel">Placed on a scene or a moment</span>
               {points.flatMap(p => (p.placements ?? []).map((placement, i, all) => (
                 <PlotpointTile key={placement.id} w={w} point={p} placement={placement} variant="placed" position={{ n: i + 1, of: all.length }} onUnassign={() => {}} />
               )))}
-              <span className="wrLabel">In the margin</span>
+              <span className="wrLabel">In Review's Compare</span>
               {points.slice(0, 2).map(p => <PlotpointTile key={p.id} w={w} point={p} variant="margin" count={(p.placements ?? []).length} onUnassign={() => {}} />)}
             </div>
           </LevelFrame>

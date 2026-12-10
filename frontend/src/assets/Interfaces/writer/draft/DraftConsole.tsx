@@ -14,6 +14,8 @@ import { DraftCards } from './DraftCards'
 import { BookFreeDraft, ProjectFreeDraft } from './FreeDrafts'
 import { PlotPane, chapterPlotlines } from './PlotPane'
 import { chapterHasDraft } from './draftModel'
+import { PublishControl } from '../PublishControl'
+import { V2_FEATURES } from '../../../../features'
 
 // The Draft console (the four consoles, R5: wui-v1.md, The four consoles): three panes. The outline pane picks what the page shows (a book's free
 // draft, a chapter's page, or the project's free draft); the page, in the book's colours, shows the chapter's acts, scenes and moments as faint
@@ -41,7 +43,7 @@ function Sheet({ w, book, chapter, aside = null, children }: { w: WriterWorkspac
   return book ? <BookScope book={book} code={w.levelHueOf(book)} flow>{panel}</BookScope> : panel
 }
 
-function ChapterHeading({ w, chapter, hasDraft, items, onItems }: { w: WriterWorkspace; chapter: OutlineNode; hasDraft: boolean; items: boolean; onItems: () => void }) {
+function ChapterHeading({ w, chapter, open, hasDraft, items, onItems }: { w: WriterWorkspace; chapter: OutlineNode; open: OpenChapter; hasDraft: boolean; items: boolean; onItems: () => void }) {
   const number = w.activeBookChapters.findIndex(c => c.id === chapter.id) + 1
   return (
     <header className="wrDraftSheetHead">
@@ -64,6 +66,14 @@ function ChapterHeading({ w, chapter, hasDraft, items, onItems }: { w: WriterWor
       >
         <EyeIcon size={16} />
       </button>
+      {/* Publishing is held back for a later version (V2_FEATURES): what is saved is published, so any waiting edit lands first. */}
+      {V2_FEATURES && (
+        <PublishControl
+          disabled={!hasDraft} busy={open.pubs.publishing}
+          title={hasDraft ? 'Publish this chapter' : 'Write some draft text to publish it'}
+          onPublish={async () => { await Promise.all([w.saveNow(), open.draft.flush()]); await open.pubs.publish() }}
+        />
+      )}
       </span>
     </header>
   )
@@ -101,7 +111,7 @@ function DraftTool({ w, open }: { w: WriterWorkspace; open: OpenChapter }) {
     const book = w.activeBook ?? nearestOfKind(w.outlineNodes, chapter.id, 'book') ?? null
     const body = (
       <>
-        <ChapterHeading w={w} chapter={chapter} hasDraft={chapterHasDraft(open.draft.bodies)} items={items} onItems={() => setItems(v => !v)} />
+        <ChapterHeading w={w} chapter={chapter} open={open} hasDraft={chapterHasDraft(open.draft.bodies)} items={items} onItems={() => setItems(v => !v)} />
         {open.draft.error && <p className="wrPageError" role="alert">{open.draft.error}</p>}
         <DraftCards key={chapter.id} w={w} chapter={chapter} draft={open.draft} />
       </>
