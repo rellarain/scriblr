@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode } from '../../../api/types'
-import { autoPickHue, defaultProjectHue, fitToParent, hueCentre, hueSiblings, levelHue, levelRange, levelTint, ownHue, rangeCapOf, reconcileHues } from './levelHues'
+import { autoPickHue, defaultProjectHue, fitToParent, hueCentre, hueSiblings, levelHue, levelRange, ownHue, rangeCapOf, reconcileHues } from './levelHues'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, themeHue?: number, hueRange?: number): OutlineNode =>
   ({ id, kind, parentId, order: 0, title: id, synopsis: '', draftRef: null, themeHue, hueRange } as OutlineNode)
@@ -132,12 +132,6 @@ describe('reconcileHues', () => {
     const [series, book] = reconcileHues(nodes, PROJECT)
     expect(series.hueRange).toBe(30)
     expect([book.hueRange, book.themeHue]).toEqual([30, 180])
-  })
-})
-
-describe('levelTint', () => {
-  it('is a colour in CSS', () => {
-    expect(levelTint(node('b', 'book', null, 100), byId([]), PROJECT)).toMatch(/hsl/)
   })
 })
 

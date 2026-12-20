@@ -1,7 +1,7 @@
 """The Writer as a bookcase: what changes in a project written before it (docs/requirements/wui-v1.md, The Writer as a bookcase; B1).
 
-Run once, when a project file older than version 12 is read, and only while the new Writer is on (`enabled`). The store writes the result back, with
-the file as it was kept beside it (project.json.v11.bak). In order:
+Run once, when a project file older than version 12 is read. The store writes the result back, with the file as it was kept beside it
+(project.json.v11.bak). In order:
 
 - every character, item and map of its own has its plotline (as a read of the plot would make them), so what follows can name them;
 - a scene's typed place with the name of a Setting plotline is linked to it; another waits in Project settings (`location` stays);
@@ -12,19 +12,18 @@ the file as it was kept beside it (project.json.v11.bak). In order:
 - a plotpoint is placed on a chapter or on its lowest used level: one on a free draft moves to what the draft is of, one on an act or a scene with
   something inside it to the first lowest node in it;
 - a chapter is given the plotlines of the plotpoints placed in it that do not reach it from its book or its arc;
+- the words of every text are counted again: a scene break, the mark of a heading and a dash on its own are no longer words;
 - milestones become dated items in a checklist named after their phase, a process a checklist to use again, the exercises one checklist.
 
 No draft text is moved or changed."""
 from __future__ import annotations
 
-import os
 from collections import defaultdict
 from typing import Iterable, Optional
 
 from .schema import (
     BOOKCASE_FILE_VERSION,
     PLOT_MAX_PLACEMENTS,
-    PROJECT_FILE_VERSION,
     Checklist,
     DraftMark,
     OutlineNode,
@@ -35,21 +34,12 @@ from .schema import (
     Planner,
     ProjectFile,
 )
+from .word_count import count_words
 
 # The longest text of a scene or a moment that can be its title.
 TITLE_FROM_TEXT = 80
 APPEARS = "Appears here"
 EXERCISES_LIST = "list_exercises"
-
-
-def enabled() -> bool:
-    """Whether the new Writer (and so this upgrade) is on. Until it is (B9), only for its own development, with SCRIBLR_BOOKCASE=1."""
-    return PROJECT_FILE_VERSION >= BOOKCASE_FILE_VERSION or os.environ.get("SCRIBLR_BOOKCASE") == "1"
-
-
-def file_version() -> int:
-    """The project file version this build writes."""
-    return BOOKCASE_FILE_VERSION if enabled() else PROJECT_FILE_VERSION
 
 
 class Outline:
@@ -357,9 +347,15 @@ def checklists_from_plan(planner: Planner) -> bool:
     return True
 
 
+def _counts(pf: ProjectFile) -> None:
+    for chapter in pf.drafts.values():
+        for text in chapter.moments.values():
+            text.wordCount = count_words(text.body)
+
+
 def upgrade_project(pf: ProjectFile) -> bool:
     """The bookcase's rules applied to a project just read from a file older than them; marks it to be written back."""
-    if not enabled() or pf.schemaVersion >= BOOKCASE_FILE_VERSION:
+    if pf.schemaVersion >= BOOKCASE_FILE_VERSION:
         return False
     if pf._unreadable.get("outline") is not None or pf._unreadable.get("plot") is not None:
         return False
@@ -373,6 +369,7 @@ def upgrade_project(pf: ProjectFile) -> bool:
     _appearances(pf, outline)
     _placements(pf, outline)
     _plotlines(pf, outline)
+    _counts(pf)
     if pf._unreadable.get("planner") is None:
         checklists_from_plan(pf.planner)
     settings = pf.index.settings

@@ -2,7 +2,7 @@ import type { OutlineNode, TimeSystem } from '../../../../api/types'
 import { buildChildIndex, type ChildIndex } from '../outlineTree'
 import { compareTimeValues, hasTime, linkOffsets, systemForBook, type TimeValue } from '../timeSystem'
 
-// The Outline console's Timeline (the WUI levels redesign, SL7; wui-v1.md, The Shelf level's consoles): the project's chapters in reading order and in
+// The Outline's Timeline: the project's chapters in reading order and in
 // story order. A chapter is dated by its scenes: the earliest time any scene in it is given, in its book's time system. Chapters dated in systems linked
 // to one another (TimeSystem.link, their largest units counted one for one) share one story order; a system not linked to them has an order of its own.
 

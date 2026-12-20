@@ -5,17 +5,14 @@ import type { CharacterDoc, ItemDoc, ItemHolding, MapPlace, OutlineNode } from '
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { newItem } from '../../../../designSystem/mockItems'
 import { itemsBackend } from '../../../../test/itemsBackend'
-import { CardHandOver } from './ItemHandOver'
 import { Inventory } from './Inventory'
-import { SceneItems } from './SceneItems'
 import ItemsConsole from './ItemsConsole'
 import { changeItem } from './itemWrites'
 
-// Hand-overs as one action (a character's inventory, the Draft's item card) and quick add (an inventory, a scene), and the Items console taking what they save.
+// Hand-overs as one action and quick add in a character's inventory, and the Items console taking what they save.
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number, title: string, location = ''): OutlineNode => ({ id, kind, parentId, order, title, location } as OutlineNode)
 const outline = [node('b1', 'book', null, 0, 'Book'), node('c1', 'chapter', 'b1', 0, 'The Ferry'), node('s1', 'scene', 'c1', 0, 'The quay', 'map_a/vault'), node('s2', 'scene', 'c1', 1, 'The landing')]
-const scenes = outline.filter(n => n.kind === 'scene')
 const ada = (): CharacterDoc => ({ ...newCharacter('chr_a', { name: 'Ada' }, 0), appearances: ['s1', 's2'] })
 const bram = (): CharacterDoc => ({ ...newCharacter('chr_b', { name: 'Bram' }, 1), appearances: ['s2'] })
 const VAULT: MapPlace = { key: 'map_a/vault', mapId: 'map_a', placeId: 'vault', name: 'The vault', path: 'World > The vault', kind: 'area', mapTitle: 'World', mapIds: [] }
@@ -97,31 +94,6 @@ describe('a character\'s inventory', () => {
     await user.selectOptions(await within(inv).findByRole('combobox', { name: 'Inventory at' }), '')
     expect(within(inv).queryByRole('button', { name: 'Give Satchel' })).not.toBeInTheDocument()
     expect(within(inv).getByText(/Choose a chapter or scene/)).toBeInTheDocument()
-  })
-})
-
-describe('quick add in a scene', () => {
-  it('leaves a new item at the scene\'s place', async () => {
-    const b = backend()
-    const user = userEvent.setup()
-    render(<SceneItems projectId="p1" outline={outline} scene={scenes[0]} scenes={scenes} />)
-    const group = await screen.findByRole('group', { name: 'Items in this scene' })
-    await user.type(within(group).getByRole('textbox', { name: 'Add an item here' }), 'Rope{Enter}')
-    await waitFor(() => expect([...b.items.values()].find(i => i.name === 'Rope')?.holdings).toEqual([h('h1', ['place:map_a/vault'], 's1')]))
-  })
-})
-
-describe('the Draft\'s item card', () => {
-  it('hands the item over from the moment\'s scene', async () => {
-    const b = backend()
-    const user = userEvent.setup()
-    render(<CardHandOver projectId="p1" outline={outline} itemId="itm_bag" at="s2" />)
-    await user.click(await screen.findByRole('button', { name: /Hand over/ }))
-    const form = screen.getByRole('group', { name: 'Give Satchel' })
-    await user.click(within(form).getByRole('button', { name: 'Bram' }))
-    await user.click(within(form).getByRole('button', { name: 'Give' }))
-    await waitFor(() => expect(holdings(b, 'itm_bag').at(-1)).toEqual([['char:chr_b'], 's2', null]))
-    expect(screen.getByRole('status')).toHaveTextContent('Gave Satchel to Bram')
   })
 })
 

@@ -1,8 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { PlotNode } from '../../../api/types'
-import PlotView from './PlotView'
-import { placing, plotNode, startingPlot, useFakeWorkspace } from './plotTestWorkspace'
+import { PlotEditor, placing, plotNode, startingPlot, useFakeWorkspace } from './plotTestWorkspace'
 import { layOutChips, layOutRows } from '../../../test/chips'
 import { holdTile } from '../../../test/tileDrag'
 
@@ -23,7 +22,7 @@ const answer = (id: string, parentId: string, fieldId: string, title: string, ov
 function Editor({ start, focused = 'line', onNodes }: { start: PlotNode[]; focused?: string; onNodes?: (n: PlotNode[]) => void }) {
   const { w, plotNodes } = useFakeWorkspace(start, focused)
   onNodes?.(plotNodes)
-  return <PlotView w={w} />
+  return <PlotEditor w={w} />
 }
 
 const open = (name: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Expand ${name}`) }))
@@ -582,14 +581,6 @@ describe('answering on a plotline', () => {
     fireEvent.change(input, { target: { value: '' } })
     fireEvent.blur(input)
     expect(seen.nodes().some(n => n.fieldId === 'fMotto' && n.parentId === 'line')).toBe(false)
-  })
-
-  it('counts the field\'s answers in its head, and has no unassigned count', () => {
-    const start = world([answer('a1', 'line', 'fGenre', 'Fantasy', { optionId: 'o1', placements: [placing('ch1')] }), answer('a2', 'line', 'fGenre', 'Crime', { optionId: 'o3' })])
-    render(<Editor start={start} />)
-    const head = block('fGenre').getByRole('button', { name: /^Expand Genre/ }).closest('.wrFieldHead') as HTMLElement
-    expect(within(head).getByTitle('2 answers')).toHaveTextContent('2')
-    expect(within(head).getByTitle('1 placement in all')).toHaveTextContent('×1')
   })
 })
 

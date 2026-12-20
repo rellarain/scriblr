@@ -1,7 +1,10 @@
 """A book's goals in its outline node: the outline to fill (scenes and moments besides chapters), whether its goals have dates, and the
 days a book and its arcs are to be done by."""
 
+import pytest
 from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def _project(client: TestClient) -> tuple[str, dict]:

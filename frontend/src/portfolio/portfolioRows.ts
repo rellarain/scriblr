@@ -5,7 +5,7 @@ import { MAX_STEP } from '../lib/plans'
 import { addDays, weekOf } from '../lib/projection'
 import type { RoleKey } from '../schedule/roleCalendar'
 
-// UUI Account › Portfolio (U7): learning progress only (the books a writer writes are on the Writer's Dash). What each course built (a writing
+// UUI Account › Portfolio (U7): learning progress only (the books a writer writes are on the Writer's shelves). What each course built (a writing
 // course's project becomes a project shelf once the course is complete; a reading course's, an annotated copy), the courses with how far along
 // each is, the quizzes, tests and exams with their scores, a certificate for each course finished, and the work done each week. It reads what
 // Learning keeps (the courses and one learner's progress); where a course project went is kept in the settings store.

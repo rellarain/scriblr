@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayOf, estimateOf, formatEstimate, parseQuickAdd, type QuickTarget } from './quickAdd'
+import { dayOf, estimateOf, parseQuickAdd, type QuickTarget } from './quickAdd'
 
 // 2026-11-04 is a Wednesday.
 const TODAY = '2026-11-04'
@@ -69,8 +69,3 @@ describe('parseQuickAdd', () => {
   })
 })
 
-describe('formatEstimate', () => {
-  it('reads minutes as minutes, hours and both', () => {
-    expect([formatEstimate(45), formatEstimate(120), formatEstimate(90)]).toEqual(['45m', '2h', '1h 30m'])
-  })
-})

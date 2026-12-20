@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode } from '../../../api/types'
 import type { PlotNode } from '../../../api/types'
-import {
-  chapterOfTarget, compareByTitle, levelOfTarget, nodeLabel, shownKeywords, orderAssignedPlotpoints, orderPlacements, outlinePositions, plotpointDescriptionAllowed,
-  plotlinesUnder, selectionState, sortByTitle, titleAfterEdit,
-} from './plotTree'
+import { compareByTitle, levelOfTarget, nodeLabel, shownKeywords, orderAssignedPlotpoints, orderPlacements, outlinePositions, plotpointDescriptionAllowed, plotlinesUnder, sortByTitle, titleAfterEdit } from './plotTree'
 import { standardSystem } from './timeSystem'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null): OutlineNode => ({
@@ -71,11 +68,6 @@ describe('levelOfTarget', () => {
     for (const id of ['a1', 's1', 'm1']) expect(levelOfTarget(id, outline)).toBe('inner')
   })
 
-  it('finds the chapter a target belongs to', () => {
-    for (const id of ['c1', 'a1', 's1', 'm1']) expect(chapterOfTarget(id, outline)?.id).toBe('c1')
-    expect(chapterOfTarget('b1', outline)).toBeUndefined()
-    expect(chapterOfTarget(null, outline)).toBeUndefined()
-  })
 })
 
 describe('orderAssignedPlotpoints', () => {
@@ -163,12 +155,6 @@ describe('ticking plotlines', () => {
     expect(plotlinesUnder(by('pp'), children)).toEqual([])
   })
 
-  it('says whether all, some or none of a group is ticked', () => {
-    expect(selectionState(by('sub'), children, new Set())).toBe('none')
-    expect(selectionState(by('sub'), children, new Set(['a']))).toBe('some')
-    expect(selectionState(by('sub'), children, new Set(['a', 'b']))).toBe('all')
-    expect(selectionState(by('cat'), children, new Set(['a', 'b']))).toBe('some')
-  })
 })
 
 describe('shownKeywords (SR2)', () => {

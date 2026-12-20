@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { listAllCharacters, putCharacter } from '../../../../api/charactersApi'
+import { listAllCharacters } from '../../../../api/charactersApi'
 import type { CharacterDoc } from '../../../../api/types'
 
 // The cast of the open project, whole, shared by what shows who is in a scene: the Outline's scene cards, the Draft's chips and the Characters console's overview and
@@ -64,26 +64,6 @@ export function useCast(id: string | null): CastView {
 
 // The characters tagged on a chapter or scene.
 export const taggedOn = (all: CharacterDoc[], nodeId: string): CharacterDoc[] => all.filter(c => c.appearances.includes(nodeId))
-
-// Tag a character on a chapter or scene, or take the tag off: the character is saved at once (the whole document, as it is in the store).
-export async function setAppearance(id: string, characterId: string, nodeId: string, on: boolean): Promise<boolean> {
-  const doc = cast.find(c => c.id === characterId)
-  if (!doc || projectId !== id) return false
-  const has = doc.appearances.includes(nodeId)
-  if (has === on) return true
-  const next: CharacterDoc = { ...doc, appearances: on ? [...doc.appearances, nodeId] : doc.appearances.filter(a => a !== nodeId) }
-  // Shown at once; the server's answer replaces it.
-  cast = cast.map(c => (c.id === characterId ? next : c))
-  emit()
-  try {
-    const saved = await putCharacter(id, next)
-    if (projectId === id) { cast = cast.map(c => (c.id === characterId ? saved : c)); emit() }
-    return true
-  } catch {
-    if (projectId === id) { cast = cast.map(c => (c.id === characterId ? doc : c)); emit() }
-    return false
-  }
-}
 
 export function __resetCastForTests() {
   projectId = null; cast = []; status = 'idle'; version = 0; users = 0

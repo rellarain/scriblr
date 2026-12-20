@@ -2,7 +2,7 @@ import { api } from '../../../../api/client'
 import type { FacetActivityData, Planner, RibbonData } from '../../../../lib/facets'
 import type { FlagType } from '../../../../api/types'
 
-// The Schedule console's endpoints (backend/app/api/facets.py, revision_flags.py, schedule.py).
+// The Schedule's endpoints (backend/app/api/facets.py, revision_flags.py, schedule.py).
 
 const p = (id: string) => encodeURIComponent(id)
 
@@ -10,13 +10,13 @@ export const getFacetActivity = (projectId: string) => api.get<FacetActivityData
 export const getPlanner = (projectId: string) => api.get<Planner>(`/projects/${p(projectId)}/planner`)
 export const putPlanner = (projectId: string, planner: Planner) => api.put<Planner>(`/projects/${p(projectId)}/planner`, planner)
 export const getRibbon = () => api.get<RibbonData>('/activity/ribbon')
-// A chapter read in the Preview, for a revision pass's reading goal.
+// A chapter read in the Draft's reading modes, for a revision pass's reading goal.
 export const recordRead = (projectId: string, chapterId: string) => api.post<void>(`/projects/${p(projectId)}/activity/read`, { chapterId })
 export const getTicks = (projectId: string, date: string) => api.get<string[]>(`/projects/${p(projectId)}/schedule/${date}`)
 export const putTicks = (projectId: string, date: string, ids: string[]) => api.put<string[]>(`/projects/${p(projectId)}/schedule/${date}`, { completedItemIds: ids })
 
 export interface FlagPassage { momentId: string; start: number; end: number; snippet: string; stale: boolean }
-// A flag is on a passage of a moment's draft, on the whole project, or on a plot or outline node (`tree` and `nodeId`; the four consoles' Review).
+// A flag is on a passage of a moment's draft, on the whole project, or on a plot or outline node (`tree` and `nodeId`).
 export type RevisionFlagScope = 'passage' | 'project' | 'node'
 export interface RevisionFlag {
   id: string
@@ -53,6 +53,4 @@ export interface FlagPatch { type?: RevisionFlagType; note?: string; mergeWith?:
 export const updateRevisionFlag = (projectId: string, id: string, body: FlagPatch) => api.patch<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}`, body)
 export const resolveRevisionFlag = (projectId: string, id: string, outcome: string) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}/resolve`, { outcome })
 export const reopenRevisionFlag = (projectId: string, id: string) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}/reopen`)
-// Deleted, the flag as it was (to put back with restoreRevisionFlag: its id, dates and outcome kept).
 export const deleteRevisionFlag = (projectId: string, id: string) => api.delete<RevisionFlag | undefined>(`/projects/${p(projectId)}/revision-flags/${p(id)}`)
-export const restoreRevisionFlag = (projectId: string, flag: RevisionFlag) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/restore`, flag)

@@ -5,12 +5,17 @@ import type { OutlineNode, PlotFieldKind, PlotNode, PlotPlacement, PresetContent
 import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, toggleOption,
 } from './plotAnswers'
-import { cycleAwareness, movePlacement, placeValue, unplace } from './plotPlacement'
+import { cycleAwareness, unplace } from './plotPlacement'
 import { nodesFromPreset } from './plotPreset'
 import {
-  addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, moveField, moveFieldset, moveValue, randomId, renameField,
+  addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, moveFieldset, moveValue, randomId, renameField,
   renameFieldset, setFieldSet, syncReferences, updateValue,
 } from './plotFields'
+import { AssignProvider } from './bookcase/plot/assignTool'
+import { outlineIndex } from './bookcase/plot/assigning'
+import NodePane from './bookcase/plot/NodePane'
+import type { Flags } from './bookcase/NodeFlags'
+import { usePlotKeys, usePlotUi } from './plotEditing'
 import type { WriterWorkspace } from './useWriterWorkspace'
 
 // A small stand-in for useWriterWorkspace in component tests: the plot lives in state and
@@ -22,7 +27,7 @@ export const placing = (targetId: string, awareness: PlotPlacement['awareness'] 
 export const plotNode = (id: string, kind: PlotNode['kind'], parentId: string | null, over: Partial<PlotNode> = {}): PlotNode =>
   ({ ...base, id, kind, parentId, order: 0, title: id, ...over } as PlotNode)
 export const outlineNode = (id: string, kind: OutlineNode['kind'], parentId: string | null, over: Partial<OutlineNode> = {}): OutlineNode =>
-  ({ id, kind, parentId, order: 0, title: id, synopsis: '', draftRef: null, ...over } as OutlineNode)
+  ({ id, kind, parentId, order: 0, title: id, synopsis: '', draftRef: null, plotlineIds: [], ...over } as OutlineNode)
 
 export const OUTLINE: OutlineNode[] = [
   outlineNode('series', 'series', null, { title: 'Saga' }),
@@ -48,8 +53,7 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
   const [plotNodes, setPlotNodes] = useState<PlotNode[]>(initial)
   const [focusedId, setFocusedId] = useState<string | null>(focused)
   const [highlighted, setHighlighted] = useState<string | null>(null)
-  const [selection, setSelection] = useState<string[]>([])
-  const [drag, setDrag] = useState<{ pointId: string; placementId: string | null } | null>(null)
+  const [drag, setDrag] = useState<string | null>(null)
   const ref = useRef(plotNodes)
   const outlineById = new Map(outlineNodes.map(n => [n.id, n]))
   const commit = (next: PlotNode[]) => { const synced = syncLinks(syncReferences(next, outlineById)); ref.current = synced; setPlotNodes(synced) }
@@ -60,21 +64,12 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
   for (const list of children.values()) list.sort((a, b) => a.order - b.order)
 
   const w = {
-    plotNodes, plotNodeById, plotChildrenByParentId: children, outlineNodes, plotStatus: 'idle', plotError: undefined, plotSaveError: undefined,
+    plotNodes, plotNodeById, plotChildrenByParentId: children, outlineNodes, plotStatus: 'idle', plotError: undefined,
     activeProject: { settings: { timeSystems: [] } },
     focusedPlotNodeId: focusedId, focusedPlotNode: focusedId ? plotNodeById.get(focusedId) : undefined,
     highlightedPointId: highlighted,
-    plotSelection: selection, setPlotSelection: setSelection,
-    togglePlotSelection: (ids: string | string[], on?: boolean) => setSelection(prev => {
-      const list = Array.isArray(ids) ? ids : [ids]
-      const set = new Set(prev)
-      const turnOn = on ?? !list.every(id => set.has(id))
-      for (const id of list) { if (turnOn) set.add(id); else set.delete(id) }
-      return [...set]
-    }),
     highlightPlotpoint: (id: string | null) => setHighlighted(id),
-    plotDragId: drag?.pointId ?? null, plotDragPlacementId: drag?.placementId ?? null,
-    setPlotDragId: (id: string | null, placementId: string | null = null) => setDrag(id ? { pointId: id, placementId } : null),
+    plotDragId: drag, setPlotDragId: setDrag,
     focusPlotNode: (id: string | null) => setFocusedId(id),
     openChapter: vi.fn(),
     addPlotField: (owner: string, name = '', after?: string, setId?: string | null) => { const r = addField(ref.current, owner, name, randomId, after, setId); if (r.id) commit(r.nodes); return r.id },
@@ -84,7 +79,6 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
     removePlotFieldset: (owner: string, id: string) => commit(deleteFieldset(ref.current, owner, id)),
     setPlotFieldSet: (owner: string, field: string, setId: string | null, before: string | null = null, atEnd = false) => commit(setFieldSet(ref.current, owner, field, setId, before, atEnd)),
     renamePlotField: (owner: string, id: string, name: string) => commit(renameField(ref.current, owner, id, name)),
-    movePlotField: (owner: string, id: string, before: string | null) => commit(moveField(ref.current, owner, id, before)),
     removePlotField: (owner: string, id: string) => commit(deleteField(ref.current, owner, id, outlineById)),
     setPlotFieldKind: (owner: string, field: string, kind: PlotFieldKind) => commit(setFieldKind(ref.current, owner, field, kind)),
     addPlotOption: (owner: string, field: string, label: string) => { const r = addOption(ref.current, owner, field, label, randomId); if (r.id) commit(r.nodes); return r.id },
@@ -100,8 +94,6 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
     removePlotValue: (id: string) => commit(deleteValue(ref.current, id, outlineById)),
     movePlotValue: (id: string, to: string) => commit(moveValue(ref.current, id, to, outlineById)),
     cyclePlotAwareness: (id: string, placementId: string) => commit(cycleAwareness(ref.current, id, placementId)),
-    placePlotpoint: (id: string, target: string) => commit(placeValue(ref.current, id, target, outlineById)),
-    movePlotpointPlacement: (id: string, placementId: string, target: string) => commit(movePlacement(ref.current, id, placementId, target, outlineById)),
     unplacePlotpoint: (id: string, placementId: string) => commit(unplace(ref.current, id, placementId)),
     addPlotNode: (parent: string | null, kind: PlotNode['kind'], _title?: string, after?: string) => {
       const id = randomId('plot')
@@ -132,8 +124,7 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
       return added.id
     },
     updatePlotNodeField: (id: string, field: 'title' | 'body', value: string) => commit(ref.current.map(n => (n.id === id ? { ...n, [field]: value } : n))),
-    deletePlotNode: (id: string) => { commit(ref.current.filter(n => n.id !== id)); setSelection(prev => prev.filter(s => s !== id)) },
-    setPlotHue: vi.fn(), setPlotHueRange: vi.fn(), setPlotInherit: vi.fn(),
+    deletePlotNode: (id: string) => { commit(ref.current.filter(n => n.id !== id)) },
     // the keywords as the workspace keeps them (trimmed, once, never starting with @; an edit into one already there merges)
     addPlotKeyword: (id: string, k: string) => { const t = k.trim(); if (t && !t.startsWith('@')) commit(ref.current.map(n => (n.id === id && !n.keywords.includes(t) ? { ...n, keywords: [...n.keywords, t] } : n))) },
     removePlotKeyword: (id: string, k: string) => commit(ref.current.map(n => (n.id === id ? { ...n, keywords: n.keywords.filter(x => x !== k) } : n))),
@@ -149,3 +140,19 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
   } as unknown as WriterWorkspace
   return { w, plotNodes }
 }
+
+// The open node's pane, to change it (the Plot tile beside its tree), with its fields shut until one is expanded.
+export function PlotEditor({ w }: { w: WriterWorkspace }) {
+  const { ui } = usePlotUi()
+  const node = w.focusedPlotNode
+  const keys = usePlotKeys(w, node, ui)
+  if (!node) return null
+  return (
+    <AssignProvider w={w}>
+      <section aria-label="Editor" onKeyDown={keys.onKeyDown}>
+        <NodePane key={node.id} w={w} ix={outlineIndex(w.outlineNodes)} node={node} mode="max" edit ui={ui} flags={NO_FLAGS} onPick={w.focusPlotNode} />
+      </section>
+    </AssignProvider>
+  )
+}
+const NO_FLAGS = { flags: [], error: undefined } as unknown as Flags

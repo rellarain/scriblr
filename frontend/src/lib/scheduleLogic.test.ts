@@ -1,115 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { barYears, buildFacetGrid, fitMonthName, monthGroups, yearGroups, monthBars, rowLetters, GRID_WEEKS } from './scheduleCalendar'
-import { emptyDay, type DayTotals, type MonthTotals, type Recurrence, type Routine, type Shift, type RibbonData, type Goal, FACETS } from './facets'
-import { goalProgress, goalSeries, paceOf, weekOf } from './projection'
+import { emptyDay, type DayTotals, type Recurrence, type Routine, type Shift, type RibbonData, type Goal, FACETS } from './facets'
+import { goalProgress, paceOf, weekOf } from './projection'
 import { addUnits, patternDays, routineWindow, shiftOccurrences } from './recurrence'
 import { activityLevel, ribbonSlots } from './ribbon'
 
 const day = (o: Partial<DayTotals>): DayTotals => ({ ...emptyDay(), ...o })
-const month = (o: Partial<MonthTotals>): MonthTotals => ({ ...emptyDay(), activeDays: 1, ...o })
 const rec = (o: Partial<Recurrence>): Recurrence => ({ kind: 'daily', every: 1, unit: 'day', days: [], rangeMax: null, anchor: '2026-10-01', until: null, ...o })
-const base = { daily: {}, monthly: {}, facets: FACETS, rule: 'busiest' as const, dailyGoals: {}, weekStart: 'monday' as const }
-
-describe('the facet grid', () => {
-  it('has 52 weeks of 7 days, Monday first, ending in the week of today (Sat Oct 31 2026), with later days hidden', () => {
-    const g = buildFacetGrid({ ...base, today: '2026-10-31' })
-    expect(g.weeks).toBe(GRID_WEEKS)
-    expect(g.cells).toHaveLength(364)
-    expect(g.cells[0].date).toBe('2025-11-03') // a Monday
-    expect(g.cells[364 - 7].date).toBe('2026-10-26')
-    expect(g.cells[363].level).toBe(-1) // Sunday Nov 1 is not here yet
-    expect(g.cells[362]).toMatchObject({ date: '2026-10-31', today: true })
-    expect(g.cells.filter(c => c.today)).toHaveLength(1)
-    expect(rowLetters('monday')).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-  })
-  it('starts the week on Sunday when asked', () => {
-    const g = buildFacetGrid({ ...base, weekStart: 'sunday', today: '2026-10-31' })
-    expect(g.cells[0].date).toBe('2025-11-02') // a Sunday
-    expect(rowLetters('sunday')[0]).toBe('S')
-    expect(g.cells.at(-1)?.date).toBe('2026-10-31') // a Saturday ends that week, so nothing is hidden
-    expect(g.cells.some(c => c.level === -1)).toBe(false)
-  })
-  it('puts each month in a rectangle over the weeks that begin in it', () => {
-    const g = buildFacetGrid({ ...base, today: '2026-10-31' })
-    expect(g.months[0]).toMatchObject({ name: 'November', col: 1, span: 4 }) // Mondays Nov 3, 10, 17, 24
-    expect(g.months.reduce((n, m) => n + m.span, 0)).toBe(GRID_WEEKS)
-    expect(g.months.at(-1)).toMatchObject({ name: 'October', span: 4 }) // Oct 5, 12, 19, 26
-    expect(g.months.every((m, i) => i === 0 || m.col === g.months[i - 1].col + g.months[i - 1].span)).toBe(true)
-  })
-  it('shades by the busiest day, or by share of the daily goal when there is one', () => {
-    const daily = { '2026-10-29': day({ draft: 100 }), '2026-10-30': day({ draft: 400 }), '2026-10-31': day({ draft: 700 }) }
-    const busiest = buildFacetGrid({ ...base, daily, facets: ['draft'], today: '2026-10-31' })
-    expect(busiest.cells.slice(360, 363).map(c => c.level)).toEqual([1, 3, 4])
-    const goal = buildFacetGrid({ ...base, daily, facets: ['draft'], rule: 'goal', dailyGoals: { draft: 500 }, today: '2026-10-31' })
-    expect(goal.cells.slice(360, 363).map(c => c.level)).toEqual([1, 3, 4]) // 20%, 80%, 140% of 500
-    const noGoal = buildFacetGrid({ ...base, daily, facets: ['draft'], rule: 'goal', today: '2026-10-31' })
-    expect(noGoal.cells.slice(360, 363).map(c => c.level)).toEqual([1, 3, 4]) // no goal: the busiest day
-  })
-  it('takes the highest level of the selected facets, and lists each in the tooltip', () => {
-    const daily = { '2026-10-31': day({ draft: 500, plot: 1 }), '2026-10-30': day({ plot: 4 }) }
-    const both = buildFacetGrid({ ...base, daily, today: '2026-10-31' })
-    expect(both.cells[362].level).toBe(4)
-    expect(both.cells[362].title).toBe('Sat, Oct 31 · Plot 1 plot node · Draft 500 words')
-    const onlyPlot = buildFacetGrid({ ...base, daily, facets: ['plot'], today: '2026-10-31' })
-    expect(onlyPlot.cells[362].level).toBe(1) // 1 of the busiest 4
-    expect(onlyPlot.cells[361].level).toBe(4)
-    expect(onlyPlot.cells[360].title).toBe('No activity on Thu, Oct 29')
-    expect(onlyPlot.total.plot).toBe(5)
-  })
-  it('colours a day by the facet with the most activity: the highest level, then the larger share of its measure', () => {
-    const daily = {
-      '2026-10-29': day({ draft: 600, outline: 1 }), // draft is at its goal (level 4), outline only a quarter of its goal
-      '2026-10-30': day({ draft: 300, plot: 3 }), // both at level 3: plot 3 of 4 (0.75) beats draft 300 of 500 (0.6)
-      '2026-10-31': day({ outline: 2 }),
-    }
-    const g = buildFacetGrid({ ...base, daily, rule: 'goal', dailyGoals: { draft: 500, outline: 4, plot: 4 }, today: '2026-10-31' })
-    expect(g.cells[360].facet).toBe('draft')
-    expect(g.cells[361].facet).toBe('plot')
-    expect(g.cells[362].facet).toBe('outline')
-    expect(g.cells[359].facet).toBeNull() // a day with nothing
-  })
-  it('marks the days a daily goal was met', () => {
-    const daily = { '2026-10-30': day({ draft: 499 }), '2026-10-31': day({ draft: 500 }) }
-    const g = buildFacetGrid({ ...base, daily, facets: ['draft'], rule: 'goal', dailyGoals: { draft: 500 }, today: '2026-10-31' })
-    expect([g.cells[361].met, g.cells[362].met]).toEqual([false, true])
-    expect(g.cells[362].title).toContain('goal met')
-    expect(buildFacetGrid({ ...base, daily, facets: ['draft'], today: '2026-10-31' }).cells[362].met).toBe(false)
-  })
-  it('does not count a day that cut words as activity', () => {
-    const g = buildFacetGrid({ ...base, daily: { '2026-10-31': day({ draft: -300 }) }, facets: ['draft'], today: '2026-10-31' })
-    expect(g.cells[362].level).toBe(0)
-    expect(g.activeDays).toBe(0)
-  })
-})
-
-describe('the monthly bars', () => {
-  const monthly = {
-    '2025-08': month({ draft: 3100, outline: 62 }),
-    '2025-09': month({ draft: 1500, outline: 30 }),
-    '2025-10': month({ draft: 0, outline: 0 }),
-  }
-  it('are the months before the grid, oldest first, as the average a day', () => {
-    const bars = monthBars(monthly, '2025-11', FACETS)
-    expect(bars.map(b => b.key)).toEqual(['2025-08', '2025-09', '2025-10'])
-    expect(bars[0].segments.find(s => s.facet === 'draft')?.perDay).toBeCloseTo(100) // 3100 words over 31 days
-    expect(bars[1].segments.find(s => s.facet === 'outline')?.perDay).toBeCloseTo(1) // 30 nodes over 30 days
-    expect(bars[0].title).toBe('August 2025 · Outline 2 nodes a day · Draft 100 words a day')
-  })
-  it('are as tall as the month is busy, and a quiet month is empty', () => {
-    const bars = monthBars(monthly, '2025-11', ['draft'])
-    expect(bars[0].height).toBe(1)
-    expect(bars[1].height).toBeCloseTo((1500 / 30) / (3100 / 31))
-    expect(bars[2].height).toBe(0)
-    expect(bars[2].segments).toEqual([])
-    const stacked = monthBars(monthly, '2025-11', ['draft', 'outline'])[0]
-    expect(stacked.segments.reduce((n, s) => n + s.part, 0)).toBeCloseTo(1)
-  })
-  it('stop where the grid starts', () => {
-    expect(monthBars(monthly, '2025-09', FACETS).map(b => b.key)).toEqual(['2025-08'])
-    const g = buildFacetGrid({ ...base, monthly, today: '2026-10-31' })
-    expect(g.bars.map(b => b.key)).toEqual(['2025-08', '2025-09', '2025-10'])
-  })
-})
 
 describe('goal progress', () => {
   const goal: Goal = { id: 'g', facet: 'draft', scope: 'project', nodeId: null, kind: null, daily: 500, weekly: 3000, total: 90000, deadline: '2027-03-01' }
@@ -147,18 +43,6 @@ describe('goal progress', () => {
     expect(open).toMatchObject({ status: null, pct: null, needed: null, finishes: null })
     const fallback = goalProgress({ ...goal, deadline: null }, { current: 0, daily: steady(1000), today: '2026-10-31', fallbackDeadline: '2027-01-01' })
     expect(fallback.deadline).toBe('2027-01-01')
-  })
-  it('draws the share done over time, and runs the projection on at the pace', () => {
-    const daily = { '2026-10-29': day({ draft: 100 }), '2026-10-30': day({ draft: 100 }), '2026-10-31': day({ draft: 100 }) }
-    const monthly = { '2026-09': month({ draft: 700 }) }
-    const s = goalSeries('draft', { daily, monthly, today: '2026-10-31', current: 1000, total: 2000 })
-    expect(s.points.map(p => [p.date, p.pct])).toEqual([['2026-09-30', 0.35], ['2026-10-29', 0.4], ['2026-10-30', 0.45], ['2026-10-31', 0.5]])
-    expect(s.projection[0]).toEqual({ date: '2026-10-31', pct: 0.5 })
-    expect(s.projection[1].pct).toBeLessThanOrEqual(1)
-    expect(s.projection[1].date > '2026-10-31').toBe(true)
-    const cut = goalSeries('draft', { daily, monthly, today: '2026-10-31', current: 1000, total: 2000, deadline: '2026-11-10' })
-    expect(cut.projection[1].date).toBe('2026-11-10')
-    expect(goalSeries('draft', { daily: {}, monthly: {}, today: '2026-10-31', current: 0, total: 10 }).projection).toEqual([])
   })
 })
 
@@ -268,48 +152,3 @@ describe('the ribbon', () => {
   })
 })
 
-describe('the years over the monthly bars', () => {
-  it('is one rectangle for each run of bars of a year, over its columns', () => {
-    expect(barYears([{ key: '2024-11' }, { key: '2024-12' }, { key: '2025-01' }, { key: '2025-02' }, { key: '2025-03' }])).toEqual([
-      { year: '2024', col: 1, span: 2 },
-      { year: '2025', col: 3, span: 3 },
-    ])
-    expect(barYears([])).toEqual([])
-  })
-})
-
-describe('the portrait calendar', () => {
-  const grid = buildFacetGrid({ ...base, daily: { '2026-10-30': day({ draft: 5 }) }, today: '2026-10-31' })
-  it('groups the days by month, the newest first, each week a row of seven places, a place null where the month has no day', () => {
-    const groups = monthGroups(grid.cells)
-    expect(groups[0].key).toBe('2026-10')
-    expect(groups[0].name).toBe('October')
-    const top = groups[0].rows[0] // the current week: Monday Oct 26 to Saturday Oct 31 (Sunday Nov 1 is not here yet)
-    expect(top.map(c => c?.date.slice(8) ?? null)).toEqual(['26', '27', '28', '29', '30', '31', null])
-    expect(top.find(c => c?.today)?.date).toBe('2026-10-31')
-    // a week that spans two months is a row in both, each holding its own days
-    const september = groups.find(g => g.key === '2026-09')!
-    expect(september.rows[0].map(c => c?.date.slice(8) ?? null)).toEqual(['28', '29', '30', null, null, null, null]) // its newest week ends on Wednesday the 30th
-    expect(groups[0].rows.at(-1)!.map(c => c?.date.slice(8) ?? null)).toEqual([null, null, null, '01', '02', '03', '04']) // and the same week begins October
-    expect(groups.map(g => g.key)).toEqual([...groups.map(g => g.key)].sort().reverse())
-    expect(groups.every(g => g.rows.length > 0)).toBe(true)
-  })
-  it('leaves out a month with no day to show', () => {
-    expect(monthGroups([])).toEqual([])
-  })
-  it('groups the monthly bars by year, keeping their order', () => {
-    expect(yearGroups([{ key: '2025-02' }, { key: '2025-01' }, { key: '2024-11' }]).map(g => [g.year, g.items.map(i => i.key)])).toEqual([
-      ['2025', ['2025-02', '2025-01']],
-      ['2024', ['2024-11']],
-    ])
-  })
-})
-
-describe('a month name in a rectangle', () => {
-  it('is in capitals, whole where it fits, three letters where it does not, and one letter in the narrowest', () => {
-    expect(fitMonthName('September', 200)).toBe('SEPTEMBER')
-    expect(fitMonthName('September', 60)).toBe('SEP')
-    expect(fitMonthName('September', 20)).toBe('S')
-    expect(fitMonthName('May', 60)).toBe('MAY')
-  })
-})

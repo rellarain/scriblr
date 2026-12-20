@@ -20,7 +20,7 @@ npm run design-system -- --no-bundle   # everything but the (slow, ignored) bund
 npx vitest run                   # the freshness test fails when a generated file is stale
 ```
 
-To look at a preview locally, serve this folder (`python -m http.server 5190 --directory scriblr/docs/design-system`, or `preview_start design-system` in Claude Code) and open `dev.html?card=level-panels`. Cards: `frontend/src/designSystem/cardMeta.ts`.
+To look at a preview locally, serve this folder (`python -m http.server 5190 --directory scriblr/docs/design-system`, or `preview_start design-system` in Claude Code) and open `dev.html?card=bookcase`. Cards: `frontend/src/designSystem/cardMeta.ts`.
 
 ## Publish
 

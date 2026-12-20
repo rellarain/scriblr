@@ -1,4 +1,4 @@
-// The Book level's Publish tab and the Dash's Readers tab.
+// Publishing a book, and the readers of the writer's books (held back for version 2: features.ts).
 .wr {
   .wrPublish { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
   .wrPublishCard { display: flex; flex-direction: column; gap: var(--space-base); }

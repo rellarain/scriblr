@@ -5,8 +5,20 @@ export interface CardMeta { id: string; dir: string; title: string; group: strin
 
 export const CARD_META: CardMeta[] = [
   {
-    id: 'level-panels', dir: 'LevelPanels', title: 'Level panels, headers and tabs', group: 'Layout', height: 620,
-    summary: "The Dash and the open project at Min, Mid and Max, each with its header, 30x30 icon tabs and quick actions; the project's Plot, Outline, Draft and Review consoles side by side at Max.",
+    id: 'bookcase', dir: 'Bookcase', title: 'Bookcase: the Schedule, the shelves and the open shelf', group: 'Writer', height: 760,
+    summary: 'The whole Writer: the Schedule with every project a shelf beside it (its draft bar, its plot bar, its books as spines), Help and the writer’s settings in the rail at the right, and a project open over the bookcase: its bars, its arrangements, and its tiles to drag, resize, make mini or max, and put away.',
+  },
+  {
+    id: 'plot-tile', dir: 'PlotTile', title: 'Plot: the tree, the node and the threads', group: 'Writer', height: 720,
+    summary: 'The Plot tile: the tree of elements, categories and plotlines beside the node that is open, with the assign square that is dragged onto the outline; at mini the tree, then the node to read; and the Threads of a book, with its quiet stretches.',
+  },
+  {
+    id: 'outline-tile', dir: 'OutlineTile', title: 'Outline: the spines and the rows', group: 'Writer', height: 720,
+    summary: 'The Outline tile: the books as spines, a book’s arcs and chapters as compact rows that open to be changed in place, a chapter’s own rows beside them, with word goals, settings that come up from the scenes, and how far each chapter has come.',
+  },
+  {
+    id: 'project-settings', dir: 'ProjectSettings', title: 'Project settings', group: 'Writer', height: 720,
+    summary: 'One page for everything about a project: its title, colour and description, the levels its outline uses, its plan, how the draft looks, time systems, revision passes, analytics, history, export and delete.',
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
@@ -14,27 +26,11 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'split-tiles', dir: 'SplitTiles', title: 'Tiles, split grid and dividers', group: 'Layout', height: 520,
-    summary: 'The open tiles on a split grid: drag a title bar to move a tile, a divider to resize. The layout is remembered.',
-  },
-  {
-    id: 'dashboard', dir: 'Dashboard', title: 'Schedule console and Dash', group: 'Layout', height: 760,
-    summary: 'The Schedule: goals, activity as a grid or lines, a week of shifts with the backlog beside it, analytics and a review, each a tile; then the scratchpad and the project tiles.',
-  },
-  {
-    id: 'book-cover', dir: 'BookCover', title: 'Book editor (the Outline console)', group: 'Outline', height: 660,
-    summary: "A book's card in the Outline console opened into its editor: title, synopsis, colour, time system, Plotlines, goals and deadlines with their timeline, stats and preview formatting.",
-  },
-  {
-    id: 'outline-cards', dir: 'OutlineCards', title: 'Outline cards', group: 'Outline', height: 660,
-    summary: "The Outline console's nested cards: series, books, arcs and chapters, and a chapter's acts, scenes and moments, each a step deeper than the one it sits in, ending in light inputs.",
-  },
-  {
-    id: 'plotpoint-tiles', dir: 'PlotpointTiles', title: 'Plotpoint tiles', group: 'Outline', height: 640,
-    summary: "Plotpoints placed on a scene or a moment (in the Outline's cards and the Draft's boxes) and listed in Review's Compare, in their category colours.",
+    summary: 'The open tiles on a split grid (All Interfaces, Learning, the Reader, the Office): drag a title bar to move a tile, a divider to resize. The layout is remembered.',
   },
   {
     id: 'plot-presets', dir: 'PlotPresets', title: 'Plot presets', group: 'Outline', height: 700,
-    summary: "Admin > Configuration > Plot, where presets are set up, saved as drafts and published one by one, and the Plot sidebar's + Preset that adds a published preset to a project.",
+    summary: "Admin > Configuration > Plot, where presets are set up, saved as drafts and published one by one, and the Plot tile's + Preset that adds a published preset to a project.",
   },
   {
     id: 'instructor', dir: 'Instructor', title: 'Instructor: the Learning builder', group: 'Outline', height: 700,
@@ -93,8 +89,8 @@ export const CARD_META: CardMeta[] = [
     summary: 'Spines on a board, grouped by series; the selected book swivels into its cover.',
   },
   {
-    id: 'draft-page', dir: 'DraftPage', title: 'Draft page, formatted copy and flag pane', group: 'Draft', height: 700,
-    summary: "The Draft console: the outline pane, the page with its faint boxes and the plot pane; then Review's formatted copy with its reaction bars and the flag pane in the margin.",
+    id: 'draft-page', dir: 'DraftPage', title: 'Draft: the page, its notes and reading it', group: 'Writer', height: 720,
+    summary: 'The Draft tile: a book, an arc or a chapter as one page, its rows named in the sans and written in the serif, with the plotpoints beside it and their dots in the margin; then the page to read, on paper by day or night or as a manuscript, with the notes beside the text.',
   },
   {
     id: 'controls', dir: 'Controls', title: 'Buttons, inputs and alerts', group: 'Controls', height: 620,
@@ -114,7 +110,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'app-shell', dir: 'AppShell', title: 'App shell: the UUI bar, the rails, All Interfaces and the drawer', group: 'Shell', height: 640,
-    summary: 'The whole app: the UUI bar (the user card, the Clock and the Schedule strip), HUI\'s and AUI\'s rails with their panels, and the Writer expanded in its frame (minimize goes back to All Interfaces).',
+    summary: 'The whole app: the UUI bar (the user card, the Clock and the Schedule strip), HUI\'s and AUI\'s rails with their panels, and the Writer maximized in its frame (Restore goes back to All Interfaces).',
   },
   {
     id: 'sky-toggle', dir: 'SkyToggle', title: 'Sky toggle', group: 'Shell', height: 110,

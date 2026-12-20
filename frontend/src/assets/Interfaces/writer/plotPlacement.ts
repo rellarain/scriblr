@@ -1,10 +1,9 @@
 import type { Awareness, OutlineNode, PlotNode, PlotPlacement } from '../../../api/types'
 import { DEFAULT_AWARENESS, awarenessNext } from './awareness'
 import { levelOfTarget, type PlacedPoint } from './plotTree'
-import { BOOKCASE } from '../../../features'
 
 // Where plotpoints (the values of fields) are placed in the outline. A plotpoint can be placed on many outline nodes (a chapter, act, scene
-// or moment), each place a PLACEMENT that stands alone: its own awareness (only on a moment) and paragraph, removed or moved on its own.
+// or moment), each place a PLACEMENT that stands alone: its own awareness (below a chapter), removed on its own.
 // A plotpoint is on a target once at most, and PLACED once it has at least one placement. Placed, it stays in the tray (every value does).
 // Everything here is pure: the workspace applies the results.
 //
@@ -45,12 +44,6 @@ export function pointsByTarget(plotNodes: PlotNode[]): Map<string, PlacedPoint[]
   return map
 }
 
-// A placement's place among its plotpoint's placements in story order ("2 of 3"). `positions` is outlinePositions(outlineNodes), worked out once.
-export function placementNumber(point: PlotNode, placementId: string, positions: Map<string, number>): { n: number; of: number } {
-  const placements = [...placementsOf(point)].sort((a, b) => (positions.get(a.targetId) ?? Infinity) - (positions.get(b.targetId) ?? Infinity))
-  return { n: placements.findIndex(p => p.id === placementId) + 1, of: placements.length }
-}
-
 // ---- changing ----
 
 // `nodes` with one plotpoint changed; the same array when `change` returns the plotpoint it was given.
@@ -61,10 +54,9 @@ function changePoint(nodes: PlotNode[], pointId: string, change: (point: PlotNod
   return next === point ? nodes : nodes.map(n => (n.id === pointId ? next : n))
 }
 
-// Only a moment has an awareness: front-stage at first, or the one it had on a moment before. (In the Writer as a bookcase whatever is below a
-// chapter has one, as a plotpoint is there only on the lowest level used.)
+// What is below a chapter has an awareness (a plotpoint is there only on the lowest level used): front-stage at first, or the one it had before.
 const awarenessOn = (target: OutlineNode | undefined, was: Awareness | null | undefined): Awareness | null =>
-  target?.kind === 'moment' || (BOOKCASE && (target?.kind === 'scene' || target?.kind === 'act')) ? was ?? DEFAULT_AWARENESS : null
+  target?.kind === 'moment' || target?.kind === 'scene' || target?.kind === 'act' ? was ?? DEFAULT_AWARENESS : null
 
 // Place a plotpoint on a chapter, act, scene or moment. Nothing happens for anything else, for a target it is already on, or at the limit.
 export function placeValue(
@@ -105,72 +97,13 @@ export function unplace(nodes: PlotNode[], pointId: string, placementId: string)
   ))
 }
 
-// Step one placement's awareness to the next of the four. It has one only on a moment.
+// Step one placement's awareness to the next of the four. It has none on a chapter.
 export function cycleAwareness(nodes: PlotNode[], pointId: string, placementId: string): PlotNode[] {
   return changePoint(nodes, pointId, point => {
     const placement = placementsOf(point).find(p => p.id === placementId)
     if (!placement?.awareness) return point
     const awareness = awarenessNext(placement.awareness)
     return { ...point, placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, awareness } : p)) }
-  })
-}
-
-// Pin one placement on a moment to one of its paragraphs (counted from 0, as the Preview counts them), or unpin it (null). A placement that is
-// not on a moment has no paragraph.
-// A pin is on one sentence (the four consoles, R5): `sentence` of paragraph `paragraph`, counted from 0 (a paragraph's first when not given); null
-// takes the pin away.
-export function pinPlacement(nodes: PlotNode[], pointId: string, placementId: string, paragraph: number | null, outlineById: Map<string, OutlineNode>, sentence = 0): PlotNode[] {
-  return changePoint(nodes, pointId, point => {
-    const placement = placementsOf(point).find(p => p.id === placementId)
-    const nextSentence = paragraph === null ? null : sentence
-    if (!placement || (placement.paragraphIndex === paragraph && (placement.sentenceIndex ?? null) === nextSentence)) return point
-    if (paragraph !== null && outlineById.get(placement.targetId)?.kind !== 'moment') return point
-    return { ...point, placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, paragraphIndex: paragraph, sentenceIndex: nextSentence } : p)) }
-  })
-}
-
-// The Draft's paragraph tools moved, split or joined paragraphs: every placement pinned to a paragraph goes where `follow` says its paragraph
-// went (`follow` is paragraphs.ts's: a moment and a paragraph before, the same after). A pinned placement that lands on a moment its plotpoint
-// is already on is one with the one there (which takes its paragraph if it had none). Placements not pinned stay on their moments.
-export function followParagraphs(nodes: PlotNode[], follow: (at: { momentId: string; paragraph: number; sentence: number }) => { momentId: string; paragraph: number; sentence: number }): PlotNode[] {
-  let changed = false
-  const next = nodes.map(point => {
-    if (point.kind !== 'plotpoint') return point
-    const have = placementsOf(point)
-    if (!have.some(p => p.paragraphIndex != null)) return point
-    let placements = have
-    for (const placement of have) {
-      if (placement.paragraphIndex == null) continue
-      const sentence = placement.sentenceIndex ?? 0
-      const to = follow({ momentId: placement.targetId, paragraph: placement.paragraphIndex, sentence })
-      if (to.momentId === placement.targetId && to.paragraph === placement.paragraphIndex && to.sentence === sentence) continue
-      const there = placements.find(p => p.targetId === to.momentId && p.id !== placement.id)
-      placements = there
-        ? placements.filter(p => p.id !== placement.id).map(p => (p.id === there.id && p.paragraphIndex == null ? { ...p, paragraphIndex: to.paragraph, sentenceIndex: to.sentence } : p))
-        : placements.map(p => (p.id === placement.id ? { ...p, targetId: to.momentId, paragraphIndex: to.paragraph, sentenceIndex: to.sentence } : p))
-    }
-    if (placements === have) return point
-    changed = true
-    return { ...point, placements }
-  })
-  return changed ? next : nodes
-}
-
-// Outline nodes are going: a placement on one of them falls back to `fallbackId` (the chapter around it) when it has one and the plotpoint is
-// not already there, and goes otherwise.
-export function retargetPlacements(nodes: PlotNode[], removed: Set<string>, fallbackId: string | null, outlineById: Map<string, OutlineNode>): PlotNode[] {
-  const fallback = fallbackId ? outlineById.get(fallbackId) : undefined
-  const affected = (point: PlotNode) => point.kind === 'plotpoint' && placementsOf(point).some(p => removed.has(p.targetId))
-  if (!nodes.some(affected)) return nodes
-  return nodes.map(point => {
-    if (!affected(point)) return point
-    const placements: PlotPlacement[] = []
-    for (const p of placementsOf(point)) {
-      if (!removed.has(p.targetId)) { placements.push(p); continue }
-      if (!fallback || placements.some(q => q.targetId === fallback.id) || placementsOf(point).some(q => q.targetId === fallback.id)) continue
-      placements.push({ ...p, targetId: fallback.id, paragraphIndex: null, awareness: awarenessOn(fallback, null) })
-    }
-    return { ...point, placements }
   })
 }
 

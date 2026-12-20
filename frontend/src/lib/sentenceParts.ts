@@ -1,5 +1,5 @@
-// A sentence's words, phrases and clauses, by the dictionary (the four consoles, R7: api/dictionaryApi.ts; AUI > Configuration > Dictionary), for
-// Review's click to flag: a click on a word chooses the word, the next click on it its phrase, then its clause, then the sentence (R8). Pure.
+// A sentence's words, phrases and clauses, by the dictionary (api/dictionaryApi.ts; AUI > Configuration > Dictionary, where a
+// sentence is tried on it). Pure.
 //
 // - Words are runs of letters, digits, apostrophes and inner hyphens; each takes the parts of speech the dictionary gives it (none when it is not
 //   there).
@@ -96,43 +96,6 @@ export function sentenceParts(text: string, dictionary: Dictionary | null): Sent
   const clauses = clausesOf(text, words, dictionary?.clauses ?? null)
   const phrases = dictionary ? phrasesOf(words, clauses, dictionary.phrases) : []
   return { words, clauses, phrases }
-}
-
-const spanOf = (text: string): Span => {
-  const start = text.length - text.trimStart().length
-  return { start, end: text.trimEnd().length }
-}
-
-// What a click at `offset` chooses, level by level: the word, the smallest phrase that holds it (and more than it), its clause, the sentence. A
-// level that is no bigger than the one before (a one-word clause, no phrase) is left out, so the cycle goes on to the next that exists.
-export function choicesAt(text: string, offset: number, dictionary: Dictionary | null): Choice[] {
-  const { words, clauses, phrases } = sentenceParts(text, dictionary)
-  const sentence: Choice = { level: 'sentence', label: 'Sentence', ...spanOf(text) }
-  const wi = words.findIndex(w => offset >= w.start && offset <= w.end)
-  if (wi < 0) return [sentence]
-  const word = words[wi]
-  const out: Choice[] = [{ level: 'word', label: word.parts.length > 0 ? `Word (${partNames(word.parts, dictionary)})` : 'Word', start: word.start, end: word.end }]
-  const holding = phrases.filter(p => p.first <= wi && wi <= p.last && p.last > p.first)
-    .sort((a, b) => (a.last - a.first) - (b.last - b.first) || dictionaryOrder(dictionary, a.typeId) - dictionaryOrder(dictionary, b.typeId))
-  if (holding[0]) out.push({ level: 'phrase', label: holding[0].name, start: holding[0].start, end: holding[0].end })
-  const clause = clauses.find(c => c.first <= wi && wi <= c.last)
-  if (clause) out.push({ level: 'clause', label: 'Clause', start: clause.start, end: clause.end })
-  out.push(sentence)
-  return out.filter((c, i) => i === 0 || (c.end - c.start) > (out[i - 1].end - out[i - 1].start))
-}
-
-// The next choice for a click at `offset`, after `current` (the cycle comes round to the word after the sentence; a click on another word starts it
-// again there).
-export function nextChoice(text: string, offset: number, current: Choice | null, dictionary: Dictionary | null): Choice {
-  const choices = choicesAt(text, offset, dictionary)
-  if (!current) return choices[0]
-  const i = choices.findIndex(c => c.level === current.level && c.start === current.start && c.end === current.end)
-  return i < 0 ? choices[0] : choices[(i + 1) % choices.length]
-}
-
-function dictionaryOrder(dictionary: Dictionary | null, typeId: string): number {
-  const i = dictionary?.phrases.findIndex(p => p.id === typeId) ?? -1
-  return i < 0 ? Infinity : i
 }
 
 export function partNames(parts: string[], dictionary: Dictionary | null): string {

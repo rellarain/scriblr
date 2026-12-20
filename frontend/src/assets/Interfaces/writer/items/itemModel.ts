@@ -126,31 +126,6 @@ function here(item: ItemDoc, items: ItemDoc[], points: StoryPoint[], pointId: st
 // What a scene is to its items: its point of the story, the characters in it ("char:<id>" refs) and its place ("place:<mapId>/<id>", null when it has none).
 export interface SceneSetting { pointId: string; cast: string[]; place: string | null }
 
-// The items in a scene: those a character in it has there, or that are kept at its place (also inside something they have), and those a holding starts at it (they change
-// hands there), in the library's order.
-export function itemsInScene(items: ItemDoc[], points: StoryPoint[], scene: SceneSetting): ItemHere[] {
-  const out: ItemHere[] = []
-  for (const item of items) {
-    const found = here(item, items, points, scene.pointId, h => h.holders.some(r => r === scene.place || scene.cast.includes(r)))
-    if (found) out.push(found)
-    else if (item.holdings.some(h => h.at === scene.pointId)) out.push({ item, amount: null, inside: [] })
-  }
-  return out
-}
-
-// The items of a chapter: those in any of its scenes, each with the scenes it is in (their point ids, in the order given).
-export function itemsInScenes(items: ItemDoc[], points: StoryPoint[], scenes: SceneSetting[]): Array<{ item: ItemDoc; scenes: string[] }> {
-  const byId = new Map<string, { item: ItemDoc; scenes: string[] }>()
-  for (const scene of scenes) {
-    for (const { item } of itemsInScene(items, points, scene)) {
-      const row = byId.get(item.id) ?? { item, scenes: [] }
-      row.scenes.push(scene.pointId)
-      byId.set(item.id, row)
-    }
-  }
-  return items.filter(i => byId.has(i.id)).map(i => byId.get(i.id)!)
-}
-
 // The items kept at a place ("place:<mapId>/<id>") at a point (the end of the story when null), also those inside something kept there.
 export function itemsAtPlace(items: ItemDoc[], points: StoryPoint[], place: string, pointId: string | null): ItemHere[] {
   return items.flatMap(item => { const found = here(item, items, points, pointId, h => h.holders.includes(place)); return found ? [found] : [] })
@@ -164,93 +139,6 @@ export function countsAtPlaces(items: ItemDoc[], points: StoryPoint[], pointId: 
     for (const p of places) counts.set(p, (counts.get(p) ?? 0) + 1)
   }
   return counts
-}
-
-// Item names in a text: the words that link to an item. Each item is found by its name (with or without "the", "a" or "an"), by the name up to a "for", "of", "from",
-// "to", "with", a comma or a bracket ("Sealed letter" for "Sealed letter for the Harbourmaster"), in the singular or the plural, and by the last word of that ("letter").
-// The last word only links when no other item has it; a name is the first item's that has it. Shorter than three letters is never a key.
-const ARTICLE = /^(?:the|a|an)\s+/i
-const CUT = /\s+(?:for|of|from|to|with)\s+|\s*[(,:;]/i
-const otherNumber = (word: string): string => (/ss$/i.test(word) ? `${word}es` : /s$/i.test(word) && word.length > 3 ? word.slice(0, -1) : `${word}s`)
-
-export function nameKeys(items: Array<Pick<ItemDoc, 'id' | 'name'>>): Map<string, string> {
-  const strong = new Map<string, string>()
-  const weak = new Map<string, Set<string>>()
-  const add = (map: Map<string, string>, key: string, id: string) => { const k = key.toLowerCase(); if (k.length >= 3 && !map.has(k)) map.set(k, id) }
-  for (const { id, name } of items) {
-    const whole = name.trim().replace(/\s+/g, ' ')
-    if (!whole) continue
-    const bare = whole.replace(ARTICLE, '')
-    add(strong, whole, id)
-    add(strong, bare, id)
-    const head = bare.split(CUT)[0].trim().replace(ARTICLE, '')
-    const words = head.split(' ')
-    const last = words[words.length - 1]
-    if (!head) continue
-    add(strong, head, id)
-    add(strong, [...words.slice(0, -1), otherNumber(last)].join(' '), id)
-    if (words.length > 1) {
-      for (const w of [last, otherNumber(last)]) {
-        const k = w.toLowerCase()
-        if (/^[\p{L}][\p{L}'’-]{2,}$/u.test(w)) weak.set(k, (weak.get(k) ?? new Set()).add(id))
-      }
-    }
-  }
-  const keys = new Map(strong)
-  for (const [k, ids] of weak) if (ids.size === 1 && !strong.has(k)) keys.set(k, [...ids][0])
-  return keys
-}
-
-export interface Mention { start: number; end: number; id: string }
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-// Where the items' names are in a text, longest first where two would overlap.
-export function findMentions(text: string, keys: Map<string, string>): Mention[] {
-  if (keys.size === 0 || !text) return []
-  const words = [...keys.keys()].sort((a, b) => b.length - a.length).map(k => escape(k).replace(/ /g, '\\s+'))
-  const re = new RegExp(`(?<![\\p{L}\\p{N}'’])(?:${words.join('|')})(?![\\p{L}\\p{N}])`, 'giu')
-  const out: Mention[] = []
-  for (const m of text.matchAll(re)) {
-    const id = keys.get(m[0].toLowerCase().replace(/\s+/g, ' '))
-    if (id && m.index !== undefined) out.push({ start: m.index, end: m.index + m[0].length, id })
-  }
-  return out
-}
-
-// The words around a name: its sentence, cut to about `room` letters on each side (with an ellipsis where it is cut).
-export function quoteAround(text: string, start: number, end: number, room = 40): string {
-  let s = start
-  while (s > 0 && !/[.!?\n]/.test(text[s - 1])) s -= 1
-  let e = end
-  while (e < text.length && !/[.!?\n]/.test(text[e])) e += 1
-  if (e < text.length && text[e] !== '\n') e += 1
-  const from = Math.max(s, start - room), to = Math.min(e, end + room)
-  return `${from > s ? '…' : ''}${text.slice(from, to).trim()}${to < e ? '…' : ''}`
-}
-
-// A name in the draft that no holding places in its scene: the item, the scene, and the words around its first mention there.
-export interface Spotted { item: ItemDoc; pointId: string; quote: string }
-
-// The names in each scene's text (its moments' bodies) of items that are not in the scene (see itemsInScene) and not set aside there, once each, in the scenes' order.
-export function spottedIn(items: ItemDoc[], points: StoryPoint[], scenes: SceneSetting[], texts: Map<string, string[]>, keys: Map<string, string>): Spotted[] {
-  const out: Spotted[] = []
-  if (keys.size === 0) return out
-  const byId = new Map(items.map(i => [i.id, i]))
-  for (const scene of scenes) {
-    const bodies = texts.get(scene.pointId) ?? []
-    if (bodies.length === 0) continue
-    const placed = new Set(itemsInScene(items, points, scene).map(x => x.item.id))
-    const seen = new Set<string>()
-    for (const text of bodies) {
-      for (const m of findMentions(text, keys)) {
-        const item = byId.get(m.id)
-        if (!item || placed.has(m.id) || seen.has(m.id) || (item.setAside ?? []).includes(scene.pointId)) continue
-        seen.add(m.id)
-        out.push({ item, pointId: scene.pointId, quote: quoteAround(text, m.start, m.end) })
-      }
-    }
-  }
-  return out
 }
 
 // The items a holder has had at any time, each with the first point they got it at (null: from the start) and whether they have it at the end of the story.

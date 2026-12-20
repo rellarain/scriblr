@@ -10,8 +10,6 @@ import type { TileMode } from '../columns'
 import { AssignProvider } from '../plot/assignTool'
 import OutlineTile from './OutlineTile'
 
-vi.mock('../../../../../features', () => ({ V2_FEATURES: false, BOOKCASE: true }))
-
 // The Outline tile on the real workspace.
 
 const on = (node: OutlineNode, over: Partial<OutlineNode>): OutlineNode => ({ ...node, ...over })

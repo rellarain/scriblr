@@ -29,7 +29,7 @@ function timeline() {
 }
 const blocks = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
 
-describe('the Outline console\'s Timeline tile (SL7)', () => {
+describe('the Outline\'s Timeline', () => {
   it('puts the dated chapters in story order, linked systems together, with the axes of both systems', () => {
     timeline()
     expect(blocks('Story order: The Tidal Reckoning')).toEqual([

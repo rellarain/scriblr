@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CharacterDoc, OutlineNode } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { charactersBackend } from '../../../../test/charactersBackend'
-import { SceneCast } from './SceneCast'
 import CharactersConsole from './CharactersConsole'
 import { buildCharacterFile } from './charFile'
 import { lookOf, lookOfPortrait } from './creator/look'
@@ -106,7 +105,7 @@ describe('the cast section', () => {
   })
 })
 
-describe('where they appear, and who is in a scene', () => {
+describe('where they appear', () => {
   it('tags a character on a scene from the story section, and takes the tag off', async () => {
     const { backend, user } = await openConsole()
     await goto(user, 'Story')
@@ -119,43 +118,6 @@ describe('where they appear, and who is in a scene', () => {
     expect(screen.queryByRole('button', { name: /Take them out of/ })).not.toBeInTheDocument()
   })
 
-  it('shows the heads of the characters tagged on a scene, read only', async () => {
-    charactersBackend([person('chr_a', 'Ada', 0, { appearances: ['s1'] }), person('chr_b', 'Bram', 1)])
-    render(<SceneCast projectId="p1" nodeId="s1" />)
-    const group = await screen.findByRole('group', { name: 'Characters in this scene' })
-    expect(within(group).getByText('Ada')).toBeInTheDocument()
-    expect(within(group).queryByText('Bram')).not.toBeInTheDocument()
-    expect(within(group).queryByRole('button')).not.toBeInTheDocument()
-  })
-
-  it('shows nothing when nobody is in the scene and it cannot be edited', async () => {
-    charactersBackend(trio())
-    const { container } = render(<SceneCast projectId="p1" nodeId="s1" />)
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
-  })
-
-  it('tags and untags from the scene card, saving the character at once', async () => {
-    const backend = charactersBackend(trio())
-    const user = userEvent.setup()
-    render(<SceneCast projectId="p1" nodeId="s1" editable />)
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Tag a character in this scene' }), 'chr_b')
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend)).toMatchObject({ id: 'chr_b', appearances: ['s1'] })
-    await user.click(await screen.findByRole('button', { name: 'Take Bram out of this scene' }))
-    await waitFor(() => expect(puts(backend)).toHaveLength(2))
-    expect(lastPut(backend).appearances).toEqual([])
-  })
-
-  it('says so when the tag could not be saved, and puts it back', async () => {
-    const backend = charactersBackend(trio())
-    const user = userEvent.setup()
-    render(<SceneCast projectId="p1" nodeId="s1" editable />)
-    const select = await screen.findByRole('combobox', { name: 'Tag a character in this scene' })
-    backend.failNext('/projects/p1/characters/chr_a', 500, 'no')
-    await user.selectOptions(select, 'chr_a')
-    expect(await screen.findByText('That could not be saved.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Take Ada out of this scene' })).not.toBeInTheDocument()
-  })
 })
 
 describe('character files in the console', () => {

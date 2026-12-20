@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { accountDisplayName, setAccountProfile, useAccount } from '../../../../account/accountStore'
 import { TEMPLATE_PARTS, type TemplatePart, type TemplateSummary } from '../../../../api/templatesApi'
+import { V2_FEATURES } from '../../../../features'
 import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from '../../../icons'
+import ReadersPanel from '../ReadersPanel'
 import type { TemplatesTool } from './useTemplates'
 
 const label = (id: TemplatePart) => TEMPLATE_PARTS.find(p => p.id === id)!.label
@@ -95,6 +97,7 @@ export default function WriterSettings({ tool, projects, open }: { tool: Templat
           : projects.length > 0 && <div><button type="button" className="bkBtn" onClick={() => setMaking(true)}><PlusIcon size={14} /> Save a project as a template</button></div>}
         {tool.error && <p role="alert">{tool.error}</p>}
       </section>
+      {V2_FEATURES && <ReadersPanel />}
     </div>
   )
 }

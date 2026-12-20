@@ -1,7 +1,7 @@
-import type { OutlineNode, PlotNode } from '../../../../api/types'
+import type { OutlineNode } from '../../../../api/types'
 import type { ChildIndex } from '../outlineTree'
 
-// Pure helpers behind the Outline console's cards and the Draft's boxes: numbering, and the scenes of each
+// Pure helpers behind the Outline's rows and the Draft's page: numbering, and the scenes of each
 // chapter (a scene inherits its Location / Time / Action from the scenes before it in its chapter).
 
 export interface OutlineNumbers {
@@ -59,7 +59,3 @@ export function structureOfBook(index: ChildIndex, bookId: string): BookStructur
   walkBook(bookId)
   return { numbers, totalsOfChapter, scenesOfChapter, chapterOf }
 }
-
-// "1 act", "2 acts".
-export const stat = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
-

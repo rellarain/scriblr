@@ -10,8 +10,8 @@ import MiniCard from './MiniCard'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-// The Writer minimized (the shell round, SH2; its tile's body, SR6): the Writer Dashboard as a bar (the projects and books), then a card per project, each its shelf
-// of series dividers and book spines in the project's colour, as the Dash shows them. A project (or one of its books) opens the Writer on it.
+// The Writer minimized (the shell round, SH2; its tile's body, SR6): the bookcase as a bar (the projects and books), then a card per project, each its shelf
+// of series dividers and book spines in the project's colour, as the bookcase shows them. A project (or one of its books) opens the Writer on it.
 function WriterMini({ onOpenProject }: { onOpenProject: (projectId: string) => void }) {
   const [overview, setOverview] = useState<ProjectOverview[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +31,7 @@ function WriterMini({ onOpenProject }: { onOpenProject: (projectId: string) => v
   return (
     <MiniCard id="writer" title="Writer" summary={overview ? plural(projects.length, 'project') : undefined}>
       <div className="miniDash">
-        <b>Writer Dashboard</b>
+        <b>Bookcase</b>
         <span>{overview ? `${plural(projects.length, 'project')} · ${plural(books, 'book')}` : error ?? 'Loading…'}</span>
       </div>
       {shelves.map(({ o, groups }) => {

@@ -3,12 +3,10 @@
 
 .wr {
   // ---------------------------------------------------------------- flat and square (the Writer's levels)
-  .wrLevel, .wrDraftStats, .wrActCard, .wrSceneCard, .wrMomentCard, .wrFreeCard--readonly,
-  .wrPointTile, .wrParentTag, .wrOutlineInput, .wrSceneField, .wrDraftText, .wrField,
-  .wrSmallBtn, .wrIconBtn, .wrDropGap { border-radius: var(--radius-none); }
+  .wrLevel, .wrDraftStats, .wrSceneField, .wrField, .wrSmallBtn, .wrIconBtn { border-radius: var(--radius-none); }
 
   // Fields on the Outline panel's own (dark) colour.
-  .wrLevel--outline .wrField, .wrLevel--outline .wrGoalInput input { color: var(--on-accent); background: var(--ov-sink-2); &::placeholder { color: color-mix(in srgb, var(--on-accent) 55%, transparent); } }
+  .wrLevel--outline .wrField { color: var(--on-accent); background: var(--ov-sink-2); &::placeholder { color: color-mix(in srgb, var(--on-accent) 55%, transparent); } }
   .wrLevel--outline .wrField option { color: black; }
   .wrDraftStats { background: var(--wr-frame-1); }
 }

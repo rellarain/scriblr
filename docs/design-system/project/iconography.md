@@ -6,9 +6,9 @@ Every icon is a component in `frontend/src/assets/icons/index.tsx`, drawn by one
 
 | Size | Where |
 |---|---|
-| 14 | a tile's title bar, chevrons in a row |
-| 16 | small buttons, the formatted copy's segmented tool switch (Reaction, Flag, Footnote, Export), the Draft page's Items and Review buttons, level toggles |
-| 18 | header tabs and quick actions (a 30 x 30 button) |
+| 14 | a tile's head and its tools, small buttons with words |
+| 16 | buttons in a header, hearts in the popup, level toggles |
+| 18 | the rails' buttons, a level's header tabs (a 30 to 32px button) |
 | 21 | the default, when no size is given |
 | 32 and up | only in this system's own pages |
 
@@ -18,7 +18,7 @@ An icon is never smaller than 13 (the grip) and never coloured on its own: it ta
 
 | Group | Icons |
 |---|---|
-| Writing | `book-face`, `pencil`, `outline` (boxes in boxes), `plot` (its levels, indented), `draft` (a quill), `revision` (stacked pages with a caret), `folder` (a project), `arc`, `sentence`, `page`, `pages`, `bookmark`, `reaction`, `flag`, `export`, `save`, `restore`, `pin` (a pushpin: a plotpoint pinned to a sentence), `split-paragraph`, `move-to`, `stamp` (the Maps console's Place a shape, and the admin's map Shapes; it was the outline templates' until the four consoles) |
+| Writing | `book-face`, `pencil`, `outline` (boxes in boxes), `plot` (its levels, indented), `draft` (a quill), `revision` (stacked pages with a caret), `folder` (a project), `arc`, `sentence`, `page`, `pages`, `bookmark`, `reaction`, `flag`, `export`, `save`, `restore`, `pin` (a pushpin: a plotpoint pinned to a sentence), `split-paragraph`, `move-to`, `stamp` (the Maps console's Place a shape, and the admin's map Shapes) |
 | Header tabs | `calendar`, `checkbox`, `bar-chart`, `list`, `clock`, `gear`, `help`, `info`, `layout-mini`, `layout-midi`, `layout-max`, `book-open` |
 | Actions | `plus`, `close`, `search`, `trash`, `grip`, `swap`, `expand`, `chevron-right`, `chevron-down`, `chevron-left`, `check` |
 | Time of day | `sunrise`, `sun`, `sunset`, `moon` |
@@ -32,14 +32,8 @@ A reaction on a sentence is one glyph per level, never a stack (`ReactionHeartIc
 
 | Level | Like | Dislike |
 |---|---|---|
-| 1 | a heart outline | an outline with a straight line down its middle |
-| 2 | two concentric outlines | two separate outlined halves |
-| 3 | a filled heart | two separate filled halves |
+| 1 | a heart outline | an outline with a crack down it |
+| 2 | the outline, filled halfway | two outlined halves, broken apart |
+| 3 | a filled heart | two filled halves, falling apart |
 
-The heart takes `paper-like` or `paper-dislike`, fitted to read on its bar; the bar's fill gets stronger with the level (saturation 30, 62, 96 for a like, 26, 58, 92 for a dislike). Level 0 is a `+` or `-` on a dashed outline.
-
-## Rules
-
-- Use an existing icon before drawing one. Draw new ones on the same grid, stroke and caps, and add them to `icons/index.tsx`; `npm run design-system` exports them.
-- An icon-only button needs an `aria-label` and a `title`; the label names the action ("Write chapter 1", "Search this tab"), not the picture.
-- Don't pair an icon with a colour that carries meaning on its own: the state is in the icon's shape or wash (a pressed tab), the colour only follows the zone.
+On a page to read, a heart stands in the left margin beside its sentence, in the page's like or dislike colour (`--bk-like`, `--bk-dislike`), fitted to read on it. In the popup the six are buttons in the ink, the chosen one on the user's accent.

@@ -1,19 +1,24 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { OutlineNode, PlotNode } from '../../../../../api/types'
+import { V2_FEATURES } from '../../../../../features'
 import { BagIcon, ClockIcon, CloseIcon, MapIcon, PlusIcon, UserIcon } from '../../../../icons'
 import HueSlider from '../../HueSlider'
+import BookPublish from '../../outline/BookPublish'
 import { DraftStats } from '../../outline/DraftStats'
 import { PreviewFormatFields } from '../../outline/PreviewFormatFields'
 import { nodeLabel } from '../../plotTree'
+import { PublishControl } from '../../PublishControl'
 import { SceneTime } from '../../SceneTime'
 import { AutoTextarea, DeleteControl } from '../../shared'
 import { formatTime, hasTime, systemForBook, type TimeValue } from '../../timeSystem'
+import { usePublications } from '../../usePublications'
 import NodeFlags from '../NodeFlags'
 import { LINE_LEVELS, chaptersOf, linesAt } from '../plot/assigning'
 import { placeName } from '../plot/assignTool'
 import { nodeLook } from '../plot/plotLook'
 import { STATUSES, STATUS_NAME } from './chapterStatus'
 import { KIND_NAME } from './levels'
+import { useDraftsHold } from '../draft/DraftsProvider'
 import { castIn, insideOf, placeLines, placesBelow, pointsIn, timesBelow } from './settingsUp'
 import StatusMark from './StatusMark'
 import type { OutlineDesk } from './useOutlineDesk'
@@ -149,6 +154,20 @@ function StatusField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
   )
 }
 
+// Publishing a chapter (held back: features.ts): its text is saved first, and a dated copy of it kept.
+function ChapterPublish({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
+  const drafts = useDraftsHold(), p = usePublications(d.w.activeProjectId, node.id), last = p.publications[0]
+  return (
+    <Field name="Publishing">
+      <div className="bkRow bkRow--wrap">
+        <PublishControl disabled={d.words(node.id) === 0} busy={p.publishing} title="Keep a dated copy of this chapter for its readers" onPublish={() => drafts.current.flush().then(p.publish)} />
+        <span className="bkSoft">{last ? `Last published ${new Date(last.publishedAt).toLocaleDateString()}` : 'Not published yet'}</span>
+      </div>
+      {p.error && <p role="alert">{p.error}</p>}
+    </Field>
+  )
+}
+
 function Fold({ name, children }: { name: string; children: () => ReactNode }) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -176,11 +195,13 @@ export default function NodeForm({ d, node }: { d: OutlineDesk; node: OutlineNod
       {LINE_LEVELS.includes(node.kind) && <WordsField d={d} node={node} />}
       {node.kind === 'series' && <div className="bkFields"><GoalInput label="Number of books" value={node.bookCountTarget} onChange={bookCountTarget => set({ bookCountTarget })} /></div>}
       {node.kind === 'chapter' && <StatusField d={d} node={node} />}
+      {V2_FEATURES && node.kind === 'chapter' && <ChapterPublish d={d} node={node} />}
       {node.kind === 'book' && (
         <>
           {systems.length > 1 && <label className="bkField"><span>Time system</span><select value={node.timeSystemId ?? ''} onChange={e => set({ timeSystemId: e.target.value || null })}><option value="">The project&rsquo;s first</option>{systems.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
           <Fold name="Stats">{() => <DraftStats book={node} chapters={chaptersOf(ix, node.id)} nodeWords={Object.fromEntries([node, ...inside].map(n => [n.id, d.words(n.id)]))} settings={w.activeProject?.settings} />}</Fold>
           <Fold name="Page formatting">{() => <PreviewFormatFields w={w} book={node} />}</Fold>
+          {V2_FEATURES && <Fold name="Publish">{() => <BookPublish projectId={w.activeProjectId} bookId={node.id} />}</Fold>}
         </>
       )}
       <div className="bkRow bkRow--top">

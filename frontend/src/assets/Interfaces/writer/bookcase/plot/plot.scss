@@ -44,6 +44,8 @@
     .bkPTool { width: 24px; height: 24px; opacity: 0; &:focus-visible, &[aria-expanded='true'] { opacity: 1; } }
     &:hover .bkPTool { opacity: 1; }
   }
+  // A link chip's hue is blended over what is right behind it (_plot.scss): where its row has no ground of its own, it brings one.
+  .bkPRow--apart .wrLinkChip, .bkNode > .bkChips .wrLinkChip { background: var(--bk-inner); }
   .bkChev { flex: 0 0 20px; height: 24px; display: grid; place-items: center; }
   .bkPName { display: inline; padding: 3px 0; font-size: var(--text-ui); line-height: 18px; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
   .bkPFlag { display: inline-flex; margin-left: 6px; vertical-align: middle; }

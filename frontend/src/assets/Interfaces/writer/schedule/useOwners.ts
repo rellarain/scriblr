@@ -3,14 +3,15 @@ import { emptyPlanner, normalizePlanner, type Planner } from '../../../../lib/fa
 import { currentOf } from '../../../../lib/goalFacts'
 import type { FacetActivityData } from '../../../../lib/facets'
 import type { ProjectFacts } from '../../../../lib/goalFacts'
-import { goalProgress } from '../../../../lib/projection'
+import { goalProgress, type GoalProgress } from '../../../../lib/projection'
 import { useStoredState } from '../shared'
-import type { OwnedProgress } from './GoalsCard'
-import type { ScheduleOwner } from './ScheduleCard'
 import type { ScheduleData } from './useSchedule'
 
-// Who owns the plan in a console: each project in its scope, and at the Dash the account too (its planner is kept in the settings store, free JSON, so
-// every console of the Dash reads and writes the one copy). Shared by the Schedule and the Project consoles.
+// Who owns a plan: each project in scope, and in the bookcase's Schedule the account too (its planner is kept in the settings store, free JSON, so everything
+// that shows it reads and writes the one copy).
+
+export interface ScheduleOwner { id: string; label: string; projectId: string | null; planner: Planner; setPlanner: (p: Planner) => void }
+export interface OwnedProgress { ownerId: string; p: GoalProgress }
 
 export const ACCOUNT_OWNER = 'account'
 
@@ -24,7 +25,7 @@ export function useOwners(scope: 'dash' | 'project', projectIds: string[], title
   return { owners, account, setAccount }
 }
 
-// Every owner's goals with their progress: at the Dash, the account's and each project's, each read against its own project (the account's against them all).
+// Every owner's goals with their progress: the account's and each project's, each read against its own project (the account's against them all).
 export function ownedProgress(owners: ScheduleOwner[], facts: ProjectFacts[], data: FacetActivityData, today: string): OwnedProgress[] {
   return owners.flatMap(o => o.planner.goals.map(g => ({
     ownerId: o.id,

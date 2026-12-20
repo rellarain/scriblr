@@ -135,7 +135,11 @@ def test_the_overview_has_each_shelfs_two_bars(client: TestClient) -> None:
     ]
     client.put(f"/api/projects/{pid}/plot", json={"nodes": plot})
     shelf = next(o for o in client.get("/api/projects/overview").json() if o["index"]["projectId"] == pid)
+    # What is written in a book outside its chapters is the book's too, on its spine as on the shelf.
     assert shelf["words"] == {"done": 5, "total": 1000}
+    assert shelf["progress"]["b1"]["words"] == {"done": 5, "total": 1000}
+    counts = client.get(f"/api/projects/{pid}/analytics").json()
+    assert (counts["nodeWordCounts"]["b1"], counts["nodeWordCounts"]["c1"], counts["nodeWordCounts"]["free"]) == (5, 3, 2)
     assert [(p["id"], p["hue"], p["placed"], p["total"]) for p in shelf["plotlines"]] == [("l1", 40, 1, 2), ("l2", 40, 0, 1)]
 
 def test_a_projects_shelf_is_what_the_overview_says_of_it(client: TestClient) -> None:

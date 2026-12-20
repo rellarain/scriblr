@@ -1,8 +1,11 @@
 from datetime import datetime, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.storage.schema import SCHEMA_VERSION
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def _today() -> str:

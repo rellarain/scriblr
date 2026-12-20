@@ -3,8 +3,8 @@ import { emptyDay, emptyPlanner, type DayTotals, type FacetActivityData, type Mo
 import { planStore } from './planStore'
 import { getFacetActivity, getPlanner, getTicks, putTicks } from './scheduleApi'
 
-// What the Schedule console reads: the activity and the planner of each project in its scope (one project at the Project level, all at the Dash),
-// the activity added together. The planners are the ones every console shares (planStore): a planner is saved a moment after its last change.
+// What the Schedule reads: the activity and the planner of each project in its scope (the open one, or all of them), the activity added together.
+// The planners are the ones every part shares (planStore): a planner is saved a moment after its last change.
 
 // The machine's own day, as the backend counts days.
 export const localToday = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }

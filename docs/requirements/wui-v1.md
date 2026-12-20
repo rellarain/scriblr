@@ -10,6 +10,8 @@ Everything in the WUI section of the feature inventory ([`scrilbrPlan.md`](../..
 
 ## Dash (Shelves console)
 
+> Replaced 2026-12-20 by [The Writer as a bookcase](#the-writer-as-a-bookcase-interview-2026-12-19-and-2026-12-20). Kept as the record of what was asked then.
+
 | Tile | Today | Version 1 |
 |---|---|---|
 | Schedule (goals, agenda, backlog, analytics) | built | as built |
@@ -19,6 +21,8 @@ Everything in the WUI section of the feature inventory ([`scrilbrPlan.md`](../..
 | Settings, Help | built | as built |
 
 ## Project (Shelf console)
+
+> Replaced 2026-12-20 by [The Writer as a bookcase](#the-writer-as-a-bookcase-interview-2026-12-19-and-2026-12-20). Kept as the record of what was asked then.
 
 | Tile | Today | Version 1 |
 |---|---|---|
@@ -151,6 +155,8 @@ Items was held back for WUI v2. The character creator's inventory needs it, so i
 
 ## The levels redesigned (interview, 2026-12-06)
 
+> Replaced 2026-12-20 by [The Writer as a bookcase](#the-writer-as-a-bookcase-interview-2026-12-19-and-2026-12-20). Kept as the record of what was asked then.
+
 From the shell round (`shell-v1.md`): **all four levels stay, redesigned**, in a round of their own after the shell. Its starting points are the 12/6 Mockup's WUI boards (the Shelves level: the Dashboard large and each project a card of series dividers and book spines; the Shelf level: the Dashboard a column and the project large, its details, its series and Plot) and the canvas's WUI page (Dash, Project, Outline and Draft each at Min, Mid or Max).
 
 - **Plot and Outline at the Project (Shelf) level.**
@@ -207,6 +213,8 @@ Slices PE0 to PE3 in the roadmap.
 
 ## Outline (Book console)
 
+> Replaced 2026-12-20 by [The Writer as a bookcase](#the-writer-as-a-bookcase-interview-2026-12-19-and-2026-12-20). Kept as the record of what was asked then.
+
 | Tile | Today | Version 1 |
 |---|---|---|
 | Book outline (arcs, chapters, acts, scenes, moments) | built | as built, plus **chapter templates** (the writer's own; see Outline templates) |
@@ -221,6 +229,8 @@ Slices PE0 to PE3 in the roadmap.
 Built (slice 5), in Book details (at Mid beside the book's cover, title, synopsis and counts; on the cover at Max): goals for the words, chapters, scenes and moments; the usual pace is the slower and the faster of the writer's last eight weeks of activity; without dates, "About 6 to 8 months at your usual pace" and when that is; with deadlines, a date for the book and for each arc (an arc's share of the word goal is its share of the chapters), each with the pace it needs and whether it is within reach; a timeline of the arcs one after another at that pace, with the dates on it.
 
 ## Draft and Preview (Page and Pages consoles)
+
+> Replaced 2026-12-20 by [The Writer as a bookcase](#the-writer-as-a-bookcase-interview-2026-12-19-and-2026-12-20). Kept as the record of what was asked then.
 
 | Tile | Today | Version 1 |
 |---|---|---|
@@ -242,6 +252,8 @@ Built (slice 5), in Book details (at Mid beside the book's cover, title, synopsi
 
 ## The four consoles (interview, 2026-12-09)
 
+> Replaced 2026-12-20 by [The Writer as a bookcase](#the-writer-as-a-bookcase-interview-2026-12-19-and-2026-12-20). Kept as the record of what was asked then.
+
 From the user's word ("combine all tiles in Outline and Plot … we shouldn't lose any features in this redesign"), five rounds of questions, and the mockup on the WUI v1 canvas's page **WUI: four consoles (12/9)** (13 boards), approved 2026-12-09. It replaces the Shelf level's consoles and the Book and Draft levels (above). Slices R1 to R9 in the roadmap.
 
 | Part | The four consoles |
@@ -258,7 +270,7 @@ From the user's word ("combine all tiles in Outline and Plot … we shouldn't lo
 
 ## The Writer as a bookcase (interview, 2026-12-19 and 2026-12-20)
 
-The user's word: the Writer "simplified with improved functionality", an outer **bookcase** (the writer) holding inner **shelves** (the projects), so a project is finished "in any order between plotting, outlining, and drafting". A multiphase interview, a clickable mockup (the canvas **WUI: the Writer as a bookcase**, the prototype and 24 boards, approved 2026-12-20) and a second interview before the build. It replaces the Dash, the four consoles and Review (above). It is built as B0 to B9 in the roadmap behind `BOOKCASE` in `frontend/src/features.ts`, and turned on at B9.
+The user's word: the Writer "simplified with improved functionality", an outer **bookcase** (the writer) holding inner **shelves** (the projects), so a project is finished "in any order between plotting, outlining, and drafting". A multiphase interview, a clickable mockup (the canvas **WUI: the Writer as a bookcase**, the prototype and 24 boards, approved 2026-12-20) and a second interview before the build. It replaces the Dash, the four consoles and Review (above). It was built as B0 to B9 in the roadmap and turned on 2026-12-20; a project is brought to it when it is first opened (file version 12), and the file as it was is kept beside it.
 
 ### The bookcase (the writer's level)
 
@@ -276,7 +288,7 @@ The user's word: the Writer "simplified with improved functionality", an outer *
 | Part | Decision |
 |---|---|
 | **Mini, top to bottom** | The draft's bar (words against the goal; in the alert colour past it); the plot's bar, **a segment for each plotline** in its hue, filling as its plotpoints are assigned; the title, pen name and number of books; the series dividers and the spines. Each opens its own component at max; a spine opens that book. The last arrangement comes back. |
-| **Open** | The two bars, then the title, **search**, the arrangements, Undo, Redo, Save and Close, then the tiles: **Project settings, Outline, Plot, Draft, Scratchpad**, each hidden, mini or max. A hidden one is a square button in the left rail. As many at max as fit; one dragged too narrow becomes mini. |
+| **Open** | The two bars, then the title, **search**, the arrangements, Undo, Redo, Save and Close, then the tiles: **Project settings, Outline, Plot, Draft, Scratchpad**, each hidden, mini or max. A hidden one is a square button in the left rail. As many at max as fit; one dragged too narrow becomes mini. Where a tile that is opened has no room, others are put away, the one last worked in last. |
 | **Arrangements** | Plotting, Outlining, Drafting and Reading, and the writer's own; the arrangement is kept for each project. |
 | **Following** | The Draft follows the Outline's choice; the Plot shows the plotlines that do not touch it unfilled. |
 | **Search** | One box over the plot, the outline, the draft and the notes and revisions; a result opens its place. |
@@ -321,7 +333,7 @@ The user's word: the Writer "simplified with improved functionality", an outer *
 
 ### What goes, and what is not in this build
 
-- **Goes**: Compare, the paragraph tools, linked and spotted item names, Review as a console.
+- **Goes**: Compare, the paragraph tools, linked and spotted item names, Review as a console. (With Review went its Undo of revisions, the choice of a word, its phrase and its clause by the AUI's dictionary, and a chapter's published copies, which come back with real readers. What was saved of them is kept.)
 - **Not in this build**: what's missing, quick capture, versions of a passage.
 
 ## Moved to a later version

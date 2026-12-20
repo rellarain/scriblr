@@ -4,6 +4,7 @@ plotpoint assignment, revision and publishing (the bottom bars) and the words wr
 from pathlib import Path
 
 from . import project_store as store
+from .analytics import draft_home
 from .schema import BookProgress, Measure, OutlineNode, PlotlineProgress, PlotNode, ProjectFile
 from .word_goals import book_goal
 
@@ -66,17 +67,14 @@ def progress_of(pf: ProjectFile) -> dict[str, BookProgress]:
     for moment_id in pf.index.manifest.draftMoments:
         if moment_id not in by_id:
             continue
-        chapter_id = _ancestor_of_kind(by_id, moment_id, "chapter")
-        if chapter_id is None:
+        kept = pf.drafts.get(draft_home(by_id, moment_id))
+        moment = kept.moments.get(moment_id) if kept else None
+        if moment is None:
             continue
-        for chapter_draft in (pf.drafts.get(chapter_id),):
-            moment = chapter_draft.moments.get(moment_id) if chapter_draft else None
-            if moment is None:
-                continue
-            current = by_id.get(moment_id)
-            while current is not None:
-                words_by_node[current.id] = words_by_node.get(current.id, 0) + moment.wordCount
-                current = by_id.get(current.parentId) if current.parentId else None
+        current = by_id.get(moment_id)
+        while current is not None:
+            words_by_node[current.id] = words_by_node.get(current.id, 0) + moment.wordCount
+            current = by_id.get(current.parentId) if current.parentId else None
 
     result: dict[str, BookProgress] = {}
     for book in (n for n in nodes if n.kind == "book"):

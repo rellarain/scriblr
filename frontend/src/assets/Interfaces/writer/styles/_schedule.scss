@@ -1,215 +1,22 @@
-// The Schedule console: Goals, Activity, the Schedule and its Backlog, Analytics and the Review, each a tile on a split grid (schedule/ScheduleConsole.tsx).
-// Colours are the level's tokens (the console's tiles on fill-3, white ink, cards one shade deeper on fill-4); the facets' own hues are --wr-f-<facet>, set on the console from the user's hues.
+// Parts of the schedule that others share: times and repeats, day chips, choices, icon buttons, the facets' icons. Colours are the level's tokens; the facets' own hues are
+// --wr-f-<facet>, set from the user's hues (schedule/ScheduleSettings.tsx).
 .wr {
-  --wr-cal-base: var(--level-wash);
-  // A calendar cell's width and height and the gap between cells: the Activity grid sets its own so that the whole calendar fits the tile (the cells are squished
-  // in height or width where it must).
-  --cw: 14px; --ch: 14px; --cg: var(--space-2);
-  // The grid's colour: the source of a cell's four shades (--cal-src) is the facet with the most activity that day (--wr-f-<facet>), else the accent hue.
-  --cal-src: #{'hsl(var(--color-accent-h) 90% 50%)'};
-  .wrSchedConsole { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column;
-    // The split grid takes the console's whole height (it is sized from this box), not the height its tiles would need; the settings column
-    // (PC1) runs beside it, the full height.
-    > .wrSchedSplit { flex: 1 1 0; }
-    > .wrSchedSplit > .sideSplitMain > .wrSplit { flex: 1 1 0; } }
-  // The console sits on the Dash (or Project) level, so it reads like the rest of the level: the tile's fill, white ink, cards one shade deeper, light fields.
-  // The tab-tile rules (level-tabs) already give the tile its ink and a small button its wash; this adds the console's own parts.
-  .wrSchedTileBody { padding: var(--space-6); overflow: auto; font-size: var(--text-field); line-height: 1.45;
-    .wrField { background: var(--level-input); color: var(--level-input-ink); border-radius: var(--radius-input); font-size: var(--text-field); &::placeholder { color: var(--level-input-hint); } }
-    input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: var(--level-ink); }
-    .wrSmallBtn { font-size: var(--text-ui); padding: var(--space-3) var(--space-5); }
-    .wrMuted, .wrHint { opacity: 1; color: var(--level-ink-soft); }
-    button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; } }
-  // The app resets native form controls, so a tick in the console is drawn: a box in the level's ink, filled with the user's accent (and a tick in its ink) when ticked.
-  .wrSchedConsole input[type='checkbox'] { appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 0; border-radius: var(--radius-button); cursor: pointer; background: transparent; box-shadow: inset 0 0 0 2px var(--level-ink-soft);
-    &:checked { background: var(--user-accent, var(--accent)); box-shadow: none; }
-    &:checked::after { content: ''; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid var(--user-on-accent, var(--zone-on-accent)); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
-    &:disabled { opacity: 0.4; cursor: default; } }
-  // The tab's own tile is the level's fill like every other console's; the console's tiles are one step deeper (fill-3, their title bars and the cards in them fill-4).
-  .wrSchedConsole .wrTabTile { background: var(--wr-fill-3); }
-  .wrSchedConsole .wrTabTileTitle { background: var(--wr-fill-4); color: var(--level-ink); }
-  // The Activity tile holds a chart that fills it, so it keeps only a 5px margin.
-  .wrSchedTileBody--chart { padding: 5px; }
   .wrSchedCard { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
-  // The Activity tile's chart takes the height of the tile: the card grows to it, and the grid or the graph to the card (measured: useElementSize).
-  .wrSchedActivity { flex: 1 1 0; min-height: 0; }
-  .wrSchedActivity > .wrSchedCal, .wrSchedActivity > .wrSchedLine { flex: 1 1 0; min-height: 0; }
-  // The Analytics tile: the Activity chart (never under 260px, taking whatever the folds below it leave) and the Review and the Charts as folds; the tile scrolls when they are open.
-  .wrAnalytics { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0;
-    > .wrSchedActivity { flex: 1 0 260px; }
-    > .wrFold { padding: 0 var(--space-5); } }
-  // The toggles in a tile's title bar, on its right: smaller and closer than a button in the body.
-  // The title bar of a tile with controls: the handle and the title are always the first row; the controls come after them and wrap into rows below when the
-  // bar is narrow (the facets, then the chart and shade toggles, which are squares).
-  .wrSchedConsole .wrTabTileTitle { flex-wrap: wrap; row-gap: var(--space-2); }
   .wrTabTileTitleMain { display: inline-flex; align-items: center; gap: var(--space-3); flex: 1 1 auto; min-width: 0; }
   .wrTabTileTitleExtras { display: contents; text-transform: none; letter-spacing: normal; font-weight: 400; }
-  .wrActFacets, .wrActModes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  .wrActFacets { flex: 0 1 auto; min-width: 0; }
-  .wrActModes { flex: 0 0 auto; }
-  .wrTabTileTitleExtras .wrSchedFacet { padding: 1px var(--space-3); font-size: var(--text-small); }
-  // An icon is never squeezed under 20px square, whatever flex box it is in (the icons are the 24-unit ones; a chart's own svg is not).
-  .wrSchedConsole svg[viewBox='0 0 24 24'] { flex: none; min-width: 20px; min-height: 20px; }
   // A button that is an icon (IconBtn): the icon centred in a small square of its own, the label in its tooltip.
   .wrIconBtn { display: inline-flex; align-items: center; justify-content: center; padding: var(--space-2); line-height: 0; min-width: 20px; min-height: 20px; }
-  .wrSchedSeg button { display: inline-flex; align-items: center; justify-content: center; }
-  .wrSchedPause .wrIconBtn { background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer; }
   .wrSchedHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
   .wrSchedSpacer { flex: 1 1 auto; }
   .wrSchedSub { margin: var(--space-5) 0 var(--space-3); font-size: var(--text-ui); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--level-ink-soft); }
-  .wrSchedDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: var(--space-3); flex: none; &--ring { background: transparent; border: 2px solid var(--wr-f-revision); } }
   // A facet's icon in its colour (FacetIcon), where the facet's name stands beside it: a chip or a legend row.
   .wrFacetIcon { display: inline-flex; align-items: center; line-height: 0; margin-right: var(--space-3); flex: none; color: var(--facet); }
-  // A choice of one (Grid / Line graph, Day / Week / Month / Agenda): the chosen button wears the user's accent.
-  .wrSchedSeg { display: inline-flex; border: 1px solid var(--level-ink-soft); border-radius: var(--radius-button); overflow: hidden;
-    button { background: transparent; border: 0; padding: var(--space-3) var(--space-5); font: inherit; font-size: var(--text-ui); color: inherit; cursor: pointer; &:hover { background: var(--level-wash); }
-      &.on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); font-weight: 700; } } }
-  .wrSchedTools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
-  .wrSchedFacet { display: inline-flex; align-items: center; padding: var(--space-3) var(--space-5); border-radius: var(--radius-button); border: 1px solid var(--level-line); background: transparent; color: var(--level-ink-soft); font: inherit; font-size: var(--text-ui); cursor: pointer;
-    &:hover { background: var(--level-wash); }
-    &.on { background: var(--level-wash-hi); border-color: var(--level-ink); color: var(--level-ink); font-weight: 700; } }
   .wrSchedNum { width: 90px; }
-  .wrSchedForm { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); border-radius: var(--radius-button); background: var(--wr-fill-4); }
   .wrSchedFormActions { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
-
-  // ---- the grid ----
-  .wrSchedCal { min-width: 0; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrSchedCalScroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; padding-bottom: var(--space-2); scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrSchedCalInner { width: max-content; }
-  .wrSchedCalTop { display: flex; gap: var(--space-4); height: 22px; margin-bottom: var(--space-3); }
-  // The years over the monthly bars, one rectangle over each year's bars, like the months over the weeks.
-  .wrSchedCalYears { display: grid; gap: var(--cg); flex: none; }
-  .wrSchedCalYear { background: var(--wr-fill-4); border-radius: var(--radius-button); font-size: var(--text-ui); font-weight: 700; line-height: 22px; text-align: center; overflow: hidden; white-space: nowrap; }
-  .wrSchedCalLetterGap { width: var(--cw); flex: none; }
-  .wrSchedCalMonths { display: grid; gap: var(--cg); }
-  .wrSchedCalMonth { background: var(--wr-fill-4); border-radius: var(--radius-button); font-size: var(--text-ui); font-weight: 700; line-height: 22px; padding: 0 var(--space-3); overflow: hidden; white-space: nowrap; text-transform: uppercase; }
-  .wrSchedCalRows { display: flex; align-items: flex-start; gap: var(--space-4); }
-  .wrSchedCalBarsCol { display: flex; flex-direction: column; gap: var(--space-2); }
-  // The month's number under its bar (1 to 12).
-  .wrSchedCalBarMonths { display: grid; gap: var(--cg); font-size: var(--text-small); line-height: 14px; text-align: center; color: var(--level-ink-soft); span { white-space: nowrap; overflow: visible; } }
-  .wrSchedCalBars { display: flex; align-items: flex-end; gap: var(--cg); height: calc(7 * var(--ch) + 6 * var(--cg)); }
-  .wrSchedCalBar { display: flex; flex-direction: column-reverse; width: var(--cw); i { display: block; width: 100%; } }
-  .wrSchedCalLetters { display: grid; grid-template-rows: repeat(7, var(--ch)); gap: var(--cg); width: var(--cw); text-align: center; font-size: var(--text-ui); line-height: var(--ch); font-weight: 700; position: sticky; left: 0; background: var(--wr-fill-3); z-index: 1; }
-  .wrSchedCalGrid { display: grid; grid-template-rows: repeat(7, var(--ch)); grid-auto-flow: column; grid-auto-columns: var(--cw); gap: var(--cg); }
-  // A day is one of four steps of the accent hue: the strongest is a day that met its goal or was the busiest.
-  .wrSchedCalCell { display: block; width: var(--cw); height: var(--ch); border-radius: var(--radius-none); background: var(--wr-cal-base);
-    // The shades: the source's hue at a fixed OKLCH lightness (0.67, 0.72, 0.77, 0.82; CAL_STEPS in theme/zoneLooks.ts) and chroma 0.17, mid tones that read
-    // the same in every hue and are neither white nor black.
-    &--1 { background: #{'oklch(from var(--cal-src) 0.67 0.17 h)'}; }
-    &--2 { background: #{'oklch(from var(--cal-src) 0.72 0.17 h)'}; }
-    &--3 { background: #{'oklch(from var(--cal-src) 0.77 0.17 h)'}; }
-    &--4 { background: #{'oklch(from var(--cal-src) 0.82 0.17 h)'}; }
-    &--f-outline { --cal-src: var(--wr-f-outline); }
-    &--f-plot { --cal-src: var(--wr-f-plot); }
-    &--f-draft { --cal-src: var(--wr-f-draft); }
-    &--f-revision { --cal-src: var(--wr-f-revision); }
-    &--f-project { --cal-src: var(--wr-f-project); }
-    &--x { visibility: hidden; }
-    // Today: an outline in the level's ink inside the square, with a 2px gap of the tile's colour before the shade, so it shows on the lightest step too.
-    &--today { outline: 2px solid var(--level-ink); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--wr-fill-3); } }
-
-  // ---- the grid, portrait: the tile is taller than wide, so a row is a week (the current week on top) and the columns are the days ----
-  .wrSchedCal--portrait { overflow: hidden; }
-    .wrSchedCalScroll--portrait { height: 100%; overflow-x: hidden; overflow-y: auto; padding-bottom: 0; overscroll-behavior-y: contain; }
-  .wrSchedCalPDays { position: sticky; top: 0; z-index: 2; background: var(--wr-fill-3); padding-bottom: var(--space-2); }
-  .wrSchedCalPLetters { display: grid; grid-template-columns: repeat(7, var(--cw)); gap: var(--cg); text-align: center; font-size: var(--text-ui); line-height: 16px; font-weight: 700; }
-  .wrSchedCalPMain, .wrSchedCalPBars { display: grid; grid-template-columns: repeat(7, var(--cw)); gap: var(--cg); align-items: start; }
-  .wrSchedCalPBars { grid-template-columns: repeat(7, var(--cw)) 20px; margin-top: var(--space-4); }
-  // A month's name (or a year) as a divider over its rows, in capitals.
-  .wrSchedCalPDivider { grid-column: 1 / -1; background: var(--wr-fill-4); border-radius: var(--radius-button); font-size: var(--text-ui); font-weight: 700; line-height: 22px; padding: 0 var(--space-3); text-transform: uppercase; white-space: nowrap; overflow: hidden; &:not(:first-child) { margin-top: var(--space-3); } }
-  // A month before the grid, as a bar across the seven columns: its length is the share of the busiest month's average a day; its number is at its right.
-  .wrSchedCalPBar { grid-column: 1 / 8; display: flex; align-items: stretch; height: var(--ch); span { display: flex; height: 100%; } i { display: block; height: 100%; } }
-  .wrSchedCalPNum { display: flex; align-items: center; height: var(--ch); font-size: var(--text-small); color: var(--level-ink-soft); }
-
-  // ---- the line graph ----
-  .wrSchedLine { position: relative; min-width: 0; svg { position: absolute; inset: 0; width: 100%; height: 100%; } }
-  .wrSchedGrid { stroke: var(--level-line); stroke-width: 1; }
-  .wrSchedAxis { fill: var(--level-ink-soft); font-size: var(--text-ui); font-weight: 700; }
-  .wrSchedMark { stroke: var(--level-ink); stroke-width: 1; &--deadline { stroke-width: 1.5; } }
-  .wrSchedSeries { fill: currentColor; stroke: currentColor; }
-  .wrSchedLineSolid { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
-  .wrSchedLineProjected { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 2 5; stroke-linecap: round; }
-  // The day a goal was met: a ring in the facet's colour round the line where it reaches 100%.
-  .wrSchedRing { fill: none; stroke: currentColor; stroke-width: 2.5; }
-  .wrSchedMarkX { fill: none; stroke: currentColor; stroke-width: 2; }
-  .wrSchedHover { stroke: var(--level-ink); stroke-width: 1; }
-  .wrSchedHoverDot { stroke: var(--wr-fill-3); stroke-width: 1.5; }
-  .wrSchedTip { position: absolute; top: 24px; background: var(--wr-fill-4); border: 1px solid var(--level-ink-soft); border-radius: var(--radius-button); padding: var(--space-4) var(--space-5); min-width: 170px; font-size: var(--text-ui); pointer-events: none;
-    div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); } }
-
-  // ---- goals ----
-  .wrSchedGoal { padding: var(--space-4) 0; border-top: 1px solid var(--level-line); }
-  .wrSchedGoalTop { display: flex; align-items: center; gap: var(--space-4); }
-  .wrSchedPct { margin-left: auto; font-weight: 700; }
-  .wrSchedChip { font-size: var(--text-ui); font-weight: 700; padding: 1px var(--space-4); border-radius: var(--radius-button); border: 1px solid var(--level-ink);
-    &--ahead, &--done { background: var(--user-accent, var(--accent)); border-color: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); }
-    &--behind { border-style: dashed; background: var(--wr-fill-4); } }
-  .wrSchedGoalMeta { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-3); color: var(--level-ink-soft); }
-  .wrSchedGoalDue { margin-top: var(--space-3); }
-  .wrSchedGoalActions { display: flex; gap: var(--space-4); margin-top: var(--space-4); }
-  .wrSchedBookRow { display: grid; grid-template-columns: minmax(70px, 1fr) 2fr 40px; gap: var(--space-4); align-items: center; margin: var(--space-3) 0; }
-
-  // ---- the schedule ----
-  // The schedule stretches to the height of its tile: the card grows to it, the body to the card, and the timeline (or the month) to the body, scrolling inside it.
-  .wrSchedSchedule { flex: 1 0 auto; }
-  .wrSchedBody { display: flex; min-width: 0; flex: 1 1 auto; min-height: 280px; }
-  .wrSchedMain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-  .wrSchedMain > .wrSchedMonth { flex: 1 1 0; grid-auto-rows: minmax(84px, 1fr); }
-  .wrSchedMain > .wrSchedAgenda { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrSchedGridBox { flex: 1 1 0; min-height: 0; overflow: auto; position: relative; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrSchedWeek { display: grid; gap: var(--space-2); }
-  .wrSchedDayHead { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: var(--space-3) 0; border-radius: var(--radius-button); background: var(--wr-fill-4); position: sticky; top: 0; z-index: 3; font-size: var(--text-ui);
-    button { background: transparent; border: 0; color: inherit; font: inherit; font-size: var(--text-ui); font-weight: 700; cursor: pointer; }
-    &--today { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); } }
-  .wrSchedDeadline { font-size: var(--text-ui); font-weight: 700; padding: 0 var(--space-4); border: 1px solid var(--level-ink); border-radius: var(--radius-button); }
-  // A label for every 10-minute row, on one line (it never wraps); the whole hours are brighter.
-  .wrSchedHours { display: flex; flex-direction: column; font-size: var(--text-small); color: var(--level-ink-soft); text-align: right; padding-right: var(--space-4); white-space: nowrap;
-    span { display: block; height: var(--slot); line-height: var(--slot); white-space: nowrap; }
-    .wrSchedHour { color: var(--level-ink); font-weight: 700; } }
-  .wrSchedCol { position: relative; touch-action: pan-y; background-color: var(--wr-fill-4); background-image: repeating-linear-gradient(to bottom, var(--level-ink-soft) 0, var(--level-ink-soft) 1px, transparent 1px, transparent calc(var(--slot) * 6)), repeating-linear-gradient(to bottom, var(--level-line) 0, var(--level-line) 1px, transparent 1px, transparent var(--slot)); border-radius: var(--radius-button); }
-  .wrSchedGhost { position: absolute; left: 2px; right: 2px; background: var(--level-wash-hi); border: 1px dashed var(--level-ink); border-radius: var(--radius-button); pointer-events: none; }
-  .wrSchedNow { position: absolute; left: 0; right: 0; border-top: 2px solid var(--level-ink); pointer-events: none; z-index: 2; }
   // A shift: the facet colour (--wr-bc) as its edge and mixed into the card behind it (14, 26, 20 and 20%; BLOCK_MIX in theme/zoneLooks.ts), white text.
   .wrSchedBlock { position: absolute; box-sizing: border-box; overflow: hidden; padding: var(--space-3) var(--space-5) var(--space-3) var(--space-4); border: 1.5px solid var(--wr-bc); border-radius: var(--radius-button); font-size: var(--text-ui); line-height: 1.3; cursor: grab; touch-action: none; user-select: none;
     background: color-mix(in srgb, var(--wr-bc) 14%, var(--wr-fill-4)); color: var(--level-ink);
-    b, small { display: block; } small { font-size: var(--text-small); color: var(--level-ink-soft); }
-    &--done { background: color-mix(in srgb, var(--wr-bc) 26%, var(--wr-fill-4)); }
-    &--partly { background: color-mix(in srgb, var(--wr-bc) 20%, var(--wr-fill-4)); }
-    &--inProgress { background: color-mix(in srgb, var(--wr-bc) 20%, var(--wr-fill-4)); border-width: 2.5px; }
-    &--missed { border-style: dashed; background: repeating-linear-gradient(135deg, var(--level-wash) 0, var(--level-wash) 6px, var(--wr-fill-4) 6px, var(--wr-fill-4) 12px); }
-    &--drag { opacity: 0.85; box-shadow: 0 2px 8px color-mix(in srgb, var(--wr-fill-4) 70%, black); z-index: 4; } }
-  .wrSchedIntervals { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; display: flex; flex-direction: column; }
-  .wrSchedInterval { flex: 1 1 0; &--done { background: var(--wr-bc); } &--missed { background: repeating-linear-gradient(135deg, var(--level-ink) 0, var(--level-ink) 2px, transparent 2px, transparent 4px); opacity: 0.7; } &--pending, &--unknown { background: transparent; } }
-  .wrSchedHandle { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; &--top { top: 0; } &--bottom { bottom: 0; } }
-  .wrSchedMonth { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
-  .wrSchedMonthDay { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-height: 84px; padding: var(--space-3); border: 0; border-radius: var(--radius-button); background: var(--wr-fill-4); color: inherit; font: inherit; font-size: var(--text-ui); text-align: left; cursor: pointer; overflow: hidden;
-    &:hover { background: var(--wr-fill-4); }
-    &--out { color: var(--level-ink-soft); } &--today { outline: 2px solid var(--level-ink); outline-offset: -2px; } }
-  // The year: twelve small calendars, a day shaded in the colour of its first shift (the mix is the shift block's, audited), a bar at its foot when it has more,
-  // underlined when something is due, outlined when it is today.
-  .wrSchedMain > .wrSchedYear { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrSchedYear { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--space-4); align-content: start; }
-  .wrSchedYearMonth { background: var(--wr-fill-4); border-radius: var(--radius-button); padding: var(--space-4); }
-  .wrSchedYearName { margin: 0 0 var(--space-3); font-size: var(--text-ui); font-weight: 800; text-transform: uppercase; }
-  .wrSchedYearDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); text-align: center; font-size: var(--text-small); }
-  .wrSchedYearLetter { color: var(--level-ink-soft); font-weight: 700; }
-  .wrSchedYearDay { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--radius-none); background: transparent; color: inherit; font: inherit; cursor: pointer;
-    &:hover { background: var(--level-wash); }
-    &--has { background: color-mix(in srgb, var(--wr-bc) 26%, var(--wr-fill-4)); }
-    &--many { box-shadow: inset 0 -3px 0 var(--wr-bc); }
-    &--due { text-decoration: underline; font-weight: 700; }
-    &--today { outline: 2px solid var(--level-ink); outline-offset: -2px; } }
-  .wrSchedMonthShift { display: flex; align-items: center; white-space: nowrap; }
-  .wrSchedAgenda { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrSchedAgendaRow { display: flex; gap: var(--space-4); align-items: flex-start; width: 100%; padding: var(--space-4); border: 0; border-radius: var(--radius-button); background: var(--wr-fill-4); color: inherit; font: inherit; text-align: left; cursor: pointer; &:hover { background: var(--wr-fill-4); } small { display: block; color: var(--level-ink-soft); } }
-  .wrSchedMenu { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 170px; padding: var(--space-2); background: var(--wr-fill-4); color: var(--level-ink); border: 1px solid var(--level-ink-soft); border-radius: var(--radius-button);
-    button { background: transparent; border: 0; padding: var(--space-4) var(--space-5); text-align: left; color: inherit; font: inherit; font-size: var(--text-ui); cursor: pointer; &:hover, &:focus-visible { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); } } }
-  .wrSchedScopeAsk { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; padding: var(--space-5); border: 1px solid var(--level-ink-soft); border-radius: var(--radius-button); background: var(--wr-fill-4); p { margin: 0; font-weight: 700; } }
-  // The shift's side panel, beside the calendar inside the Agenda tile (a narrow tile gives it the whole tile, and lists the days as a checklist).
-  .wrSchedBody { gap: var(--space-5); }
-  .wrSchedPanel { flex: 0 0 min(320px, 46%); min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); border-radius: var(--radius-button); background: var(--wr-fill-4); align-self: flex-start; max-height: 100%; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrSchedSchedule--narrow .wrSchedPanel { flex: 1 1 auto; align-self: stretch; }
+    b, small { display: block; } small { font-size: var(--text-small); color: var(--level-ink-soft); } }
   // A choice of one among several words that wraps in a narrow panel (the scope of a change, how a shift repeats): chips, the chosen one in the user's accent.
   .wrChoice { display: flex; flex-wrap: wrap; gap: var(--space-3);
     button { padding: var(--space-3) var(--space-5); border: 1px solid var(--level-line); border-radius: var(--radius-button); background: transparent; color: var(--level-ink-soft); font: inherit; font-size: var(--text-ui); cursor: pointer; white-space: nowrap;
@@ -217,165 +24,8 @@
       &.on { background: var(--user-accent, var(--accent)); border-color: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); font-weight: 700; } } }
   .wrTimeRange { display: flex; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 0; min-width: 0; } }
   .wrTimeLength { color: var(--level-ink-soft); font-size: var(--text-ui); white-space: nowrap; }
-  .wrFold { border-top: 1px solid var(--level-line); }
-  .wrFoldHead { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-4) 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: var(--text-ui); font-weight: 700; text-align: left; cursor: pointer;
-    small { margin-left: auto; color: var(--level-ink-soft); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-  .wrFoldBody { display: flex; flex-direction: column; gap: var(--space-4); padding: 0 0 var(--space-4); }
-  .wrFoldField { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-ui); color: var(--level-ink-soft); }
-  // A block that is open in the panel, its title being changed in place, and the bar of quick actions that shows on hover.
-  // The bar at the top of the Agenda (the shift now, or the next), a block's progress and node, the marker of what falls due on a day, and a project's colour
-  // (an edge on its blocks and agenda rows, a dot beside its tasks): the colour is a mark beside the text, never behind it.
-  .wrNextUp { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-3) var(--space-4); width: 100%; padding: var(--space-4) var(--space-5); margin-bottom: var(--space-4); border: 0; border-left: 4px solid var(--wr-bc, var(--level-ink)); border-radius: var(--radius-button); background: var(--wr-fill-4); color: inherit; font: inherit; font-size: var(--text-field); text-align: left; cursor: pointer;
-    small { color: var(--level-ink-soft); font-size: var(--text-ui); }
-    &:hover { background: var(--level-wash); } }
-  .wrNextUpTag { font-size: var(--text-ui); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--level-ink-soft); }
-  .wrNextUp--running .wrNextUpTag { color: var(--level-ink); }
-  .wrSchedProject { flex: 0 1 11em; min-width: 0; }
-  .wrSchedDue { display: inline-block; align-self: flex-start; padding: 0 var(--space-3); border: 1px solid var(--level-ink); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; white-space: nowrap; cursor: help; }
-  .wrSchedBlock--proj { box-shadow: inset 4px 0 0 var(--wr-pc); padding-left: calc(var(--space-4) + 4px); }
-  .wrSchedAgendaRow--proj { box-shadow: inset 4px 0 0 var(--wr-pc); }
-  .wrSchedNode { font-style: italic; }
-  .wrSchedProg { display: block; height: 4px; margin-top: var(--space-2); border-radius: 2px; background: var(--level-line); overflow: hidden; i { display: block; height: 100%; background: var(--wr-bc); } }
-  .wrSchedBlock--selected { outline: 2px solid var(--level-ink); outline-offset: 1px; z-index: 3; }
-  .wrSchedRename { width: calc(100% - 6px); padding: var(--space-1) var(--space-3); font-size: var(--text-ui); }
-  .wrSchedBlockBar { position: absolute; z-index: 5; display: flex; gap: var(--space-1); margin-left: -64px; opacity: 0; pointer-events: none; transition: opacity 0.12s;
-    .wrSmallBtn { background: var(--wr-fill-4); color: var(--level-ink); border: 1px solid var(--level-line); } }
-  .wrSchedBlock:hover + .wrSchedBlockBar, .wrSchedBlockBar:hover, .wrSchedBlockBar:focus-within, .wrSchedBlock:focus-visible + .wrSchedBlockBar { opacity: 1; pointer-events: auto; }
-  .wrSchedPauses { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
-  .wrSchedPause { display: inline-flex; gap: var(--space-3); padding: 0 var(--space-4); border: 1px dashed var(--level-ink-soft); border-radius: var(--radius-button); button { background: transparent; border: 0; color: inherit; cursor: pointer; } }
   .wrSchedCheck { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-
-  // ---- the backlog ----
-  .wrSchedBacklogGroup { margin-bottom: var(--space-4); }
-  .wrSchedItem { display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--space-4); margin-bottom: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4); font-size: var(--text-field);
-    label { display: flex; gap: var(--space-4); flex: 1 1 auto; align-items: flex-start; min-width: 0; } input { margin: var(--space-1) 0 0; } b, small { display: block; } small { color: var(--level-ink-soft); font-size: var(--text-ui); } }
-  .wrSchedGrip { color: var(--level-ink-soft); letter-spacing: -2px; cursor: grab; user-select: none; }
-  .wrSchedTag { font-size: var(--text-ui); font-weight: 700; padding: 0 var(--space-4); border: 1px solid var(--level-ink); border-radius: var(--radius-button); white-space: nowrap; &--priority { background: var(--user-accent, var(--accent)); border-color: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); } }
-  .wrSchedBacklogAdd { display: flex; flex-direction: column; gap: var(--space-4); }
-  .wrSchedFold { display: inline-flex; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); padding: 0; background: transparent; border: 0; color: var(--level-ink-soft); font: inherit; font-size: var(--text-ui); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
-  .wrBacklogBar { display: flex; flex-direction: column; gap: var(--space-4); margin-bottom: var(--space-5); }
-  .wrBacklogSearch { display: flex; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 auto; min-width: 0; } }
-  .wrBacklogChoices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); > .wrField { flex: 1 1 8em; min-width: 0; } }
-  .wrPrioTitle { &--high { font-weight: 900; } }
-  .wrQuickParse { display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: var(--text-ui); color: var(--level-ink-soft); }
-
-  // A task of the backlog: a line that opens in place into its details.
-  .wrSchedTask { margin-bottom: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4); font-size: var(--text-field);
-    &--done .wrTaskMain b { text-decoration: line-through; color: var(--level-ink-soft); }
-    &--overdue { box-shadow: inset 3px 0 0 var(--level-ink); }
-    &--running { box-shadow: inset 3px 0 0 var(--user-accent, var(--level-ink)); } }
-  .wrTaskLine { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3) var(--space-4); padding: var(--space-4); input[type='checkbox'] { margin: var(--space-2) 0 0; flex: none; } }
-  .wrTaskMain { flex: 1 1 8em; min-width: 8em; display: flex; flex-direction: column; gap: var(--space-2); padding: 0; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
-    b { overflow-wrap: anywhere; }
-    small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); color: var(--level-ink-soft); font-size: var(--text-ui); } }
-  .wrTaskFact { white-space: nowrap; }
-  .wrTaskBar { display: block; height: 4px; border-radius: 2px; background: var(--level-line); overflow: hidden; i { display: block; height: 100%; background: var(--user-accent, var(--accent)); } }
-  .wrTaskChevron { display: inline-flex; color: var(--level-ink-soft); }
-  .wrTaskDetail { display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
-  .wrTaskDetail textarea { resize: vertical; }
-  .wrTaskGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-4);
-    label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-ui); color: var(--level-ink-soft); } }
-  .wrTaskInline { display: flex; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 auto; min-width: 0; } }
-  .wrTaskSubs { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrTaskSub { display: flex; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 auto; min-width: 0; } }
-  .wrTaskActions { display: flex; justify-content: flex-end; }
-  .wrTaskNode { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-3); }
-  .wrTaskList { position: relative; display: flex; flex-direction: column; }
-  // The Project console (plan/): a phase, a process, an exercise or a routine is a card that opens in place (like a task), on the tile's fill-4 card colour.
-  .wrPlanOwner { flex: 0 1 12em; min-width: 6em; }
-  .wrPlanCard { margin-bottom: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4); font-size: var(--text-field); display: flex; flex-direction: column;
-    &--done .wrPlanTitle b { text-decoration: line-through; color: var(--level-ink-soft); }
-    &--active { box-shadow: inset 3px 0 0 var(--level-ink); }
-    &--blocked { box-shadow: inset 3px 0 0 var(--level-ink-soft); }
-    > .wrTaskBar { margin: 0 var(--space-4) var(--space-4); } }
-  .wrPlanTop { display: flex; align-items: center; > .wrPlanHead { flex: 1 1 auto; min-width: 0; width: auto; } > .wrSchedGrip { margin-right: var(--space-4); } }
-  .wrSchedGrip--locked { color: var(--level-ink-soft); cursor: not-allowed; }
-  .wrPlanHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); width: 100%; padding: var(--space-4); background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; &:hover { background: var(--level-wash); } }
-  .wrPlanTitle { flex: 1 1 7em; min-width: 7em; display: flex; flex-direction: column; gap: var(--space-2); b { overflow-wrap: anywhere; }
-    small { color: var(--level-ink-soft); font-size: var(--text-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-  .wrPlanStatus { &--done { background: var(--user-accent, var(--accent)); border-color: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); } &--planned { border-style: dashed; } }
-  .wrPlanPct { font-size: var(--text-ui); font-weight: 700; color: var(--level-ink-soft); }
-  .wrPlanBody { display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); textarea { resize: vertical; } }
-  .wrPlanMilestones, .wrPlanGroups, .wrPlanLinks, .wrPlanRequires { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrPlanMilestone { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 9em; min-width: 0; } input[type='date'] { flex: 0 1 11em; } }
-  .wrPlanLoose { margin-top: var(--space-4); }
-  .wrPlanAdd { display: flex; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 auto; min-width: 0; } }
-  .wrPlanSummaryRow { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-4); }
-  .wrStepGroup { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--level-line); border-radius: var(--radius-button); }
-  .wrStepGroupHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-  .wrStepRow { display: flex; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 auto; min-width: 0; } .wrSchedNum { flex: 0 0 5em; width: 5em; } }
-  .wrStepNo { flex: 0 0 1.4em; text-align: center; color: var(--level-ink-soft); font-size: var(--text-ui); }
-  .wrWork > .wrFold { padding: 0 var(--space-3); }
-  // The Template tile: what can be picked from a plan (a group for each kind, with a box for all of it and a box for each item), the start day of a copy and its buttons.
-  .wrTemplate > .wrFold { padding: 0 var(--space-3); }
-  .wrPicker { display: flex; flex-direction: column; gap: var(--space-4); }
-  .wrPickerGroup { display: flex; flex-direction: column; gap: var(--space-2); }
-  .wrPickerAll, .wrPickerItem { display: flex; align-items: center; gap: var(--space-3); cursor: pointer; }
-  .wrPickerAll { padding-bottom: var(--space-2); border-bottom: 1px solid var(--level-line); small { margin-left: auto; color: var(--level-ink-soft); } }
-  .wrPickerItem { padding-left: var(--space-5); font-size: var(--text-field); span { min-width: 0; overflow-wrap: anywhere; } }
-  .wrPickerBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); .wrKv { flex: 1 1 12em; align-items: center; } }
   .wrTimeline { position: relative; padding-bottom: var(--space-3); border-radius: var(--radius-button); background: var(--wr-fill-4); overflow: hidden; touch-action: none; user-select: none; }
-  .wrTimelineRest { position: absolute; inset: 0; pointer-events: none; i { position: absolute; top: 0; bottom: 0; background: var(--level-wash); } }
-  .wrTimelineNow { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--user-accent, var(--accent)); z-index: 2; pointer-events: none; }
-  .wrTimelineRuler { position: relative; height: 20px; border-bottom: 1px solid var(--level-line);
-    span { position: absolute; top: 0; height: 20px; padding-left: var(--space-2); border-left: 1px solid var(--level-line); font-size: var(--text-small); line-height: 20px; color: var(--level-ink-soft); white-space: nowrap; } }
-  .wrTimelineRow { position: relative; height: 28px; &--ms { height: 26px; } }
-  .wrTimelineMs { position: absolute; top: 1px; transform: translateX(-50%); display: inline-flex; padding: 0; background: transparent; border: 0; color: var(--level-ink); cursor: pointer; z-index: 1;
-    &--done svg { fill: currentColor; } &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; } }
-  .wrTimelineBar { position: absolute; top: 4px; height: 20px; box-sizing: border-box; display: flex; align-items: center; border: 2px solid var(--level-ink); border-radius: var(--radius-button); color: var(--level-ink); cursor: grab; z-index: 1;
-    &--planned { background: transparent; border-style: dashed; }
-    &--active { background: var(--user-accent, var(--accent)); border-color: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); }
-    &--done { background: var(--level-wash-hi); }
-    &--drag { cursor: grabbing; }
-    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; } }
-  .wrTimelineName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); font-weight: 700; }
-  .wrTimelineEdge { flex: none; align-self: stretch; width: 8px; cursor: ew-resize; }
-  // The Plan tile: rows (the project, its books, their chapters), each a head, a lane on the shared chart of days (the Dates view) and the cards of its phases;
-  // a phase card holds its sections, the milestones, each with the work placed in it. A drag over a row it did not come from is shown as refused.
-  .wrPlan { gap: var(--space-4); }
-  .wrPlanScroll { overflow-x: auto; overflow-y: hidden; }
-  .wrPlanRuler { height: 22px; background: var(--wr-fill-4); border-radius: var(--radius-button) var(--radius-button) 0 0;
-    span { font-size: var(--text-small); &.major { font-weight: 700; color: var(--level-ink); } } }
-  .wrLane { position: relative; height: 62px; background: var(--wr-fill-4); border-radius: var(--radius-button); touch-action: none; user-select: none; overflow: hidden; }
-  .wrPlanRow { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--level-line);
-    &--book { margin-left: var(--space-4); } &--chapter { margin-left: var(--space-6); } }
-  .wrPlanRowHead { display: flex; align-items: center; gap: var(--space-3); }
-  .wrPlanRowName { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
-    b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } small { color: var(--level-ink-soft); white-space: nowrap; } &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; } }
-  .wrPhaseCard { margin-bottom: 0; &--ok { outline: 2px dashed var(--level-ink); outline-offset: -2px; } &--refuse { outline: 2px dashed var(--level-ink-soft); outline-offset: -2px; opacity: 0.6; cursor: no-drop; } }
-  // What the projection says: a chip of the time, the weeks, the day it ends on and how that is against the plan; and, in the lane, a hatched tail where a phase is
-  // projected to run past its end. The glyph (up, dot, down) says ahead, on track or behind, so the colour is not all there is to it.
-  .wrProj { display: inline-block; max-width: 100%; white-space: normal; font-size: var(--text-small); &--behind { font-weight: 700; } &--ahead, &--track { font-weight: 400; } }
-  .wrPlanProj { padding: 0 var(--space-4) var(--space-3); }
-  .wrPlanWords { margin: 0; padding: 0 var(--space-4) var(--space-3); }
-  .wrTimelineTail { position: absolute; top: 4px; height: 20px; box-sizing: border-box; border: 2px dashed var(--level-ink-soft); border-left: 0; border-radius: 0 var(--radius-button) var(--radius-button) 0; pointer-events: none;
-    background: repeating-linear-gradient(135deg, transparent 0 4px, var(--level-line) 4px 6px); }
-  .wrPassPick { flex: 0 1 9em; min-width: 0; }
-  .wrKindNote { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); .wrHint { flex: 1 1 14em; } }
-  .wrApply { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--level-line); border-radius: var(--radius-button); legend { padding: 0 var(--space-2); font-weight: 700; } }
-  // A milestone section is a wash of the level's ink, so its fields are a wash too (a recess there would be black on white: colour-zones.md).
-  .wrSection .wrField { background: var(--level-wash); }
-  .wrSections { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-4); }
-  .wrSection { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-left: 4px solid var(--level-line); border-radius: var(--radius-button); background: var(--level-wash);
-    &--achieved { border-left-color: var(--level-ink); } &--ok { outline: 2px dashed var(--level-ink); outline-offset: -2px; } &--refuse { outline: 2px dashed var(--level-ink-soft); outline-offset: -2px; opacity: 0.6; cursor: no-drop; } }
-  .wrSectionHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); .wrField { flex: 1 1 9em; min-width: 0; } }
-  .wrSectionBody { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrSectionDate { display: flex; align-items: center; gap: var(--space-2); .wrField { flex: 1 1 auto; min-width: 0; } }
-  .wrWorkChips { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-  .wrWorkChip { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--level-line); border-radius: var(--radius-button); background: var(--wr-fill-4);
-    &--done .wrWorkChipLabel { text-decoration: line-through; color: var(--level-ink-soft); } }
-  .wrWorkChipLabel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wrSchedNotice { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border-left: 4px solid var(--level-ink); border-radius: var(--radius-button); background: var(--wr-fill-4); font-size: var(--text-field); }
-  .wrTaskDragging { opacity: 0.6; }
-
-  // The priority marker: a flag, filled for High, half-filled for Medium, dashed for Low and faint for None; pressed it opens into the four to pick from.
-  .wrPrio { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: transparent; border: 0; color: var(--level-ink); line-height: 0; cursor: pointer; flex: none;
-    &--high svg { fill: currentColor; }
-    &--medium svg { fill: color-mix(in srgb, currentColor 35%, transparent); }
-    &--low svg { stroke-dasharray: 3 2; }
-    &--none { color: var(--level-ink-soft); } }
-  .wrPrioPick { display: inline-flex; border: 1px solid var(--level-ink-soft); border-radius: var(--radius-button); overflow: hidden;
-    .wrPrio { padding: var(--space-2) var(--space-4); font: inherit; font-size: var(--text-ui); line-height: normal; color: inherit; &:hover { background: var(--level-wash); } &.wrPrio--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); font-weight: 700; } } }
 
   // How a routine comes round: the presets, and what each opens into.
   .wrRepeat { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -384,35 +34,12 @@
     button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--level-line); background: transparent; color: var(--level-ink-soft); font: inherit; font-size: var(--text-ui); cursor: pointer;
       &:hover { background: var(--level-wash); }
       &.on { background: var(--user-accent, var(--accent)); border-color: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); font-weight: 700; } } }
-
-  // ---- analytics, review, settings ----
-  .wrSchedCharts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); }
-  .wrSchedChart { min-width: 0; h4 { margin: 0 0 var(--space-4); font-size: var(--text-field); font-weight: 800; } svg { display: block; width: 100%; height: auto; } }
-  .wrSchedGrowth { fill: none; stroke-width: 2; }
-  .wrSchedStacks { display: flex; align-items: flex-end; gap: var(--space-2); height: 100px; }
-  .wrSchedStack { flex: 1 1 0; height: 100%; display: flex; flex-direction: column-reverse; i { display: block; } }
-  .wrSchedMini { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-3); font-size: var(--text-ui); color: var(--level-ink-soft); span { display: inline-flex; align-items: center; gap: var(--space-3); } }
-  .wrSchedPairs { display: flex; align-items: flex-end; gap: var(--space-4); height: 80px; }
-  .wrSchedPair { flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; gap: var(--space-1); i { flex: 1 1 0; display: block; min-height: 1px; }
-    &--applied { border: 2px solid var(--wr-f-revision); } &--resolved { background: var(--wr-f-revision); } }
-  .wrSchedHeat { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); gap: var(--space-2); font-size: var(--text-ui); i { width: auto; } }
-  .wrSchedHeatLabel { text-align: center; line-height: 14px; &--row { text-align: right; padding-right: var(--space-3); white-space: nowrap; } }
-  .wrSchedReviewRow { display: grid; grid-template-columns: 14px 1fr auto; gap: var(--space-4); align-items: baseline; small { grid-column: 2 / -1; color: var(--level-ink-soft); } }
-  // The settings open over the console, from its top right (the button is in the title bar of the tab's tile).
-  // The Schedule's settings (SR4): the band under the title bar its gear is in, the width of the console, in the flow above the tiles (which move down),
-  // its fields in columns as wide as there is room for; it scrolls itself past half the console.
-  // The console's settings as a column along its right side (the shell's round 3, PC1): a tile of the console (fill-3, its title bar fill-4), its
-  // fields stacked; the tiles narrow beside it.
-  .wrSchedSideCol { background: var(--wr-fill-3); color: var(--level-ink); > .sideColHead { background: var(--wr-fill-4); } }
-  .wrSchedSideBody { padding: var(--space-4) var(--space-5) var(--space-5); }
   .wrSchedSettings { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); font-size: var(--text-field); }
-  .wrSmallBtn--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); }
   .wrSchedSettings .wrField { background: var(--level-input); color: var(--level-input-ink); border-radius: var(--radius-input); font-size: var(--text-field); &::placeholder { color: var(--level-input-hint); } }
   .wrSchedSettings .wrSmallBtn { font-size: var(--text-ui); padding: var(--space-3) var(--space-5); }
-  .wrSchedConsoleBar { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-4); }
   // A button in a title bar (the Settings of the console, in the tab tile's title): small, in the level's wash.
   .wrTabTileTitleSlot { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); text-transform: none; letter-spacing: normal; font-weight: 400; }
-  .wrTabTileTitleSlot .wrSmallBtn, .wrSchedConsoleBar .wrSmallBtn { color: var(--level-ink); background: var(--level-wash); border: 0; border-radius: var(--radius-button); padding: 1px var(--space-3); font-size: var(--text-small); cursor: pointer; display: inline-flex; align-items: center; &:hover { background: var(--level-wash-hi); } &[aria-expanded='true'] { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); } }
+  .wrTabTileTitleSlot .wrSmallBtn { color: var(--level-ink); background: var(--level-wash); border: 0; border-radius: var(--radius-button); padding: 1px var(--space-3); font-size: var(--text-small); cursor: pointer; display: inline-flex; align-items: center; &:hover { background: var(--level-wash-hi); } &[aria-expanded='true'] { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent)); } }
   // A facet's hue: the app's colour range (a gradient of every hue at the facet colour's own saturation and lightness) beside its name.
   .wrSchedHue { align-items: center; .colorRange { flex: 1 1 auto; min-width: 140px; } }
   .wrSchedRest { display: flex; flex-wrap: wrap; gap: var(--space-4); }
@@ -420,15 +47,7 @@
   // Every icon button is the same square: the 20px icon (or the % and # of the shade rule) centred in --btn-sq, in the title bars and the tiles alike.
   // Last, so that it wins over the buttons' own padding wherever they sit.
   --btn-sq: 26px;
-  .wrIconBtn, .wrSchedSeg button, .wrTabTileTitleExtras .wrSchedSeg button, .wrTabTileTitleSlot .wrSmallBtn, .wrSchedConsoleBar .wrSmallBtn {
+  .wrIconBtn, .wrTabTileTitleSlot .wrSmallBtn {
     box-sizing: border-box; width: var(--btn-sq); height: var(--btn-sq); min-width: var(--btn-sq); min-height: var(--btn-sq); padding: 0;
     display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
-}
-
-@media print {
-  body.wrPrintSchedule { visibility: hidden; }
-  body.wrPrintSchedule .wrSchedSchedule, body.wrPrintSchedule .wrSchedSchedule * { visibility: visible; }
-  body.wrPrintSchedule .wrSchedSchedule { position: fixed; inset: 0; background: #fff; color: #000; }
-  body.wrPrintSchedule .wrSchedGridBox { max-height: none; overflow: visible; flex: none; }
-  body.wrPrintSchedule .wrSchedHead button, body.wrPrintSchedule .wrTabTileTitleSlot, body.wrPrintSchedule .wrSchedConsoleBar, body.wrPrintSchedule .wrSchedSeg { display: none; }
 }

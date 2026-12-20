@@ -13,10 +13,11 @@ from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from . import bookcase_rules, map_trace, settings_log, story_rules, tree_pack
+from . import bookcase_rules, map_trace, settings_log, tree_pack
 from .ids import InvalidIdError, check_id
 from .schema import (
     HUE_SCHEME,
+    PROJECT_FILE_VERSION,
     REQUIRED_OUTLINE_LEVELS,
     SCHEMA_VERSION,
     BookListing,
@@ -393,9 +394,8 @@ def _load_shared(root: Path, project_id: str) -> tuple[ProjectFile, dict[str, Sh
         return kept, {}
     signature = _file_signature(path)
     pf, errors = _load_project_file_locked(root, project_id)
-    if (pf._maps_upgraded or pf._story_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= bookcase_rules.file_version():
-        # Reading upgraded the maps (traced into biome shapes) or moved placements down to scenes (story_rules): write that back once, so
-        # later reads find it done.
+    if (pf._maps_upgraded or pf._story_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
+        # Reading upgraded the maps (traced into biome shapes) or the story (bookcase_rules): write that back once, so later reads find it done.
         _write_project_file(root, project_id, pf)
         pf._maps_upgraded = False
         pf._story_upgraded = False
@@ -496,7 +496,7 @@ def _write_project_file(root: Path, project_id: str, pf: ProjectFile) -> None:
     _cache_drop(root, project_id)  # whatever the write does to the file, the kept copy is only good again once `_remember` says so
     project_dir = project_dir_of(root, project_id)
     path = _project_file_path(project_dir)
-    version = bookcase_rules.file_version()
+    version = PROJECT_FILE_VERSION
     if pf.schemaVersion > version:
         raise NewerSchemaError(project_id, pf.schemaVersion, version)
     if pf.schemaVersion < version and path.exists():
@@ -652,12 +652,8 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
     ):
         if key in errors:
             pf._unreadable[key] = (raw.get(key), placeholder)
-    # Plotpoints placed on chapters and acts move to their first scene (the four consoles, R1), or the project is brought to the bookcase, whose
-    # plotpoints may be on chapters (once: the caller writes the result back).
-    if bookcase_rules.enabled():
-        bookcase_rules.upgrade_project(pf)
-    else:
-        story_rules.upgrade_project(pf)
+    # A project from before the Writer was a bookcase is brought to it (once: the caller writes the result back).
+    bookcase_rules.upgrade_project(pf)
     return pf, errors
 
 
@@ -864,31 +860,15 @@ def _migrate_legacy_layout(root: Path, project_id: str) -> None:
 
 
 def create_project(root: Path, title: str, course_id: Optional[str] = None) -> ProjectIndex:
-    """A new project with a book of its title (in the bookcase: with no book yet, only books and chapters switched on). A Learning course's project
-    (`course_id`) starts off the shelves."""
+    """A new project: no book yet, and only books and chapters switched on. A Learning course's project (`course_id`) starts off the shelves."""
     project_id = new_id("prj")
     project_dir = project_dir_of(root, project_id)
     project_dir.mkdir(parents=True, exist_ok=False)
 
     now = utcnow()
-    bookcase = bookcase_rules.enabled()
-    book_node_id = new_id("book")
-    outline = OutlineTree(
-        nodes=[]
-        if bookcase
-        else [
-            {
-                "id": book_node_id,
-                "kind": "book",
-                "parentId": None,
-                "order": 0,
-                "title": title,
-                "synopsis": "",
-            }
-        ]
-    )
+    outline = OutlineTree()
     plot = PlotTree()
-    settings = ProjectSettings(outlineLevels=list(REQUIRED_OUTLINE_LEVELS)) if bookcase else ProjectSettings()
+    settings = ProjectSettings(outlineLevels=list(REQUIRED_OUTLINE_LEVELS))
     index = ProjectIndex(settings=settings, projectId=project_id, title=title, createdAt=now, updatedAt=now, courseId=course_id, shelved=course_id is None)
     pf = ProjectFile(index=index, outline=outline, plot=plot)
     _write_project_file(root, project_id, pf)  # ONE atomic write, was 3 before
@@ -1346,7 +1326,7 @@ def consolidate_project_history(root: Path, project_id: str) -> list[str]:
     TREE_HISTORY_COMPACT_THRESHOLD entries, keeping the TREE_HISTORY_KEEP
     most recent by createdAt. Never touches `revisions` (manual chapter
     save-points, explicitly permanent). Cheap no-op when under threshold.
-    Returns human-readable messages for the caller to surface as warnings."""
+    Returns what was pruned, in words (upkeep: nothing the writer needs to be told)."""
     if not _read(
         root, project_id,
         lambda pf, _errors: any(len(getattr(pf, attr)) > TREE_HISTORY_COMPACT_THRESHOLD for attr in ("outlineHistory", "plotHistory")),

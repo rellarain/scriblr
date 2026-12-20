@@ -2,7 +2,9 @@
 
 A project's books stand on a shelf as **spines**, each carrying bars that show how far the book has come. The selected book swivels from its spine to its front cover.
 
-Code: `writer/Shelf.tsx` (`Shelf`, `Spine`), `outlineTree.ts` (`shelfGroups`), backend `storage/book_progress.py` (`GET /api/projects/{id}/book-progress`); classes `.wrShelf*`, `.wrSpine*`.
+The board is what the Reader's shelves and the Writer's minimized tile in All Interfaces show. In the [bookcase](../Bookcase/README.md) the books of a project are the same spines with the same bars, standing on the shelf itself (`writer/bookcase/ShelfSpines.tsx`) and along the top of [the Outline](../OutlineTile/README.md) (`bookcase/outline/OutlineSpines.tsx`).
+
+Code: `writer/Shelf.tsx` (`Shelf`, `Spine`, `Bar`), `outlineTree.ts` (`shelfGroups`), backend `storage/book_progress.py` (`GET /api/projects/{id}/book-progress`); classes `.wrShelf*`, `.wrSpine*`.
 
 ## Anatomy
 

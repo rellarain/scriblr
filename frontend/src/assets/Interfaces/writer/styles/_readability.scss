@@ -1,14 +1,12 @@
 // Readability: the rules that keep text legible on every hue.
 .wr {
   // On the Outline's dark page the "light" buttons and icons are the same wash as the other buttons, not pale paper under white text.
-  .wrLevel--outline .wrSmallBtn--light, .wrLevel--outline .wrIconBtn--light { color: var(--on-accent); background: var(--ov-sink-2); &:hover:not(:disabled) { background: var(--ov-sink-3); } }
+  .wrLevel--outline .wrSmallBtn--light { color: var(--on-accent); background: var(--ov-sink-2); &:hover:not(:disabled) { background: var(--ov-sink-3); } }
 
-  // Muted text, labels and buttons on the paper (the Draft console and the formatted copy) and in the tabs, held to a readable contrast.
+  // Muted text, labels and buttons on the paper (the Draft's page) and in the tabs, held to a readable contrast.
   .wrPage--chapter { --wr-page-muted: color-mix(in srgb, var(--wr-ink) 88%, transparent); }
   .wrLevel--outline .wrPage--chapter { --wr-page-muted: color-mix(in srgb, var(--on-accent) 85%, transparent); }
   .wrSegBtn--active { color: var(--on-accent); }
-  .wrPageMuted, .wrPage .wrWordCount { color: color-mix(in srgb, var(--wr-ink) 84%, transparent); }
   .wrTabPane:not(.wrTabPane--surface) .wrKv span:first-child, .wrTabTileBody:not(.wrTabTileBody--surface) .wrKv span:first-child { opacity: 0.9; }
   .wrTabPane .wrLabel, .wrTabTileBody .wrLabel { opacity: 0.95; }
-  .wrGoalCurrent { color: inherit; font-weight: 700; }
 }

@@ -1,8 +1,9 @@
 // The Writer page (WUI). All classes are prefixed `wr` and scoped under
 // `.wUI.wr`; colors come from the app's theme/accent/alert variables.
 //
-// The stylesheet is in partials under styles/, one per area, loaded in the order the rules were always written in (a later rule
-// overrides an earlier one at equal specificity, so the order is part of the style): base, shared, shelves, levels, dashboard, plot, plot-fields, pages, chapter-outline, outline-level, draft-level, preview, flat, level-tabs, outline-book, readability, publish, footnote, schedule, focus.
+// The bookcase and its tiles keep their styles beside them (bookcase/**.scss). These partials are what they share with Learning, the Reader and the
+// consoles of characters, items and maps: one per area, loaded in the order the rules were always written in (a later rule overrides an earlier one at equal
+// specificity, so the order is part of the style).
 // Each partial puts its rules under `.wr` (or `.wUI.wr`), so splitting changed no selector and no specificity.
 
 @use './styles/base';
@@ -15,22 +16,15 @@
 @use './styles/pages';
 @use './styles/chapter-outline';
 @use './styles/outline-level';
-@use './styles/draft-level';
 @use './styles/preview';
 @use './styles/flat';
 @use './styles/level-tabs';
 @use './styles/outline-book';
 @use './styles/readability';
 @use './styles/publish';
-@use './styles/footnote';
 @use './styles/export';
-@use './styles/paragraphs';
-@use './styles/draft-console';
-@use './styles/review';
 @use './styles/schedule';
 @use './styles/shelf';
 @use './styles/passes';
-@use './styles/book-goals';
-@use './styles/convert';
 @use './styles/history';
 @use './styles/focus';

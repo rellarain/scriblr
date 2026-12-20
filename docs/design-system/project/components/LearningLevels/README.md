@@ -1,8 +1,8 @@
 # Learning: five stacked levels
 
-Learning (LUI, at `/learn`) is where users learn the app. It was called Training (at `/train`, which now goes to `/learn`); it replaced the Translator in the page switcher, and it was the User panel's Training console before that. It is **five stacked levels** laid out as the Writer's are ([Level panels](../LevelPanels/README.md)): the deepest level on the path has the focus, and the ones above it stand in a side column.
+Learning (LUI, at `/learn`) is where users learn the app. It was called Training (at `/train`, which now goes to `/learn`); it replaced the Translator in the page switcher, and it was the User panel's Training console before that. It is **five stacked levels** ([The panels](#the-panels), below): the deepest level on the path has the focus, and the ones above it stand in a side column.
 
-Code: `assets/Interfaces/LUI.tsx` (the page, `.lUI.wr`), `learning/LearningLevels.tsx` (the levels and the side column), `learning/learningTabs.tsx` (each level's tabs), `learning/LearningPage.tsx` (a tab's body and its lists), `learning/learningPath.ts` (the path and the sizes, pure), `learning/useLearningState.ts` (what is kept), `learning/learningPages.ts` (what each page is), `learning/learningStore.ts` (the courses and progress, from the backend), `learning/learningContent.ts` (lookups, colour, progress), `learning/learningPlan.ts` (locks, what each needs, the next step, how far along, what to suggest; pure), `learning/CourseHome.tsx` (a course's Home), `learning/LearningCheck.tsx` (taking a quiz, test or exam, and an article's exercises), `learning/ExamPanel.tsx` (the exam as the pre-test and the post-test), `learning/learningSitting.ts` (a bank's questions, the drawn sitting, what each covers, the wait, what to review; pure), `learning/practiceChecks.ts` (a practice check in words), `learning/learning.scss`; the panels, tabs and side-column handle are the Writer's (`writer/levels/`).
+Code: `assets/Interfaces/LUI.tsx` (the page, `.lUI.wr`), `learning/LearningLevels.tsx` (the levels and the side column), `learning/learningTabs.tsx` (each level's tabs), `learning/LearningPage.tsx` (a tab's body and its lists), `learning/learningPath.ts` (the path and the sizes, pure), `learning/useLearningState.ts` (what is kept), `learning/learningPages.ts` (what each page is), `learning/learningStore.ts` (the courses and progress, from the backend), `learning/learningContent.ts` (lookups, colour, progress), `learning/learningPlan.ts` (locks, what each needs, the next step, how far along, what to suggest; pure), `learning/CourseHome.tsx` (a course's Home), `learning/LearningCheck.tsx` (taking a quiz, test or exam, and an article's exercises), `learning/ExamPanel.tsx` (the exam as the pre-test and the post-test), `learning/learningSitting.ts` (a bank's questions, the drawn sitting, what each covers, the wait, what to review; pure), `learning/practiceChecks.ts` (a practice check in words), `learning/learning.scss`; the panels, tabs and side-column handle are in `writer/levels/` (the Writer was laid out in levels until it became a [bookcase](../Bookcase/README.md)).
 
 ## The levels
 
@@ -82,7 +82,16 @@ The levels shown are the ones **on the open path**: opening a course from the De
 
 ## Sizes
 
-The deepest level is **Max**, the one above it **Mid**, the others **Min** (the Writer's rule, `levelSizes.ts`). A level's chevron toggles it between Min and Mid; the **title** brings the focus back to that level and closes everything below it. At Max a level's tabs are tiles on the split grid; at Mid one tab at a time, in one column; at Min a level is its header and a line of what it is and what is in it ("2 modules and 3 articles; 1 of 2 lessons complete."). The side column is the Writer's: dragged from its right edge, double-click puts it back.
+The deepest level is **Max**, the one above it **Mid**, the others **Min**. A level's chevron toggles it between Min and Mid; the **title** brings the focus back to that level and closes everything below it. At Max a level's tabs are tiles on the split grid; at Mid one tab at a time, in one column; at Min a level is its header and a line of what it is and what is in it ("2 modules and 3 articles; 1 of 2 lessons complete."). 
+
+## The panels
+
+A level is a `LevelPanel`: a flat fill of its colour (`--wr-level-fill`), a header and a body, always in white text (`--on-accent`, set once by the panel).
+
+- **Header** `.wrLevelHeader`: at least 40px tall. The **title** (`.wrLevelTitle`, 14px bold capitals, 1.5px apart) brings the level to the focus; the **chevron** at its right end folds it to Min. Then the **tabs** (`.wrTabBar`: 30 x 30 buttons, icons 18; the one open is filled with the user's accent), the search and Save, and **Help and Settings** in a container of their own. In a narrow header the tabs drop under the title.
+- **Tabs**: at Mid one shows at a time; at Max each opens or closes a tile of the [split grid](../SplitTiles/README.md). Help and Settings are not tabs: each opens as a column along the level's right side (`components/SideColumn.tsx`), one at a time, and Escape closes it.
+- **Body** `.wrLevelBody`: `level-fill-1`, padding 8 / 12 / 12; each thing in it a step deeper, to `level-fill-4`.
+- **The side column** (`.wrLevelsSide`): 280 to 460 wide (32%), dragged from its right edge between 200 and 60% of the page; a double click puts it back. Kept on this machine (`scriblr.writer.sidebar`).
 
 ## Colours
 

@@ -35,8 +35,6 @@
   }
   .wrQuickSearch { width: 130px; box-sizing: border-box; height: 30px; border: 0; border-radius: var(--radius-none); padding: 0 var(--space-3); font-size: var(--text-small); background: var(--level-input); color: var(--level-input-ink); outline: none; }
   .wrLevelHeader .wrSmallBtn, .wrLevelHeader .saveIconBtn { @include wrLevelWash; }
-  // The Save component in a header: a rounded container (radius-button) of 30 x 30 rounded buttons, like the tab bar beside it.
-  .wrNotesBareHead { display: flex; margin-bottom: var(--space-3); }
   .wrSaveDemo { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-5); }
   .wrLevelHeader .saveCluster, .wrSaveDemo .saveCluster {
     --cluster-bg: var(--level-wash-lo); --pill-fill: var(--user-accent, var(--accent)); --pill-track: var(--level-wash); font-size: var(--text-small);
@@ -69,13 +67,8 @@
   // What the tabs hold, on the level's own colour: cards one step deeper, light inputs.
   .wrTabPane:not(.wrTabPane--surface), .wrTabTileBody:not(.wrTabTileBody--surface) {
     color: var(--on-accent);
-    .wrColumn { overflow: visible; max-width: none; flex: 0 0 auto; }
-    .wrCard, .wrNote { background: var(--wr-fill-3); box-shadow: none; border-radius: var(--radius-none); }
-    .wrNote--editing { background: var(--wr-fill-4); box-shadow: inset 3px 0 0 var(--level-ink-soft); }
-    .wrNotes { overflow: visible; }
-    .wrNotesBare { display: flex; flex-direction: column; gap: var(--space-4); }
-    .wrNoteTitle, .wrNoteBody { color: var(--on-accent); &::placeholder { color: color-mix(in srgb, var(--on-accent) 55%, transparent); } }
-    // Not in a light tile nested inside the pane (the Plot console's): there the button is the surface's own, a recess in the ink.
+    .wrCard { background: var(--wr-fill-3); box-shadow: none; border-radius: var(--radius-none); }
+    // Not in a light tile nested inside the pane (an editor's): there the button is the surface's own, a recess in the ink.
     .wrSmallBtn:where(:not(.wrTabPane--surface *, .wrTabTileBody--surface *)) { @include wrLevelWash; &:hover:not(:disabled) { background: var(--level-wash-hi); } }
     // The fill is the user's accent: a white wash may not sit on the track's black recess, nor the white ink itself (colour-zones.md, Surfaces and ink).
     .wrBarTrack { background: var(--ov-sink-3); border-radius: var(--radius-none); }
@@ -89,10 +82,6 @@
   .wrHelpArticle { display: flex; flex-direction: column; gap: var(--space-3); h4 { margin: 0; font-size: var(--text-ui); text-transform: uppercase; letter-spacing: 1px; } summary { cursor: pointer; font-weight: 700; } details > .mk { margin-top: var(--space-2); } }
   .wrHelpHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .wrHelpText { margin: 0; font-size: var(--text-ui); line-height: 1.5; white-space: pre-wrap; }
-
-  // The tiles beside the Dash at Max: one per project, stacked, with empty space beneath.
-  .wrProjectsColumn { background: transparent; overflow: visible; }
-  .wrProjectTiles { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
   // The tile has no padding: the books row scrolls, and the board runs, the full width of the shelf.
   .wrProjectTile {
     flex: 0 0 auto; background: var(--wr-fill); color: var(--on-accent); padding: 0;
@@ -102,5 +91,4 @@
     .wrShelfName--link:hover { color: var(--on-accent); text-decoration: underline; }
     .wrShelfMeta { opacity: 0.9; }
   }
-  .wrProjectTiles .wrNewProject { flex: 0 0 auto; }
 }

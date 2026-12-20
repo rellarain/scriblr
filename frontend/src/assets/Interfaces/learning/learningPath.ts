@@ -2,8 +2,8 @@ import type { TrainingContent } from '../../../api/types'
 import { articleOf, courseById, lessonOf, moduleOf } from './learningContent'
 
 // Where the user is in Learning: the open course, module, lesson and, deepest, the article. Learning is stacked levels (Desk, Course, Module,
-// Lesson, Article) like the Writer's; the levels shown are the ones on this path, the deepest has the focus (Max), the one above it is Mid and the
-// rest Min (the same rule as writer/levels/levelSizes.ts).
+// Lesson, Article); the levels shown are the ones on this path, the deepest has the focus (Max), the one above it is Mid and the
+// rest Min.
 export type LearningLevel = 'desk' | 'course' | 'module' | 'lesson' | 'article'
 export interface LearningPath {
   courseId: string | null

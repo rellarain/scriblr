@@ -1,4 +1,4 @@
-// The Dash used to keep a task list, a routine list and a daily and weekly word goal in the settings store, on this machine. They become the
+// The Writer's Dash, before version 1, kept a task list, a routine list and a daily and weekly word goal in the settings store, on this machine. They become the
 // account's planner: tasks and routines as items and daily routines, the word goals as a draft goal. Done once.
 
 import { emptyPlanner, newTask, type Planner } from './facets'

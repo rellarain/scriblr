@@ -81,7 +81,8 @@ export function useDrafts(w: WriterWorkspace): Drafts {
     unsaved.current = new Map()
     problem.current = undefined
   }
-  useEffect(() => () => { void flushRef.current() }, [projectId])
+  // What is still waiting is saved as the project closes, and its words on the shelf are then counted again.
+  useEffect(() => () => { const waiting = unsaved.current.size > 0; void flushRef.current().then(() => { if (waiting) space.current.refreshBars() }) }, [projectId])
 
   const keep = (chapters: DraftChapter[], outside: boolean) => {
     for (const chapter of chapters) {
@@ -131,14 +132,11 @@ export function useDrafts(w: WriterWorkspace): Drafts {
     return momentId
   }
 
-  // A chapter shown takes what is written into it from elsewhere (a Scratchpad note made into draft text, History's Restore).
+  // A chapter shown follows what is changed on the backend (History's Restore).
   const shown = [...statuses.current].filter(([, s]) => s === 'ready').map(([id]) => id).join(' ')
-  const writeRef = useRef(write)
-  writeRef.current = write
   useEffect(() => {
     if (!projectId || !shown) return undefined
     const closers = shown.split(' ').map(chapterId => registerOpenDraft(projectId, chapterId, {
-      take: (momentId, change) => { writeRef.current({ ownerId: momentId, chapterId, momentId }, change(bodies.current.get(momentId)?.body ?? ''), true) },
       save: () => flushRef.current(),
       reload: () => read([chapterId], true),
     }))

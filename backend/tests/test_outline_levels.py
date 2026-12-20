@@ -201,8 +201,7 @@ def test_points_of_the_story_follow(client: TestClient, storage_root: Path, make
     assert [h.at for h in store.load_project(storage_root, pid).items["i"].holdings] == ["c", "c", "c"]
 
 
-def test_a_chapter_put_back_leaves_texts_without_a_row_in_the_scratchpad(client: TestClient, storage_root: Path, make, monkeypatch) -> None:
-    monkeypatch.setenv("SCRIBLR_BOOKCASE", "1")
+def test_a_chapter_put_back_leaves_texts_without_a_row_in_the_scratchpad(client: TestClient, storage_root: Path, make) -> None:
     nodes = [*BOOK, _node("s1", "scene", "c", 0, "The gate"), _free("f1", "s1"), _node("s2", "scene", "c", 1), _free("f2", "s2")]
     pid = make(nodes, {"c": {"f1": "One.", "f2": "Two."}})
     _off(client, pid, "scene")

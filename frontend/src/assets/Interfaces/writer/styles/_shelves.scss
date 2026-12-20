@@ -62,11 +62,6 @@
   @media (prefers-reduced-motion: reduce) { .wrSpine, .wrSpineFlip { transition: none; } }
   // With a book open, the other spines on the shelf are darkened.
   .wrShelfBooks--picked .wrSpine:not(.wrSpine--active) { filter: brightness(0.55); &:hover { filter: brightness(0.8); } }
-  .wrNewProject {
-    display: flex; flex-direction: column; gap: var(--space-3);
-    input { background: var(--wr-field); border: 0; border-radius: var(--radius-none); color: var(--ink); font-size: var(--text-ui); padding: 8px var(--space-4); outline: none; &::placeholder { color: var(--ink-faint); } }
-    .wrSmallBtn { justify-content: center; padding: var(--space-base); }
-  }
 
   .wrKv { display: flex; justify-content: space-between; gap: var(--space-4); span:first-child { opacity: 0.9; } span:last-child { text-align: right; } }
   .wrOutlineMeta { margin-left: auto; opacity: 0.9; font-weight: 400; font-size: var(--text-small); white-space: nowrap; }

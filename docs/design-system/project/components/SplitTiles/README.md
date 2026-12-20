@@ -1,13 +1,13 @@
 # Tiles, split grid and dividers
 
-Every console is **one global tile** on a split grid: the Dash and Project levels at Max (the project's Plot, Outline, Draft and Review consoles side by side, each one tile with none inside it), the Schedule console, the Reader's pages and the User, Admin and Helper panels. The grid always fills its area exactly; you rearrange it by dragging, and every console has a **tab bar** with one icon per tile.
+Outside the Writer every console is **one global tile** on a split grid: All Interfaces, Learning's levels at Max, the Schedule console, the Reader's pages and the User, Admin and Helper panels. (An open shelf of the Writer has tiles of its own, in columns, with a mini and a max form: [Bookcase](../Bookcase/README.md).) The grid always fills its area exactly; you rearrange it by dragging, and every console has a **tab bar** with one icon per tile.
 
-Code: `components/tiles/TileArea.tsx` (the Writer imports it as `writer/SplitArea.tsx`) on `splitTree.ts`, `tileDrop.ts`, `Divider.tsx`, `useSplitLayout.ts`, `TileTabBar.tsx`.
+Code: `components/tiles/TileArea.tsx` (with the level's look, `writer/SplitArea.tsx`) on `splitTree.ts`, `tileDrop.ts`, `Divider.tsx`, `useSplitLayout.ts`, `TileTabBar.tsx`.
 
 ## Anatomy
 
-- **Area** `.gtScroll` (`.wrSplit` in the Writer): a stage the size of its container; tiles and dividers are positioned from a **split tree** (rows and columns, tiles at the leaves).
-- **Tile** `section.gtTile` (`.wrTabTile.wrSplitTile` in the Writer): a `level-fill-2` ground in the Writer, the raised surface elsewhere. A **title bar** `.gtTitle` (11px bold uppercase, 1px tracking, `level-fill-3`) holds a grip, the tile's icon at 14 and its name, the tile's own controls, then **Maximize** where a tile asks. There is **no Minimize button**: a tile is turned off and on in its rail. It is the **drag handle**. The **body** `.gtBody` scrolls on its own.
+- **Area** `.gtScroll` (`.wrSplit` on a level): a stage the size of its container; tiles and dividers are positioned from a **split tree** (rows and columns, tiles at the leaves).
+- **Tile** `section.gtTile` (`.wrTabTile.wrSplitTile` on a level): a `level-fill-2` ground on a level, the raised surface elsewhere. A **title bar** `.gtTitle` (11px bold uppercase, 1px tracking, `level-fill-3`) holds a grip, the tile's icon at 14 and its name, the tile's own controls, then **Maximize** where a tile asks. There is **no Minimize button**: a tile is turned off and on in its rail. It is the **drag handle**. The **body** `.gtBody` scrolls on its own.
 - **Rails** `.tileTabBar`: 30px icon buttons (24px in a title bar), one per tile, pressed while the tile is open (a pressed icon is filled with the user's own accent, `--user-accent`, with `--user-on-accent` ink, in a level too). A minimized tile is an icon here that is not pressed. There are two tiers: the **console tabs** of a panel or level (Settings and Help always among them, last, never in a tile rail) and the **tile tabs** of a console, which sit in the console tile's own title bar (`barHost`); a tile area always has a rail.
 - **Gap** `.gtGap`: the dashed, accent-tinted slot a dragged tile would land in.
 - **Divider** `.tileDivider` between two tiles: a 2px line, shown on hover and focus; row dividers resize columns, column dividers rows.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import RUI from '../assets/Interfaces/RUI'
@@ -12,13 +12,17 @@ import * as Icons from '../assets/icons'
 import { ReactionHeartIcon, type IconProps } from '../assets/icons'
 import TileArea from '../components/tiles/TileArea'
 import { useRailSlots } from '../components/tiles/consoleTiles'
+import { useContainerSize } from '../components/tiles/useContainerWidth'
 import { SaveCluster } from '../components/SaveCluster'
 import { ColorRange } from '../components/ColorRange'
 import HueSlider from '../assets/Interfaces/writer/HueSlider'
-import { clampHueToWindow } from '../theme/bookColors'
-import WriterLevels from '../assets/Interfaces/writer/levels/WriterLevels'
-import { PlotpointTile } from '../assets/Interfaces/writer/PlotpointTile'
-import { PlotNav } from '../assets/Interfaces/writer/PlotNav'
+import { clampHueToWindow, fillColorCss } from '../theme/bookColors'
+import Bookcase from '../assets/Interfaces/writer/bookcase/Bookcase'
+import { ARRANGEMENTS } from '../assets/Interfaces/writer/bookcase/arrangements'
+import type { Arrangement } from '../assets/Interfaces/writer/bookcase/columns'
+import OpenShelf from '../assets/Interfaces/writer/bookcase/OpenShelf'
+import { NO_BARS } from '../assets/Interfaces/writer/bookcase/shelfBars'
+import BookScope from '../assets/Interfaces/writer/BookScope'
 import PlotPresetsConsole from '../assets/Interfaces/admin/plot/PlotPresetsConsole'
 import MapsConfigConsole from '../assets/Interfaces/admin/maps/MapsConfigConsole'
 import DesignerConsole from '../assets/Interfaces/admin/creator/DesignerConsole'
@@ -63,35 +67,58 @@ import type { CardDef } from './Preview'
 // The design system's cards: each one a real part of the app, run against the pretend backend (mockBackend.ts). The labels are the app's
 // own; the text inside fields, cards and notes is lorem ipsum.
 
-// ---------------------------------------------------------------- the Writer, walked to a level
+// ---------------------------------------------------------------- the Writer
 
-export type WriterView = 'dash' | 'project' | 'book' | 'chapter' | 'preview'
-
-// The real Writer (useWriterWorkspace, the Dash and the project's consoles), taken through its own navigation to the wanted console once its data
-// has loaded: a book opens the Outline console, a chapter the Draft, its formatted copy Review (the four consoles, R2).
-function PreviewWriter({ view }: { view: WriterView }) {
+// The real Writer, as the bookcase or with its project open over it.
+function PreviewBookcase({ open }: { open: boolean }) {
   const w = useWriterWorkspace()
-  const [pages, setPages] = useState<string>('flag')
-  const latest = useRef(w)
-  latest.current = w
-  const stage = useRef(0)
+  const opened = useRef(false)
   useEffect(() => {
-    const s = latest.current
-    if (view === 'dash') return
-    if (stage.current === 0 && s.projects.length > 0) {
-      stage.current = 1
-      void s.openProject(FIXTURE_PROJECT_ID, view === 'project' ? undefined : FIXTURE_IDS.book)
-    } else if (stage.current === 1 && s.hasOpenProject && s.outlineStatus === 'idle' && s.outlineNodes.length > 0) {
-      if (view === 'chapter' || view === 'preview') { stage.current = 2; s.openChapter(FIXTURE_IDS.chapter) } else stage.current = 9
-    } else if (stage.current === 2 && s.activeChapter) {
-      stage.current = 9
-      if (view === 'preview') s.showPreview()
-    }
+    if (!open || opened.current || w.projects.length === 0) return
+    opened.current = true
+    void w.openProject(FIXTURE_PROJECT_ID, FIXTURE_IDS.chapter)
   })
-  return <WriterLevels w={w} pagesComponent={pages} onPagesComponent={setPages} />
+  return <Bookcase w={w} />
 }
 
-// Something that needs the Writer's workspace (a plotpoint tile, say), shown once the project has opened.
+// One of the open shelf's tiles: the shelf of the real Writer in the arrangement given, on what the view is about.
+const ONE = (tile: string, mode: 'mini' | 'max' = 'max'): Arrangement => ({ cols: [{ w: 1, tiles: [tile] }], modes: { [tile]: mode } })
+const arranged = (name: string) => ARRANGEMENTS.find(a => a.name === name)!.value
+interface TileView { arrangement: Arrangement; pick?: string; plot?: string; kv?: Record<string, unknown>; press?: string }
+function ShelfCardBody({ w, at }: { w: WriterWorkspace; at: TileView }) {
+  const [ref, size] = useContainerSize<HTMLDivElement>({ width: 1180, height: 700 })
+  const box = useRef<HTMLDivElement>(null)
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    if (at.pick) w.pickOutline(at.pick)
+    if (at.plot) w.focusPlotNode(at.plot)
+    if (at.press) box.current?.querySelector<HTMLElement>(at.press)?.click()
+  })
+  const style = { left: 0, top: 0, width: size.width, height: size.height, '--wr-level-fill': fillColorCss(w.projectHue) } as CSSProperties
+  return (
+    <div ref={ref} className="bk bkStill">
+      <BookScope code={w.projectHue} flow>
+        <section ref={box as never} className="bkShelf bkShelf--open wrLevel" style={style} aria-label="Lorem ipsum project">
+          <OpenShelf w={w} width={size.width} height={size.height} pen="" bars={w.shelfBars[FIXTURE_PROJECT_ID] ?? NO_BARS} onClose={() => {}} onQuiet={() => {}} />
+        </section>
+      </BookScope>
+    </div>
+  )
+}
+function TileCard({ at }: { at: TileView }) {
+  // The arrangement is there before the shelf reads it.
+  const ready = useRef(false)
+  if (!ready.current) {
+    ready.current = true
+    setKv(`scriblr.writer.bookcase.tiles.${FIXTURE_PROJECT_ID}`, at.arrangement)
+    for (const [key, value] of Object.entries(at.kv ?? {})) setKv(key, value)
+  }
+  return <WithWorkspace>{w => <ShelfCardBody w={w} at={at} />}</WithWorkspace>
+}
+
+// Something that needs the Writer's workspace, shown once the project has opened.
 function WithWorkspace({ children }: { children: (w: WriterWorkspace) => ReactNode }) {
   const w = useWriterWorkspace()
   const latest = useRef(w)
@@ -104,11 +131,9 @@ function WithWorkspace({ children }: { children: (w: WriterWorkspace) => ReactNo
   return w.hasOpenProject && w.outlineNodes.length > 0 ? <>{children(w)}</> : <p className="wrMuted">Loading…</p>
 }
 
-const writerCard = (view: WriterView) => () => <PreviewWriter view={view} />
-
 // ---------------------------------------------------------------- static cards
 
-// A level panel (the real LevelPanel) to hold a static card: the Dash is the app theme's own colour, the others take a hue.
+// A level panel (the real LevelPanel) to hold a static card: in the app theme's own colour, or in a hue.
 function LevelFrame({ level, title, hue, children }: { level: 'dash' | 'project' | 'outline'; title: string; hue?: 'project' | number; children: ReactNode }) {
   const { settings, activeZone } = useThemeState()
   const themeHue = settings.zones[activeZone].palette.theme.h
@@ -237,42 +262,10 @@ function ShelfCard() {
   )
 }
 
-function PlotpointsCard() {
-  return (
-    <WithWorkspace>
-      {w => {
-        const points = w.plotNodes.filter(n => n.kind === 'plotpoint')
-        return (
-          <LevelFrame level="project" title="Plotpoints" hue="project">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'auto' }}>
-              <span className="wrLabel">Placed on a scene or a moment</span>
-              {points.flatMap(p => (p.placements ?? []).map((placement, i, all) => (
-                <PlotpointTile key={placement.id} w={w} point={p} placement={placement} variant="placed" position={{ n: i + 1, of: all.length }} onUnassign={() => {}} />
-              )))}
-              <span className="wrLabel">In Review's Compare</span>
-              {points.slice(0, 2).map(p => <PlotpointTile key={p.id} w={w} point={p} variant="margin" count={(p.placements ?? []).length} onUnassign={() => {}} />)}
-            </div>
-          </LevelFrame>
-        )
-      }}
-    </WithWorkspace>
-  )
-}
-
-// The plot presets page as it sits in the admin panel (Configuration > Plot), or the Plot sidebar with its "+ Category" and
-// "+ Preset" buttons (press + Preset to see the list), which offers the presets published on the page.
+// The plot presets page as it sits in the admin panel (Configuration > Plot), or the Plot tile's tree with its "+ Category" and "+ Preset" buttons (press
+// + Preset to see the list), which offers the presets published on the page.
 function PlotPresetsCard({ view }: { view: string }) {
-  if (view === 'sidebar') {
-    return (
-      <WithWorkspace>
-        {w => (
-          <LevelFrame level="project" title="Plot" hue="project">
-            <div style={{ maxWidth: 360 }}><PlotNav w={w} /></div>
-          </LevelFrame>
-        )}
-      </WithWorkspace>
-    )
-  }
+  if (view === 'tree') return <TileCard at={{ arrangement: ONE('plot') }} />
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
       <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
@@ -595,7 +588,24 @@ function SkyCard() {
 
 // ---------------------------------------------------------------- the registry
 
-const WRITER_VIEWS = [{ id: 'dash', label: 'Dash' }, { id: 'project', label: 'Project' }, { id: 'book', label: 'Outline' }, { id: 'chapter', label: 'Draft' }, { id: 'preview', label: 'Review' }]
+const TILE_VIEWS: Record<string, Record<string, TileView>> = {
+  plot: {
+    tree: { arrangement: ONE('plot'), plot: 'line1', kv: { 'scriblr.writer.bookcase.plotView': 'tree' } },
+    threads: { arrangement: ONE('plot'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.plotView': 'threads' } },
+    mini: { arrangement: ONE('plot', 'mini') },
+  },
+  outline: {
+    rows: { arrangement: ONE('outline'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.outlineView': 'shelf' } },
+    time: { arrangement: ONE('outline'), pick: FIXTURE_IDS.book, kv: { 'scriblr.writer.bookcase.outlineView': 'time' } },
+    mini: { arrangement: ONE('outline', 'mini'), pick: FIXTURE_IDS.chapter },
+  },
+  draft: {
+    write: { arrangement: arranged('Drafting'), pick: FIXTURE_IDS.chapter },
+    read: { arrangement: arranged('Reading'), pick: FIXTURE_IDS.chapter, press: '.bkSeg[aria-label="Arrangements"] button:nth-child(4)' },
+  },
+  settings: { page: { arrangement: ONE('settings') } },
+}
+const viewsOf = (labels: Record<string, string>) => Object.entries(labels).map(([id, label]) => ({ id, label }))
 
 // The sample course of designSystem/mockLearning.ts.
 const TRAINING_COURSE = openCourse('scenes')
@@ -615,13 +625,13 @@ const card = (id: string, rest: Omit<CardDef, 'id' | 'title' | 'group' | 'summar
 }
 
 export const CARDS: CardDef[] = [
-  card('level-panels', { views: WRITER_VIEWS, defaults: { view: 'project', zones: ['day'] }, render: ({ view }) => <PreviewWriter key={view} view={view as WriterView} /> }),
+  card('bookcase', { views: viewsOf({ case: 'Bookcase', open: 'A project open' }), defaults: { view: 'case', zones: ['day'] }, render: ({ view }) => <PreviewBookcase key={view} open={view === 'open'} /> }),
+  card('plot-tile', { views: viewsOf({ tree: 'Tree', threads: 'Threads', mini: 'Mini' }), defaults: { view: 'tree', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.plot[view]} /> }),
+  card('outline-tile', { views: viewsOf({ rows: 'Rows', time: 'Timeline', mini: 'Mini' }), defaults: { view: 'rows', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.outline[view]} /> }),
+  card('draft-page', { views: viewsOf({ write: 'Write', read: 'Read' }), defaults: { view: 'write', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.draft[view]} /> }),
+  card('project-settings', { defaults: { zones: ['day'] }, render: () => <TileCard at={TILE_VIEWS.settings.page} /> }),
   card('split-tiles', { frame: 'writer', render: () => <SplitGridCard /> }),
-  card('dashboard', { defaults: { zones: ['day'] }, render: writerCard('dash') }),
-  card('book-cover', { defaults: { zones: ['day'] }, render: writerCard('book') }),
-  card('outline-cards', { defaults: { zones: ['day'] }, render: writerCard('book') }),
-  card('plotpoint-tiles', { defaults: { zones: ['day'] }, render: () => <PlotpointsCard /> }),
-  card('plot-presets', { frame: 'plain', views: [{ id: 'admin', label: 'Admin page' }, { id: 'sidebar', label: 'Plot sidebar', frame: 'writer' }], defaults: { view: 'admin', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <PlotPresetsCard key={view} view={view} /> }),
+  card('plot-presets', { frame: 'plain', views: [{ id: 'admin', label: 'Admin page' }, { id: 'tree', label: 'Plot tile', frame: 'writer' }], defaults: { view: 'admin', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <PlotPresetsCard key={view} view={view} /> }),
   card('instructor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <InstructorCard /> }),
   card('characters', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharactersCard /> }),
   card('character-figure', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <CharacterFigureCard /> }),
@@ -636,7 +646,6 @@ export const CARDS: CardDef[] = [
   card('feedback', { frame: 'plain', views: FEEDBACK_VIEWS, defaults: { view: 'help', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <FeedbackCard key={view} view={view} /> }),
   card('map-biomes', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <MapBiomesCard /> }),
   card('shelf', { defaults: { zones: ['day', 'night'] }, render: () => <ShelfCard /> }),
-  card('draft-page', { views: WRITER_VIEWS.slice(3), defaults: { view: 'chapter', zones: ['day'] }, render: ({ view }) => <PreviewWriter key={view} view={view as WriterView} /> }),
   card('controls', { defaults: { zones: ['day', 'night'] }, render: () => <ControlsCard /> }),
   card('hue-slider', { defaults: { zones: ['day', 'night'] }, render: () => <HueCard /> }),
   card('markup', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <MarkupCard /> }),
@@ -650,9 +659,7 @@ export const CARDS: CardDef[] = [
 
 export function ensureBackend(): void {
   installMockBackend()
-  // Open the tabs the cards talk about: the Project level on its Plot, the Dash with its tiles.
-  setKv('scriblr.writer.levelSizes', {})
-  // The Plot contents with the full descriptions and the keywords shown (the alert-lit and the accent-lit circles on), as the Plot presets page describes them.
+  // The plot tree with the descriptions and the keywords shown, as the Plot page describes them.
   setKv('scriblr.writer.plotNavDescriptions', true)
   setKv('scriblr.writer.plotNavKeywords', true)
 }

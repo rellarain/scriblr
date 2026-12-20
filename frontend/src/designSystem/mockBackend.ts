@@ -3,6 +3,8 @@ import { addHue, assignHue } from '../theme/themeHues'
 import { ZONE_KEYS, type ThemeSettings } from '../theme/types'
 import { enableZone } from '../theme/zones'
 import type { OutlineNode, OutlineTree, PlotNode, PlotTree, ProjectIndex, ProjectSummaryResponse, Publication } from '../api/types'
+import type { DraftMark } from '../api/marksApi'
+import type { ProjectNote } from '../api/notesApi'
 import type { DraftChapter, ProjectAnalytics } from '../types'
 import type { Holding, ReaderState } from '../api/reader'
 import { createMockSocial } from './mockSocial'
@@ -71,12 +73,12 @@ function node(id: string, kind: OutlineNode['kind'], parentId: string | null, or
 function outlineNodes(): OutlineNode[] {
   const out: OutlineNode[] = [
     node('s1', 'series', null, 0, { title: 'Lorem ipsum series', themeHue: 110 }),
-    node('b1', 'book', 's1', 0, { title: 'Lorem ipsum dolor', synopsis: lorem(0), themeHue: 28, chapterCountTarget: 12, wordCountGoal: 60000 }),
+    node('b1', 'book', 's1', 0, { title: 'Lorem ipsum dolor', synopsis: lorem(0), themeHue: 28, chapterCountTarget: 12, wordCountGoal: 60000, plotlineIds: ['line1'] }),
     node('b2', 'book', 's1', 1, { title: 'Sit amet consectetur', themeHue: 200, wordCountGoal: 80000 }),
     node('a1', 'arc', 'b1', 0, { title: 'Lorem ipsum arc', themeHue: 10 }),
     node('a2', 'arc', 'b1', 1, { title: 'Dolor sit arc', themeHue: 60 }),
     node('c1', 'chapter', 'a1', 0, { title: 'Lorem ipsum dolor', synopsis: lorem(1), themeHue: 350 }),
-    node('c2', 'chapter', 'a1', 1, { title: 'Sit amet consectetur', synopsis: lorem(2), themeHue: 25 }),
+    node('c2', 'chapter', 'a1', 1, { title: 'Sit amet consectetur', synopsis: lorem(2), themeHue: 25, wordCountGoal: 4000, plotlineIds: ['line2'] }),
     node('c3', 'chapter', 'a2', 0, { title: 'Adipiscing elit sed', synopsis: lorem(3), themeHue: 40 }),
     node('c4', 'chapter', 'a2', 1, { title: 'Eiusmod tempor', themeHue: 80 }),
     node('c5', 'chapter', 'b1', 2, { title: 'Incididunt ut labore' }),
@@ -88,9 +90,9 @@ function outlineNodes(): OutlineNode[] {
       out.push(node(act, 'act', ci, a, { title: `Lorem ${chapter + a + 1} ipsum act` }))
       for (let s = 0; s < 2; s += 1) {
         const scene = `${act}-sc${s}`
-        out.push(node(scene, 'scene', act, s, { location: 'Lorem ipsum', action: lorem(a + s) }))
+        out.push(node(scene, 'scene', act, s, { title: `Lorem ${s + 1} dolor`, placeIds: s === 0 ? ['place1'] : [], timeValue: { hour: 9 + s } }))
         for (let m = 0; m < 2; m += 1) {
-          out.push(node(`${scene}-m${m}`, 'moment', scene, m, { synopsis: lorem(a + s + m + chapter) }))
+          out.push(node(`${scene}-m${m}`, 'moment', scene, m, { title: lorem(a + s + m + chapter).split(' ').slice(0, 4).join(' ') }))
         }
       }
     }
@@ -107,19 +109,21 @@ function plotNodes(moments: string[]): PlotNode[] {
     p('cat2', 'category', null, 1, { title: 'Category ipsum', hue: 300, keywords: ['ipsum', 'labore', 'dolore'] }),
     p('sub1', 'subcategory', 'cat1', 0, { title: 'Subcategory dolor', hue: 230, links: ['line1'], body: lorem(1), keywords: ['dolor', 'sit', 'amet', 'tempor', 'magna'] }),
     p('clu1', 'cluster', 'sub1', 0, { title: 'Cluster elit', hue: 170, body: lorem(0), keywords: ['elit', 'sed', 'do', 'eiusmod'] }),
-    p('line1', 'plotline', 'clu1', 0, { title: 'Plotline sit amet', body: lorem(3), keywords: ['amet', 'elit', 'tempor'], links: ['line2', 'sub1'] }),
-    p('line2', 'plotline', 'cat2', 0, { title: 'Plotline consectetur', body: lorem(0), keywords: ['consectetur', 'adipiscing'], links: ['line1'] }),
-    p('pp1', 'plotpoint', 'line1', 0, { title: 'Plotpoint lorem ipsum', body: lorem(0) }),
+    p('geo', 'category', null, 2, { title: 'Places', element: 'setting' }),
+    p('place1', 'plotline', 'geo', 0, { title: 'The lorem quay', body: lorem(4) }),
+    p('line1', 'plotline', 'clu1', 0, { title: 'Plotline sit amet', body: lorem(3), customFieldDefs: [{ id: 'f1', name: 'Beats' }], keywords: ['amet', 'elit', 'tempor'], links: ['line2', 'sub1'] }),
+    p('line2', 'plotline', 'cat2', 0, { title: 'Plotline consectetur', body: lorem(0), customFieldDefs: [{ id: 'f2', name: 'Beats' }], keywords: ['consectetur', 'adipiscing'], links: ['line1'] }),
+    p('pp1', 'plotpoint', 'line1', 0, { title: 'Plotpoint lorem ipsum', body: lorem(0), fieldId: 'f1' }),
     // Placed twice: on two moments, each with its own awareness.
     p('pp2', 'plotpoint', 'line1', 1, {
-      title: 'Plotpoint dolor sit', body: lorem(1),
+      title: 'Plotpoint dolor sit', body: lorem(1), fieldId: 'f1',
       placements: [
         { id: 'pl-pp2a', targetId: moments[0], paragraphIndex: null, awareness: 'front' },
         { id: 'pl-pp2b', targetId: moments[2], paragraphIndex: null, awareness: 'mid' },
       ],
     }),
-    p('pp3', 'plotpoint', 'line1', 2, { title: 'Plotpoint amet elit', body: lorem(2), placements: [{ id: 'pl-pp3a', targetId: moments[3], paragraphIndex: null, awareness: 'back' }] }),
-    p('pp4', 'plotpoint', 'line2', 0, { title: 'Plotpoint sed eiusmod', body: lorem(3) }),
+    p('pp3', 'plotpoint', 'line1', 2, { title: 'Plotpoint amet elit', body: lorem(2), fieldId: 'f1', placements: [{ id: 'pl-pp3a', targetId: moments[3], paragraphIndex: null, awareness: 'back' }] }),
+    p('pp4', 'plotpoint', 'line2', 0, { title: 'Plotpoint sed eiusmod', body: lorem(3), fieldId: 'f2', placements: [{ id: 'pl-pp4a', targetId: moments[9], paragraphIndex: null, awareness: 'front' }] }),
   ]
 }
 
@@ -129,7 +133,14 @@ export interface FixtureProject {
   plot: PlotTree
   drafts: Record<string, DraftChapter>
   publications: Record<string, Publication[]>
+  marks: DraftMark[]
+  notes: ProjectNote[]
 }
+
+// Something noted on a passage of the first chapter.
+const mark = (id: string, kind: DraftMark['kind'], momentId: string, start: number, end: number, over: Partial<DraftMark> = {}): DraftMark => ({
+  id, kind, chapterId: 'c1', momentId, start, end, snippet: '', stale: false, text: '', value: 0, plotpointId: null, published: true, createdAt: NOW, resolvedAt: null, ...over,
+})
 
 function buildProject(id: string): FixtureProject {
   const nodes = outlineNodes()
@@ -159,6 +170,11 @@ function buildProject(id: string): FixtureProject {
     plot: { schemaVersion: 1, nodes: plotNodes(moments) },
     drafts,
     publications: {},
+    marks: [
+      mark('k1', 'note', moments[0], 0, 56, { text: lorem(4) }), mark('k2', 'footnote', moments[0], 57, 122, { text: lorem(2) }), mark('k3', 'reaction', moments[1], 0, 65, { value: 2 }),
+      mark('k4', 'pin', moments[2], 0, 66, { plotpointId: 'pp2' }),
+    ].map(m => ({ ...m, snippet: drafts.c1.moments[m.momentId].body.slice(m.start, m.end) })),
+    notes: [0, 1].map(i => ({ id: `n${i}`, title: lorem(i + 1).split(' ').slice(0, 4).join(' '), body: lorem(i + 2), order: i, createdAt: NOW, updatedAt: NOW, became: '' })),
   }
 }
 
@@ -171,6 +187,16 @@ function SAMPLE_PROGRESS(nodes: OutlineNode[]): Record<string, unknown> {
     { plotting: m(4, 4), outlining: m(5, 5), planning: m(4, 4), assignment: m(12, 12), revision: m(5, 5), published: m(5, 5), words: m(95000, 90000) },
   ]
   return Object.fromEntries(nodes.filter(n => n.kind === 'book').map((b, i) => [b.id, samples[i % samples.length]]))
+}
+
+// The two bars of a project's shelf: its words, and its plotlines with how far each is placed.
+function shelfOf(p: FixtureProject) {
+  const points = (line: string) => p.plot.nodes.filter(n => n.parentId === line && n.kind === 'plotpoint')
+  const lines = p.plot.nodes.filter(n => n.kind === 'plotline' && points(n.id).length > 0)
+  return {
+    words: m(45000, 140000),
+    plotlines: lines.map(l => ({ id: l.id, title: l.title, hue: l.id === 'line1' ? 170 : 300, total: points(l.id).length, placed: points(l.id).filter(x => (x.placements ?? []).length > 0).length })),
+  }
 }
 
 function analytics(p: FixtureProject): ProjectAnalytics {
@@ -272,6 +298,7 @@ export function createMockBackend() {
     }
     // The notifications (UUI U4): a few of each kind, read and dismissed in place; the kinds turned on or off.
     if (parts[0] === 'notifications') { const answer = notices.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
+    if (parts[0] === 'project-templates') return json([{ id: 't1', name: 'Lorem in three acts', source: 'Lorem ipsum project', createdAt: NOW, parts: ['plan', 'plot', 'outline'] }])
     if (parts[0] === 'user-settings') return json({ theme: previewTheme(), ui: DEFAULT_UI_SETTINGS, kv: {}, migratedFromLocal: true })
     if (parts[0] === 'resources') { const answer = channels.resources(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'channels') { const answer = channels.channels(); return json(answer.body, answer.status) }
@@ -302,7 +329,7 @@ export function createMockBackend() {
     if (parts[0] !== 'projects') return notFound()
     if (parts.length === 1) return method === 'GET' ? json([...projects.values()].map(p => p.index)) : notFound()
     if (parts[1] === 'overview') {
-      return json([...projects.values()].map(p => ({ index: p.index, outline: p.outline.nodes, progress: SAMPLE_PROGRESS(p.outline.nodes) })))
+      return json([...projects.values()].map(p => ({ index: p.index, outline: p.outline.nodes, progress: SAMPLE_PROGRESS(p.outline.nodes), ...shelfOf(p) })))
     }
     const project = projects.get(parts[1])
     if (!project) return notFound()
@@ -370,7 +397,20 @@ export function createMockBackend() {
       return json(planner)
     }
     if (rest[0] === 'schedule') return json([])
-    if (rest[0] === 'book-progress') return json(SAMPLE_PROGRESS(project.outline.nodes))
+    if (rest[0] === 'shelf') return json({ progress: SAMPLE_PROGRESS(project.outline.nodes), ...shelfOf(project) })
+    if (rest[0] === 'drafts') return json(new URLSearchParams(search).getAll('chapter').map(id => project.drafts[id] ?? { schemaVersion: 2, chapterId: id, updatedAt: NOW, moments: {} }))
+    if (rest[0] === 'notes') {
+      if (method === 'PUT') project.notes = (body as { notes: ProjectNote[] }).notes
+      return json({ notes: project.notes })
+    }
+    if (rest[0] === 'marks') {
+      if (method === 'POST') { const made = { ...mark(`k${project.marks.length + 1}`, 'note', '', 0, 0), ...(body as object) }; project.marks = [...project.marks, made]; return json(made) }
+      if (method === 'DELETE') { project.marks = project.marks.filter(x => x.id !== rest[1]); return new Response(null, { status: 204 }) }
+      return json(project.marks)
+    }
+    if (rest[0] === 'revision-flags' && method === 'GET') return json([{
+      id: 'fl1', scope: 'passage', type: 'change', note: lorem(5), chapterId: 'c1', momentId: 'c1-act0-sc0-m1', start: 66, end: 130, snippet: lorem(1), stale: false, mergeWith: null, createdAt: NOW, resolvedAt: null, outcome: '',
+    }])
     if (rest[0] === 'draft' && rest[1] === 'chapter') {
       const chapterId = rest[2]
       if (rest[3] === 'moment' && method === 'PUT') {

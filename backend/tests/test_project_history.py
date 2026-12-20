@@ -1,6 +1,9 @@
 """The project's history across its chapters: every chapter's revision summaries in one list."""
 
+import pytest
 from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def _project(client: TestClient) -> str:

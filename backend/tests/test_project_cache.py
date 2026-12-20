@@ -9,6 +9,8 @@ import pytest
 from app.storage import project_store as store
 from app.storage.schema import DraftMoment, OutlineNode, OutlineTree
 
+pytestmark = pytest.mark.usefixtures("starting_book")
+
 
 @pytest.fixture
 def reads(monkeypatch: pytest.MonkeyPatch) -> list[str]:

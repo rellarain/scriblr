@@ -108,7 +108,7 @@ export function newSystem(systems: TimeSystem[], preset: string | null): TimeSys
 }
 
 // Linking a system's largest unit to another's ("Year 412 is Year 1871 in Standard date & time"), so the Timeline puts their chapters in one
-// order (out of the Outline console's Time systems tile since the four consoles' R4).
+// order.
 function LinkForm({ system, systems, onSave, onCancel }: { system: TimeSystem; systems: TimeSystem[]; onSave: (next: TimeSystem[]) => void; onCancel: () => void }) {
   // The systems it can be linked to: the others counted in a number, and the standard calendar even when the project has put it away.
   const targets = [

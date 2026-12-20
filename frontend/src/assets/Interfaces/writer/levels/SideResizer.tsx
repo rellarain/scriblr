@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import { clampSideWidth } from '../sidebarState'
 
-// The drag handle on a column's right edge (the side column's, the Plot contents'): dragging sets its width, held by `clamp` (the side
-// column's is 200px to 60% of the Writer, see sidebarState.ts), and a double click puts it back to the default, when there is `onReset`.
-// `edge="left"` is for a column on the right of the screen (the Dash's project shelves): the handle is on its left edge, and dragging left widens it.
+// The drag handle on a column's right edge (Learning's side column, the cast list's): dragging sets its width, held by `clamp` (the side
+// column's is 200px to 60% of the page, see sidebarState.ts), and a double click puts it back to the default, when there is `onReset`.
+// `edge="left"` is for a column on the right of the screen: the handle is on its left edge, and dragging left widens it.
 // The width is reported live while dragging and committed on release. The mouse is followed on the window, so the drag carries on when
 // the pointer leaves the 10px handle. The column is the handle's parent, and its own parent is what the limits are measured against.
 // `className` is the handle's own base class (its styles are the caller's; `--left` and `--active` follow it) for a column that is not the Writer's. `keyStep` makes the handle

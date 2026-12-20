@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode } from '../../../../api/types'
 import { outlineNode, plotNode } from '../plotTestWorkspace'
-import {
-  becameLine, chapterOf, chaptersOf, fieldsOf, momentsOf, noteParagraph, noteParts, parentsFor, placesOf, withNodeFlag, withOutlineNode, withParagraph,
-  withPlotpoint,
-} from './noteConversion'
+import { chapterOf, chaptersOf, fieldsOf, momentsOf, noteParagraph, noteParts, placesOf } from './noteConversion'
 
 const OUTLINE: OutlineNode[] = [
   outlineNode('s', 'series', null, { title: 'Saga' }),
@@ -34,9 +31,6 @@ describe('what a note says', () => {
     expect(noteParagraph({ title: '', body: '  ' })).toBe('')
   })
 
-  it('says what it became', () => {
-    expect(becameLine({ target: 'plot', projectId: 'p', projectTitle: 'Harbour Lights', at: 'now' })).toBe('Became a plotpoint in Harbour Lights')
-  })
 })
 
 describe('the places in a project', () => {
@@ -49,12 +43,6 @@ describe('the places in a project', () => {
     expect(p.get('m1')?.label).toBe("Book 1 · Arc 1 · Chapter 1 · Scene 1 · Moment 1 · The ferryman's price")
     expect(p.get('c2')?.label).toBe('Book 1 · Chapter 2')
     expect(p.get('c3')?.label).toBe('Book 2 · Chapter 1 · Tide')
-  })
-
-  it('a new node can go under any shallower kind, a book under a series or at the top', () => {
-    expect(parentsFor(OUTLINE, 'moment').map(p => p.id)).toEqual(['b1', 'a1', 'c1', 'sc1', 'c2', 'b2', 'c3'])
-    expect(parentsFor(OUTLINE, 'chapter').map(p => p.id)).toEqual(['b1', 'a1', 'b2'])
-    expect(parentsFor(OUTLINE, 'book')).toEqual([{ id: null, label: 'The top of the project' }, { id: 's', label: 'Series 1 · Saga' }])
   })
 
   it('lists the moments and the chapters, and finds a moment’s chapter', () => {
@@ -70,33 +58,3 @@ describe('the places in a project', () => {
   })
 })
 
-describe('the trees with the note in them', () => {
-  it('add an outline node last under its parent', () => {
-    const { nodes, id } = withOutlineNode(OUTLINE, 'c1', 'scene', { action: 'She pays' })
-    const made = nodes.find(n => n.id === id)
-    expect(made).toMatchObject({ kind: 'scene', parentId: 'c1', order: 2, action: 'She pays', title: '', draftRef: null })
-  })
-
-  it('add a plotpoint to a field, placed on a moment when asked', () => {
-    const { nodes, id } = withPlotpoint(PLOT, OUTLINE, 'line', 'f1', 'The ferryman knows', 'He says it first.', 'm1')
-    const point = nodes.find(n => n.id === id)
-    expect(point).toMatchObject({ kind: 'plotpoint', parentId: 'line', fieldId: 'f1', title: 'The ferryman knows', body: 'He says it first.' })
-    expect(point?.placements?.map(p => p.targetId)).toEqual(['m1'])
-    expect(withPlotpoint(PLOT, OUTLINE, 'line', 'f1', 'x', '', null).nodes.find(n => n.kind === 'plotpoint')?.placements).toEqual([])
-  })
-
-  it('refuse a plotpoint in a choice field', () => {
-    expect(withPlotpoint(PLOT, OUTLINE, 'cat', 'f-choice', 'x', '', null).id).toBeNull()
-  })
-
-  it('flag a chapter, in place of the flag it had', () => {
-    const flagged = withNodeFlag(withNodeFlag(OUTLINE, 'c1', 'review', 'old'), 'c1', 'merge', 'Merge it')
-    expect(flagged.find(n => n.id === 'c1')?.flag).toEqual({ type: 'merge', note: 'Merge it' })
-  })
-
-  it('add a paragraph at the start or the end of a moment', () => {
-    expect(withParagraph('One.\n\nTwo.\n', 'New.', 'end')).toBe('One.\n\nTwo.\n\nNew.')
-    expect(withParagraph('One.', 'New.', 'start')).toBe('New.\n\nOne.')
-    expect(withParagraph('  ', 'New.', 'start')).toBe('New.')
-  })
-})

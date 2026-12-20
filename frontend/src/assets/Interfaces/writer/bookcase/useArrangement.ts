@@ -17,7 +17,8 @@ export function rememberTile(projectId: string, tile: ShelfTileId, width: number
   setKv(keyOf(projectId), openAtMax(read(getKv(keyOf(projectId))), tile, width))
 }
 
-export function useArrangement(projectId: string, width: number) {
+// `last`: the tile last worked in, the last to go when another needs its room.
+export function useArrangement(projectId: string, width: number, last?: ShelfTileId) {
   const [stored, setStored] = useStoredState<unknown>(keyOf(projectId), null)
   const [mine, setMine] = useStoredState<SavedArrangement[]>(MINE, [])
   const value = useMemo(() => read(stored), [stored])
@@ -25,9 +26,9 @@ export function useArrangement(projectId: string, width: number) {
     value,
     mine,
     set: (next: Arrangement) => setStored(next),
-    show: (id: ShelfTileId) => setStored(showTile(value, id, width)),
+    show: (id: ShelfTileId) => setStored(showTile(value, id, width, last)),
     // Opened at max, whatever it was.
-    open: (id: ShelfTileId) => setStored(openAtMax(value, id, width)),
+    open: (id: ShelfTileId) => setStored(openAtMax(value, id, width, last)),
     hide: (id: string) => setStored(hideTile(value, id)),
     mode: (id: string, mode: TileMode) => setStored(setMode(value, id, mode, width)),
     keep: () => {

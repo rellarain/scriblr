@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ItemDoc, OutlineNode } from '../../../../api/types'
 import { ITEM_MAX_AMOUNT } from '../../../../api/types'
-import { ForwardIcon, PlusIcon, UndoIcon } from '../../../icons'
+import { PlusIcon, UndoIcon } from '../../../icons'
 import { taggedOn, useCast } from '../characters/castStore'
 import { containersFor, handOver, shareAt, takeHere, undoHandOver, type HandOver } from './handOver'
 import { holdingsAt, namesOf, whoHasIt } from './itemModel'
@@ -15,7 +15,6 @@ import './items.scss'
 // The classes of the fields and buttons: the consoles' (characters.scss) or the paper's (the Draft's card, _paragraphs.scss).
 export interface FormLook { field: string; chip: string; chipOn: string; button: string; main: string; hint: string }
 export const CONSOLE_LOOK: FormLook = { field: 'charSelect charSelect--auto', chip: 'charChip', chipOn: 'charChip', button: 'charChip', main: 'charChip itemFormMain', hint: 'charHint' }
-export const PAPER_LOOK: FormLook = { field: 'wrParaPinSelect', chip: 'wrParaDest', chipOn: 'wrParaDest wrParaDest--on', button: 'wrParaBtn', main: 'wrParaBtn wrParaBtn--main', hint: 'wrParaMoveHint' }
 
 const message = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback)
 
@@ -168,24 +167,6 @@ export function HandOverForm({ projectId, outline, itemId, at, from, mode, look,
         <button type="button" className={look.main} disabled={!result} onClick={() => { void submit() }}>{verb}</button>
       </span>
     </div>
-  )
-}
-
-// The Draft's item card: Hand over… opens the form for the item from the moment's scene on (who has it there gives it; a counted one asks whose share).
-export function CardHandOver({ projectId, outline, itemId, at }: { projectId: string; outline: OutlineNode[]; itemId: string; at: string }) {
-  const world = useItemWorld(projectId, outline)
-  const actions = useItemActions(projectId)
-  const [open, setOpen] = useState(false)
-  const item = world.items.find(i => i.id === itemId)
-  if (!item) return null
-  const from = item.counted ? null : holdingsAt(item, world.points, at)[0]?.holders ?? []
-  return (
-    <>
-      {open
-        ? <HandOverForm projectId={projectId} outline={outline} itemId={itemId} at={at} from={from} mode="give" look={PAPER_LOOK} actions={actions} onDone={() => setOpen(false)} onCancel={() => setOpen(false)} />
-        : <button type="button" className="wrParaBtn wrItemCardOpen" onClick={() => { actions.clear(); setOpen(true) }}><ForwardIcon size={14} />Hand over…</button>}
-      <ActionStatus actions={actions} look={PAPER_LOOK} />
-    </>
   )
 }
 

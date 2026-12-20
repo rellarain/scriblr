@@ -1,4 +1,7 @@
+import pytest
 from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def test_get_and_replace_outline(client: TestClient) -> None:

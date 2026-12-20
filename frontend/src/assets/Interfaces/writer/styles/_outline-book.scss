@@ -1,29 +1,6 @@
-// The Outline console's cards: their heads (the number, the title edited in place) and the footer of tools.
+// A level panel whose body brings its own page.
 @use './mixins' as *;
 
 .wr {
-  // ---------------------------------------------------------------- the Outline's cards
   .wrLevel--outline.wrLevel--max .wrLevelBody { padding: 0; }
-
-  .wrCardHead { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
-  // The number, underlined in the node's own colour.
-  .wrNumBadge { flex: 0 0 auto; min-width: 22px; text-align: center; font-size: var(--text-ui); font-weight: 700; padding: 1px var(--space-2) 3px; background: var(--ov-sink-2); color: var(--on-accent); box-shadow: inset 0 -3px 0 var(--wr-node-accent, var(--wr-accent)); }
-  // The title is the heading: serif, no box. An open card edits it where it stands (a line shows under it on hover and focus).
-  .wrCardTitleBtn, .wrCardTitleInput { flex: 1 1 auto; min-width: 0; margin: 0; color: inherit; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-heading); line-height: 1.25; }
-  .wrCardTitleBtn { text-align: left; overflow-wrap: anywhere; }
-  .wrCardTitleInput {
-    box-sizing: border-box; padding: 0 0 var(--space-1); border: 0; border-bottom: 1px solid transparent; border-radius: var(--radius-none); outline: none; background: transparent;
-    &:hover { border-bottom-color: var(--level-ink-soft); }
-    &:focus-visible { border-bottom-color: var(--user-accent, var(--accent)); box-shadow: 0 1px 0 var(--user-accent, var(--accent)); }
-    // The placeholder is the label tint the audit holds to 4.5:1 on a level page (level/page-label, 75%).
-    &::placeholder { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
-  }
-  // The footer of tools: what the card can add and its colour (which takes what is left, up to a width) at the left, its trash at the right.
-  .wrCardFoot--tools {
-    flex-wrap: wrap; gap: var(--space-3) var(--space-5);
-    .wrCardFootLeft { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
-    // The trash stays at the right when the footer wraps on a narrow card.
-    > :last-child { margin-left: auto; }
-    .wrNodeHue { flex: 1 1 120px; min-width: 100px; max-width: 220px; margin: 0; }
-  }
 }

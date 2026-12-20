@@ -23,11 +23,12 @@ SCHEMA_VERSION = 2
 # 11: the four consoles (2026-12-09): a plotpoint is placed only on a scene or a moment (one on a chapter or an act moves to its first scene,
 #     story_rules), a series or an arc takes no plotlines (dropped when read), a pin is on a sentence (PlotPlacement.sentenceIndex; an old
 #     paragraph pin is its paragraph's first sentence) and a revision flag may be on a plot or outline node (scope "node").
-PROJECT_FILE_VERSION = 11
 # 12: the Writer as a bookcase (2026-12-20; bookcase_rules.py): plotpoints on chapters or their lowest used level, arcs with plotlines, scenes and
 #     moments with titles only, a scene's typed place linked to the Setting plotline of its name, the cast and items of a scene as plotpoints, pins,
-#     footnotes and reactions as marks on the text, and milestones, processes and exercises as checklists. Not in use until the new Writer is
-#     turned on (bookcase_rules.enabled).
+#     footnotes and reactions as marks on the text, and milestones, processes and exercises as checklists (the file as it was is
+#     kept beside it, project.json.v11.bak).
+PROJECT_FILE_VERSION = 12
+# The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
 
 
@@ -4502,7 +4503,7 @@ class ProjectFile(BaseModel):
     _unreadable: dict[str, tuple[Any, Any]] = PrivateAttr(default_factory=dict)
     # Set when reading the file upgraded something in memory (maps traced into biome shapes): the store writes it back once.
     _maps_upgraded: bool = PrivateAttr(default=False)
-    # Set when reading the file moved plotpoint placements down to scenes (story_rules): the store writes it back once.
+    # Set when reading the file brought its story to the bookcase's rules (bookcase_rules): the store writes it back once.
     _story_upgraded: bool = PrivateAttr(default=False)
 
     @field_validator("mapBiomes", mode="before")

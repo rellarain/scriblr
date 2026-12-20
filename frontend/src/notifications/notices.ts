@@ -5,7 +5,7 @@ import type { ShiftOccurrence } from '../lib/recurrence'
 // The notices the app works out itself (UUI U4) and posts to the backend, each under a key that says what it is about, so the same event is kept
 // once and a dismissed one never comes back: schedule reminders (a session about to start, or one that went by with nothing done) from the
 // header ribbon's shifts and today's activity, and goals and streaks (a goal reached, a deadline near, an estimate slipping past its deadline,
-// a streak at risk) from the Writer's Schedule console, which has the goals' progress.
+// a streak at risk) from the Writer's Schedule, which has the goals' progress.
 
 export type NoticeKind = 'feedback' | 'schedule' | 'requests' | 'goals'
 export type NoticePage = 'writer' | 'reader' | 'learning' | 'user' | 'helper' | 'admin'

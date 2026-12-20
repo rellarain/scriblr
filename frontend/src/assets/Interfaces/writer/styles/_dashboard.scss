@@ -1,23 +1,7 @@
-// The Dash: its tiles, cards and notes.
+// Cards and bars on a surface of the theme's own.
 .wr {
-  .wrColumn { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } &--narrow { flex: 0 0 290px; } }
-  .wrColumnTitle { display: flex; align-items: center; font-size: var(--text-ui); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 0 var(--space-1); }
-  .wrColumnAction { margin-left: auto; }
   .wrCard { background: var(--wr-card); border-radius: var(--radius-none); padding: 16px var(--space-7); box-shadow: inset 0 0 0 1px var(--hairline); display: flex; flex-direction: column; gap: var(--space-4); }
   .wrCardTitle { font-size: var(--text-ui); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-  .wrStatRow { display: flex; flex-wrap: wrap; gap: 8px var(--space-7); div { display: flex; flex-direction: column; } strong { font-size: 24px; } span { font-size: var(--text-small); text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; } }
-  .wrBarRow { display: flex; flex-direction: column; gap: var(--space-2); }
-  .wrBarLabel { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-4); font-size: var(--text-ui); span:last-child { opacity: 0.9; } }
   .wrBarTrack { height: 8px; border-radius: var(--radius-button); background: var(--ov-sink-3); overflow: hidden; }
   .wrBarFill { height: 100%; background: var(--wr-accent); }
-  .wrNotes { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrNote {
-    position: relative; background: var(--wr-card); border-radius: var(--radius-none); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); box-shadow: inset 0 0 0 1px var(--hairline); flex: 0 0 auto;
-    &--editing { background: var(--surface-raised-active); box-shadow: inset 3px 0 0 var(--wr-accent), inset 0 0 0 1px var(--hairline); }
-  }
-  .wrNoteTitle { width: 100%; box-sizing: border-box; border: 0; outline: none; background: transparent; color: var(--ink); font-size: var(--text-field); font-weight: 700; padding: 0; &::placeholder { color: color-mix(in srgb, var(--ink) 40%, transparent); } }
-  .wrNoteBody { width: 100%; box-sizing: border-box; border: 0; outline: none; resize: none; background: transparent; color: color-mix(in srgb, var(--ink) 85%, transparent); font-size: var(--text-ui); line-height: 1.45; padding: 0; display: block; overflow: hidden; &::placeholder { color: color-mix(in srgb, var(--ink) 40%, transparent); } }
-  // The delete icon floats at the card's top right while editing, so a card's height depends only on its text.
-  .wrNoteFoot { position: absolute; top: 6px; right: 6px; display: flex; }
-  .wrNote--editing .wrNoteTitle { padding-right: 26px; }
 }

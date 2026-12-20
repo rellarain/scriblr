@@ -5,8 +5,7 @@ import { partNames, sentenceParts } from '../../../../lib/sentenceParts'
 import { BookOpenIcon, CheckIcon, CloseIcon, ListIcon, PencilIcon, PlusIcon, RestoreIcon, SearchIcon, SplitParagraphIcon, TrashIcon } from '../../../icons'
 import './dictionary.scss'
 
-// Configuration > Dictionary (the four consoles, R7: docs/requirements/aui-v1.md, The dictionary): the dictionary Review chooses words, phrases and
-// clauses with. The words (each with the parts of speech it can be, the likeliest first), saved one at a time; the rules (the parts of speech, the
+// Configuration > Dictionary (docs/requirements/aui-v1.md, The dictionary): how words, phrases and clauses are told apart in a sentence. The words (each with the parts of speech it can be, the likeliest first), saved one at a time; the rules (the parts of speech, the
 // phrase types, the clause rules), saved together; a sentence to try them on; and the starter English set to go back to.
 
 const SHOWN = 120

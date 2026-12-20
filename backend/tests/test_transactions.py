@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 from app.storage import project_store as store
 from app.storage.schema import OutlineNode, OutlineTree
 
+pytestmark = pytest.mark.usefixtures("starting_book")
+
 
 @pytest.fixture
 def writes(monkeypatch: pytest.MonkeyPatch) -> list[str]:

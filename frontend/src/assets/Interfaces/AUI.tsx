@@ -28,7 +28,7 @@ const PlotPresetsConsole = lazy(() => import('./admin/plot/PlotPresetsConsole'))
 const MapsConfigConsole = lazy(() => import('./admin/maps/MapsConfigConsole'))
 // The channel list's editor, loaded when Configuration > Channels is opened.
 const ChannelsConsole = lazy(() => import('./admin/channels/ChannelsConsole'))
-// The dictionary Review chooses words, phrases and clauses with (the four consoles, R7), loaded when Configuration > Dictionary is opened.
+// The dictionary of words, phrases and clauses, loaded when Configuration > Dictionary is opened.
 const DictionaryConsole = lazy(() => import('./admin/dictionary/DictionaryConsole'))
 // The Designer: the character creator's library (docs/requirements/wui-v1.md, The character creator; roadmap slices C4 and C5), loaded when its console is opened.
 // The older character designer was taken out on 2026-12-04; the console came back with C4 as the creator's editor.

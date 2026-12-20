@@ -29,6 +29,7 @@ const BAR_H = 40
 const SLIM_UNDER = 700
 const SLIM_H = 78
 const PAD = 8
+const WARN_H = 40
 const RAIL_W = 32
 
 // What Undo and Redo act on: the document the tile last used edits.
@@ -70,10 +71,11 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
 }) {
   const title = w.activeProject?.title ?? 'Project'
   const slim = width < SLIM_UNDER
-  const room = { width: Math.max(0, width - RAIL_W - 3 * PAD), height: Math.max(0, height - METERS_H - (slim ? SLIM_H : BAR_H) - 2 * PAD) }
-  const arrange = useArrangement(w.activeProjectId!, room.width)
-  const [whole, setWhole] = useState<string | null>(null)
+  const [warned, setWarned] = useState(w.warnings.length > 0)
+  const room = { width: Math.max(0, width - RAIL_W - 3 * PAD), height: Math.max(0, height - METERS_H - (slim ? SLIM_H : BAR_H) - (warned ? WARN_H : 0) - 2 * PAD) }
   const [last, setLast] = useState<ShelfTileId>('outline')
+  const arrange = useArrangement(w.activeProjectId!, room.width, last)
+  const [whole, setWhole] = useState<string | null>(null)
   // A text being cut into rows, and the Draft's page alone (with the tile that was whole before it).
   const [ask, setAsk] = useState<CutAsk | null>(null)
   const [quietOver, setQuietOver] = useState<{ whole: string | null } | null>(null)
@@ -160,6 +162,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
         <ShelfSave w={w} scope={SCOPE[last]} />
         <button type="button" className="bkIcon bkBarClose" aria-label="Close the project" title="Close the project" onClick={onClose}><CloseIcon size={18} /></button>
       </div>
+      {/* A part of the project's file that could not be read (it is kept beside the file): said once, above the tiles. */}
+      {warned && <div className="bkWarn" role="alert"><p>{w.warnings.join(' ')}</p><button type="button" className="bkIcon" aria-label="Close this notice" title="Close" onClick={() => setWarned(false)}><CloseIcon size={14} /></button></div>}
       <div className="bkWork">
         <div className="bkRail" role="group" aria-label="Hidden components">
           {away.map(t => <button key={t.id} type="button" className="bkRailBtn" aria-label={`Open ${t.title}`} title={t.title} onClick={() => { setWhole(null); arrange.show(t.id) }}><t.Icon size={18} /></button>)}

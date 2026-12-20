@@ -3,17 +3,11 @@
 import json
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.storage import bookcase_rules, export_content, project_store as store
-from app.storage.schema import BOOKCASE_FILE_VERSION, PROJECT_FILE_VERSION, OutlineNode, Planner, ProjectFile
+from app.storage.schema import BOOKCASE_FILE_VERSION, OutlineNode, Planner, ProjectFile
 from app.storage.word_goals import book_goal
-
-
-@pytest.fixture
-def bookcase(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SCRIBLR_BOOKCASE", "1")
 
 
 def _node(id_: str, kind: str, parent: str | None, order: int = 0, **extra) -> dict:
@@ -95,16 +89,7 @@ def _read(storage_root: Path, pid: str) -> ProjectFile:
     return store.read_project(storage_root, pid, lambda pf: pf)
 
 
-def test_nothing_changes_while_the_new_writer_is_off(storage_root: Path) -> None:
-    assert not bookcase_rules.enabled() and bookcase_rules.file_version() == PROJECT_FILE_VERSION
-    pid, path = _old_project(storage_root)
-    before = path.read_text(encoding="utf-8")
-    pf = _read(storage_root, pid)
-    assert [m.id for m in pf.planner.milestones] == ["mi", "mj"] and not pf.marks
-    assert path.read_text(encoding="utf-8") == before
-
-
-def test_a_project_keeps_every_word_and_node_and_the_file_it_was(bookcase: None, storage_root: Path) -> None:
+def test_a_project_keeps_every_word_and_node_and_the_file_it_was(storage_root: Path) -> None:
     pid, path = _old_project(storage_root)
     old = path.read_text(encoding="utf-8")
     pf = _read(storage_root, pid)
@@ -132,7 +117,16 @@ def test_a_project_keeps_every_word_and_node_and_the_file_it_was(bookcase: None,
     assert again.model_dump(mode="json") == pf.model_dump(mode="json")
 
 
-def test_scenes_and_moments_have_titles_only_and_places_are_linked(bookcase: None, storage_root: Path) -> None:
+def test_the_words_of_a_text_are_counted_as_they_are_now(storage_root: Path) -> None:
+    drafts = _drafts()
+    body = "# The quay\n\nShe waited.\n\n***\n\nNobody \u2014 nobody at all \u2014 came."
+    drafts["ch1"]["moments"]["m2"] = {"body": body, "wordCount": len(body.split()), "updatedAt": "2026-01-01T00:00:00Z"}
+    pid, _ = _old_project(storage_root, drafts=drafts)
+    text = _read(storage_root, pid).drafts["ch1"].moments["m2"]
+    assert (text.body, len(body.split()), text.wordCount) == (body, 13, 9)
+
+
+def test_scenes_and_moments_have_titles_only_and_places_are_linked(storage_root: Path) -> None:
     pid, _ = _old_project(storage_root)
     nodes = {n.id: n for n in _read(storage_root, pid).outline.nodes}
     assert nodes["s1"].title == "Mara counts the slates."
@@ -143,7 +137,7 @@ def test_scenes_and_moments_have_titles_only_and_places_are_linked(bookcase: Non
     assert (nodes["s2"].placeIds, nodes["s2"].location) == ([], "Nowhere in particular")
 
 
-def test_placements_are_on_chapters_and_lowest_levels_and_pins_are_marks(bookcase: None, storage_root: Path) -> None:
+def test_placements_are_on_chapters_and_lowest_levels_and_pins_are_marks(storage_root: Path) -> None:
     pid, _ = _old_project(storage_root)
     pf = _read(storage_root, pid)
     points = {n.id: [(p.targetId, p.awareness, p.paragraphIndex, p.sentenceIndex) for p in n.placements] for n in pf.plot.nodes if n.kind == "plotpoint"}
@@ -157,7 +151,7 @@ def test_placements_are_on_chapters_and_lowest_levels_and_pins_are_marks(bookcas
     assert nodes["ch1"].plotlineIds == ["other"] and nodes["ch2"].plotlineIds == [] and nodes["ch3"].plotlineIds == ["other"]
 
 
-def test_the_cast_and_the_items_of_a_scene_are_plotpoints(bookcase: None, storage_root: Path) -> None:
+def test_the_cast_and_the_items_of_a_scene_are_plotpoints(storage_root: Path) -> None:
     pid, _ = _old_project(
         storage_root,
         characters={"c1": {"id": "c1", "name": "Mara", "appearances": ["s1", "ch2", "ch2", "nowhere"]}, "c2": {"id": "c2", "name": "Idris"}},
@@ -171,7 +165,7 @@ def test_the_cast_and_the_items_of_a_scene_are_plotpoints(bookcase: None, storag
     assert point.fieldId in {d.id for d in lines["c1"].customFieldDefs}
 
 
-def test_the_plan_is_checklists(bookcase: None, storage_root: Path) -> None:
+def test_the_plan_is_checklists(storage_root: Path) -> None:
     pid, _ = _old_project(storage_root)
     planner = _read(storage_root, pid).planner
     assert not planner.milestones and not planner.processes and not planner.exercises
@@ -189,7 +183,7 @@ def test_the_plan_is_checklists(bookcase: None, storage_root: Path) -> None:
     assert len({i.id for i in planner.items}) == len(planner.items)
 
 
-def test_footnotes_become_marks_and_are_exported_where_they_were(bookcase: None, storage_root: Path) -> None:
+def test_footnotes_become_marks_and_are_exported_where_they_were(storage_root: Path) -> None:
     footnotes = [
         {"id": "n1", "paragraph": 1, "sentence": 0, "title": "Eleven", "text": "The top row is laid last."},
         {"id": "n2", "paragraph": 2, "sentence": 0, "title": "Hidden", "text": "", "published": False},
@@ -207,7 +201,7 @@ def test_footnotes_become_marks_and_are_exported_where_they_were(bookcase: None,
     assert chapter.paragraphs[1].sentences[0] == ("There were eleven. ", [1])
 
 
-def test_the_project_takes_its_first_books_formatting_and_a_new_one_has_no_book(bookcase: None, storage_root: Path) -> None:
+def test_the_project_takes_its_first_books_formatting_and_a_new_one_has_no_book(storage_root: Path) -> None:
     pid, _ = _old_project(storage_root)
     fmt = _read(storage_root, pid).index.settings.draftFormat
     assert fmt is not None and (fmt.fontSize, fmt.paragraphIndentSpaces) == (20, 4)
@@ -215,7 +209,7 @@ def test_the_project_takes_its_first_books_formatting_and_a_new_one_has_no_book(
     assert new.outline.nodes == [] and new.index.settings.outlineLevels == ["book", "chapter"] and new.schemaVersion == BOOKCASE_FILE_VERSION
 
 
-def test_a_project_with_no_formatting_is_printed_as_its_page_looks(bookcase: None, client: TestClient, storage_root: Path) -> None:
+def test_a_project_with_no_formatting_is_printed_as_its_page_looks(client: TestClient, storage_root: Path) -> None:
     pid = store.create_project(storage_root, "Plain").projectId
     client.put(f"/api/projects/{pid}/outline", json={"nodes": [_node("b", "book", None), _node("c", "chapter", "b")]})
     look = lambda: export_content.collect(storage_root, pid, "book", "b").books[0].format  # noqa: E731
@@ -224,7 +218,7 @@ def test_a_project_with_no_formatting_is_printed_as_its_page_looks(bookcase: Non
     assert (look().textAlign, look().paragraphIndentSpaces) == ("justify", 2)
 
 
-def test_a_file_that_is_damaged_is_not_brought_up(bookcase: None, storage_root: Path) -> None:
+def test_a_file_that_is_damaged_is_not_brought_up(storage_root: Path) -> None:
     pid, _ = _old_project(storage_root, plot={"nodes": "not a list"})
     pf, errors = store._load_project_file(storage_root, pid)
     assert "plot" in errors and not pf.planner.checklists and pf.planner.milestones

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlotNode } from '../../../api/types'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
 import { wrapHue } from '../../../theme/bookColors'
-import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../test/workspaceBackend'
+import { outlineNode, placing, plotHue, plotNode, projectHue, projectIndex, standInBackend } from '../../../test/workspaceBackend'
 import { useWriterWorkspace } from './useWriterWorkspace'
 
 // The plot's editing actions through the workspace hook: the tree of categories, plotlines and plotpoints, the fields and values on it,
@@ -105,31 +105,17 @@ describe('useWriterWorkspace: adding and changing plot nodes', () => {
 
   it('sets a category\'s colour, and does not colour a plotline', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.setPlotHue('cat', 100.4) })
+    act(() => { plotHue(result.current, 'cat').onChange(100.4) })
     expect(get('cat')?.hue).toBe(100)
-    act(() => { result.current.setPlotHue('sub', 130) })
+    act(() => { plotHue(result.current, 'sub').onChange(130) })
     expect(typeof get('sub')?.hue).toBe('number')
     const before = result.current.plotNodes
-    act(() => { result.current.setPlotHue('line', 200) })
+    act(() => { plotHue(result.current, 'line').onChange(200) })
     expect(result.current.plotNodes).toBe(before)
   })
 })
 
-describe('useWriterWorkspace: choosing plotlines', () => {
-  it('ticks and unticks one, or a group at once', async () => {
-    const { result } = await opened()
-    act(() => { result.current.togglePlotSelection('line') })
-    expect(result.current.plotSelection).toEqual(['line'])
-    act(() => { result.current.togglePlotSelection(['line', 'line2']) })
-    expect(result.current.plotSelection.sort()).toEqual(['line', 'line2'])
-    act(() => { result.current.togglePlotSelection(['line', 'line2']) })
-    expect(result.current.plotSelection).toEqual([])
-    act(() => { result.current.togglePlotSelection(['line', 'line2'], false) })
-    expect(result.current.plotSelection).toEqual([])
-    act(() => { result.current.togglePlotSelection(['line', 'line2'], true) })
-    expect(result.current.plotSelection.sort()).toEqual(['line', 'line2'])
-  })
-
+describe('useWriterWorkspace: the node that is open', () => {
   it('focuses a node and lets go of it', async () => {
     const { result } = await opened()
     act(() => { result.current.focusPlotNode('line') })
@@ -138,12 +124,11 @@ describe('useWriterWorkspace: choosing plotlines', () => {
     expect(result.current.focusedPlotNode).toBeUndefined()
   })
 
-  it('forgets the focus and the selection when a project is closed', async () => {
+  it('forgets it when a project is closed', async () => {
     const { result } = await opened()
-    act(() => { result.current.focusPlotNode('line'); result.current.togglePlotSelection('line') })
+    act(() => { result.current.focusPlotNode('line') })
     act(() => { result.current.backToShelves() })
     expect(result.current.focusedPlotNodeId).toBeNull()
-    expect(result.current.plotSelection).toEqual([])
     expect(result.current.plotNodes).toEqual([])
   })
 })
@@ -184,108 +169,54 @@ describe('useWriterWorkspace: deleting from the plot', () => {
     expect(result.current.plotNodes.filter(n => n.title === 'Unassigned')).toHaveLength(2)
   })
 
-  it('lets go of the focus and the selection of what was deleted', async () => {
+  it('lets go of the node that was deleted', async () => {
     const { result } = await opened()
-    act(() => { result.current.focusPlotNode('line2'); result.current.togglePlotSelection(['line', 'line2']) })
+    act(() => { result.current.focusPlotNode('line2') })
     act(() => { result.current.deletePlotNode('line2') })
     expect(result.current.focusedPlotNodeId).toBeNull()
-    expect(result.current.plotSelection).toEqual(['line'])
   })
 })
 
 describe('useWriterWorkspace: placing plotpoints in the outline', () => {
   const placements = (get: (id: string) => PlotNode | undefined, id: string) => (get(id)?.placements ?? []).map(p => [p.targetId, p.awareness])
 
-  it('places a plotpoint on a scene, on a moment (front-stage), and many times at once, and takes one placement away at a time', async () => {
+  // (Where a plotpoint may go, and how it follows the outline: useWriterWorkspace.bookcase.test.tsx.)
+  it('places a plotpoint on the chapter and on a moment (front-stage), once on each, and takes one placement away at a time', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.placePlotpoint('free', 's1') })
-    expect(placements(get, 'free')).toEqual([['s1', null]])
-    act(() => { result.current.placePlotpoint('free', 'm1') })
-    expect(placements(get, 'free')).toEqual([['s1', null], ['m1', 'front']])
-    act(() => { result.current.placePlotpoint('free', 'm1') }) // not twice on the same node
-    expect(placements(get, 'free')).toHaveLength(2)
-    const first = get('free')!.placements![0].id
-    act(() => { result.current.unplacePlotpoint('free', first) })
+    act(() => { result.current.assignPlot('free', 'c1') })
+    expect(placements(get, 'free')).toEqual([['c1', null]])
+    act(() => { result.current.assignPlot('free', 'm1') })
+    act(() => { result.current.assignPlot('free', 'm1') })
+    expect(placements(get, 'free')).toEqual([['c1', null], ['m1', 'front']])
+    act(() => { result.current.unplacePlotpoint('free', get('free')!.placements![0].id) })
     expect(placements(get, 'free')).toEqual([['m1', 'front']])
-  })
-
-  it('moves a placement to another node, and undoes each step', async () => {
-    const { result, get } = await opened()
-    act(() => { result.current.placePlotpoint('free', 'm1') })
-    const id = get('free')!.placements![0].id
-    act(() => { result.current.movePlotpointPlacement('free', id, 's1') })
-    expect(placements(get, 'free')).toEqual([['s1', null]])
     act(() => { result.current.history.undo('plot') })
-    expect(placements(get, 'free')).toEqual([['m1', 'front']])
+    act(() => { result.current.history.undo('plot') })
     act(() => { result.current.history.undo('plot') })
     expect(placements(get, 'free')).toEqual([])
   })
 
-  it('refuses a book, a chapter (only scenes and moments take plotpoints, R4), and a node that is not in the outline', async () => {
+  it('refuses a book, and a node that is not in the outline', async () => {
     const { result } = await opened()
     const before = result.current.plotNodes
-    act(() => { result.current.placePlotpoint('free', 'b1') })
-    act(() => { result.current.placePlotpoint('free', 'c1') })
-    act(() => { result.current.placePlotpoint('placed', 'c1') })
-    act(() => { result.current.placePlotpoint('free', 'nowhere') })
+    for (const id of ['b1', 'nowhere']) act(() => { result.current.assignPlot('free', id) })
     expect(result.current.plotNodes).toBe(before)
-  })
-
-  it('pins a plotpoint to a sentence, placing it on the moment first when it is not there yet (R5)', async () => {
-    const { result, get } = await opened()
-    act(() => { result.current.pinPlotpointSentence('free', null, 'm1', 2, 1) })
-    expect(get('free')?.placements).toHaveLength(1)
-    expect(get('free')?.placements?.[0]).toMatchObject({ targetId: 'm1', paragraphIndex: 2, sentenceIndex: 1 })
-    act(() => { result.current.pinPlotpointSentence('free', null, 'm1', 0, 3) }) // pinned again: moved, not placed twice
-    expect(get('free')?.placements).toHaveLength(1)
-    expect(get('free')?.placements?.[0]).toMatchObject({ paragraphIndex: 0, sentenceIndex: 3 })
-    act(() => { result.current.history.undo('plot') })
-    expect(get('free')?.placements?.[0]).toMatchObject({ paragraphIndex: 2, sentenceIndex: 1 })
-  })
-
-  it('moves a dragged placement onto the sentence it is let go on, and refuses a sentence that is not in a moment', async () => {
-    const { result, get } = await opened()
-    act(() => { result.current.placePlotpoint('free', 's1') })
-    const id = get('free')!.placements![0].id
-    act(() => { result.current.pinPlotpointSentence('free', id, 'm1', 1, 0) })
-    expect(get('free')?.placements).toHaveLength(1)
-    expect(get('free')?.placements?.[0]).toMatchObject({ id, targetId: 'm1', paragraphIndex: 1, sentenceIndex: 0 })
-    const before = result.current.plotNodes
-    act(() => { result.current.pinPlotpointSentence('free', null, 's1', 0, 0) })
-    expect(result.current.plotNodes).toBe(before)
-  })
-
-  it('drops a pin\'s sentence when its placement is moved to another box', async () => {
-    const { result, get } = await opened()
-    act(() => { result.current.pinPlotpointSentence('free', null, 'm1', 0, 2) })
-    const id = get('free')!.placements![0].id
-    act(() => { result.current.movePlotpointPlacement('free', id, 's1') })
-    expect(get('free')?.placements?.[0]).toMatchObject({ targetId: 's1', paragraphIndex: null, sentenceIndex: null })
   })
 
   it('steps one placement through the four awareness states and round again, and leaves the others', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.placePlotpoint('placed', 's1') })
+    act(() => { result.current.assignPlot('placed', 'c1') })
     const seen: Array<string | null | undefined> = []
     for (let i = 0; i < 4; i += 1) {
       act(() => { result.current.cyclePlotAwareness('placed', 'at-m1') })
       seen.push(get('placed')?.placements?.[0].awareness)
     }
     expect(seen).toEqual(['back', 'mid', 'off', 'front'])
-    expect(get('placed')?.placements?.[1]).toMatchObject({ targetId: 's1', awareness: null })
+    act(() => { result.current.cyclePlotAwareness('placed', get('placed')!.placements![1].id) }) // none on a chapter
+    expect(get('placed')?.placements?.[1]).toMatchObject({ targetId: 'c1', awareness: null })
   })
 
-  it('leaves a plotpoint that is not placed, and a placement with no awareness, alone', async () => {
-    const { result, get } = await opened()
-    const before = result.current.plotNodes
-    act(() => { result.current.cyclePlotAwareness('free', 'nothing') })
-    act(() => { result.current.placePlotpoint('free', 's1') })
-    act(() => { result.current.cyclePlotAwareness('free', get('free')!.placements![0].id) }) // on a scene
-    expect(get('free')?.placements?.[0].awareness).toBeNull()
-    expect(result.current.plotNodes).not.toBe(before)
-  })
-
-  it('points the Draft level at a plotpoint for a few seconds', async () => {
+  it('points at a plotpoint for a few seconds', async () => {
     const { result } = await opened()
     vi.useFakeTimers()
     act(() => { result.current.highlightPlotpoint('placed') })
@@ -524,11 +455,11 @@ describe('useWriterWorkspace: plot colour ranges', () => {
     const project = result.current.projectHue
     let cluster = ''
     act(() => { cluster = result.current.addPlotNode('sub', 'cluster') })
-    act(() => { result.current.setPlotHue('cat', project + 180) })
+    act(() => { plotHue(result.current, 'cat').onChange(project + 180) })
     expect(get('cat')?.hue).toBe(wrapHue(project + 90))
-    act(() => { result.current.setPlotHue('sub', project + 90 + 100, project + 90) })
+    act(() => { plotHue(result.current, 'sub').onChange(project + 90 + 100) })
     expect(get('sub')?.hue).toBe(wrapHue(project + 90 + 60))
-    act(() => { result.current.setPlotHue(cluster, project + 90 + 60 + 100, project + 90 + 60) })
+    act(() => { plotHue(result.current, cluster).onChange(project + 90 + 60 + 100) })
     expect(get(cluster)?.hue).toBe(wrapHue(project + 90 + 60 + 30))
   })
 
@@ -539,12 +470,12 @@ describe('useWriterWorkspace: plot colour ranges', () => {
     let other = ''
     act(() => { cluster = result.current.addPlotNode('sub', 'cluster') })
     act(() => { other = result.current.addPlotNode(null, 'category') })
-    act(() => { result.current.setPlotHue('cat', project) })
-    act(() => { result.current.setPlotHue('sub', project + 60, project) })
-    act(() => { result.current.setPlotHue(cluster, project + 90, project + 60) })
+    act(() => { plotHue(result.current, 'cat').onChange(project) })
+    act(() => { plotHue(result.current, 'sub').onChange(project + 60) })
+    act(() => { plotHue(result.current, cluster).onChange(project + 90) })
     expect([get('sub')?.hue, get(cluster)?.hue]).toEqual([wrapHue(project + 60), wrapHue(project + 90)])
     // The category moves 90 degrees back: its subcategory (150 away now) comes to within 60, then its cluster to within 30 of that.
-    act(() => { result.current.setPlotHue('cat', project - 90) })
+    act(() => { plotHue(result.current, 'cat').onChange(project - 90) })
     expect(get('cat')?.hue).toBe(wrapHue(project - 90))
     expect(get('sub')?.hue).toBe(wrapHue(project - 30))
     expect(get(cluster)?.hue).toBe(wrapHue(project))
@@ -554,7 +485,7 @@ describe('useWriterWorkspace: plot colour ranges', () => {
   it("measures a child from the hue its parent shows, and leaves a parent that has no colour of its own inheriting", async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
-    act(() => { result.current.setPlotHue('sub', project + 20, 120) })
+    act(() => { plotHue(result.current, 'sub').onChange(project + 20) })
     expect(get('cat')?.hue).toBeUndefined() // it still inherits the project's
     expect(get('sub')?.hue).toBe(wrapHue(project + 20))
   })
@@ -600,9 +531,9 @@ describe('useWriterWorkspace: choice fields and their answers', () => {
     const { result, of } = await openedWith(CHOICES)
     act(() => { result.current.togglePlotOption('line', 'fg', 'o1', true) })
     const id = of('line', 'fg')[0].id
-    act(() => { result.current.placePlotpoint(id, 's1') })
-    act(() => { result.current.placePlotpoint(id, 'm1') })
-    expect(of('line', 'fg')[0].placements!.map(p => p.targetId)).toEqual(['s1', 'm1'])
+    act(() => { result.current.assignPlot(id, 'c1') })
+    act(() => { result.current.assignPlot(id, 'm1') })
+    expect(of('line', 'fg')[0].placements!.map(p => p.targetId)).toEqual(['c1', 'm1'])
     act(() => { result.current.togglePlotOption('line', 'fg', 'o1', false) })
     expect(of('line', 'fg')).toEqual([])
   })
@@ -657,14 +588,14 @@ describe('useWriterWorkspace: the range and inherit of a plot colour', () => {
     const project = result.current.projectHue
     let cluster = ''
     act(() => { cluster = result.current.addPlotNode('sub', 'cluster') })
-    act(() => { result.current.setPlotHueRange('cat', 180) })
-    act(() => { result.current.setPlotHueRange('sub', 120) })
-    act(() => { result.current.setPlotHueRange(cluster, 90) })
+    act(() => { plotHue(result.current, 'cat').onRange(180) })
+    act(() => { plotHue(result.current, 'sub').onRange(120) })
+    act(() => { plotHue(result.current, cluster).onRange(90) })
     expect([get('cat')?.hueRange, get('sub')?.hueRange, get(cluster)?.hueRange]).toEqual([180, 120, 90])
-    act(() => { result.current.setPlotHue('cat', project) })
-    act(() => { result.current.setPlotHue('sub', project + 110, project) })
+    act(() => { plotHue(result.current, 'cat').onChange(project) })
+    act(() => { plotHue(result.current, 'sub').onChange(project + 110) })
     expect(get('sub')?.hue).toBe(wrapHue(project + 110))
-    act(() => { result.current.setPlotHueRange('cat', 60) })
+    act(() => { plotHue(result.current, 'cat').onRange(60) })
     expect(get('sub')?.hueRange).toBe(60)
     expect(get(cluster)?.hueRange).toBe(60)
     expect(get('sub')?.hue).toBe(wrapHue(project + 60))
@@ -672,35 +603,35 @@ describe('useWriterWorkspace: the range and inherit of a plot colour', () => {
 
   it('has a category inherit the project\'s colour: none of its own, shown as the project\'s', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.setPlotHue('cat', result.current.projectHue + 40) })
+    act(() => { plotHue(result.current, 'cat').onChange(result.current.projectHue + 40) })
     expect(result.current.plotHueSliderOf(get('cat')!).inherit).toBe(false)
-    act(() => { result.current.setPlotInherit('cat', true) })
+    act(() => { plotHue(result.current, 'cat').onInherit(true) })
     expect(get('cat')?.hue).toBeNull()
     expect(result.current.plotHueSliderOf(get('cat')!)).toMatchObject({ inherit: true, hue: result.current.projectHue, centre: result.current.projectHue })
-    act(() => { result.current.setPlotInherit('cat', false) })
+    act(() => { plotHue(result.current, 'cat').onInherit(false) })
     expect(get('cat')?.hue).toBe(result.current.projectHue)
   })
 
   it('has a subcategory follow its category, and lose Inherit at a range of 360', async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
-    act(() => { result.current.setPlotHue('cat', project + 30) })
-    act(() => { result.current.setPlotInherit('sub', true) })
+    act(() => { plotHue(result.current, 'cat').onChange(project + 30) })
+    act(() => { plotHue(result.current, 'sub').onInherit(true) })
     expect(result.current.plotHueSliderOf(get('sub')!).hue).toBe(wrapHue(project + 30))
-    act(() => { result.current.setPlotHueRange('sub', 360) })
+    act(() => { plotHue(result.current, 'sub').onRange(360) })
     expect(get('sub')?.hueRange).toBe(90) // held to the category's 90: still inheriting
     expect(get('sub')?.hue).toBeNull()
-    act(() => { result.current.setPlotHueRange('cat', 360) })
-    act(() => { result.current.setPlotHueRange('sub', 360) })
+    act(() => { plotHue(result.current, 'cat').onRange(360) })
+    act(() => { plotHue(result.current, 'sub').onRange(360) })
     expect(get('sub')?.hue).toBe(wrapHue(project + 30)) // keeps the hue it showed as its own
     expect(get('sub')?.hueRange).toBe(360)
-    act(() => { result.current.setPlotInherit('sub', true) })
+    act(() => { plotHue(result.current, 'sub').onInherit(true) })
     expect(get('sub')?.hue).toBe(wrapHue(project + 30)) // no Inherit at 360
   })
 
   it('offers a node the ranges up to its parent\'s', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.setPlotHueRange('cat', 120) })
+    act(() => { plotHue(result.current, 'cat').onRange(120) })
     expect(result.current.plotHueSliderOf(get('sub')!).maxRange).toBe(120)
     expect(result.current.plotHueSliderOf(get('cat')!).maxRange).toBe(360)
   })
@@ -708,9 +639,9 @@ describe('useWriterWorkspace: the range and inherit of a plot colour', () => {
   it('holds the categories to the project\'s range when it is narrowed', async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
-    act(() => { result.current.setPlotHueRange('cat', 90) })
-    act(() => { result.current.setPlotHue('cat', project + 90) })
-    act(() => { result.current.setProjectHueRange(30) })
+    act(() => { plotHue(result.current, 'cat').onRange(90) })
+    act(() => { plotHue(result.current, 'cat').onChange(project + 90) })
+    act(() => { projectHue(result.current).onRange(30) })
     expect(get('cat')?.hueRange).toBe(30)
     expect(get('cat')?.hue).toBe(wrapHue(result.current.projectHue + 30))
   })
@@ -727,9 +658,9 @@ describe('useWriterWorkspace: a plot range is the range of every sibling', () =>
     act(() => { c1 = result.current.addPlotNode('sub', 'cluster') })
     act(() => { c2 = result.current.addPlotNode('sub', 'cluster') })
     act(() => { c3 = result.current.addPlotNode(other, 'cluster') })
-    act(() => { result.current.setPlotHueRange('cat', 120) })
+    act(() => { plotHue(result.current, 'cat').onRange(120) })
     expect([get('cat')?.hueRange, get(other)?.hueRange]).toEqual([120, 120])
-    act(() => { result.current.setPlotHueRange(c1, 30) })
+    act(() => { plotHue(result.current, c1).onRange(30) })
     expect([get(c1)?.hueRange, get(c2)?.hueRange]).toEqual([30, 30])
     expect(get(c3)?.hueRange).toBeUndefined() // under another category
     expect(get('sub')?.hueRange).toBeUndefined() // a subcategory is not a cluster's sibling
@@ -740,10 +671,10 @@ describe('useWriterWorkspace: a plot range is the range of every sibling', () =>
     const project = result.current.projectHue
     let other = ''
     act(() => { other = result.current.addPlotNode(null, 'category') })
-    act(() => { result.current.setPlotHueRange('cat', 90) })
-    act(() => { result.current.setPlotHue('cat', project + 90) })
-    act(() => { result.current.setPlotHue(other, project - 90) })
-    act(() => { result.current.setPlotHueRange(other, 30) })
+    act(() => { plotHue(result.current, 'cat').onRange(90) })
+    act(() => { plotHue(result.current, 'cat').onChange(project + 90) })
+    act(() => { plotHue(result.current, other).onChange(project - 90) })
+    act(() => { plotHue(result.current, other).onRange(30) })
     expect(get('cat')?.hue).toBe(wrapHue(project + 30))
     expect(get(other)?.hue).toBe(wrapHue(project - 30))
   })

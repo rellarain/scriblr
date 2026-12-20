@@ -1,12 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
 import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../test/workspaceBackend'
 import { useWriterWorkspace } from './useWriterWorkspace'
 
-vi.mock('../../../features', () => ({ V2_FEATURES: false, BOOKCASE: true }))
-
-// The workspace in the Writer as a bookcase: what is assigned where, and how plotpoints and plotlines follow the outline and the plot as they change.
+// What is assigned where, and how plotpoints and plotlines follow the outline and the plot as they change.
 
 const OUTLINE = [
   { ...outlineNode('b1', 'book', null, 'Book'), plotlineIds: ['line'] },

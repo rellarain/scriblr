@@ -30,13 +30,6 @@ export function estimateOf(text: string): number | null {
   return total >= 1 && total <= 24 * 60 ? total : null
 }
 
-// An estimate as it reads: 45m, 2h, 1h 30m.
-export function formatEstimate(minutes: number): string {
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`
-}
-
 // A day named by a word: `today`, `tomorrow`, a weekday (the next one after today) or a date.
 export function dayOf(word: string, today: string): string | null {
   const w = word.toLowerCase()

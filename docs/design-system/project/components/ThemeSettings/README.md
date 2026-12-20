@@ -1,6 +1,6 @@
 # Theme settings panel
 
-Where a user sets the look: a list of hues, when each time of day starts, and which hue each colour of each time of day takes. It is the Dash's **Settings** tab, and is embedded in the account drawer.
+Where a user sets the look: a list of hues, when each time of day starts, and which hue each colour of each time of day takes. It is in the User panel's and Learning's Settings.
 
 Code: `theme/ThemeSettingsPanel.tsx`, `HueList.tsx`, `ZoneCard.tsx`, `SkyZoneCard.tsx`, `RoleSlot.tsx`, `ThemeTimeline.tsx`, `themeDnd.ts`, `themeHues.ts`, `themeDraft.ts`, `palettes.ts` (`shadeStrip`), `themeSettings.scss`, `skyToggle.scss`; the colour range is [HueSlider](../HueSlider/README.md)'s `ColorRange`.
 

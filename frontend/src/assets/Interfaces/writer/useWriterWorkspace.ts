@@ -1,15 +1,12 @@
 import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
-import { requestTab } from './levels/levelNav'
-import { reviewChapterCopy } from './review/reviewNav'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  BookProgress, FlagType, NodeFlag, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
+  BookProgress, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
 } from '../../../api/types'
 import { OUTLINE_KIND_ORDER } from '../../../api/types'
 import type { DraftChapter, SettingsLogEntry } from '../../../types'
-import { getBookProgress, getProjectShelf } from '../../../api/bookProgressApi'
-import { BOOKCASE } from '../../../features'
+import { getProjectShelf } from '../../../api/bookProgressApi'
 import { getKv, setKv } from '../../../settings/settingsStore'
 import { pageFormat } from './bookcase/draft/pageFormat'
 import { NO_BARS, type ShelfBars } from './bookcase/shelfBars'
@@ -31,16 +28,16 @@ import { createItem } from '../../../api/itemsApi'
 import { createMap } from '../../../api/mapsApi'
 import { notifyItemsChanged } from './items/itemStore'
 import { notifyCastChanged } from './characters/castStore'
-import { booksOf, buildChildIndex, chaptersOfBook, dissolveSeries, moveNodeTo, nearestOfKind } from './outlineTree'
+import { booksOf, dissolveSeries, moveNodeTo, nearestOfKind } from './outlineTree'
 import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, toggleOption,
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
-import { cycleAwareness, followParagraphs, isPlaced, movePlacement, pinPlacement, placeValue, placementsOf, retargetPlacements, unplace } from './plotPlacement'
+import { cycleAwareness, isPlaced, placeValue, placementsOf, unplace } from './plotPlacement'
 import { elementOf } from './plotElements'
 import { nodesFromPreset } from './plotPreset'
 import {
-  addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, migratePlot, moveField, moveFieldset, moveValue, renameField,
+  addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, migratePlot, moveFieldset, moveValue, renameField,
   renameFieldset, setFieldSet, syncReferences, updateValue,
 } from './plotFields'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../lib/useAutosave'
@@ -50,7 +47,7 @@ import { useUndoHistory } from '../../../lib/useUndoHistory'
 import { insertAfter } from '../../../lib/siblingOrder'
 import { effectiveRange, fillColorCss, hueOfCode, outlineSat } from '../../../theme/bookColors'
 import { useThemeState } from '../../../theme/useTheme'
-import { autoPickHue, defaultProjectHue, fitToParent, hueCentre, hueSiblings, levelHue, levelRange, levelTint, ownHue, rangeCapOf, reconcileHues } from './levelHues'
+import { autoPickHue, defaultProjectHue, fitToParent, hueCentre, hueSiblings, levelHue, levelRange, ownHue, rangeCapOf, reconcileHues } from './levelHues'
 import type { HueSliderValue } from './HueSlider'
 import { plotHueSiblings, plotParentOf, plotRange, plotRangeCap, reconcilePlotHues, shownPlotHue } from './plotHues'
 
@@ -58,18 +55,10 @@ type AsyncStatus = 'idle' | 'loading' | 'error'
 
 // The longest name a project can have (the backend refuses a longer one; the name fields stop at it).
 export const PROJECT_NAME_MAX = 100
-// The longest description of a project (the Shelf level's Summary tile, SL1; backend PROJECT_DESCRIPTION_MAX).
+// The longest description of a project (backend PROJECT_DESCRIPTION_MAX).
 export const PROJECT_DESCRIPTION_MAX = 2000
 // The outline kinds that carry a colour of their own (levelHues.ts): acts, scenes and moments show their chapter's.
 const HUED_KINDS = new Set<OutlineNodeKind>(['series', 'book', 'arc', 'chapter'])
-
-// Which Writer level has the focus: the Dash ('shelves') or the open project ('shelf'), whose Plot, Outline, Draft and Review consoles show its
-// book and chapter (the four consoles, R2: the Book and Draft levels are gone).
-export type WuiConsole = 'shelves' | 'shelf'
-// 'shelves' keeps the project (and its book/chapter) open while the dashboard has the focus.
-type ProjectView = 'shelves' | 'project'
-// The project level's tabs (levels/projectTabs.tsx), asked for by name when something opens a book or a chapter.
-const PROJECT_LEVEL = 'scriblr.writer.project'
 
 export function newId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
@@ -84,23 +73,20 @@ function nextOrderAmong<T extends { order: number; parentId: string | null }>(no
   return siblings.length === 0 ? 0 : Math.max(...siblings.map(s => s.order)) + 1
 }
 
-// The Writer as a bookcase: the outline node last chosen in a project, kept with the user's settings.
+// The outline node last chosen in a project, kept with the user's settings.
 const PICK_KEY = (projectId: string) => `scriblr.writer.bookcase.pick.${projectId}`
 
-// Everything the Writer interface needs: the project list (with each
-// project's outline, for the sidebar shelves), the open project's outline
-// and plot trees with debounced/immediate autosave, and the navigation state
-// (which book/chapter is selected and which console shows).
+// Everything the Writer needs: the project list (with each project's outline and bars, for the shelves), the open project's outline and plot trees
+// with debounced or immediate autosave, its settings, Undo and Redo, and the node of the outline that is chosen.
 export function useWriterWorkspace() {
   const [projects, setProjects] = useState<ProjectIndex[]>([])
   const [projectsStatus, setProjectsStatus] = useState<AsyncStatus>('idle')
   const [projectsError, setProjectsError] = useState<string | undefined>(undefined)
-  // Every project's outline nodes, loaded once for the sidebar shelves and the Shelves dashboard (the open project's entry is
-  // its live outline, see `projectOutlines` below).
+  // Every project's outline nodes, loaded once for the shelves (the open project's entry is its live outline, see `projectOutlines` below).
   const [loadedOutlines, setLoadedOutlines] = useState<Record<string, OutlineNode[]>>({})
   // The bars on each project's spines (per project id, then book id).
   const [projectProgress, setProjectProgress] = useState<Record<string, Record<string, BookProgress>>>({})
-  // The two bars of each project's shelf (the Writer as a bookcase): its words, and its plotlines with how far each is placed.
+  // The two bars of each project's shelf: its words, and its plotlines with how far each is placed.
   const [shelfBars, setShelfBars] = useState<Record<string, ShelfBars>>({})
 
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
@@ -115,29 +101,20 @@ export function useWriterWorkspace() {
   const [outlineError, setOutlineError] = useState<string | undefined>(undefined)
   const [warnings, setWarnings] = useState<string[]>([])
 
-  // --- navigation: what is selected, and which console shows it ---
-  const [view, setView] = useState<ProjectView>('project')
-  const [activeBookId, setActiveBookId] = useState<string | null>(null)
-  const [activeChapterId, setActiveChapterId] = useState<string | null>(null)
-  // The Writer as a bookcase: the node of the outline chosen in the Outline tile (a series, a book, an arc, a chapter or what is in one), which the Draft and
-  // the Plot follow. Kept for each project.
-  const [pickedId, setPickedId] = useState<string | null>(null)
+  // The node of the outline chosen in the Outline tile (a series, a book, an arc, a chapter or what is in one), which the Draft and the Plot follow. Kept for
+  // each project.
+  const [chosenId, setChosenId] = useState<string | null>(null)
 
-  // --- plot tree (Shelf console's Project Plot) ---
+  // --- plot tree ---
   const [plotNodes, setPlotNodes] = useState<PlotNode[]>([])
   const [plotSchemaVersion, setPlotSchemaVersion] = useState<number>(1)
   const [plotStatus, setPlotStatus] = useState<AsyncStatus>('idle')
   const [plotError, setPlotError] = useState<string | undefined>(undefined)
   const [focusedPlotNodeId, setFocusedPlotNodeId] = useState<string | null>(null)
-  // The plotlines ticked in the Plot tool's contents (for the compare view); kept while browsing, reset with the project.
-  const [plotSelection, setPlotSelection] = useState<string[]>([])
-  // The plotpoint a plot-outline click points at in the Draft level (shown highlighted for a moment).
+  // The plotpoint pointed at in the Plot (shown highlighted for a moment).
   const [highlightedPointId, setHighlightedPointId] = useState<string | null>(null)
-  // The plotpoint being dragged from the Plot tab's Plotpoints tile onto an Outline card (or back).
-  // The plotpoint being dragged (from the plot editor's field lists, the tray, or a card of the outline), and, when it is one of its placements that is
-  // dragged (a tile in the outline: dropping it moves that placement), which.
-  const [plotDrag, setPlotDragState] = useState<{ pointId: string; placementId: string | null } | null>(null)
-  const setPlotDragId = useCallback((id: string | null, placementId: string | null = null) => setPlotDragState(id ? { pointId: id, placementId } : null), [])
+  // The value being dragged from one field of the plot editor to another.
+  const [plotDragId, setPlotDragId] = useState<string | null>(null)
 
   const activeProjectIdRef = useRef<string | null>(null)
   const outlineNodesRef = useRef<OutlineNode[]>([])
@@ -148,18 +125,9 @@ export function useWriterWorkspace() {
   plotNodesRef.current = plotNodes
 
   // --- derived outline data ---
-  const childrenByParentId = useMemo(() => buildChildIndex(outlineNodes), [outlineNodes])
-  const projectRoot = useMemo(() => outlineNodes.find(n => n.parentId === null), [outlineNodes])
   const books = useMemo(() => booksOf(outlineNodes), [outlineNodes])
-  const activeBook = useMemo(() => books.find(b => b.id === activeBookId), [books, activeBookId])
-  const activeBookChapters = useMemo(
-    () => (activeBookId ? chaptersOfBook(outlineNodes, activeBookId) : []),
-    [outlineNodes, activeBookId],
-  )
-  const activeChapter = useMemo(
-    () => outlineNodes.find(n => n.id === activeChapterId && n.kind === 'chapter'),
-    [outlineNodes, activeChapterId],
-  )
+  const pickedId = chosenId && outlineNodes.some(n => n.id === chosenId) ? chosenId : null
+  const activeChapterId = useMemo(() => (pickedId ? nearestOfKind(outlineNodes, pickedId, 'chapter')?.id ?? null : null), [outlineNodes, pickedId])
 
   // --- level colours (levelHues.ts): hues only; saturation and lightness are the zone's ---
   const { settings: themeSettings, activeZone } = useThemeState()
@@ -178,14 +146,8 @@ export function useWriterWorkspace() {
   appHueRef.current = appHue
   const hueNodes = useMemo(() => new Map(outlineNodes.map(n => [n.id, n])), [outlineNodes])
   const levelHueOf = (node: OutlineNode): number => levelHue(node, hueNodes, projectHue)
-  // The node's colour as CSS (its brightness).
-  const levelTintOf = (node: OutlineNode): string => levelTint(node, hueNodes, projectHue)
   // The same colour as a panel's flat fill (the accent's saturation and lightness).
   const levelFillOf = (node: OutlineNode): string => fillColorCss(levelHue(node, hueNodes, projectHue), outlineSat(node.kind))
-  // The hue a node's own hue must stay near (the one its parent shows).
-  const hueCentreOf = (node: OutlineNode): number | null => hueCentre(node, hueNodes, projectHue)
-  // How far a node's colour may sit from its parent's hue, in degrees either side (its own choice, else its kind's default, held to its parent's).
-  const levelRangeOf = (node: OutlineNode): number => levelRange(node, hueNodes, projectRange)
   // What a colour selector (HueSlider.tsx) needs for a series, book, arc or chapter, for a plot category, subcategory or cluster, and for the project.
   function hueSliderOf(node: OutlineNode): HueSliderValue {
     const own = ownHue(node)
@@ -210,21 +172,7 @@ export function useWriterWorkspace() {
     }
   }
 
-  const activeConsole: WuiConsole = !hasOpenProject || view === 'shelves' ? 'shelves' : 'shelf'
-
-  // A selected book/chapter that no longer exists (deleted, or the project
-  // changed) falls back one level instead of leaving the interface on a
-  // dead selection.
-  useEffect(() => {
-    if (!hasOpenProject) return
-    if (activeChapterId && !activeChapter) setActiveChapterId(null)
-    if (activeBookId && !activeBook) {
-      setActiveBookId(null)
-      setActiveChapterId(null)
-    }
-  }, [hasOpenProject, activeBook, activeBookId, activeChapter, activeChapterId])
-
-  // The sidebar/dashboard copy of every outline, the open project's being the live one (derived, not copied into state by an
+  // The shelves' copy of every outline, the open project's being the live one (derived, not copied into state by an
   // effect: that cost a second render of the whole interface after every edit).
   const projectOutlines = useMemo(
     () => (activeProjectId && outlineStatus === 'idle' ? { ...loadedOutlines, [activeProjectId]: outlineNodes } : loadedOutlines),
@@ -270,29 +218,29 @@ export function useWriterWorkspace() {
     },
   })
 
-  // The open project's bars follow what is saved (the outline, the plot, the draft) and where the user is. A saved draft asks for them itself.
+  // The open project's bars follow what is saved (the outline, the plot, the draft) and where the user is. A saved draft asks for them itself. The project just closed
+  // is read too: its last changes are saved as it closes.
+  const barsOf = useRef<string | null>(null)
   const [barsAsked, setBarsAsked] = useState(0)
   const refreshBars = useCallback(() => setBarsAsked(n => n + 1), [])
   // Changes when something of the project was saved.
   const savedAt = `${outlineSave.lastSavedAt ?? ''}/${plotSave.lastSavedAt ?? ''}/${barsAsked}`
   useEffect(() => {
-    const id = activeProjectId
+    if (activeProjectId) barsOf.current = activeProjectId
+    const id = barsOf.current
     if (!id) return
     let cancelled = false
-    if (BOOKCASE) {
-      getProjectShelf(id).then(({ progress, words, plotlines }) => {
-        if (cancelled) return
-        setProjectProgress(prev => ({ ...prev, [id]: progress }))
-        setShelfBars(prev => ({ ...prev, [id]: { words, plotlines } }))
-      }, () => {})
-    } else getBookProgress(id).then(next => { if (!cancelled) setProjectProgress(prev => ({ ...prev, [id]: next })) }, () => {})
+    getProjectShelf(id).then(({ progress, words, plotlines }) => {
+      if (cancelled) return
+      setProjectProgress(prev => ({ ...prev, [id]: progress }))
+      setShelfBars(prev => ({ ...prev, [id]: { words, plotlines } }))
+    }, () => {})
     return () => { cancelled = true }
-  }, [activeProjectId, view, outlineSave.lastSavedAt, plotSave.lastSavedAt, barsAsked])
+  }, [activeProjectId, outlineSave.lastSavedAt, plotSave.lastSavedAt, barsAsked])
 
   // --- undo and redo (lib/useUndoHistory.ts) ---
-  // One history per document, each step a committed edit; Save and autosave stay level-wide. An Undo or Redo is shown as an unsaved
-  // edit (it goes through the same commit and autosave as any change) and is not recorded again. The histories start afresh when
-  // a project is opened and when the book or chapter changes (leaving the page).
+  // One history per document, each step a committed edit. An Undo or Redo is shown as an unsaved edit (it goes through the same commit and autosave as any
+  // change) and is not recorded again. The histories start afresh when a project is opened.
   const outlineHistory = useUndoHistory<OutlineNode[]>()
   const plotHistory = useUndoHistory<PlotNode[]>()
   const settingsHistory = useUndoHistory<ProjectSettingsValue>()
@@ -348,11 +296,11 @@ export function useWriterWorkspace() {
     const name = title.trim().slice(0, PROJECT_NAME_MAX)
     if (name) updateProjectSettings({ title: name }, false)
   }
-  // What the project is about (the Shelf level's Summary tile, SL1): saved after a pause like the name, cut to its limit; it may be blank.
+  // What the project is about (Project settings): saved after a pause like the name, cut to its limit; it may be blank.
   function describeProject(text: string) {
     updateProjectSettings({ description: text.slice(0, PROJECT_DESCRIPTION_MAX) }, false)
   }
-  // How the project's text looks and what typing does (the Writer as a bookcase: Project settings, Draft formatting).
+  // How the project's text looks and what typing does (Project settings, Draft formatting).
   function setDraftSettings(patch: DraftSettingsValue) {
     updateProjectSettings(patch, false)
   }
@@ -371,8 +319,8 @@ export function useWriterWorkspace() {
     outlineNodesRef.current = next
     setOutlineNodes(next)
     if (!applyingHistory.current) outlineHistory.record(next, { text: !immediate })
-    // The Writer as a bookcase: the plotpoints follow (onto a lower level that appeared, up from one that went).
-    if (BOOKCASE && !sameShape(before, next)) {
+    // The plotpoints follow (onto a lower level that appeared, up from one that went).
+    if (!sameShape(before, next)) {
       const settled = settlePlacements(plotNodesRef.current, outlineIndex(before), outlineIndex(next))
       if (settled !== plotNodesRef.current) commitPlot(settled, true)
     }
@@ -476,19 +424,17 @@ export function useWriterWorkspace() {
     logCursors.current[scope] = cursor
   }
 
-  // The Writer as a bookcase: an outline from before something that has been written in since (a text cut into chapters, say) is not gone back to: the words would
+  // An outline from before something that has been written in since (a text cut into chapters, say) is not gone back to: the words would
   // be left without their place.
   async function losesWords(projectId: string, nodes: OutlineNode[]): Promise<boolean> {
-    if (!BOOKCASE) return false
     const has = new Set(nodes.map(n => n.id)), gone = outlineNodesRef.current.filter(n => !has.has(n.id))
     if (gone.length === 0) return false
     const { nodes: words } = await getWordCounts(projectId)
     return gone.some(n => (words?.[n.id] ?? 0) > 0)
   }
 
-  // The Writer as a bookcase: an earlier outline does not take away where text is written (the hidden free drafts): those whose owner is in it stay.
+  // An earlier outline does not take away where text is written (the hidden free drafts): those whose owner is in it stay.
   function withWriting(nodes: OutlineNode[]): OutlineNode[] {
-    if (!BOOKCASE) return nodes
     const has = new Set(nodes.map(n => n.id))
     const kept = outlineNodesRef.current.filter(n => n.freeDraft && !has.has(n.id) && (n.parentId === null || has.has(n.parentId)))
     return kept.length ? [...nodes, ...kept] : nodes
@@ -520,7 +466,7 @@ export function useWriterWorkspace() {
     undo: (scope: HistoryScope) => { if (historyOf(scope).canUndo) stepHistory(scope, 'undo'); else void logUndo(scope) },
     redo: (scope: HistoryScope) => stepHistory(scope, 'redo'),
   }
-  // A fresh start for all three: a project was opened, or the page changed.
+  // A fresh start for all three: a project was opened.
   function resetHistories(outline: OutlineNode[], plot: PlotNode[], project: ProjectIndex | null) {
     logCursors.current = { outline: null, plot: null, settings: null }
     outlineHistory.reset(outline)
@@ -528,15 +474,14 @@ export function useWriterWorkspace() {
     if (project) settingsHistory.reset({ timeSystems: project.settings.timeSystems, themeHue: project.settings.themeHue ?? null, hueInherit: project.settings.hueInherit ?? false, hueRange: project.settings.hueRange ?? null, title: project.title, description: project.settings.description ?? '', ...draftSettingsOf(project.settings) })
     else settingsHistory.clear()
   }
-  // Changing the page (the project, level, book or chapter) saves what is waiting, whatever the autosave setting, and starts the histories afresh.
-  // (In the bookcase a book or a chapter is only chosen, with everything staying on the screen: there the page is the project.)
-  const pageKey = BOOKCASE ? activeProjectId ?? '' : `${activeProjectId ?? ''}/${view}/${activeBookId ?? ''}/${activeChapterId ?? ''}`
+  // Opening or closing a project saves what is waiting, whatever the autosave setting, and starts the histories afresh. (Choosing a book or a chapter does not:
+  // everything stays on the screen.)
   const firstPage = useRef(true)
   useEffect(() => {
     if (firstPage.current) { firstPage.current = false; return }
     flushAll()
     resetHistories(outlineNodesRef.current, plotNodesRef.current, activeProjectRef.current)
-  }, [pageKey])
+  }, [activeProjectId])
 
   const saveStatus = combineSaveStatus(outlineSave, plotSave, settingsSave)
   const saveCountdown = combineCountdown(outlineSave, plotSave, settingsSave)
@@ -546,7 +491,7 @@ export function useWriterWorkspace() {
     setProjectsStatus('loading')
     setProjectsError(undefined)
     try {
-      // One request fills the list, the sidebar shelves (each project's books), the dashboard's counts and the spines' bars;
+      // One request fills the list, the shelves (each project's books), their bars and the spines' bars;
       // a project that cannot be read is left out of it by the backend.
       const overview = await apiGetProjectsOverview()
       setProjects(overview.map(o => o.index))
@@ -581,8 +526,8 @@ export function useWriterWorkspace() {
     }
   }
 
-  // Opens a project at the project level, or straight into one of its books.
-  async function openProject(id: string, bookId?: string) {
+  // Opens a project on the node of its outline that was last chosen, or on a book or series of it.
+  async function openProject(id: string, nodeId?: string) {
     flushAll()
     stashOpenOutline()
     setOutlineStatus('loading')
@@ -611,23 +556,12 @@ export function useWriterWorkspace() {
       setPlotSchemaVersion(summary.plot?.schemaVersion ?? 1)
       setPlotStatus('idle')
       setFocusedPlotNodeId(null)
-      setPlotSelection([])
       resetHistories(nodes, plot, summary.index)
       if (migrated) void plotSave.saveNow({ projectId: id, schemaVersion: summary.plot?.schemaVersion ?? 1, nodes: plot })
 
-      setActiveChapterId(null)
-      setPickedId(null)
-      setView('project')
-      if (bookId && nodes.some(n => n.id === bookId && n.kind === 'book')) {
-        setActiveBookId(bookId)
-        requestTab(PROJECT_LEVEL, 'outline')
-      } else {
-        setActiveBookId(null)
-      }
-      if (BOOKCASE) {
-        const kept = bookId ?? getKv<string | null>(PICK_KEY(id))
-        if (kept && nodes.some(n => n.id === kept && !n.freeDraft)) showPick(nodes, id, kept)
-      }
+      const kept = nodeId ?? getKv<string | null>(PICK_KEY(id))
+      if (kept && nodes.some(n => n.id === kept && !n.freeDraft)) showPick(id, kept)
+      else setChosenId(null)
     } catch (err) {
       setOutlineStatus('error')
       setOutlineError(errMessage(err, 'Failed to open project'))
@@ -651,12 +585,8 @@ export function useWriterWorkspace() {
     setPlotStatus('idle')
     setPlotError(undefined)
     setFocusedPlotNodeId(null)
-    setPlotSelection([])
     resetHistories([], [], null)
-
-    setView('project')
-    setActiveBookId(null)
-    setActiveChapterId(null)
+    setChosenId(null)
   }
 
   async function deleteProject(id: string) {
@@ -675,75 +605,16 @@ export function useWriterWorkspace() {
   }
 
   // --- navigation ---
-  // Gives the dashboard the focus without closing the open project: its book and
-  // chapter stay selected (the levels below simply stop showing).
-  function showDash() {
-    flushAll()
-    setView('shelves')
-  }
-
-  function showProject() {
-    flushAll()
-    setView('project')
-  }
-
-  // Opens a book in the project's Outline console.
-  function openBook(bookId: string) {
-    flushAll()
-    setActiveBookId(bookId)
-    setActiveChapterId(null)
-    setView('project')
-    requestTab(PROJECT_LEVEL, 'outline')
-  }
-
-  function showPick(nodes: OutlineNode[], projectId: string | null, id: string | null) {
-    setPickedId(id)
-    setActiveBookId(id ? nearestOfKind(nodes, id, 'book')?.id ?? null : null)
-    setActiveChapterId(id ? nearestOfKind(nodes, id, 'chapter')?.id ?? null : null)
+  function showPick(projectId: string | null, id: string | null) {
+    setChosenId(id)
     if (projectId) setKv(PICK_KEY(projectId), id)
   }
   function pickOutline(id: string | null) {
     flushAll()
-    showPick(outlineNodesRef.current, activeProjectIdRef.current, id)
+    showPick(activeProjectIdRef.current, id)
   }
-
-  // Selects a chapter without opening anything (the edge tabs pick which chapter the Outline, Draft and Review consoles show).
-  function selectChapter(chapterId: string) {
-    flushAll()
-    // The outline as it is now (a chapter made a moment ago, by Make chapters, is not in this render's outline yet).
-    const book = nearestOfKind(outlineNodesRef.current, chapterId, 'book')
-    if (book) setActiveBookId(book.id)
-    setActiveChapterId(chapterId)
-  }
-
-  // Opens a chapter in the project's Draft console.
-  function openChapter(chapterId: string) {
-    selectChapter(chapterId)
-    setView('project')
-    requestTab(PROJECT_LEVEL, 'draft')
-  }
-
-  // The open chapter's draft, in the Draft console.
-  function showDraft() {
-    flushAll()
-    if (!activeChapterId) return
-    setView('project')
-    requestTab(PROJECT_LEVEL, 'draft')
-  }
-
-  // The open chapter's formatted copy, in the Review console.
-  // The open chapter's formatted copy, in the Review console (its own pick moved to the chapter).
-  function showPreview() {
-    flushAll()
-    if (!activeChapterId) return
-    reviewChapterCopy(activeProjectId, activeChapterId)
-    setView('project')
-    requestTab(PROJECT_LEVEL, 'review')
-  }
-
-  function backToBook() {
-    if (activeBookId) openBook(activeBookId)
-  }
+  // Opens a chapter: it is chosen (the open shelf shows its draft too: bookcase/OpenShelf.tsx).
+  const openChapter = (chapterId: string) => pickOutline(chapterId)
 
   // --- outline node mutators ---
   // `afterId` places the new node right after that sibling (keyboard shortcuts);
@@ -782,7 +653,7 @@ export function useWriterWorkspace() {
     return node.id
   }
 
-  // The Writer as a bookcase: where the text of a node with no lower level is kept, a hidden free draft made when it is first written (`ownerId` null: the
+  // Where the text of a node with no lower level is kept, a hidden free draft made when it is first written (`ownerId` null: the
   // project's). It is no step of Undo. Returns its id.
   function addFreeDraft(ownerId: string | null): string {
     const prev = outlineNodesRef.current
@@ -817,29 +688,12 @@ export function useWriterWorkspace() {
     outlineHistory.reset(next)
   }
 
-  // Make chapters (the Draft console, R5): a book with a chapter for each part of the project's free draft, each chapter with a free-draft moment
-  // of the id given (its text is put under it), as one change. Returns the book's and the chapters' ids.
-  function addBookOfChapters(title: string, chapters: Array<{ title: string; momentId: string }>): { bookId: string; chapterIds: string[] } {
-    let list = outlineNodesRef.current
-    const book = freshNode(list, null, 'book', { title })
-    list = [...list, book]
-    const chapterIds: string[] = []
-    for (const c of chapters) {
-      const chapter = freshNode(list, book.id, 'chapter', { title: c.title })
-      list = [...list, chapter]
-      chapterIds.push(chapter.id)
-      list = [...list, { ...freshNode(list, chapter.id, 'moment', { freeDraft: true }), id: c.momentId, order: -1 }]
-    }
-    commitOutline(list, true)
-    return { bookId: book.id, chapterIds }
-  }
-
   // History's Restore: the outline or the plot as it was in one of its snapshots, as one change (undone at once, saved like any other edit,
   // and so kept in the history itself).
   function restoreOutline(nodes: OutlineNode[]) { commitOutline(withWriting(nodes), true) }
   function restorePlot(nodes: PlotNode[]) { commitPlot(nodes, true) }
 
-  // The Writer as a bookcase (Project settings): a level of the outline switched on, or off with what is in it going up into what it was in. The server moves it, in
+  // Project settings: a level of the outline switched on, or off with what is in it going up into what it was in. The server moves it, in
   // one change of the project, so everything waiting is saved first; Undo does not go back past it. Gives back the chapters whose texts were joined or moved.
   async function switchLevel(kind: OutlineNodeKind, on: boolean): Promise<DraftChapter[]> {
     const projectId = activeProjectIdRef.current, project = activeProjectRef.current
@@ -866,7 +720,7 @@ export function useWriterWorkspace() {
     resetHistories(nodes, after.plot.nodes, after.project)
     if (pickedId) {
       const there = new Set(nodes.map(n => n.id))
-      showPick(nodes, projectId, before.chain(pickedId).find(n => there.has(n.id))?.id ?? null)
+      showPick(projectId, before.chain(pickedId).find(n => there.has(n.id))?.id ?? null)
     }
     refreshBars()
     void refreshLog(projectId, 'outline')
@@ -996,17 +850,7 @@ export function useWriterWorkspace() {
 
   function deleteOutlineNode(nodeId: string) {
     const prev = outlineNodesRef.current
-    const node = prev.find(n => n.id === nodeId)
     const toRemove = collectDescendantIds(nodeId, prev)
-
-    // Placements on what is being deleted: those inside a chapter fall back to the chapter (the plotpoint is placed there, unless it already
-    // is), the rest are taken away.
-    const plots = plotNodesRef.current
-    const inner = node && (node.kind === 'act' || node.kind === 'scene' || node.kind === 'moment')
-    const chapter = inner && node.parentId ? nearestOfKind(prev, node.parentId, 'chapter') : undefined
-    const retargeted = BOOKCASE ? plots : retargetPlacements(plots, toRemove, chapter?.id ?? null, new Map(prev.map(n => [n.id, n])))
-    if (retargeted !== plots) commitPlot(retargeted, true)
-
     commitOutline(prev.filter(n => !toRemove.has(n.id)), true)
   }
 
@@ -1022,28 +866,9 @@ export function useWriterWorkspace() {
     commitOutline(dissolveSeries(outlineNodesRef.current, seriesId), true)
   }
 
-  function toggleNodeFlag(nodeId: string, flagType: FlagType) {
-    commitOutline(outlineNodesRef.current.map(n => {
-      if (n.id !== nodeId) return n
-      const nextFlag: NodeFlag | null = n.flag?.type === flagType ? null : { type: flagType, note: n.flag?.note ?? '' }
-      return { ...n, flag: nextFlag }
-    }), true)
-  }
-
   // --- plot node mutators ---
   function focusPlotNode(nodeId: string | null) {
     setFocusedPlotNodeId(nodeId)
-  }
-
-  // Tick or untick one plotline, or several at once (a group's plotlines): `on` forces the state, else it flips.
-  function togglePlotSelection(ids: string | string[], on?: boolean) {
-    const list = Array.isArray(ids) ? ids : [ids]
-    setPlotSelection(prev => {
-      const set = new Set(prev)
-      const turnOn = on ?? !list.every(id => set.has(id))
-      for (const id of list) { if (turnOn) set.add(id); else set.delete(id) }
-      return [...set]
-    })
   }
 
   function addPlotNode(parentId: string | null, kind: PlotNodeKind, title?: string, afterId?: string) {
@@ -1271,9 +1096,6 @@ export function useWriterWorkspace() {
     if (adminField(ownerId, fieldId)) return
     commitPlot(renameField(plotNodesRef.current, ownerId, fieldId, name), false)
   }
-  function movePlotField(ownerId: string, fieldId: string, beforeId: string | null) {
-    commitPlot(moveField(plotNodesRef.current, ownerId, fieldId, beforeId), true)
-  }
   function removePlotField(ownerId: string, fieldId: string) {
     if (adminField(ownerId, fieldId)) return
     commitPlot(deleteField(plotNodesRef.current, ownerId, fieldId, outlineMap()), true)
@@ -1340,35 +1162,21 @@ export function useWriterWorkspace() {
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
 
-  // A plotpoint is placed on a chapter (from the plot editor), or on an act, scene or moment (from the outline), as many times as it
-  // likes but once to a target: each place is a placement holding that outline node's id (the backend treats it as an opaque id). On a moment
-  // a placement has an awareness (front-stage at first). Dragging a placement's tile to another node moves that placement; the x on a tile takes
-  // it away. The plotpoint itself stays, in the tray.
-  // A plotpoint is placed only on a scene or a moment (the four consoles, R1 and R4): any other target is refused.
-  // (In the Writer as a bookcase: on a chapter, or the lowest level used under one.)
-  const takesPlotpoints = (outlineNodeId: string) => { if (BOOKCASE) return takes(outlineIndex(outlineNodesRef.current), { kind: 'plotpoint' }, outlineNodeId); const kind = outlineMap().get(outlineNodeId)?.kind; return kind === 'scene' || kind === 'moment' }
-  function placePlotpoint(pointId: string, outlineNodeId: string) {
-    if (!takesPlotpoints(outlineNodeId)) return
-    const next = placeValue(plotNodesRef.current, pointId, outlineNodeId, outlineMap())
-    if (next !== plotNodesRef.current) commitPlot(next, true)
-  }
-  function movePlotpointPlacement(pointId: string, placementId: string, outlineNodeId: string) {
-    if (!takesPlotpoints(outlineNodeId)) return
-    const next = movePlacement(plotNodesRef.current, pointId, placementId, outlineNodeId, outlineMap())
-    if (next !== plotNodesRef.current) commitPlot(next, true)
-  }
   function unplacePlotpoint(pointId: string, placementId: string) {
     const next = unplace(plotNodesRef.current, pointId, placementId)
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
 
-  // The Writer as a bookcase: a plotline assigned to a book, an arc or a chapter, or a plotpoint to a chapter or its lowest used level (which gives the chapter its
+  // A plotline assigned to a book, an arc or a chapter, or a plotpoint to a chapter or its lowest used level (which gives the chapter its
   // plotline, when that does not reach it yet), and taken away again (bookcase/plot/assigning.ts).
   function assignPlot(plotId: string, outlineId: string) {
     const plot = plotNodesRef.current.find(n => n.id === plotId)
     const ix = outlineIndex(outlineNodesRef.current)
     if (!plot || !takes(ix, plot, outlineId)) return
-    if (plot.kind === 'plotpoint') placePlotpoint(plotId, outlineId)
+    if (plot.kind === 'plotpoint') {
+      const placed = placeValue(plotNodesRef.current, plotId, outlineId, outlineMap())
+      if (placed !== plotNodesRef.current) commitPlot(placed, true)
+    }
     const line = plot.kind === 'plotline' ? plot : plotNodesRef.current.find(n => n.id === plot.parentId && n.kind === 'plotline')
     const at = plot.kind === 'plotline' ? ix.byId.get(outlineId) : chapterOf(ix, outlineId)
     if (!line || !at || (plot.kind === 'plotpoint' && relevantLines(ix, at.id).includes(line.id))) return
@@ -1387,34 +1195,7 @@ export function useWriterWorkspace() {
     if (next !== plotNodesRef.current) commitPlot(reconcilePlotHues(next, parentId, projectRangeRef.current, projectHueRef.current), true)
   }
 
-  // A placement on a moment pinned to one of its paragraphs (or unpinned, null), from the Draft; and the pins following paragraphs that the
-  // Draft's paragraph tools moved, split or joined (`follow` from paragraphs.ts).
-  function pinPlotpointParagraph(pointId: string, placementId: string, paragraph: number | null) {
-    const next = pinPlacement(plotNodesRef.current, pointId, placementId, paragraph, outlineMap())
-    if (next !== plotNodesRef.current) commitPlot(next, true)
-  }
-  // A plotpoint dropped on a sentence of a moment's draft (the Draft console, R5): pinned to that sentence. The placement dragged (none for one
-  // fresh from the plot pane) moves to the moment, or the one the plotpoint has there already takes the pin, or a new one is made: one change.
-  function pinPlotpointSentence(pointId: string, placementId: string | null, momentId: string, paragraph: number, sentence: number) {
-    const map = outlineMap()
-    if (map.get(momentId)?.kind !== 'moment') return
-    let nodes = plotNodesRef.current
-    const placementsNow = () => { const point = nodes.find(n => n.id === pointId); return point ? placementsOf(point) : [] }
-    const here = () => placementsNow().find(p => p.targetId === momentId)
-    const dragged = placementId ? placementsNow().find(p => p.id === placementId) : undefined
-    if (dragged && dragged.targetId !== momentId) nodes = here() ? unplace(nodes, pointId, dragged.id) : movePlacement(nodes, pointId, dragged.id, momentId, map)
-    else if (!dragged && !here()) nodes = placeValue(nodes, pointId, momentId, map)
-    const target = here()
-    if (!target) return
-    nodes = pinPlacement(nodes, pointId, target.id, paragraph, map, sentence)
-    if (nodes !== plotNodesRef.current) commitPlot(nodes, true)
-  }
-  function followPlotParagraphs(follow: Parameters<typeof followParagraphs>[1]) {
-    const next = followParagraphs(plotNodesRef.current, follow)
-    if (next !== plotNodesRef.current) commitPlot(next, true)
-  }
-
-  // Point the Draft level at a plotpoint for a few seconds (a click in the plot outline).
+  // Point at a plotpoint for a few seconds (opened from the outline, the draft or a search).
   function highlightPlotpoint(id: string | null) {
     setHighlightedPointId(id)
     if (id) window.setTimeout(() => setHighlightedPointId(cur => (cur === id ? null : cur)), 4000)
@@ -1451,8 +1232,7 @@ export function useWriterWorkspace() {
     return ids
   }
 
-  // Deleting a category/subcategory/cluster does NOT cascade-delete its plotlines --
-  // per scrilbrPlan.md, orphaned plotlines get assigned to an "Unassigned"
+  // Deleting a category/subcategory/cluster does NOT delete its plotlines: they go to an "Unassigned"
   // category/subcategory instead. Nested subcategories and clusters are removed with their
   // parent; a plotline keeps its own plotpoints (only its parentId changes).
   function deletePlotNode(nodeId: string) {
@@ -1505,12 +1285,9 @@ export function useWriterWorkspace() {
         .map(n => (bucketId && rescue.includes(n.id) ? { ...n, parentId: bucketId } : n))
     }
     commitPlot(next, true)
-    if (BOOKCASE) {
-      const left = forgetLines(outlineNodesRef.current, removed)
-      if (left !== outlineNodesRef.current) commitOutline(left, true)
-    }
+    const left = forgetLines(outlineNodesRef.current, removed)
+    if (left !== outlineNodesRef.current) commitOutline(left, true)
     if (focusedPlotNodeId != null && removed.has(focusedPlotNodeId)) setFocusedPlotNodeId(null)
-    setPlotSelection(prev => (prev.some(id => removed.has(id)) ? prev.filter(id => !removed.has(id)) : prev))
   }
 
   // A project asked for from elsewhere (Learning, Portfolio) opens once the list has it.
@@ -1521,26 +1298,22 @@ export function useWriterWorkspace() {
   return {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars, savedAt,
     activeProjectId, activeProject, hasOpenProject,
-    outlineNodes, outlineStatus, outlineError, warnings, saving: outlineSave.saving, saveError: outlineSave.error,
-    saveStatus, saveCountdown, saveNow, flushAll, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel,
-    childrenByParentId, projectRoot, books, activeBook, activeBookChapters, activeChapter,
-    activeConsole, activeBookId, activeChapterId, pickedId: pickedId && outlineNodes.some(n => n.id === pickedId) ? pickedId : null, pickOutline,
-    projectHue, projectHueOf, projectRange, appHue, levelHueOf, levelTintOf, levelFillOf, levelRangeOf, hueSliderOf, plotHueSliderOf, projectHueSlider, hueCentreOf, setNodeHue, setNodeHueRange, setNodeInherit,
-    setProjectHue, setProjectHueRange, setProjectInherit, setPlotHueRange, setPlotInherit,
+    outlineNodes, outlineStatus, outlineError, warnings,
+    saveStatus, saveCountdown, saveNow, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel,
+    books, activeChapterId, pickedId, pickOutline, openChapter,
+    projectHue, projectHueOf, appHue, levelHueOf, levelFillOf, hueSliderOf, plotHueSliderOf, projectHueSlider,
     loadProjects, createProject, openProject, backToShelves, deleteProject,
-    showDash, showProject, openBook, selectChapter, openChapter, showDraft, showPreview, backToBook,
-    addOutlineNode, addFreeDraft, addCut, joinRows, addBookOfChapters, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto, toggleNodeFlag,
+    addOutlineNode, addFreeDraft, addCut, joinRows, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto,
 
-    plotNodes, plotStatus, plotError, plotSaving: plotSave.saving, plotSaveError: plotSave.error,
+    plotNodes, plotStatus, plotError,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
-    plotSelection, setPlotSelection, togglePlotSelection,
-    focusPlotNode, addPlotNode, addCharacter, addItem, addPlace, followNames, addPlotPreset, updatePlotNodeField, setPlotHue, deletePlotNode,
+    focusPlotNode, addPlotNode, addCharacter, addItem, addPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
-    addPlotField, renamePlotField, movePlotField, removePlotField,
+    addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,
     addPlotFieldset, renamePlotFieldset, movePlotFieldset, removePlotFieldset, setPlotFieldSet,
     addPlotValue, updatePlotValue, removePlotValue, movePlotValue, cyclePlotAwareness,
-    assignPlot, unassignPlot, movePlotNode, placePlotpoint, movePlotpointPlacement, unplacePlotpoint, pinPlotpointParagraph, pinPlotpointSentence, followPlotParagraphs, highlightedPointId, highlightPlotpoint, plotDragId: plotDrag?.pointId ?? null, plotDragPlacementId: plotDrag?.placementId ?? null, setPlotDragId,
+    assignPlot, unassignPlot, movePlotNode, unplacePlotpoint, highlightedPointId, highlightPlotpoint, plotDragId, setPlotDragId,
   }
 }
 
@@ -1548,7 +1321,7 @@ export type WriterWorkspace = ReturnType<typeof useWriterWorkspace>
 
 // What one Undo / Redo acts on: the outline, the plot, or the project's settings.
 export type HistoryScope = 'outline' | 'plot' | 'settings'
-// How the project's text looks and what typing does: kept by the bookcase's Project settings only.
+// How the project's text looks and what typing does (Project settings).
 interface DraftSettingsValue { draftFormat?: PreviewFormat; smartTyping?: boolean; spelling?: boolean }
-const draftSettingsOf = (s: ProjectSettings): DraftSettingsValue => (BOOKCASE ? { draftFormat: pageFormat(s, undefined), smartTyping: s.smartTyping !== false, spelling: s.spelling !== false } : {})
+const draftSettingsOf = (s: ProjectSettings): DraftSettingsValue => ({ draftFormat: pageFormat(s, undefined), smartTyping: s.smartTyping !== false, spelling: s.spelling !== false })
 interface ProjectSettingsValue extends DraftSettingsValue { timeSystems: TimeSystem[]; themeHue: number | null; hueInherit?: boolean; hueRange?: number | null; title: string; description?: string }

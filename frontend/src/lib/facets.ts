@@ -12,7 +12,6 @@ export const FACET_UNIT: Record<Facet, { one: string; many: string }> = {
   revision: { one: 'flag', many: 'flags' },
   project: { one: 'item', many: 'items' },
 }
-export const unitOf = (facet: Facet, n: number): string => (n === 1 ? FACET_UNIT[facet].one : FACET_UNIT[facet].many)
 
 export interface DayTotals {
   outline: number
@@ -169,7 +168,6 @@ export interface Goal {
 // It is on one row of the plan: the project's, or one of its books' or chapters' (`level`, and the book or chapter as `nodeId`). It sits in a sequence on its row
 // (`order`), may be a pass of a kind of phase (`kindId`), and has its start pinned to its date when `fixed`. `overrides` are the fields of the kind it has changed.
 export type PhaseLevel = 'project' | 'book' | 'chapter'
-export const PHASE_LEVELS: PhaseLevel[] = ['project', 'book', 'chapter']
 export const PHASE_LEVEL_LABEL: Record<PhaseLevel, string> = { project: 'Project', book: 'Book', chapter: 'Chapter' }
 export type PhaseStatus = 'planned' | 'active' | 'done'
 export const PHASE_STATUSES: PhaseStatus[] = ['planned', 'active', 'done']
@@ -216,8 +214,6 @@ export interface ProcessStep { id: string; label: string; estimateMinutes: numbe
 export interface StepGroup { id: string; ordered: boolean; steps: ProcessStep[] }
 // How a process relates to another: this one comes before or after it (ordered), or with it (unordered: related, or done at the same time).
 export type ProcessRelation = 'before' | 'after' | 'with'
-export const PROCESS_RELATIONS: ProcessRelation[] = ['before', 'after', 'with']
-export const PROCESS_RELATION_LABEL: Record<ProcessRelation, string> = { before: 'Comes before', after: 'Comes after', with: 'Goes with' }
 export interface ProcessLink { otherId: string; relation: ProcessRelation }
 // A repeatable recipe of steps, for several phases and facets, which may need milestones done first.
 export interface Process {
@@ -281,7 +277,6 @@ export const newMilestone = (id: string, title: string, patch: Partial<Milestone
 })
 export const newProcess = (id: string, title: string, patch: Partial<Process> = {}): Process => ({ id, title, description: '', phaseIds: [], milestoneIds: [], facets: [], requiredMilestoneIds: [], groups: [], links: [], ...patch })
 export const newExercise = (id: string, title: string, patch: Partial<Exercise> = {}): Exercise => ({ id, title, description: '', durationMinutes: 15, facets: [], phaseIds: [], milestoneIds: [], perWeek: null, timesDone: 0, lastDone: null, ...patch })
-export const newPhaseKind = (id: string, title: string, patch: Partial<PhaseKind> = {}): PhaseKind => ({ id, title, result: '', description: '', lengthDays: null, milestones: [], ...patch })
 // A planner as it was saved before phases, their levels and the rest existed (or the account's, kept as free JSON) lacks them: fill in what is missing.
 export function normalizePlanner(p: Partial<Planner> | null | undefined): Planner {
   const base = { ...emptyPlanner(), ...p }

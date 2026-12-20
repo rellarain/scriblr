@@ -1,5 +1,5 @@
 import type { OutlineNode } from '../../../api/types'
-import { clampCodeToWindow, effectiveRange, hueDelta, hueOfCode, outlineSat, ownBookHue, themeColorCss, wrapHue } from '../../../theme/bookColors'
+import { clampCodeToWindow, effectiveRange, hueDelta, hueOfCode, ownBookHue, wrapHue } from '../../../theme/bookColors'
 
 // The Writer's level colours. Each level has a colour (a hue in degrees: see theme/bookColors.ts); the one
 // saturation and the lightness come from the active theme zone.
@@ -14,7 +14,7 @@ import { clampCodeToWindow, effectiveRange, hueDelta, hueOfCode, outlineSat, own
 // (levelRange). A series, book, arc or chapter with no colour of its own shows its parent's (it inherits). Changing a parent pulls its children's
 // own hues back inside their ranges (reconcileHues); a colour already outside its range is left alone until it, or its parent, is changed.
 // The project's default hue is this far round the wheel from the app theme's, so the
-// Dash (the theme itself) and the Project level read as different tints.
+// bookcase (the theme itself) and a shelf read as different tints.
 const DEFAULT_PROJECT_HUE_OFFSET = 120
 
 export const defaultProjectHue = (appHue: number): number => wrapHue(appHue + DEFAULT_PROJECT_HUE_OFFSET)
@@ -33,9 +33,6 @@ export function levelHue(node: HueNode, nodes: HueNodes, projectHue: number): nu
   const parent = node.parentId ? nodes.get(node.parentId) : undefined
   return parent ? levelHue(parent, nodes, projectHue) : projectHue
 }
-
-// The node's colour as CSS (the zone's theme saturation, in the node's tier: a series quiet, a book middle, the rest loud, and its lightness).
-export const levelTint = (node: HueNode, nodes: HueNodes, projectHue: number): string => themeColorCss(levelHue(node, nodes, projectHue), outlineSat(node.kind))
 
 // The hue a node's own hue must stay near: the hue its parent shows (the project's for a series, or for a book outside any series).
 export function hueCentre(node: HueNode, nodes: HueNodes, projectHue: number): number {

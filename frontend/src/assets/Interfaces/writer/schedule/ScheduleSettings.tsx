@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { FACETS, FACET_LABEL, type Facet, type Planner } from '../../../../lib/facets'
 import type { WeekStart } from '../../../../lib/scheduleCalendar'
-import { CloseIcon, ExportIcon, GearIcon, PlusIcon, PrintIcon } from '../../../icons'
+import { CloseIcon, ExportIcon, PlusIcon, PrintIcon } from '../../../icons'
 import { FacetIcon } from './FacetIcon'
-import { ICON_PX, IconBtn } from './IconBtn'
+import { IconBtn } from './IconBtn'
 import { ColorRange } from '../../../../components/ColorRange'
 import { FACET_COLOR } from '../../../../theme/zoneLooks'
 import { newId } from './ids'
@@ -16,11 +16,6 @@ export type FacetHues = Record<Facet, number>
 export const DEFAULT_HUES: FacetHues = { outline: 212, plot: 272, draft: 32, revision: 168, project: 340 }
 // The CSS variables a console sets for the facets' colours (--wr-f-<facet>): each hue at the facet colours' own saturation and lightness.
 export const facetHueVars = (hues: FacetHues): Record<string, string> => Object.fromEntries(FACETS.map(f => [`--wr-f-${f}`, `hsl(${hues[f]}, ${FACET_COLOR.s}%, ${FACET_COLOR.l}%)`]))
-
-// The gear in the console's title bar that opens and closes the settings.
-export function SettingsButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return <button type="button" className={`wrSmallBtn${open ? ' wrSmallBtn--on' : ''}`} aria-expanded={open} aria-label="Schedule settings" title="Schedule settings" onClick={onToggle}><GearIcon size={ICON_PX} /></button>
-}
 
 export function ScheduleSettings({
   weekStart, onWeekStart, hues, onHues, planner, onPlanner, onReminders, onIcs, onPrint, scopeLabel,

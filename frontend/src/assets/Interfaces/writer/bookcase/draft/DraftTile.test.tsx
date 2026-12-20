@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DraftMark } from '../../../../../api/marksApi'
 import type { OutlineNode } from '../../../../../api/types'
 import { __resetSettingsForTests, setKv } from '../../../../../settings/settingsStore'
@@ -10,8 +10,6 @@ import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspa
 import { NO_BARS } from '../shelfBars'
 import OpenShelf from '../OpenShelf'
 import { setSpellerForTests } from './spell/speller'
-
-vi.mock('../../../../../features', () => ({ V2_FEATURES: false, BOOKCASE: true }))
 
 // The Draft tile in the open shelf, on the real workspace, with a stand-in for the server.
 
@@ -89,6 +87,18 @@ describe('the page', () => {
     // Undo is of the text while it is the one worked in.
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect((await text(/^Chapter 3/)).textContent).toBe('')
+  })
+
+  it('saves what is typed when the project is closed at once, and counts its shelf again after', async () => {
+    const { back, server } = await open('s2')
+    const page = await text(/^Scene 2/)
+    page.focus()
+    put(page, 'It was dark. ')
+    act(() => w.backToShelves())
+    await waitFor(() => expect(server.texts.c2.f2).toContain('It was dark.'))
+    const kept = back.calls.findIndex(c => c.startsWith('PUT ') && c.includes('f2'))
+    expect(kept).toBeGreaterThan(-1)
+    await waitFor(() => expect(back.calls.slice(kept).some(c => c.startsWith('GET ') && c.endsWith('/projects/p1/shelf'))).toBe(true))
   })
 
   it('goes to the next row with Tab, and back', async () => {

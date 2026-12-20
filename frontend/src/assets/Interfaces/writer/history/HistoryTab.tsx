@@ -12,7 +12,6 @@ import { DEFAULT_HUES, facetHueVars, type FacetHues } from '../schedule/Schedule
 import { localToday } from '../schedule/useSchedule'
 import { useStoredState } from '../storage'
 import type { WriterWorkspace } from '../useWriterWorkspace'
-import { BOOKCASE } from '../../../../features'
 
 // The Project level's History tab: the project's history as one timeline by day (lib/historyTimeline.ts), the newest first: the writing, the
 // outline's and the plot's snapshots, the chapters' revisions and the flags. Chips keep some kinds, a choice keeps one book. A day shows its first
@@ -101,8 +100,9 @@ function Row({ w, item, onRestored }: { w: WriterWorkspace; item: HistoryItem; o
     try {
       if (r.scope === 'chapter') {
         const { chapterId, snapshotId } = r
-        // (In the bookcase the texts whose row the outline no longer has are kept in the Scratchpad.)
-        if (BOOKCASE) { const there = new Set(w.outlineNodes.map(n => n.id)), was = (await getRevisionSnapshot(projectId, chapterId, snapshotId)).moments; setLeft(Object.entries(was).filter(([id, body]) => body.trim() && !there.has(id)).length) }
+        // The texts whose row the outline no longer has are kept in the Scratchpad.
+        const there = new Set(w.outlineNodes.map(n => n.id)), was = (await getRevisionSnapshot(projectId, chapterId, snapshotId)).moments
+        setLeft(Object.entries(was).filter(([id, body]) => body.trim() && !there.has(id)).length)
         await changeChapterOnBackend(projectId, chapterId, () => revertRevision(projectId, chapterId, snapshotId))
       } else if (r.scope === 'outline') w.restoreOutline((await getOutlineSnapshot(projectId, r.snapshotId)).nodes)
       else w.restorePlot((await getPlotSnapshot(projectId, r.snapshotId)).nodes)
@@ -141,8 +141,8 @@ function Row({ w, item, onRestored }: { w: WriterWorkspace; item: HistoryItem; o
   )
 }
 
-// In Review (the four consoles, R6) it is a book's history (`bookId`: the book choice fixed) or a chapter's revisions (`chapterId`: its snapshots,
-// each to compare with the chapter now or restore); in Settings › Plan (the Activity log) the whole project's.
+// The whole project's history (Project settings, History), a book's (`bookId`: the book choice fixed) or a chapter's revisions (`chapterId`: its snapshots,
+// each to compare with the chapter now or restore).
 export function HistoryTab({ w, bookId = null, chapterId = null, onRestored }: { w: WriterWorkspace; bookId?: string | null; chapterId?: string | null; onRestored?: () => void }) {
   const projectId = w.activeProjectId
   const { data, error, reload } = useProjectHistory(projectId)

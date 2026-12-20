@@ -5,7 +5,7 @@ import { formatTime, formatUnit } from '../timeSystem'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import { ordinal, storySections, timelineBooks, timelineChapters, type TimelineChapter, type TimelineSection } from './timeline'
 
-// The Outline console's Timeline tile (the WUI levels redesign, SL7; wui-v1.md, The Shelf level's consoles): the chapters of the books shown, in story
+// The Outline's Timeline (a view of the Outline tile at max): the chapters of the books shown, in story
 // order (when they happen: dated by their scenes, chapters in linked time systems together, the axis of each system above) or in reading order (as the
 // book has them, each with its time), a lane a book. A chapter read after one that happens later is marked a flashback. The chosen chapter is told
 // below, with Write.

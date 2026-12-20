@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
 import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
 import { pointerEvent } from '../../../../../test/tileDrag'
@@ -8,8 +8,6 @@ import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspa
 import type { TileMode } from '../columns'
 import { AssignProvider, dropClass, useAssigning } from './assignTool'
 import PlotTile from './PlotTile'
-
-vi.mock('../../../../../features', () => ({ V2_FEATURES: false, BOOKCASE: true }))
 
 // The Plot tile on the real workspace, with two places of an outline beside it to drop on.
 

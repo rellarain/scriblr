@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  TIME_PRESETS, compareTimeValues, dropLinksTo, formatClock, formatTime, hasTime, linkOf, linkOffsets, linkable, pruneTimeValue, standardSystem, systemForBook,
-  timeChanged, type TimeValue,
-} from './timeSystem'
+import { TIME_PRESETS, compareTimeValues, dropLinksTo, formatClock, formatTime, hasTime, linkOf, linkOffsets, linkable, pruneTimeValue, standardSystem, systemForBook, type TimeValue } from './timeSystem'
 
 const preset = (key: string) => TIME_PRESETS.find(p => p.key === key)!.build()
 
@@ -60,12 +57,6 @@ describe('compareTimeValues', () => {
 })
 
 describe('timeChanged / hasTime / prune', () => {
-  it('detects a different value regardless of key order', () => {
-    expect(timeChanged({ day: 1, time: 5 }, { time: 5, day: 1 })).toBe(false)
-    expect(timeChanged({ day: 1 }, { day: 2 })).toBe(true)
-    expect(timeChanged({ day: 1 }, undefined)).toBe(true)
-    expect(timeChanged(undefined, {})).toBe(false)
-  })
 
   it('knows when a value is empty', () => {
     expect(hasTime(undefined)).toBe(false)

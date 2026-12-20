@@ -27,7 +27,7 @@ function MinBody({ level, line }: { level: LearningLevel; line: string }) {
 }
 
 // Learning: five stacked levels -- the Desk, the open Course, its Module, the Lesson and, deepest, the Article --
-// laid out like the Writer's (writer/levels/WriterLevels.tsx): the deepest on the path has the focus (Max), the level above it is Mid and
+// laid out as panels (writer/levels/LevelPanel.tsx): the deepest on the path has the focus (Max), the level above it is Mid and
 // the rest Min, in a side column beside it. Opening a course, module, lesson or article moves the focus down a level, and a level's title
 // brings the focus back to it (closing what is below). The courses and the progress come from the backend (learningStore.ts): the levels
 // are not drawn until they have loaded.

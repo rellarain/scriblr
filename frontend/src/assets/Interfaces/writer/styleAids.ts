@@ -1,29 +1,7 @@
 import { sentenceRanges } from './sentences'
-import { countWords } from './wordCount'
-import type { Range } from './paragraphs'
 
 // The Draft's style aids, as pure functions on a moment's text: its long sentences, its words used again close together, and its reading
 // level. Each aid is turned on or off in the Draft's settings (kept on this machine, for every chapter).
-
-export interface StyleAids {
-  long: boolean
-  longWords: number // a sentence of more words than this is long
-  repeat: boolean
-  repeatGap: number // a word used again within this many words is marked
-  read: boolean
-}
-
-export const DEFAULT_AIDS: StyleAids = { long: false, longWords: 30, repeat: false, repeatGap: 40, read: false }
-export const AID_LIMITS = { longWords: [8, 120], repeatGap: [5, 400] } as const
-
-export interface LongSentence extends Range { paragraph: number; words: number }
-
-// The sentences of more than `limit` words, with where they are and how many words they have.
-export function longSentences(body: string, limit: number): LongSentence[] {
-  return sentenceRanges(body)
-    .map(r => ({ start: r.start, end: r.end, paragraph: r.paragraph, words: countWords(body.slice(r.start, r.end)) }))
-    .filter(s => s.words > limit)
-}
 
 // Small words that carry no style: left out of the repeated words.
 export const SMALL_WORDS = new Set((
@@ -40,21 +18,6 @@ export function wordKey(word: string): string {
   let key = word.toLowerCase().replace(/[’']s$/u, '').replace(/[’'-]+$/u, '')
   if (key.length > 3 && key.endsWith('s') && !key.endsWith('ss') && !key.endsWith('us') && !key.endsWith('is')) key = key.slice(0, -1)
   return key
-}
-
-// The words used again within `gap` words of each other (both uses marked), leaving out small words and words of fewer than three letters.
-export function repeatedWords(body: string, gap: number): Range[] {
-  const words = [...body.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)].map(m => ({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, text: m[0] }))
-  const last = new Map<string, number>()
-  const marked = new Set<number>()
-  words.forEach((w, i) => {
-    const key = wordKey(w.text)
-    if (key.length < 3 || SMALL_WORDS.has(key) || /^\p{N}+$/u.test(key)) return
-    const before = last.get(key)
-    if (before !== undefined && i - before <= gap) { marked.add(before); marked.add(i) }
-    last.set(key, i)
-  })
-  return [...marked].sort((a, b) => a - b).map(i => ({ start: words[i].start, end: words[i].end }))
 }
 
 // Syllables in an English word, by its groups of vowels (a silent final e left out): an estimate, as readability formulas use.

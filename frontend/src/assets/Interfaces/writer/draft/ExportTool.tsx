@@ -6,7 +6,7 @@ import { useAccount } from '../../../../account/accountStore'
 import { ExportIcon } from '../../../icons'
 import { useStoredState } from '../shared'
 
-// The Export tool (Review: the project's and a book's Export tabs, and the formatted copy's Export, the four consoles, R6): the project, this book
+// The Export tool (Project settings, Export): the project, this book
 // or this chapter (`only`: one of them, without the choice), as a PDF, an EPUB or JSON, made by the backend
 // (`GET /api/projects/{id}/export`, backend/app/api/export.py) and saved under a name made from the titles. The choices are remembered, but for
 // the About the author page (UUI U2), which is asked each time: at the end when the author profile has a bio or links, else none.

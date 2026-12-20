@@ -311,10 +311,10 @@ describe('migration from the old shape', () => {
     expect(find(nodes, 'line').customFieldValues).toEqual({})
   })
 
-  it('reads the old single place as the first placement: none on a book, one on an act, front-stage on a moment, and the old fields left empty', () => {
+  it('reads the old single place as the first placement: none on a book, front-stage on an act and a moment, and the old fields left empty', () => {
     const nodes = migratePlot(old(), outline, makeId)
     expect(find(nodes, 'book1').placements).toEqual([])
-    expect(find(nodes, 'act1').placements).toEqual([{ id: expect.any(String), targetId: 'act', paragraphIndex: null, awareness: null }])
+    expect(find(nodes, 'act1').placements).toEqual([{ id: expect.any(String), targetId: 'act', paragraphIndex: null, awareness: 'front' }])
     expect(find(nodes, 'placed').placements?.map(p => [p.targetId, p.awareness])).toEqual([['m1', 'front']])
     for (const id of ['book1', 'act1', 'placed']) {
       expect([find(nodes, id).assignedMomentId, find(nodes, id).assignedParagraphIndex, find(nodes, id).awareness]).toEqual([null, null, null])
@@ -332,14 +332,14 @@ describe('migration from the old shape', () => {
     expect(find(nodes, 'both').placements?.map(p => [p.targetId, p.awareness])).toEqual([['ch2', null], ['m1', 'off']])
   })
 
-  it('repairs the placements it holds: one to a target, none on a book, an awareness only on a moment, a hundred at most', () => {
+  it('repairs the placements it holds: one to a target, none on a book, an awareness only below a chapter, a hundred at most', () => {
     const many = Array.from({ length: 130 }, (_, i) => at(`gone${i}`))
     const nodes = migratePlot([
       node('line', 'plotline', null),
       node('p', 'plotpoint', 'line', { fieldId: 'f', placements: [at('ch1'), { ...at('ch1'), id: 'dup' }, at('book'), at('act', 'back'), at('m1')] }),
       node('q', 'plotpoint', 'line', { fieldId: 'f', placements: many }),
     ], outline, makeId)
-    expect(find(nodes, 'p').placements?.map(p => [p.targetId, p.awareness])).toEqual([['ch1', null], ['act', null], ['m1', 'front']])
+    expect(find(nodes, 'p').placements?.map(p => [p.targetId, p.awareness])).toEqual([['ch1', null], ['act', 'back'], ['m1', 'front']])
     expect(find(nodes, 'q').placements).toHaveLength(100)
   })
 
@@ -403,7 +403,6 @@ describe('addField and addValue', () => {
     expect(ids(valuesIn(nodes, 'lineA', 'fOwn'))).toHaveLength(3)
   })
 })
-
 
 describe('fieldsets', () => {
   const names = (defs: Array<{ name: string }>) => defs.map(d => d.name)

@@ -20,7 +20,7 @@ def test_create_and_list_projects(client: TestClient) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["index"]["title"] == "Novel A"
-    assert body["outline"]["nodes"][0]["kind"] == "book"
+    assert body["outline"]["nodes"] == []  # no book yet: the writer may start with the plot, the outline or the text
     assert body["warnings"] == []
 
 
@@ -87,12 +87,12 @@ def test_project_wide_chapter_count_target_no_longer_accepted(client: TestClient
     assert "chapterCountTarget" not in resp.json()["settings"]
 
 
-def test_project_defaults_to_all_levels_and_can_be_customized(client: TestClient) -> None:
+def test_project_starts_with_books_and_chapters_and_can_be_customized(client: TestClient) -> None:
     project_id = client.post("/api/projects", json={"title": "Levels Test"}).json()["projectId"]
 
     resp = client.get(f"/api/projects/{project_id}")
     settings = resp.json()["index"]["settings"]
-    assert settings["outlineLevels"] == ["series", "book", "arc", "chapter", "act", "scene", "moment"]
+    assert settings["outlineLevels"] == ["book", "chapter"]
     assert settings["plotLevels"] == ["category", "subcategory", "cluster", "plotline", "plotpoint"]
 
     resp = client.patch(

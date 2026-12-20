@@ -14,8 +14,6 @@ import { NO_BARS } from '../shelfBars'
 import OpenShelf from '../OpenShelf'
 import { __resetDayTicksForTests } from '../schedule/usePlanDesk'
 
-vi.mock('../../../../../features', () => ({ V2_FEATURES: false, BOOKCASE: true }))
-
 // The Project settings tile in the open shelf, on the real workspace.
 const today = localToday()
 const on = (node: OutlineNode, over: Partial<OutlineNode>): OutlineNode => ({ ...node, ...over })

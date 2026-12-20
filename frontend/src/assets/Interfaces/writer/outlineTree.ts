@@ -1,5 +1,5 @@
 import type { OutlineNode, OutlineNodeKind } from '../../../api/types'
-import { hasTime, timeChanged } from './timeSystem'
+import { hasTime } from './timeSystem'
 import { OUTLINE_KIND_ORDER } from '../../../api/types'
 
 // Pure helpers over the flat outline list (parentId + order), shared by the
@@ -81,10 +81,6 @@ export function dissolveSeries(nodes: OutlineNode[], seriesId: string): OutlineN
     })
 }
 
-export function chaptersOfBook(nodes: OutlineNode[], bookId: string): OutlineNode[] {
-  return descendantsOf(buildChildIndex(nodes), bookId).filter(n => n.kind === 'chapter')
-}
-
 // The nearest ancestor of `id` (or the node itself) with the given kind.
 export function nearestOfKind(nodes: OutlineNode[], id: string, kind: OutlineNodeKind): OutlineNode | undefined {
   const byId = new Map(nodes.map(n => [n.id, n]))
@@ -95,8 +91,6 @@ export function nearestOfKind(nodes: OutlineNode[], id: string, kind: OutlineNod
   }
   return undefined
 }
-
-export interface SceneChanges { location: boolean; time: boolean; action: boolean }
 
 // What an empty scene field takes from the scenes before it (display only,
 // never stored): per field, the value of the nearest earlier scene that has
@@ -120,16 +114,6 @@ export function inheritedSceneValues(scenes: OutlineNode[], at: number): Inherit
     if (out.location !== undefined && out.action !== undefined && out.timeValue !== undefined) break
   }
   return out
-}
-
-// Which of a scene's fields changed: it has a value of its own that differs
-// from what it inherits. An empty field only inherits (never a change), and
-// with nothing earlier to compare against nothing is a change.
-export function sceneChanges(scene: OutlineNode, inherited: InheritedScene): SceneChanges {
-  const differs = (key: 'location' | 'action') =>
-    hasText(scene[key]) && inherited[key] !== undefined && scene[key] !== inherited[key]
-  const timeDiffers = hasTime(scene.timeValue) && inherited.timeValue !== undefined && timeChanged(scene.timeValue, inherited.timeValue)
-  return { location: differs('location'), time: timeDiffers, action: differs('action') }
 }
 
 // A node's parent must be strictly shallower (not necessarily adjacent).
@@ -181,22 +165,4 @@ export function moveNode(
   if (!target) return null
   if (mode === 'inside') return moveNodeTo(nodes, nodeId, target.id, null)
   return target.parentId ? moveNodeTo(nodes, nodeId, target.parentId, target.id) : null
-}
-
-// Word counts for a chapter's whole subtree, keyed by node id: a moment is
-// its own draft's count, and every act/scene above it (and the chapter
-// itself) is the sum of the moments inside it.
-export function rollUpWordCounts(
-  index: ChildIndex, chapterId: string, momentCounts: Record<string, number>,
-): Map<string, number> {
-  const totals = new Map<string, number>()
-  const walk = (id: string, kind: OutlineNodeKind): number => {
-    const kids = index.get(id) ?? []
-    const own = kind === 'moment' ? momentCounts[id] ?? 0 : 0
-    const total = own + kids.reduce((sum, kid) => sum + walk(kid.id, kid.kind), 0)
-    totals.set(id, total)
-    return total
-  }
-  walk(chapterId, 'chapter')
-  return totals
 }

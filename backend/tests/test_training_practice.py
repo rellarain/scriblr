@@ -1,12 +1,15 @@
 """LUI L5: a writing course's Writer project made at enrolment (off the shelves until the course is complete), and practice checked on it or on
 a reading course's book."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.storage import reader_store
 from app.storage.reader_schema import Note
 
 from .test_training_api import _content, _course, _draft
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def _writing_course(client: TestClient, checks: list[dict] | None = None) -> None:

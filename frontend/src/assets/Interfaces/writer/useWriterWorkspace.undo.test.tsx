@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { TimeSystem } from '../../../api/types'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
-import { outlineNode, plotNode, projectIndex, standInBackend } from '../../../test/workspaceBackend'
+import { outlineNode, plotNode, projectHue, projectIndex, standInBackend } from '../../../test/workspaceBackend'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, useWriterWorkspace } from './useWriterWorkspace'
 
 // Undo and Redo through the workspace hook: one history for each of the outline, the plot and the project's settings, kept in memory
@@ -97,11 +97,12 @@ describe('useWriterWorkspace: undo of the outline', () => {
     expect(backend.saved.outline.at(-1)?.find(n => n.id === 'c1')?.title).toBe('Chapter one')
   })
 
-  it('starts afresh when another page is opened', async () => {
+  it('starts afresh when the project is opened again', async () => {
     const { result } = await opened()
     act(() => { result.current.updateOutlineNode('c1', { title: 'Changed' }) })
     expect(result.current.history.canUndo('outline')).toBe(true)
-    act(() => { result.current.openBook('b1') })
+    act(() => { result.current.backToShelves() })
+    await act(async () => { await result.current.openProject('p1') })
     await waitFor(() => expect(result.current.history.canUndo('outline')).toBe(false))
     expect(result.current.history.canRedo('outline')).toBe(false)
   })
@@ -150,7 +151,7 @@ describe('useWriterWorkspace: undo of the project\'s settings', () => {
 
   it('keeps the colour with the time systems when either is changed', async () => {
     const { result, backend } = await opened()
-    act(() => { result.current.setProjectHue(200) })
+    act(() => { projectHue(result.current).onChange(200) })
     act(() => { result.current.updateTimeSystems([MOON], false) })
     await act(async () => { await result.current.saveNow() })
     expect(backend.saved.settings.at(-1)).toMatchObject({ timeSystems: [MOON], themeHue: 200 })
@@ -194,11 +195,11 @@ describe('useWriterWorkspace: undo of the project\'s settings', () => {
   it('sends the name only until the server has it, and keeps one that is waiting when the colour changes', async () => {
     const { result, backend } = await opened()
     act(() => { result.current.renameProject('Second Draft') })
-    act(() => { result.current.setProjectHue(200) })
+    act(() => { projectHue(result.current).onChange(200) })
     await act(async () => { await result.current.saveNow() })
     expect(backend.saved.settings.at(-1)).toMatchObject({ title: 'Second Draft', themeHue: 200 })
 
-    act(() => { result.current.setProjectHue(90) })
+    act(() => { projectHue(result.current).onChange(90) })
     await act(async () => { await result.current.saveNow() })
     expect(backend.saved.settings.at(-1)).toMatchObject({ themeHue: 90 })
     expect(backend.saved.settings.at(-1)).not.toHaveProperty('title')
@@ -210,7 +211,7 @@ describe('useWriterWorkspace: undo of the project\'s settings', () => {
     expect(result.current.projectHueOf(shelf)).toBe(result.current.projectHue) // none of its own: the default
     expect(result.current.projectHueOf({ ...shelf, settings: { ...shelf.settings, themeHue: 40 } })).toBe(40)
 
-    act(() => { result.current.setProjectHue(200) })
+    act(() => { projectHue(result.current).onChange(200) })
     expect(result.current.projectHue).toBe(200)
     expect(result.current.projectHueOf(result.current.projects[0])).toBe(200) // the list's entry, not only the open project's
     await act(async () => { await result.current.saveNow() })

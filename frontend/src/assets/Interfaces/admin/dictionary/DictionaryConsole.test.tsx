@@ -5,7 +5,7 @@ import type { Dictionary } from '../../../../api/dictionaryApi'
 import { mockFetchBy } from '../../../../test/mockFetch'
 import DictionaryConsole from './DictionaryConsole'
 
-// Configuration > Dictionary (the four consoles, R7) against a backend that keeps one dictionary: the words (found, added, edited, taken out), the
+// Configuration > Dictionary against a backend that keeps one dictionary: the words (found, added, edited, taken out), the
 // rules saved together (or discarded), a sentence to try them on, and the starter set put back.
 
 const START: Dictionary = {

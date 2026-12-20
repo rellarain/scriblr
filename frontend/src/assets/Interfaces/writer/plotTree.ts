@@ -22,14 +22,6 @@ export function plotlinesUnder(node: PlotNode, childrenByParent: Map<string | nu
   return (childrenByParent.get(node.id) ?? []).flatMap(child => plotlinesUnder(child, childrenByParent))
 }
 
-// Whether all, some or none of the plotlines under a node are ticked (the state of its checkbox).
-export type SelectionState = 'all' | 'some' | 'none'
-export function selectionState(node: PlotNode, childrenByParent: Map<string | null, PlotNode[]>, selected: ReadonlySet<string>): SelectionState {
-  const lines = plotlinesUnder(node, childrenByParent)
-  const ticked = lines.filter(l => selected.has(l.id)).length
-  return ticked === 0 ? 'none' : ticked === lines.length ? 'all' : 'some'
-}
-
 // The category a node sits under (or is), if any.
 export function categoryOf(node: PlotNode, byId: Map<string, PlotNode>): PlotNode | undefined {
   return node.kind === 'category' ? node : plotTrail(node, byId).find(n => n.kind === 'category')
@@ -90,16 +82,6 @@ export function levelOfTarget(targetId: string | null | undefined, outlineById: 
   if (!target) return 'none'
   if (target.kind === 'act' || target.kind === 'scene' || target.kind === 'moment') return 'inner'
   return target.kind === 'chapter' ? 'chapter' : 'none'
-}
-
-// The chapter a placement belongs to (walking up from an act, scene or moment; the chapter itself for a chapter; undefined for anything else).
-export function chapterOfTarget(targetId: string | null | undefined, outlineById: Map<string, OutlineNode>): OutlineNode | undefined {
-  let current = targetId ? outlineById.get(targetId) : undefined
-  while (current) {
-    if (current.kind === 'chapter') return current
-    current = current.parentId ? outlineById.get(current.parentId) : undefined
-  }
-  return undefined
 }
 
 // One placement of a plotpoint: a plotpoint can be placed many times, and each place stands alone.

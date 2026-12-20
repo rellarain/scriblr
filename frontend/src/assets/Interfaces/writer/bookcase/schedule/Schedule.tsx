@@ -33,7 +33,7 @@ function Activity({ desk, hueOf, limit }: { desk: PlanDesk; hueOf: (id: string) 
         const hue = l.projectId ? hueOf(l.projectId) : null
         return (
           <div key={l.key} className="bkAct"><span>{l.text}</span>
-            <span className="bkSoft">{whenText(l.date, l.slot, desk.today, addDays(desk.today, -1))}{many && l.projectId && <><i className="bkDot" style={hue === null ? undefined : { '--c': fillColorCss(hue) } as CSSProperties} />{desk.owner(l.projectId)?.label}</>}</span></div>
+            <span className="bkSoft">{whenText(l.date, l.slot, desk.today, addDays(desk.today, -1))}{many && l.projectId && <><i className="bkHueDot" style={hue === null ? undefined : { '--c': fillColorCss(hue) } as CSSProperties} />{desk.owner(l.projectId)?.label}</>}</span></div>
         )
       })}
     </section>

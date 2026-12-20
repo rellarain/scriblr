@@ -1,4 +1,6 @@
 import type { OutlineNode, PlotNode, ProjectIndex } from '../api/types'
+import type { HueSliderValue } from '../assets/Interfaces/writer/HueSlider'
+import type { WriterWorkspace } from '../assets/Interfaces/writer/useWriterWorkspace'
 import { mockFetchBy } from './mockFetch'
 
 // A stand-in backend for the tests of `useWriterWorkspace`: the routes the workspace uses, answered from a few small projects, with a
@@ -77,3 +79,9 @@ export function standInBackend(
   })
   return { calls, saved, count: call => calls.filter(c => c === call).length }
 }
+
+// The colour slider of a node of the outline, of a group of the plot, or of the project (what a test does with it is what the slider does).
+type Slider = Required<HueSliderValue>
+export const nodeHue = (w: WriterWorkspace, id: string) => w.hueSliderOf(w.outlineNodes.find(n => n.id === id)!) as Slider
+export const plotHue = (w: WriterWorkspace, id: string) => w.plotHueSliderOf(w.plotNodes.find(n => n.id === id)!) as Slider
+export const projectHue = (w: WriterWorkspace) => w.projectHueSlider() as Slider

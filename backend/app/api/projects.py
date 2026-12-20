@@ -61,18 +61,18 @@ def get_project(
 ) -> ProjectSummaryResponse:
     index = store.load_index(root, project_id)
     warnings: list[str] = []
-    warnings.extend(store.consolidate_project_history(root, project_id))
+    store.consolidate_project_history(root, project_id)
     facet_activity.compact_project(root, project_id)
     outline = None
     try:
         outline = store.load_outline(root, project_id)
     except store.ShardCorruptError as e:
-        warnings.append(f"outline is corrupt and was quarantined: {e.reason}")
+        warnings.append(f"The outline in this project's file is corrupt and could not be read. The file as it was is kept beside it. ({e.reason})")
     plot = None
     try:
         plot = plot_elements.synced_plot(root, app_root, project_id)
     except store.ShardCorruptError as e:
-        warnings.append(f"plot tree is corrupt and was quarantined: {e.reason}")
+        warnings.append(f"The plot in this project's file is corrupt and could not be read. The file as it was is kept beside it. ({e.reason})")
     return ProjectSummaryResponse(index=index, outline=outline, plot=plot, warnings=warnings)
 
 

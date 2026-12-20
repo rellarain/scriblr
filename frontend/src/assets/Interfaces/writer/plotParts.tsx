@@ -11,10 +11,9 @@ import ItemsConsole from './items/ItemsConsole'
 import { notifyItemsChanged } from './items/itemStore'
 import MapsConsole from './maps/MapsConsole'
 import { nearestOfKind } from './outlineTree'
-import { AutoTextarea } from './shared'
 import type { WriterWorkspace } from './useWriterWorkspace'
 
-// The parts every editor of a plot node is made of (the Plot console's, PlotView.tsx, and the Plot tile's, bookcase/plot/NodePane.tsx).
+// The parts every editor of a plot node is made of (bookcase/plot/NodePane.tsx).
 
 // The scenes of the project, with their locations, for a place's map (its places, and the old-locations tool).
 const scenesOf = (nodes: WriterWorkspace['outlineNodes']) => nodes.filter(n => n.kind === 'scene').map(n => ({ id: n.id, title: n.title, location: n.location ?? '' }))
@@ -28,16 +27,6 @@ export const mayAdd = (node: PlotNode, kind: PlotNode['kind']) => !node.locked |
 export function HueField({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
   const label = node.kind === 'cluster' ? 'Cluster colour' : node.kind === 'subcategory' ? 'Subcategory colour' : 'Category colour'
   return <HueSlider label={label} {...w.plotHueSliderOf(node)} />
-}
-
-// A plot editor's description: as tall as its text.
-export function DescriptionField({ w, node, label }: { w: WriterWorkspace; node: PlotNode; label?: string }) {
-  return (
-    <AutoTextarea
-      className="wrField wrField--grow" keyField={label === undefined} rows={2} placeholder="Description" value={node.body} aria-label={label}
-      onChange={value => w.updatePlotNodeField(node.id, 'body', value)}
-    />
-  )
 }
 
 // Dragging does nothing in the category, subcategory and cluster editors (their values are not assigned there).

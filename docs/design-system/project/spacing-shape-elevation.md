@@ -1,21 +1,21 @@
 # Spacing, shape and elevation
 
-The Writer is **flat and square**. Depth is a step in colour, not a shadow; panels butt up against each other with a small gap, and a split grid has no gaps that are not its own. Code: `writer.scss` (the "flat and square" block near the end), `components/tiles/` for the grid.
+The Writer is **flat and square**. Depth is a step in colour, not a shadow; panels stand beside each other with a small gap. Code: `writer/bookcase/bookcase.scss`, `writer/styles/_flat.scss`, `components/tiles/` for the split grid.
 
 ## Shape
 
-- **No radius on a surface or a field** (`radius-none`): levels, tiles (the tile grid, its minimised rail and its console too), tabs, cards, notes, project cards, the Theme panel (its hue swatches and cards are the exception: rounded at `radius-button`), the helper and admin screens' cards, fields and counts, **chips** (the tag with an x, the chip add box) and every field on a level. The level and card rules set `border-radius: 0` after their own, so a stray rounded rule does not leak through.
-- **Buttons keep their small radius** where they have one (`radius-button`, 4px; the Theme panel's are 6px): the header, a tile's title button. On a level the **header tab buttons, the tab bar that holds them, and the Undo, Redo and Save buttons with the container that holds them** are rounded (`radius-button`); the other small, icon and toggle buttons on a level are square (`radius-none`).
+- **No radius on a surface or a field** (`radius-none`): shelves, levels, tiles (the tile grid, its minimised rail and its console too), tabs, cards, notes, project cards, the Theme panel (its hue swatches and cards are the exception: rounded at `radius-button`), the helper and admin screens' cards, fields and counts, **chips** (the tag with an x, the chip add box) and every field on a level. The level and card rules set `border-radius: 0` after their own, so a stray rounded rule does not leak through.
+- **Buttons keep their small radius** where they have one (`radius-button`, 4px; the Theme panel's are 6px): `.bkBtn` on a shelf, the app's header, a tile's title button. On a level the **header tab buttons, the tab bar that holds them, and the Undo, Redo and Save buttons with the container that holds them** are rounded (`radius-button`); the other small, icon and toggle buttons on a level are square (`radius-none`).
 - **Rounded only where it reads as a control on paper**: inputs and buttons on the sheet and the segmented switch (`radius-input`, 4px), the toggle switch and its knob.
-- A book on the shelf is the exception that proves it: the spine front has a 3px right corner.
+- A pin's dot in the Draft's margin and a chapter's status ring are round: they are marks, not surfaces. A book's cover has a 3px right corner.
 
 ## Depth
 
-A level is a flat fill. What sits inside steps one shade deeper each time: a level body is `level-fill-1` (the fill mixed with 10% black), a tile `level-fill-2`, a tile's title bar `level-fill-3`, a note or card `level-fill-3`, an editing note `level-fill-4`. On the paper the five nested cards (`frame-1..5`) do the same. The last step is always a **light input** (a field is `hsl(theme, 28%, 96%)` with dark text on a level, `paper-field` on the paper).
+A shelf is a flat fill. What sits inside steps one shade deeper each time: the shelf is `level-fill-1` (the fill mixed with 10% black), a tile `level-fill-2`, a tile's head and a card `level-fill-3`, what is in a card `level-fill-4`. One of Learning's levels does the same. The last step is an **input**, a recess (`ov-sink-2` on a shelf, `paper-field` on the paper).
 
-Borders are mostly **inset shadows or 1px lines in a token colour**, not drawn borders: a tile's, card's or note's edge is `hairline` (a card is `surface-raised`, one flat colour, with that hairline where it would otherwise merge with its ground); a card on paper has a 1px `paper-line`; a series, book, arc or chapter card in the Outline has a 7px left stripe in its own colour (`--wr-node-color`), drawn as an inset shadow. Focus is `outline: 2px solid` in the accent's light shade, offset inside the control.
+Borders are mostly **inset shadows or 1px lines in a token colour**, not drawn borders: a tile's, card's or note's edge is `hairline` (a card is `surface-raised`, one flat colour, with that hairline where it would otherwise merge with its ground); a card on paper has a 1px `paper-line`; a row of the Outline and the Plot has a left stripe in its own colour, drawn as an inset shadow. Focus is `outline: 2px solid` in the accent's light shade, offset inside the control.
 
-Shadows are few (`tokens.json`, `shadow-*`) and are for what floats over content or stands in front of it: a spine on the shelf, the time popover, the paragraph tools' move dialog. (`shadow-tab`, `shadow-tab-raised` and `shadow-cover` are left from the edge tabs and the book cover that the four consoles retired, 2026-12-10.) They are black at a fixed alpha, softened by 0.55 in a light zone (`--shade-k`). A card, a tile and a note have none.
+Shadows are few (`tokens.json`, `shadow-*`) and are for what floats over content or stands in front of it: a popup on a shelf (`.bkPop`), what is being dragged, the time popover. (`shadow-tab`, `shadow-tab-raised` and `shadow-cover` are left from edge tabs and a book cover that are gone.) They are black at a fixed alpha, softened by 0.55 in a light zone (`--shade-k`). A card, a tile and a note have none.
 
 ## Dragged and disabled
 
@@ -27,15 +27,13 @@ Gaps are small and come from a short list (`space-*`): 2, 4, 6, 8, 10, 12, 14, 1
 
 | Where | Value |
 |---|---|
-| between the levels, and padding of the stack | 6 |
-| between tiles on a split grid (`space-grid`), and across a divider | 8 |
-| a level header | min height 40, padding 6 / 14 |
-| a level body | padding 8 / 12 / 12 |
-| a tile body | padding 10, gap 10 |
-| between stacked cards | 10 (outline) to 12 (dashboard) |
-| a header tab or quick action | 30 x 30, 2 apart, icons 18 |
-| the paper page | padding 26 / 34 (the Draft's page 22 / 26) |
-| a nested card | 12, then 10 / 12, then 8 / 10 down the levels |
+| from the bookcase's edge (`EDGE`); between shelves (`SHELF_GAP`) | 6; 8 |
+| between tiles, on a shelf (`TILE_GAP`) and on a split grid (`space-grid`) | 8 |
+| an open shelf's two bars, its line of tools | 46, 40 |
+| the Schedule beside a project, a side console | 258, 300 wide |
+| one of Learning's levels: header, body, tile | min height 40 and padding 6 / 14, 8 / 12 / 12, 10 |
+| a step in the plot tree | 12 |
+| the paper page | padding 24 / 34, at most 760 wide (1010 with the plot beside it) |
 
 ## The split grid
 
@@ -47,19 +45,16 @@ The Writer answers to the width of the **element** it is in, not the window, bec
 
 | Width | Of | What changes |
 |---|---|---|
-| under 1,000px | the window | the side column (the levels beside the focused one) hides itself (`AUTO_HIDE_BELOW`); it can be shown again by hand |
-| 200px to 60% | the side column | the range its drag handle holds it in (`SIDE_MIN_W`, `SIDE_MAX_FRACTION`); the same limits are in the CSS, so a window that shrinks keeps a stored width |
-| 160px to 40% | the cast list | the range its drag handle holds it in (`LIST_MIN_W`, `LIST_MAX_FRACTION`, never over 420px; 200px by default); the same limits are in the CSS. Only a console of 860px and up has the list beside the page, so only then is there a handle |
-| under 720px | the Draft console | the plot pane goes under the text and the outline pane narrows to 132px (a container query) |
-| under 480px | the Draft console | the outline pane sits above the page |
-| under 760px | Review | the formatted copy's flag pane drops under the page |
-| under 560px | Review | its pick pane sits above the tabs, and Compare's picker above the compared plotlines |
-| 1,040px and up | Review's Compare | the chapters panel stands beside the list (`PLOT_WIDE_FROM`); below that it folds out under it |
-| 860px and up | Review's Compare | the plotlines sit side by side in columns (`COMPARE_COLUMNS_FROM`) |
+| under 400px (`MAX_NEEDS`) | a tile at max | it becomes mini by itself, and max again when there is room |
+| 220 to 520px (`MINI_RANGE`) | a column of mini tiles | the range its line holds it in; 272 to begin with |
+| under 700px (`SLIM_UNDER`) | an open shelf | its tools go on a second line, so the title and Close always show |
+| under 640px (`SHELF_NEEDS`) left for the shelf | the bookcase with a project open | the Schedule steps aside while Help or the writer's settings are open |
+| under 760px | a page to read | the notes go under the passage they are on |
+| under 660px | the Draft | the plot beside the text goes under each row |
+| 200px to 60% | Learning's side column | the range its drag handle holds it in (`SIDE_MIN_W`, `SIDE_MAX_FRACTION`) |
+| 160px to 40% | the cast list | the range its drag handle holds it in (`LIST_MIN_W`, `LIST_MAX_FRACTION`, never over 420px; 200px by default). Only a console of 860px and up has the list beside the page |
 | under 400px | a split grid | the tiles stack in one column |
-
-The compare view reads its width once per breakpoint crossed, not once per pixel dragged (`useElementWidth(breakpoints)`), so resizing a tile does not redraw it continuously; the Draft console and Review are containers (`container-type: inline-size`), and their own CSS answers their width. The Plot console, a tree, has no breakpoints of its own.
 
 ## Motion
 
-Short and quiet. The theme fades between palettes over 1s (off while a settings slider is dragged, and under `prefers-reduced-motion`). A spine turns to its cover over 0.45s. A drop gap opens in 0.15s, a goal bar fills in 0.3s, a segmented label slides in 0.25s, the save bubble in 0.12s, a divider changes in 0.1s. Nothing bounces. Motion is dropped for `prefers-reduced-motion`, everywhere, by one rule in `style/base.css`.
+Short and quiet. A shelf opens and closes over 0.42s (`--bk-move`), in one movement with the shelves that slide away; tiles slide in 0.32s (`--bk-slide`). The theme fades between palettes over 1s (off while a settings slider is dragged, and under `prefers-reduced-motion`). A spine on the Reader's shelf turns to its cover over 0.45s, a drop gap opens in 0.15s, a bar fills in 0.3s, a divider changes in 0.1s. Nothing bounces. Motion is dropped for `prefers-reduced-motion`, everywhere, by one rule in `style/base.css`.

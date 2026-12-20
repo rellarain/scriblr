@@ -33,6 +33,14 @@ describe('the open shelf\u2019s columns', () => {
     expect(at(one, 'draft', 600).w).toBeGreaterThanOrEqual(MAX_NEEDS)
   })
 
+  it('closes the tile that was being worked in last', () => {
+    const outlining: Arrangement = { cols: [{ tiles: ['outline'] }, { tiles: ['plot'] }], modes: { outline: 'max', plot: 'mini' } }
+    const shown = (keep?: string) => openAtMax(outlining, 'draft', 860, keep).cols.flatMap(c => c.tiles)
+    expect(shown()).toEqual(['plot', 'draft'])
+    expect(shown('outline')).toEqual(['outline', 'draft'])
+    expect(openAtMax(outlining, 'draft', 600, 'outline').cols.flatMap(c => c.tiles)).toEqual(['draft'])
+  })
+
   it('hides a tile and opens it again as it was', () => {
     const without = hideTile(drafting, 'plot')
     expect(isShown(without, 'plot')).toBe(false)

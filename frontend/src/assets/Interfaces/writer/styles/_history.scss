@@ -1,5 +1,4 @@
-// The Project level's History tab (history/HistoryTab.tsx): the project's history as one timeline by day, on the level's own fill like the
-// consoles beside it. Its chips and fields are the Schedule console's (.wrChoice, light fields); a day's changes are rows one step deeper
+// The project's history (Project settings, History; history/HistoryTab.tsx): one timeline by day, on the shelf's own fill. Its chips are .wrChoice; a day's changes are rows one step deeper
 // (--wr-fill-3) in the level's ink: the time, the kind with its facet's colour as a square mark beside the word (never behind text, as the
 // Schedule's facet colours are), what changed, and Compare and Restore. A comparison is a page (--wr-page, --wr-ink): what is gone since struck
 // through in the page's muted ink, what is new underlined in the accent.

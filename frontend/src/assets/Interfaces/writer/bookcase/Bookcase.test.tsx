@@ -28,14 +28,14 @@ const BARS = {
 const created = vi.fn()
 const opened = vi.fn()
 // The workspace's part in it: which project is open.
-function Harness({ loaded = true }: { loaded?: boolean }) {
+function Harness({ loaded = true, warnings = [] }: { loaded?: boolean; warnings?: string[] }) {
   const [open, setOpen] = useState<string | null>(null)
   const active = PROJECTS.find(p => p.projectId === open)
   return (
     <Bookcase
       w={makeWorkspace({
         projects: PROJECTS, projectsStatus: 'idle', projectOutlines: OUTLINES, projectProgress: {}, shelfBars: BARS,
-        hasOpenProject: active !== undefined, activeProjectId: open, activeProject: active, outlineStatus: loaded ? 'idle' : 'loading', plotNodes: [], outlineNodes: [], plotStatus: 'idle', plotNodeById: new Map(), plotChildrenByParentId: new Map(), focusedPlotNodeId: null, pickedId: null, activeChapterId: null, followNames: () => {},
+        hasOpenProject: active !== undefined, activeProjectId: open, activeProject: active, outlineStatus: loaded ? 'idle' : 'loading', warnings, plotNodes: [], outlineNodes: [], plotStatus: 'idle', plotNodeById: new Map(), plotChildrenByParentId: new Map(), focusedPlotNodeId: null, pickedId: null, activeChapterId: null, followNames: () => {},
         projectHue: 205, projectHueOf: () => 205,
         saveStatus: { state: 'saved', lastSavedAt: null }, saveCountdown: { nextSaveAt: null, wait: null }, history: { canUndo: () => false, canRedo: () => false },
         openProject: async (id: string, bookId?: string) => { opened(id, bookId); setOpen(id) }, backToShelves: () => setOpen(null), createProject: async (title: string) => { created(title) },
@@ -169,6 +169,16 @@ describe('the open shelf', () => {
     await user.click(screen.getByRole('button', { name: 'Close the project' }))
     await user.click(screen.getByRole('button', { name: 'Open The Glass Harbor' }))
     expect(tiles()).toEqual(['Plot', 'Outline'])
+  })
+
+  it('says that a part of the project\u2019s file could not be read, until the notice is closed', async () => {
+    const user = userEvent.setup()
+    render(<Harness warnings={['The plot in this project\u2019s file could not be read.']} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Open The Glass Harbor' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('The plot in this project\u2019s file could not be read.')
+    await user.click(screen.getByRole('button', { name: 'Close this notice' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('saves an arrangement of the writer\u2019s own and deletes it', async () => {

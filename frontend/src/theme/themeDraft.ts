@@ -7,7 +7,7 @@ import type { ThemeSettings } from './types'
 // The account theme panel's staged edits (hues, the roles they are dropped on, zones turned on and off, the day bar's start times).
 // They are held here, not in the settings store, so the rest of the app keeps the saved look until the Save control commits them.
 //
-//  - One draft is shared by everything that shows it: the Dash tab and the account drawer can both have the panel open, and the Save
+//  - One draft is shared by everything that shows it: the account drawer and a full page can both have the panel open, and the Save
 //    control (components/SettingsSaveCluster.tsx) reads it from outside the panel.
 //  - It begins with the first edit, from the theme as saved, and has its own undo (UndoStack), which Undo in the Save control steps
 //    through before it reaches the settings store's own history.

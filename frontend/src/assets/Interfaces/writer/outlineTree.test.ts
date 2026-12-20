@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode, OutlineNodeKind } from '../../../api/types'
-import {
-  booksOf, buildChildIndex, chaptersOfBook, dissolveSeries, inheritedSceneValues, moveNode, moveNodeTo, rollUpWordCounts, sceneChanges, shelfGroups,
-} from './outlineTree'
+import { dissolveSeries, inheritedSceneValues, moveNode, moveNodeTo, shelfGroups } from './outlineTree'
 
 function node(id: string, kind: OutlineNodeKind, parentId: string | null, order: number, extra: Partial<OutlineNode> = {}): OutlineNode {
   return {
@@ -27,13 +25,6 @@ const tree: OutlineNode[] = [
 
 const parentsOf = (nodes: OutlineNode[], parentId: string) =>
   nodes.filter(n => n.parentId === parentId).sort((a, b) => a.order - b.order).map(n => n.id)
-
-describe('outline queries', () => {
-  it('finds books and chapters (through arcs) in outline order', () => {
-    expect(booksOf(tree).map(n => n.id)).toEqual(['b1'])
-    expect(chaptersOfBook(tree, 'b1').map(n => n.id)).toEqual(['c1', 'c2'])
-  })
-})
 
 describe('inheritedSceneValues', () => {
   const scene = (id: string, extra: Partial<OutlineNode> = {}) => node(id, 'scene', 'a1', 0, extra)
@@ -60,37 +51,6 @@ describe('inheritedSceneValues', () => {
   it('ignores blank text and empty times', () => {
     const scenes = [scene('s1', { location: 'Hall' }), scene('s2', { location: '   ', timeValue: {} }), scene('s3')]
     expect(inheritedSceneValues(scenes, 2)).toEqual({ location: 'Hall' })
-  })
-})
-
-describe('sceneChanges', () => {
-  const scene = (extra: Partial<OutlineNode> = {}) => node('s', 'scene', 'a1', 0, extra)
-  const inherited = { location: 'Front door', action: 'Arrives', timeValue: { day: 1, time: 1080 } }
-
-  it('flags only a value of its own that differs from what it inherits', () => {
-    expect(sceneChanges(scene({ location: 'Cellar' }), inherited)).toEqual({ location: true, time: false, action: false })
-    expect(sceneChanges(scene({ location: 'Front door', action: 'Arrives', timeValue: { time: 1080, day: 1 } }), inherited))
-      .toEqual({ location: false, time: false, action: false })
-    expect(sceneChanges(scene({ timeValue: { day: 2, time: 1080 } }), inherited).time).toBe(true)
-  })
-
-  it('never flags an empty field (it inherits)', () => {
-    expect(sceneChanges(scene(), inherited)).toEqual({ location: false, time: false, action: false })
-    expect(sceneChanges(scene({ location: '  ' }), inherited).location).toBe(false)
-  })
-
-  it('has no change to flag when there is nothing to compare against', () => {
-    expect(sceneChanges(scene({ location: 'Cellar', action: 'Hides', timeValue: { day: 3 } }), {}))
-      .toEqual({ location: false, time: false, action: false })
-  })
-
-  it('compares each field with its own earlier value', () => {
-    const scenes = [
-      node('s1', 'scene', 'a1', 0, { location: 'Hall', action: 'Arrives' }),
-      node('s2', 'scene', 'a1', 1, { location: 'Cellar' }),
-      node('s3', 'scene', 'a1', 2, { location: 'Cellar', action: 'Hides' }),
-    ]
-    expect(sceneChanges(scenes[2], inheritedSceneValues(scenes, 2))).toEqual({ location: false, time: false, action: true })
   })
 })
 
@@ -147,23 +107,6 @@ describe('moveNodeTo', () => {
     expect(moveNodeTo(tree, 'm1', 's2', 'm1')).toBeNull()
     expect(moveNodeTo(tree, 'm1', 's2', 'nope')).toBeNull()
     expect(moveNodeTo(tree, 'c1', 'arc1', 'a1')).toBeNull() // a1 is not a child of arc1
-  })
-})
-
-describe('rollUpWordCounts', () => {
-  it('sums moment counts up through scenes, acts and the chapter', () => {
-    const totals = rollUpWordCounts(buildChildIndex(tree), 'c1', { m1: 10, m2: 5, m3: 7 })
-    expect(totals.get('m1')).toBe(10)
-    expect(totals.get('s1')).toBe(10)
-    expect(totals.get('s2')).toBe(12)
-    expect(totals.get('a1')).toBe(22)
-    expect(totals.get('c1')).toBe(22)
-  })
-
-  it('treats moments without a draft as zero words', () => {
-    const totals = rollUpWordCounts(buildChildIndex(tree), 'c1', {})
-    expect(totals.get('c1')).toBe(0)
-    expect(totals.get('s2')).toBe(0)
   })
 })
 

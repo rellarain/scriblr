@@ -172,8 +172,7 @@ export interface PlotNode {
   mapId?: string | null
 }
 export type Awareness = 'front' | 'back' | 'mid' | 'off'
-// One place a plotpoint is put in the outline: a scene or a moment (the four consoles, R1: older placements on a chapter or an act were
-// moved to its first scene). A plotpoint can have many (at most one to a target), each standing alone. `awareness` is set only on a moment.
+// One place a plotpoint is put in the outline: a chapter, or an act, a scene or a moment where that is its lowest level in use. A plotpoint can have many (at most one to a target), each standing alone. `awareness` is set only on a moment.
 // A pin is on one sentence of a moment's draft: `sentenceIndex` of paragraph `paragraphIndex` (an older paragraph pin is on its first).
 export interface PlotPlacement {
   id: string

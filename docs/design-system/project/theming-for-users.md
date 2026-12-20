@@ -15,7 +15,7 @@ You choose which times of day to use (at least one): with two or more on the app
 
 ## Four colours
 
-In **Settings** (on the Dash) you keep a list of up to ten **hues** on a 0 to 360 colour track and drag them onto the four colours of each time of day. Nothing changes in the rest of the app until you save. The four colours are:
+In the User panel's **Settings** you keep a list of up to ten **hues** on a 0 to 360 colour track and drag them onto the four colours of each time of day. Nothing changes in the rest of the app until you save. The four colours are:
 
 - **Theme**: the quiet colour of backgrounds and panels;
 - **Accent**: buttons, the open tab, anything you can press;
@@ -26,13 +26,13 @@ You choose only the hue. The time of day decides how bright and how strong each 
 
 ## Your books have colours too
 
-Each project, series, book, arc and chapter can have its own colour, again a hue from 0 to 360. A series stays within 90 degrees of the project's colour, a book within 90 of its series' (the project's when it is in none), an arc within 60 of its book's and a chapter within 30 of its arc's, so a book's parts look like family; a toggle beside the slider hands a colour back to the one above it (it then follows it), and a button at the slider's end chooses how far from the colour above the slider may go, 30 to 360 degrees. The levels of the Writer are filled with their colour, and everything inside a book (its card in the Outline, its chapters' pages, the spine on the shelf) takes it. A book with no colour of its own takes its series' (and a series with none takes the project's); a series' section on the shelf is a darker shade of its colour.
+Each project, series, book, arc and chapter can have its own colour, again a hue from 0 to 360. A series stays within 90 degrees of the project's colour, a book within 90 of its series' (the project's when it is in none), an arc within 60 of its book's and a chapter within 30 of its arc's, so a book's parts look like family; a toggle beside the slider hands a colour back to the one above it (it then follows it), and a button at the slider's end chooses how far from the colour above the slider may go, 30 to 360 degrees. A project's shelf is filled with its colour, and everything inside a book (its spine, its rows in the Outline, its pages in the Draft) takes the book's. A book with no colour of its own takes its series' (and a series with none takes the project's); a series' section on the shelf is a darker shade of its colour.
 
 Older projects that used a darker or lighter shade of a colour keep the hue; the shade is gone, because it made text harder to read.
 
 ## The page
 
-In the Draft and in Review's formatted copy the page is paper: light with dark text by day, dark with light text at night. Its cards get a little deeper each time, and its text, error messages and reaction hearts follow your accent and alert colours.
+In the Draft the page is paper: light with dark text by day, dark with light text at night. To read it you choose a day or a night page yourself. Its text, marks and reaction hearts follow your accent and alert colours.
 
 ## Save and restore
 

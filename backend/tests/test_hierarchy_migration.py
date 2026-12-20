@@ -1,8 +1,12 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from app.storage import project_store as store
 from app.storage.schema import DraftMoment, OutlineTree, PlotTree, ProjectIndex, utcnow
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def test_full_project_migrates_from_old_multi_file_layout_idempotently(storage_root: Path) -> None:

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getPublishedBooks, type BookSummary } from '../../../api/bookPublishing'
 
-// The Dash's Readers tab: every book the author has published, with its loans, sales, earnings (simulated) and rating.
+// In the writer's settings (bookcase/WriterSettings.tsx; held back: features.ts): every book the author has published, with its loans, sales, earnings (simulated) and rating.
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
@@ -19,7 +19,7 @@ export default function ReadersPanel() {
   return (
     <div className="wrCard">
       <div className="wrCardTitle">Readers and earnings</div>
-      {books.length === 0 && <p className="wrMuted">You have not published a book yet. Publish chapters, then the book, from the Book level&rsquo;s Publish tab.</p>}
+      {books.length === 0 && <p className="wrMuted">You have not published a book yet. Publish chapters, then the book, from the book&rsquo;s own form in the Outline.</p>}
       <ul className="wrPublishList" aria-label="Published books">
         {books.map(b => (
           <li key={`${b.projectId}:${b.bookId}`} className="wrKv">

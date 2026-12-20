@@ -3,9 +3,8 @@ import * as api from '../../../../api/bookPublishing'
 import type { BookFeedback, BookFlagMeta, BookListing, BookMeta, InviteLevel } from '../../../../api/bookPublishing'
 import { getReaders, type ReaderProfile } from '../../../../api/reader'
 import { ExportIcon, PlusIcon, TrashIcon } from '../../../icons'
-import type { WriterWorkspace } from '../useWriterWorkspace'
 
-// The Book level's Publish tab: put the book in the Reader's library as a numbered edition (or take it off), describe it (type, blurb, genres,
+// A book's Publish, in its form in the Outline (bookcase/outline/NodeForm.tsx; held back: features.ts): put the book in the Reader's library as a numbered edition (or take it off), describe it (type, blurb, genres,
 // tags, tropes, content flags, price, cover colour), invite readers at a level, and see what readers did with it. Money here is simulated.
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
@@ -163,11 +162,9 @@ function Feedback({ feedback }: { feedback: BookFeedback }) {
   )
 }
 
-export default function BookPublish({ w }: { w: WriterWorkspace }) {
-  const book = w.activeBook
-  const p = useBookPublishing(w.activeProjectId, book?.id ?? null)
+export default function BookPublish({ projectId, bookId }: { projectId: string | null; bookId: string }) {
+  const p = useBookPublishing(projectId, bookId)
   const [confirming, setConfirming] = useState<'publish' | 'unpublish' | null>(null)
-  if (!book) return null
   const { listing, feedback } = p
   if (!listing) return <p className="wrMuted">{p.error ?? 'Loading…'}</p>
   const latest = listing.editions[listing.editions.length - 1]

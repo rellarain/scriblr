@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Dictionary } from '../api/dictionaryApi'
-import { choicesAt, clausesOf, nextChoice, phrasesOf, sentenceParts, wordsOf } from './sentenceParts'
+import { clausesOf, phrasesOf, sentenceParts, wordsOf } from './sentenceParts'
 
-// A sentence's words, phrases and clauses by the dictionary, and the word → phrase → clause → sentence cycle of a click (the four consoles, R7).
+// A sentence's words, phrases and clauses by the dictionary, and the word → phrase → clause → sentence cycle.
 
 const W: Record<string, string[]> = {
   she: ['pronoun'], ran: ['verb'], because: ['subConj'], the: ['article'], frost: ['noun'], came: ['verb'], early: ['adverb', 'adjective'],
@@ -77,37 +77,3 @@ describe('the phrases', () => {
   })
 })
 
-describe('a click on a word', () => {
-  it('chooses the word, then its smallest phrase, then its clause, then the sentence, and round again', () => {
-    const at = SENTENCE.indexOf('frost') + 2
-    expect(choicesAt(SENTENCE, at, DICT).map(c => `${c.level}: ${text(c)}`)).toEqual([
-      'word: frost', 'phrase: the frost', 'clause: because the frost came early', 'sentence: She ran, because the frost came early, and hid behind the cider press.',
-    ])
-    let c = nextChoice(SENTENCE, at, null, DICT)
-    expect(c.label).toBe('Word (noun)')
-    c = nextChoice(SENTENCE, at, c, DICT)
-    expect(c.label).toBe('Subject phrase')
-    c = nextChoice(SENTENCE, at, c, DICT)
-    c = nextChoice(SENTENCE, at, c, DICT)
-    expect(c.level).toBe('sentence')
-    expect(nextChoice(SENTENCE, at, c, DICT).level).toBe('word')
-  })
-
-  it('skips a level that is no bigger than the one before: a word in no phrase, a one-word clause', () => {
-    const s = 'Gulls, and frost.'
-    const levels = choicesAt(s, s.indexOf('Gulls') + 1, DICT).map(c => c.level)
-    expect(levels).toEqual(['word', 'sentence'])
-  })
-
-  it('starts again at the word when another word is clicked', () => {
-    const first = nextChoice(SENTENCE, SENTENCE.indexOf('frost'), null, DICT)
-    const phrase = nextChoice(SENTENCE, SENTENCE.indexOf('frost'), first, DICT)
-    const other = nextChoice(SENTENCE, SENTENCE.indexOf('press') + 1, phrase, DICT)
-    expect(other).toMatchObject({ level: 'word', label: 'Word (noun, verb)' })
-    expect(text(other)).toBe('press')
-  })
-
-  it('chooses the sentence between words', () => {
-    expect(choicesAt(SENTENCE, SENTENCE.indexOf(',') + 1, DICT).map(c => c.level)).toEqual(['sentence'])
-  })
-})

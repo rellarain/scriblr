@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sentenceRanges, splitParagraphs, splitSentences } from './sentences'
-
-describe('splitParagraphs', () => {
-  it('splits on blank lines and trims', () => {
-    expect(splitParagraphs('One.\n\n  Two.  \n\n\nThree.')).toEqual(['One.', 'Two.', 'Three.'])
-    expect(splitParagraphs('   ')).toEqual([])
-  })
-})
+import { sentenceRanges, splitSentences } from './sentences'
 
 describe('splitSentences', () => {
   it('splits on terminal punctuation and keeps the pieces whole', () => {

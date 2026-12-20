@@ -12,6 +12,8 @@ from app.storage.schema import (
     utcnow,
 )
 
+pytestmark = pytest.mark.usefixtures("starting_book")
+
 
 def test_create_project_writes_single_project_file(storage_root: Path) -> None:
     index = store.create_project(storage_root, "My Novel")

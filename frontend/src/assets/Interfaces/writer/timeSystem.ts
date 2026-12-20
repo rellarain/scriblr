@@ -99,12 +99,6 @@ export function compareTimeValues(system: TimeSystem, a: TimeValue | undefined, 
   return 0
 }
 
-// Whether two values differ (for the "changed from the previous scene" highlight).
-export function timeChanged(a: TimeValue | undefined, b: TimeValue | undefined): boolean {
-  const canon = (v: TimeValue | undefined) => JSON.stringify(Object.entries(v ?? {}).filter(([, n]) => typeof n === 'number').sort(([x], [y]) => x.localeCompare(y)))
-  return canon(a) !== canon(b)
-}
-
 // Keeps a value valid for a (possibly edited) system: drops units it no longer has.
 export function pruneTimeValue(system: TimeSystem, value: TimeValue | undefined): TimeValue {
   const out: TimeValue = {}

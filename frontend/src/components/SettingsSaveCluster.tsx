@@ -5,7 +5,7 @@ import { autosaveModeOf } from '../theme/types'
 import { discardThemeDraft, redoThemeDraft, saveThemeDraft, undoThemeDraft, useThemeDraftView } from '../theme/themeDraft'
 import { SaveCluster } from './SaveCluster'
 
-// The Save component for the user's settings (theme, UI and autosave): the Dash, the Theme panel and Account > Settings.
+// The Save component for the user's settings (theme, UI and autosave): the Theme panel and Account > Settings.
 // The theme panel stages its edits in a draft (theme/themeDraft.ts) that the rest of the app does not see until it is saved: while it
 // holds edits Save is lit, Save commits them (and sends everything that is waiting), and Undo steps back through them before it reaches
 // the settings' own history.

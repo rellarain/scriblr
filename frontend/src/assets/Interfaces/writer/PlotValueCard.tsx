@@ -25,7 +25,7 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, 
   drag?: { onDragStart: (e: DragEvent) => void; onDragEnd: () => void }
   dragging?: boolean
   autoFocus?: boolean
-  // The Writer as a bookcase: the square that assigns it stands for the counter, with where it is under its words; the grip only moves it between fields.
+  // The square that assigns it stands for the counter, with where it is under its words; the grip only moves it between fields.
   assign?: { square: ReactNode; where: string }
 }) {
   const outlineById = new Map(w.outlineNodes.map(n => [n.id, n]))

@@ -1,8 +1,8 @@
 import { normalizePlanner, type Planner } from '../../../../lib/facets'
 import { putPlanner } from './scheduleApi'
 
-// Every project's planner as the consoles of the Dash share it. The backend replaces a project's whole planner on each save, so two consoles that each kept
-// their own copy (the Schedule and the Project) would overwrite one another's changes; they read and write this one copy instead. A change is kept here at
+// Every project's planner as all that show it share it. The backend replaces a project's whole planner on each save, so two parts that each kept
+// their own copy (the Schedule and Project settings) would overwrite one another's changes; they read and write this one copy instead. A change is kept here at
 // once and saved a moment after the last one.
 
 const SAVE_DELAY_MS = 500

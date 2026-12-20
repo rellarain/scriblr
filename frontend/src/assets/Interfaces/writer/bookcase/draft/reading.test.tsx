@@ -11,8 +11,6 @@ import { planStore } from '../../schedule/planStore'
 import { NO_BARS } from '../shelfBars'
 import OpenShelf from '../OpenShelf'
 
-vi.mock('../../../../../features', () => ({ V2_FEATURES: false, BOOKCASE: true }))
-
 // Reading the draft, what is noted on it, the Scratchpad and the search, in the open shelf on the real workspace.
 
 const on = (node: OutlineNode, over: Partial<OutlineNode>): OutlineNode => ({ ...node, ...over })

@@ -1,79 +1,14 @@
-// The Plot console: its tiles, the contents tree, the editor cards, the parents' chips.
+// What the editors of plot nodes are made of: locked parts, presets, keyword and link chips, a character's, an item's and a place's tools.
 @use './mixins' as *;
 
 .wr {
-  // ---------------------------------------------------------------- plot
-  // The Plot console: five tiles on a split grid (PlotView.tsx), as the Schedule console's are. The console fills its tab's tile; the grid takes its whole height.
-  .wrPlotConsole { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; > .wrSplit { flex: 1 1 0; } }
-  // The plot tree (R3): the whole console, on a light surface in the ink; the rows scroll under the head (+ Category, + Preset and the circles). The
-  // node chosen opens its editor in place, under its row, at its full height (the rows scroll, not the editor); a character's, an item's or a
-  // place's console inside it takes most of the console's height.
-  .wrPlotConsole--tree { box-sizing: border-box; overflow: hidden; }
-  // At Mid the console's pane has no padding of its own (a console's tiles fill it): the tree and the cards keep theirs.
-  .wrTabPane--console > .wrPlotConsole--tree, .wrTabPane--console > .wrOutlineConsole { padding: var(--space-4); }
-  .wrNavOpen { flex: none; margin: var(--space-1) 0 var(--space-3); display: flex; flex-direction: column; }
-  .wrNavOpen > .wrPlotOpen { flex: none; overflow: visible; }
-  .wrNavOpen .wrCharLineTiles > .charPage { height: clamp(480px, 70vh, 900px); }
-  // A placement dragged over the tree is taken out of the outline where it is let go: the rows are ringed in the accent.
-  .wrPlotNavRows--unplace { box-shadow: inset 0 0 0 2px var(--user-accent, var(--accent)); border-radius: var(--radius-button); }
   // The admin's node in the editor (SL4): a note with a lock, the title and description as text, the fields its plotlines take listed; in the
   // card's own colours.
   .wrLockedNote { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-ui); font-weight: 700; }
-  .wrLockedText { margin: 0; white-space: pre-wrap; line-height: 1.45; font-size: var(--text-field); }
   .wrLockedFields { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2);
     > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); > span { font-size: var(--text-ui); } } }
-  .wrTitleField.wrTitleField--locked { margin: 0; background: transparent; padding: var(--space-3) 0; }
-  // A character's plotline (SL5a): its tiles (the Characters console for that character) or its beats, chosen at the top. On the tile's light surface,
-  // in the ink: the chosen one sunk a step deeper with the accent under it, as the Characters console's own chips.
-  .wrCharLine { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; }
-  .wrCharLineTabs { display: flex; gap: var(--space-2);
-    > button { min-height: 28px; padding: var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-button); background: var(--ov-sink-1); color: var(--ink);
-      font: inherit; font-size: var(--text-ui); font-weight: 700; cursor: pointer;
-      &:hover { background: var(--ov-sink-2); }
-      &.on { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--accent); } } }
   .wrCharLineTiles { min-height: 0; > .charPage { min-height: 480px; } }
-  // The Contents' top level (SL3): the seven elements, each a row of its own (a step deeper than the contents' recess, in the ink, its fold, its
-  // tick, its name in small capitals, which opens its editor: PE2), Custom set apart below the six; folded open, its categories under it.
-  .wrNavRow.wrNavRow--element { background: var(--ov-sink-2); color: var(--ink); border-radius: var(--radius-button); margin-top: var(--space-2);
-    .wrNavElement { display: inline-flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; text-align: left; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); } }
-  .wrNavRow--element.wrNavRow--custom { margin-top: var(--space-5); }
-  // Chosen (its editor open, PE2), an element's row wears the user's accent, never the ink as a fill (colour-zones.md, No black or white ground).
-  .wrNavRow.wrNavRow--element.wrNavRow--active { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent));
-    .wrNavElement { color: inherit; } }
-  // An element's name is fixed: said quietly at the head of its editor.
-  .wrFixedNote { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-small); opacity: 0.9; flex: 0 0 auto; }
-  .wrNavNone { margin: var(--space-1) 0 var(--space-2) 14px; font-size: var(--text-small); }
-  .wrPlotNavNote { margin: var(--space-4) 0 0; font-size: var(--text-small); color: var(--ink-muted); }
-  // Its tiles are one step deeper than the tab's tile (fill-3, their title bars fill-4), as the Schedule console's. The icons in a title bar are 20px at least.
-  .wrPlotConsole .wrTabTile { background: var(--wr-fill-3); }
-  .wrPlotConsole .wrTabTileTitle { background: var(--wr-fill-4); color: var(--level-ink); }
-  .wrPlotConsole .wrTabTileTitle svg[viewBox='0 0 24 24'] { flex: none; min-width: 20px; min-height: 20px; }
-  .wrPlotNav { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-base); background: var(--ov-sink-1); border-radius: var(--radius-button); padding: var(--space-4); }
-  // The head: "+ Category" and "+ Preset" at the left, the circles at the right. Wrapped in reverse, so when they don't fit on one line the buttons (the first item) drop to the line
-  // under the circles; the preset list anchors to the head and opens under it.
-  .wrPlotNavHead { position: relative; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: var(--space-3); }
-  .wrPlotNavHead .wrSmallBtn { @include wrPlotCaps; border-radius: var(--radius-button); }
-  // They are recesses in the contents' own recess, in its text colour, wherever the contents sit (a light tile, or the level in the plot sidebar):
-  // the level's wash would be a white overlay on that black recess (colour-zones.md, Surfaces and ink).
-  .wrPlotNav .wrPlotNavHead .wrSmallBtn.wrPlotNavAdd { color: inherit; background: var(--ov-sink-2); &:hover:not(:disabled) { background: var(--ov-sink-3); } }
-  // The three level-fold circles: 10px, an outline when every node of the level is closed, filled in the accent when any is open. The fourth
-  // circle (full descriptions) stands apart from them and is filled in the alert hue while the descriptions are shown, the fifth (keywords) in the accent's lighter shade.
-  .wrNavTools { display: flex; align-items: center; gap: var(--space-5); margin-left: auto; }
-  .wrNavDots { display: flex; align-items: center; gap: var(--space-base); }
-  .wrNavDot {
-    position: relative; width: 10px; height: 10px; padding: 0; border-radius: 50%; box-sizing: border-box; border: 2px solid currentColor; background: transparent; color: inherit; cursor: pointer;
-    &::after { content: ''; position: absolute; inset: -6px; }
-    &--on { border-color: var(--wr-accent); background: var(--wr-accent); }
-    &:disabled { opacity: 0.4; cursor: default; }
-    &:focus-visible { outline: 2px solid var(--wr-accent-light); outline-offset: 2px; }
-  }
-  // Lit, it is the alert colour with a ring in the ink around it, so it stands out from any ground (the alert hue alone is only about 2:1 on a level's dark fill).
-  .wrNavDot--desc.wrNavDot--on { border-color: var(--wr-alert); background: var(--wr-alert); box-shadow: 0 0 0 1.5px currentColor; }
-  .wrNavDot--links.wrNavDot--on { border-color: var(--wr-accent); background: var(--wr-accent); box-shadow: 0 0 0 1.5px currentColor; }
-  .wrNavDot--keys.wrNavDot--on { border-color: var(--wr-accent-light); background: var(--wr-accent-light); box-shadow: 0 0 0 1.5px currentColor; }
   .wrPlotNavAdd { align-self: flex-start; flex: 0 0 auto; }
-  // "+ Category" and "+ Preset" side by side; the preset list opens downward from the head over the rows.
-  .wrPlotNavAddRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
   .wrPresetPickerRoot { position: static; }
   .wrPresetPicker {
     position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + var(--space-3)); max-height: min(300px, 60vh); overflow-y: auto; display: flex; flex-direction: column;
@@ -88,46 +23,7 @@
   .wrPresetName { font-size: var(--text-field); font-weight: 700; }
   .wrPresetDesc { font-size: var(--text-small); color: var(--wr-page-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .wrPresetNote { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-5); font-size: var(--text-field); color: var(--wr-page-muted); }
-  .wrPlotNavRows { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  // A row wears its node's colour: a category its own (theme) colour, a subcategory and a cluster their own (accent) colours, a plotline its
-  // category's colour with a left edge in its subcategory's and cluster's. The box itself is indented per level of nesting, 14px each (right edges stay aligned),
-  // and the selected row is a brighter shade of its own colour.
-  .wrNavRow {
-    --wr-row-bg: var(--wr-cat, var(--ov-sink-1)); --wr-row-ink: var(--ink);
-    display: flex; align-items: center; gap: var(--space-3); padding: 5px var(--space-base); border-radius: var(--radius-button); font-size: var(--text-field);
-    background-color: var(--wr-row-bg); color: var(--wr-row-ink);
-    &:hover, &--active { background-color: color-mix(in srgb, var(--wr-row-bg) 85%, var(--away)); }
-    // With its description or its keywords under the name the row has several lines: the controls stand level with the name (2px down, for the name's own margin), not the middle.
-    &--stack { align-items: flex-start; .wrNavChevron, .wrNavCheck, .wrNavCount { margin-top: var(--space-1); } }
-    // A category, a subcategory and a cluster are flat fills of their hue with white text (a category's the quietest, a cluster's the loudest);
-    // a plotline is its category's own, lighter, colour. The names of a category and a subcategory are in capitals.
-    &--category { --wr-row-bg: var(--wr-cat-fill, var(--wr-cat)); --wr-row-ink: var(--on-accent); --away: black; }
-    &--subcategory { --wr-row-bg: var(--wr-sub-fill, var(--wr-cat)); --wr-row-ink: var(--on-accent); --away: black; }
-    &--cluster { --wr-row-bg: var(--wr-cluster-fill, var(--wr-sub-fill, var(--wr-cat))); --wr-row-ink: var(--on-accent); --away: black; }
-    &--category .wrNavLabel, &--subcategory .wrNavLabel { @include wrPlotCaps; }
-    // A plotline has nothing to fold: no chevron, and its checkbox stands 5px in from its stripes.
-    &--plotline { @include wrEdge; padding-left: var(--wr-edge-w, 4px); .wrNavChevron { display: none; } .wrNavCheck { margin-left: var(--space-3); } }
-  }
-  .wrNavChevron { display: inline-flex; flex: 0 0 auto; transition: transform 0.15s; }
-  // The app resets native form controls, so the tick is drawn: a box, filled with the accent when ticked (a tick) or part-ticked (a bar).
-  .wrNavCheck {
-    appearance: none; position: relative; flex: 0 0 auto; width: 14px; height: 14px; margin: 0; border-radius: var(--radius-button); cursor: pointer; color: inherit;
-    background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 75%, transparent);
-    &:checked, &:indeterminate { background: var(--wr-accent); box-shadow: inset 0 0 0 1.5px var(--wr-accent); }
-    &:checked::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    &:indeterminate::after { content: ''; position: absolute; left: 3px; right: 3px; top: 6px; height: 2px; background: var(--on-accent); }
-    &:focus-visible { outline: 2px solid var(--wr-accent-light); outline-offset: 2px; }
-    &:disabled { opacity: 0.4; cursor: default; }
-  }
-  .wrPlotNavPicked { display: flex; align-items: center; gap: var(--space-4); font-size: var(--text-small); }
-  .wrNavClear { font-size: var(--text-small); color: inherit; text-decoration: underline; opacity: 0.9; &:hover { opacity: 1; } }
   .wrSmallBtn--accent { background: var(--wr-accent); color: var(--on-accent); &:hover:not(:disabled) { background: var(--wr-accent-light); } }
-  // A row's name is always bold and its description regular, whichever row is open (the open one is the darker one). The name has 2px of margin around it.
-  .wrNavLabel { flex: 1; min-width: 0; margin: var(--space-1); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-  // A row's name with its whole description under it, wrapped (same ink as the name, so the colour audit of the row covers it).
-  .wrNavText { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  // A description's lines stand 4px further apart than the app's base line height (1, so 12px at this size): 16px.
-  .wrNavDesc { font-size: var(--text-ui); font-weight: 400; line-height: calc(1em + 4px); white-space: pre-line; overflow-wrap: anywhere; }
   // A node's keywords under its name (and its description), read-only: bold small chips with 4px of padding on the sink overlay (a quiet recess, away from the text on every row), their text
   // the row's own ink fainter than the name and the description (72%; audited as "plot-nav-chip" in theme/contrastAudit.ts, the constant in zoneLooks.ts).
   .wrNavChips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) var(--space-1) var(--space-1); }
@@ -135,90 +31,13 @@
     padding: var(--space-2); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; overflow-wrap: anywhere;
     background: var(--ov-sink-1); color: color-mix(in srgb, var(--wr-row-ink) 72%, transparent);
   }
-  // A node's name, its first keyword (SR2): outlined in the row's ink, at full strength.
-  .wrNavChip--name { color: var(--wr-row-ink); box-shadow: inset 0 0 0 1px currentColor; }
-  .wrNavCount { font-size: var(--text-small); opacity: 0.9; }
-  .wrNavRow--category .wrNavCount, .wrNavRow--subcategory .wrNavCount, .wrNavRow--cluster .wrNavCount { opacity: 1; }
-  .wrPlotBody { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4); overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-
-  // The plot colour coding on the editor cards: a category card is its (theme) colour, a subcategory or cluster card its (accent)
-  // colour, a plotline card its category's colour with a left edge in its subcategory's and cluster's.
-  .wrCardPanel.wrCardPanel--category, .wrCardPanel.wrCardPanel--plotline { background: var(--wr-cat, var(--wr-card)); }
-  .wrCardPanel.wrCardPanel--plotline { box-shadow: none; @include wrEdge; }
-  .wrCardPanel.wrCardPanel--subcategory { --wr-own-fill: var(--wr-sub-fill); }
-  .wrCardPanel.wrCardPanel--cluster { --wr-own-fill: var(--wr-cluster-fill); }
-  .wrCardPanel.wrCardPanel--subcategory, .wrCardPanel.wrCardPanel--cluster {
-    background: var(--wr-own-fill, var(--wr-cat, var(--wr-card))); color: var(--on-accent); --away: black; .wrTitleField, .wrField { color: var(--on-accent); }
-    // On the accent fill only a light dimming keeps text 45 points from it, and the washes lift away from the text.
-    .wrLabel, .wrKindBadge, .wrOutlineMeta, .wrMuted, .wrHint { opacity: 0.9; }
-    .wrLabel .wrOutlineMeta { opacity: 1; }
-    .wrSmallBtn { color: var(--on-accent); background: color-mix(in srgb, var(--away) 22%, transparent); &:hover:not(:disabled) { background: color-mix(in srgb, var(--away) 34%, transparent); } }
-    .wrFieldGroup { background: color-mix(in srgb, var(--away) 16%, transparent); }
-    .wrFieldName, .wrFieldNameText, .wrAnswerWho, .wrAnswerLabel--off { color: var(--on-accent); }
-    .wrFieldName { background: color-mix(in srgb, var(--away) 24%, transparent); &::placeholder { color: color-mix(in srgb, var(--on-accent) 70%, transparent); } }
-  }
   .wrCardPanel { background: var(--wr-card); border-radius: var(--radius-none); padding: 16px var(--space-7); box-shadow: inset 0 0 0 1px var(--hairline); display: flex; flex-direction: column; gap: var(--space-5); }
   .wrCardPanelHead { display: flex; align-items: center; gap: var(--space-4); }
-  .wrCardPanelFoot { display: flex; justify-content: flex-end; }
-  // The parents of a node as read-only chips (PlotParents.tsx). Each is in its own plot colour, with the stripes of its place in the tree at its
-  // left (a cluster's chip: category, subcategory, cluster); the text on them is the audited ink on that level's colour (the tile ink on a category,
-  // white on a subcategory's or cluster's fill). The title is in capitals, spaced out.
-  .wrParents { display: flex; flex-wrap: wrap; gap: var(--space-3); min-width: 0; }
-  .wrParent {
-    --wr-parent-bg: var(--wr-cat, var(--ov-sink-2)); --wr-parent-ink: var(--ink);
-    display: flex; flex-direction: column; min-width: 0; max-width: min(100%, 460px); box-sizing: border-box; padding-left: var(--wr-edge-w, 4px); border-radius: var(--radius-none);
-    background-color: var(--wr-parent-bg); color: var(--wr-parent-ink); font-size: 14px;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wr-parent-ink) 30%, transparent);
-    @include wrEdge;
-    &--subcategory { --wr-parent-bg: var(--wr-sub-fill, var(--wr-cat)); --wr-parent-ink: var(--on-accent); }
-    &--cluster { --wr-parent-bg: var(--wr-cluster-fill, var(--wr-sub-fill, var(--wr-cat))); --wr-parent-ink: var(--on-accent); }
-    &--open { flex: 1 1 100%; max-width: 100%; }
-    button { color: inherit; text-align: left; font-size: inherit; font-family: inherit; }
-    button:focus-visible { outline: 2px solid var(--wr-accent-light); outline-offset: -2px; }
-  }
-  .wrParentMain { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-width: 0; width: 100%; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-4); &:hover { background: color-mix(in srgb, var(--wr-parent-ink) 10%, transparent); } }
-  .wrParentLabel, .wrParentLink { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; }
-  .wrParentLabel { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wrParentLink { padding: var(--space-3) var(--space-4); text-decoration: underline; text-underline-offset: 3px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &:hover { background: color-mix(in srgb, var(--wr-parent-ink) 10%, transparent); } }
-  .wrParentHead .wrParentLink { margin-right: auto; }
-  .wrParentHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
-  .wrParentFold { display: inline-flex; align-items: center; padding: var(--space-3) var(--space-4); &:hover { background: color-mix(in srgb, var(--wr-parent-ink) 10%, transparent); } }
-  .wrParentBody { margin: 0; padding: 0 var(--space-4) 8px var(--space-4); font-size: 14px; font-weight: 400; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; opacity: 0.95; }
   // A minimized or expanded parent chip's keywords sit under its title as small chips, a faint tint of the chip's own ink on its fill; the pencil and the chevron of an open chip sit at the right of its head.
   .wrParentChips { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3) var(--space-4); }
-  .wrParentLink + .wrParentChips { padding-top: 0; }
   .wrParentChip { padding: var(--space-2); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; overflow-wrap: anywhere; background: color-mix(in srgb, var(--wr-parent-ink) 10%, transparent); }
-  .wrParentChip--name { box-shadow: inset 0 0 0 1px currentColor; }
   .wrKindBadge { font-size: var(--text-small); text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; flex: 0 0 auto; }
   .wrTitleField { flex: 1; min-width: 0; background: var(--wr-field); border: 0; border-radius: var(--radius-none); color: var(--ink); font-size: var(--text-field); font-weight: 700; padding: 8px var(--space-4); outline: none; &:focus { box-shadow: inset 0 0 0 1px var(--wr-accent); } &::placeholder { color: var(--ink-faint); } }
-  // A plot editor's title is as bold as its row in the plot contents (700), and in capitals for a category and a subcategory as there, but larger: the title size plus 1px (16px; the row's is
-  // 13px). The project name and the time systems' fields keep the field size.
-  .wrCardPanel--category, .wrCardPanel--subcategory, .wrCardPanel--cluster, .wrCardPanel--plotline { .wrTitleField { font-size: calc(var(--text-title) + 1px); } }
-  .wrCardPanel--category .wrTitleField, .wrCardPanel--subcategory .wrTitleField { @include wrPlotCaps; }
-  .wrChildRows { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrChildRowsHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); .wrLabel { margin-bottom: 0; } }
-  // A node shown under another (PlotNodeChip.tsx: the child rows of an editor, and a node's links): in the colour the node has in the plot, as a parent
-  // chip is, with the audited ink on it (the tile ink on a category's colour, white on a subcategory's or cluster's fill), its keywords as small chips and its
-  // whole description. A plotline has no colour of its own: it wears its category's, with the stripes of its place at the left.
-  .wrChildRow {
-    --wr-parent-bg: var(--wr-cat, var(--ov-sink-2)); --wr-parent-ink: var(--ink);
-    display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; width: 100%; padding-left: var(--wr-edge-w, 4px); border-radius: var(--radius-none);
-    background-color: var(--wr-parent-bg); color: var(--wr-parent-ink); font-size: 14px; text-align: left;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wr-parent-ink) 30%, transparent);
-    @include wrEdge;
-    &--subcategory { --wr-parent-bg: var(--wr-sub-fill, var(--wr-cat)); --wr-parent-ink: var(--on-accent); }
-    &--cluster { --wr-parent-bg: var(--wr-cluster-fill, var(--wr-sub-fill, var(--wr-cat))); --wr-parent-ink: var(--on-accent); }
-    button { color: inherit; font: inherit; text-align: left; }
-    button:focus-visible { outline: 2px solid var(--wr-accent-light); outline-offset: -2px; }
-  }
-  .wrChildRowHead { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-  .wrChildRowOpen { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: var(--space-4); padding: var(--space-3) var(--space-4); &:hover { background: color-mix(in srgb, var(--wr-parent-ink) 10%, transparent); } }
-  .wrChildRowTitle { font-size: var(--text-field); font-weight: 700; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
-  .wrChildRowKind { flex: 0 0 auto; font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; }
-  .wrChildRowMeta { flex: 0 0 auto; font-size: var(--text-small); opacity: 0.9; padding-right: var(--space-4); }
-  .wrChildRowPlace { padding: 0 var(--space-4) var(--space-2); font-size: var(--text-small); opacity: 0.9; overflow-wrap: anywhere; }
-  .wrChildRow .wrParentChips { padding-top: var(--space-1); }
-  .wrChildRow .wrConfirm { margin: 0 var(--space-4) var(--space-3) var(--space-4); }
   // A link to another plot node (PlotChipField.tsx) is the keyword chip of the place it sits in (the field's `.wrChip`, a parent chip's or a child row's
   // `.wrParentChip`, the contents' `.wrNavChip`): the same padding, corners, weight, ink and brightness, and only the hue differs (the user, 2026-11-18). A
   // layer of the linked node's hue (`--wr-link-hue`, set on the chip: its own hue, a plotline's its category's, always at the category's quiet saturation, so
@@ -237,84 +56,7 @@
   .wrParentChips:has(+ .wrLinkChips) { padding-bottom: var(--space-2); }
   .wrParentChips + .wrLinkChips { padding-top: 0; }
   .wrNavChips + .wrLinkChips { margin-top: var(--space-1); }
-  // The Outline console (the four consoles, R4: OutlineConsole.tsx): the project's nested cards, on a light surface in the ink, that scroll under its head
-  // (+ Series, + Book and the circles). A card's editor opens in place under its header, a step deeper than the card; the chosen chapter's outline is
-  // its book's own panel (the dark cover the Book level had), with + Act under it.
-  .wrOutlineConsole { height: 100%; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4);
-    overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
-    > .wrProjStack { max-width: 960px; } }
-  .wrOutlineHead { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: var(--space-3); position: sticky; top: 0; z-index: 2; padding-bottom: var(--space-3); background: var(--surface-side); }
-  .wrOutlineEditor { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); background: var(--ov-sink-1); min-width: 0; }
-  .wrOutlineField { display: flex; flex-direction: column; gap: var(--space-2); .wrLabel { margin: 0; } }
-  .wrOutlineEditorFoot { display: flex; justify-content: flex-end; gap: var(--space-3); }
-  .wrOutlineFold { > summary { cursor: pointer; display: flex; align-items: baseline; gap: var(--space-3); font-size: var(--text-ui); font-weight: 700;
-      > small { font-weight: 400; opacity: 0.9; } }
-    &[open] > summary { margin-bottom: var(--space-3); } }
-  .wrOutlineSynopsis { margin: 0; padding-left: 24px; font-size: var(--text-small); white-space: pre-wrap; opacity: 0.9; }
   .wrProjChapter--active { box-shadow: inset 7px 0 0 var(--wr-node-color, transparent), inset 0 0 0 2px var(--user-accent, var(--accent)); }
-  .wrChapterOutline { flex: none; .wrLevelBody { padding: var(--space-4); gap: var(--space-4); } }
-  .wrProjActions .wrIconBtn.on { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--user-accent, var(--accent)); }
-  // A book's or a chapter's Plotlines (PlotlinesSection.tsx): its three modes chosen at its head. Chips and cards are recesses in the card's ink, each
-  // with a stripe of its plotline's colours at its left edge; one inherited from the book is ringed. The picker is the plot tree, folding, with a tick
-  // on each plotline.
-  .wrPlotlines { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-  .wrPlotlinesHead { display: flex; align-items: center; gap: var(--space-3); > .wrLabel { flex: 1 1 auto; margin: 0; } }
-  .wrPlotlinesModes, .wrPlotlinesToggles { display: inline-flex; gap: var(--space-1); }
-  .wrPlotlines .wrIconBtn.on { background: var(--ov-sink-2); box-shadow: inset 0 -2px 0 var(--user-accent, var(--accent)); }
-  .wrPlChips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .wrPlChip { padding: var(--space-1) var(--space-3) var(--space-1) calc(var(--space-3) + 4px); background: var(--ov-sink-1); color: var(--ink); font-size: var(--text-small); font-weight: 700;
-    box-shadow: inset 4px 0 0 var(--wr-edge, var(--wr-cat, currentColor)); }
-  .wrPlChip--inherited, .wrPlCard--inherited { outline: 1px dashed currentColor; outline-offset: -1px; }
-  .wrPlCards { display: flex; flex-direction: column; gap: var(--space-3); }
-  .wrPlCard { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) + 4px); background: var(--ov-sink-1);
-    box-shadow: inset 4px 0 0 var(--wr-edge, var(--wr-cat, transparent)); min-width: 0; }
-  .wrPlCardTitle { font-size: var(--text-ui); > small { font-weight: 400; } }
-  .wrPlCardDesc { font-size: var(--text-small); white-space: pre-wrap; }
-  .wrPlCardKeys { display: flex; flex-wrap: wrap; gap: var(--space-1); > span { font-size: var(--text-small); padding: 0 var(--space-2); background: var(--ov-sink-1); } }
-  .wrPlPick { display: flex; flex-direction: column; gap: var(--space-1); max-height: 320px; overflow-y: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrPlPickFold { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-1) 0; background: none; border: 0; color: inherit; font: inherit;
-    font-size: var(--text-ui); font-weight: 700; text-align: left; cursor: pointer; > small { margin-left: auto; font-weight: 400; }
-    &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; } }
-  .wrPlPickLine { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--text-ui); > small { margin-left: auto; font-size: var(--text-small); opacity: 0.9; } }
-  // Review's Timeline (R4, until R6): the Timeline as the Outline console's tile drew it, on the level's own fill.
-  .wrReviewTimeline { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .wrProjHeadActions { display: flex; gap: var(--space-3); }
-  .wrProjStack { display: flex; flex-direction: column; }
-  // A card of the project outline (ProjectOutline.tsx): a stripe of its colour at its left edge. A series is tinted in its own colour (the
-  // theme's lightness, in the series' quiet tier: the ink reads on it for every hue, contrastAudit.ts proj-series); a book and a chapter are
-  // raised, an arc is a recess in its book.
-  .wrProjCard { border-radius: var(--radius-none); padding: var(--space-4) var(--space-5) var(--space-4) calc(var(--space-5) + 4px); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; box-shadow: inset 7px 0 0 var(--wr-node-color, transparent); }
-  .wrProjSeries { background: var(--wr-node-tint, var(--ov-sink-2)); padding: var(--space-5) var(--space-6) var(--space-5) calc(var(--space-6) + 4px); gap: var(--space-4); }
-  .wrProjBook, .wrProjChapter { background: var(--wr-card); }
-  // A card inside another keeps less of the room to its sides, so four levels deep still fit a narrow tile.
-  .wrProjCard .wrProjCard { padding-right: var(--space-4); padding-left: calc(var(--space-4) + 7px); }
-  .wrProjArc { background: var(--ov-sink-1); }
-  .wrProjHue { margin: 0; }
-  .wrProjGoals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: var(--space-4) var(--space-6); }
-  // Two rows: the number over the title; the grip, title input and action buttons share the second row.
-  .wrProjTop {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--space-4); row-gap: var(--space-2); align-items: start;
-    > .wrGrip { grid-column: 1; grid-row: 2; align-self: center; }
-    > .wrProjActions { grid-column: 3; grid-row: 2; align-self: center; }
-  }
-  .wrProjTitle { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-  .wrProjNumber { font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; }
-  .wrProjInput { box-sizing: border-box; width: 100%; background: var(--wr-field); border: 0; outline: none; color: var(--ink); font-size: var(--text-field); font-weight: 700; letter-spacing: 1.5px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-none); &::placeholder { font-weight: 400; letter-spacing: 0; opacity: 0.85; } &:focus { box-shadow: inset 0 0 0 1px var(--wr-accent); } }
-  .wrProjSummary { box-sizing: border-box; width: 100%; background: var(--wr-field); border: 0; outline: none; color: var(--ink); font-size: var(--text-ui); padding: var(--space-3) var(--space-4); border-radius: var(--radius-none); resize: none; &:focus { box-shadow: inset 0 0 0 1px var(--wr-accent); } }
-  .wrProjActions { display: inline-flex; align-items: center; gap: var(--space-2); }
-  .wrProjStats { display: flex; gap: var(--space-4); font-size: var(--text-small); opacity: 0.9; padding-left: 24px; span + span::before { content: '\00b7'; margin-right: var(--space-4); } }
-  .wrProjFoot { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-  // A chapter's footer: its colour at the left (taking what is left, up to a width), its counts at the right.
-  .wrProjFoot--tools { align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5); .wrNodeHue { flex: 1 1 140px; min-width: 120px; max-width: 260px; margin: 0; } .wrProjStats { padding-left: 0; margin-left: auto; } }
-
-  .wrPlotlineEditor { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-  // A parent chip opened onto its own fields: the title and description, the colour and the keywords, in the chip's colour.
-  // Its text is the chip's own ink (white on a subcategory's or cluster's fill, the tile's ink on a category's), in the fields and the labels too.
-  .wrParentEdit {
-    display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-5); cursor: auto; color: var(--wr-parent-ink);
-    .wrLabel, .wrField, input, textarea { color: var(--wr-parent-ink); }
-    .wrField::placeholder, input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--wr-parent-ink) 70%, transparent); }
-  }
 }
 
 // The admin's fields on an element (PE3): listed like a locked category's, each fieldset's under its name.

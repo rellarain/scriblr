@@ -1,10 +1,9 @@
 import HeaderUserCard from '../HeaderUserCard'
 import SkyToggle from '../theme/SkyToggle'
-import SidebarToggle from '../assets/Interfaces/writer/SidebarToggle'
 import ScheduleStrip from './ScheduleStrip'
 import type { DrawerKind } from './ShellDrawer'
 import type { CentreView } from './routes'
-import { shownInterfaces, useOpenInterfaces, type InterfaceId } from './interfaces'
+import { shownInterfaces, type InterfaceId } from './interfaces'
 import type { MainInterface } from '../interfaceShellTypes'
 import type { CurrentUser } from '../userTypes'
 
@@ -21,14 +20,10 @@ function ShellBar({ view, pages = [], onInterface, currentUser, drawer, onDrawer
   drawer: DrawerKind | null
   onDrawer: (kind: DrawerKind) => void
 }) {
-  // The Writer's sidebar toggle, while the Writer is shown: maximized, or open in its tile.
-  const [open] = useOpenInterfaces()
-  const writerShown = view === 'writer' || (view === 'home' && open.includes('writer'))
   return (
     <header className="shellBar">
       <div className="shellBarRow">
         <div className="shellBarLeft">
-          {writerShown && <SidebarToggle />}
           <HeaderUserCard user={currentUser} open={drawer === 'user'} onToggle={() => onDrawer('user')} />
         </div>
         {view !== 'home' && onInterface && (

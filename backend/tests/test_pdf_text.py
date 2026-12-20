@@ -2,10 +2,13 @@
 import re
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.storage import project_store as store
 from app.storage.pdf_export import FALLBACKS, FAMILIES, FONT_DIR
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def _fonts_in(pdf: bytes) -> set[str]:

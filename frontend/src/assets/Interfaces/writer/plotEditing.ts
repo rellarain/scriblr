@@ -12,7 +12,6 @@ import { isChoice } from './plotKinds'
 import { linksOf } from './plotLinks'
 import { usePlotOrder } from './plotOrder'
 import { mayAdd } from './plotParts'
-import type { ParentState, ParentStates } from './PlotParents'
 import { isPlaced } from './plotPlacement'
 import { sortByTitle } from './plotTree'
 import type { WriterWorkspace } from './useWriterWorkspace'
@@ -56,12 +55,7 @@ export function usePlotUi() {
   // Which fields are open (collapsed by default), and the value just created (it takes focus).
   const [openFields, setOpenFields] = useState<Set<string>>(new Set())
   const [newValueId, setNewValueId] = useState<string | null>(null)
-  // The state of the parent chips by level, kept while moving from one node to another (expand the category chip once and every editor's
-  // category chip is expanded). A level not in the map is minimized.
-  const [parentStates, setParentStates] = useState<ParentStates>(new Map())
-  const setParentState = (kind: string, state: ParentState) => setParentStates(prev => { const next = new Map(prev); if (state === 'minimized') next.delete(kind); else next.set(kind, state); return next })
   const ui: PlotUi = {
-    parentStates, setParentState,
     isOpen: id => openFields.has(id),
     setOpen: (id, open) => setOpenFields(prev => {
       if (prev.has(id) === open) return prev

@@ -5,4 +5,4 @@ In the app they take the current text colour (`stroke="currentColor"`); these fi
 
 Sizes in use: 14 (tile titles), 16 (small buttons, segmented switch), 18 (header tabs and quick actions), 21 (the default).
 
-`reaction-like-1` to `-3` and `reaction-dislike-1` to `-3` are the six reaction hearts: a like is an outline, two concentric outlines, a filled heart; a dislike is an outline with a line down its middle, two separate outlined halves, two separate filled halves.
+`reaction-like-1` to `-3` and `reaction-dislike-1` to `-3` are the six reaction hearts: a like is an outline, the outline filled halfway, a filled heart; a dislike is an outline with a crack down it, two outlined halves broken apart, two filled halves falling apart.

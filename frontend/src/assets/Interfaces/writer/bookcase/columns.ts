@@ -99,8 +99,9 @@ export function putBeside(a: Arrangement, id: string, target: string, side: Side
   return { ...rest, cols }
 }
 
-// Room for a tile at max: the other tiles go mini first, then the columns furthest from it close, until it is wide enough.
-export function openAtMax(a: Arrangement, id: string, width: number): Arrangement {
+// Room for a tile at max: the other tiles go mini first, then the columns furthest from it close, until it is wide enough. The one with the tile that was being
+// worked in (`keep`) is the last to close.
+export function openAtMax(a: Arrangement, id: string, width: number, keep?: string): Arrangement {
   let next: Arrangement = { cols: isShown(a, id) ? a.cols : [...a.cols, { w: 1, tiles: [id] }], modes: { ...a.modes, [id]: 'max' } }
   const narrow = () => { const t = placeTiles(next, width, 600).tiles.find(p => p.id === id); return !t || t.w < MAX_NEEDS }
   if (narrow()) {
@@ -110,15 +111,16 @@ export function openAtMax(a: Arrangement, id: string, width: number): Arrangemen
   }
   while (narrow() && next.cols.length > 1) {
     const at = next.cols.findIndex(c => c.tiles.includes(id))
-    const far = at > next.cols.length - 1 - at ? 0 : next.cols.length - 1
-    next = { ...next, cols: next.cols.filter((_, i) => i !== far) }
+    const others = next.cols.map((c, i) => ({ i, kept: keep !== undefined && c.tiles.includes(keep), far: Math.abs(i - at) })).filter(c => c.i !== at)
+    const gone = others.sort((x, y) => Number(x.kept) - Number(y.kept) || y.far - x.far || y.i - x.i)[0].i
+    next = { ...next, cols: next.cols.filter((_, i) => i !== gone) }
   }
   return next
 }
 
 // A hidden tile opened as it was: at max it is given room, mini it takes a column of its own at the end.
-export const showTile = (a: Arrangement, id: string, width: number): Arrangement =>
-  isShown(a, id) ? a : a.modes[id] === 'mini' ? { ...a, cols: [...a.cols, { w: 1, tiles: [id] }] } : openAtMax(a, id, width)
+export const showTile = (a: Arrangement, id: string, width: number, keep?: string): Arrangement =>
+  isShown(a, id) ? a : a.modes[id] === 'mini' ? { ...a, cols: [...a.cols, { w: 1, tiles: [id] }] } : openAtMax(a, id, width, keep)
 
 export const setMode = (a: Arrangement, id: string, mode: TileMode, width: number): Arrangement =>
   (mode === 'max' ? openAtMax(a, id, width) : { ...a, modes: { ...a.modes, [id]: 'mini' } })

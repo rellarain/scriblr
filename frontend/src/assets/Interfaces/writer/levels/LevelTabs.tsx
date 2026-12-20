@@ -20,7 +20,7 @@ export interface LevelTab {
   // The header's search box filters this tab.
   searchable?: boolean
   // The tab shows an editor on a light surface of the level's hue, in the ink colour (not the level's own on-accent text). A `fill` tab is on a surface
-  // unless it says `surface: false` (the Schedule console is on the level's own fill, like the other consoles).
+  // unless it says `surface: false` (a console on the level's own fill).
   surface?: boolean
   // The size of the grip and the icon in the tab's tile title bar (13 and 14 when not given).
   iconSize?: number

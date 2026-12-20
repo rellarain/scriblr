@@ -1,37 +1,6 @@
-// The project's own sections in its Settings column (shelf/ShelfConsoles.tsx: Summary and Plan) and the Timeline (shelf/TimelineTile.tsx, a Review
-// tab since the four consoles). Colours are the level's tokens: the sections one step deeper than the level (fill-3, their heads fill-4), white ink,
-// light fields.
+// The Outline's Timeline (shelf/TimelineTile.tsx), a project's analytics (shelf/ShelfAnalytics.tsx) and its time systems. Colours are the shelf's tokens,
+// each step deeper than the one it is in, with white ink.
 .wr {
-  // Summary: the title, the description and the colour, one under another, the labels small capitals in the softer ink.
-  .wrShelfSummary { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
-  .wrShelfField { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0;
-    > label { font-size: var(--text-small); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--level-ink-soft); }
-    > textarea { resize: vertical; min-height: 84px; line-height: 1.45; } }
-
-  // Plan holds a console of its own (the plan, or the schedule) or the activity log: its body is that console's ground, with no padding of its own. The
-  // console's tiles inside it are a step deeper again (fill-4), their title bars a wash of the ink on that, so they stand apart from the Plan tile.
-  .wrShelfPlanBody { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
-    > .wrSchedConsole { flex: 1 1 0; min-height: 0; }
-    // the activity log scrolls in the tile, padded as a tile's body is
-    > .wrHistory { flex: 1 1 0; min-height: 0; overflow: auto; padding: var(--space-6); } }
-  .wrShelfPlanBody .wrSchedConsole .wrTabTile { background: var(--wr-fill-4); }
-  .wrShelfPlanBody .wrSchedConsole .wrTabTileTitle { background: color-mix(in srgb, var(--level-ink) 10%, var(--wr-fill-4)); }
-  // The Plan tile's choice of what it shows, at the right end of its title bar.
-  .wrShelfPlanTabs { margin-left: auto; }
-
-  // The Shelf level's Settings column (the shell's round 3, SC2; ProjectEditor.tsx), on the level's own fill: the time systems and Delete project on
-  // light cards (editors made for one), the Project console's Summary, Plan and Analytics as its tiles were, a step deeper (fill-3) with their
-  // title bars a step more (fill-4), in the level's ink. The Plan holds a console, so it has a height of its own in the scrolling column.
-  .wrShelfSettings { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-  .wrShelfSettingsCard { border-radius: var(--radius-button); flex: 0 0 auto; }
-  .wrShelfSettingsDivider { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; font-size: var(--text-small); font-weight: 700;
-    letter-spacing: 0.06em; text-transform: uppercase; color: var(--level-ink-soft);
-    &::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--level-line); } }
-  .wrShelfSection { flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; background: var(--wr-fill-3); color: var(--level-ink); }
-  .wrShelfSectionHead { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) var(--space-4); background: var(--wr-fill-4);
-    font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-  .wrShelfSectionBody { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-  .wrShelfSection--plan > .wrShelfPlanBody { height: clamp(420px, 70vh, 640px); }
 
   // Timeline (SL7, TimelineTile.tsx): the order and the books as choices, then a grid a story order (a recess: a column of lane
   // names, a column a chapter, the axes' ticks along the top where they change), each chapter a block in its own level fill with the level's ink (white on

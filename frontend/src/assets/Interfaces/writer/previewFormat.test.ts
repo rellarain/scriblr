@@ -1,14 +1,9 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PREVIEW_FORMAT, FONT_STACKS, FORMAT_LIMITS, SPACE_EM, formatOf, formatVars, indentEm } from './previewFormat'
+import { DEFAULT_PREVIEW_FORMAT, FONT_STACKS, FORMAT_LIMITS, SPACE_EM, formatVars, indentEm } from './previewFormat'
 
 describe('previewFormat', () => {
-  it('is the default look for a book with no format, and fills in what a partial one leaves out', () => {
-    expect(formatOf(undefined)).toEqual(DEFAULT_PREVIEW_FORMAT)
-    expect(formatOf({ previewFormat: null })).toEqual(DEFAULT_PREVIEW_FORMAT)
-    expect(formatOf({ previewFormat: { ...DEFAULT_PREVIEW_FORMAT, fontSize: 21, fontFamily: 'mono' } })).toMatchObject({ fontSize: 21, fontFamily: 'mono', lineSpacing: 1.65 })
-  })
 
   it('becomes the variables the preview page reads', () => {
     const vars = formatVars({ ...DEFAULT_PREVIEW_FORMAT, fontFamily: 'sans', fontSize: 20, fontStyle: 'italic', fontWeight: 'bold', textAlign: 'left', lineSpacing: 2, paragraphIndentSpaces: 5, paragraphSpacing: 0.5 }) as Record<string, string>

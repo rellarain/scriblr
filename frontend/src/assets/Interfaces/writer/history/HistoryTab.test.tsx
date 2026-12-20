@@ -96,7 +96,7 @@ describe('the History tab', () => {
     expect(screen.getByText('Nothing like that in the history.')).toBeInTheDocument()
   })
 
-  it("is one book's history in Review (the four consoles, R6): no choice of book", async () => {
+  it("is one book's history when it is asked for: no choice of book", async () => {
     backend()
     setup({}, { bookId: 'b2' })
     await screen.findByRole('heading', { name: /^Today/ })
@@ -147,7 +147,7 @@ describe('the History tab', () => {
   it('restores a chapter on the backend, the open draft saving first and reading it again after, and reads the history again', async () => {
     const fetch = backend()
     const order: string[] = []
-    const close = registerOpenDraft('p1', 'c1', { take: () => {}, save: async () => { order.push('save') }, reload: () => { order.push('reload') } })
+    const close = registerOpenDraft('p1', 'c1', { save: async () => { order.push('save') }, reload: () => { order.push('reload') } })
     setup()
     await screen.findByRole('heading', { name: /^Today/ })
     const row = rowOf('Chapter 1 · The Courier · saved by you, Before the rewrite (120 words)')

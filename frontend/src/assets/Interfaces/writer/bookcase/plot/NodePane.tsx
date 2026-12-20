@@ -188,7 +188,7 @@ function Edit({ w, ix, node, ui, thing, onPick }: { w: WriterWorkspace; ix: Outl
       {isElement && <AdminFields node={node} label={label} />}
       {isLine ? (
         <div className="bkStack">
-          <div className="bkRow">
+          <div className="bkRow bkRow--wrap">
             <span className="bkLab bkGrow">Plotpoints</span>
             <button type="button" className="bkBtn" aria-pressed={!showAssigned} onClick={() => setShowAssigned(v => !v)}>Not assigned only</button>
             <PlotOrderToggle />

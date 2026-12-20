@@ -150,7 +150,7 @@ describe('AUI (the Admin panel as tiles)', () => {
     expect(await within(channels).findByText('channels console')).toBeTruthy()
   })
 
-  it('shows Configuration > Dictionary as the dictionary editor (the four consoles, R7)', async () => {
+  it('shows Configuration > Dictionary as the dictionary editor', async () => {
     render(<AUI />)
     const dictionary = within(tile('configuration')).getByRole('region', { name: 'Dictionary' })
     expect(await within(dictionary).findByText('dictionary console')).toBeTruthy()

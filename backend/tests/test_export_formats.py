@@ -15,6 +15,8 @@ from app.storage.export_content import Book, Chapter, ExportDoc, MarginFlag, Par
 from app.storage.pdf_export import PdfOptions, _line_of, _place, build_pdf
 from app.storage.schema import PreviewFormat
 
+pytestmark = pytest.mark.usefixtures("starting_book")
+
 OPF = "{http://www.idpf.org/2007/opf}"
 XHTML = "{http://www.w3.org/1999/xhtml}"
 

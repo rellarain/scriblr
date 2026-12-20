@@ -3,13 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookFeedback, BookListing } from '../../../../api/bookPublishing'
 import ReadersPanel from '../ReadersPanel'
-import { FootnoteTool } from '../draft/FootnoteTool'
-import type { WriterWorkspace } from '../useWriterWorkspace'
 import BookPublish from './BookPublish'
-import { makeWorkspace, type WorkspaceOverrides } from '../../../../test/makeWorkspace'
 
-// Publishing, the readers' panel and the Footnote tool's content flags come with publishing, held back until WUI v2: these tests turn it on.
-vi.mock('../../../../features', () => ({ V2_FEATURES: true }))
+// Publishing a book and the list of its readers, held back until WUI v2 (where they come back: bookcase/outline/heldBack.test.tsx).
 
 const META = { type: 'novel', blurb: '', genres: [], tags: [], tropes: [], flags: [], buyPriceCents: 900, coverHue: null } as BookListing['meta']
 const FEEDBACK: BookFeedback = {
@@ -17,7 +13,6 @@ const FEEDBACK: BookFeedback = {
   reviews: [{ id: 'mine', readerId: 'me', name: 'You', initials: 'Y', score: 9, criteria: {}, comment: 'Lovely.', spoilerEssay: '', reads: 1, at: '2026-10-11T00:00:00Z', edited: false, mine: true }],
   chapters: [{ n: 1, title: 'One', readers: 1, pleasant: 2, unpleasant: 1, top: [] }], invites: {},
 }
-const w = makeWorkspace({ activeBook: { id: 'b1' }, activeProjectId: 'p1' })
 
 interface Call { method: string; url: string; body: unknown }
 let calls: Call[]
@@ -46,10 +41,10 @@ function stubFetch() {
 beforeEach(() => { listing = { listed: false, editions: [], meta: META, invites: {} }; stubFetch() })
 afterEach(() => { vi.unstubAllGlobals() })
 
-describe('the Book level\'s Publish tab', () => {
+describe('a book\'s Publish', () => {
   it('says the book is not published, and publishes edition 1 after asking', async () => {
     const user = userEvent.setup()
-    render(<BookPublish w={w} />)
+    render(<BookPublish projectId="p1" bookId="b1" />)
     expect(await screen.findByText('Not published')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Publish book' }))
     const ask = screen.getByRole('alertdialog', { name: 'Publish the book' })
@@ -63,7 +58,7 @@ describe('the Book level\'s Publish tab', () => {
   it('takes the book off the library only after the author confirms', async () => {
     const user = userEvent.setup()
     listing = { ...listing, listed: true, editions: [{ n: 1, publishedAt: '2026-10-11T00:00:00Z', wordCount: 10, chapters: [] }] }
-    render(<BookPublish w={w} />)
+    render(<BookPublish projectId="p1" bookId="b1" />)
     await user.click(await screen.findByRole('button', { name: 'Unpublish' }))
     expect(calls.some(c => c.url.endsWith('/unpublish'))).toBe(false)
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Unpublish' }))
@@ -73,7 +68,7 @@ describe('the Book level\'s Publish tab', () => {
 
   it('saves the details: type, blurb, genres, price and a content flag with its class', async () => {
     const user = userEvent.setup()
-    render(<BookPublish w={w} />)
+    render(<BookPublish projectId="p1" bookId="b1" />)
     await user.selectOptions(await screen.findByLabelText('Type'), 'novella')
     await user.type(screen.getByLabelText('Blurb'), 'A harbor.')
     await user.type(screen.getByLabelText('Genres'), 'Literary, Mystery')
@@ -91,7 +86,7 @@ describe('the Book level\'s Publish tab', () => {
 
   it('invites this reader account and a seeded reader at a level', async () => {
     const user = userEvent.setup()
-    render(<BookPublish w={w} />)
+    render(<BookPublish projectId="p1" bookId="b1" />)
     await user.selectOptions(await screen.findByLabelText('Invite You (this reader account)'), 'delta')
     await waitFor(() => expect(calls.find(c => c.url.endsWith('/invites'))?.body).toEqual({ invites: { me: 'delta' } }))
     await user.selectOptions(screen.getByLabelText('Invite Sol Marsh'), 'alpha')
@@ -99,7 +94,7 @@ describe('the Book level\'s Publish tab', () => {
   })
 
   it('shows loans, sales, the author\'s share, the reviews and the reactions by chapter', async () => {
-    render(<BookPublish w={w} />)
+    render(<BookPublish projectId="p1" bookId="b1" />)
     expect(await screen.findByText('2 (1 active)')).toBeTruthy()
     expect(screen.getByText('$5.00')).toBeTruthy() // the share of loans
     expect(screen.getByText('$6.30')).toBeTruthy() // the share of sales
@@ -109,48 +104,11 @@ describe('the Book level\'s Publish tab', () => {
   })
 })
 
-describe('the Dash\'s Readers tab', () => {
+describe('Readers and earnings', () => {
   it('lists each published book with its loans, sales and earnings', async () => {
     render(<ReadersPanel />)
     const list = await screen.findByRole('list', { name: 'Published books' })
     expect(within(list).getByText('My Book')).toBeTruthy()
     expect(within(list).getByText(/2 loans · 1 sales · \$11\.30 · 9\.0 of 10 · 1 review/)).toBeTruthy()
-  })
-})
-
-describe('the Preview\'s Footnote tool', () => {
-  const none = { footnotes: [], flags: [] }
-  it('adds a footnote on the selected sentence, counted from 0 in the chapter', async () => {
-    const user = userEvent.setup()
-    const onSave = vi.fn()
-    render(<FootnoteTool at={{ paragraph: 2, sentence: 1 }} notes={none} flags={[]} onSave={onSave} />)
-    expect(screen.getByText('On paragraph 3, sentence 2')).toBeTruthy()
-    await user.type(screen.getByLabelText('Footnote title'), 'The weir')
-    await user.type(screen.getByLabelText('Footnote text'), 'A low dam.')
-    await user.click(screen.getByRole('button', { name: /Add footnote/ }))
-    expect(onSave).toHaveBeenCalledWith({ footnotes: [expect.objectContaining({ paragraph: 2, sentence: 1, title: 'The weir', text: 'A low dam.', published: true })], flags: [] })
-  })
-
-  it('needs a sentence first, and flags a passage with one of the book\'s content flags', async () => {
-    const user = userEvent.setup()
-    const onSave = vi.fn()
-    const flags = [{ key: 'grief', name: 'Grief', detail: '', defaultClass: 'marked' as const }]
-    const { rerender } = render(<FootnoteTool at={null} notes={none} flags={flags} onSave={onSave} />)
-    expect(screen.getByText('Click a sentence first')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Add footnote/ }).hasAttribute('disabled')).toBe(true)
-    rerender(<FootnoteTool at={{ paragraph: 0, sentence: 0 }} notes={none} flags={flags} onSave={onSave} />)
-    await user.selectOptions(screen.getByLabelText('Flag this passage'), 'grief')
-    expect(onSave).toHaveBeenCalledWith({ footnotes: [], flags: [expect.objectContaining({ paragraph: 0, sentence: 0, flagKey: 'grief' })] })
-  })
-
-  it('unpublishes and deletes a footnote', async () => {
-    const user = userEvent.setup()
-    const onSave = vi.fn()
-    const notes = { footnotes: [{ id: 'f1', paragraph: 0, sentence: 0, title: 'Note', text: '', published: true }], flags: [] }
-    render(<FootnoteTool at={null} notes={notes} flags={[]} onSave={onSave} />)
-    await user.click(screen.getByRole('checkbox', { name: 'Published' }))
-    expect(onSave).toHaveBeenLastCalledWith({ footnotes: [expect.objectContaining({ id: 'f1', published: false })], flags: [] })
-    await user.click(screen.getByRole('button', { name: 'Delete footnote Note' }))
-    expect(onSave).toHaveBeenLastCalledWith({ footnotes: [], flags: [] })
   })
 })

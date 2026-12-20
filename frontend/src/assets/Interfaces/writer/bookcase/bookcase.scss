@@ -131,6 +131,8 @@
     .saveBtnState--unsaved { color: var(--user-on-accent); background: var(--user-accent); &:hover:not(:disabled) { background: var(--user-accent); filter: brightness(1.08); } }
     .autosaveOpt--on { color: var(--on-accent); background: var(--wr-fill); }
   }
+  // A part of the project's file that could not be read.
+  .bkWarn { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 12px; background: var(--bk-hot); color: var(--bk-on-hot); font-size: var(--text-small); p { flex: 1 1 auto; min-width: 0; max-height: 100%; overflow-y: auto; } }
   .bkBarName { flex: 0 1 auto; min-width: 70px; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &:hover { text-decoration: underline; } }
   .bkBarPen { flex: 0 1000 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
   .bkBarSpace { flex: 1 1 auto; }

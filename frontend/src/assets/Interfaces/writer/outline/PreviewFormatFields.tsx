@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import type { OutlineNode, PreviewFormat } from '../../../../api/types'
-import { BOOKCASE } from '../../../../features'
 import { pageFormat } from '../bookcase/draft/pageFormat'
 import type { WriterWorkspace } from '../useWriterWorkspace'
-import { DEFAULT_PREVIEW_FORMAT, FORMAT_LIMITS, formatOf } from '../previewFormat'
+import { FORMAT_LIMITS } from '../previewFormat'
 
 // A number held to its limits. While it is being typed the text is the field's own (a half-typed
 // "2" on the way to "21" is not yet a value); a value inside the limits applies at once, and leaving
@@ -33,15 +32,13 @@ function NumberField({ label, value, limits, onChange }: {
   )
 }
 
-// How the book's chapters are laid out in the preview: font, size and styling, alignment, line
-// spacing and paragraph indentation and spacing. A book with none of its own has the defaults.
-// (In the bookcase it has the project's: Project settings, Draft formatting.)
+// How the book's pages are laid out: font, size and styling, alignment, line spacing and paragraph indentation and spacing. A book with none of its own
+// has the project's (Project settings, Draft formatting).
 export function PreviewFormatFields({ w, book }: { w: WriterWorkspace; book: OutlineNode }) {
-  const format = BOOKCASE ? pageFormat(w.activeProject?.settings, book) : formatOf(book)
   return (
     <FormatFields
-      name={BOOKCASE ? 'Page formatting' : 'Preview formatting'} format={format} custom={book.previewFormat != null} onChange={next => w.updateOutlineNode(book.id, { previewFormat: next })}
-      resetSays={BOOKCASE ? 'Use the project\u2019s formatting' : `Reset to the defaults (${DEFAULT_PREVIEW_FORMAT.fontSize}px ${DEFAULT_PREVIEW_FORMAT.fontFamily})`} onReset={() => w.updateOutlineNode(book.id, { previewFormat: null })}
+      name="Page formatting" format={pageFormat(w.activeProject?.settings, book)} custom={book.previewFormat != null} onChange={next => w.updateOutlineNode(book.id, { previewFormat: next })}
+      resetSays={'Use the project\u2019s formatting'} onReset={() => w.updateOutlineNode(book.id, { previewFormat: null })}
     />
   )
 }

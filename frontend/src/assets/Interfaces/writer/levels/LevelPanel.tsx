@@ -1,15 +1,17 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { ChevronDownIcon, ChevronRightIcon } from '../../../icons'
 import { fillColorCss, hueOfCode, themeColorCss } from '../../../../theme/bookColors'
-import type { LevelSize } from './levelSizes'
 
-// One tinted level of the Writer frame. Its header strip is how it changes size:
+// How much of a level shows: its strip, or the whole of it, with the focus (Max) or beside it (Mid).
+export type LevelSize = 'hidden' | 'min' | 'mid' | 'max'
+
+// One tinted level (Learning's: learning/LearningLevels.tsx). Its header strip is how it changes size:
 // clicking a Min level's strip opens it to Mid, the title promotes it to the focus
 // (Max), and the chevron toggles Min/Mid; the chevron is on the title's own line, at its
 // right end, and the tabs wrap beneath them when the header is narrow. The focused (Max)
 // level just shows its title.
 function LevelPanel({ level, size, title, hue, tint, fill, onPromote, onSetSize, locked = false, headerless = false, headerExtras, className, minBody, children }: {
-  // The level's name: the Writer's (dash, project, outline, draft) or Learning's (desk, course, module, lesson, practice); it makes the class wrLevel--<level>.
+  // The level's name (desk, course, module, lesson, article); it makes the class wrLevel--<level>.
   level: string
   size: Exclude<LevelSize, 'hidden'>
   title: string
@@ -21,9 +23,9 @@ function LevelPanel({ level, size, title, hue, tint, fill, onPromote, onSetSize,
   fill?: string
   onPromote: () => void
   onSetSize: (size: 'min' | 'mid') => void
-  // No Min/Mid toggle (the project shelves beside the Dash have only one size).
+  // No Min/Mid toggle (a panel with only one size).
   locked?: boolean
-  // No header strip: the body brings its own (the Draft level's chapter tile, the Outline book editor).
+  // No header strip: the body brings its own.
   headerless?: boolean
   // The level's tab strip and quick actions, in its header after the title line (the title and the size toggle).
   headerExtras?: ReactNode

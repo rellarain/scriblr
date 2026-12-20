@@ -27,9 +27,6 @@ export const SPACE_EM: Record<PreviewFormat['fontFamily'], number> = { serif: 0.
 
 export const indentEm = (format: PreviewFormat): number => Math.round(format.paragraphIndentSpaces * SPACE_EM[format.fontFamily] * 1000) / 1000
 
-export const formatOf = (book: { previewFormat?: PreviewFormat | null } | undefined): PreviewFormat =>
-  ({ ...DEFAULT_PREVIEW_FORMAT, ...(book?.previewFormat ?? {}) })
-
 // The format as CSS variables on the preview page (the stylesheet reads them).
 export function formatVars(format: PreviewFormat): CSSProperties {
   return {

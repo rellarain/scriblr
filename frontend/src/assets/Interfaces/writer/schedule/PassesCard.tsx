@@ -9,10 +9,9 @@ import { DeleteControl } from '../shared'
 import { IconBtn } from './IconBtn'
 import { newId } from './ids'
 
-// The project's revision passes (the Schedule console's Revision passes tile): a card for each pass in the order they come (its name, its
+// The project's revision passes (Project settings, Revision passes): a card for each pass in the order they come (its name, its
 // dates and how many of its flags are resolved, with a bar), and the chosen pass open under them to edit: its name and dates, what it covers
-// (the whole project), the kinds of flag it works through, and its goals with how far each has come. Its open flags are tasks in the Backlog,
-// due on its last day. The passes are kept in the project's planner.
+// (the whole project), the kinds of flag it works through, and its goals with how far each has come. The passes are kept in the project's planner.
 
 const GOAL_KINDS: Array<{ kind: PassGoalKind; label: string }> = [
   { kind: 'flags', label: 'Resolve flags of its kinds' },

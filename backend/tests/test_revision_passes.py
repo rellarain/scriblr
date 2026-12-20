@@ -2,9 +2,12 @@
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.storage import project_store as store
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def _project(client: TestClient, storage_root: Path) -> str:

@@ -28,6 +28,11 @@ def _ancestor_of_kind(nodes_by_id: dict[str, OutlineNode], node_id: str, kind: s
     return None
 
 
+def draft_home(nodes_by_id, moment_id: str) -> str:
+    """The key a text is kept under: its chapter's id; the book's for what is written in a book outside its chapters, its own for the project's."""
+    return _ancestor_of_kind(nodes_by_id, moment_id, "chapter") or nodes_by_id[moment_id].parentId or moment_id
+
+
 def get_analytics(root: Path, project_id: str) -> ProjectAnalytics:
     with store.transaction(root, project_id):
         index = store.load_index(root, project_id)
@@ -40,11 +45,8 @@ def get_analytics(root: Path, project_id: str) -> ProjectAnalytics:
         for moment_id in index.manifest.draftMoments:
             if moment_id not in nodes_by_id:
                 continue  # orphaned (scrapped) -- excluded from the live project total
-            chapter_id = _ancestor_of_kind(nodes_by_id, moment_id, "chapter")
-            if chapter_id is None:
-                continue
             try:
-                draft = store.load_draft(root, project_id, chapter_id, moment_id)
+                draft = store.load_draft(root, project_id, draft_home(nodes_by_id, moment_id), moment_id)
             except (store.MomentNotFoundError, store.ShardCorruptError):
                 continue
             moment_word_counts[moment_id] = draft.wordCount

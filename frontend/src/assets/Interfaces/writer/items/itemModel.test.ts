@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ItemDoc, ItemHolding, OutlineNode } from '../../../../api/types'
 import { newItem } from '../../../../designSystem/mockItems'
 import { storyPoints } from '../characters/story'
-import {
-  contentsAt, countsAtPlaces, findMentions, holderAt, holderKind, holdingsAt, holdingsInOrder, itemsAtPlace, itemsEverHeldBy, itemsHeldBy, itemsInScene, itemsInScenes, kindName, DEFAULT_KINDS,
-  lookAt, nameKeys, namesOf, nextPointAfter, quoteAround, spottedIn, stateAt, whereAt, whoHasIt, wornAt,
-} from './itemModel'
+import { contentsAt, countsAtPlaces, holderAt, holderKind, holdingsAt, holdingsInOrder, itemsAtPlace, itemsEverHeldBy, itemsHeldBy, kindName, DEFAULT_KINDS, lookAt, namesOf, nextPointAfter, stateAt, whereAt, whoHasIt, wornAt } from './itemModel'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number): OutlineNode => ({ id, kind, parentId, order, title: id } as OutlineNode)
 const points = storyPoints([node('b1', 'book', null, 0), node('c1', 'chapter', 'b1', 0), node('c2', 'chapter', 'b1', 1), node('c3', 'chapter', 'b1', 2)])
@@ -122,19 +119,6 @@ describe('items near writing', () => {
   const ring = { ...withHoldings([h('a', 'char:z', ''), h('b', '', 'c2')]), id: 'ring', name: 'Ring' }
   const all = [satchel, letter, coins, ring]
 
-  it('find what is in a scene: held by its characters (also inside what they hold), kept at its place, or changing hands there', () => {
-    const ids = (scene: { pointId: string; cast: string[]; place: string | null }) => itemsInScene(all, points, scene).map(x => [x.item.id, x.amount, x.inside.map(i => i.id)])
-    expect(ids({ pointId: 'c1', cast: ['char:x'], place: null })).toEqual([['bag', null, []], ['letter', null, ['bag']], ['coins', 30, []]])
-    expect(ids({ pointId: 'c2', cast: ['char:y'], place: null })).toEqual([['coins', 12, []], ['ring', null, []]])
-    expect(ids({ pointId: 'c3', cast: [], place: 'place:m/vault' })).toEqual([['bag', null, []], ['letter', null, ['bag']]])
-    expect(ids({ pointId: 'c1', cast: ['char:x', 'char:y'], place: null }).find(r => r[0] === 'coins')).toEqual(['coins', 30, []])
-  })
-
-  it('gather a chapter\'s items with the scenes they are in', () => {
-    const rows = itemsInScenes(all, points, [{ pointId: 'c1', cast: ['char:x'], place: null }, { pointId: 'c2', cast: ['char:x'], place: null }])
-    expect(rows.map(r => [r.item.id, r.scenes])).toEqual([['bag', ['c1', 'c2']], ['letter', ['c1', 'c2']], ['coins', ['c1', 'c2']], ['ring', ['c2']]])
-  })
-
   it('find what is kept at a place, at a point or at the end', () => {
     expect(itemsAtPlace(all, points, 'place:m/vault', 'c2')).toEqual([])
     expect(itemsAtPlace(all, points, 'place:m/vault', null).map(x => [x.item.id, x.inside.map(i => i.id)])).toEqual([['bag', []], ['letter', ['bag']]])
@@ -146,49 +130,6 @@ describe('items near writing', () => {
     expect(countsAtPlaces(all, points, 'c1').size).toBe(0)
   })
 
-  it('name items in a text by their name, the name before "for" or "of", or its last word when no other item has it', () => {
-    const keys = nameKeys([
-      { id: 'letter', name: 'Sealed letter for the Harbourmaster' }, { id: 'coins', name: 'Silver coins' }, { id: 'brass', name: 'Brass key' }, { id: 'iron', name: 'Iron key' },
-      { id: 'boat', name: 'The Kittiwake (ferry)' }, { id: 'x', name: 'X' },
-    ])
-    const text = 'She had her silver coin and a letter. The coins were for the Kittiwake. Pip held up the brass key, not the key. A sealed letter for the harbourmaster.'
-    const found = findMentions(text, keys).map(m => [text.slice(m.start, m.end), m.id])
-    expect(found).toEqual([['silver coin', 'coins'], ['letter', 'letter'], ['coins', 'coins'], ['Kittiwake', 'boat'], ['brass key', 'brass'], ['sealed letter for the harbourmaster', 'letter']])
-  })
-
-  it('link a name only as a whole word', () => {
-    const keys = nameKeys([{ id: 'ring', name: 'Gold ring' }])
-    expect(findMentions('A ringing bell, a ring, a ring\'s gleam.', keys).map(m => m.start)).toEqual([18, 26])
-    expect(findMentions('anything', new Map())).toEqual([])
-  })
-})
-
-describe('names spotted in the draft', () => {
-  const key = { ...newItem('key', { name: 'Brass key' }, 0), holdings: [h('a', 'char:x', 'c3')] }
-  const ring = { ...newItem('ring', { name: 'Gold ring' }, 1), holdings: [h('a', 'char:y', '')], setAside: ['c2'] }
-  const items = [key, ring]
-  const keys = nameKeys(items)
-  const scene = (pointId: string, cast: string[] = []) => ({ pointId, cast, place: null })
-
-  it('lists the items named in a scene that no holding places there, once each, and none that is set aside there', () => {
-    const texts = new Map([
-      ['c1', ['Pip held up the brass key to the lantern. The key was cold.', 'Her ring glinted.']],
-      ['c2', ['A ring, again.']],
-      ['c3', ['The key turned.']],
-    ])
-    const found = spottedIn(items, points, [scene('c1'), scene('c2'), scene('c3', ['char:x'])], texts, keys)
-    expect(found.map(f => [f.item.id, f.pointId, f.quote])).toEqual([['key', 'c1', 'Pip held up the brass key to the lantern.'], ['ring', 'c1', 'Her ring glinted.']])
-    expect(spottedIn(items, points, [scene('c1', ['char:y'])], texts, keys).map(f => f.item.id)).toEqual(['key'])
-    expect(spottedIn(items, points, [scene('c1')], texts, new Map())).toEqual([])
-  })
-
-  it('quote the sentence around a name, cut where it is long', () => {
-    const text = 'First. ' + 'word '.repeat(20) + 'the key ' + 'more '.repeat(20) + 'end. Next.'
-    const at = text.indexOf('key')
-    const quote = quoteAround(text, at, at + 3, 10)
-    expect(quote.startsWith('…') && quote.endsWith('…') && quote.includes('the key')).toBe(true)
-    expect(quoteAround('Short one. The key. Done.', 15, 18)).toBe('The key.')
-  })
 })
 
 describe('the states of an item', () => {

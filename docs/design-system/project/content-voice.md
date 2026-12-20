@@ -4,39 +4,32 @@ The words in the app are part of the design. They are short, plain and in the wr
 
 ## Rules
 
-1. **Name things the way a writer does.** Series, book, arc, chapter, act, scene, moment, plotpoint, plotline, draft, formatted copy, flag, publish. Never a system's word (node, entity, record, payload).
-2. **A control says what it does**, as a verb, and the result is visible: *Write*, *Publish*, *Save*, *New chapter*, *Delete*, *Confirm*, *Cancel*. A toggle names what it opens: *Goals and deadlines*, *Preview formatting*, *Items in this chapter*, *Settings*, *Help*.
+1. **Name things the way a writer does.** Series, book, arc, chapter, act, scene, moment, plotpoint, plotline, draft, revision, note, shelf. Never a system's word (node, entity, record, payload).
+2. **A control says what it does**, as a verb, and the result is visible: *Save*, *Add note*, *Cut it into rows*, *Read this text over*, *Delete*, *Confirm*, *Cancel*. A toggle names what it shows: *Plotlines and plotpoints beside the text*, *Only the page*, *Writer settings*, *Help*.
 3. **An empty area says what is missing and the one next step.** One or two short sentences, ending with a full stop.
-4. **Counts are plain and exact**: "5 chapters · 47 words", "231 words of 3,000", "1 of 3", "2 plotlines · 2 waiting". Singular and plural are right ("1 plotline"). The separator is a middle dot.
+4. **Counts are plain and exact**: "231 of 3,000 words", "1 of 3 done", "2 plotlines". Singular and plural are right ("1 plotline").
 5. **Errors say what went wrong and what to do**, without apology: "Save failed." followed by the reason the system gave. The state of a save is a word, not an icon alone.
 6. **A confirmation repeats what will happen**: "Delete Chapter 1 and everything in it?" then *Confirm* / *Cancel*.
-7. **Sentence case for text, uppercase only for small labels** (a section mark such as OUTLINE, PLOTLINES, DRAFT STATS). No exclamation marks, no emoji, no jokes.
-8. **Keyboard help is a hint, in full sentences**: "Enter adds a note, Shift+Enter a new line. Tab moves between notes."
+7. **Sentence case for text, uppercase only for small labels** (a section mark such as CHECKLISTS, ACTIVITY, UNDER IT). No exclamation marks, no emoji, no jokes.
+8. **Keyboard help is a hint, in full sentences**: "Tab: the next row. Enter: a new paragraph. Highlight words to note something on them."
 
 ## Real strings
 
 | Where | Text |
 |---|---|
-| Dash | "Writer Dashboard"; tabs Schedule, Readers, Scratchpad, Project; Help and Settings in the header |
-| Dash, empty | "Nothing here yet." "No projects yet. Create one below." "No notes yet. Add one to jot down a thought." |
-| Search, no match | "Nothing matches." |
-| A tab at Max | "Pick a tab above to open it." |
-| Project | the project's name; tabs Plot, Outline, Draft, Review; Help and Settings in the header |
-| Plot, empty | "No categories yet." "None yet: the admin sets up the categories of Character, and you add plotlines under them." "Loading plot…" |
+| Bookcase | "Schedule" · "New project title" · "Help" · "Writer settings" · "No sessions planned. Plan them in Project settings." · "Nothing yet. What you write, plot and tick off is listed here." |
+| Open shelf | "Plotting" "Outlining" "Drafting" "Reading" · "Search the project" · "Close the project" |
+| Plot | "Search the plot" · "Only what touches this chapter" · "In your own order. Press for A to Z" · "No plots of your own yet. Start with a category, or a preset." · "Not assigned yet" · "Nothing matches." |
 | Choice fields | "Add option…" · "Add the options to choose from." · "No options yet. Add them on the node that defines this field." · "That option is there already." · "This plotline" · "A field keeps its kind once it has values." · "Untick Fantasy? Its 2 places go too." · "Remove Fantasy? 2 answers use it and 2 places go." |
-| Plotpoints | "Drop one on a scene or a moment to place it there, on a sentence to pin it." · "No plotpoints yet: add them in the Plot." · "Take this placement away" · "Pin a plotpoint here…" |
-| Outline | "+ Series" "+ Book" · "+ Arc" "+ Chapter" · "No books yet. Add a book or a series to begin." · "Goals and deadlines" · "None chosen for this book yet: choose them with the pencil." · "Delete Book 2 and everything in it?" |
-| Cards | "+ Act" "+ Scene" "+ Moment" · "Drag to reorder" · "Moment synopsis" · "Act title" |
-| Draft | "Outline" · "Items in this chapter" · "Write some draft text to review it" · "Draft freely, no outline needed…" · "Make chapters" · "Not tied to any chapter: notes, passages and scraps for the book." |
-| Draft, empty | "Nothing outlined yet. Draft freely below, or add acts, scenes and moments in the Outline." "Pick a chapter in the outline pane to draft it, or a book to draft freely for it." |
-| Formatted copy | "Click a sentence to flag it, then a word in it: the word, its phrase, its clause, the sentence." · "Click a sentence, then click the hearts in the left margin. Each click raises the reaction one level; a fourth click clears it." · "Published 4 Jan, a saved copy (read-only)" (WUI v2) |
-| Flag pane | "Flag" · "Plot linked here" · "Outline holding it" · "What to come back to" · "Flag it" · "No flags on this sentence or on what holds it yet." |
-| Review | "Review what the Draft has open" · "Book revision history/passes" · "Open · 3" · "No flags on this chapter yet: flag it from its formatted copy." · "Nothing to review here yet." |
-| Reactions | "Like, level 1. Click to change." "Dislike, level 0. Click to change." |
-| Tiles | "Drag to move this tile" |
+| Outline | "Book 1", "Chapter 4", "Scene 2" over the working title · "Idea" "Outlined" "Drafted" "Revised" |
+| Draft | "Choose a book or a chapter in the Outline, or a book here." · "Write here." · "It was written before there was anything lower to keep it in." · "Cut into 3 scenes." with "Put it back" · "The text is in one piece again." |
+| Notes on words | "A note to yourself." · "For the reader: its number follows the sentence, its words are at the foot." · "Pin a plotpoint…" · "Resolved" |
+| Analysis | "Read this text over" · "It runs only when you press it." · "The text has changed since this was counted." |
+| Reactions | "Like, 3 of 3" · "Dislike, 1 of 3" |
+| Refusing | "Take its plotpoints off the outline first" · "There is more in these rows now, so they stay as they are." |
 | Saving | "Unsaved changes" · "Saving…" · "Save failed" · the time of the last save · "Last saved at 4:12 PM" · "No changes saved yet" · "Restore the last saved version" · "Nothing to restore: no unsaved changes" |
-| Help | the level's articles from the Resources builder, else a short default: "The Dash is your desk across every project: the schedule (goals, shifts, the backlog, activity and analytics) and a scratchpad. Pick a tab to open it; at full size each tab opens as a tile." |
+| Help | the articles of the component in use from the Resources builder, else a short default |
 
 ## Names that never change
 
-The levels are **Dash** and **Project**, and the project's consoles **Plot**, **Outline**, **Draft** and **Review**; the sizes are **Min**, **Mid** and **Max**; the zones are **Dawn**, **Day**, **Dusk** and **Night**; a user's four colours are **theme**, **accent**, **alert** and **accent 2**. A chapter is written in the **Draft** and read back in Review's **Formatted copy**, whose tools are **Reaction**, **Flag**, **Footnote** and **Export**; a flag's kinds are **Review**, **Add**, **Remove**, **Merge**, **Change**, **Simplify** and **Expand**.
+The Writer is a **bookcase** of **shelves**; a shelf's components are **Project settings**, **Outline**, **Plot**, **Draft** and **Scratchpad**, each *hidden*, *mini* or *max*; the arrangements are **Plotting**, **Outlining**, **Drafting** and **Reading**; the zones are **Dawn**, **Day**, **Dusk** and **Night**; a user's four colours are **theme**, **accent**, **alert** and **accent 2**. A plotline is *relevant* to a chapter; a plotpoint is *assigned* to it and *pinned* to a sentence. A revision's kinds are **Review**, **Add**, **Remove**, **Merge**, **Change**, **Simplify** and **Expand**. A chapter is *idea*, *outlined*, *drafted* or *revised*.

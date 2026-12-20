@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from . import bookcase_rules, project_store as store
+from . import project_store as store
 from .footnotes import chapter_footnotes
 from .schema import OutlineNode, PreviewFormat, ProjectFile
 
@@ -200,10 +200,10 @@ def _chapter(pf: ProjectFile, by_parent: dict[str | None, list[OutlineNode]], no
 
 
 def _look(pf: ProjectFile, book: OutlineNode | None) -> PreviewFormat:
-    """How a book's text is laid out: as it says, else as the project does, else plainly (in the bookcase as its page is while it is written:
-    frontend/.../bookcase/draft/pageFormat.ts)."""
+    """How a book's text is laid out: as it says, else as the project does, else plainly, as its page is while it is written
+    (frontend/.../bookcase/draft/pageFormat.ts)."""
     own = (book.previewFormat if book is not None else None) or pf.index.settings.draftFormat
-    return own or (PreviewFormat(textAlign="left", paragraphIndentSpaces=6) if bookcase_rules.enabled() else PreviewFormat())
+    return own or PreviewFormat(textAlign="left", paragraphIndentSpaces=6)
 
 
 def _book(pf: ProjectFile, by_parent: dict[str | None, list[OutlineNode]], node: OutlineNode, only_chapter: str | None = None) -> Book:

@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from app.storage import revision_flags
 from app.storage.schema import FlagPassage, NodeFlag, RevisionFlag
 
+pytestmark = pytest.mark.usefixtures("starting_book")
+
 KINDS = ["review", "add", "remove", "merge", "change", "simplify", "expand"]
 
 

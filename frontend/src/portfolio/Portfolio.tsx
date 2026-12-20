@@ -19,7 +19,7 @@ import '../feedback/feedback.scss'
 import '../schedule/roleSchedule.scss'
 import './portfolio.scss'
 
-// UUI Account › Portfolio (U7): learning progress only (the books are on the Writer's Dash). What each course built, the courses and how far
+// UUI Account › Portfolio (U7): learning progress only (the books are on the Writer's shelves). What each course built, the courses and how far
 // along each is, the quizzes, tests and exams with their latest scores, a certificate for each course finished, and the work done each week. A
 // writing course's project takes an empty shelf when the course is complete; with none free, the course-shelf dialog asks what to do.
 
@@ -210,7 +210,7 @@ export default function Portfolio() {
             </div>
             <p className="fbMuted">Time learning, counted in 10-minute blocks with activity: on Learning’s pages and in its checks, and in a course’s project in the Writer.</p>
           </section>
-          <p className="fbMuted">Books you write are not here: their progress is on the Writer’s Dash. Learning itself is finished in phase 2; Portfolio reads what Learning keeps today.</p>
+          <p className="fbMuted">Books you write are not here: their progress is on their shelf in the Writer. Learning itself is finished in phase 2; Portfolio reads what Learning keeps today.</p>
         </div>
       </div>
 

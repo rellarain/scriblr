@@ -1,0 +1,55 @@
+# Plot: the tree, the node and the square
+
+The Plot tile at max is the plot tree on the left and the chosen node, open to change, on the right. At mini the node fills the tile as a card to read, with an edit button.
+
+Code: `writer/bookcase/plot/`: `PlotTile.tsx`, `PlotTree.tsx`, `NodePane.tsx`, `assignTool.tsx`, `assigning.ts` (the rules), `Threads.tsx`, `WorldCard.tsx`, `plot.scss`; the node's fields are the Writer's own editors (`writer/FieldBlocks.tsx`, `PlotChipField.tsx`).
+
+## The tree `.bkTree`
+
+The writer's own categories come first, in a part with no name that never folds; the six elements (Character, Items, Setting, Style, Conflict, Theme) are under them, or over them by the swap button. A row is its node's colour with a stripe for each level above it, its **+** (what can go under it), its grip, and, on a plotline or a plotpoint, its square.
+
+Above the tree: search, + Category, + Preset, *All / Assigned / Not assigned*, then switches for what matters here only, descriptions, keywords and links, plotpoints, and the order; and a dot for each level that folds it.
+
+## The square `.bkSq`
+
+A plotline's and a plotpoint's square says how many places it is assigned to: a solid edge with a number, a dashed one with 0.
+
+- **Dragged** onto the Outline, a spine or a sentence of the Draft, it assigns the node there. Places that take it are outlined as it passes (`.bkDrop`, `.bkDropOver`).
+- **Pressed**, it turns the alert colour, lights every place it is in (`.bkLit`), and lists them, each with an X, with *Assign to…* for the keyboard.
+
+Plotlines go on books, arcs and chapters, and reach what is inside them; a lower node can switch one off. Plotpoints go on a chapter or its lowest used level, and follow when a level is added or taken away.
+
+## Threads `.bkThreads`
+
+At max the tile can show the plotlines as rows across the chosen book's chapters, a dot for each plotpoint. Two or more chapters in a row without one, after the first, are hatched as quiet. With an element chosen it is that element's grid, so *Character* is the cast by chapter.
+
+## The node
+
+The node's colour on its head, with what it is in as chips over it. Read, it is its words, its keywords, its links and its plotpoints with where each is. Open to change, top to bottom:
+
+- **Title, colour, description.** The description is as tall as its text. A locked node (the admin's) says so and shows them as text.
+- **Keywords and links** (`PlotChipField.tsx`, `.wrChipField`): one row of chips and one box. What is typed is a keyword; text that starts with **@** searches the plot and links what is chosen. The node's name is always its first keyword: outlined, not removable. A link chip is a keyword chip in the linked node's hue, its title opens that node, and its x asks first, because the link leaves both ends.
+- **Fields** (`FieldBlocks.tsx`, `.wrFieldSet`): a node's own fields, loose or in named **fieldsets** that fold, then those it takes from its cluster, subcategory, category and element, under their names. Fields and sets are put in order by their grip; the others slide out of the way.
+- **Kinds of field** (`ChoiceFields.tsx`): a list of plotpoints (the usual one), a multi-select, a dropdown or a short text. A field keeps its kind once it has values. A choice answered on the category is shown over the plotline's own answer, and is changed there.
+- **A plotpoint's card** (`PlotValueCard.tsx`, `.wrValueHead`): where it belongs in small capitals, its title and its description, its **square** at the right, and under them where it is assigned in words. Its grip moves it to another field. One that comes from a category is a reference: its title and description are locked, and the plotline adds a description of its own. It can be deleted only when it is assigned nowhere.
+- **Under it**: the nodes in it as chips in their own colours, and a button for each kind that can be added.
+
+A character's, an item's or a place's plotline has two parts at max: its own tools ([Characters](../Characters/README.md), [Items](../Items/README.md), [Maps](../Maps/README.md)) and its plotpoints. At mini a read-only card of it stands over its words (`WorldCard.tsx`).
+
+## The elements
+
+Each of the six elements is a node too: the admin's description, keywords and fields on it are locked, with the writer's own beside them ([Plot presets](../PlotPresets/README.md)). Every plotline under an element answers its fields.
+
+## Awareness
+
+On a plotpoint at the lowest level in use, an eye says who knows of it there: *Front-stage* (the audience and the characters), *Back-stage* (the audience only), *Mid-stage* (the characters only) or *Off-stage* (neither) (`AwarenessEye.tsx`, `awareness.ts`); a press goes to the next. A whole chapter has none.
+
+## Tokens
+
+A category, a subcategory and a cluster are the level fill of their hue at the three saturation tiers, with white text; a plotline is its category's lighter colour with the zone's ink; the stripes at a row's left are 4px each (`nodeLook`, `plotCardColors.ts`; audited as *Plot colours*). The square is the row's own ink; pressed, `--bk-hot` with `--bk-on-hot`.
+
+## Don't
+
+- Don't show a plotline that does not matter to the chosen chapter in colour: it is drawn without it.
+- Don't put a plotpoint on a book or an arc: it has no place in the text there.
+- Don't give a node a window: at max it is beside the tree, at mini it fills the tile.

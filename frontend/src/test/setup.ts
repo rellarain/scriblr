@@ -8,7 +8,6 @@ import { __resetCastForTests } from '../assets/Interfaces/writer/characters/cast
 import { __resetItemsForTests } from '../assets/Interfaces/writer/items/itemStore'
 import { __resetItemKindsForTests } from '../assets/Interfaces/writer/items/itemKinds'
 import { __resetItemWritesForTests } from '../assets/Interfaces/writer/items/itemWrites'
-import { __resetChapterTextsForTests } from '../assets/Interfaces/writer/items/chapterTexts'
 import { __resetCharacterLibraryForTests } from '../assets/Interfaces/writer/characters/creator/libraryStore'
 import { __resetPlacesForTests } from '../assets/Interfaces/writer/maps/placesStore'
 import { __resetBiomesForTests } from '../assets/Interfaces/writer/maps/mapBiomes'
@@ -53,7 +52,6 @@ afterEach(() => {
   __resetItemsForTests()
   __resetItemKindsForTests()
   __resetItemWritesForTests()
-  __resetChapterTextsForTests()
   __resetCharacterLibraryForTests()
   __resetWorldLinksForTests()
   __resetWorldNavForTests()

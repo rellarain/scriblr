@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { OutlineNode, PlotNode } from '../../../../api/types'
 import { buildChildIndex } from '../outlineTree'
 import { pointsByTarget } from '../plotPlacement'
-import { stat, structureOfBook } from './outlineModel'
+import { structureOfBook } from './outlineModel'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order = 0, over: Partial<OutlineNode> = {}): OutlineNode =>
   ({ id, kind, parentId, order, title: id, synopsis: '', draftRef: null, ...over } as OutlineNode)
@@ -52,14 +52,7 @@ describe('structureOfBook', () => {
   })
 })
 
-describe('stat', () => {
-  it('counts in the singular for one and the plural otherwise', () => {
-    expect([stat(0, 'act'), stat(1, 'act'), stat(2, 'act')]).toEqual(['0 acts', '1 act', '2 acts'])
-  })
-})
-
 describe('plotpoints', () => {
-  const outlineById = new Map(tree.map(n => [n.id, n]))
   const on = (targetId: string, awareness: 'front' | null = null, id = `at-${targetId}`) => ({ id, targetId, paragraphIndex: null, awareness })
   const points = [
     point('loose', { order: 2 }), point('first', { order: 1 }),

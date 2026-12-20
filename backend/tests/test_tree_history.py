@@ -1,4 +1,7 @@
+import pytest
 from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 
 def _make_project(client: TestClient, title: str = "History Test") -> tuple[str, dict]:

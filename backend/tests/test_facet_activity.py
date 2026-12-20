@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.storage import facet_activity as fa_mod
@@ -12,6 +13,8 @@ from app.storage.schema import (
     ProjectFile,
     RevisionFlag,
 )
+
+pytestmark = pytest.mark.usefixtures("starting_book")
 
 NOW = datetime(2026, 10, 31, 14, 25, tzinfo=timezone.utc)
 

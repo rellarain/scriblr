@@ -66,14 +66,6 @@ export function usePlaces(id: string | null): PlacesView {
   return cached.view
 }
 
-// What a scene's stored location is: a place of the project (`mapId/placeId`), or old text that was typed before places existed.
-export function describeLocation(value: string, byKey: Map<string, MapPlace>): { kind: 'none' } | { kind: 'place'; place: MapPlace } | { kind: 'old'; text: string } {
-  const text = value.trim()
-  if (text === '') return { kind: 'none' }
-  const place = byKey.get(text)
-  return place ? { kind: 'place', place } : { kind: 'old', text }
-}
-
 // Whether a stored location has the shape of a place key (so a text that was typed is not mistaken for one that is gone).
 export const looksLikePlaceKey = (value: string) => /^map_[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(value.trim())
 

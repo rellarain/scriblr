@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { PlotNode } from '../../../api/types'
 import { __resetSettingsForTests } from '../../../settings/settingsStore'
 import { hueDelta, wrapHue } from '../../../theme/bookColors'
-import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../test/workspaceBackend'
+import { nodeHue, outlineNode, placing, plotNode, projectHue, projectIndex, standInBackend } from '../../../test/workspaceBackend'
 import { useWriterWorkspace } from './useWriterWorkspace'
 
 // The outline's editing actions through the workspace hook: what each one does to the tree, what it does to the plot that points into it,
@@ -30,7 +30,7 @@ beforeEach(() => {
 
 // The fixture's book stands in a series, whose range (90 until another is chosen) caps the book's: a test of a book's wider range first opens the
 // series to 360 (it keeps the project's hue as its own, so the book is still measured from the project's).
-const freeSeries = (result: { current: ReturnType<typeof useWriterWorkspace> }) => act(() => { result.current.setNodeHueRange('s1', 360) })
+const freeSeries = (result: { current: ReturnType<typeof useWriterWorkspace> }) => act(() => { nodeHue(result.current, 's1').onRange(360) })
 
 async function opened() {
   const backend = standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: PLOT } })
@@ -39,7 +39,7 @@ async function opened() {
   await act(async () => { await hook.result.current.openProject('p1') })
   await waitFor(() => expect(hook.result.current.outlineStatus).toBe('idle'))
   const ids = () => hook.result.current.outlineNodes.map(n => n.id)
-  const childIds = (parentId: string | null) => (hook.result.current.childrenByParentId.get(parentId) ?? []).map(n => n.id)
+  const childIds = (parentId: string | null) => hook.result.current.outlineNodes.filter(n => n.parentId === parentId).sort((a, b) => a.order - b.order).map(n => n.id)
   const get = (id: string) => hook.result.current.outlineNodes.find(n => n.id === id)
   const point = () => hook.result.current.plotNodes.find(n => n.id === 'point')
   return { ...hook, backend, ids, childIds, get, point }
@@ -85,31 +85,6 @@ describe('useWriterWorkspace: free drafts and Make chapters (R5)', () => {
     act(() => { result.current.addOutlineNode(null, 'moment', { id: 'free-x', freeDraft: true, order: -1 }) })
     expect(get('free-x')).toMatchObject({ kind: 'moment', parentId: null, freeDraft: true })
     expect(childIds(null)).toContain('free-x')
-  })
-
-  it('makes a book with a chapter for each part, each holding its free draft under the id given, as one step', async () => {
-    const { result, get, childIds } = await opened()
-    let made = { bookId: '', chapterIds: [] as string[] }
-    act(() => { made = result.current.addBookOfChapters('Harbor', [{ title: 'The Pier', momentId: 'fm1' }, { title: 'The Fire', momentId: 'fm2' }]) })
-    expect(get(made.bookId)).toMatchObject({ kind: 'book', parentId: null, title: 'Harbor' })
-    expect(childIds(made.bookId)).toEqual(made.chapterIds)
-    expect(made.chapterIds.map(id => get(id)?.title)).toEqual(['The Pier', 'The Fire'])
-    expect(get('fm1')).toMatchObject({ kind: 'moment', parentId: made.chapterIds[0], freeDraft: true })
-    expect(get('fm2')).toMatchObject({ kind: 'moment', parentId: made.chapterIds[1], freeDraft: true })
-    act(() => { result.current.history.undo('outline') })
-    expect(get(made.bookId)).toBeUndefined()
-    expect(get('fm1')).toBeUndefined()
-  })
-
-  it('opens a chapter made in the same step with its book (Make chapters opens the first at once)', async () => {
-    const { result } = await opened()
-    let made = { bookId: '', chapterIds: [] as string[] }
-    act(() => {
-      made = result.current.addBookOfChapters('Harbor', [{ title: 'The Pier', momentId: 'fm1' }])
-      result.current.openChapter(made.chapterIds[0])
-    })
-    expect(result.current.activeChapterId).toBe(made.chapterIds[0])
-    expect(result.current.activeBook?.id).toBe(made.bookId)
   })
 })
 
@@ -164,31 +139,21 @@ describe('useWriterWorkspace: changing the outline', () => {
     expect(get('b1')?.parentId).toBeNull()
     expect(childIds(null)).toEqual(['b1'])
   })
-
-  it('flags a node and clears the flag when the same one is chosen again', async () => {
-    const { result, get } = await opened()
-    act(() => { result.current.toggleNodeFlag('c1', 'review') })
-    expect(get('c1')?.flag).toEqual({ type: 'review', note: '' })
-    act(() => { result.current.toggleNodeFlag('c1', 'change') })
-    expect(get('c1')?.flag?.type).toBe('change')
-    act(() => { result.current.toggleNodeFlag('c1', 'change') })
-    expect(get('c1')?.flag).toBeNull()
-  })
 })
 
 describe('useWriterWorkspace: colour', () => {
   it('sets a chapter\'s colour, and leaves a moment without one', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.setNodeHue('c1', 200.4) })
+    act(() => { nodeHue(result.current, 'c1').onChange(200.4) })
     expect(typeof get('c1')?.themeHue).toBe('number')
     const before = result.current.outlineNodes
-    act(() => { result.current.setNodeHue('m1', 200) })
+    act(() => { nodeHue(result.current, 'm1').onChange(200) })
     expect(result.current.outlineNodes).toBe(before)
   })
 
   it('sets the project\'s colour, sends it with the other settings, and keeps what it holds inside its window', async () => {
     const { result, backend } = await opened()
-    act(() => { result.current.setProjectHue(120.4) })
+    act(() => { projectHue(result.current).onChange(120.4) })
     expect(result.current.projectHue).toBe(120)
     expect(result.current.activeProject?.settings.themeHue).toBe(120)
     await act(async () => { await result.current.saveNow() })
@@ -199,11 +164,11 @@ describe('useWriterWorkspace: colour', () => {
 describe('useWriterWorkspace: a plotpoint placed in what is deleted', () => {
   const targets = (point: PlotNode | undefined) => (point?.placements ?? []).map(p => [p.targetId, p.awareness])
 
-  it('has the placement go back to the chapter when its moment is deleted', async () => {
+  it('has the placement go up to what its moment was in when that is the lowest level now', async () => {
     const { result, point } = await opened()
     expect(targets(point())).toEqual([['m1', 'front']])
     act(() => { result.current.deleteOutlineNode('m1') })
-    expect(targets(point())).toEqual([['c1', null]])
+    expect(targets(point())).toEqual([['a1', 'front']])
   })
 
   it('has the placement go back to the chapter when the act around its moment is deleted', async () => {
@@ -237,9 +202,9 @@ describe('useWriterWorkspace: a plotpoint placed in several places, one of them 
     return { ...hook, backend, targets: () => (hook.result.current.plotNodes.find(n => n.id === 'point')?.placements ?? []).map(p => p.targetId) }
   }
 
-  it('is placed on the chapter once when its moment goes and it is already there, and keeps its other places', async () => {
+  it('is placed on the chapter once when the act it is in goes and it is already there, and keeps its other places', async () => {
     const { result, targets } = await openedTwice()
-    act(() => { result.current.deleteOutlineNode('m1') })
+    act(() => { result.current.deleteOutlineNode('a1') })
     expect(targets()).toEqual(['c1', 'c2'])
   })
 
@@ -289,7 +254,7 @@ describe('useWriterWorkspace: saving the outline', () => {
     await act(async () => { await result.current.saveNow() })
     expect(backend.saved.outline).toHaveLength(2)
     expect(backend.saved.plot).toHaveLength(plotSaves + 1)
-    expect(backend.saved.plot.at(-1)?.find(n => n.id === 'point')?.placements?.map(p => p.targetId)).toEqual(['c1'])
+    expect(backend.saved.plot.at(-1)?.find(n => n.id === 'point')?.placements?.map(p => p.targetId)).toEqual(['a1'])
   })
 
   it('reports a failed save and keeps the edit for the next try', async () => {
@@ -302,12 +267,11 @@ describe('useWriterWorkspace: saving the outline', () => {
     await act(async () => { await result.current.openProject('p1') })
     act(() => { result.current.updateOutlineNode('c1', { title: 'Changed' }) })
     await act(async () => { await result.current.saveNow() })
-    expect(result.current.saveError).toBeTruthy()
     expect(result.current.saveStatus.state).toBe('error')
 
     failing = false
     await act(async () => { await result.current.saveNow() })
-    expect(result.current.saveError).toBeUndefined()
+    expect(result.current.saveStatus.state).not.toBe('error')
     expect(backend.saved.outline.at(-1)?.find(n => n.id === 'c1')?.title).toBe('Changed')
   })
 })
@@ -329,28 +293,28 @@ describe('useWriterWorkspace: colour ranges', () => {
   it('holds a book within 90 degrees of the project, and a chapter within 30 of its book', async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
-    act(() => { result.current.setNodeHue('b1', project + 180) })
+    act(() => { nodeHue(result.current, 'b1').onChange(project + 180) })
     expect(get('b1')?.themeHue).toBe(wrapHue(project + 90))
-    act(() => { result.current.setNodeHue('b1', project + 40) })
+    act(() => { nodeHue(result.current, 'b1').onChange(project + 40) })
     expect(get('b1')?.themeHue).toBe(wrapHue(project + 40))
-    act(() => { result.current.setNodeHue('c1', project + 40 + 100) })
+    act(() => { nodeHue(result.current, 'c1').onChange(project + 40 + 100) })
     expect(get('c1')?.themeHue).toBe(wrapHue(project + 40 + 30))
   })
 
   it('does not accept a colour for an act, a scene or a moment (they show their chapter\'s)', async () => {
     const { result } = await opened()
     const before = result.current.outlineNodes
-    act(() => { result.current.setNodeHue('a1', 200) })
-    act(() => { result.current.setNodeHueRange('m1', 60) })
+    act(() => { nodeHue(result.current, 'a1').onChange(200) })
+    act(() => { nodeHue(result.current, 'm1').onRange(60) })
     expect(result.current.outlineNodes).toBe(before)
   })
 
   it('moves only what is under the node it changes: a colour already outside its range elsewhere stays until its parent changes', async () => {
     const { result, get } = await opened()
     act(() => { result.current.updateOutlineNode('c2', { themeHue: 200 }) }) // far from its book's colour
-    act(() => { result.current.setNodeHue('c1', 40) })
+    act(() => { nodeHue(result.current, 'c1').onChange(40) })
     expect(get('c2')?.themeHue).toBe(200)
-    act(() => { result.current.setNodeHue('b1', 50) }) // now its parent changes: c2 is pulled within 30 of it
+    act(() => { nodeHue(result.current, 'b1').onChange(50) }) // now its parent changes: c2 is pulled within 30 of it
     expect(get('c2')?.themeHue).toBe(80)
   })
 
@@ -358,15 +322,15 @@ describe('useWriterWorkspace: colour ranges', () => {
     const { result, get, backend } = await opened()
     const project = result.current.projectHue
     expect(result.current.hueSliderOf(get('s1')!)).toMatchObject({ inherit: true, hue: project, centre: project, range: 90, maxRange: 360 })
-    act(() => { result.current.setNodeHue('s1', project + 60) })
+    act(() => { nodeHue(result.current, 's1').onChange(project + 60) })
     expect(get('s1')?.themeHue).toBe(wrapHue(project + 60))
     expect(result.current.levelHueOf(get('b1')!)).toBe(wrapHue(project + 60)) // its book inherits it
     expect(result.current.hueSliderOf(get('b1')!)).toMatchObject({ centre: wrapHue(project + 60), maxRange: 90 })
-    act(() => { result.current.setNodeHue('s1', project + 170) })
+    act(() => { nodeHue(result.current, 's1').onChange(project + 170) })
     expect(get('s1')?.themeHue).toBe(wrapHue(project + 90))
     await act(async () => { await result.current.saveNow() })
     expect(backend.saved.outline.at(-1)?.find(n => n.id === 's1')?.themeHue).toBe(wrapHue(project + 90))
-    act(() => { result.current.setNodeInherit('s1', true) })
+    act(() => { nodeHue(result.current, 's1').onInherit(true) })
     expect(get('s1')?.themeHue).toBeNull()
     expect(result.current.levelHueOf(get('b1')!)).toBe(project)
   })
@@ -374,7 +338,7 @@ describe('useWriterWorkspace: colour ranges', () => {
   it("starts a new series at a hue in its range spread away from the other series', and a new book in it at the series' colour", async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
-    act(() => { result.current.setNodeHue('s1', project + 90) })
+    act(() => { nodeHue(result.current, 's1').onChange(project + 90) })
     let id = ''
     act(() => { id = result.current.addOutlineNode(null, 'series') })
     const hue = get(id)?.themeHue as number
@@ -390,34 +354,34 @@ describe('useWriterWorkspace: the range and inherit of a colour', () => {
   it('records the range a node chose, held to its parent\'s, and lowers the ranges under a parent that is narrowed', async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
-    act(() => { result.current.setNodeHueRange('b1', 180) })
+    act(() => { nodeHue(result.current, 'b1').onRange(180) })
     expect(get('b1')?.hueRange).toBe(90) // held to its series' range
     freeSeries(result)
-    act(() => { result.current.setNodeHueRange('b1', 90) })
-    act(() => { result.current.setNodeHueRange('c1', 120) })
+    act(() => { nodeHue(result.current, 'b1').onRange(90) })
+    act(() => { nodeHue(result.current, 'c1').onRange(120) })
     expect(get('c1')?.hueRange).toBe(90) // the book's own range is 90 until it chooses another
-    act(() => { result.current.setNodeHueRange('b1', 180) })
+    act(() => { nodeHue(result.current, 'b1').onRange(180) })
     expect(get('b1')?.hueRange).toBe(180)
-    act(() => { result.current.setNodeHueRange('c1', 120) })
+    act(() => { nodeHue(result.current, 'c1').onRange(120) })
     expect(get('c1')?.hueRange).toBe(120)
-    act(() => { result.current.setNodeHue('c1', project + 110) })
+    act(() => { nodeHue(result.current, 'c1').onChange(project + 110) })
     expect(get('c1')?.themeHue).toBe(wrapHue(project + 110))
-    act(() => { result.current.setNodeHueRange('b1', 60) })
+    act(() => { nodeHue(result.current, 'b1').onRange(60) })
     expect(get('c1')?.hueRange).toBe(60)
     expect(get('c1')?.themeHue).toBe(wrapHue(project + 60))
-    expect(result.current.levelRangeOf(get('c1')!)).toBe(60)
+    expect(nodeHue(result.current, 'c1').range).toBe(60)
   })
 
   it('pulls a node\'s own hue into a narrower window of its parent, and never moves it for a wider one', async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
     freeSeries(result)
-    act(() => { result.current.setNodeHueRange('b1', 120) })
-    act(() => { result.current.setNodeHue('b1', project + 100) })
+    act(() => { nodeHue(result.current, 'b1').onRange(120) })
+    act(() => { nodeHue(result.current, 'b1').onChange(project + 100) })
     expect(get('b1')?.themeHue).toBe(wrapHue(project + 100))
-    act(() => { result.current.setNodeHueRange('b1', 60) })
+    act(() => { nodeHue(result.current, 'b1').onRange(60) })
     expect(get('b1')?.themeHue).toBe(wrapHue(project + 60))
-    act(() => { result.current.setNodeHueRange('b1', 180) })
+    act(() => { nodeHue(result.current, 'b1').onRange(180) })
     expect(get('b1')?.themeHue).toBe(wrapHue(project + 60))
   })
 
@@ -425,31 +389,31 @@ describe('useWriterWorkspace: the range and inherit of a colour', () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
     freeSeries(result)
-    act(() => { result.current.setNodeHueRange('b1', 360) })
-    act(() => { result.current.setNodeHueRange('c1', 180) })
-    act(() => { result.current.setNodeHue('c1', project + 170) })
-    act(() => { result.current.setNodeHue('b1', project + 60) })
+    act(() => { nodeHue(result.current, 'b1').onRange(360) })
+    act(() => { nodeHue(result.current, 'c1').onRange(180) })
+    act(() => { nodeHue(result.current, 'c1').onChange(project + 170) })
+    act(() => { nodeHue(result.current, 'b1').onChange(project + 60) })
     expect(get('c1')?.themeHue).toBe(wrapHue(project + 170))
   })
 
   it('turns Inherit on (no own colour, it follows the parent) and off (the hue it showed becomes its own)', async () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
-    act(() => { result.current.setNodeHue('c1', project + 20) })
+    act(() => { nodeHue(result.current, 'c1').onChange(project + 20) })
     expect(result.current.hueSliderOf(get('c1')!).inherit).toBe(false)
-    act(() => { result.current.setNodeInherit('c1', true) })
+    act(() => { nodeHue(result.current, 'c1').onInherit(true) })
     expect(get('c1')?.themeHue).toBeNull()
     expect(result.current.hueSliderOf(get('c1')!)).toMatchObject({ inherit: true, hue: result.current.levelHueOf(get('b1')!) })
-    act(() => { result.current.setNodeHue('b1', project + 40) })
+    act(() => { nodeHue(result.current, 'b1').onChange(project + 40) })
     expect(result.current.levelHueOf(get('c1')!)).toBe(wrapHue(project + 40)) // it follows
-    act(() => { result.current.setNodeInherit('c1', false) })
+    act(() => { nodeHue(result.current, 'c1').onInherit(false) })
     expect(get('c1')?.themeHue).toBe(wrapHue(project + 40))
   })
 
   it('lets a book inherit the project\'s colour too, and clears an old hex colour so it does not come back', async () => {
     const { result, get } = await opened()
-    act(() => { result.current.setNodeHue('b1', 10) })
-    act(() => { result.current.setNodeInherit('b1', true) })
+    act(() => { nodeHue(result.current, 'b1').onChange(10) })
+    act(() => { nodeHue(result.current, 'b1').onInherit(true) })
     expect(get('b1')?.themeHue).toBeNull()
     expect(get('b1')?.color).toBeNull()
     expect(result.current.levelHueOf(get('b1')!)).toBe(result.current.projectHue)
@@ -458,9 +422,9 @@ describe('useWriterWorkspace: the range and inherit of a colour', () => {
   it('has no Inherit at a range of 360 (it keeps the hue it showed as its own), and refuses it', async () => {
     const { result, get } = await opened()
     freeSeries(result)
-    act(() => { result.current.setNodeHueRange('b1', 360) })
+    act(() => { nodeHue(result.current, 'b1').onRange(360) })
     expect(get('b1')?.themeHue).toBe(result.current.projectHue)
-    act(() => { result.current.setNodeInherit('b1', true) })
+    act(() => { nodeHue(result.current, 'b1').onInherit(true) })
     expect(get('b1')?.themeHue).toBe(result.current.projectHue)
     expect(result.current.hueSliderOf(get('b1')!)).toMatchObject({ inherit: false, range: 360 })
   })
@@ -469,7 +433,7 @@ describe('useWriterWorkspace: the range and inherit of a colour', () => {
     const { result, get } = await opened()
     expect(result.current.hueSliderOf(get('b1')!).maxRange).toBe(90) // its series'
     freeSeries(result)
-    act(() => { result.current.setNodeHueRange('b1', 120) })
+    act(() => { nodeHue(result.current, 'b1').onRange(120) })
     expect(result.current.hueSliderOf(get('c1')!).maxRange).toBe(120)
     expect(result.current.hueSliderOf(get('b1')!).maxRange).toBe(360)
     expect(result.current.hueSliderOf(get('s1')!).maxRange).toBe(360) // the project's
@@ -480,52 +444,52 @@ describe('useWriterWorkspace: the project\'s own range and inherit', () => {
   it('follows the app theme\'s hue while it inherits, and holds a hue it chooses within its range of that', async () => {
     const { result } = await opened()
     const app = result.current.appHue
-    act(() => { result.current.setProjectHueRange(60) })
-    expect(result.current.projectRange).toBe(60)
+    act(() => { projectHue(result.current).onRange(60) })
+    expect(projectHue(result.current).range).toBe(60)
     expect(Math.abs(hueDelta(app, result.current.projectHue))).toBeLessThanOrEqual(60)
-    act(() => { result.current.setProjectHue(app + 170) })
+    act(() => { projectHue(result.current).onChange(app + 170) })
     expect(result.current.projectHue).toBe(wrapHue(app + 60))
-    act(() => { result.current.setProjectInherit(true) })
+    act(() => { projectHue(result.current).onInherit(true) })
     expect(result.current.activeProject?.settings.hueInherit).toBe(true)
     expect(result.current.projectHue).toBe(app)
-    expect(result.current.projectHueSlider()).toMatchObject({ inherit: true, hue: app, centre: app, range: 60 })
-    act(() => { result.current.setProjectInherit(false) })
+    expect(projectHue(result.current)).toMatchObject({ inherit: true, hue: app, centre: app, range: 60 })
+    act(() => { projectHue(result.current).onInherit(false) })
     expect(result.current.activeProject?.settings.hueInherit).toBe(false)
     expect(result.current.activeProject?.settings.themeHue).toBe(app)
   })
 
   it('starts at 360, which has no Inherit; picking a colour turns it off', async () => {
     const { result } = await opened()
-    act(() => { result.current.setProjectInherit(true) })
+    act(() => { projectHue(result.current).onInherit(true) })
     expect(result.current.activeProject?.settings.hueInherit).toBeFalsy() // the project starts at 360: nothing to follow
-    act(() => { result.current.setProjectHueRange(180) })
-    act(() => { result.current.setProjectInherit(true) })
+    act(() => { projectHue(result.current).onRange(180) })
+    act(() => { projectHue(result.current).onInherit(true) })
     expect(result.current.activeProject?.settings.hueInherit).toBe(true)
-    act(() => { result.current.setProjectHue(result.current.appHue + 100) })
+    act(() => { projectHue(result.current).onChange(result.current.appHue + 100) })
     expect(result.current.activeProject?.settings.hueInherit).toBe(false)
-    act(() => { result.current.setProjectInherit(true) })
+    act(() => { projectHue(result.current).onInherit(true) })
     expect(result.current.activeProject?.settings.hueInherit).toBe(true)
-    act(() => { result.current.setProjectHueRange(360) })
+    act(() => { projectHue(result.current).onRange(360) })
     expect(result.current.activeProject?.settings.hueInherit).toBe(false) // 360 keeps the hue it showed as its own
-    act(() => { result.current.setProjectInherit(true) })
+    act(() => { projectHue(result.current).onInherit(true) })
     expect(result.current.activeProject?.settings.hueInherit).toBe(false) // and cannot inherit
   })
 
   it('holds the books under it to its range', async () => {
     const { result, get } = await opened()
     const app = result.current.appHue
-    act(() => { result.current.setProjectHue(app) })
-    act(() => { result.current.setNodeHueRange('b1', 90) })
-    act(() => { result.current.setNodeHue('b1', app + 90) })
-    act(() => { result.current.setProjectHueRange(30) })
+    act(() => { projectHue(result.current).onChange(app) })
+    act(() => { nodeHue(result.current, 'b1').onRange(90) })
+    act(() => { nodeHue(result.current, 'b1').onChange(app + 90) })
+    act(() => { projectHue(result.current).onRange(30) })
     expect(get('b1')?.hueRange).toBe(30)
     expect(get('b1')?.themeHue).toBe(wrapHue(app + 30))
   })
 
   it('saves the range and the inherit flag with the project\'s settings', async () => {
     const { result, backend } = await opened()
-    act(() => { result.current.setProjectHueRange(90) })
-    act(() => { result.current.setProjectInherit(true) })
+    act(() => { projectHue(result.current).onRange(90) })
+    act(() => { projectHue(result.current).onInherit(true) })
     await act(async () => { await result.current.saveNow() })
     expect(backend.saved.settings.at(-1)).toMatchObject({ hueRange: 90, hueInherit: true })
   })
@@ -536,12 +500,12 @@ describe('useWriterWorkspace: a range is the range of every sibling', () => {
     const { result, get } = await opened()
     const project = result.current.projectHue
     freeSeries(result)
-    act(() => { result.current.setNodeHueRange('b1', 360) })
-    act(() => { result.current.setNodeHueRange('c1', 120) })
+    act(() => { nodeHue(result.current, 'b1').onRange(360) })
+    act(() => { nodeHue(result.current, 'c1').onRange(120) })
     expect([get('c1')?.hueRange, get('c2')?.hueRange]).toEqual([120, 120])
-    act(() => { result.current.setNodeHue('c1', project + 100) })
-    act(() => { result.current.setNodeHue('c2', project - 100) })
-    act(() => { result.current.setNodeHueRange('c2', 30) })
+    act(() => { nodeHue(result.current, 'c1').onChange(project + 100) })
+    act(() => { nodeHue(result.current, 'c2').onChange(project - 100) })
+    act(() => { nodeHue(result.current, 'c2').onRange(30) })
     expect([get('c1')?.hueRange, get('c2')?.hueRange]).toEqual([30, 30])
     expect(get('c1')?.themeHue).toBe(wrapHue(project + 30))
     expect(get('c2')?.themeHue).toBe(wrapHue(project - 30))
@@ -560,21 +524,21 @@ describe('useWriterWorkspace: a range is the range of every sibling', () => {
     await waitFor(() => expect(hook.result.current.outlineStatus).toBe('idle'))
     expect(backend).toBeTruthy()
     const get = (id: string) => hook.result.current.outlineNodes.find(n => n.id === id)
-    act(() => { hook.result.current.setNodeHueRange('b2', 30) })
+    act(() => { nodeHue(hook.result.current, 'b2').onRange(30) })
     expect([get('b1')?.hueRange, get('b2')?.hueRange]).toEqual([30, 30]) // the books of the project
-    act(() => { hook.result.current.setNodeHueRange('a1', 30) })
+    act(() => { nodeHue(hook.result.current, 'a1').onRange(30) })
     expect(get('a1')?.hueRange).toBe(30)
     expect(get('c1')?.hueRange).toBeUndefined() // under the arc: not its sibling
     expect(get('c2')?.hueRange).toBeUndefined() // under the book, a different kind of node from the arc
-    act(() => { hook.result.current.setNodeHueRange('c2', 30) })
+    act(() => { nodeHue(hook.result.current, 'c2').onRange(30) })
     expect(get('c3')?.hueRange).toBeUndefined() // another book's chapter
   })
 
   it('has every sibling inherit at 360 keep the hue it showed as its own', async () => {
     const { result, get } = await opened()
     freeSeries(result)
-    act(() => { result.current.setNodeHueRange('b1', 360) })
-    act(() => { result.current.setNodeHueRange('c1', 360) })
+    act(() => { nodeHue(result.current, 'b1').onRange(360) })
+    act(() => { nodeHue(result.current, 'c1').onRange(360) })
     expect([get('c1')?.themeHue, get('c2')?.themeHue]).toEqual([result.current.projectHue, result.current.projectHue])
   })
 })

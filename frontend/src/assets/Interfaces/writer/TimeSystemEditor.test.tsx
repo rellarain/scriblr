@@ -5,7 +5,7 @@ import { makeWorkspace } from '../../../test/makeWorkspace'
 import { standardSystem } from './timeSystem'
 import TimeSystemEditor from './TimeSystemEditor'
 
-// The project's time systems in its Settings column, with the links that were the Outline console's Time systems tile (SL7) until R4.
+// The project's time systems (Project settings), with the links between them.
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, extra: Partial<OutlineNode> = {}) =>
   ({ id, kind, parentId, order: 0, title: id, synopsis: '', draftRef: null, ...extra } as OutlineNode)
