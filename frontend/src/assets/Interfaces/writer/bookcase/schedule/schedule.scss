@@ -1,0 +1,68 @@
+// The bookcase's Schedule (schedule/): the week's or month's sessions, the checklists, the goals and the activity, on the theme's surfaces. Its cards, fields and
+// rows are the bookcase's own (a shelf's are on its fill: bookcase.scss sets --bk-card and the rest).
+
+.wr .bk {
+  --bk-card: var(--surface-base);
+  .bkScroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .bkCaseBody { display: flex; flex-direction: column; gap: 10px; padding: 10px; container-type: inline-size; animation: bkIn 0.3s 0.1s both; > * { flex-shrink: 0; } }
+  .bkCard { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--bk-card); min-width: 0; }
+  .bkStack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .bkRow { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 26px; &--wrap { flex-wrap: wrap; } &--top { align-items: flex-start; } }
+  .bkGrow { flex: 1 1 auto; min-width: 0; }
+  .bkClip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bkLab { font-size: var(--text-small); line-height: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .bkSoft { opacity: 0.92; }
+  .bkNum { font-variant-numeric: tabular-nums; }
+  .bkShort { width: auto; flex: 1 1 110px; }
+
+  // ---- fields
+  .bkFields { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+  .bkField { display: flex; flex-direction: column; gap: 3px; min-width: 0; > span:first-child { font-size: var(--text-small); font-weight: 700; } &--wide { grid-column: 1 / -1; } &--two { grid-column: span 2; } }
+  .bkDetails { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 10px; background: var(--bk-inner, var(--ov-sink-1)); }
+  .bkCheck { display: flex; align-items: center; gap: 8px; min-height: 26px; cursor: pointer; }
+  textarea { resize: vertical; }
+
+  // ---- the days
+  .bkDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .bkDay {
+    display: flex; flex-direction: column; gap: 4px; min-height: 132px; padding: 4px 6px 6px; background: var(--bk-card);
+    &--now { box-shadow: inset 0 0 0 2px var(--user-accent); }
+    &--over { box-shadow: inset 0 0 0 2px var(--bk-ring); background: var(--bk-wash); }
+    .bkDayHead { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
+    .bkIcon { width: 22px; height: 22px; opacity: 0; &:focus-visible { opacity: 1; } }
+    &:hover .bkIcon { opacity: 1; }
+  }
+  .bkDays--month .bkDay { min-height: 78px; }
+  .bkDay--out b { opacity: 0.75; }
+  .bkEv {
+    display: block; width: 100%; padding: 4px 6px; font-size: var(--text-small); line-height: 15px; overflow: hidden; overflow-wrap: anywhere; background: var(--surface-raised-b); color: var(--ink); touch-action: none;
+    &--hued { background: var(--c); color: white; }
+    &:hover { filter: brightness(1.1); }
+    &[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--user-accent); }
+  }
+  .bkDue { font-size: var(--text-small); line-height: 15px; padding-left: 6px; border-left: 3px solid var(--alert); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .bkSched2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+
+  // ---- the checklists
+  .bkChip { flex: 0 1 auto; max-width: 45%; padding: 1px 6px; font-size: var(--text-small); line-height: 16px; font-weight: 700; background: var(--bk-wash); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &--hued { background: var(--c); color: white; } }
+  .bkList { display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px; &--over { box-shadow: inset 0 0 0 2px var(--bk-ring); } }
+  .bkItemBox { &.bkBefore { box-shadow: 0 -2px 0 var(--bk-ring); } &.bkAfter { box-shadow: 0 2px 0 var(--bk-ring); } &.bkDragged { opacity: 0.45; } }
+  .bkItem { display: flex; align-items: center; gap: 8px; min-height: 28px; padding-left: 4px; &:hover { background: var(--bk-wash); } &--done .bkItemName, &--done > span { text-decoration: line-through; opacity: 0.88; } }
+  .bkItemName { flex: 1 1 auto; min-width: 0; padding: 5px 0; overflow-wrap: anywhere; }
+  .bkItemGrip { width: 20px; cursor: grab; touch-action: none; opacity: 0.5; &:hover, &:focus-visible { opacity: 1; } }
+  .bkWhen { flex: 0 0 auto; font-size: var(--text-small); &--late { font-weight: 700; border-bottom: 2px solid var(--bk-hot, var(--alert)); } }
+  .bkMore { align-self: flex-start; padding: 4px; font-size: var(--text-small); font-weight: 700; &:hover { text-decoration: underline; } }
+  .bkAdd { margin-top: 4px; }
+
+  // ---- the goals and the activity
+  .bkGoal { display: flex; flex-direction: column; gap: 3px; .bkRow { min-height: 18px; } }
+  .bkBar1 { height: 8px; background: var(--bk-field); i { display: block; height: 100%; background: var(--bk-meter, var(--user-accent)); transition: width 0.3s; } }
+  .bkChart { display: flex; align-items: flex-end; gap: 2px; height: 56px; i { flex: 1 1 0; background: var(--bk-meter, var(--user-accent)); } }
+  .bkAct { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+  .bkDot { display: inline-block; width: 8px; height: 8px; margin: 0 5px 0 10px; background: var(--c, var(--ink)); }
+  .bkAt { flex: 0 0 62px; }
+
+  // In the narrow column an exercise's day and its Start go under its name.
+  @container (max-width: 320px) { .bkItem--timed { flex-wrap: wrap; padding-bottom: 4px; .bkItemName { flex-basis: calc(100% - 64px); } .bkItemGrip { order: 1; } .bkWhen, .bkBtn { order: 2; } .bkWhen { margin-left: 24px; } .bkBtn { margin-left: auto; } } }
+  @container (max-width: 620px) { .bkDays--week { grid-template-columns: repeat(4, minmax(0, 1fr)); .bkDay { min-height: 84px; } } .bkSched2 { grid-template-columns: minmax(0, 1fr); } }
+}

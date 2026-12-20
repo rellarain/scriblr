@@ -1,8 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { accountDisplayName, useAccount } from '../../../../account/accountStore'
+import { HELP_TARGETS } from '../../../../channels/helpTargets'
+import HelpTile from '../../../../components/help/HelpTile'
 import { useContainerSize } from '../../../../components/tiles/useContainerWidth'
 import { fillColorCss } from '../../../../theme/bookColors'
 import { CalendarIcon, CloseIcon, GearIcon, HelpIcon, PlusIcon } from '../../../icons'
+import { exercisePrompts } from './exercisePrompts'
+import Exercise, { type ExerciseStart } from './Exercise'
+import Schedule from './schedule/Schedule'
+import { planStore } from '../schedule/planStore'
+import { useTemplates } from './useTemplates'
+import WriterSettings from './WriterSettings'
 import BookScope from '../BookScope'
 import { shelfGroups } from '../outlineTree'
 import { useStoredState } from '../storage'
@@ -17,6 +25,7 @@ import './bookcase.scss'
 
 type Side = 'help' | 'settings'
 const at = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h })
+const HELP = 'The bookcase holds your projects, each a shelf, with your Schedule beside them. Open one and its outline, plot, draft, Scratchpad and settings are tiles: drag them by their title bars, make them mini or max, and put away what you do not need.'
 // What the open shelf's rail and edges take of its width (OpenShelf.tsx), to know what fits before it is drawn.
 const TILES_LESS = 56
 
@@ -93,12 +102,20 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
     if (by) { e.preventDefault(); setShelvesW(within(frame.shelvesW + by)) }
   }
 
+  const templates = useTemplates()
   const [title, setTitle] = useState('')
+  const [template, setTemplate] = useState('')
   function create() {
     if (!title.trim()) return
-    void w.createProject(title.trim())
+    void w.createProject(title.trim(), undefined, templates.list.some(t => t.id === template) ? template : undefined)
     setTitle('')
   }
+
+  // ---- a timed exercise: the project it is for opens, and it lies over the tiles
+  const [exercise, setExercise] = useState<ExerciseStart | null>(null)
+  const [said, setSaid] = useState<string | null>(null)
+  useEffect(() => { if (!said) return undefined; const t = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(t) }, [said])
+  const projects = useMemo(() => w.projects.map(p => ({ id: p.projectId, title: p.title, hue: w.projectHueOf(p) })), [w.projects, w.appHue]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The Schedule that stepped aside for a console comes back when the console closes.
   const toggleCase = () => { if (frame.aside) { setHideCase(false); setSide(null) } else setHideCase(!hideCase) }
@@ -112,10 +129,12 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   return (
     <div ref={rootRef} className={still ? 'bk bkStill' : 'bk'} data-open={open ?? undefined}>
       <section className={frame.scheduleHidden ? 'bkCase bkCase--hidden' : 'bkCase'} style={at(frame.schedule)} aria-label="Schedule" data-level="dash">
-        <header className="bkCaseHead">
-          <CalendarIcon size={16} /><h2>Schedule</h2>
-          {open && !frame.scheduleHidden && <button type="button" className="bkIcon" aria-label={caseLabel} title={caseLabel} onClick={toggleCase}><CloseIcon size={16} /></button>}
-        </header>
+        <div className="bkShelfIn" style={{ width: frame.schedule.w, height: frame.schedule.h }}>
+          <Schedule
+            projects={projects} open={open} savedAt={w.savedAt} onHide={open && !frame.scheduleHidden ? toggleCase : undefined}
+            onExercise={(projectId, item) => { setExercise({ projectId, itemId: item.id, prompt: item.notes.trim() || item.label, minutes: item.estimateMinutes ?? 10 }); if (open !== projectId) openProject(projectId, {}) }}
+          />
+        </div>
       </section>
 
       {order.map((id, i) => {
@@ -137,7 +156,13 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
             >
               {/* Laid out at the size it is going to, so what is in it does not reflow while the shelf moves. */}
               <div key={isOpen ? 'open' : 'mini'} className="bkShelfIn" style={{ width: box.w, height: box.h }}>
-                {ready ? <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} onClose={w.backToShelves} />
+                {ready ? (
+                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} onClose={() => { setExercise(null); w.backToShelves() }}>
+                    {exercise?.projectId === id && (
+                      <Exercise key={exercise.itemId} start={exercise} prompts={exercisePrompts(planStore.get(id)?.items ?? [], w.plotNodes, w.outlineNodes)} onClose={text => { setExercise(null); setSaid(text); w.refreshBars() }} />
+                    )}
+                  </OpenShelf>
+                )
                   : isOpen ? (
                     <div className="bkNote" role="status">
                       <p>{w.outlineStatus === 'error' ? w.outlineError ?? 'The project could not be opened.' : `Opening ${project.title}\u2026`}</p>
@@ -157,6 +182,9 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
 
       <div className={open ? 'bkNew bkNew--off' : 'bkNew'} style={{ ...at({ ...frame.newRow, y: frame.newRow.y - scroll }), transform: away }} onFocus={() => reveal(frame.newRow)} onWheel={e => scrollBy(e.deltaY)}>
         <input aria-label="New project title" placeholder="New project title" value={title} maxLength={PROJECT_NAME_MAX} onChange={e => setTitle(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') create() }} />
+        {templates.list.length > 0 && (
+          <select aria-label="Template" title="Start from a template" className="bkNewTpl" value={template} onChange={e => setTemplate(e.target.value)}><option value="">No template</option>{templates.list.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        )}
         <button type="button" className="bkBtn bkBtn--main" disabled={!title.trim()} onClick={create}><PlusIcon size={14} /> Project</button>
       </div>
       {!open && (
@@ -175,8 +203,11 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
       {beside && (
         <section className="bkConsole" style={at(frame.console)} aria-label={beside.title}>
           <header className="bkCaseHead"><beside.Icon size={16} /><h2>{beside.title}</h2><button type="button" className="bkIcon" aria-label={`Close ${beside.title}`} title="Close" onClick={() => setSide(null)}><CloseIcon size={16} /></button></header>
+          {beside.id === 'help' ? <div className="bkScroll bkCaseBody"><HelpTile target={open ? HELP_TARGETS.writerProject : HELP_TARGETS.writerDashboard} fallback={HELP} /></div>
+            : <WriterSettings tool={templates} projects={projects} open={open} />}
         </section>
       )}
+      {said && <p className="bkSaid" role="status">{said}</p>}
       <nav className="bkSide" style={at(frame.rail)} aria-label="Writer">
         {sides.map(s => <button key={s.id} type="button" className="bkRailBtn" aria-pressed={side === s.id} aria-label={s.title} title={s.title} onClick={() => setSide(side === s.id ? null : s.id)}><s.Icon size={18} /></button>)}
         {open && <button type="button" className="bkRailBtn bkSideCase" aria-pressed={!frame.scheduleHidden} aria-label={caseLabel} title={caseLabel} onClick={toggleCase}><CalendarIcon size={18} /></button>}

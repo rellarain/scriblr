@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from ..deps import get_app_data_storage_root, get_storage_root
 from ..models import CreateProjectRequest, ProjectOverview, ProjectShelf, ProjectSummaryResponse, UpdateProjectRequest
-from ..storage import account_store, book_progress, facet_activity, plot_elements
+from ..storage import account_store, book_progress, facet_activity, plot_elements, project_templates
 from ..storage import project_store as store
 from ..storage import settings_log
 from ..storage.schema import ProjectIndex, SettingsLogEntry, drop_dangling_links, utcnow
@@ -35,7 +35,12 @@ def create_project(
     body: CreateProjectRequest, root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root),
 ) -> ProjectIndex:
     account_store.check_add_project(app_root, root)  # a shelf of the plan's (UUI U1)
-    return store.create_project(root, body.title)
+    template = project_templates.get(app_root, body.templateId) if body.templateId else None
+    index = store.create_project(root, body.title)
+    if template is None:
+        return index
+    store.mutate(root, index.projectId, lambda pf: project_templates.apply(pf, template))
+    return store.load_index(root, index.projectId)
 
 
 @router.post("/{project_id}/shelve", response_model=ProjectIndex)

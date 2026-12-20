@@ -32,6 +32,8 @@ export interface ScheduleData {
   loading: boolean
   error: string | null
   facets: FacetActivityData
+  // The same for each project on its own.
+  byProject: Record<string, FacetActivityData>
   planners: Record<string, Planner>
   setPlanner: (projectId: string, next: Planner) => void
   reload: () => void
@@ -44,6 +46,7 @@ const NONE: FacetActivityData = { today: localToday(), events: [], daily: {}, mo
 export function useSchedule(projectIds: string[]): ScheduleData {
   const key = projectIds.join(',')
   const [facets, setFacets] = useState<FacetActivityData>(NONE)
+  const [byProject, setByProject] = useState<Record<string, FacetActivityData>>({})
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
@@ -60,6 +63,7 @@ export function useSchedule(projectIds: string[]): ScheduleData {
       .then(rows => {
         if (!live) return
         setFacets(mergeFacetActivity(rows.map(r => r[0])))
+        setByProject(Object.fromEntries(rows.map((r, i) => [projectIds[i], r[0]])))
         rows.forEach((r, i) => planStore.load(projectIds[i], r[1]))
         setLoading(false)
       })
@@ -82,7 +86,7 @@ export function useSchedule(projectIds: string[]): ScheduleData {
   const setTicks = useCallback(async (projectId: string, date: string, ids: string[]) => { await putTicks(projectId, date, ids) }, [])
 
   return useMemo(
-    () => ({ loading, error: loadError ?? saveError, facets, planners, setPlanner, reload, ticks: getTicks, setTicks }),
-    [loading, loadError, saveError, facets, planners, setPlanner, reload, setTicks],
+    () => ({ loading, error: loadError ?? saveError, facets, byProject, planners, setPlanner, reload, ticks: getTicks, setTicks }),
+    [loading, loadError, saveError, facets, byProject, planners, setPlanner, reload, setTicks],
   )
 }

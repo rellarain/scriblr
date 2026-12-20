@@ -6,8 +6,8 @@ export function getProjectsOverview(): Promise<ProjectOverview[]> {
   return api.get<ProjectOverview[]>('/projects/overview')
 }
 
-export function createProject(title: string): Promise<ProjectIndex> {
-  const body: CreateProjectRequest = { title }
+export function createProject(title: string, templateId?: string): Promise<ProjectIndex> {
+  const body: CreateProjectRequest = templateId ? { title, templateId } : { title }
   return api.post<ProjectIndex>('/projects', body)
 }
 

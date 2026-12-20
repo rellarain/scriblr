@@ -21,7 +21,13 @@
     width: 100%; min-width: 0; padding: 6px 8px; font: inherit; color: inherit; background: var(--bk-field); border: 0; border-radius: var(--radius-none);
   }
   ::placeholder { color: inherit; opacity: 0.82; }
-  input[type='checkbox'] { accent-color: var(--user-accent); width: 16px; height: 16px; flex: 0 0 auto; margin: 0; }
+  // A box to tick: the ink's outline, filled with the user's accent once ticked.
+  input[type='checkbox'] {
+    appearance: none; position: relative; width: 16px; height: 16px; flex: 0 0 auto; margin: 0; border: 1.5px solid currentColor; border-radius: 3px; background: none; cursor: pointer;
+    &:checked { background: var(--user-accent); border-color: var(--user-accent); color: var(--user-on-accent); &::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } }
+    &:disabled { opacity: 0.6; cursor: default; }
+    &:focus-visible { outline-offset: 1px; }
+  }
 
   // ---------------------------------------------------------------- the parts that move
   .bkCase, .bkShelf, .bkNew { position: absolute; overflow: hidden; }
@@ -53,6 +59,9 @@
     --bk-hot: color-mix(in srgb, var(--alert) 35%, white);
     --bk-on-hot: color-mix(in srgb, var(--alert) 25%, black);
     --bk-hot-text: color-mix(in srgb, var(--alert) 20%, white);
+    --bk-card: var(--wr-fill-3);
+    --bk-inner: var(--wr-fill-4);
+    --bk-meter: color-mix(in srgb, var(--wr-fill) 22%, white);
     color: var(--on-accent); background: var(--wr-fill-1); z-index: 2;
     &--open { z-index: 3; }
     &--held { z-index: 6; opacity: 0.92; }
@@ -91,6 +100,7 @@
   }
 
   .bkNew { display: flex; align-items: center; gap: 8px; &--off { visibility: hidden; transition: transform var(--bk-move), visibility 0s linear 0.42s; } }
+  .bkNewTpl { flex: 0 1 130px; }
   .bkShelvesNote { position: absolute; }
   .bkResizer { position: absolute; z-index: 4; cursor: col-resize; touch-action: none; &::after { content: ''; position: absolute; inset: 0 3px; background: var(--bk-ring); opacity: 0; } &:hover::after, &:focus-visible::after { opacity: 0.6; } }
 
@@ -151,6 +161,18 @@
   .bkSide { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 2px; background: var(--surface-raised); }
   .bkSideCase { margin-top: auto; }
   .bkConsole { position: absolute; z-index: 5; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-side); animation: bkIn 0.2s both; }
+
+  .bkSaid { position: absolute; z-index: 9; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 14px; background: var(--user-accent); color: var(--user-on-accent); font-weight: 700; animation: bkIn 0.2s both; }
+
+  // ---------------------------------------------------------------- a timed exercise, on the paper of the project's hue
+  .bkExercise {
+    --bk-ring: var(--accent); --bk-wash: var(--ov-sink-1); --bk-lift: var(--ov-sink-2); --bk-field: var(--ov-sink-1); --bk-meter: var(--accent);
+    position: absolute; inset: 0; z-index: 12; overflow: auto; background: var(--paper); color: var(--paper-ink); animation: bkIn 0.2s both;
+    .bkSheet { display: flex; flex-direction: column; gap: 12px; max-width: 720px; min-height: 100%; margin: 0 auto; padding: 28px 24px; }
+    .bkClock { font-size: 22px; }
+    .bkPrompt { font-family: Georgia, 'Times New Roman', serif; font-size: 22px; line-height: 1.35; font-weight: 700; }
+    .bkPage { flex: 1 1 auto; min-height: 300px; padding: 0; resize: none; background: none; font-family: Georgia, 'Times New Roman', serif; font-size: 17px; line-height: 1.65; outline: none; }
+  }
 
   @keyframes bkIn { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { &, *, *::before, *::after { transition: none !important; animation: none !important; } }

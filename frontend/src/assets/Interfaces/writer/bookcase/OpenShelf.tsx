@@ -22,13 +22,15 @@ const SCOPE: Partial<Record<ShelfTileId, HistoryScope>> = { settings: 'settings'
 
 // The project that is open: its two bars, its title with the arrangements, Save and Close, and its tiles. The ones put away are the square buttons at
 // its left.
-export default function OpenShelf({ w, width, height, pen, bars, onClose }: {
+export default function OpenShelf({ w, width, height, pen, bars, onClose, children }: {
   w: WriterWorkspace
   width: number
   height: number
   pen: string
   bars: ShelfBars
   onClose: () => void
+  // What lies over the tiles (a timed exercise).
+  children?: ReactNode
 }) {
   const title = w.activeProject?.title ?? 'Project'
   const slim = width < SLIM_UNDER
@@ -82,6 +84,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose }: {
             <p className="bkNote">Every component is put away. Open one from the buttons on the left, or choose an arrangement above.</p>
           </ShelfTiles>
         </div>
+        {children}
       </div>
     </div>
   )

@@ -260,6 +260,8 @@ export function useWriterWorkspace() {
   // The open project's bars follow what is saved (the outline, the plot, the draft) and where the user is. A saved draft asks for them itself.
   const [barsAsked, setBarsAsked] = useState(0)
   const refreshBars = useCallback(() => setBarsAsked(n => n + 1), [])
+  // Changes when something of the project was saved.
+  const savedAt = `${outlineSave.lastSavedAt ?? ''}/${plotSave.lastSavedAt ?? ''}/${barsAsked}`
   useEffect(() => {
     const id = activeProjectId
     if (!id) return
@@ -521,10 +523,10 @@ export function useWriterWorkspace() {
   }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // `onCreated` is told the new project's id before it is opened (to give it a plan from the template, say).
-  async function createProject(title: string, onCreated?: (projectId: string) => void) {
+  async function createProject(title: string, onCreated?: (projectId: string) => void, templateId?: string) {
     if (!title.trim()) return
     try {
-      const created = await apiCreateProject(title.trim().slice(0, PROJECT_NAME_MAX))
+      const created = await apiCreateProject(title.trim().slice(0, PROJECT_NAME_MAX), templateId)
       setProjects(prev => [...prev, created])
       onCreated?.(created.projectId)
       await openProject(created.projectId)
@@ -1349,7 +1351,7 @@ export function useWriterWorkspace() {
   useActivityTime(hasOpenProject ? activeProject?.courseId ?? null : null, 'writer')
 
   return {
-    projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars,
+    projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars, savedAt,
     activeProjectId, activeProject, hasOpenProject,
     outlineNodes, outlineStatus, outlineError, warnings, saving: outlineSave.saving, saveError: outlineSave.error,
     saveStatus, saveCountdown, saveNow, flushAll, history, updateTimeSystems, renameProject, describeProject,

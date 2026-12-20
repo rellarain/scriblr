@@ -29,6 +29,8 @@ def put_schedule_completions(
         newly = [i for i in body.completedItemIds if i not in log.days.get(date, [])]
         log.days[date] = body.completedItemIds
         store.save_schedule_completions(root, project_id, log)
+        planner = store.load_planner(root, project_id) if newly else None
+        labels = {i.id: i.label for i in [*planner.items, *planner.routines]} if planner else {}
         for item_id in newly:  # ticking an item is project activity
-            facet_activity.record(root, project_id, "project", "tick", node_id=f"{date}:{item_id}", kind="item", label=item_id[:60])
+            facet_activity.record(root, project_id, "project", "tick", node_id=f"{date}:{item_id}", kind="item", label=(labels.get(item_id) or item_id)[:60])
         return log.days[date]

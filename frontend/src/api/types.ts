@@ -293,6 +293,8 @@ export interface ProjectOverview {
 
 export interface CreateProjectRequest {
   title: string
+  // One of the writer's project templates to start from.
+  templateId?: string
 }
 
 // The Resources article/quiz builder (AUI): the channel list (the app's one

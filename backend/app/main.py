@@ -15,6 +15,7 @@ from .api import (
     calendar,
     character_library,
     draft,
+    exercises,
     export,
     facets,
     feedback,
@@ -47,6 +48,7 @@ from .api import (
     revisions,
     schedule,
     scrap,
+    templates,
     training,
     user_settings,
 )
@@ -54,6 +56,7 @@ from .storage.account_store import PlanLimitError, PlanStepDownError
 from .storage.ids import InvalidIdError
 from .storage.backup import ensure_pre_migration_backup
 from .storage.paths import get_app_data_root, get_projects_root
+from .storage.project_templates import TemplateNotFoundError
 from .storage.bookcase_rules import file_version
 from .storage.pdf_export import OutlineNodeNotFoundError
 from .storage.project_store import (
@@ -108,6 +111,10 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     @app.exception_handler(ProjectNotFoundError)
     async def _project_not_found(_: Request, exc: ProjectNotFoundError) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(TemplateNotFoundError)
+    async def _template_not_found(_: Request, exc: TemplateNotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": f"template not found: {exc}"})
 
     @app.exception_handler(MomentNotFoundError)
     async def _moment_not_found(_: Request, exc: MomentNotFoundError) -> JSONResponse:
@@ -189,6 +196,8 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     app.include_router(revision_flags.router)
     app.include_router(marks.router)
     app.include_router(notes.router)
+    app.include_router(exercises.router)
+    app.include_router(templates.router)
     app.include_router(scrap.router)
     app.include_router(export.router)
     app.include_router(presets.router)

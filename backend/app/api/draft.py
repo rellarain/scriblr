@@ -53,9 +53,13 @@ def put_draft(
         activity.record_daily_activity(root, project_id, word_count_delta=draft.wordCount - previous_word_count)
         if body.body != previous_body:
             outline_nodes = store.load_project(root, project_id).outline.nodes
+            by_id = {n.id: n for n in outline_nodes}
+            node = by_id.get(moment_id)
+            # Text with no lower level to sit in is in a hidden free draft: the activity names what it is the text of.
+            told = by_id.get(node.parentId or "") if node is not None and node.freeDraft else node
             facet_activity.record(
-                root, project_id, "draft", "words", node_id=moment_id, kind="moment",
-                label=next((n.title for n in outline_nodes if n.id == moment_id), None),
+                root, project_id, "draft", "words", node_id=moment_id, kind=told.kind if told is not None else "moment",
+                label=told.title if told is not None else ("the project\u2019s draft" if node is not None else None),
                 amount=draft.wordCount - previous_word_count, book_id=facet_activity.book_of(outline_nodes, moment_id),
             )
             pf = store.load_project(root, project_id)

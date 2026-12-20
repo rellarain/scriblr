@@ -28,6 +28,8 @@ from ..storage.schema import (
 
 class CreateProjectRequest(BaseModel):
     title: str
+    # One of the writer's project templates (storage/project_templates.py) to start from.
+    templateId: Optional[str] = None
 
 
 class UpdateProjectRequest(BaseModel):

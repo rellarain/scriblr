@@ -36,7 +36,8 @@ export function editShift(shift: Shift, occurrence: string, patch: ShiftPatch, s
   const delta = daysBetween(occurrence, to)
   if (!shift.recurrence) return [{ ...apply(shift, patch), date: to }]
   const rec = shift.recurrence
-  if (scope === 'all' || occurrence <= rec.anchor) return [moveBy(apply(shift, patch), delta)]
+  // (From its first day on is all of it; the first day alone is still one day.)
+  if (scope === 'all' || (scope === 'following' && occurrence <= rec.anchor)) return [moveBy(apply(shift, patch), delta)]
   if (scope === 'this') {
     if (delta === 0) {
       const o = shift.overrides[occurrence] ?? {}
