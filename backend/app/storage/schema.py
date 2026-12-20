@@ -24,6 +24,11 @@ SCHEMA_VERSION = 2
 #     story_rules), a series or an arc takes no plotlines (dropped when read), a pin is on a sentence (PlotPlacement.sentenceIndex; an old
 #     paragraph pin is its paragraph's first sentence) and a revision flag may be on a plot or outline node (scope "node").
 PROJECT_FILE_VERSION = 11
+# 12: the Writer as a bookcase (2026-12-20; bookcase_rules.py): plotpoints on chapters or their lowest used level, arcs with plotlines, scenes and
+#     moments with titles only, a scene's typed place linked to the Setting plotline of its name, the cast and items of a scene as plotpoints, pins,
+#     footnotes and reactions as marks on the text, and milestones, processes and exercises as checklists. Not in use until the new Writer is
+#     turned on (bookcase_rules.enabled).
+BOOKCASE_FILE_VERSION = 12
 
 
 def utcnow() -> datetime:
@@ -76,6 +81,8 @@ def hex_to_hue(value: Optional[str]) -> Optional[int]:
 OutlineNodeKind = Literal["series", "book", "arc", "chapter", "act", "scene", "moment"]
 OUTLINE_KIND_ORDER: list[OutlineNodeKind] = ["series", "book", "arc", "chapter", "act", "scene", "moment"]
 REQUIRED_OUTLINE_LEVELS: list[OutlineNodeKind] = ["book", "chapter"]
+# How far a chapter has come, in order.
+ChapterStatus = Literal["idea", "outlined", "drafted", "revised"]
 
 # Plot tree: (element) -> category -> subcategory -> cluster -> plotline -> plotpoint, mirroring the
 # outline tree's flat-list-with-parentId shape. Plotpoints are the leaf/
@@ -116,6 +123,39 @@ class ProjectRoutine(BaseModel):
     # 0=Monday .. 6=Sunday
     daysOfWeek: list[int] = Field(default_factory=list)
     targetWordCount: Optional[int] = None
+
+
+# How wide one space is in each of the preview's font families, as a fraction of the font size: the paragraph indent is a number of
+# spaces, drawn as that many times this width. The frontend (previewFormat.ts, SPACE_EM) has the same table.
+SPACE_EM = {"serif": 0.25, "sans": 0.28, "mono": 0.6}
+MAX_INDENT_SPACES = 16
+
+
+class PreviewFormat(BaseModel):
+    """How a book's chapters are laid out in the Draft level's preview (all optional: the defaults
+    are the preview's own look). Sizes are bounded so a bad value cannot make the page unreadable."""
+
+    fontFamily: Literal["serif", "sans", "mono"] = "serif"
+    fontSize: int = Field(default=17, ge=10, le=32)  # px
+    fontStyle: Literal["normal", "italic"] = "normal"
+    fontWeight: Literal["normal", "bold"] = "normal"
+    textAlign: Literal["left", "justify"] = "justify"
+    lineSpacing: float = Field(default=1.65, ge=1.0, le=3.0)  # multiple of the font size
+    paragraphIndentSpaces: int = Field(default=0, ge=0, le=MAX_INDENT_SPACES)  # the width of this many spaces in the font
+    paragraphSpacing: float = Field(default=0.0, ge=0.0, le=3.0)  # em between paragraphs
+
+    @model_validator(mode="before")
+    @classmethod
+    def _indent_in_em(cls, data):
+        """Before format 5 the indent was `paragraphIndent`, in em (0 to 4): it becomes the same width in spaces of the book's font."""
+        if isinstance(data, dict) and "paragraphIndent" in data:
+            data = dict(data)
+            em = data.pop("paragraphIndent")
+            if "paragraphIndentSpaces" not in data:
+                width = SPACE_EM.get(data.get("fontFamily", "serif"), SPACE_EM["serif"])
+                # A value that is not a number is passed on as it is, for the field to refuse.
+                data["paragraphIndentSpaces"] = int(em / width + 0.5) if isinstance(em, (int, float)) and not isinstance(em, bool) else em
+        return data
 
 
 # A project's time systems: how a scene's Time is structured and ordered. A
@@ -210,6 +250,11 @@ class ProjectSettings(BaseModel):
     themeHue: Optional[int] = Field(default=None, ge=MIN_LEVEL_HUE, le=MAX_LEVEL_HUE)
     # The project's colour follows the app theme's hue (it has no "none" for that: None in themeHue is the default, the theme's plus 120).
     hueInherit: bool = False
+    # How the project's text looks while it is drafted and read, unless a book has its own (OutlineNode.previewFormat); None = the defaults.
+    draftFormat: Optional[PreviewFormat] = None
+    # Quotes, dashes and ellipses made as they are typed; misspelt words marked.
+    smartTyping: bool = True
+    spelling: bool = True
     # How far (degrees either side of the app theme's hue) the project's colour may sit; one of HUE_RANGE_OPTIONS, None = 360.
     hueRange: Optional[int] = None
 
@@ -252,39 +297,6 @@ class NodeFlag(BaseModel):
     note: str = ""
 
 
-# How wide one space is in each of the preview's font families, as a fraction of the font size: the paragraph indent is a number of
-# spaces, drawn as that many times this width. The frontend (previewFormat.ts, SPACE_EM) has the same table.
-SPACE_EM = {"serif": 0.25, "sans": 0.28, "mono": 0.6}
-MAX_INDENT_SPACES = 16
-
-
-class PreviewFormat(BaseModel):
-    """How a book's chapters are laid out in the Draft level's preview (all optional: the defaults
-    are the preview's own look). Sizes are bounded so a bad value cannot make the page unreadable."""
-
-    fontFamily: Literal["serif", "sans", "mono"] = "serif"
-    fontSize: int = Field(default=17, ge=10, le=32)  # px
-    fontStyle: Literal["normal", "italic"] = "normal"
-    fontWeight: Literal["normal", "bold"] = "normal"
-    textAlign: Literal["left", "justify"] = "justify"
-    lineSpacing: float = Field(default=1.65, ge=1.0, le=3.0)  # multiple of the font size
-    paragraphIndentSpaces: int = Field(default=0, ge=0, le=MAX_INDENT_SPACES)  # the width of this many spaces in the font
-    paragraphSpacing: float = Field(default=0.0, ge=0.0, le=3.0)  # em between paragraphs
-
-    @model_validator(mode="before")
-    @classmethod
-    def _indent_in_em(cls, data):
-        """Before format 5 the indent was `paragraphIndent`, in em (0 to 4): it becomes the same width in spaces of the book's font."""
-        if isinstance(data, dict) and "paragraphIndent" in data:
-            data = dict(data)
-            em = data.pop("paragraphIndent")
-            if "paragraphIndentSpaces" not in data:
-                width = SPACE_EM.get(data.get("fontFamily", "serif"), SPACE_EM["serif"])
-                # A value that is not a number is passed on as it is, for the field to refuse.
-                data["paragraphIndentSpaces"] = int(em / width + 0.5) if isinstance(em, (int, float)) and not isinstance(em, bool) else em
-        return data
-
-
 class OutlineNode(BaseModel):
     id: str
     kind: OutlineNodeKind
@@ -323,9 +335,16 @@ class OutlineNode(BaseModel):
         return _hue_range_or_none(value)
 
     chapterCountTarget: Optional[int] = None
+    # Set on a "series": how many books it is to have.
+    bookCountTarget: Optional[int] = Field(default=None, ge=1)
+    # The plotlines that matter to a book, an arc or a chapter. They go down to what is inside it; `plotlineOffIds` (an arc's or a chapter's) are
+    # the ones from above that do not matter here.
     plotlineIds: list[str] = Field(default_factory=list)
-    # Book's total word-count ambition -- drives bookshelf spine width/fill.
+    plotlineOffIds: list[str] = Field(default_factory=list)
+    # A book's total word goal (it drives the spine's width and fill), or a chapter's own (none = an estimate from its book's, word_goals.py).
     wordCountGoal: Optional[int] = None
+    # How far a chapter has come, when the writer has said so by hand (none = worked out).
+    status: Optional[ChapterStatus] = None
     # Set only on "book" nodes: the rest of the outline to fill (with chapterCountTarget), and whether the book's goals have dates
     # (Book details: "Goals without dates", the default, or "Deadlines").
     sceneCountTarget: Optional[int] = Field(default=None, ge=1)
@@ -360,6 +379,11 @@ class OutlineNode(BaseModel):
     # it is dropped when a tree is next saved.)
     location: str = ""
     timeValue: dict[str, int] = Field(default_factory=dict)
+    # Where it happens: plotlines of the Setting element, one on a scene, any number on a chapter or a book (theirs beside their scenes').
+    # `location` is a scene's typed place that is none of them yet.
+    placeIds: list[str] = Field(default_factory=list)
+    # A chapter's or a book's own times, beside its scenes'.
+    timeValues: list[dict[str, int]] = Field(default_factory=list)
     action: str = ""
     # When the node was created (None on nodes made before this existed: the UI
     # falls back to the project's own creation date).
@@ -369,13 +393,16 @@ class OutlineNode(BaseModel):
     # chapter (the chapter's free draft), under a book (the book's, not tied to
     # its chapters) or, while the project has no outline, at the root (the
     # project's). Its draft shard is keyed by its parent's id, or by its own id
-    # at the root.
+    # at the root. In the bookcase (2026-12) it is the text of whatever has no
+    # lower level: a book, a chapter, an act or a scene writes in its free draft
+    # (an act's or a scene's is keyed by the chapter's id). Once its parent has
+    # lower levels of its own, what is left in it is loose text to place.
     freeDraft: bool = False
 
     @model_validator(mode="after")
-    def _plotlines_on_books_and_chapters(self) -> "OutlineNode":
-        # The four consoles (R1): only books and chapters say which plotlines matter to them; a series' or an arc's are dropped.
-        if self.kind in ("series", "arc") and self.plotlineIds:
+    def _no_plotlines_on_a_series(self) -> "OutlineNode":
+        # Books, arcs and chapters say which plotlines matter to them; a series' are dropped.
+        if self.kind == "series" and self.plotlineIds:
             self.plotlineIds = []
         return self
 
@@ -983,6 +1010,17 @@ class BookProgress(BaseModel):
     words: Measure = Field(default_factory=Measure)  # draft words against the word-count goal (total 0 = no goal)
 
 
+class PlotlineProgress(BaseModel):
+    """A plotline's part of its project's plot bar: its plotpoints and how many of them are assigned, in its colour (the nearest hue of its own or of
+    what it is in; none = the project's)."""
+
+    id: str
+    title: str
+    hue: Optional[int] = None
+    total: int = 0
+    placed: int = 0
+
+
 class ActivityResponse(BaseModel):
     daily: DailyActivityLog
     log: list[ActivityLogEntry]
@@ -1519,6 +1557,54 @@ class RevisionFlag(BaseModel):
     outcome: str = ""
 
 
+MarkKind = Literal["pin", "note", "footnote", "reaction"]
+
+
+class DraftMark(BaseModel):
+    """Something put on a passage of the draft that is not a revision flag (the Writer as a bookcase): a plotpoint pinned to it, a note, a footnote, or
+    how much it is liked. It follows its text as a flag does (revision_flags.py), so it has a flag's fields for that."""
+
+    id: str = Field(min_length=1, max_length=80)
+    kind: MarkKind
+    chapterId: str
+    momentId: str
+    start: int = Field(default=0, ge=0)
+    end: int = Field(default=0, ge=0)
+    snippet: str = Field(default="", max_length=2000)
+    stale: bool = False
+    # The note's or the footnote's words.
+    text: str = Field(default="", max_length=4000)
+    # A reaction: 1 to 3 liked, -1 to -3 disliked.
+    value: int = Field(default=0, ge=-3, le=3)
+    # A pin: the plotpoint.
+    plotpointId: Optional[str] = None
+    # A footnote readers may see (WUI v2).
+    published: bool = True
+    createdAt: datetime = Field(default_factory=utcnow)
+    # A note done with.
+    resolvedAt: Optional[datetime] = None
+
+    @property
+    def scope(self) -> str:
+        return "passage"
+
+    @property
+    def mergeWith(self) -> None:
+        return None
+
+
+class ProjectNote(BaseModel):
+    """A note of the project's Scratchpad. `became` says what it was turned into, when it was kept."""
+
+    id: str = Field(min_length=1, max_length=80)
+    title: str = Field(default="", max_length=300)
+    body: str = Field(default="", max_length=100_000)
+    order: int = 0
+    createdAt: datetime = Field(default_factory=utcnow)
+    updatedAt: datetime = Field(default_factory=utcnow)
+    became: str = Field(default="", max_length=200)
+
+
 # ---------------------------------------------------------------------------
 # The planner: goals, shifts, routines and checklist items. Times are 10-minute slots of the day (0 = midnight, 144 = the next midnight);
 # dates are local YYYY-MM-DD. Which items were ticked on a day is the older ScheduleCompletionLog.
@@ -1599,6 +1685,14 @@ class PlanItem(BaseModel):
     # The milestone it is placed in (a section of a phase), which it helps to achieve.
     milestoneId: Optional[str] = None
     processId: Optional[str] = None
+    # The checklist it is on (none = the project's own to-do list) and its place in it.
+    listId: Optional[str] = None
+    order: int = Field(default=0, ge=0)
+    # A timed writing exercise: `estimateMinutes` long, with its prompt in `notes` (or its label), how often it is suggested and how often it was done.
+    exercise: bool = False
+    perWeek: Optional[int] = Field(default=None, ge=1, le=21)
+    timesDone: int = Field(default=0, ge=0)
+    lastDone: Optional[str] = None
     # The step it follows, in an ordered group of a process: it can be ticked once that one is.
     afterId: Optional[str] = None
 
@@ -1624,6 +1718,22 @@ class Routine(BaseModel):
     lastDone: Optional[str] = None
     phaseId: Optional[str] = None
     milestoneId: Optional[str] = None
+    # The timed writing exercise (a PlanItem with `exercise`) it is for.
+    exerciseId: Optional[str] = None
+
+
+class Checklist(BaseModel):
+    """A named list of the plan's items (PlanItem.listId), in its place among the project's lists."""
+
+    id: str
+    name: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=2000)
+    order: int = Field(default=0, ge=0)
+    # The phase it builds to.
+    phaseId: Optional[str] = None
+    # Its items are done one after the other; ticked through, it can be started again.
+    ordered: bool = False
+    reusable: bool = False
 
 
 class Shift(BaseModel):
@@ -1833,6 +1943,7 @@ class Planner(BaseModel):
     shifts: list[Shift] = Field(default_factory=list)
     routines: list[Routine] = Field(default_factory=list)
     items: list[PlanItem] = Field(default_factory=list)
+    checklists: list[Checklist] = Field(default_factory=list, max_length=200)
     templates: list[ShiftTemplate] = Field(default_factory=list)
     restDays: list[RestRange] = Field(default_factory=list)
     reminderLeadMinutes: Optional[int] = Field(default=None, ge=0, le=240)
@@ -4370,6 +4481,8 @@ class ProjectFile(BaseModel):
     schedule: ScheduleCompletionLog = Field(default_factory=ScheduleCompletionLog)
     facets: FacetActivity = Field(default_factory=FacetActivity)
     revisionFlags: list[RevisionFlag] = Field(default_factory=list)
+    marks: list[DraftMark] = Field(default_factory=list)
+    notes: list[ProjectNote] = Field(default_factory=list)
     planner: Planner = Field(default_factory=Planner)
     # Map id -> the map. A map that cannot be read is dropped from here (and kept in quarantine), so the other maps still load.
     maps: dict[str, MapDoc] = Field(default_factory=dict)

@@ -113,9 +113,9 @@ def _chapter_body(chapter: Chapter, footnotes: bool) -> str:
     if footnotes and chapter.footnotes:
         out.append('<aside class="notes" epub:type="footnotes">')
         for note in chapter.footnotes:
-            text = f": {_x(note.text)}" if note.text else ""
+            words = ": ".join(([f"<b>{_x(note.title)}</b>"] if note.title else []) + ([_x(note.text)] if note.text else []))
             out.append(
-                f'<aside epub:type="footnote" id="note-{note.number}"><p><a href="#ref-{note.number}">{note.number}.</a> <b>{_x(note.title)}</b>{text}</p></aside>'
+                f'<aside epub:type="footnote" id="note-{note.number}"><p><a href="#ref-{note.number}">{note.number}.</a> {words}</p></aside>'
             )
         out.append("</aside>")
     return "\n".join(out)

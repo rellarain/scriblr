@@ -20,10 +20,14 @@ def list_projects(root: Path = Depends(get_storage_root)) -> list[ProjectIndex]:
 @router.get("/overview", response_model=list[ProjectOverview])
 def projects_overview(root: Path = Depends(get_storage_root)) -> list[ProjectOverview]:
     """Every project with its outline and book progress, each read once: the shelves' one request instead of three per project."""
-    return [
-        ProjectOverview(index=pf.index, outline=pf.outline.nodes, progress=book_progress.progress_of(pf))
-        for pf in store.iter_project_files(root)
-    ]
+    out: list[ProjectOverview] = []
+    for pf in store.iter_project_files(root):
+        progress = book_progress.progress_of(pf)
+        out.append(ProjectOverview(
+            index=pf.index, outline=pf.outline.nodes, progress=progress,
+            words=book_progress.project_words(pf, progress), plotlines=book_progress.plotline_bars(pf),
+        ))
+    return out
 
 
 @router.post("", response_model=ProjectIndex)
@@ -112,6 +116,12 @@ def update_project(
             index.settings.hueInherit = body.hueInherit
         if body.hueRange is not None:
             index.settings.hueRange = body.hueRange
+        if body.draftFormat is not None:
+            index.settings.draftFormat = body.draftFormat
+        if body.smartTyping is not None:
+            index.settings.smartTyping = body.smartTyping
+        if body.spelling is not None:
+            index.settings.spelling = body.spelling
         after = {
             "timeSystems": [t.model_dump(mode="json") for t in index.settings.timeSystems],
             "themeHue": index.settings.themeHue,

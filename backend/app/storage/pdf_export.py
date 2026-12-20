@@ -288,6 +288,11 @@ def _chapter(pdf: FPDF, chapter: Chapter, fmt: PreviewFormat, level: int, footno
         note_size = size * 0.8
         note_line = note_size * 1.4 * MM_PER_PT
         for note in chapter.footnotes:
+            if not note.title:  # the bookcase's footnotes are words alone
+                pdf.set_font(family, "", note_size)
+                pdf.multi_cell(0, note_line, f"{LRM}{note.number}. {note.text}", new_x="LMARGIN", new_y="NEXT")
+                pdf.ln(1.5)
+                continue
             pdf.set_font(family, "B", note_size)
             pdf.multi_cell(0, note_line, f"{LRM}{note.number}. {note.title}", new_x="LMARGIN", new_y="NEXT")
             if note.text:

@@ -60,7 +60,7 @@ def put_draft(
             )
             pf = store.load_project(root, project_id)
             # Follow the edit, then find again any passage whose text moved as a whole (a paragraph moved by the Draft's tools).
-            followed = revision_flags.reanchor(pf.revisionFlags, moment_id, previous_body, body.body)
+            followed = revision_flags.reanchor([*pf.revisionFlags, *pf.marks], moment_id, previous_body, body.body)
             if revision_flags.rescue(pf, chapter_id, moment_id) or followed:
                 store.mutate(root, project_id, lambda _pf: None)
         draft_sessions.record_session(root, project_id, chapter_id, before)

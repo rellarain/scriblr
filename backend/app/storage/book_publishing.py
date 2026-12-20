@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import project_store as store
+from .footnotes import chapter_footnotes
 from .schema import (
     BookEdition,
     BookListing,
@@ -115,7 +116,7 @@ def _build_edition(pf: ProjectFile, book_id: str, listing: BookListing, n: int, 
                 paragraphs=paragraphs,
                 footnotes=[
                     EditionFootnote(id=f.id, key=f"c{number}:p{f.paragraph}:s{f.sentence}", title=f.title, text=f.text)
-                    for f in notes.footnotes
+                    for f in chapter_footnotes(pf, chapter.id, [(s.momentId, s.body) for s in pub.sections])
                     if f.published and _sentence_exists(paragraphs, f.paragraph, f.sentence)
                 ],
                 flags=[

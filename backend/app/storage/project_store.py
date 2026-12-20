@@ -13,11 +13,11 @@ from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from . import map_trace, settings_log, story_rules, tree_pack
+from . import bookcase_rules, map_trace, settings_log, story_rules, tree_pack
 from .ids import InvalidIdError, check_id
 from .schema import (
     HUE_SCHEME,
-    PROJECT_FILE_VERSION,
+    REQUIRED_OUTLINE_LEVELS,
     SCHEMA_VERSION,
     BookListing,
     MapBiome,
@@ -25,6 +25,7 @@ from .schema import (
     DailyActivityLog,
     DraftChapter,
     DraftChapterMoment,
+    DraftMark,
     DraftMoment,
     FacetActivity,
     MAP_MAX_PROJECT_BIOMES,
@@ -37,6 +38,8 @@ from .schema import (
     PlotTree,
     ProjectFile,
     ProjectIndex,
+    ProjectNote,
+    ProjectSettings,
     Publication,
     RevisionFlag,
     RevisionSnapshot,
@@ -390,7 +393,7 @@ def _load_shared(root: Path, project_id: str) -> tuple[ProjectFile, dict[str, Sh
         return kept, {}
     signature = _file_signature(path)
     pf, errors = _load_project_file_locked(root, project_id)
-    if (pf._maps_upgraded or pf._story_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
+    if (pf._maps_upgraded or pf._story_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= bookcase_rules.file_version():
         # Reading upgraded the maps (traced into biome shapes) or moved placements down to scenes (story_rules): write that back once, so
         # later reads find it done.
         _write_project_file(root, project_id, pf)
@@ -493,9 +496,10 @@ def _write_project_file(root: Path, project_id: str, pf: ProjectFile) -> None:
     _cache_drop(root, project_id)  # whatever the write does to the file, the kept copy is only good again once `_remember` says so
     project_dir = project_dir_of(root, project_id)
     path = _project_file_path(project_dir)
-    if pf.schemaVersion > PROJECT_FILE_VERSION:
-        raise NewerSchemaError(project_id, pf.schemaVersion, PROJECT_FILE_VERSION)
-    if pf.schemaVersion < PROJECT_FILE_VERSION and path.exists():
+    version = bookcase_rules.file_version()
+    if pf.schemaVersion > version:
+        raise NewerSchemaError(project_id, pf.schemaVersion, version)
+    if pf.schemaVersion < version and path.exists():
         # The first write of a file from an earlier format: keep the file as it was, once per format, before it is converted.
         once = path.with_name(f"project.json.v{pf.schemaVersion}.bak")
         if not once.exists():
@@ -504,7 +508,7 @@ def _write_project_file(root: Path, project_id: str, pf: ProjectFile) -> None:
         # From before the compact history: convert it.
         pf.outlineHistory = tree_pack.repack("outline", pf.outlineHistory)
         pf.plotHistory = tree_pack.repack("plot", pf.plotHistory)
-    pf.schemaVersion = PROJECT_FILE_VERSION
+    pf.schemaVersion = version
     data = pf.model_dump(mode="json")
     # A section that could not be read stays as it was stored, unless something has replaced it since it was loaded.
     for key, (raw, placeholder) in pf._unreadable.items():
@@ -629,6 +633,8 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
         schedule=_parse_section_default(raw, "schedule", ScheduleCompletionLog, project_dir, path, errors, schedule_default),
         facets=_parse_section_default(raw, "facets", FacetActivity, project_dir, path, errors, facets_default),
         revisionFlags=_parse_list_section(raw, "revisionFlags", RevisionFlag, project_dir, path, errors),
+        marks=_parse_list_section(raw, "marks", DraftMark, project_dir, path, errors),
+        notes=_parse_list_section(raw, "notes", ProjectNote, project_dir, path, errors),
         planner=_parse_section_default(raw, "planner", Planner, project_dir, path, errors, planner_default),
         maps=_parse_dict_section(raw, "maps", MapDoc, project_dir, path, errors),
         characters=_parse_dict_section(raw, "characters", CharacterDoc, project_dir, path, errors),
@@ -646,8 +652,12 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
     ):
         if key in errors:
             pf._unreadable[key] = (raw.get(key), placeholder)
-    # Plotpoints placed on chapters and acts move to their first scene (the four consoles, R1; once: the caller writes the result back).
-    story_rules.upgrade_project(pf)
+    # Plotpoints placed on chapters and acts move to their first scene (the four consoles, R1), or the project is brought to the bookcase, whose
+    # plotpoints may be on chapters (once: the caller writes the result back).
+    if bookcase_rules.enabled():
+        bookcase_rules.upgrade_project(pf)
+    else:
+        story_rules.upgrade_project(pf)
     return pf, errors
 
 
@@ -854,15 +864,19 @@ def _migrate_legacy_layout(root: Path, project_id: str) -> None:
 
 
 def create_project(root: Path, title: str, course_id: Optional[str] = None) -> ProjectIndex:
-    """A new project with a book of its title. A Learning course's project (`course_id`) starts off the shelves."""
+    """A new project with a book of its title (in the bookcase: with no book yet, only books and chapters switched on). A Learning course's project
+    (`course_id`) starts off the shelves."""
     project_id = new_id("prj")
     project_dir = project_dir_of(root, project_id)
     project_dir.mkdir(parents=True, exist_ok=False)
 
     now = utcnow()
+    bookcase = bookcase_rules.enabled()
     book_node_id = new_id("book")
     outline = OutlineTree(
-        nodes=[
+        nodes=[]
+        if bookcase
+        else [
             {
                 "id": book_node_id,
                 "kind": "book",
@@ -874,7 +888,8 @@ def create_project(root: Path, title: str, course_id: Optional[str] = None) -> P
         ]
     )
     plot = PlotTree()
-    index = ProjectIndex(projectId=project_id, title=title, createdAt=now, updatedAt=now, courseId=course_id, shelved=course_id is None)
+    settings = ProjectSettings(outlineLevels=list(REQUIRED_OUTLINE_LEVELS)) if bookcase else ProjectSettings()
+    index = ProjectIndex(settings=settings, projectId=project_id, title=title, createdAt=now, updatedAt=now, courseId=course_id, shelved=course_id is None)
     pf = ProjectFile(index=index, outline=outline, plot=plot)
     _write_project_file(root, project_id, pf)  # ONE atomic write, was 3 before
     return index

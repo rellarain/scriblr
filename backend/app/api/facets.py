@@ -73,6 +73,8 @@ def _check_dates(planner: Planner) -> None:
             days.append(item.dueDate)
         if item.addedOn:
             days.append(item.addedOn)
+        if item.lastDone:
+            days.append(item.lastDone)
     for rest in planner.restDays:
         days.extend([rest.start, rest.end])
     for phase in planner.phases:
@@ -105,7 +107,7 @@ def _check_dates(planner: Planner) -> None:
             raise HTTPException(status_code=422, detail=f"phase {phase.title!r} is the project's, so it has no book or chapter")
         if phase.level != 'project' and not phase.nodeId:
             raise HTTPException(status_code=422, detail=f"phase {phase.title!r} is a {phase.level} phase, so it needs the {phase.level} it is for")
-    for kind, items in (('phase', planner.phases), ('milestone', planner.milestones), ('process', planner.processes), ('exercise', planner.exercises), ('phase kind', planner.phaseKinds), ('pass', planner.passes)):
+    for kind, items in (('phase', planner.phases), ('milestone', planner.milestones), ('process', planner.processes), ('exercise', planner.exercises), ('phase kind', planner.phaseKinds), ('pass', planner.passes), ('checklist', planner.checklists)):
         ids = [i.id for i in items]
         if len(ids) != len(set(ids)):
             raise HTTPException(status_code=422, detail=f"two {kind}s share an id")

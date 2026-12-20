@@ -4,7 +4,8 @@ plotpoint assignment, revision and publishing (the bottom bars) and the words wr
 from pathlib import Path
 
 from . import project_store as store
-from .schema import BookProgress, Measure, OutlineNode, ProjectFile
+from .schema import BookProgress, Measure, OutlineNode, PlotlineProgress, PlotNode, ProjectFile
+from .word_goals import book_goal
 
 _BODY_KINDS = ("act", "scene", "moment")
 
@@ -92,6 +93,45 @@ def progress_of(pf: ProjectFile) -> dict[str, BookProgress]:
                 done=sum(1 for c in chapters if any(r.trigger == "manual" for r in pf.revisions.get(c.id, []))), total=len(chapters)
             ),
             published=Measure(done=sum(1 for c in chapters if pf.publications.get(c.id)), total=len(chapters)),
-            words=Measure(done=words_by_node.get(book.id, 0), total=book.wordCountGoal or 0),
+            words=Measure(done=words_by_node.get(book.id, 0), total=book_goal(book, chapters)),
         )
     return result
+
+
+def project_words(pf: ProjectFile, progress: dict[str, BookProgress]) -> Measure:
+    """The words of everything drafted in the project (its free drafts too), and the sum of its books' goals."""
+    alive = {n.id for n in pf.outline.nodes}
+    written = sum(m.wordCount for chapter in pf.drafts.values() for moment_id, m in chapter.moments.items() if moment_id in alive)
+    return Measure(done=written, total=sum(p.words.total for p in progress.values()))
+
+
+def plotline_bars(pf: ProjectFile) -> list[PlotlineProgress]:
+    """The plotlines with plotpoints, in the plot's order, each with how many of them are assigned."""
+    nodes = pf.plot.nodes
+    by_id = {n.id: n for n in nodes}
+    children: dict[str | None, list[PlotNode]] = {}
+    for n in nodes:
+        children.setdefault(n.parentId, []).append(n)
+    choice_fields = {d.id for n in nodes for d in n.customFieldDefs if d.kind}
+    out: list[PlotlineProgress] = []
+
+    def hue_of(node: PlotNode) -> int | None:
+        at: PlotNode | None = node
+        guard = 0
+        while at is not None and guard < 20:
+            if at.hue is not None:
+                return at.hue
+            at, guard = by_id.get(at.parentId or ""), guard + 1
+        return None
+
+    def walk(parent_id: str | None) -> None:
+        for node in sorted(children.get(parent_id, []), key=lambda n: n.order):
+            if node.kind == "plotline":
+                points = [p for p in children.get(node.id, []) if p.kind == "plotpoint" and p.fieldId not in choice_fields]
+                if points:
+                    out.append(PlotlineProgress(id=node.id, title=node.title, hue=hue_of(node), total=len(points), placed=sum(1 for p in points if p.placements)))
+            else:
+                walk(node.id)
+
+    walk(None)
+    return out

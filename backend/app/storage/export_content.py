@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from . import project_store as store
+from .footnotes import chapter_footnotes
 from .schema import OutlineNode, PreviewFormat, ProjectFile
 
 ExportScope = Literal["project", "book", "chapter"]
@@ -153,9 +154,8 @@ def _chapter(pf: ProjectFile, by_parent: dict[str | None, list[OutlineNode]], no
         first_paragraph[m.id] = len(texts)
         texts += split_paragraphs(bodies[m.id])
     # The author's footnotes, by the paragraph and sentence they are on (counted from 0 across the chapter), numbered in the order they appear.
-    notes = pf.chapterNotes.get(node.id)
     placed = sorted(
-        (f for f in (notes.footnotes if notes else []) if f.published and f.paragraph < len(texts)),
+        (f for f in chapter_footnotes(pf, node.id, [(m.id, bodies[m.id]) for m in moments]) if f.published and f.paragraph < len(texts)),
         key=lambda f: (f.paragraph, f.sentence),
     )
     footnotes: list[Footnote] = []
@@ -181,7 +181,7 @@ def _chapter(pf: ProjectFile, by_parent: dict[str | None, list[OutlineNode]], no
 def _book(pf: ProjectFile, by_parent: dict[str | None, list[OutlineNode]], node: OutlineNode, only_chapter: str | None = None) -> Book:
     chapters = [n for n in _descendants(by_parent, node.id) if n.kind == "chapter"]
     return Book(
-        id=node.id, title=node.title, synopsis=node.synopsis, hue=node.themeHue, format=node.previewFormat or PreviewFormat(),
+        id=node.id, title=node.title, synopsis=node.synopsis, hue=node.themeHue, format=node.previewFormat or pf.index.settings.draftFormat or PreviewFormat(),
         chapters=[_chapter(pf, by_parent, c, i + 1) for i, c in enumerate(chapters) if only_chapter is None or c.id == only_chapter],
     )
 
@@ -205,6 +205,6 @@ def collect(root: Path, project_id: str, scope: ExportScope, target_id: str | No
     while book is not None and book.kind != "book":
         book = by_id.get(book.parentId or "")
     if book is None:  # a chapter outside any book: it stands alone, in the preview's own look
-        alone = Book(id="", title=title, synopsis="", hue=None, format=PreviewFormat(), chapters=[_chapter(pf, by_parent, target, 1)])
+        alone = Book(id="", title=title, synopsis="", hue=None, format=pf.index.settings.draftFormat or PreviewFormat(), chapters=[_chapter(pf, by_parent, target, 1)])
         return ExportDoc(project_id, title, scope, target.title, [alone])
     return ExportDoc(project_id, title, scope, target.title, [_book(pf, by_parent, book, only_chapter=target.id)])

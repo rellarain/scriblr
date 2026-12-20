@@ -1,4 +1,4 @@
-"""The four consoles' data rules (R1): plotpoints only on scenes and moments, plotlines only on books and chapters, pins on sentences, and
+"""The four consoles' data rules (R1): plotpoints only on scenes and moments, no plotlines on a series, pins on sentences, and
 revision flags on plot and outline nodes."""
 
 import json
@@ -72,9 +72,10 @@ def test_placements_on_chapters_and_acts_move_to_their_first_scene_and_are_writt
     assert len([n for n in again.nodes if n.parentId == "act2"]) == 1
 
 
-def test_a_series_or_an_arc_takes_no_plotlines() -> None:
+def test_a_series_takes_no_plotlines() -> None:
     assert OutlineNode.model_validate(_node("s", "series", None, plotlineIds=["l1"])).plotlineIds == []
-    assert OutlineNode.model_validate(_node("a", "arc", "b", plotlineIds=["l1"])).plotlineIds == []
+    # An arc does, since the Writer as a bookcase.
+    assert OutlineNode.model_validate(_node("a", "arc", "b", plotlineIds=["l1"])).plotlineIds == ["l1"]
     assert OutlineNode.model_validate(_node("b", "book", None, plotlineIds=["l1"])).plotlineIds == ["l1"]
     assert OutlineNode.model_validate(_node("c", "chapter", "b", plotlineIds=["l1"])).plotlineIds == ["l1"]
 

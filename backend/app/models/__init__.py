@@ -9,13 +9,16 @@ from ..storage.schema import (
     PROJECT_TITLE_MAX,
     BookProgress,
     HUE_RANGE_OPTIONS,
+    Measure,
     MIN_LEVEL_HUE,
     OutlineNode,
     OutlineNodeKind,
     OutlineTree,
+    PlotlineProgress,
     PlotNode,
     PlotNodeKind,
     PlotTree,
+    PreviewFormat,
     ProjectIndex,
     ProjectPriority,
     ProjectRoutine,
@@ -43,6 +46,9 @@ class UpdateProjectRequest(BaseModel):
     themeHue: Optional[int] = Field(default=None, ge=MIN_LEVEL_HUE, le=MAX_LEVEL_HUE)
     hueInherit: Optional[bool] = None
     hueRange: Optional[int] = None
+    draftFormat: Optional[PreviewFormat] = None
+    smartTyping: Optional[bool] = None
+    spelling: Optional[bool] = None
 
     @field_validator("hueRange")
     @classmethod
@@ -80,6 +86,9 @@ class ProjectOverview(BaseModel):
     index: ProjectIndex
     outline: list[OutlineNode] = []
     progress: dict[str, BookProgress] = {}
+    # The shelf's two bars (the Writer as a bookcase): the words written of the words planned, and a part for each plotline with plotpoints.
+    words: Measure = Measure()
+    plotlines: list[PlotlineProgress] = []
 
 
 class UpsertDraftRequest(BaseModel):

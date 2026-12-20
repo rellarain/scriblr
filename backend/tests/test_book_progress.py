@@ -116,3 +116,24 @@ def test_answers_to_choice_fields_are_not_counted_in_plotting_or_placing(client:
     book = client.get(f"/api/projects/{project_id}/book-progress").json()["b1"]
     assert book["plotting"] == {"done": 1, "total": 2}
     assert book["assignment"] == {"done": 1, "total": 1}
+
+
+def test_the_overview_has_each_shelfs_two_bars(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Bars"}).json()["projectId"]
+    nodes = [_node("b1", "book", None, wordCountGoal=1000), _node("c1", "chapter", "b1"), _node("m1", "moment", "c1", draftRef="m1"), _node("free", "moment", "b1", 1, freeDraft=True)]
+    assert client.put(f"/api/projects/{pid}/outline", json={"nodes": nodes}).status_code == 200
+    for key, moment, body in (("c1", "m1", "one two three"), ("b1", "free", "four five")):
+        client.put(f"/api/projects/{pid}/draft/chapter/{key}/moment/{moment}", json={"outlineNodeId": moment, "body": body})
+    plot = [
+        {"id": "cat", "kind": "category", "parentId": None, "order": 0, "title": "Plots", "hue": 40, "customFieldDefs": [{"id": "pick", "name": "Mood", "kind": "dropdown"}]},
+        {"id": "l2", "kind": "plotline", "parentId": "cat", "order": 1, "title": "Second"}, {"id": "l1", "kind": "plotline", "parentId": "cat", "order": 0, "title": "First"},
+        {"id": "none", "kind": "plotline", "parentId": "cat", "order": 2, "title": "No plotpoints"},
+        {"id": "p1", "kind": "plotpoint", "parentId": "l1", "order": 0, "title": "A", "placements": [{"id": "x", "targetId": "m1"}]},
+        {"id": "p2", "kind": "plotpoint", "parentId": "l1", "order": 1, "title": "B"},
+        {"id": "p3", "kind": "plotpoint", "parentId": "l1", "order": 2, "title": "An answer", "fieldId": "pick"},
+        {"id": "p4", "kind": "plotpoint", "parentId": "l2", "order": 0, "title": "C"},
+    ]
+    client.put(f"/api/projects/{pid}/plot", json={"nodes": plot})
+    shelf = next(o for o in client.get("/api/projects/overview").json() if o["index"]["projectId"] == pid)
+    assert shelf["words"] == {"done": 5, "total": 1000}
+    assert [(p["id"], p["hue"], p["placed"], p["total"]) for p in shelf["plotlines"]] == [("l1", 40, 1, 2), ("l2", 40, 0, 1)]

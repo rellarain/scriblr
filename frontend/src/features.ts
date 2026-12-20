@@ -8,3 +8,7 @@
 //
 // A test of something held back turns it on with `vi.mock('<path>/features', () => ({ V2_FEATURES: true }))`.
 export const V2_FEATURES = false
+
+// The Writer as a bookcase (docs/requirements/wui-v1.md), while it is being built (B2 to B8): off, the Writer is the Dash and the four consoles. Its
+// own development turns it on with VITE_BOOKCASE=1, beside a backend with SCRIBLR_BOOKCASE=1 (its projects are in a newer format) and scratch data.
+export const BOOKCASE: boolean = import.meta.env?.VITE_BOOKCASE === '1'

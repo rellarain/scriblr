@@ -105,7 +105,18 @@ export interface PlanItem {
   processId?: string | null
   // The step it follows, in an ordered group of a process: it can be ticked once that one is.
   afterId?: string | null
+  // The checklist it is on (none = the project's to-do list), and its place there.
+  listId?: string | null
+  order?: number
+  // A timed writing exercise: `estimateMinutes` long, its prompt in `notes`; how often it is suggested and how often it was done.
+  exercise?: boolean
+  perWeek?: number | null
+  timesDone?: number
+  lastDone?: string | null
 }
+// A named list of the plan's items (the Writer as a bookcase): `ordered` = done one after the other, `reusable` = started again once ticked through.
+export interface Checklist { id: string; name: string; description: string; order: number; phaseId: string | null; ordered: boolean; reusable: boolean }
+export const newChecklist = (id: string, name: string, patch: Partial<Checklist> = {}): Checklist => ({ id, name, description: '', order: 0, phaseId: null, ordered: false, reusable: false, ...patch })
 // A new task: waiting in the backlog with no priority until it is given one.
 export const newTask = (id: string, label: string, today: string | null, patch: Partial<PlanItem> = {}): PlanItem => ({
   id, label, facet: null, targetNodeId: null, targetTree: null, shiftId: null, doneOn: null,
@@ -123,6 +134,8 @@ export interface Routine {
   lastDone: string | null
   phaseId?: string | null
   milestoneId?: string | null
+  // The timed writing exercise it is for.
+  exerciseId?: string | null
 }
 export interface Shift {
   id: string
@@ -241,6 +254,8 @@ export interface Planner {
   shifts: Shift[]
   routines: Routine[]
   items: PlanItem[]
+  // A planner saved before them has none.
+  checklists?: Checklist[]
   templates: ShiftTemplate[]
   restDays: RestRange[]
   reminderLeadMinutes: number | null
@@ -255,7 +270,7 @@ export interface Planner {
   passes?: RevisionPass[]
 }
 export const emptyPlanner = (): Planner => ({
-  timelineStart: null, timelineEnd: null, goals: [], shifts: [], routines: [], items: [], templates: [], restDays: [], reminderLeadMinutes: null,
+  timelineStart: null, timelineEnd: null, goals: [], shifts: [], routines: [], items: [], checklists: [], templates: [], restDays: [], reminderLeadMinutes: null,
   phases: [], milestones: [], processes: [], exercises: [], phaseKinds: [], passes: [],
 })
 export const newPhase = (id: string, title: string, patch: Partial<Phase> = {}): Phase => ({

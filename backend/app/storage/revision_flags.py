@@ -1,8 +1,13 @@
-"""Revision flags on draft passages (and on the project): keeping a flag on its text while the text is edited."""
+"""Revision flags on draft passages (and on the project), and the other marks on the draft (DraftMark: pins, notes, footnotes, reactions): keeping
+each on its text while the text is edited. A mark has what a passage flag has for that, so the same rules move both."""
 
 from difflib import SequenceMatcher
 
-from .schema import FlagPassage, ProjectFile, RevisionFlag
+from typing import Sequence, Union
+
+from .schema import DraftMark, FlagPassage, ProjectFile, RevisionFlag
+
+Passage = Union[RevisionFlag, FlagPassage, DraftMark]
 
 SNIPPET_MAX = 2000
 
@@ -17,8 +22,11 @@ def _map(opcodes, pos: int, new_length: int, side: str) -> tuple[int, str]:
     return new_length, "end"
 
 
-def _follow(opcodes, passage: RevisionFlag | FlagPassage, new_body: str) -> bool:
-    """Move one passage [start, end) with its text; a passage whose text is gone keeps its place and is marked stale. True if it changed."""
+def _follow(opcodes, passage: Passage, new_body: str) -> bool:
+    """Move one passage [start, end) with its text; a passage whose text is gone keeps its place and is marked stale. One already gone
+    stays as it was, its words kept, for `rescue` to find. True if it changed."""
+    if passage.stale:
+        return False
     start, _ = _map(opcodes, passage.start, len(new_body), "start")
     if passage.end > passage.start:
         last, tag = _map(opcodes, passage.end - 1, len(new_body), "end")
@@ -35,10 +43,10 @@ def _follow(opcodes, passage: RevisionFlag | FlagPassage, new_body: str) -> bool
     return True
 
 
-def reanchor(flags: list[RevisionFlag], moment_id: str, old_body: str, new_body: str) -> bool:
-    """Move the open passage flags of a moment with its text, and the second passages of merge flags that are in it. True if any changed."""
+def reanchor(flags: Sequence[RevisionFlag | DraftMark], moment_id: str, old_body: str, new_body: str) -> bool:
+    """Move the open passage flags and marks of a moment with its text, and the second passages of merge flags that are in it. True if any changed."""
     open_flags = [f for f in flags if f.scope == "passage" and f.resolvedAt is None]
-    passages: list[RevisionFlag | FlagPassage] = [f for f in open_flags if f.momentId == moment_id]
+    passages: list[Passage] = [f for f in open_flags if f.momentId == moment_id]
     passages += [f.mergeWith for f in open_flags if f.mergeWith is not None and f.mergeWith.momentId == moment_id]
     if not passages or old_body == new_body:
         return False
@@ -66,14 +74,14 @@ def _nearest(occurrences: list[int], near: int) -> int:
     return min(occurrences, key=lambda at: abs(at - near))
 
 
-def settle(pf: ProjectFile, flag: RevisionFlag) -> None:
+def settle(pf: ProjectFile, flag: RevisionFlag | DraftMark) -> None:
     """Put a passage flag that comes back open (reopened, or put back by Review's Undo or Redo) on its text as the text is now: it did not follow
     the edits while it was resolved or gone. Each passage stays where its text still is, else goes to the nearest copy of it in its moment, else is
     marked gone (a later save that brings the text back finds it, as rescue does)."""
     if flag.scope != "passage" or flag.resolvedAt is not None or flag.chapterId is None:
         return
     chapter = pf.drafts.get(flag.chapterId)
-    passages: list[RevisionFlag | FlagPassage] = [flag] + ([flag.mergeWith] if flag.mergeWith is not None else [])
+    passages: list[Passage] = [flag] + ([flag.mergeWith] if flag.mergeWith is not None else [])
     for passage in passages:
         if not passage.snippet or passage.momentId is None:
             continue
@@ -98,11 +106,12 @@ def rescue(pf: ProjectFile, chapter_id: str, moment_id: str) -> bool:
       a merge's second passage looks only in its own chapter, as a merge is within one chapter;
     - a flag marked gone anywhere in the project whose text now appears once in this moment comes back, here.
     True if any changed."""
+    flags: list[RevisionFlag | DraftMark] = [*pf.revisionFlags, *pf.marks]
     bodies = {(cid, mid): m.body for cid, chapter in pf.drafts.items() for mid, m in chapter.moments.items()}
     here = bodies.get((chapter_id, moment_id), "")
     changed = False
 
-    def place(passage: RevisionFlag | FlagPassage, at: int) -> None:
+    def place(passage: Passage, at: int) -> None:
         passage.start, passage.end, passage.stale = at, at + len(passage.snippet), False
 
     def elsewhere(snippet: str, same_chapter_only: bool) -> tuple[str, str, int] | None:
@@ -120,10 +129,10 @@ def rescue(pf: ProjectFile, chapter_id: str, moment_id: str) -> bool:
                 return None  # more than one copy: no way to tell which is the flag's
         return None
 
-    for flag in pf.revisionFlags:
+    for flag in flags:
         if flag.scope != "passage" or flag.resolvedAt is not None:
             continue
-        passages: list[tuple[RevisionFlag | FlagPassage, bool]] = []
+        passages: list[tuple[Passage, bool]] = []
         if flag.momentId == moment_id and flag.chapterId == chapter_id:
             passages.append((flag, False))
         if flag.mergeWith is not None and flag.mergeWith.momentId == moment_id and flag.chapterId == chapter_id:
@@ -151,7 +160,7 @@ def rescue(pf: ProjectFile, chapter_id: str, moment_id: str) -> bool:
             changed = True
 
     # Passages marked gone whose text turns up, once, in the moment just saved (a merge's second passage only within its chapter).
-    for flag in pf.revisionFlags:
+    for flag in flags:
         if flag.scope != "passage" or flag.resolvedAt is not None:
             continue
         if flag.stale and flag.snippet:

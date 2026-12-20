@@ -33,6 +33,9 @@ export interface PreviewFormat {
   paragraphSpacing: number
 }
 
+// How far a chapter has come, in order.
+export type ChapterStatus = 'idea' | 'outlined' | 'drafted' | 'revised'
+
 export interface OutlineNode {
   id: string
   kind: OutlineNodeKind
@@ -48,8 +51,16 @@ export interface OutlineNode {
   // How far (degrees either side of its parent's hue) the colour may sit: 30, 60, 90, 120, 180 or 360; none = the kind's default.
   hueRange?: number | null
   chapterCountTarget: number | null
+  // Series-only: how many books it is to have.
+  bookCountTarget?: number | null
+  // The plotlines that matter to a book, an arc or a chapter (they go down to what is inside it), and the ones from above an arc or a chapter
+  // switches off.
   plotlineIds: string[]
+  plotlineOffIds?: string[]
+  // A book's word goal, or a chapter's own (none = an estimate from its book's, lib/wordGoals.ts).
   wordCountGoal: number | null
+  // How far a chapter has come, when said by hand (none = worked out).
+  status?: ChapterStatus | null
   // Book-only: the outline to fill besides the chapters, and whether the book's goals have dates (Book details: "Deadlines").
   sceneCountTarget?: number | null
   momentCountTarget?: number | null
@@ -65,6 +76,10 @@ export interface OutlineNode {
   // `timeValue` is one number per unit of the book's time system.
   location?: string
   timeValue?: Record<string, number>
+  // Where it happens: plotlines of the Setting element, one on a scene, any number on a chapter or a book (beside their scenes'); `location` is then
+  // a scene's typed place that is none of them yet. And a chapter's or a book's own times.
+  placeIds?: string[]
+  timeValues?: Record<string, number>[]
   action?: string
   // When the node was created (absent on nodes made before this existed).
   createdAt?: string | null
@@ -240,6 +255,10 @@ export interface ProjectSettings {
   // The project's colour follows the app theme's hue (its own themeHue is kept, not shown), and how far from that hue (degrees either side) it may sit.
   hueInherit?: boolean
   hueRange?: number | null
+  // How the project's text looks while it is drafted and read (a book may have its own), and what typing does.
+  draftFormat?: PreviewFormat | null
+  smartTyping?: boolean
+  spelling?: boolean
 }
 
 export interface ProjectIndex {
