@@ -47,10 +47,12 @@ def detect_and_record_orphans(
 
         chapter = _ancestor_of_kind(old_by_id, node_id, "chapter")
         book = _ancestor_of_kind(old_by_id, node_id, "book")
+        # (A book's, an arc's or the project's own text is kept under that node's id, or its own: not under a chapter.)
+        kept_under = chapter.id if chapter else store.read_project(root, project_id, lambda pf: next((cid for cid, c in pf.drafts.items() if node_id in c.moments), None))
         word_count = 0
-        if chapter is not None:
+        if kept_under is not None:
             try:
-                word_count = store.load_draft(root, project_id, chapter.id, node_id).wordCount
+                word_count = store.load_draft(root, project_id, kept_under, node_id).wordCount
             except (store.MomentNotFoundError, store.ShardCorruptError):
                 word_count = 0
 
@@ -60,7 +62,7 @@ def detect_and_record_orphans(
                 title=node.title,
                 wordCount=word_count,
                 orphanedAt=utcnow(),
-                lastChapterId=chapter.id if chapter else None,
+                lastChapterId=kept_under,
                 lastChapterTitle=chapter.title if chapter else None,
                 lastBookId=book.id if book else None,
                 lastBookTitle=book.title if book else None,

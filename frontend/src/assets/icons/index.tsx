@@ -561,32 +561,33 @@ export function GripIcon(props: IconProps) {
   </IconBase>
 }
 
-const HEART = 'M12 20.5s-8-4.9-8-10.4A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8 2.5c0 5.5-8 10.4-8 10.4z'
-// The heart split down its centre line, for the halves.
-const HEART_LEFT = 'M12 7.6a4.4 4.4 0 0 0-8 2.5c0 5.5 8 10.4 8 10.4z'
-const HEART_RIGHT = 'M12 7.6a4.4 4.4 0 0 1 8 2.5c0 5.5-8 10.4-8 10.4z'
-const INNER_SCALE = 0.5
+const HEART = 'M12 20.4C5.6 15.7 3 12.6 3 9.2A4.7 4.7 0 0 1 7.7 4.5c1.8 0 3.4 1 4.3 2.6.9-1.6 2.5-2.6 4.3-2.6A4.7 4.7 0 0 1 21 9.2c0 3.4-2.6 6.5-9 11.2z'
+// Its lower half, full; the crack down it; and the two halves it breaks into.
+const HEART_HALF_FULL = 'M3.3 11.2c.7 2.7 3.3 5.4 8.7 9.2 5.4-3.8 8-6.5 8.7-9.2z'
+const HEART_CRACK = 'M12 7.1l-2 3.2 3.6 2.5-2.2 3.5'
+const HEART_LEFT = 'M11 19.6C5.2 15.2 3 12.4 3 9.2A4.7 4.7 0 0 1 7.7 4.5c1.5 0 2.8.7 3.7 1.8L9.6 9.6l2.6 2.6-2 2.8z'
+const HEART_RIGHT = 'M13 19.6c5.8-4.4 8-7.2 8-10.4a4.7 4.7 0 0 0-4.7-4.7c-1.3 0-2.5.5-3.3 1.4l-1.3 3.5 2.6 2.7-2 2.9z'
 
 // A reaction's strength as one heart (a sentence's like or dislike, levels 1 to 3), not a stack of them:
-//   like     1 a heart outline, 2 two concentric outlines, 3 a filled heart;
-//   dislike  1 an outline with a line down the middle, 2 two separate outlined halves, 3 two separate filled halves.
+//   like     1 a heart outline, 2 filled halfway, 3 filled;
+//   dislike  1 cracked, 2 broken in two outlined halves, 3 two filled halves falling apart.
 export function ReactionHeartIcon({ kind, level, ...props }: IconProps & { kind: 'like' | 'dislike'; level: 1 | 2 | 3 }) {
   if (kind === 'like') {
     return <IconBase {...props}>
       <path d={HEART} fill={level === 3 ? 'currentColor' : 'none'} />
-      {level === 2 && <path d={HEART} transform={`translate(12 14.2) scale(${INNER_SCALE}) translate(-12 -14.2)`} strokeWidth={1.8 / INNER_SCALE} />}
+      {level === 2 && <path d={HEART_HALF_FULL} fill="currentColor" stroke="none" />}
     </IconBase>
   }
   if (level === 1) {
     return <IconBase {...props}>
       <path d={HEART} />
-      <path d="M12 7.6v12.9" />
+      <path d={HEART_CRACK} />
     </IconBase>
   }
   const fill = level === 3 ? 'currentColor' : 'none'
   return <IconBase {...props}>
-    <path d={HEART_LEFT} transform="translate(-1.6 0)" fill={fill} />
-    <path d={HEART_RIGHT} transform="translate(1.6 0)" fill={fill} />
+    <path d={HEART_LEFT} transform={level === 3 ? 'rotate(-8 11 20) translate(-1.1 0)' : 'translate(-.7 0)'} fill={fill} />
+    <path d={HEART_RIGHT} transform={level === 3 ? 'rotate(8 13 20) translate(1.2 .2)' : 'translate(.9 .4)'} fill={fill} />
   </IconBase>
 }
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { arrangeDrafts } from '../../../../../api/draftFetch'
+import { analyseDraft, lineHints, tellRanges, type DraftAnalysis } from '../../../../../lib/draftAnalysis'
 import type { DraftMark } from '../../../../../api/marksApi'
 import type { OutlineNodeKind, PlotNode } from '../../../../../api/types'
 import { chapterGoal, wordGoals } from '../../../../../lib/wordGoals'
-import { CloseIcon, FocusIcon, PlotIcon, SceneBreakIcon, SearchIcon, SplitParagraphIcon } from '../../../../icons'
+import { BookOpenIcon, CloseIcon, DraftIcon, FocusIcon, HighlighterIcon, MoonIcon, PageIcon, PauseIcon, PlayIcon, PlotIcon, SceneBreakIcon, SearchIcon, SpeakIcon, SplitParagraphIcon, SunIcon } from '../../../../icons'
 import BookScope from '../../BookScope'
 import { placementsOf } from '../../plotPlacement'
 import { formatVars } from '../../previewFormat'
@@ -12,37 +13,49 @@ import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import type { TileMode } from '../columns'
 import { usedLevels } from '../outline/levels'
-import { chaptersOf, takes } from '../plot/assigning'
+import { chaptersOf, relevantLines, takes } from '../plot/assigning'
 import { placeName, useAssigning } from '../plot/assignTool'
+import { nodeLook } from '../plot/plotLook'
 import { underPointer } from '../underPointer'
 import { cutLevels, cutText, putBack, type Cut, type CutAsk } from './cutText'
-import { useDraftsHere, useDraftsHold } from './DraftsProvider'
+import Analysis, { type HintLine, type TellAt } from './Analysis'
+import { useDraftsHere, useDraftsHold, useShelfMarks } from './DraftsProvider'
 import DraftRow, { type RowDesk, type RowLine, type RowPoint } from './DraftRow'
 import type { Chosen, EditorHandle } from './editor/createEditor'
 import type { ParagraphStyle } from './editor/text'
 import FindBar from './FindBar'
 import { replaceAll } from './findText'
+import { sentencesOf } from './MarkedText'
+import NotePop, { type AddKind, type PoppedWords } from './NotePop'
 import { pageFormat } from './pageFormat'
+import { footnoteNumbers, touches, wholeWords, type Passage } from './passages'
 import { draftPage, projectText, rowNames, textKey, textOf, type DraftRow as Row } from './pages'
+import ReadPage, { type ReadHandle, type ReadRow } from './ReadPage'
 import { usePlotBeside } from './usePlotBeside'
 import SpellPop, { type Misspelling } from './spell/SpellPop'
 import { ownWords, wordAt } from './spell/words'
 import Splitter from './Splitter'
+import { useAloud } from './useAloud'
 import { useFind } from './useFind'
 import { useKeepPlace } from './useKeepPlace'
-import { useMarks } from './useMarks'
 import './draft.scss'
 
-const NO_MARKS: DraftMark[] = [], NO_POINTS: RowPoint[] = [], NO_LINES: RowLine[] = [], NO_PLACES: Array<{ key: string; name: string }> = []
+const NO_MARKS: DraftMark[] = [], NO_NOTES: Passage[] = [], NO_POINTS: RowPoint[] = [], NO_LINES: RowLine[] = [], NO_PLACES: Array<{ key: string; name: string }> = []
 const STYLES: Array<[ParagraphStyle, string]> = [['body', 'Paragraph'], ['heading', 'Heading'], ['quote', 'Quotation']]
 const fmt = (n: number) => n.toLocaleString('en-US')
 const why = (err: unknown, otherwise: string) => (err instanceof Error && err.message ? err.message : otherwise)
+// How the draft shows: to be written, or read as a page of a book, as a manuscript, or aloud.
+export type DraftView = 'write' | 'book' | 'manuscript' | 'aloud'
+const VIEWS: Array<[DraftView, string, typeof DraftIcon]> = [['write', 'Write', DraftIcon], ['book', 'Book page', BookOpenIcon], ['manuscript', 'Manuscript', PageIcon], ['aloud', 'Read aloud', SpeakIcon]]
+const SPEEDS = [0.75, 1, 1.25, 1.5]
+// Words asked for from elsewhere (a revision, the search): the text's key on the page and where in it. `n` goes up with each asking.
+export interface ShowWords { key: string; start: number; end: number; n: number }
 interface Said { text: string; undo?: { label: string; run: () => void } }
 
 // The Draft tile: the text of what the Outline has chosen, on one page. A book has its chapters as headings, a chapter its acts, scenes and moments as rows, and
 // the words are in the lowest of them; before there is a book it is the project's own text. Beside the rows are their plotlines and plotpoints. `ask`: a text to
 // be cut into rows (asked for here, or by the Outline when a level is added to a node already written in).
-export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet }: {
+export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show }: {
   w: WriterWorkspace
   mode: TileMode
   onPlot: (id: string) => void
@@ -51,14 +64,19 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
   // Only the page: the tile has the whole shelf, and nothing is beside the text.
   quiet: boolean
   onQuiet: (on: boolean) => void
+  view: DraftView
+  onView: (view: DraftView) => void
+  show: ShowWords | null
 }) {
   const assign = useAssigning()!, ix = assign.index
   const drafts = useDraftsHere(), hold = useDraftsHold()
   const root = useRef<HTMLDivElement>(null)
   const settings = w.activeProject?.settings
-  const marks = useMarks(w.activeProjectId, drafts.lastSavedAt)
+  const { marks, flags, byText } = useShelfMarks()
+  // (At mini the page is always there to type on.)
+  const view = mode === 'mini' ? 'write' : chosenView, reading = view !== 'write'
   const [plotColumn, setPlotColumn] = useStoredState('scriblr.writer.bookcase.plotColumn', true)
-  const side = plotColumn && !quiet && mode === 'max'
+  const side = plotColumn && !quiet && mode === 'max' && !reading
 
   // ---- the page
   const page = useMemo(() => draftPage(ix, w.pickedId), [ix, w.pickedId])
@@ -75,6 +93,8 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
   const names = useMemo(() => rowNames(ix, rows), [ix, rows])
   const places = useMemo(() => texts.filter(r => !r.loose && r.node).map(r => ({ key: textKey(r.text!), name: placeName(ix, r.node!) })), [ix, texts])
   const { points, lines } = usePlotBeside(w, ix, rows)
+  const numbers = useMemo(() => footnoteNumbers(texts, byText), [texts, byText])
+  const feetOf = useMemo(() => { const out = new Map<string, string>(); for (const [id, list] of byText) { const feet = list.flatMap(p => (p.kind === 'footnote' ? [numbers.get(p.id) ?? 0] : [])); if (feet.length) out.set(id, feet.join(' ')) } return out }, [byText, numbers])
   const marksOf = useMemo(() => { const out = new Map<string, DraftMark[]>(); for (const m of marks.list) { const l = out.get(m.momentId); if (l) l.push(m); else out.set(m.momentId, [m]) } return out }, [marks.list])
 
   // ---- spelling: what the writer made up is right
@@ -99,7 +119,8 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
     setAwake(prev => (prev.has(key) ? prev : new Set(prev).add(key)))
   }
   // Words of a text, brought to where they are read.
-  const bring = (key: string, start: number, end?: number) => withEditor(key, h => {
+  const reader = useRef<ReadHandle>(null)
+  const bring = (key: string, start: number, end?: number) => reading ? reader.current?.show(key, start) : withEditor(key, h => {
     const paper = h.view.dom.closest<HTMLElement>('.bkPaper'), top = h.topOf(start)
     if (paper && top !== null) paper.scrollTop += top - paper.getBoundingClientRect().top - paper.clientHeight * 0.35
     if (end !== undefined) h.select(start, end)
@@ -121,6 +142,42 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
     for (const c of changes) drafts.put(c.at, c.next)
     setSaid({ text: `Replaced ${fmt(n)} ${n === 1 ? 'place' : 'places'}.`, undo: { label: 'Put them back', run: () => { for (const c of changes) if (hold.current.body(c.at.momentId) === c.next) hold.current.put(c.at, c.was) } } })
   }
+
+  // ---- what is noted on words: the popup on those highlighted (with none, on the sentence the caret is in)
+  const [pop, setPop] = useState<PoppedWords | null>(null)
+  const popHere = () => {
+    const key = last.current?.key, h = key ? handles.current.get(key) : undefined
+    if (!key || !h) return
+    const at = h.selection(), body = h.body(), s = at.end > at.start ? wholeWords(body, at.start, at.end) : sentenceAt(body, at.start)
+    if (!s) { setSaid({ text: 'Write something first: a note is put on words.' }); return }
+    const top = h.topOf(s.start) ?? 0, box = h.view.dom.getBoundingClientRect(), rect = last.current!.at.rect
+    setPop({ key, start: s.start, end: s.end, text: body.slice(s.start, s.end), rect: at.end > at.start && rect ? rect : { left: box.left + 40, right: box.right, top, bottom: top + 26 } })
+  }
+  const popAt = pop && rowOf(pop.key)
+  const popMoment = popAt?.text?.momentId ?? null
+  const popPins = pop && popMoment ? (marksOf.get(popMoment) ?? []).filter(m => m.kind === 'pin' && !m.stale && touches(m, pop.start, pop.end)) : []
+  const popPoints = (popAt?.node && !popAt.loose && points.get(popAt.node.id)) || NO_POINTS
+  const popNotes = pop && popMoment ? (byText.get(popMoment) ?? []).filter(p => touches(p, pop.start, pop.end)) : []
+  // (What is typed is saved first, so the words are counted in what the server has.)
+  const onWords = async (run: (at: { chapterId: string; momentId: string; start: number; end: number }) => Promise<unknown>) => {
+    if (!pop) return
+    await Promise.all([hold.current.flush(), w.saveNow()])
+    const at = now.current.rowOf(pop.key)?.text
+    if (at?.momentId) await run({ chapterId: at.chapterId || at.momentId, momentId: at.momentId, start: pop.start, end: pop.end })
+  }
+  const addNote = (kind: AddKind, words: string) => {
+    void onWords(at => (kind === 'note' || kind === 'footnote' ? marks.add({ kind, ...at, text: words }) : flags.add({ scope: 'passage', type: kind, note: words, ...at })))
+    setPop(null)
+    setSaid({ text: kind === 'footnote' ? 'Footnote added. Its words are at the foot when the page is read, and in exports.' : 'Added. It is in the Scratchpad too.' })
+  }
+  const react = (value: number) => {
+    const old = popNotes.find(p => p.kind === 'reaction')
+    void (async () => { if (value === 0) { if (old) await marks.remove(old.id) } else if (old) await marks.patch(old.id, { value }); else await onWords(at => marks.add({ kind: 'reaction', ...at, value })) })()
+  }
+  const resolve = (p: Passage) => { void (p.kind === 'flag' ? flags.resolve(p.id, '') : marks.patch(p.id, { resolved: true })) }
+  const erase = (p: Passage) => { void (p.kind === 'flag' ? flags.remove(p.id) : marks.remove(p.id)) }
+  // Highlighted with the pointer, the popup opens when it is let go; with the keys, by the button or Ctrl+M.
+  const letGo = () => setTimeout(() => { const at = last.current; if (!at || reading) return; const s = handles.current.get(at.key)?.selection(); if (s && s.end > s.start) popHere() }, 0)
 
   // ---- pinning a plotpoint to a sentence
   const sentenceAt = (body: string, offset: number) => { const all = sentenceRanges(body); return all.find(s => offset <= s.end) ?? all[all.length - 1] }
@@ -197,8 +254,46 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
     } catch (err) { setSaid({ text: why(err, 'It could not be moved. It is as it was.') }) }
   }
 
+  // ---- reading: the page as it is, aloud if asked
+  const [nightPage, setNightPage] = useStoredState('scriblr.writer.bookcase.nightPage', false)
+  const [speed, setSpeed] = useStoredState('scriblr.writer.bookcase.aloudSpeed', 1)
+  const readRows = useMemo<ReadRow[]>(() => (reading ? rows : []).flatMap(r => {
+    const head = r.loose ? null : r.node?.kind === 'chapter' ? 'chapter' as const : r.node?.kind === 'act' ? 'act' as const : null
+    return head || r.text ? [{ key: `${r.node?.id ?? 'project'}${r.loose ? ':loose' : ''}`, head, name: r.node ? names.get(r.node.id) ?? '' : '', title: r.node?.title.trim() ?? '', text: r.text ? { name: textKey(r.text), body: drafts.body(r.text.momentId) } : null }] : []
+  }), [reading, rows, names, drafts])
+  const spokenList = useMemo(() => (view === 'aloud' ? readRows : []).flatMap(r => (r.text ? sentencesOf(r.text.body).map(s => ({ key: r.text!.name, start: s.start, text: r.text!.body.slice(s.start, s.end) })) : [])), [view, readRows])
+  const aloud = useAloud(useMemo(() => spokenList.map(s => s.text), [spokenList]), speed)
+  const spokenAt = aloud.at !== null ? spokenList[aloud.at] : undefined
+  const spoken = useMemo(() => (spokenAt ? { key: spokenAt.key, start: spokenAt.start } : null), [spokenAt?.key, spokenAt?.start]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { stop: hush } = aloud
+  useEffect(() => { hush(); setPop(null) }, [view, page, hush])
+  const keyMoment = (key: string) => rowOf(key)?.text?.momentId ?? ''
+
+  // ---- the analysis
+  const [analysis, setAnalysis] = useState<{ of: typeof page; bodies: string[]; found: DraftAnalysis } | null>(null)
+  const [tell, setTell] = useState<TellAt | null>(null)
+  const analysed = analysis?.of === page ? analysis : null
+  const bodies = () => texts.map(r => drafts.body(r.text!.momentId))
+  const analyse = () => { const all = bodies(); setAnalysis({ of: page, bodies: all, found: analyseDraft(all, ownWords(titles.split('\n'), [])) }); setTell(null) }
+  const [notThese, setNotThese] = useStoredState<string[]>(`scriblr.writer.bookcase.notLines.${w.activeProjectId ?? ''}`, [])
+  const hints = useMemo<HintLine[]>(() => {
+    if (!analysed || !chapter) return []
+    const have = new Set(relevantLines(ix, chapter.id))
+    const open = w.plotNodes.filter(n => n.kind === 'plotline' && n.title.trim() && !have.has(n.id) && !notThese.includes(`${chapter.id}:${n.id}`))
+    return lineHints(analysed.bodies.join('\n\n'), open).flatMap(h => { const n = w.plotNodeById.get(h.id); return n ? [{ id: n.id, title: n.title.trim(), look: nodeLook(n, w.plotNodeById, w.projectHue), words: h.words }] : [] })
+  }, [analysed, chapter, ix, w.plotNodes, w.plotNodeById, w.projectHue, notThese])
+  const looks = useRef(new Map<string, { body: string; tell: TellAt; drawn: { body: string; ranges: Array<{ start: number; end: number; className: string }> } }>())
+  const lookOf = (key: string, body: string) => {
+    if (!tell || !analysed) return null
+    const was = looks.current.get(key)
+    if (was && was.body === body && was.tell === tell) return was.drawn
+    const drawn = { body, ranges: tellRanges(body, tell.kind, tell.key).map(r => ({ ...r, className: 'bkFound' })) }
+    looks.current.set(key, { body, tell, drawn })
+    return drawn
+  }
+
   // ---- what the rows ask for: one thing that never changes, reading what is there now
-  const fresh = { w, ix, rowOf, texts, pinAt, joinLoose, onPlot, bring, marks, smart: settings?.smartTyping !== false, onAsk, used }
+  const fresh = { w, ix, rowOf, texts, pinAt, joinLoose, onPlot, bring, marks, smart: settings?.smartTyping !== false, onAsk, used, popHere, notesOn: (key: string, id: string) => (byText.get(rowOf(key)?.text?.momentId ?? '') ?? []).find(p => p.id === id) }
   const now = useRef(fresh)
   now.current = fresh
   const desk = useRef<RowDesk | null>(null)
@@ -215,13 +310,17 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
       const list = now.current.texts, to = list[list.findIndex(r => textKey(r.text!) === key) + by]
       if (to) withEditor(textKey(to.text!), h => h.focus(by > 0 ? 'start' : 'end'))
     },
-    chosen: (key, at) => { last.current = { key, at }; setStyle(handles.current.get(key)?.style() ?? null); setWrong(null); looked() },
+    chosen: (key, at) => { last.current = { key, at }; setStyle(handles.current.get(key)?.style() ?? null); setWrong(null); setPop(null); looked() },
     find: () => setFinding(true),
     mark: (key, id, rect) => {
       const h = handles.current.get(key), at = h && wordAt(h.body(), h.selection().start)
-      if (id === 'spell' && at) setWrong({ key, ...at, rect })
+      if (id === 'spell') { if (at) setWrong({ key, ...at, rect }); return }
+      const p = now.current.notesOn(key, id), here = h?.drawn('marks').find(r => r.id === id) ?? p
+      // (After the click has moved the caret.)
+      if (h && p && here) setTimeout(() => setPop({ key, start: here.start, end: here.end, text: h.body().slice(here.start, here.end), rect }), 0)
     },
     smart: () => now.current.smart,
+    note: () => now.current.popHere(),
     openPlot: id => now.current.onPlot(id),
     eye: (pointId, placementId) => now.current.w.cyclePlotAwareness(pointId, placementId),
     pin: (point, key) => { void now.current.pinAt(point, key, last.current?.key === key ? last.current.at.start : 0) },
@@ -270,6 +369,13 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
     return () => window.removeEventListener('keydown', leaveQuiet)
   }, [quiet, leaveQuiet])
 
+  // ---- words asked for from elsewhere, once their text is on the page
+  const asked = show && rowOf(show.key) && drafts.status(rowOf(show.key)!.text!.chapterId) === 'ready' ? show.n : 0
+  const answered = useRef(0)
+  useEffect(() => { if (!show || asked === 0 || answered.current === asked) return; answered.current = asked; now.current.bring(show.key, show.start, show.end) }, [asked, show])
+  const focusHere = useCallback((e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'm' && root.current?.contains(document.activeElement)) { e.preventDefault(); now.current.popHere() } }, [])
+  useEffect(() => { window.addEventListener('keydown', focusHere); return () => window.removeEventListener('keydown', focusHere) }, [focusHere])
+
   // ---- the words
   const words = texts.reduce((a, r) => a + drafts.words(r.text!.momentId), 0)
   const goals = book ? wordGoals(book, chaptersOf(ix, book.id)) : null
@@ -277,17 +383,31 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
   // What can be cut from here: the text of the page when it is one text.
   const own1 = texts.filter(r => !r.loose), alone = page.kind !== 'none' && own1.length === 1 && own1[0].node === page.of && own1[0].node?.kind !== 'moment' ? own1[0].text! : null
   const blank = alone !== null && drafts.words(alone.momentId) === 0
+  // With nothing chosen, the books to choose from (the Outline may be put away).
+  const choose = (
+    <><p>Choose a book or a chapter in the Outline, or a book here.</p>
+      <div className="bkChips">{ix.nodes.filter(n => n.kind === 'book').sort((a, b) => placeName(ix, a).localeCompare(placeName(ix, b))).map(b => <button key={b.id} type="button" className="bkBtn" onClick={() => w.pickOutline(b.id)}>{b.title.trim() || 'Untitled book'}</button>)}</div></>
+  )
   const editor = () => (last.current ? handles.current.get(last.current.key) : undefined)
 
   return (
     <div ref={root} className={`bkDraft${mode === 'mini' ? ' bkDraft--mini' : ''}${quiet ? ' bkDraft--quiet' : ''}`}>
       {mode === 'max' && !ask && page.kind !== 'none' && (
-        <div className="bkDTools bkTools" role="group" aria-label="Writing">
-          <select aria-label="What this paragraph is" title="What this paragraph is" value={style ?? 'body'} disabled={style === null} onChange={e => editor()?.setStyle(e.target.value as ParagraphStyle)}>{STYLES.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select>
+        <div className="bkDTools bkTools" role="group" aria-label="The draft">
+          <div className="bkSeg" role="group" aria-label="How the draft shows">{VIEWS.map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={view === id} aria-label={label} title={label} onClick={() => onView(id)}><Icon size={14} /></button>)}</div>
+          {view === 'aloud' && (
+            <>
+              <button type="button" className="bkBtn bkBtn--main" disabled={!aloud.can || spokenList.length === 0} title={aloud.can ? undefined : 'This computer has no voice to read with'} onClick={aloud.toggle}>{aloud.on ? <PauseIcon size={14} /> : <PlayIcon size={14} />} {aloud.on ? 'Pause' : aloud.at !== null ? 'Go on' : 'Read from the start'}</button>
+              <select aria-label="How fast" title="How fast" value={speed} onChange={e => setSpeed(Number(e.target.value))}>{SPEEDS.map(s => <option key={s} value={s}>{s === 1 ? 'Normal speed' : `${s} times`}</option>)}</select>
+            </>
+          )}
+          {reading && <><span className="bkGrow" /><button type="button" className="bkIcon" aria-pressed={nightPage} aria-label="Night page" title={nightPage ? 'Use the day page' : 'Use the night page'} onClick={() => setNightPage(!nightPage)}>{nightPage ? <MoonIcon size={14} /> : <SunIcon size={14} />}</button></>}
+          {!reading && <><select aria-label="What this paragraph is" title="What this paragraph is" value={style ?? 'body'} disabled={style === null} onChange={e => editor()?.setStyle(e.target.value as ParagraphStyle)}>{STYLES.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select>
           <button type="button" className="bkIcon" aria-label="Add a scene break" title="Add a scene break (or type ***)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={() => editor()?.addBreak()}><SceneBreakIcon size={14} /></button>
-          <span className="bkGrow" />
-          {alone && <button type="button" className="bkIcon" aria-label="Cut this text into rows" title={blank ? 'Write something first, then it can be cut into rows' : 'Cut this text into rows'} disabled={blank} onClick={() => desk.current!.cut(alone.ownerId)}><SplitParagraphIcon size={14} /></button>}
-          {!quiet && <button type="button" className="bkIcon" aria-pressed={plotColumn} aria-label="Plotlines and plotpoints beside the text" title="Plotlines and plotpoints beside the text" onClick={() => setPlotColumn(!plotColumn)}><PlotIcon size={14} /></button>}
+          <button type="button" className="bkIcon" aria-label="Notes on these words" title="Notes on these words (Ctrl+M)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={popHere}><HighlighterIcon size={14} /></button>
+          <span className="bkGrow" /></>}
+          {alone && !reading && <button type="button" className="bkIcon" aria-label="Cut this text into rows" title={blank ? 'Write something first, then it can be cut into rows' : 'Cut this text into rows'} disabled={blank} onClick={() => desk.current!.cut(alone.ownerId)}><SplitParagraphIcon size={14} /></button>}
+          {!quiet && !reading && <button type="button" className="bkIcon" aria-pressed={plotColumn} aria-label="Plotlines and plotpoints beside the text" title="Plotlines and plotpoints beside the text" onClick={() => setPlotColumn(!plotColumn)}><PlotIcon size={14} /></button>}
           <button type="button" className="bkIcon" aria-pressed={finding} aria-label="Find and replace" title="Find and replace (Ctrl+F)" onClick={() => setFinding(f => !f)}><SearchIcon size={14} /></button>
           <button type="button" className="bkIcon" aria-pressed={quiet} aria-label="Only the page" title={quiet ? 'Show the rest again (Escape)' : 'Only the page'} onClick={() => onQuiet(!quiet)}><FocusIcon size={14} /></button>
         </div>
@@ -299,7 +419,7 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
         />
       )}
       <BookScope book={book} flow>
-        <div ref={paper} className="bkPaper" style={formatVars(pageFormat(settings, book)) as CSSProperties} onScroll={() => { setWrong(null); looked() }}>
+        <div ref={paper} className={`bkPaper${reading && !ask ? (nightPage ? ' bkPaper--night' : ' bkPaper--day') : ''}`} style={formatVars(pageFormat(settings, book)) as CSSProperties} onScroll={() => { setWrong(null); setPop(null); looked() }} onPointerUp={letGo}>
           {ask && cutReady && cutAt && (
             <Splitter
               key={ask.ownerId ?? 'project'} title={cutOf ? placeName(ix, cutOf) : 'The project\u2019s draft'} body={drafts.body(cutAt.momentId)} kinds={cutLevels(ix, ask.ownerId, used)} first={ask.kind}
@@ -307,21 +427,33 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
             />
           )}
           {ask && !(cutReady && cutAt) && <div className="bkSheet"><p role="status">{drafts.error ?? 'Reading the text\u2026'}</p><div><button type="button" className="bkBtn" onClick={() => onAsk(null)}><CloseIcon size={14} /> Not now</button></div></div>}
-          {!ask && (
+          {!ask && reading && (page.kind === 'none' ? <div className="bkSheet">{choose}</div> : (
+            <ReadPage
+              ref={reader} rows={readRows} look={view as 'book' | 'manuscript' | 'aloud'} notes={key => byText.get(keyMoment(key)) ?? NO_NOTES} numbers={numbers} found={key => find.drawn(key)?.ranges} spoken={spoken}
+              onWords={at => { if (view === 'aloud' && aloud.on) return; const body = drafts.body(rowOf(at.key)?.text?.momentId ?? null), s = wholeWords(body, at.start, at.end); setPop({ ...at, ...s, text: body.slice(s.start, s.end) }) }} onResolve={resolve}
+            />
+          ))}
+          {!ask && !reading && (
             <div className={side ? 'bkSheet bkSheet--side' : 'bkSheet'}>
-              {page.kind === 'none' && <p>Choose a book or a chapter in the Outline to write it here.</p>}
+              {page.kind === 'none' && choose}
               {drafts.error && <div role="alert"><p>{drafts.error}</p><button type="button" className="bkBtn" onClick={() => needs.split(' ').forEach(id => drafts.reload(id))}>Try again</button></div>}
               {rows.map(r => {
                 const key = r.text ? textKey(r.text) : null, id = r.text?.momentId ?? null, node = r.loose ? null : r.node
                 return (
                   <DraftRow
                     key={`${r.node?.id ?? 'project'}${r.loose ? ':loose' : ''}`} row={r} name={r.node ? names.get(r.node.id) ?? '' : ''} title={r.node?.title.trim() ?? ''} textName={key} status={!r.text ? undefined : id === null ? 'ready' : drafts.status(r.text.chapterId) ?? 'loading'}
-                    saved={drafts.saved(id)} empty={!drafts.body(id).trim()} version={drafts.version(id)} awake={key !== null && awake.has(key)} desk={desk.current!} marks={(id && marksOf.get(id)) || NO_MARKS}
+                    saved={drafts.saved(id)} empty={!drafts.body(id).trim()} version={drafts.version(id)} awake={key !== null && awake.has(key)} desk={desk.current!} marks={(id && marksOf.get(id)) || NO_MARKS} notes={(id && byText.get(id)) || NO_NOTES} feet={(id && feetOf.get(id)) || ''}
                     points={(node && points.get(node.id)) || NO_POINTS} lines={(node && lines.get(node.id)) || NO_LINES} side={side && node !== null}
-                    found={key ? find.drawn(key) : null} look={null} own={own} chosen={inside && node?.id === pickedId} places={r.loose ? places : NO_PLACES}
+                    found={key ? find.drawn(key) : null} look={key ? lookOf(key, drafts.body(id)) : null} own={own} chosen={inside && node?.id === pickedId} places={r.loose ? places : NO_PLACES}
                   />
                 )
               })}
+              {mode === 'max' && !quiet && page.kind !== 'none' && words > 0 && (
+                <Analysis
+                  found={analysed?.found ?? null} stale={!!analysed && analysed.bodies.some((b, i) => b !== drafts.body(texts[i]?.text?.momentId ?? null))} shown={tell} hints={hints} where={chapter ? 'this chapter' : 'this text'} onRun={analyse} onShow={setTell}
+                  onHint={id => chapter && w.assignPlot(id, chapter.id)} onDismiss={id => chapter && setNotThese(prev => [...prev, `${chapter.id}:${id}`])}
+                />
+              )}
             </div>
           )}
         </div>
@@ -332,8 +464,15 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet 
         <footer className="bkDFoot"><b className="bkClip">{page.of ? placeName(ix, page.of) : 'The project\u2019s draft'}</b>
           <span className="bkNum">{goal ? `${fmt(words)} of ${fmt(goal)} words` : `${fmt(words)} ${words === 1 ? 'word' : 'words'}`}</span>
           <span className="bkNum" title="Words written since the project was opened">{drafts.session < 0 ? '\u2212' : '+'}{fmt(Math.abs(drafts.session))}{mode === 'max' ? ' this sitting' : ''}</span>
-          {mode === 'max' && <span className="bkDHint">Tab: the next row. Enter: a new paragraph.</span>}
+          {mode === 'max' && <span className="bkDHint">{reading ? 'Press a sentence, or highlight words, to note something on them.' : 'Tab: the next row. Enter: a new paragraph. Highlight words to note something on them.'}</span>}
         </footer>
+      )}
+      {pop && popMoment && (
+        <NotePop
+          key={`${pop.key}:${pop.start}:${pop.end}`} at={pop} root={root} numbers={numbers} here={popNotes} onAdd={addNote} onReact={react} onResolve={resolve} onDelete={erase} onClose={() => setPop(null)}
+          pins={popPins.map(m => { const p = popPoints.find(x => x.point.id === m.plotpointId); return { mark: m, title: p?.title ?? 'A plotpoint not assigned here', look: p?.look ?? {} } })}
+          free={popPoints.filter(p => !popPins.some(m => m.plotpointId === p.point.id))} onPin={p => void pinAt(p.point, pop.key, pop.start)} onUnpin={id => void marks.remove(id)}
+        />
       )}
       {wrong && (
         <SpellPop

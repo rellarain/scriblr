@@ -252,10 +252,23 @@ def _chapter(pdf: FPDF, chapter: Chapter, fmt: PreviewFormat, level: int, footno
     pdf.set_font(family, _style(fmt), size)
     line = size * fmt.lineSpacing * MM_PER_PT
     gap = fmt.paragraphSpacing * size * MM_PER_PT
-    indent = LRM + " " * fmt.paragraphIndentSpaces
     align = "J" if fmt.textAlign == "justify" else "L"
     colour = _flag_colour(hue)
     for paragraph in chapter.paragraphs:
+        if paragraph.kind == "break":
+            pdf.ln(line * 0.4)
+            pdf.cell(0, line, "* * *", align="C", new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(line * 0.4 + gap)
+            continue
+        # A heading in the text stands out to the left, a quotation in from both sides; neither is indented.
+        inset = 10.0 if paragraph.kind == "quote" else 0.0
+        if paragraph.kind == "heading":
+            pdf.ln(line * 0.5)
+            pdf.set_font(family, "B", size * 1.2)
+        elif paragraph.kind == "quote":
+            pdf.set_font(family, "BI" if fmt.fontWeight == "bold" else "I", size)
+            pdf.set_x(pdf.l_margin + inset)
+        indent = LRM + " " * (fmt.paragraphIndentSpaces if paragraph.kind == "body" else 0)
         parts: list[str] = []
         starts: list[int] = []  # where each sentence starts in the paragraph's text
         for sentence, notes in paragraph.sentences:
@@ -270,11 +283,13 @@ def _chapter(pdf: FPDF, chapter: Chapter, fmt: PreviewFormat, level: int, footno
         if flags and paragraph.flags:
             from fpdf.enums import MethodReturnValue
 
-            lines = pdf.multi_cell(0, line, text, align=align, dry_run=True, output=MethodReturnValue.LINES)
+            lines = pdf.multi_cell(pdf.epw - 2 * inset, line, text, align=align, dry_run=True, output=MethodReturnValue.LINES)
             for flag in paragraph.flags:
                 offset = starts[flag.sentence] if flag.sentence < len(starts) else 0
                 marks.append((*_place(pdf, pdf.page, pdf.y, line, _line_of(lines, text, offset)), flag))
-        pdf.multi_cell(0, line, text, align=align, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(pdf.epw - 2 * inset, line, text, align="L" if paragraph.kind == "heading" else align, new_x="LMARGIN", new_y="NEXT")
+        if paragraph.kind != "body":
+            pdf.set_font(family, _style(fmt), size)
         if marks:
             _draw_flags(pdf, marks, line, colour)
             pdf.set_font(family, _style(fmt), size)

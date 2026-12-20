@@ -15,13 +15,10 @@ describe('ReactionHeartIcon', () => {
     expect(filled(p[0])).toBe(false)
   })
 
-  it('like 2 is two concentric outlines, the inner one smaller and not filled', () => {
+  it('like 2 is the same heart, filled halfway', () => {
     const p = paths('like', 2)
     expect(p).toHaveLength(2)
-    expect(p[0].getAttribute('d')).toBe(p[1].getAttribute('d'))
-    expect(p[0].getAttribute('transform')).toBeNull()
-    expect(p[1].getAttribute('transform')).toContain('scale(0.5)')
-    expect(p.some(filled)).toBe(false)
+    expect(p.map(filled)).toEqual([false, true])
   })
 
   it('like 3 is one filled heart', () => {
@@ -30,21 +27,21 @@ describe('ReactionHeartIcon', () => {
     expect(filled(p[0])).toBe(true)
   })
 
-  it('dislike 1 is the outline with a straight line down its middle', () => {
+  it('dislike 1 is the heart with a crack down it', () => {
     const p = paths('dislike', 1)
     expect(p).toHaveLength(2)
-    expect(p[1].getAttribute('d')).toBe('M12 7.6v12.9')
+    expect(p[0].getAttribute('d')).toBe(paths('like', 1)[0].getAttribute('d'))
     expect(p.some(filled)).toBe(false)
   })
 
   it('dislike 2 is two separate outlined halves, moved apart', () => {
     const p = paths('dislike', 2)
     expect(p).toHaveLength(2)
-    expect(p.map(x => x.getAttribute('transform'))).toEqual(['translate(-1.6 0)', 'translate(1.6 0)'])
+    expect(p.map(x => x.getAttribute('transform'))).toEqual(['translate(-.7 0)', 'translate(.9 .4)'])
     expect(p.some(filled)).toBe(false)
   })
 
-  it('dislike 3 is two separate filled halves', () => {
+  it('dislike 3 is two filled halves, falling apart', () => {
     const p = paths('dislike', 3)
     expect(p).toHaveLength(2)
     expect(p.every(filled)).toBe(true)

@@ -142,7 +142,8 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   }
 
   // The Draft's page (bookcase/draft/draft.scss): its words where they are selected or a plotpoint is held over them, and where a search found them.
-  for (const [name, share] of [['selected', 30], ['found', 26]] as const) add(`paper-ink/${name}`, 'Paper', `Page text, ${name}: the accent at ${share}% over the paper`, 'text', inkRgb, over(rgbOf(colors.accent), share / 100, rgbOf(grounds.paper)))
+  const onPage = [['selected', 'accent', 30], ['found', 'accent', 26], ['noted', 'accent', 16], ['flagged', 'alert', 14]] as const
+  for (const [name, colour, share] of onPage) add(`paper-ink/${name}`, 'Paper', `Page text, ${name}: the ${colour} at ${share}% over the paper`, 'text', inkRgb, over(rgbOf(colors[colour]), share / 100, rgbOf(grounds.paper)))
 
   // ---- reaction bars (icons, 3:1): the like heart on its three fills, the dislike heart on the alert's three
   const react = reactLightness(zone, hues)
@@ -162,6 +163,7 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     const t = pageTone(tone, hues.theme, hues.accent)
     add(`page-${tone}-ink`, 'Preview page', `Preview page text, ${tone} tone`, 'text', rgbOf(t.ink), rgbOf(t.page))
     add(`page-${tone}-muted`, 'Preview page', `Preview page quiet text, ${tone} tone`, 'text', rgbOf(t.muted), rgbOf(t.page))
+    for (const [name, colour, share] of onPage) if (name !== 'selected') add(`page-${tone}-ink/${name}`, 'Preview page', `Preview page text, ${name}, ${tone} tone`, 'text', rgbOf(t.ink), over(rgbOf(colors[colour]), share / 100, rgbOf(t.page)))
     for (const [name, highlight] of [['hovered', t.hover], ['selected', t.selected]] as const) {
       add(`page-${tone}-ink/${name}`, 'Preview page', `Preview page text on a ${name} sentence, ${tone} tone`, 'text', rgbOf(t.ink), rgbOf(highlight))
       add(`page-${tone}-muted/${name}`, 'Preview page', `Preview page quiet text on a ${name} sentence, ${tone} tone`, 'text', rgbOf(t.muted), rgbOf(highlight))

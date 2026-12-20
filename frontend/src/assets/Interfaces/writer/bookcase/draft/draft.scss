@@ -73,6 +73,41 @@
   }
   .bkDraft--mini { .bkPaper .bkSheet { gap: 8px; padding: 10px 20px 30vh 12px; } .bkDTitle { font-size: 18px; } .bkDHead { padding: 4px 0; } .bkProse, .bkDWrite::before { font-size: min(var(--wr-pv-size), 15px); } }
 
+  // ---------------------------------------------------------------- what is noted on the words, and the popup on those highlighted
+  .bkNoted, .bkFlagged { border-radius: 2px; cursor: pointer; }
+  .bkNoted { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+  .bkFlagged { background: color-mix(in srgb, var(--alert) 14%, transparent); box-shadow: inset 0 -2px 0 var(--alert); }
+  .bkFootMark { padding: 0 2px; font: 700 0.66em/1 system-ui, 'Segoe UI', sans-serif; vertical-align: super; color: var(--paper-ink); cursor: pointer; }
+  .bkNotePop { q { font-style: italic; } textarea { resize: vertical; } .bkBtn { min-height: 26px; padding: 0 8px; } }
+  .bkPopPin { padding-block: 3px; padding-right: 3px; .bkIcon { width: 24px; height: 24px; } }
+  .bkPopNote { padding: 5px 4px 5px 8px; overflow-wrap: anywhere; }
+  .bkHeart { width: 34px; height: 30px; background: var(--bk-wash); &:hover { background: var(--bk-lift); } }
+
+  // ---------------------------------------------------------------- the page to be read: day or night, a book's or a manuscript's
+  .bkPaper--day { --paper: var(--page-day); --paper-ink: var(--page-day-ink); --paper-ink2: var(--page-day-ink); --paper-label: var(--page-day-muted); --paper-line: var(--page-day-line); --bk-hl: var(--page-day-highlight-selected); --bk-like: var(--page-day-ink); }
+  .bkPaper--night { --paper: var(--page-night); --paper-ink: var(--page-night-ink); --paper-ink2: var(--page-night-ink); --paper-label: var(--page-night-muted); --paper-line: var(--page-night-line); --bk-hl: var(--page-night-highlight-selected); --bk-like: var(--page-night-ink); }
+  .bkPaper .bkRead { max-width: 1040px; outline: none; gap: 0; }
+  .bkReadHead { padding: 26px 0 14px; text-align: center; .bkDTitle { font-size: 30px; } }
+  .bkReadAct { margin: 0; padding: 22px 0 10px; text-align: center; font: 700 17px/1.3 Georgia, 'Times New Roman', serif; }
+  .bkReadRow { display: grid; grid-template-columns: 34px minmax(0, 1fr) 210px; gap: 0 18px; padding-bottom: 1.4em; }
+  .bkHearts { position: relative; }
+  .bkHeartAt { position: absolute; right: 0; color: var(--bk-like); }
+  .bkReadSide { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-small); line-height: 16px; }
+  .bkReadNote { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px 8px 8px; overflow-wrap: anywhere; background: var(--ov-sink-1); box-shadow: inset 2px 0 0 currentColor; q { font-size: var(--text-small); line-height: 16px; font-style: italic; } .bkIcon { width: 24px; height: 24px; } }
+  .bkRead--book .bkProse { text-align: justify; hyphens: auto; }
+  .bkRead--manuscript .bkProse { font-family: 'Courier New', Courier, monospace; font-size: 15px; line-height: 2; text-align: left; p { text-indent: 3em; } p[data-style] { text-indent: 0; } }
+  .bkSentence { outline: none; border-radius: 2px; cursor: pointer; &:hover { background: color-mix(in srgb, currentColor 7%, transparent); } }
+  .bkHere { box-shadow: 0 0 0 1.5px var(--bk-ring); }
+  .bkSpoken, .bkSpoken:hover { background: var(--bk-hl); }
+  .bkFeet { width: 70%; margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid var(--paper-line); p { font: 400 14px/1.45 Georgia, 'Times New Roman', serif; } sup { font: 700 11px/1 system-ui, 'Segoe UI', sans-serif; } }
+  @container (max-width: 760px) { .bkReadRow { grid-template-columns: 30px minmax(0, 1fr); gap: 6px 10px; } .bkReadSide { grid-column: 2; } .bkReadSide:empty { display: none; } }
+
+  // ---------------------------------------------------------------- the analysis
+  .bkAnalysis { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; padding: 14px; background: var(--ov-sink-1); }
+  .bkAnalysisGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+  .bkBars { display: flex; align-items: flex-end; gap: 1px; height: 46px; i { flex: 1 1 0; min-width: 1px; background: var(--accent); } }
+  .bkBig { font-size: 18px; line-height: 24px; }
+
   // ---------------------------------------------------------------- cutting
   .bkCutName { display: block; font: 700 var(--text-small)/24px system-ui, 'Segoe UI', sans-serif; color: var(--paper-label); }
   .bkCut {

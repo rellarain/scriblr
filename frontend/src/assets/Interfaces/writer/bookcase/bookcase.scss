@@ -15,6 +15,9 @@
   *::-webkit-scrollbar { display: none; }
   h2, h3, h4, p, ul { margin: 0; padding: 0; }
   :focus-visible { outline: 2px solid var(--bk-ring); outline-offset: -2px; }
+  // (The app's reset takes bold and quotation marks away.)
+  :where(b) { font-weight: 700; }
+  q::before { content: '\201c'; } q::after { content: '\201d'; }
   :where(button) { text-align: inherit; }
   :where(button:disabled) { opacity: 0.6; cursor: default; }
   :where(input:not([type='checkbox']):not([type='range']), textarea, select) {

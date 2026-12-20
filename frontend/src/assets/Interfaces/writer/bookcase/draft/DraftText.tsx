@@ -19,6 +19,7 @@ export interface TextDesk {
   find: () => void
   mark: (key: string, id: string, rect: DOMRect) => void
   smart: () => boolean
+  note: () => void
 }
 
 const NEAR = '900px 0px'

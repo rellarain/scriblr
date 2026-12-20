@@ -73,7 +73,7 @@ describe('the page', () => {
     expect(await text(/^Scene 1/)).toBeTruthy()
     expect(rows()).toEqual(['c2', 's1=', 's2='])
     act(() => w.pickOutline(null))
-    expect(draft().getByText('Choose a book or a chapter in the Outline to write it here.')).toBeTruthy()
+    expect(draft().getByText('Choose a book or a chapter in the Outline, or a book here.')).toBeTruthy()
   })
 
   it('keeps what is typed where there was no text yet, with Save', async () => {

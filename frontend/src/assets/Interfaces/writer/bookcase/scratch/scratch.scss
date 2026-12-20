@@ -1,0 +1,19 @@
+// The Scratchpad tile and the search of the open shelf, on the shelf's own fills (bookcase.scss).
+
+.wr .bk {
+  .bkScratch { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; > .bkSeg { align-self: flex-start; } q { font-style: italic; } }
+  .bkNotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; align-items: start; }
+  .bkScratch--mini .bkNotes { grid-template-columns: minmax(0, 1fr); }
+  .bkNoteCard { input.bkSerif { font-weight: 700; } textarea { resize: vertical; } }
+  .bkMake { gap: 6px; padding-top: 4px; }
+  .bkWhere { min-width: 0; text-decoration: underline; &:disabled { text-decoration: none; opacity: 1; } }
+  .bkRemoved { max-height: 130px; overflow: auto; white-space: pre-wrap; }
+
+  // ---------------------------------------------------------------- the search
+  .bkSearch {
+    position: absolute; z-index: 35; right: 8px; top: 4px; width: min(460px, calc(100% - 16px)); max-height: calc(100% - 16px); display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--wr-fill-4);
+    box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.5 * var(--shade-k))); animation: bkIn 0.12s both;
+  }
+  .bkResults { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  .bkResult { display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 6px 8px; background: var(--bk-wash); &:hover, &:focus-visible { background: var(--bk-lift); } mark { color: inherit; background: none; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; } span { font-size: var(--text-small); } }
+}

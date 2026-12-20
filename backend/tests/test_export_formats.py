@@ -306,3 +306,22 @@ def test_an_epub_names_the_author_and_holds_the_about_page(client: TestClient, s
     zf = _epub(_get(client, ids["pid"], scope="book", id=ids["book"], format="epub", author="none"))
     assert ET.fromstring(zf.read("OEBPS/content.opf")).find(".//{http://purl.org/dc/elements/1.1/}creator") is None
     assert "OEBPS/about.xhtml" not in zf.namelist()
+
+
+# --- what the Draft's editor writes -----------------------------------------------------------------------------------------------------------
+
+
+def test_headings_quotations_and_scene_breaks_are_laid_out_as_such(client: TestClient, storage_root: Path) -> None:
+    ids = _seed(client, storage_root)
+    body = "# The landing\n\nShe went ashore.\n\n***\n\n> Keep the lamp lit. Always.\n\n#5 was the last berth."
+    assert client.put(f"/api/projects/{ids['pid']}/draft/chapter/c2/moment/m3", json={"outlineNodeId": "m3", "body": body}).status_code == 200
+    paragraphs = collect(storage_root, ids["pid"], "chapter", "c2").books[0].chapters[0].paragraphs
+    assert [(p.kind, p.text) for p in paragraphs] == [
+        ("heading", "The landing"), ("body", "She went ashore."), ("break", "***"), ("quote", "Keep the lamp lit. Always."), ("body", "#5 was the last berth."),
+    ]
+    chapter = _epub(_get(client, ids["pid"], scope="chapter", id="c2", format="epub")).read("OEBPS/book-1-chapter-2.xhtml").decode()
+    for part in ('<h2 class="within">The landing</h2>', '<p class="break">* * *</p>', "<blockquote><p>Keep the lamp lit. Always.</p></blockquote>"):
+        assert part in chapter
+    ET.fromstring(chapter)  # well formed
+    pdf = _get(client, ids["pid"], scope="chapter", id="c2", format="pdf")
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"

@@ -9,6 +9,7 @@ import { AssignSquare, dropClass, useAssigning } from '../plot/assignTool'
 import DraftText, { type Drawn, type TextDesk } from './DraftText'
 import type { EditorHandle } from './editor/createEditor'
 import type { DraftRow as Row } from './pages'
+import type { Passage } from './passages'
 import { useDots } from './useDots'
 
 // What the rows ask of the tile, the same for all of them (see TextDesk).
@@ -32,7 +33,7 @@ const PLACEHOLDER = 'Write here.'
 
 // One row of the page: what it is of, its text, and beside it the plotlines that matter there and the plotpoints assigned to it, each pinned to a sentence or not.
 // The plotpoints that are pinned show as dots in the margin. Nothing of the outline is changed here.
-function DraftRowView({ row, name, title, textName, status, saved, empty, version, awake, desk, marks, points, lines, side, found, look, own, chosen, places }: {
+function DraftRowView({ row, name, title, textName, status, saved, empty, version, awake, desk, marks, notes, feet, points, lines, side, found, look, own, chosen, places }: {
   row: Row
   // "Scene 2"; none over the project's own text.
   name: string
@@ -47,6 +48,9 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
   awake: boolean
   desk: RowDesk
   marks: DraftMark[]
+  // What is noted on it, and the numbers of its footnotes (in their order).
+  notes: Passage[]
+  feet: string
   points: RowPoint[]
   lines: RowLine[]
   side: boolean
@@ -64,7 +68,15 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
   // (Counted in the text as it was when the marks were read.)
   const measured = useRef(saved)
   measured.current = saved
-  const drawn = useMemo<Drawn>(() => ({ body: measured.current, ranges: pins.map(m => ({ start: m.start, end: m.end, className: 'bkPinned', id: m.id })) }), [pins])
+  const drawn = useMemo<Drawn>(() => {
+    const numbers = feet.split(' ')
+    let n = 0
+    const noted = notes.flatMap(p => {
+      const title = `${p.label}${p.text ? `: ${p.text}` : ''}`, at = { start: p.start, end: p.end, id: p.id, title }
+      return p.kind === 'reaction' ? [] : p.kind === 'footnote' ? [{ ...at, className: 'bkFooted', after: numbers[n++] ?? '' }] : [{ ...at, className: p.kind === 'note' ? 'bkNoted' : 'bkFlagged' }]
+    })
+    return { body: measured.current, ranges: [...pins.map(m => ({ start: m.start, end: m.end, className: 'bkPinned', id: m.id })), ...noted] }
+  }, [pins, notes, feet])
   const ids = useMemo(() => pins.map(m => m.id), [pins])
   const { dots, measure } = useDots(handle, ids, box)
   const pointOf = (m: DraftMark) => points.find(p => p.point.id === m.plotpointId)

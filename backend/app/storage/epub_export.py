@@ -43,11 +43,15 @@ def _book_css(index: int, fmt: PreviewFormat) -> str:
         f"font-style: {fmt.fontStyle}; font-weight: {fmt.fontWeight}; text-align: {fmt.textAlign}; line-height: {fmt.lineSpacing}; "
         f"text-indent: {fmt.paragraphIndentSpaces * SPACE_EM[fmt.fontFamily]:.3f}em; margin: 0 0 {fmt.paragraphSpacing}em; }}\n"
         f".b{index} h1, .b{index} h2, .b{index} .kicker {{ font-family: {GENERIC[fmt.fontFamily]}; }}\n"
+        f".b{index} p.break {{ text-align: center; text-indent: 0; margin: 1em 0; }}\n"
+        f".b{index} blockquote p {{ font-style: italic; text-indent: 0; }}\n"
     )
 
 
 BASE_CSS = """body { margin: 0 5%; }
 h1 { font-size: 1.6em; margin: 2em 0 1em; line-height: 1.25; }
+h2.within { font-size: 1.2em; margin: 1.2em 0 0.4em; }
+blockquote { margin: 0.5em 2em; }
 h2.part { font-size: 1.8em; text-align: center; margin-top: 30%; }
 .kicker { display: block; font-size: 0.7em; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.4em; }
 .title { text-align: center; margin-top: 30%; }
@@ -108,7 +112,11 @@ def _chapter_body(chapter: Chapter, footnotes: bool) -> str:
             if footnotes:
                 parts += [f'<a class="noteref" epub:type="noteref" href="#note-{n}" id="ref-{n}"><sup>{n}</sup></a>' for n in notes]
             parts.append(_x(sentence[len(words):]))
-        out.append(f"<p>{''.join(parts).strip()}</p>")
+        words = "".join(parts).strip()
+        out.append({
+            "body": f"<p>{words}</p>", "heading": f'<h2 class="within">{words}</h2>', "quote": f"<blockquote><p>{words}</p></blockquote>",
+            "break": '<p class="break">* * *</p>',
+        }[paragraph.kind])
     out.append("</section>")
     if footnotes and chapter.footnotes:
         out.append('<aside class="notes" epub:type="footnotes">')

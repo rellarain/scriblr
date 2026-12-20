@@ -203,3 +203,17 @@ def test_read_levels_round_trip_through_patch(client: TestClient) -> None:
     )
     assert resp.status_code == 200
     assert resp.json()["settings"]["readLevels"] == ["book", "arc", "chapter"]
+
+
+def test_a_text_kept_outside_a_chapter_is_scrapped_with_where_its_words_are(client: TestClient) -> None:
+    """A book's own text is in a hidden free draft kept under the book (the Writer as a bookcase): taken away, its words can still be found."""
+    project_id = client.post("/api/projects", json={"title": "Scrap Test"}).json()["projectId"]
+    tree = client.get(f"/api/projects/{project_id}/outline").json()
+    book_id = tree["nodes"][0]["id"]
+    tree["nodes"].append({"id": "free", "kind": "moment", "parentId": book_id, "order": -1, "title": "", "synopsis": "", "freeDraft": True})
+    client.put(f"/api/projects/{project_id}/outline", json=tree)
+    client.put(f"/api/projects/{project_id}/draft/chapter/{book_id}/moment/free", json={"outlineNodeId": "free", "body": "Three words here."})
+    tree["nodes"] = [n for n in tree["nodes"] if n["id"] != "free"]
+    client.put(f"/api/projects/{project_id}/outline", json=tree)
+    [entry] = client.get(f"/api/projects/{project_id}/scrap").json()["entries"]
+    assert (entry["lastChapterId"], entry["lastChapterTitle"], entry["wordCount"]) == (book_id, None, 3)

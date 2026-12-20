@@ -59,6 +59,22 @@ def sentence_ranges(body: str) -> list[tuple[int, int, int, int]]:
     return out
 
 
+ParagraphKind = Literal["body", "heading", "quote", "break"]
+_LEAD = re.compile(r"(#{1,6})[ \t]+|>[ \t]?")
+_BREAK = re.compile(r"(?:\*\s*){3,}")
+
+
+def paragraph_kind(text: str) -> tuple[ParagraphKind, int]:
+    """What a paragraph of a draft is, and how many characters say so before its words: "# " a heading, "> " a quotation, three stars on their own a scene
+    break (the Draft's editor: frontend/.../bookcase/draft/editor/text.ts)."""
+    if _BREAK.fullmatch(text):
+        return "break", 0
+    lead = _LEAD.match(text)
+    if lead is None:
+        return "body", 0
+    return ("heading" if lead.group(1) else "quote"), lead.end()
+
+
 @dataclass
 class Footnote:
     number: int  # counted from 1 in its chapter
@@ -79,6 +95,7 @@ class Paragraph:
     # The paragraph's sentences, each with the numbers of the footnotes that follow it.
     sentences: list[tuple[str, list[int]]]
     flags: list[MarginFlag] = field(default_factory=list)
+    kind: ParagraphKind = "body"
 
     @property
     def text(self) -> str:
@@ -166,7 +183,11 @@ def _chapter(pf: ProjectFile, by_parent: dict[str | None, list[OutlineNode]], no
             continue
         footnotes.append(Footnote(number=len(footnotes) + 1, title=f.title, text=f.text))
         at.setdefault((f.paragraph, f.sentence), []).append(len(footnotes))
-    paragraphs = [Paragraph([(s, at.get((pi, si), [])) for si, s in enumerate(split_sentences(text))]) for pi, text in enumerate(texts)]
+    paragraphs: list[Paragraph] = []
+    for pi, text in enumerate(texts):
+        kind, lead = paragraph_kind(text)
+        sentences = [(s[lead:] if si == 0 else s, at.get((pi, si), [])) for si, s in enumerate(split_sentences(text))]
+        paragraphs.append(Paragraph(sentences, kind=kind))
     # The open revision flags on its passages, on the sentence each starts in (a flag whose text is gone is left out).
     for flag in sorted(pf.revisionFlags, key=lambda f: f.start):
         if flag.scope != "passage" or flag.chapterId != node.id or flag.resolvedAt is not None or flag.stale or flag.momentId not in bodies:

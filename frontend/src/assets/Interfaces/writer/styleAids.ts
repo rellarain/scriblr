@@ -26,12 +26,12 @@ export function longSentences(body: string, limit: number): LongSentence[] {
 }
 
 // Small words that carry no style: left out of the repeated words.
-const SMALL_WORDS = new Set((
+export const SMALL_WORDS = new Set((
   'a an the and or but nor so yet for of to in on at by from with without into onto upon over under about above below after before '
   + 'as than then that this these those there here when where while who whom whose which what why how if else not no yes '
   + 'i me my mine we us our ours you your yours he him his she her hers it its they them their theirs one ones '
   + 'is am are was were be been being have has had having do does did done will would shall should can could may might must '
-  + 'just very too also only even still all any some each every more most much many such own same other '
+  + 'because until while although though just very too also only even still all any some each every more most much many such own same other '
   + 'up down out off again once back now said says say'
 ).split(' '))
 

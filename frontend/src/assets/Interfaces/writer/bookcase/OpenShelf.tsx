@@ -1,12 +1,16 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, PlusIcon, TrashIcon } from '../../../icons'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, PlusIcon, SearchIcon, TrashIcon } from '../../../icons'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
 import { ARRANGEMENTS, type ShelfTileId } from './arrangements'
 import { isShown, type Arrangement } from './columns'
 import type { CutAsk } from './draft/cutText'
 import { DraftsProvider, useDraftsHold } from './draft/DraftsProvider'
-import DraftTile from './draft/DraftTile'
+import DraftTile, { type DraftView, type ShowWords } from './draft/DraftTile'
 import { projectText, textOf } from './draft/pages'
+import { ownerOf, type Revision } from './scratch/revisions'
+import ScratchTile from './scratch/ScratchTile'
+import type { Found } from './search/searchShelf'
+import ShelfSearch from './search/ShelfSearch'
 import Meters from './Meters'
 import { outlineIndex } from './plot/assigning'
 import { AssignProvider } from './plot/assignTool'
@@ -74,6 +78,16 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     onQuiet(on)
     if (on) { setQuietOver({ whole }); setWhole('draft') } else { setWhole(quietOver?.whole ?? null); setQuietOver(null) }
   }, [onQuiet, whole, quietOver])
+  // How the draft shows: the arrangements Drafting and Reading say it too.
+  const [view, setView] = useState<DraftView>('write')
+  const [words, setWords] = useState<ShowWords | null>(null)
+  const [jotted, setJotted] = useState<{ tab: 'notes' | 'revisions'; id?: string; n: number } | null>(null)
+  const [searching, setSearching] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); setSearching(true) } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const setWholeTile = (id: string | null) => { if (quiet) setQuiet(false); else setWhole(id) }
   const live = useMemo<ShelfBars>(() => ({ ...bars, plotlines: plotlineBars(w.plotNodes) }), [bars, w.plotNodes])
   const show = (id: ShelfTileId) => { setWhole(null); arrange.open(id) }
@@ -88,13 +102,35 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     if (node?.kind === 'plotpoint' && node.parentId) { w.focusPlotNode(node.parentId); w.highlightPlotpoint(id) } else w.focusPlotNode(id)
   }
 
+  const reveal = (id: ShelfTileId) => { if (!isShown(arrange.value, id)) show(id); else if (whole && whole !== id) setWhole(null) }
+  // Words of the draft, in their row, wherever it is.
+  const openWords = (at: { momentId: string; start: number; end: number }) => {
+    const owner = ownerOf(outlineIndex(w.outlineNodes), at.momentId)
+    if (owner !== w.pickedId) w.pickOutline(owner)
+    reveal('draft')
+    setWords(prev => ({ key: owner ?? 'project', start: at.start, end: at.end, n: (prev?.n ?? 0) + 1 }))
+  }
+  const openRevision = (r: Revision) => {
+    if (r.words) openWords(r.words)
+    else if (r.plotId) openPlot(r.plotId)
+    else if (r.outlineId) { w.pickOutline(r.outlineId); reveal(r.on === 'text' ? 'draft' : 'outline') }
+  }
+  const openFound = (found: Found) => {
+    setSearching(false)
+    if (found.to === 'plot') openPlot(found.id)
+    else if (found.to === 'outline') { w.pickOutline(found.id); reveal('outline') }
+    else if (found.to === 'draft') openWords(found)
+    else if (found.to === 'revision') openRevision(found.revision)
+    else { reveal('scratch'); setJotted(prev => ({ tab: 'notes', id: found.id, n: (prev?.n ?? 0) + 1 })) }
+  }
+
   const soon = (what: string): ReactNode => <p className="bkNote">{what}</p>
   const tiles: ShelfTile<ShelfTileId>[] = [
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => soon('Project settings') },
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: mode => <OutlineHere w={shelf} mode={mode} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: mode => <PlotTile w={shelf} mode={mode} /> },
-    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: mode => <DraftTile w={shelf} mode={mode} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} /> },
-    { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => soon('Scratchpad') },
+    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: mode => <DraftTile w={shelf} mode={mode} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} /> },
+    { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: mode => <ScratchTile w={shelf} mode={mode} onOpen={openRevision} show={jotted} /> },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))
 
@@ -108,7 +144,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
         <span className="bkBarPen">{pen}</span>
         <span className="bkBarSpace" />
         <div className="bkSeg" role="group" aria-label="Arrangements">
-          {ARRANGEMENTS.map(a => <button key={a.name} type="button" onClick={() => apply(a.value)}>{a.name}</button>)}
+          {ARRANGEMENTS.map(a => <button key={a.name} type="button" onClick={() => { apply(a.value); if (a.name === 'Reading') setView('book'); else if (a.name === 'Drafting') setView('write') }}>{a.name}</button>)}
           {arrange.mine.map(a => (
             <span key={a.name} className="bkSegOwn">
               <button type="button" onClick={() => apply(a.value)}>{a.name}</button>
@@ -117,6 +153,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
           ))}
           <button type="button" aria-label="Save this arrangement" title="Save this arrangement" onClick={arrange.keep}><PlusIcon size={14} /></button>
         </div>
+        <button type="button" className="bkIcon" aria-expanded={searching} aria-label="Search the project" title="Search the project (Ctrl+Shift+F)" onClick={() => setSearching(s => !s)}><SearchIcon size={16} /></button>
         <ShelfSave w={w} scope={SCOPE[last]} />
         <button type="button" className="bkIcon bkBarClose" aria-label="Close the project" title="Close the project" onClick={onClose}><CloseIcon size={18} /></button>
       </div>
@@ -132,6 +169,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
             <p className="bkNote">Every component is put away. Open one from the buttons on the left, or choose an arrangement above.</p>
           </ShelfTiles>
         </div>
+        {searching && <ShelfSearch w={shelf} onOpen={openFound} onClose={() => setSearching(false)} />}
         {children}
       </div>
     </div>
