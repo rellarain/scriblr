@@ -7,7 +7,9 @@ import type {
   BookProgress, FlagType, NodeFlag, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, ProjectIndex, TimeSystem,
 } from '../../../api/types'
 import type { SettingsLogEntry } from '../../../types'
-import { getBookProgress } from '../../../api/bookProgressApi'
+import { getBookProgress, getProjectShelf } from '../../../api/bookProgressApi'
+import { BOOKCASE } from '../../../features'
+import { NO_BARS, type ShelfBars } from './bookcase/shelfBars'
 import {
   createProject as apiCreateProject,
   deleteProject as apiDeleteProject,
@@ -88,6 +90,8 @@ export function useWriterWorkspace() {
   const [loadedOutlines, setLoadedOutlines] = useState<Record<string, OutlineNode[]>>({})
   // The bars on each project's spines (per project id, then book id).
   const [projectProgress, setProjectProgress] = useState<Record<string, Record<string, BookProgress>>>({})
+  // The two bars of each project's shelf (the Writer as a bookcase): its words, and its plotlines with how far each is placed.
+  const [shelfBars, setShelfBars] = useState<Record<string, ShelfBars>>({})
 
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [activeProject, setActiveProject] = useState<ProjectIndex | null>(null)
@@ -253,14 +257,22 @@ export function useWriterWorkspace() {
     },
   })
 
-  // The open project's bars follow what is saved (the outline, the plot, the draft) and where the user is.
+  // The open project's bars follow what is saved (the outline, the plot, the draft) and where the user is. A saved draft asks for them itself.
+  const [barsAsked, setBarsAsked] = useState(0)
+  const refreshBars = useCallback(() => setBarsAsked(n => n + 1), [])
   useEffect(() => {
     const id = activeProjectId
     if (!id) return
     let cancelled = false
-    getBookProgress(id).then(next => { if (!cancelled) setProjectProgress(prev => ({ ...prev, [id]: next })) }, () => {})
+    if (BOOKCASE) {
+      getProjectShelf(id).then(({ progress, words, plotlines }) => {
+        if (cancelled) return
+        setProjectProgress(prev => ({ ...prev, [id]: progress }))
+        setShelfBars(prev => ({ ...prev, [id]: { words, plotlines } }))
+      }, () => {})
+    } else getBookProgress(id).then(next => { if (!cancelled) setProjectProgress(prev => ({ ...prev, [id]: next })) }, () => {})
     return () => { cancelled = true }
-  }, [activeProjectId, view, outlineSave.lastSavedAt, plotSave.lastSavedAt])
+  }, [activeProjectId, view, outlineSave.lastSavedAt, plotSave.lastSavedAt, barsAsked])
 
   // --- undo and redo (lib/useUndoHistory.ts) ---
   // One history per document, each step a committed edit; Save and autosave stay level-wide. An Undo or Redo is shown as an unsaved
@@ -470,7 +482,8 @@ export function useWriterWorkspace() {
     else settingsHistory.clear()
   }
   // Changing the page (the project, level, book or chapter) saves what is waiting, whatever the autosave setting, and starts the histories afresh.
-  const pageKey = `${activeProjectId ?? ''}/${view}/${activeBookId ?? ''}/${activeChapterId ?? ''}`
+  // (In the bookcase a book or a chapter is only chosen, with everything staying on the screen: there the page is the project.)
+  const pageKey = BOOKCASE ? activeProjectId ?? '' : `${activeProjectId ?? ''}/${view}/${activeBookId ?? ''}/${activeChapterId ?? ''}`
   const firstPage = useRef(true)
   useEffect(() => {
     if (firstPage.current) { firstPage.current = false; return }
@@ -492,6 +505,7 @@ export function useWriterWorkspace() {
       setProjects(overview.map(o => o.index))
       setLoadedOutlines(prev => ({ ...Object.fromEntries(overview.map(o => [o.index.projectId, o.outline])), ...prev }))
       setProjectProgress(prev => ({ ...Object.fromEntries(overview.map(o => [o.index.projectId, o.progress])), ...prev }))
+      setShelfBars(prev => ({ ...Object.fromEntries(overview.map(o => [o.index.projectId, { words: o.words ?? NO_BARS.words, plotlines: o.plotlines ?? [] }])), ...prev }))
       setProjectsStatus('idle')
     } catch (err) {
       setProjectsStatus('error')
@@ -1335,7 +1349,7 @@ export function useWriterWorkspace() {
   useActivityTime(hasOpenProject ? activeProject?.courseId ?? null : null, 'writer')
 
   return {
-    projects, projectsStatus, projectsError, projectOutlines, projectProgress,
+    projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars,
     activeProjectId, activeProject, hasOpenProject,
     outlineNodes, outlineStatus, outlineError, warnings, saving: outlineSave.saving, saveError: outlineSave.error,
     saveStatus, saveCountdown, saveNow, flushAll, history, updateTimeSystems, renameProject, describeProject,

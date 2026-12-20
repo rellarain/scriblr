@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends
 
 from ..deps import get_app_data_storage_root, get_storage_root
-from ..models import CreateProjectRequest, ProjectOverview, ProjectSummaryResponse, UpdateProjectRequest
+from ..models import CreateProjectRequest, ProjectOverview, ProjectShelf, ProjectSummaryResponse, UpdateProjectRequest
 from ..storage import account_store, book_progress, facet_activity, plot_elements
 from ..storage import project_store as store
 from ..storage import settings_log
@@ -141,6 +141,13 @@ def update_project(
 
 
 # The project's settings changes of the last days with the values they replaced, newest first (Undo reads this).
+@router.get("/{project_id}/shelf", response_model=ProjectShelf)
+def project_shelf(project_id: str, root: Path = Depends(get_storage_root)) -> ProjectShelf:
+    """The open project's shelf: its books' bars, its words and its plotlines, asked for again as it is saved."""
+    progress, words, plotlines = book_progress.get_shelf(root, project_id)
+    return ProjectShelf(progress=progress, words=words, plotlines=plotlines)
+
+
 @router.get("/{project_id}/settings-log", response_model=list[SettingsLogEntry])
 def get_settings_log(project_id: str, root: Path = Depends(get_storage_root)) -> list[SettingsLogEntry]:
     return store.list_settings_log(root, project_id)

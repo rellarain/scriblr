@@ -351,6 +351,15 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | HUI: The deep ink on a light control | 4.5:1 | 10.2 (9.9) | 10.1 (9.5) | 10.1 (9.5) | 10.2 (9.9) |
 | HUI: The deep ink on a light control, hovered | 4.5:1 | 7.7 (6.9) | 7.7 (6.6) | 7.7 (6.5) | 7.7 (6.7) |
 
+## Bookcase
+
+| Pair | Needs | Dawn | Day | Dusk | Night |
+|---|---|---|---|---|---|
+| The focus ring and drop gap (the accent, lifted) on a shelf, the worst accent hue | 3:1 | 4.5 (4.3) | 3.7 (3.6) | 4.9 (4.8) | 5.5 (5.1) |
+| A mark in the alert colour, lifted, on a shelf, the worst alert hue | 3:1 | 4.2 (4.0) | 3.5 (3.4) | 5.0 (4.9) | 5.4 (5.0) |
+| Text in the alert colour, lifted further, on a shelf, the worst alert hue | 4.5:1 | 5.8 (5.6) | 5.1 (5.0) | 6.1 (6.0) | 6.6 (6.1) |
+| The dark ink on a button in the lifted alert colour, the worst alert hue | 4.5:1 | 9.6 (9.6) | 8.9 (8.9) | 10.4 (10.4) | 10.6 (10.6) |
+
 ## Hue slider
 
 | Pair | Needs | Dawn | Day | Dusk | Night |

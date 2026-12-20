@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useWriterWorkspace } from './writer/useWriterWorkspace'
 import WriterLevels from './writer/levels/WriterLevels'
+import Bookcase from './writer/bookcase/Bookcase'
+import { BOOKCASE } from '../../features'
 import { PAGES_COMPONENTS } from './writer/consoleDefs'
 import './writer/writer.scss'
 
@@ -12,7 +14,7 @@ function WUI() {
 
   return (
     <main className="wUI wr">
-      <WriterLevels w={workspace} pagesComponent={pagesComponent} onPagesComponent={setPagesComponent} />
+      {BOOKCASE ? <Bookcase w={workspace} /> : <WriterLevels w={workspace} pagesComponent={pagesComponent} onPagesComponent={setPagesComponent} />}
     </main>
   )
 }

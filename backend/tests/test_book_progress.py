@@ -137,3 +137,12 @@ def test_the_overview_has_each_shelfs_two_bars(client: TestClient) -> None:
     shelf = next(o for o in client.get("/api/projects/overview").json() if o["index"]["projectId"] == pid)
     assert shelf["words"] == {"done": 5, "total": 1000}
     assert [(p["id"], p["hue"], p["placed"], p["total"]) for p in shelf["plotlines"]] == [("l1", 40, 1, 2), ("l2", 40, 0, 1)]
+
+def test_a_projects_shelf_is_what_the_overview_says_of_it(client: TestClient) -> None:
+    project_id = _project(client)
+    client.put(f"/api/projects/{project_id}/draft/chapter/c1/moment/m1", json={"outlineNodeId": "m1", "body": "one two three"})
+    entry = next(o for o in client.get("/api/projects/overview").json() if o["index"]["projectId"] == project_id)
+    shelf = client.get(f"/api/projects/{project_id}/shelf").json()
+    assert shelf == {key: entry[key] for key in ("progress", "words", "plotlines")}
+    assert shelf["words"] == {"done": 3, "total": 1000}
+    assert client.get("/api/projects/none/shelf").status_code == 404

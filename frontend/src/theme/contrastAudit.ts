@@ -324,6 +324,30 @@ export function levelRatios(zone: ZoneKey, hue: number): Pair[] {
     keep({ id: 'schedule/block', group: 'Schedule', label: "White on a shift's block (the facet colour mixed into the card), the worst facet hue and state", kind: 'text', ratio: block })
     keep({ id: 'level/stripe', group: 'Level panels', label: 'Card stripe (the accent colour, lifted) on the level page', kind: 'ui', ratio: ratioOfRgb(stripe, mixRgb(rgbOf(fill), 90, BLACK)) })
   }
+  // The Writer as a bookcase (bookcase.scss): inside a shelf, the focus ring is the user's accent and what wants looking at is the alert colour, each lifted
+  // toward white so it reads on every step of the shelf's fill, whatever hues the user has picked (the worst of them).
+  for (const k of SAT_TIERS) {
+    const fill = rgbOf(fillHsl(hue, accent, k))
+    const grounds = [90, 80, 70, 60].map(share => mixRgb(fill, share, BLACK))
+    let ring = Infinity
+    let hot = Infinity
+    let hotText = Infinity
+    let onHot = Infinity
+    for (let h = 0; h < 360; h += HUE_STEP) {
+      const colors = resolvePalette({ theme: { h: DEFAULT_HUES.theme }, accent: { h }, alert: { h }, accent2: { h } }, zone)
+      const [accentRgb, alertRgb] = [rgbOf(colors.accent), rgbOf(colors.alert)]
+      for (const bg of grounds) {
+        ring = Math.min(ring, ratioOfRgb(mixRgb(accentRgb, LIFTED.mark, WHITE), bg))
+        hot = Math.min(hot, ratioOfRgb(mixRgb(alertRgb, LIFTED.mark, WHITE), bg))
+        hotText = Math.min(hotText, ratioOfRgb(mixRgb(alertRgb, LIFTED.text, WHITE), bg))
+      }
+      onHot = Math.min(onHot, ratioOfRgb(mixRgb(alertRgb, LIFTED.ink, BLACK), mixRgb(alertRgb, LIFTED.mark, WHITE)))
+    }
+    keep({ id: 'bookcase/ring', group: 'Bookcase', label: 'The focus ring and drop gap (the accent, lifted) on a shelf, the worst accent hue', kind: 'ui', ratio: ring })
+    keep({ id: 'bookcase/hot', group: 'Bookcase', label: 'A mark in the alert colour, lifted, on a shelf, the worst alert hue', kind: 'ui', ratio: hot })
+    keep({ id: 'bookcase/hot-text', group: 'Bookcase', label: 'Text in the alert colour, lifted further, on a shelf, the worst alert hue', kind: 'text', ratio: hotText })
+    keep({ id: 'bookcase/on-hot', group: 'Bookcase', label: 'The dark ink on a button in the lifted alert colour, the worst alert hue', kind: 'text', ratio: onHot })
+  }
   // The degree chip of a colour slider: white on the slider's colour for the hue, deepened as far as the white needs (bookColors.chipLight).
   const chip = hsl(hue, look.themeS, chipLight(hue, look.themeS, sliderLight(zone, look.themeL)))
   worst.set('hue-chip', { id: 'hue-chip', group: 'Hue slider', label: "White on the degree chip (the slider's colour for the hue, deepened as far as white needs)", kind: 'text', ratio: ratioOfRgb(WHITE, rgbOf(chip)) })
@@ -339,6 +363,9 @@ export interface AuditRow extends Pair { zone: ZoneKey; min: number; pass: boole
 const HUE_STEP = 30
 const LEVEL_HUE_STEP = 5
 const FACET_HUE_STEP = 5
+// How much of the accent or the alert colour is left when it is lifted toward white on a shelf (bookcase.scss --bk-ring and --bk-hot, --bk-hot-text), and in the
+// ink on it (--bk-on-hot).
+const LIFTED = { mark: 35, text: 20, ink: 25 }
 
 // Every documented pair in every zone: its ratio at the default hues, and its worst ratio across hues (every palette hue on a
 // 30-degree grid; every level hue in 5-degree steps), since a user may choose any hue.

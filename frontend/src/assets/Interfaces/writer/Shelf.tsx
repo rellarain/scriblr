@@ -30,23 +30,23 @@ export function spineHeight(goal: number | null | undefined): number {
 // What each bar of a spine measures, top to bottom: planning, plotting and outlining above the vertical words bar; plotpoint assignment,
 // revision and publishing below it.
 interface BarDef { key: keyof Omit<BookProgress, 'words'>; label: string; unit: string }
-const TOP_BARS: BarDef[] = [
+export const TOP_BARS: BarDef[] = [
   { key: 'planning', label: 'Planning', unit: 'details' },
   { key: 'plotting', label: 'Plotting', unit: 'plotlines with plotpoints' },
   { key: 'outlining', label: 'Outlining', unit: 'chapters outlined' },
 ]
-const BOTTOM_BARS: BarDef[] = [
+export const BOTTOM_BARS: BarDef[] = [
   { key: 'assignment', label: 'Plotpoints placed', unit: 'plotpoints' },
   { key: 'revision', label: 'Revision', unit: 'chapters revised' },
   { key: 'published', label: 'Published', unit: 'chapters published' },
 ]
 
-const NO_PROGRESS: Measure = { done: 0, total: 0 }
+export const NO_PROGRESS: Measure = { done: 0, total: 0 }
 const ratioOf = (m: Measure) => (m.total > 0 ? Math.min(1, m.done / m.total) : 0)
 // Complete (the whole of what there is, or past the goal) turns a bar to the accent colour.
 const isComplete = (m: Measure) => m.total > 0 && m.done >= m.total
 
-function Bar({ measure, label, unit, vertical = false }: { measure: Measure; label: string; unit: string; vertical?: boolean }) {
+export function Bar({ measure, label, unit, vertical = false }: { measure: Measure; label: string; unit: string; vertical?: boolean }) {
   const percent = Math.round(ratioOf(measure) * 100)
   const text = measure.total > 0 ? `${label}: ${measure.done} of ${measure.total} ${unit}` : `${label}: nothing to measure yet`
   const classes = ['wrSpineBar', vertical ? 'wrSpineBar--v' : 'wrSpineBar--h', isComplete(measure) ? 'wrSpineBar--complete' : ''].filter(Boolean).join(' ')

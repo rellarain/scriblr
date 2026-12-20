@@ -80,6 +80,14 @@ class ProjectSummaryResponse(BaseModel):
     warnings: list[str] = []
 
 
+class ProjectShelf(BaseModel):
+    """What a project's shelf shows as it is worked on: its books' bars, the words of the whole project, and its plotlines."""
+
+    progress: dict[str, BookProgress] = {}
+    words: Measure = Measure()
+    plotlines: list[PlotlineProgress] = []
+
+
 class ProjectOverview(BaseModel):
     """What the shelves need of one project: its index, its outline nodes and the progress bars of its books."""
 

@@ -27,7 +27,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        // (SCRIBLR_API points a second dev server at another backend, such as one on scratch data.)
+        target: process.env.SCRIBLR_API ?? 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

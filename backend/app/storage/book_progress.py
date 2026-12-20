@@ -41,6 +41,13 @@ def get_book_progress(root: Path, project_id: str) -> dict[str, BookProgress]:
     return progress_of(pf)
 
 
+def get_shelf(root: Path, project_id: str) -> tuple[dict[str, BookProgress], Measure, list[PlotlineProgress]]:
+    """What the open project's shelf shows: its books' bars, the words of the whole project, and its plotlines."""
+    pf, _errors = store._load_project_file(root, project_id)
+    progress = progress_of(pf)
+    return progress, project_words(pf, progress), plotline_bars(pf)
+
+
 def progress_of(pf: ProjectFile) -> dict[str, BookProgress]:
     """The same, from a project already loaded (the overview computes it for every project from one read each)."""
     nodes = pf.outline.nodes

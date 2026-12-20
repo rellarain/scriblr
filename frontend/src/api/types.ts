@@ -286,6 +286,9 @@ export interface ProjectOverview {
   index: ProjectIndex
   outline: OutlineNode[]
   progress: Record<string, BookProgress>
+  // The shelf's two bars (the Writer as a bookcase): the words written of the words planned, and the plotlines with plotpoints.
+  words?: Measure
+  plotlines?: Array<{ id: string; title: string; hue: number | null; total: number; placed: number }>
 }
 
 export interface CreateProjectRequest {
