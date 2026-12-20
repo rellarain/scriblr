@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { PlanItem } from '../../../../lib/facets'
 import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, PlusIcon, SearchIcon, TrashIcon } from '../../../icons'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
 import { ARRANGEMENTS, type ShelfTileId } from './arrangements'
@@ -9,6 +10,7 @@ import DraftTile, { type DraftView, type ShowWords } from './draft/DraftTile'
 import { projectText, textOf } from './draft/pages'
 import { ownerOf, type Revision } from './scratch/revisions'
 import ScratchTile from './scratch/ScratchTile'
+import SettingsTile from './settings/SettingsTile'
 import type { Found } from './search/searchShelf'
 import ShelfSearch from './search/ShelfSearch'
 import Meters from './Meters'
@@ -52,7 +54,7 @@ function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { o
 
 // The project that is open: its two bars, its title with the arrangements, Save and Close, and its tiles. The ones put away are the square buttons at
 // its left.
-export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, children }: {
+export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, onExercise, children }: {
   w: WriterWorkspace
   width: number
   height: number
@@ -61,6 +63,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   onClose: () => void
   // Only the Draft's page is to be seen: what is around the shelf steps aside.
   onQuiet: (on: boolean) => void
+  // A timed exercise of the project's, started from its settings.
+  onExercise?: (item: PlanItem) => void
   // What lies over the tiles (a timed exercise).
   children?: ReactNode
 }) {
@@ -124,9 +128,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     else { reveal('scratch'); setJotted(prev => ({ tab: 'notes', id: found.id, n: (prev?.n ?? 0) + 1 })) }
   }
 
-  const soon = (what: string): ReactNode => <p className="bkNote">{what}</p>
   const tiles: ShelfTile<ShelfTileId>[] = [
-    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => soon('Project settings') },
+    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: mode => <SettingsTile w={shelf} mode={mode} onExercise={onExercise} onGone={onClose} /> },
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: mode => <OutlineHere w={shelf} mode={mode} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: mode => <PlotTile w={shelf} mode={mode} /> },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: mode => <DraftTile w={shelf} mode={mode} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} /> },

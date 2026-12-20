@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { streakUntil } from '../../../../../lib/activityCalendar'
 import { carryForward, endedItems } from '../../../../../lib/carryForward'
 import { FACETS, dayValue, type FacetActivityData, type Planner } from '../../../../../lib/facets'
@@ -24,13 +24,14 @@ import { useStoredState } from '../../storage'
 
 export interface PlanOwner { id: string; label: string; projectId: string | null; planner: Planner; setPlanner: (p: Planner) => void }
 export type Session = ShiftOccurrence & { ownerId: string }
+const NO_SESSIONS: Session[] = []
 
 export interface PlanDesk {
   loading: boolean
   error: string | null
   today: string
   nowSlot: number
-  // The writer's own plan first, then each project's.
+  // The writer's own plan first, then each project's (a desk aside has the project's alone).
   owners: PlanOwner[]
   owner: (id: string) => PlanOwner | undefined
   facts: ProjectFacts[]
@@ -46,15 +47,23 @@ export interface PlanDesk {
   reload: () => void
 }
 
-export function usePlanDesk(projects: Array<{ id: string; title: string }>): PlanDesk {
+// What is ticked off in a project on a day, the same for every desk that shows it (the Schedule and Project settings), since a day's ticks are saved together.
+let dayTicks: Record<string, string[]> = {}
+const watching = new Set<() => void>()
+const changeTicks = (change: (now: Record<string, string[]>) => Record<string, string[]>) => { dayTicks = change(dayTicks); for (const tell of watching) tell() }
+const watchTicks = (tell: () => void) => { watching.add(tell); return () => { watching.delete(tell) } }
+export function __resetDayTicksForTests() { dayTicks = {} }
+
+// `aside`: it only shows and changes the plans, and leaves looking after them (reminders, notices, what a session left undone) to the Schedule.
+export function usePlanDesk(projects: Array<{ id: string; title: string }>, aside = false): PlanDesk {
   const ids = projects.map(p => p.id)
   const schedule = useSchedule(ids)
   const facts = useProjectFacts(ids)
   const titles = useMemo(() => Object.fromEntries(projects.map(p => [p.id, p.title])), [projects.map(p => `${p.id}${p.title}`).join()]) // eslint-disable-line react-hooks/exhaustive-deps
-  const { owners: all, account, setAccount } = useOwners('dash', ids, titles, schedule)
+  const { owners: all, account, setAccount } = useOwners(aside ? 'project' : 'dash', ids, titles, schedule)
   const owners = all as PlanOwner[]
   const [accountTicks, setAccountTicks] = useStoredState<Record<string, string[]>>('scriblr.writer.ticks.account', {})
-  const [projectTicks, setProjectTicks] = useState<Record<string, string[]>>({})
+  const projectTicks = useSyncExternalStore(watchTicks, () => dayTicks)
   const [nowSlot, setNowSlot] = useState(() => slotOfDate(new Date()))
   useEffect(() => { const t = setInterval(() => setNowSlot(slotOfDate(new Date())), 30_000); return () => clearInterval(t) }, [])
   const today = schedule.loading ? localToday() : schedule.facets.today
@@ -62,7 +71,7 @@ export function usePlanDesk(projects: Array<{ id: string; title: string }>): Pla
   // The old task list, routine list and word goals (kept in the settings store) become the writer's own plan, once.
   const [moved, setMoved] = useStoredState<boolean>('scriblr.writer.planner.migrated', false)
   useEffect(() => {
-    if (moved || schedule.loading) return
+    if (moved || aside || schedule.loading) return
     setMoved(true)
     const m = migrateLegacy(getKv('scriblr.writer.tasks'), getKv('scriblr.writer.routines'), getKv('scriblr.writer.goals'), today)
     if (!m) return
@@ -80,13 +89,13 @@ export function usePlanDesk(projects: Array<{ id: string; title: string }>): Pla
     const k = key(ownerId, date)
     if (ownerId === ACCOUNT_OWNER || asked.current.has(k)) return
     asked.current.add(k)
-    getTicks(ownerId, date).then(list => setProjectTicks(prev => ({ ...prev, [k]: prev[k] ?? list })), () => { asked.current.delete(k) })
+    getTicks(ownerId, date).then(list => changeTicks(prev => ({ ...prev, [k]: prev[k] ?? list })), () => { asked.current.delete(k) })
   }, [])
   const tick = useCallback((ownerId: string, date: string, id: string, on: boolean) => {
     const now = ticked(ownerId, date)
     const next = on ? [...new Set([...now, id])] : now.filter(x => x !== id)
     if (ownerId === ACCOUNT_OWNER) setAccountTicks({ ...accountTicks, [date]: next })
-    else { asked.current.add(key(ownerId, date)); setProjectTicks(prev => ({ ...prev, [key(ownerId, date)]: next })); putTicks(ownerId, date, next).catch(() => {}) }
+    else { asked.current.add(key(ownerId, date)); changeTicks(prev => ({ ...prev, [key(ownerId, date)]: next })); putTicks(ownerId, date, next).catch(() => {}) }
     const o = ownersRef.current.find(x => x.id === ownerId)
     if (!o) return
     const item = o.planner.items.find(i => i.id === id)
@@ -102,7 +111,7 @@ export function usePlanDesk(projects: Array<{ id: string; title: string }>): Pla
 
   // ---- the tasks left on a session that is over go back to their list (those ticked on the day are done) ----
   useEffect(() => {
-    if (schedule.loading) return
+    if (aside || schedule.loading) return
     for (const o of owners) {
       const ended = endedItems(o.planner, today, nowSlot)
       if (ended.length === 0) continue
@@ -110,7 +119,7 @@ export function usePlanDesk(projects: Array<{ id: string; title: string }>): Pla
       if (unknown.length) { for (const d of unknown) loadTicks(o.id, d); continue }
       o.setPlanner(carryForward(o.planner, today, nowSlot, (date, id) => ticked(o.id, date).includes(id)))
     }
-  }, [owners, today, nowSlot, schedule.loading, ticked, loadTicks, projectTicks])
+  }, [aside, owners, today, nowSlot, schedule.loading, ticked, loadTicks, projectTicks])
 
   // ---- the goals, and the words ----
   const progress = useMemo(() => ownedProgress(owners, facts, schedule.facets, today), [owners, facts, schedule.facets, today])
@@ -129,25 +138,25 @@ export function usePlanDesk(projects: Array<{ id: string; title: string }>): Pla
   }, [daily, today, progress, ids.length])
 
   useEffect(() => {
-    if (schedule.loading) return
+    if (aside || schedule.loading) return
     const label = (id: string) => (id === ACCOUNT_OWNER ? null : owners.find(o => o.id === id)?.label ?? 'A project')
     const active = (d: string) => FACETS.some(f => dayValue(daily[d], f) > 0)
     void postNotices(goalNotices(progress.map(x => ({ ...x, owner: label(x.ownerId) })), { today, week: weekOf(today), streak: streakUntil(active, today), todayActive: active(today), hour: new Date().getHours() }))
-  }, [schedule.loading, progress, owners, daily, today])
+  }, [aside, schedule.loading, progress, owners, daily, today])
 
   // ---- sessions and their reminders ----
   const sessions = useCallback((from: string, to: string): Session[] => owners.flatMap(o => shiftOccurrences(o.planner.shifts, o.planner.restDays, from, to).map(s => ({ ...s, ownerId: o.id })))
     .sort((a, b) => a.date.localeCompare(b.date) || a.startSlot - b.startSlot), [owners])
   const todays = useMemo(() => sessions(today, today), [sessions, today])
   const lead = account.reminderLeadMinutes
-  useShiftReminders(todays, lead, today)
+  useShiftReminders(aside ? NO_SESSIONS : todays, lead, today)
   const tickedRef = useRef(ticked)
   tickedRef.current = ticked
   const endings = useMemo(() => todays.map(s => ({
     key: `${s.ownerId}:${s.shiftId}`, title: s.title, date: s.date, endSlot: s.endSlot,
     pending: () => (ownersRef.current.find(o => o.id === s.ownerId)?.planner.items ?? []).filter(i => i.shiftId === s.shiftId && !i.doneOn && !tickedRef.current(s.ownerId, s.date).includes(i.id)).length,
   })), [todays])
-  useShiftEndReminders(endings, lead !== null, today)
+  useShiftEndReminders(endings, lead !== null && !aside, today)
 
   const owner = useCallback((id: string) => owners.find(o => o.id === id), [owners])
   return { loading: schedule.loading, error: schedule.error, today, nowSlot, owners, owner, facts, activity: schedule.facets, activityOf: schedule.byProject, progress, words, sessions, ticked, loadTicks, tick, reload: schedule.reload }

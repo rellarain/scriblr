@@ -9,6 +9,9 @@ import { mockFetch } from '../../../../test/mockFetch'
 import { holdTile, pointerEvent } from '../../../../test/tileDrag'
 import Bookcase from './Bookcase'
 
+// (What is in the tile has its own tests: settings/SettingsTile.test.tsx.)
+vi.mock('./settings/SettingsTile', () => ({ default: () => <p>The settings</p> }))
+
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, over: Partial<OutlineNode> = {}) =>
   ({ id, kind, parentId, order: 0, title: id, synopsis: '', draftRef: null, plotlineIds: [], ...over } as OutlineNode)
 const project = (projectId: string, title: string) => ({ projectId, title, settings: {} } as unknown as ProjectIndex)
@@ -237,6 +240,6 @@ describe('the open shelf', () => {
   it('opens Project settings from the title', async () => {
     const user = await openGlass()
     await user.click(screen.getByRole('button', { name: 'The Glass Harbor: project settings' }))
-    expect(screen.getByRole('region', { name: 'Project settings' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Project settings' })).getByText('The settings')).toBeTruthy()
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { newChecklist, newTask, type Checklist, type PlanItem, type Planner } from '../../../../../lib/facets'
+import { newChecklist, newTask, type Checklist, type Phase, type PlanItem, type Planner } from '../../../../../lib/facets'
 import { addDays } from '../../../../../lib/projection'
 import { parseQuickAdd } from '../../../../../lib/quickAdd'
 import { fillColorCss } from '../../../../../theme/bookColors'
@@ -58,11 +58,12 @@ function ItemDetails({ item, owner, desk, lists, onChange, onMove, onDelete }: {
   )
 }
 
-function ListDetails({ list, onChange, onDelete, onClose }: { list: Checklist; onChange: (patch: Partial<Checklist>) => void; onDelete: () => void; onClose: () => void }) {
+function ListDetails({ list, phases, onChange, onDelete, onClose }: { list: Checklist; phases: Phase[]; onChange: (patch: Partial<Checklist>) => void; onDelete: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false)
   return (
     <div className="bkDetails" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
       <label className="bkField"><span>Name</span><input value={list.name} maxLength={200} autoFocus onChange={e => onChange({ name: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') onClose() }} /></label>
+      {phases.length > 0 && <label className="bkField"><span>For the phase</span><select value={list.phaseId ?? ''} onChange={e => onChange({ phaseId: e.target.value || null })}><option value="">None in particular</option>{phases.map(p => <option key={p.id} value={p.id}>{p.title.trim() || 'Untitled phase'}</option>)}</select></label>}
       <label className="bkCheck"><input type="checkbox" checked={list.ordered} onChange={e => onChange({ ordered: e.target.checked })} /><span>Done in order</span></label>
       <label className="bkCheck"><input type="checkbox" checked={list.reusable} onChange={e => onChange({ reusable: e.target.checked })} /><span>Used again and again</span></label>
       <div className="bkRow"><button type="button" className="bkBtn" onClick={onClose}><CheckIcon size={14} /> Done</button><span className="bkGrow" />
@@ -144,9 +145,13 @@ export function OwnerLists({ owner, desk, hue, named, made, onStart }: {
       {routines.length > 0 && (
         <div className="bkList" role="group" aria-label="Routines today">
           <div className="bkRow">{chip}<b className="bkGrow">Routines today</b></div>
-          {routines.map(r => (
-            <div key={r.id} className={`bkItem${ticked.includes(r.id) ? ' bkItem--done' : ''}`}><input type="checkbox" checked={ticked.includes(r.id)} aria-label={r.label} onChange={e => desk.tick(owner.id, today, r.id, e.target.checked)} /><span className="bkGrow">{r.label}</span></div>
-          ))}
+          {routines.map(r => {
+            const exercise = r.exerciseId ? plan.items.find(i => i.id === r.exerciseId) : undefined, minutes = exercise?.estimateMinutes ?? DEFAULT_MINUTES
+            return (
+              <div key={r.id} className={`bkItem${ticked.includes(r.id) ? ' bkItem--done' : ''}`}><input type="checkbox" checked={ticked.includes(r.id)} aria-label={r.label} onChange={e => desk.tick(owner.id, today, r.id, e.target.checked)} /><span className="bkGrow">{r.label}</span>
+                {exercise && onStart && owner.projectId && <button type="button" className="bkBtn" aria-label={`Start: ${exercise.label}, ${minutes} minutes`} title="Start the exercise" onClick={() => onStart(owner, exercise)}><PlayIcon size={12} /> {minutes} min</button>}</div>
+            )
+          })}
         </div>
       )}
       {views.map(view => {
@@ -162,7 +167,7 @@ export function OwnerLists({ owner, desk, hue, named, made, onStart }: {
               {view.list && <button type="button" className="bkIcon" aria-label={`Change the list ${view.name}`} title="Change the list" aria-expanded={openList === view.id} onClick={() => setOpenList(openList === view.id ? null : view.id)}><PencilIcon size={14} /></button>}
             </div>
             {view.list && openList === view.id && (
-              <ListDetails list={view.list} onClose={() => setOpenList(null)} onDelete={() => { setOpenList(null); set(withoutList(plan, view.id!)) }} onChange={patch => set({ ...plan, checklists: plan.checklists!.map(l => (l.id === view.id ? { ...l, ...patch } : l)) })} />
+              <ListDetails list={view.list} phases={plan.phases} onClose={() => setOpenList(null)} onDelete={() => { setOpenList(null); set(withoutList(plan, view.id!)) }} onChange={patch => set({ ...plan, checklists: plan.checklists!.map(l => (l.id === view.id ? { ...l, ...patch } : l)) })} />
             )}
             {items.map(i => {
               const blocked = waits(view, i, done), minutes = i.estimateMinutes ?? DEFAULT_MINUTES

@@ -12,6 +12,7 @@ import { DEFAULT_HUES, facetHueVars, type FacetHues } from '../schedule/Schedule
 import { localToday } from '../schedule/useSchedule'
 import { useStoredState } from '../storage'
 import type { WriterWorkspace } from '../useWriterWorkspace'
+import { BOOKCASE } from '../../../../features'
 
 // The Project level's History tab: the project's history as one timeline by day (lib/historyTimeline.ts), the newest first: the writing, the
 // outline's and the plot's snapshots, the chapters' revisions and the flags. Chips keep some kinds, a choice keeps one book. A day shows its first
@@ -89,6 +90,7 @@ function Row({ w, item, onRestored }: { w: WriterWorkspace; item: HistoryItem; o
   const [comparing, setComparing] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'error'>('idle')
+  const [left, setLeft] = useState(0)
   const projectId = w.activeProjectId as string
   const what = item.restore?.scope === 'chapter' ? 'the chapter' : `the ${item.restore?.scope}`
   async function restore() {
@@ -99,6 +101,8 @@ function Row({ w, item, onRestored }: { w: WriterWorkspace; item: HistoryItem; o
     try {
       if (r.scope === 'chapter') {
         const { chapterId, snapshotId } = r
+        // (In the bookcase the texts whose row the outline no longer has are kept in the Scratchpad.)
+        if (BOOKCASE) { const there = new Set(w.outlineNodes.map(n => n.id)), was = (await getRevisionSnapshot(projectId, chapterId, snapshotId)).moments; setLeft(Object.entries(was).filter(([id, body]) => body.trim() && !there.has(id)).length) }
         await changeChapterOnBackend(projectId, chapterId, () => revertRevision(projectId, chapterId, snapshotId))
       } else if (r.scope === 'outline') w.restoreOutline((await getOutlineSnapshot(projectId, r.snapshotId)).nodes)
       else w.restorePlot((await getPlotSnapshot(projectId, r.snapshotId)).nodes)
@@ -114,7 +118,7 @@ function Row({ w, item, onRestored }: { w: WriterWorkspace; item: HistoryItem; o
       <span className="wrHistoryKind" style={{ '--kind': `var(--wr-f-${KIND_FACET[item.kind]})` } as CSSProperties}><i aria-hidden="true" />{KIND_LABEL[item.kind]}</span>
       <span className="wrHistoryText">
         {item.text}
-        {state === 'done' && <span className="wrHistoryNote" role="status">{item.restore?.scope === 'chapter' ? ' Put back.' : ' Put back: Undo takes it back, Save keeps it.'}</span>}
+        {state === 'done' && <span className="wrHistoryNote" role="status">{item.restore?.scope === 'chapter' ? ` Put back.${left ? ` ${left === 1 ? 'One of its texts has' : `${left} of its texts have`} no row in the outline now: see Removed in the Scratchpad.` : ''}` : ' Put back: Undo takes it back, Save keeps it.'}</span>}
         {state === 'error' && <span className="wrError" role="alert"> It could not be put back.</span>}
       </span>
       <span className="wrHistoryActions">
@@ -139,7 +143,7 @@ function Row({ w, item, onRestored }: { w: WriterWorkspace; item: HistoryItem; o
 
 // In Review (the four consoles, R6) it is a book's history (`bookId`: the book choice fixed) or a chapter's revisions (`chapterId`: its snapshots,
 // each to compare with the chapter now or restore); in Settings › Plan (the Activity log) the whole project's.
-export function HistoryTab({ w, bookId = null, chapterId = null }: { w: WriterWorkspace; bookId?: string | null; chapterId?: string | null }) {
+export function HistoryTab({ w, bookId = null, chapterId = null, onRestored }: { w: WriterWorkspace; bookId?: string | null; chapterId?: string | null; onRestored?: () => void }) {
   const projectId = w.activeProjectId
   const { data, error, reload } = useProjectHistory(projectId)
   const [hues] = useStoredState<FacetHues>('scriblr.writer.facetHues', DEFAULT_HUES)
@@ -194,7 +198,7 @@ export function HistoryTab({ w, bookId = null, chapterId = null }: { w: WriterWo
           <section key={d.day} className="wrHistoryDay" aria-label={d.label}>
             <h4 className="wrHistoryDayHead">{dayLine(d)}</h4>
             <ul className="wrHistoryItems">
-              {(open ? d.items : d.items.slice(0, SHOWN_ITEMS)).map(item => <Row key={item.id} w={w} item={item} onRestored={reload} />)}
+              {(open ? d.items : d.items.slice(0, SHOWN_ITEMS)).map(item => <Row key={item.id} w={w} item={item} onRestored={() => { reload(); onRestored?.() }} />)}
             </ul>
             {!open && d.items.length > SHOWN_ITEMS && (
               <button type="button" className="wrSmallBtn wrHistoryMoreBtn" onClick={() => setOpenDays(prev => ({ ...prev, [d.day]: true }))}>

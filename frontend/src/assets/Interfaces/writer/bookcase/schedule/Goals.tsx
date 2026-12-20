@@ -87,7 +87,7 @@ export default function Goals({ desk }: { desk: PlanDesk }) {
   return (
     <section className="bkCard" aria-label="Goals">
       <div className="bkRow"><h3 className="bkLab bkGrow">Goals</h3>
-        <button type="button" className="bkIcon" aria-label="Add a goal" title="Add a goal" onClick={() => setEdit({ ownerId: owners.length === 2 ? owners[1].id : ACCOUNT_OWNER, isNew: true, goal: { id: newId('goal'), facet: 'draft', scope: 'project', nodeId: null, kind: null, daily: null, weekly: null, total: null, deadline: null } })}><PlusIcon size={16} /></button></div>
+        <button type="button" className="bkIcon" aria-label="Add a goal" title="Add a goal" onClick={() => setEdit({ ownerId: owners.length === 2 ? owners[1].id : owners.length === 1 ? owners[0].id : ACCOUNT_OWNER, isNew: true, goal: { id: newId('goal'), facet: 'draft', scope: 'project', nodeId: null, kind: null, daily: null, weekly: null, total: null, deadline: null } })}><PlusIcon size={16} /></button></div>
       {edit && owner && (
         <>
           {edit.isNew && owners.length > 1 && <label className="bkField"><span>For</span><select value={edit.ownerId} onChange={e => setEdit({ ...edit, ownerId: e.target.value })}>{owners.map(o => <option key={o.id} value={o.id}>{o.projectId ? o.label : 'All my writing'}</option>)}</select></label>}

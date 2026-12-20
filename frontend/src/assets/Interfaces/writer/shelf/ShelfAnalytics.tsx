@@ -80,15 +80,16 @@ function Measure({ label, share, none, title }: { label: string; share: number |
   )
 }
 
-function ProgressOf({ p }: { p: BookProgress }) {
+const KNOWN_SAYS = { outline: 'Chapters that are more than an idea, of the chapters (or the number there are to be, when more)', revised: 'Chapters that are drafted, with every revision on them resolved' }
+function ProgressOf({ p, says }: { p: BookProgress; says?: typeof KNOWN_SAYS }) {
   return (
     <div className="wrShelfAnBook" role="group" aria-label={p.title}>
       <b>{p.title}</b>
       <Measure label="Words" share={p.wordsShare} none="no word goal" title={p.wordGoal ? `${num(p.words)} of ${num(p.wordGoal)} words` : `${num(p.words)} words`} />
-      <Measure label="Outline filled" share={p.outline} none="no chapters" title="Chapters with moments, of the chapters (or the chapter target, when more)" />
+      <Measure label="Outline filled" share={p.outline} none="no chapters" title={says?.outline ?? 'Chapters with moments, of the chapters (or the chapter target, when more)'} />
       <Measure label="Plotlines with plotpoints" share={p.plotlines} none="no plotlines" title="The plot's plotlines with a plotpoint in this book" />
       <Measure label="Plotpoints placed" share={p.placed} none="no plotpoints" title="Of the plotpoints of the plotlines in this book, the ones placed" />
-      <Measure label="Chapters revised" share={p.revised} none="no chapters" title="Chapters with a revision saved by hand" />
+      <Measure label="Chapters revised" share={p.revised} none="no chapters" title={says?.revised ?? 'Chapters with a revision saved by hand'} />
     </div>
   )
 }
@@ -107,7 +108,8 @@ function Columns({ values, label, title }: { values: number[]; label: string; ti
   )
 }
 
-export default function ShelfAnalytics({ w }: { w: WriterWorkspace }) {
+// `known`: the chapters that are outlined and those that are revised, when they are known another way (the bookcase's chapter status).
+export default function ShelfAnalytics({ w, known }: { w: WriterWorkspace; known?: { outlined: Set<string>; revised: Set<string> } }) {
   const counts = useWordCounts(w.activeProjectId)
   const data = useAnalyticsData(w.activeProjectId)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -140,7 +142,7 @@ export default function ShelfAnalytics({ w }: { w: WriterWorkspace }) {
       <div className="wrShelfAnGrid">
         <Section title="Progress" Icon={BarChartIcon}>
           {shown.length === 0 && <p className="wrHint">No books yet.</p>}
-          {shown.map(b => <ProgressOf key={b.id} p={bookProgress(b, w.outlineNodes, w.plotNodes, placed, wordsOf(b.id), data.revised)} />)}
+          {shown.map(b => <ProgressOf key={b.id} p={bookProgress(b, w.outlineNodes, w.plotNodes, placed, wordsOf(b.id), known?.revised ?? data.revised, known?.outlined)} says={known && KNOWN_SAYS} />)}
         </Section>
 
         <Section title="Complexity" Icon={PlotIcon}>

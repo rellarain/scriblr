@@ -12,6 +12,7 @@ export function removePhase(p: Planner, id: string): Planner {
     goals: untag(p.goals),
     routines: untag(p.routines),
     items: untag(p.items),
+    ...(p.checklists ? { checklists: untag(p.checklists) } : {}),
     processes: p.processes.map(x => ({ ...x, phaseIds: x.phaseIds.filter(v => v !== id) })),
     exercises: p.exercises.map(x => ({ ...x, phaseIds: x.phaseIds.filter(v => v !== id) })),
   }

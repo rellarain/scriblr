@@ -8,7 +8,7 @@ from typing import Optional
 
 from . import activity, tree_history
 from . import project_store as store
-from .schema import OUTLINE_KIND_ORDER, OutlineNode, OutlineTree, ScrapEntry, utcnow
+from .schema import OUTLINE_KIND_ORDER, OutlineNode, OutlineTree, ProjectFile, ScrapEntry, utcnow
 
 
 def _ancestor_of_kind(nodes_by_id: dict[str, OutlineNode], node_id: str, kind: str) -> Optional[OutlineNode]:
@@ -72,6 +72,27 @@ def detect_and_record_orphans(
 
     if changed:
         store.save_scrap_registry(root, project_id, registry)
+
+
+def record_unplaced(root: Path, project_id: str, chapter_id: str, moment_ids: list[str]) -> None:
+    """Texts put back (an earlier version of a chapter) whose row the outline no longer has: they are listed with what was removed, so their words can be put
+    somewhere."""
+
+    def _do(pf: ProjectFile) -> None:
+        there = {n.id: n for n in pf.outline.nodes}
+        listed = {e.momentId for e in pf.scrap.entries}
+        chapter = there.get(chapter_id)
+        book = _ancestor_of_kind(there, chapter_id, "book") if chapter is not None else None
+        for moment_id in moment_ids:
+            text = pf.drafts[chapter_id].moments.get(moment_id) if chapter_id in pf.drafts else None
+            if moment_id in there or moment_id in listed or text is None or not text.body.strip():
+                continue
+            pf.scrap.entries.append(ScrapEntry(
+                momentId=moment_id, title="", wordCount=text.wordCount, orphanedAt=utcnow(), lastChapterId=chapter_id, lastChapterTitle=chapter.title if chapter else None,
+                lastBookId=book.id if book else None, lastBookTitle=book.title if book else None,
+            ))
+
+    store.mutate(root, project_id, _do)
 
 
 def restore_entry(

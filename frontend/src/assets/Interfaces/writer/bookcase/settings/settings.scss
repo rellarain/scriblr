@@ -1,0 +1,60 @@
+// The Project settings tile (bookcase/settings/): one page of sections on the shelf's own fills. Its cards, fields and chips are the bookcase's (schedule.scss,
+// bookcase.scss); the Writer's older parts in it take the shelf's ink from .bkEdit (plot.scss).
+
+.wr .bk {
+  .bkSettings {
+    flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 880px; margin: 0 auto; padding: 10px;
+    &--mini { padding: 8px; gap: 8px; }
+    .bkSec { gap: 10px; }
+    // The older parts' cards and pages are the shelf's own ground here, in its ink.
+    --wr-card: var(--bk-inner); --wr-page: var(--bk-inner); --wr-ink: var(--on-accent); --wr-page-muted: var(--on-accent); --wr-page-line: var(--bk-lift); --wr-hl: var(--bk-wash); --wr-hl-selected: var(--bk-lift);
+    .wrCardPanel { padding: 10px; box-shadow: none; }
+    .wrTimeSystems { max-width: none; gap: 10px; }
+    .wrTimeSysLinks { padding: 0 10px 6px; }
+    .wrFormatFields { position: relative; }
+    .wrFormatFields > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .wrExportBox { width: 16px; height: 16px; box-shadow: none; }
+    .wrExportBox:checked::after { left: 4px; top: 1px; }
+    .wrPreviewSelect { width: auto; color: inherit; background: var(--bk-field); }
+    .bkSettingsName { font-size: 16px; line-height: 21px; font-weight: 700; }
+    .bkSoft { opacity: 1; }
+    // (A session without a colour of its own, and the form of one, on a shelf.)
+    .bkEv:not(.bkEv--hued) { background: var(--bk-wash); color: inherit; }
+    .bkEv--hued { background: var(--bk-lift); color: inherit; }
+    .bkDay { background: var(--bk-inner); }
+    .bkDue { border-left-color: var(--bk-hot); }
+    .bkSession { background: var(--bk-inner); }
+    .wrChoice button { color: inherit; border-color: transparent; background: var(--bk-wash); &:hover { background: var(--bk-lift); } &.on { background: var(--user-accent); color: var(--user-on-accent); } }
+    .wrField { width: auto; background: var(--bk-field); color: inherit; border: 0; border-radius: var(--radius-none); }
+    select option { color: CanvasText; background: Canvas; }
+  }
+  .bkLater { min-height: 160px; }
+  .bkOpener { width: 100%; padding: 4px 6px; background: var(--bk-wash); &:hover { background: var(--bk-lift); } > .bkGrow { display: flex; flex-direction: column; overflow-wrap: anywhere; } }
+  .bkSorted > .bkGrow, .bkLevel > span:last-child { display: flex; flex-direction: column; flex-basis: 150px; }
+
+  // ---- a switch
+  .bkSwitch {
+    position: relative; flex: 0 0 auto; width: 34px; height: 20px; border-radius: 10px; background: var(--bk-field); box-shadow: inset 0 0 0 1.5px currentColor;
+    &::after { content: ''; position: absolute; left: 4px; top: 4px; width: 12px; height: 12px; border-radius: 6px; box-shadow: inset 0 0 0 6px currentColor; transition: transform 0.16s; }
+    &[aria-checked='true'] { background: var(--user-accent); color: var(--user-on-accent); box-shadow: none; &::after { transform: translateX(14px); } }
+    &:focus-visible { outline-offset: 2px; }
+  }
+  .bkSwitchLock { flex: 0 0 34px; display: grid; place-items: center; }
+  .bkLevels { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 14px; }
+  .bkLevel { gap: 10px; }
+
+  // ---- the phases, each a bar along the days they cover together, with what is said of it under it
+  .bkPhases { display: flex; flex-direction: column; gap: 4px; }
+  .bkPhase {
+    display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 6px 8px; background: var(--bk-inner); &:hover { background: var(--bk-lift); }
+    &--planned .bkPhaseTrack > i { background: color-mix(in srgb, var(--bk-meter) 55%, var(--wr-fill)); }
+  }
+  .bkPhaseTrack { position: relative; display: block; width: 100%; height: 10px; background: var(--bk-field); > i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--bk-meter) 72%, var(--wr-fill)); > i { position: absolute; inset: 0 auto 0 0; background: var(--bk-meter); } } }
+  .bkPhase--done .bkPhaseTrack > i { background: var(--bk-meter); }
+  .bkPhaseSay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; svg { align-self: center; } .bkWhen { margin-left: auto; } }
+  // (Today, on each.)
+  .bkPhaseTrack > u { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--bk-hot); }
+
+  .bkPass { display: flex; flex-direction: column; gap: 4px; }
+  .bkPassList { display: flex; flex-direction: column; max-height: 260px; overflow: auto; .bkRow { gap: 10px; } }
+}

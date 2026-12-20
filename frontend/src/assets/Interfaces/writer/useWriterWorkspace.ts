@@ -4,12 +4,14 @@ import { requestTab } from './levels/levelNav'
 import { reviewChapterCopy } from './review/reviewNav'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  BookProgress, FlagType, NodeFlag, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, ProjectIndex, TimeSystem,
+  BookProgress, FlagType, NodeFlag, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
 } from '../../../api/types'
-import type { SettingsLogEntry } from '../../../types'
+import { OUTLINE_KIND_ORDER } from '../../../api/types'
+import type { DraftChapter, SettingsLogEntry } from '../../../types'
 import { getBookProgress, getProjectShelf } from '../../../api/bookProgressApi'
 import { BOOKCASE } from '../../../features'
 import { getKv, setKv } from '../../../settings/settingsStore'
+import { pageFormat } from './bookcase/draft/pageFormat'
 import { NO_BARS, type ShelfBars } from './bookcase/shelfBars'
 import { assignLine, chapterOf, dropLine, forgetLines, outlineIndex, relevantLines, sameShape, settlePlacements, takes } from './bookcase/plot/assigning'
 import { movePlot } from './bookcase/plot/plotMove'
@@ -22,7 +24,7 @@ import {
   updateProject as apiUpdateProject,
 } from '../../../api/projectsApi'
 import { getWordCounts } from '../../../api/draftFetch'
-import { putOutline as apiPutOutline } from '../../../api/outlineApi'
+import { putOutline as apiPutOutline, switchLevelOff } from '../../../api/outlineApi'
 import { putPlot as apiPutPlot } from '../../../api/plotApi'
 import { createCharacter } from '../../../api/charactersApi'
 import { createItem } from '../../../api/itemsApi'
@@ -35,6 +37,7 @@ import {
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
 import { cycleAwareness, followParagraphs, isPlaced, movePlacement, pinPlacement, placeValue, placementsOf, retargetPlacements, unplace } from './plotPlacement'
+import { elementOf } from './plotElements'
 import { nodesFromPreset } from './plotPreset'
 import {
   addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, migratePlot, moveField, moveFieldset, moveValue, renameField,
@@ -301,9 +304,9 @@ export function useWriterWorkspace() {
   // Each save carries all of them, so a later colour change never drops a waiting time-system edit.
   // The name goes only while the server does not have it yet (`pendingName`), so a save of the colour alone never sends one.
   const pendingName = useRef<{ projectId: string; title: string } | null>(null)
-  const settingsSave = useAutosave<{ projectId: string; timeSystems: TimeSystem[]; themeHue: number | null; hueInherit: boolean; hueRange: number | null; title: string | null; description: string }>({
-    save: async ({ projectId, timeSystems, themeHue, hueInherit, hueRange, title, description }) => {
-      const index = await apiUpdateProject(projectId, { timeSystems, hueInherit, description, ...(themeHue != null ? { themeHue } : {}), ...(hueRange != null ? { hueRange } : {}), ...(title != null ? { title } : {}) })
+  const settingsSave = useAutosave<{ projectId: string; timeSystems: TimeSystem[]; themeHue: number | null; hueInherit: boolean; hueRange: number | null; title: string | null; description: string; draft: DraftSettingsValue }>({
+    save: async ({ projectId, timeSystems, themeHue, hueInherit, hueRange, title, description, draft }) => {
+      const index = await apiUpdateProject(projectId, { timeSystems, hueInherit, description, ...draft, ...(themeHue != null ? { themeHue } : {}), ...(hueRange != null ? { hueRange } : {}), ...(title != null ? { title } : {}) })
       if (pendingName.current?.projectId === projectId && pendingName.current.title === title) pendingName.current = null
       if (activeProjectIdRef.current === projectId && !settingsSave.hasNewer()) {
         setActiveProject(index)
@@ -314,7 +317,7 @@ export function useWriterWorkspace() {
 
   useEffect(() => { settingsHistory.markSaved() }, [settingsSave.lastSavedAt])
 
-  function updateProjectSettings(patch: { title?: string; description?: string; timeSystems?: TimeSystem[]; themeHue?: number; hueInherit?: boolean; hueRange?: number }, immediate: boolean) {
+  function updateProjectSettings(patch: { title?: string; description?: string; timeSystems?: TimeSystem[]; themeHue?: number; hueInherit?: boolean; hueRange?: number } & DraftSettingsValue, immediate: boolean) {
     const current = activeProjectRef.current
     const projectId = activeProjectIdRef.current
     if (!current || !projectId) return
@@ -329,9 +332,10 @@ export function useWriterWorkspace() {
     const hueInherit = settings.hueInherit ?? false
     const hueRange = settings.hueRange ?? null
     const description = settings.description ?? ''
-    if (!applyingHistory.current) settingsHistory.record({ timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: next.title, description }, { text: !immediate })
+    const draft = draftSettingsOf(settings)
+    if (!applyingHistory.current) settingsHistory.record({ timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: next.title, description, ...draft }, { text: !immediate })
     const pending = pendingName.current
-    const value = { projectId, timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: pending?.projectId === projectId ? pending.title : null, description }
+    const value = { projectId, timeSystems: settings.timeSystems, themeHue: settings.themeHue ?? null, hueInherit, hueRange, title: pending?.projectId === projectId ? pending.title : null, description, draft }
     if (immediate) void settingsSave.saveNow(value)
     else settingsSave.schedule(value)
   }
@@ -348,10 +352,15 @@ export function useWriterWorkspace() {
   function describeProject(text: string) {
     updateProjectSettings({ description: text.slice(0, PROJECT_DESCRIPTION_MAX) }, false)
   }
+  // How the project's text looks and what typing does (the Writer as a bookcase: Project settings, Draft formatting).
+  function setDraftSettings(patch: DraftSettingsValue) {
+    updateProjectSettings(patch, false)
+  }
   // A step of the settings' history (or a log entry) as the patch that applies it.
   const settingsPatchOf = (v: ProjectSettingsValue) => ({
     timeSystems: v.timeSystems, ...(v.themeHue != null ? { themeHue: v.themeHue } : {}), hueInherit: v.hueInherit ?? false,
     ...(v.hueRange != null ? { hueRange: v.hueRange } : {}), ...(v.title ? { title: v.title } : {}), ...(v.description != null ? { description: v.description } : {}),
+    ...(v.draftFormat ? { draftFormat: v.draftFormat, smartTyping: v.smartTyping, spelling: v.spelling } : {}),
   })
 
   // Apply an edit to the outline: `immediate` saves now (structural edits),
@@ -516,7 +525,7 @@ export function useWriterWorkspace() {
     logCursors.current = { outline: null, plot: null, settings: null }
     outlineHistory.reset(outline)
     plotHistory.reset(plot)
-    if (project) settingsHistory.reset({ timeSystems: project.settings.timeSystems, themeHue: project.settings.themeHue ?? null, hueInherit: project.settings.hueInherit ?? false, hueRange: project.settings.hueRange ?? null, title: project.title, description: project.settings.description ?? '' })
+    if (project) settingsHistory.reset({ timeSystems: project.settings.timeSystems, themeHue: project.settings.themeHue ?? null, hueInherit: project.settings.hueInherit ?? false, hueRange: project.settings.hueRange ?? null, title: project.title, description: project.settings.description ?? '', ...draftSettingsOf(project.settings) })
     else settingsHistory.clear()
   }
   // Changing the page (the project, level, book or chapter) saves what is waiting, whatever the autosave setting, and starts the histories afresh.
@@ -827,8 +836,43 @@ export function useWriterWorkspace() {
 
   // History's Restore: the outline or the plot as it was in one of its snapshots, as one change (undone at once, saved like any other edit,
   // and so kept in the history itself).
-  function restoreOutline(nodes: OutlineNode[]) { commitOutline(nodes, true) }
+  function restoreOutline(nodes: OutlineNode[]) { commitOutline(withWriting(nodes), true) }
   function restorePlot(nodes: PlotNode[]) { commitPlot(nodes, true) }
+
+  // The Writer as a bookcase (Project settings): a level of the outline switched on, or off with what is in it going up into what it was in. The server moves it, in
+  // one change of the project, so everything waiting is saved first; Undo does not go back past it. Gives back the chapters whose texts were joined or moved.
+  async function switchLevel(kind: OutlineNodeKind, on: boolean): Promise<DraftChapter[]> {
+    const projectId = activeProjectIdRef.current, project = activeProjectRef.current
+    if (!projectId || !project) return []
+    await saveNow()
+    const take = (index: ProjectIndex) => {
+      activeProjectRef.current = index
+      setActiveProject(index)
+      setProjects(prev => prev.map(p => (p.projectId === projectId ? index : p)))
+    }
+    if (on) {
+      const index = await apiUpdateProject(projectId, { outlineLevels: OUTLINE_KIND_ORDER.filter(k => k === kind || project.settings.outlineLevels.includes(k)) })
+      if (activeProjectIdRef.current === projectId) take(index)
+      return []
+    }
+    const after = await switchLevelOff(projectId, kind)
+    if (activeProjectIdRef.current !== projectId) return []
+    const before = outlineIndex(outlineNodesRef.current), { nodes } = after.outline
+    outlineNodesRef.current = nodes
+    setOutlineNodes(nodes)
+    plotNodesRef.current = after.plot.nodes
+    setPlotNodes(after.plot.nodes)
+    take(after.project)
+    resetHistories(nodes, after.plot.nodes, after.project)
+    if (pickedId) {
+      const there = new Set(nodes.map(n => n.id))
+      showPick(nodes, projectId, before.chain(pickedId).find(n => there.has(n.id))?.id ?? null)
+    }
+    refreshBars()
+    void refreshLog(projectId, 'outline')
+    void refreshLog(projectId, 'plot')
+    return after.drafts
+  }
 
   function updateOutlineNode(nodeId: string, patch: Partial<OutlineNode>) {
     commitOutline(outlineNodesRef.current.map(n => (n.id === nodeId ? { ...n, ...patch } : n)), false)
@@ -1052,13 +1096,20 @@ export function useWriterWorkspace() {
   }
 
   // A place made from the Plot (SL5c): a map first (the project's defaults), then its plotline under `parentId`. Returns the plotline's id.
-  async function addPlace(parentId: string): Promise<string | null> {
+  // `parentId` null: with the other places, in a category of Setting (made when there is none).
+  async function addPlace(parentId: string | null, title = 'New place'): Promise<string | null> {
     const projectId = activeProjectIdRef.current
     if (!projectId) return null
-    const doc = await createMap(projectId, { title: 'New place' })
+    const doc = await createMap(projectId, { title })
     if (activeProjectIdRef.current !== projectId) return null
     const id = newId('plot')
-    const prev = plotNodesRef.current
+    let prev = plotNodesRef.current
+    if (parentId === null) {
+      const byId = new Map(prev.map(n => [n.id, n]))
+      const home = prev.find(n => n.kind === 'plotline' && n.parentId && elementOf(n, byId) === 'setting')?.parentId ?? prev.find(n => n.kind === 'category' && n.element === 'setting')?.id
+      parentId = home ?? newId('plot')
+      if (!home) prev = [...prev, { id: parentId, kind: 'category', parentId: null, order: nextOrderAmong(prev, null), title: 'Places', element: 'setting', body: '', sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null }]
+    }
     const node: PlotNode = {
       id, kind: 'plotline', parentId, order: nextOrderAmong(prev, parentId), title: doc.title, body: '', mapId: doc.id,
       sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null,
@@ -1471,7 +1522,7 @@ export function useWriterWorkspace() {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars, savedAt,
     activeProjectId, activeProject, hasOpenProject,
     outlineNodes, outlineStatus, outlineError, warnings, saving: outlineSave.saving, saveError: outlineSave.error,
-    saveStatus, saveCountdown, saveNow, flushAll, history, updateTimeSystems, renameProject, describeProject,
+    saveStatus, saveCountdown, saveNow, flushAll, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel,
     childrenByParentId, projectRoot, books, activeBook, activeBookChapters, activeChapter,
     activeConsole, activeBookId, activeChapterId, pickedId: pickedId && outlineNodes.some(n => n.id === pickedId) ? pickedId : null, pickOutline,
     projectHue, projectHueOf, projectRange, appHue, levelHueOf, levelTintOf, levelFillOf, levelRangeOf, hueSliderOf, plotHueSliderOf, projectHueSlider, hueCentreOf, setNodeHue, setNodeHueRange, setNodeInherit,
@@ -1497,4 +1548,7 @@ export type WriterWorkspace = ReturnType<typeof useWriterWorkspace>
 
 // What one Undo / Redo acts on: the outline, the plot, or the project's settings.
 export type HistoryScope = 'outline' | 'plot' | 'settings'
-interface ProjectSettingsValue { timeSystems: TimeSystem[]; themeHue: number | null; hueInherit?: boolean; hueRange?: number | null; title: string; description?: string }
+// How the project's text looks and what typing does: kept by the bookcase's Project settings only.
+interface DraftSettingsValue { draftFormat?: PreviewFormat; smartTyping?: boolean; spelling?: boolean }
+const draftSettingsOf = (s: ProjectSettings): DraftSettingsValue => (BOOKCASE ? { draftFormat: pageFormat(s, undefined), smartTyping: s.smartTyping !== false, spelling: s.spelling !== false } : {})
+interface ProjectSettingsValue extends DraftSettingsValue { timeSystems: TimeSystem[]; themeHue: number | null; hueInherit?: boolean; hueRange?: number | null; title: string; description?: string }

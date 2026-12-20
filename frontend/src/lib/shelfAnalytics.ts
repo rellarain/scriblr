@@ -118,10 +118,10 @@ export interface BookProgress {
 const share = (n: number, of: number): number | null => (of > 0 ? Math.min(1, n / of) : null)
 
 export function bookProgress(
-  book: ScopeBook, outline: OutlineNode[], plotNodes: PlotNode[], placed: Placed[], bookWords: number, revisedChapters: Set<string>,
+  book: ScopeBook, outline: OutlineNode[], plotNodes: PlotNode[], placed: Placed[], bookWords: number, revisedChapters: Set<string>, outlinedChapters?: Set<string>,
 ): BookProgress {
   const index = childIndex(outline)
-  const withMoments = book.chapters.filter(c => under(index, c.id).some(n => n.kind === 'moment')).length
+  const withMoments = book.chapters.filter(c => (outlinedChapters ? outlinedChapters.has(c.id) : under(index, c.id).some(n => n.kind === 'moment'))).length
   const target = book.node.chapterCountTarget ?? 0
   const lines = plotlinesOf(plotNodes)
   const chapters = new Set(book.chapters.map(c => c.id))

@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { CreateProjectRequest, ProjectIndex, ProjectOverview, ProjectSummaryResponse, TimeSystem } from './types'
+import type { CreateProjectRequest, OutlineNodeKind, PreviewFormat, ProjectIndex, ProjectOverview, ProjectSummaryResponse, TimeSystem } from './types'
 
 // Every project with its outline and book progress, in one request.
 export function getProjectsOverview(): Promise<ProjectOverview[]> {
@@ -16,7 +16,11 @@ export function getProject(projectId: string): Promise<ProjectSummaryResponse> {
 }
 
 // Changes project settings (only the fields given are changed).
-export function updateProject(projectId: string, patch: { title?: string; description?: string; timeSystems?: TimeSystem[]; themeHue?: number; hueInherit?: boolean; hueRange?: number }): Promise<ProjectIndex> {
+export interface ProjectPatch {
+  title?: string; description?: string; timeSystems?: TimeSystem[]; themeHue?: number; hueInherit?: boolean; hueRange?: number
+  outlineLevels?: OutlineNodeKind[]; draftFormat?: PreviewFormat; smartTyping?: boolean; spelling?: boolean
+}
+export function updateProject(projectId: string, patch: ProjectPatch): Promise<ProjectIndex> {
   return api.patch<ProjectIndex>(`/projects/${encodeURIComponent(projectId)}`, patch)
 }
 

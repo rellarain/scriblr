@@ -28,6 +28,7 @@ import { replaceAll } from './findText'
 import { sentencesOf } from './MarkedText'
 import NotePop, { type AddKind, type PoppedWords } from './NotePop'
 import { pageFormat } from './pageFormat'
+import { useRecordRead } from '../../schedule/useRecordRead'
 import { footnoteNumbers, touches, wholeWords, type Passage } from './passages'
 import { draftPage, projectText, rowNames, textKey, textOf, type DraftRow as Row } from './pages'
 import ReadPage, { type ReadHandle, type ReadRow } from './ReadPage'
@@ -267,6 +268,8 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet,
   const spoken = useMemo(() => (spokenAt ? { key: spokenAt.key, start: spokenAt.start } : null), [spokenAt?.key, spokenAt?.start]) // eslint-disable-line react-hooks/exhaustive-deps
   const { stop: hush } = aloud
   useEffect(() => { hush(); setPop(null) }, [view, page, hush])
+  // A chapter opened to be read counts for a revision pass that asks for it.
+  useRecordRead(reading && page.kind === 'chapter' ? w.activeProjectId : null, page.of?.id ?? '')
   const keyMoment = (key: string) => rowOf(key)?.text?.momentId ?? ''
 
   // ---- the analysis

@@ -1,11 +1,12 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 
 from ..deps import get_storage_root
 from ..models import OutlineRevertResponse, OutlineSnapshotDetail
-from ..storage import activity, facet_activity, project_store as store, scrap, tree_history
-from ..storage.schema import OutlineNode, OutlineTree, TreeDiffResponse, TreeSnapshotSummary
+from ..storage import activity, facet_activity, outline_levels, project_store as store, scrap, tree_history
+from ..storage.schema import DraftChapter, OutlineNode, OutlineNodeKind, OutlineTree, PlotTree, ProjectIndex, TreeDiffResponse, TreeSnapshotSummary
 
 router = APIRouter(prefix="/api/projects/{project_id}/outline", tags=["outline"])
 
@@ -29,6 +30,29 @@ def put_outline(
         if snapshot is not None:
             activity.record_daily_activity(root, project_id, outline_saves=1)
         return store.load_outline(root, project_id)
+
+
+class LevelOff(BaseModel):
+    """The project after a level was switched off: its outline, its plot and its settings, and the texts that were joined or moved."""
+
+    outline: OutlineTree
+    plot: PlotTree
+    project: ProjectIndex
+    drafts: list[DraftChapter]
+
+
+@router.post("/levels/{kind}/off", response_model=LevelOff)
+def switch_level_off(project_id: str, kind: OutlineNodeKind, root: Path = Depends(get_storage_root)) -> LevelOff:
+    """Switch a level of the outline off, what is in it going up into what it was in (storage/outline_levels.py)."""
+    with store.transaction(root, project_id):
+        try:
+            changed = outline_levels.turn_off(root, project_id, kind)
+        except outline_levels.LevelError as err:
+            raise HTTPException(status_code=422, detail=str(err)) from err
+        return LevelOff(
+            outline=store.load_outline(root, project_id), plot=store.load_plot(root, project_id), project=store.load_index(root, project_id),
+            drafts=[store.load_draft_chapter(root, project_id, c) for c in changed],
+        )
 
 
 @router.get("/history", response_model=list[TreeSnapshotSummary])

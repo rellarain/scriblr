@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { OutlineNode, PreviewFormat } from '../../../../api/types'
+import { BOOKCASE } from '../../../../features'
+import { pageFormat } from '../bookcase/draft/pageFormat'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import { DEFAULT_PREVIEW_FORMAT, FORMAT_LIMITS, formatOf } from '../previewFormat'
 
@@ -33,13 +35,22 @@ function NumberField({ label, value, limits, onChange }: {
 
 // How the book's chapters are laid out in the preview: font, size and styling, alignment, line
 // spacing and paragraph indentation and spacing. A book with none of its own has the defaults.
+// (In the bookcase it has the project's: Project settings, Draft formatting.)
 export function PreviewFormatFields({ w, book }: { w: WriterWorkspace; book: OutlineNode }) {
-  const format = formatOf(book)
-  const set = (patch: Partial<PreviewFormat>) => w.updateOutlineNode(book.id, { previewFormat: { ...format, ...patch } })
-  const custom = book.previewFormat != null
+  const format = BOOKCASE ? pageFormat(w.activeProject?.settings, book) : formatOf(book)
+  return (
+    <FormatFields
+      name={BOOKCASE ? 'Page formatting' : 'Preview formatting'} format={format} custom={book.previewFormat != null} onChange={next => w.updateOutlineNode(book.id, { previewFormat: next })}
+      resetSays={BOOKCASE ? 'Use the project\u2019s formatting' : `Reset to the defaults (${DEFAULT_PREVIEW_FORMAT.fontSize}px ${DEFAULT_PREVIEW_FORMAT.fontFamily})`} onReset={() => w.updateOutlineNode(book.id, { previewFormat: null })}
+    />
+  )
+}
+
+export function FormatFields({ name, format, custom, resetSays, onChange, onReset }: { name: string; format: PreviewFormat; custom: boolean; resetSays: string; onChange: (next: PreviewFormat) => void; onReset: () => void }) {
+  const set = (patch: Partial<PreviewFormat>) => onChange({ ...format, ...patch })
   return (
     <fieldset className="wrBookEdField wrBookEdField--wide wrFormatFields">
-      <legend className="wrLabel">Preview formatting</legend>
+      <legend className="wrLabel">{name}</legend>
       <div className="wrFormatGrid">
         <label className="wrBookEdField">
           <span className="wrLabel">Font</span>
@@ -65,9 +76,7 @@ export function PreviewFormatFields({ w, book }: { w: WriterWorkspace; book: Out
         <NumberField label="Paragraph indent (spaces)" value={format.paragraphIndentSpaces} limits={FORMAT_LIMITS.paragraphIndentSpaces} onChange={n => set({ paragraphIndentSpaces: Math.round(n) })} />
         <NumberField label="Paragraph spacing (em)" value={format.paragraphSpacing} limits={FORMAT_LIMITS.paragraphSpacing} onChange={n => set({ paragraphSpacing: n })} />
       </div>
-      <button type="button" className="wrSmallBtn" disabled={!custom} onClick={() => w.updateOutlineNode(book.id, { previewFormat: null })}>
-        Reset to the defaults ({DEFAULT_PREVIEW_FORMAT.fontSize}px {DEFAULT_PREVIEW_FORMAT.fontFamily})
-      </button>
+      <button type="button" className="wrSmallBtn" disabled={!custom} onClick={onReset}>{resetSays}</button>
     </fieldset>
   )
 }

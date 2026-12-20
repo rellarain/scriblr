@@ -215,6 +215,15 @@ def test_the_project_takes_its_first_books_formatting_and_a_new_one_has_no_book(
     assert new.outline.nodes == [] and new.index.settings.outlineLevels == ["book", "chapter"] and new.schemaVersion == BOOKCASE_FILE_VERSION
 
 
+def test_a_project_with_no_formatting_is_printed_as_its_page_looks(bookcase: None, client: TestClient, storage_root: Path) -> None:
+    pid = store.create_project(storage_root, "Plain").projectId
+    client.put(f"/api/projects/{pid}/outline", json={"nodes": [_node("b", "book", None), _node("c", "chapter", "b")]})
+    look = lambda: export_content.collect(storage_root, pid, "book", "b").books[0].format  # noqa: E731
+    assert (look().textAlign, look().paragraphIndentSpaces) == ("left", 6)
+    client.patch(f"/api/projects/{pid}", json={"draftFormat": {"textAlign": "justify", "paragraphIndentSpaces": 2}})
+    assert (look().textAlign, look().paragraphIndentSpaces) == ("justify", 2)
+
+
 def test_a_file_that_is_damaged_is_not_brought_up(bookcase: None, storage_root: Path) -> None:
     pid, _ = _old_project(storage_root, plot={"nodes": "not a list"})
     pf, errors = store._load_project_file(storage_root, pid)

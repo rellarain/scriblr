@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ..deps import get_storage_root
 from ..models import AddCommentRequest, DiffOp, DiffResponse, UpdateCommentRequest
-from ..storage import activity, project_store as store
+from ..storage import activity, bookcase_rules, project_store as store, scrap
 from ..storage.schema import (
     CommentAnchor,
     DraftChapter,
@@ -215,6 +215,8 @@ def revert_to_revision(
                 body=body,
             )
             store.save_draft(root, project_id, chapter_id, moment_id, draft)
+        if bookcase_rules.enabled():
+            scrap.record_unplaced(root, project_id, chapter_id, list(target.moments))
         updated_chapter_draft = store.load_draft_chapter(root, project_id, chapter_id)
         word_count_after = sum(m.wordCount for m in updated_chapter_draft.moments.values())
         activity.record_daily_activity(root, project_id, word_count_delta=word_count_after - word_count_before)

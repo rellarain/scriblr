@@ -48,7 +48,7 @@ function Next({ desk }: { desk: PlanDesk }) {
   return (
     <section className="bkCard" aria-label="Sessions">
       <h3 className="bkLab">{todays.length > 0 ? 'Today' : 'Next'}</h3>
-      {shown.length === 0 && <p className="bkSoft">No sessions planned. Plan them with no project open.</p>}
+      {shown.length === 0 && <p className="bkSoft">No sessions planned. Plan them in Project settings.</p>}
       {shown.map(s => (
         <div key={`${s.shiftId}${s.date}`} className="bkRow"><span className="bkNum bkAt">{s.date === desk.today ? slotTime(s.startSlot) : new Date(`${s.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
           <span className="bkGrow">{s.title || 'Untitled session'}{s.date !== desk.today ? `, ${slotTime(s.startSlot)}` : ''}</span></div>

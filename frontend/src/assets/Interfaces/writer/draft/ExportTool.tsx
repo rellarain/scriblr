@@ -37,7 +37,7 @@ const DEFAULTS: Choices = {
 const PAGE_SIZES: Array<[PageSize, string]> = [['6x9', '6 × 9 in'], ['a5', 'A5'], ['letter', 'US Letter'], ['a4', 'A4']]
 
 const FORMATS: Array<{ key: ExportFormat; name: string; detail: string }> = [
-  { key: 'pdf', name: 'PDF', detail: 'To print or share, as the preview lays it out.' },
+  { key: 'pdf', name: 'PDF', detail: 'To print or share, laid out as the page is.' },
   { key: 'epub', name: 'EPUB', detail: 'For e-readers: chapters, cover and formatting.' },
   { key: 'json', name: 'JSON', detail: 'The outline, plot and drafts, as data.' },
 ]
@@ -204,7 +204,7 @@ export function ExportTool({ projectId, projectTitle, bookCount, book, chapter =
               <Check label="Footnotes" checked={c.footnotes} onChange={v => set({ footnotes: v })} />
               <Check label="Revision flags in the margin" checked={c.marginFlags} onChange={v => set({ marginFlags: v })} />
             </div>
-            <span className="wrHint">Laid out in the book&rsquo;s preview formatting. Any script prints (accents, Greek, Cyrillic, Arabic, Hebrew, Hindi, Thai, Chinese, Japanese, Korean, symbols and emoji): the fonts come with the app.</span>
+            <span className="wrHint">Laid out in the book&rsquo;s page formatting. Any script prints (accents, Greek, Cyrillic, Arabic, Hebrew, Hindi, Thai, Chinese, Japanese, Korean, symbols and emoji): the fonts come with the app.</span>
           </>
         )}
         {c.format === 'epub' && (
@@ -214,7 +214,7 @@ export function ExportTool({ projectId, projectTitle, bookCount, book, chapter =
               {contents && <Check label="Contents" checked={c.contents} onChange={v => set({ contents: v })} />}
               <Check label="Footnotes, at each chapter's end" checked={c.footnotes} onChange={v => set({ footnotes: v })} />
             </div>
-            <span className="wrHint">A section for each chapter, in the book&rsquo;s preview formatting; it reflows on any e-reader.</span>
+            <span className="wrHint">A section for each chapter, in the book&rsquo;s page formatting; it reflows on any e-reader.</span>
           </>
         )}
         {c.format !== 'json' && account && (

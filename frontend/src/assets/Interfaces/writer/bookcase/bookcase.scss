@@ -26,7 +26,7 @@
   ::placeholder { color: inherit; opacity: 0.82; }
   // A box to tick: the ink's outline, filled with the user's accent once ticked.
   input[type='checkbox'] {
-    appearance: none; position: relative; width: 16px; height: 16px; flex: 0 0 auto; margin: 0; border: 1.5px solid currentColor; border-radius: 3px; background: none; cursor: pointer;
+    appearance: none; position: relative; width: 16px; height: 16px; flex: 0 0 auto; margin: 0; color: inherit; border: 1.5px solid currentColor; border-radius: 3px; background: none; cursor: pointer;
     &:checked { background: var(--user-accent); border-color: var(--user-accent); color: var(--user-on-accent); &::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } }
     &:disabled { opacity: 0.6; cursor: default; }
     &:focus-visible { outline-offset: 1px; }
@@ -66,6 +66,8 @@
     --bk-inner: var(--wr-fill-4);
     --bk-meter: color-mix(in srgb, var(--wr-fill) 22%, white);
     color: var(--on-accent); background: var(--wr-fill-1); z-index: 2;
+    // (The pickers' own buttons, light on it.)
+    :where(input, select) { color-scheme: dark; }
     &--open { z-index: 3; }
     &--held { z-index: 6; opacity: 0.92; }
     // A shelf that slid away is out of reach, by key and by pointer, once it is gone.
