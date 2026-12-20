@@ -65,12 +65,12 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
     setScrolled(now => Math.max(0, Math.min(over, now < below ? below : now > above ? above : now)))
   }
 
-  function openProject(id: string, { tile, bookId }: ShelfOpening) {
+  function openProject(id: string, { tile, bookId, seriesId }: ShelfOpening) {
     if (opening) return
     // As wide as its shelf will be, to know what fits beside the tile asked for.
     if (tile) rememberTile(id, tile, frameOf(id).shelves[id].w - TILES_LESS)
     setOpening(id)
-    void w.openProject(id, bookId).finally(() => setOpening(null))
+    void w.openProject(id, bookId ?? seriesId).finally(() => setOpening(null))
   }
 
   // A drag with nothing easing while it lasts.

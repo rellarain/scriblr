@@ -81,7 +81,7 @@
   .bkWorld { .charPortraitCard { display: flex; flex-direction: column; align-items: center; } .charPortraitArt { width: 120px; } }
 
   // The Writer's own field editors (FieldBlocks.tsx, PlotChipField.tsx, HueSlider.tsx) on a shelf: the shelf's ink, its washes, and no cards of another ground.
-  .bkEdit {
+  .bkEdit, .bkForm {
     --ink: var(--on-accent); --ink-muted: var(--on-accent); --ink-faint: color-mix(in srgb, var(--on-accent) 82%, transparent); --hairline: var(--bk-lift); --wr-field: var(--bk-field); --wr-accent: var(--user-accent); --wr-accent-light: var(--bk-ring);
     display: flex; flex-direction: column; gap: 12px; min-width: 0; color: var(--on-accent);
     textarea { resize: none; }

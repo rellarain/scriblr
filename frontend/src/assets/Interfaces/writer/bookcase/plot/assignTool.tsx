@@ -8,6 +8,7 @@ import { placementsOf } from '../../plotPlacement'
 import { nodeLabel } from '../../plotTree'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { followPointer } from '../followPointer'
+import { underPointer } from '../underPointer'
 import { chaptersOf, outlineIndex, placesOf, takes, type OutlineIndex } from './assigning'
 import { nodeLook } from './plotLook'
 
@@ -78,11 +79,7 @@ export function AssignProvider({ w, children }: { w: WriterWorkspace; children: 
       at.current = { x: ev.clientX, y: ev.clientY }
       const ix = live.current.index
       // The deepest place under the pointer that takes it (a row is inside its book's pane).
-      target = null
-      for (const el of scope?.querySelectorAll<HTMLElement>('[data-drop]') ?? []) {
-        const r = el.getBoundingClientRect()
-        if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom && takes(ix, node, el.dataset.drop!)) target = el.dataset.drop!
-      }
+      target = (scope ? underPointer(scope, '[data-drop]', ev.clientX, ev.clientY) : []).find(el => takes(ix, node, el.dataset.drop!))?.dataset.drop ?? null
       setDrag(now => (now && now.over === target ? now : { id: node.id, over: target }))
       moveGhost()
     }, commit => {

@@ -1,0 +1,70 @@
+// The Outline tile of the open shelf (bookcase/outline/): the spines along the top, the rows of the book and of the chapter chosen, each opening to a form, and the
+// timeline. On the shelf's own fills, as the Plot tile is (bookcase/plot/plot.scss, whose panes, chips and field styles it shares).
+
+.wr .bk {
+  .bkOutline { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+  // ---------------------------------------------------------------- the spines
+  .bkStrip {
+    flex: 0 0 auto; display: flex; align-items: stretch; gap: 8px; max-height: 60%; padding: 8px 8px 0; overflow: auto hidden; background: var(--wr-fill-3); border-bottom: 8px solid var(--wr-fill-4);
+    .bkSeries { align-items: stretch; padding: 8px 8px 0 0; }
+    .bkSpines { min-height: 132px; }
+    .bkSeriesName { max-height: 160px; touch-action: none; &[aria-expanded='true'] { background: var(--level-wash); } }
+    .bkSpine { position: relative; touch-action: none; transition: width 0.28s, height 0.28s; &:focus-visible { outline-offset: -3px; } &.bkDragged { opacity: 0.55; } }
+    .bkSpine--cover { justify-content: space-between; padding: 10px 8px 8px; box-shadow: inset 5px 0 0 rgb(0 0 0 / calc(0.25 * var(--shade-k))); }
+    // Where a dragged spine would land: a line on that side.
+    .bkSpine.bkBefore { box-shadow: -3px 0 0 var(--bk-ring); } .bkSpine.bkAfter { box-shadow: 3px 0 0 var(--bk-ring); }
+    :is(.bkSpine, .bkSeriesName).bkInto { outline: 2px dashed var(--bk-ring); outline-offset: -2px; }
+    .bkSpine.bkDrop, .bkSpine.bkDropOver, .bkSpine.bkLit { z-index: 1; }
+    .bkSpine.bkDrop { box-shadow: 0 0 0 1.5px var(--bk-ring); } .bkSpine.bkDropOver { box-shadow: 0 0 0 3px var(--bk-ring); } .bkSpine.bkLit { box-shadow: 0 0 0 3px var(--bk-hot); }
+  }
+  .bkCoverTitle { font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 18px; font-weight: 700; overflow: hidden; overflow-wrap: anywhere; }
+  .bkSeriesEdit { flex: 0 0 270px; max-height: 320px; overflow: auto; padding: 0 4px 8px; }
+  .bkStripAdd { flex: 0 0 auto; align-self: flex-end; display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+  .bkOutline--mini .bkStrip { .bkSpines { min-height: 110px; } .bkSeriesName { max-height: 120px; } .bkStripAdd { display: none; } .bkSeriesEdit { display: none; } }
+
+  // ---------------------------------------------------------------- the rows
+  .bkPanes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); &--two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
+  .bkORow {
+    position: relative; flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; background: var(--bk-card); border-left: 4px solid transparent;
+    .bkPane--node & { background: var(--bk-inner); }
+    &--book, &--arc { background: var(--bk-inner); }
+    &--on { outline: 2px solid var(--bk-ring); outline-offset: -2px; }
+    &.bkDragged { opacity: 0.6; }
+    &.bkInto { outline: 2px dashed var(--bk-ring); outline-offset: -2px; }
+    &.bkBefore::before, &.bkAfter::after { content: ''; position: absolute; left: -4px; right: 0; height: 3px; background: var(--bk-ring); }
+    &.bkBefore::before { top: -5px; } &.bkAfter::after { bottom: -5px; }
+    .bkPTool { width: 24px; height: 24px; opacity: 0; &:focus-visible { opacity: 1; } }
+    &:hover .bkPTool { opacity: 1; }
+  }
+  @media (hover: none) { .bkORow .bkPTool { opacity: 1; } }
+  .bkOTop { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px 0 2px; .bkOutline--mini & { padding-left: 8px; min-height: 28px; } }
+  .bkOName { flex: 1 1 auto; min-width: 0; padding: 6px 2px; line-height: 18px; overflow-wrap: anywhere; b { margin-right: 4px; font-size: var(--text-small); } &:hover { text-decoration: underline; } }
+  .bkOWords { flex: 0 0 auto; padding: 0 4px; font-size: var(--text-small); white-space: nowrap; }
+  .bkOCount { flex: 0 0 auto; min-width: 20px; padding: 1px 5px; border: 1.5px solid currentColor; border-radius: 6px; font-size: var(--text-small); font-weight: 700; text-align: center; }
+  .bkOPoints { padding: 0 8px 8px 24px; }
+  .bkOBook { flex: 0 0 auto; padding: 4px 8px; font-weight: 700; &:hover { text-decoration: underline; } }
+  .bkOList { gap: 4px; }
+  .bkStatus { flex: 0 0 auto; .bkStatusTick { stroke: var(--wr-fill-4); stroke-width: 2.6; } }
+  [aria-pressed='true'] .bkStatusTick { stroke: var(--user-accent); }
+  .bkSeg--wrap { flex-wrap: wrap; align-self: flex-start; max-width: 100%; }
+
+  // ---------------------------------------------------------------- a row's form
+  .bkForm { display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 12px 12px; min-width: 0; input[readonly] { opacity: 0.85; } }
+  .bkChip {
+    &--own { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; white-space: normal; button { display: inline-flex; align-items: center; min-height: 18px; text-align: left; overflow-wrap: anywhere; &:hover { text-decoration: underline; } } }
+    &--up { opacity: 0.95; background: none; box-shadow: inset 0 0 0 1px currentColor; }
+    &--off { display: inline-flex; align-items: center; gap: 4px; background: none; box-shadow: inset 0 0 0 1px currentColor; button:first-child { text-decoration: line-through; } }
+    svg { flex: 0 0 auto; }
+  }
+  button.bkChip, .bkChips > .bkChip { display: inline-flex; align-items: center; gap: 4px; }
+  // A time: the field the Outline always had for it, as a chip.
+  .bkTimes {
+    .wrTimeBtn { width: auto; min-height: 20px; padding: 1px 6px; border: 0; border-radius: 0; font-size: var(--text-small); font-weight: 700; color: inherit; background: var(--bk-wash); &:hover { background: var(--bk-lift); } }
+    .bkChip .wrTimeBtn { padding: 0; background: none; }
+    .wrTimePopover { color: var(--ink); }
+  }
+  .bkTimeline { --wr-page-line: var(--bk-lift); .wrTimelineBlock { color: var(--on-accent); } }
+
+  @container (max-width: 560px) { .bkPanes--two { grid-template-columns: minmax(0, 1fr); overflow: auto; .bkPane { overflow: visible; flex: 0 0 auto; } } }
+}

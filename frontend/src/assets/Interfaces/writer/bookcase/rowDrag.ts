@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { followPointer } from './followPointer'
+import { underPointer } from './underPointer'
 
 // Rows put in order by dragging one by its grip: over another row, a line shows whether it would go before it or after it. A row says what it is in
 // `data-row`, and a place with no rows of its own (an empty list) in `data-rows`. The keys on the grip are each list's own.
@@ -27,14 +28,13 @@ export function useRowDrag({ scope, can = () => true, into, across = false, onDr
     followPointer(e, (dx, dy, ev) => {
       if (!at && Math.hypot(dx, dy) < 5) return
       let next: RowTarget | null = null
-      // The deepest row under the pointer (rows can be inside rows).
-      for (const el of root.querySelectorAll<HTMLElement>('[data-row], [data-rows]')) {
+      // The innermost row under the pointer that takes it (rows can be inside rows).
+      for (const el of underPointer(root, '[data-row], [data-rows]', ev.clientX, ev.clientY)) {
         const r = el.getBoundingClientRect()
-        if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) continue
         const row = el.dataset.row ?? null
         if (row === id) continue
         const found = { row, place: el.dataset.rows ?? null, after: row !== null && (across ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2) }
-        if (live.current.can(id, found)) next = found
+        if (live.current.can(id, found)) { next = found; break }
       }
       at = next ?? { row: null, place: null, after: false }
       setDrag({ id, at: next })

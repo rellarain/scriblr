@@ -7,6 +7,7 @@ import { isShown, type Arrangement } from './columns'
 import Meters from './Meters'
 import { AssignProvider } from './plot/assignTool'
 import PlotTile from './plot/PlotTile'
+import OutlineTile from './outline/OutlineTile'
 import ShelfTiles, { type ShelfTile } from './ShelfTiles'
 import { plotlineBars, type ShelfBars } from './shelfBars'
 import { useArrangement } from './useArrangement'
@@ -44,11 +45,19 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
   const show = (id: ShelfTileId) => { setWhole(null); arrange.open(id) }
   const apply = (value: Arrangement) => { setWhole(null); arrange.set(value) }
 
+  // What the tiles are given: a chapter opened from one of them is chosen, and its draft shows.
+  const shelf: WriterWorkspace = { ...w, openChapter: id => { w.pickOutline(id); if (!isShown(arrange.value, 'draft')) show('draft') } }
+  const openPlot = (id: string) => {
+    if (!isShown(arrange.value, 'plot')) { setWhole(null); arrange.show('plot') }
+    const node = w.plotNodeById.get(id)
+    if (node?.kind === 'plotpoint' && node.parentId) { w.focusPlotNode(node.parentId); w.highlightPlotpoint(id) } else w.focusPlotNode(id)
+  }
+
   const soon = (what: string): ReactNode => <p className="bkNote">{what}</p>
   const tiles: ShelfTile<ShelfTileId>[] = [
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => soon('Project settings') },
-    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => soon('Outline') },
-    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: mode => <PlotTile w={w} mode={mode} /> },
+    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: mode => <OutlineTile w={shelf} mode={mode} onPlot={openPlot} /> },
+    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: mode => <PlotTile w={shelf} mode={mode} /> },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => soon('Draft') },
     { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => soon('Scratchpad') },
   ]
