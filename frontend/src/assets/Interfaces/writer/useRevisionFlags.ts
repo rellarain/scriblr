@@ -16,7 +16,7 @@ export function useRevisionFlags(projectId: string | null, active: boolean, { un
 
   const reload = useCallback(async () => {
     if (!projectId) { setFlags([]); return }
-    try { setFlags(await getRevisionFlags(projectId, true)); setError(undefined) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the flags.') }
+    try { const found = await getRevisionFlags(projectId, true); setFlags(Array.isArray(found) ? found : []); setError(undefined) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the flags.') }
   }, [projectId])
   useEffect(() => { if (active) void reload() }, [active, reload])
 

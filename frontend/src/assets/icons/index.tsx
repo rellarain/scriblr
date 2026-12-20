@@ -254,6 +254,14 @@ export function SortingIcon(props: IconProps) {
   </IconBase>
 }
 
+// Put in order: A over Z beside an arrow down.
+export function SortAzIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M4 10.5 7 4l3 6.5M5 8.5h4M4.5 14h5L4.5 20.5h5" />
+    <path d="M17 4v16M13.5 16.5 17 20l3.5-3.5" />
+  </IconBase>
+}
+
 export function ExplicatingIcon(props: IconProps) {
   return <IconBase {...props}>
     <path d="M4 6h16M4 12h16M4 18h16" />

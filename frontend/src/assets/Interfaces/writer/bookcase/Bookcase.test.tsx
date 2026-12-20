@@ -32,7 +32,7 @@ function Harness({ loaded = true }: { loaded?: boolean }) {
     <Bookcase
       w={makeWorkspace({
         projects: PROJECTS, projectsStatus: 'idle', projectOutlines: OUTLINES, projectProgress: {}, shelfBars: BARS,
-        hasOpenProject: active !== undefined, activeProjectId: open, activeProject: active, outlineStatus: loaded ? 'idle' : 'loading', plotNodes: [], outlineNodes: [],
+        hasOpenProject: active !== undefined, activeProjectId: open, activeProject: active, outlineStatus: loaded ? 'idle' : 'loading', plotNodes: [], outlineNodes: [], plotStatus: 'idle', plotNodeById: new Map(), plotChildrenByParentId: new Map(), focusedPlotNodeId: null, pickedId: null, activeChapterId: null, followNames: () => {},
         projectHue: 205, projectHueOf: () => 205,
         saveStatus: { state: 'saved', lastSavedAt: null }, saveCountdown: { nextSaveAt: null, wait: null }, history: { canUndo: () => false, canRedo: () => false },
         openProject: async (id: string, bookId?: string) => { opened(id, bookId); setOpen(id) }, backToShelves: () => setOpen(null), createProject: async (title: string) => { created(title) },

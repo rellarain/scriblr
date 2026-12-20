@@ -5,6 +5,8 @@ import { ProjectSaveCluster } from '../levels/WorkspaceSaveCluster'
 import { ARRANGEMENTS, type ShelfTileId } from './arrangements'
 import { isShown, type Arrangement } from './columns'
 import Meters from './Meters'
+import { AssignProvider } from './plot/assignTool'
+import PlotTile from './plot/PlotTile'
 import ShelfTiles, { type ShelfTile } from './ShelfTiles'
 import { plotlineBars, type ShelfBars } from './shelfBars'
 import { useArrangement } from './useArrangement'
@@ -46,13 +48,14 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
   const tiles: ShelfTile<ShelfTileId>[] = [
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => soon('Project settings') },
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => soon('Outline') },
-    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => soon('Plot') },
+    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: mode => <PlotTile w={w} mode={mode} /> },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => soon('Draft') },
     { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => soon('Scratchpad') },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))
 
   return (
+    <AssignProvider w={w}>
     <div className="bkOpen" data-level="project">
       <Meters bars={live} projectHue={w.projectHue} onDraft={() => show('draft')} onPlot={() => show('plot')} />
       <div className={slim ? 'bkBar bkBar--slim' : 'bkBar'}>
@@ -87,5 +90,6 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
         {children}
       </div>
     </div>
+    </AssignProvider>
   )
 }

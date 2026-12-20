@@ -1,4 +1,4 @@
-import type { DragEvent } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 import type { PlotNode } from '../../../api/types'
 import { GripIcon, LockIcon } from '../../icons'
 import { BODY_MAX, TITLE_MAX, valueHeader } from './plotFields'
@@ -18,13 +18,15 @@ import type { WriterWorkspace } from './useWriterWorkspace'
 //   own value, placed          a lock (take its placements away first: on the plot's chapter panel, or in the outline)
 // The card stays in its field however often it is placed, and always has a grip that drags it onto another chapter (a new placement; one
 // it is already on is left as it is) or, while it is not placed, for an own value, into another of the plotline's own fields.
-export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus }: {
+export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, assign }: {
   w: WriterWorkspace
   point: PlotNode
   fieldName: string
   drag?: { onDragStart: (e: DragEvent) => void; onDragEnd: () => void }
   dragging?: boolean
   autoFocus?: boolean
+  // The Writer as a bookcase: the square that assigns it stands for the counter, with where it is under its words; the grip only moves it between fields.
+  assign?: { square: ReactNode; where: string }
 }) {
   const outlineById = new Map(w.outlineNodes.map(n => [n.id, n]))
   const placed = placedCount(point, outlineById)
@@ -69,10 +71,10 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus }
       data-knode={point.id} data-point={point.id} style={valueLook(point, w.plotNodeById, w.projectHue)} onBlur={onBlur}
     >
       <PlotValuePlace head={head} className="wrPlotValuePlace" />
-      {drag && (
+      {drag && (!assign || (!isRef && placed === 0)) && (
         <span
           className="wrGrip wrPlotValueGrip" draggable {...drag} aria-label="Drag plotpoint"
-          title={isRef || placed > 0 ? 'Drag onto a chapter' : 'Drag onto a chapter, or into another of this plotline\'s fields'}
+          title={assign ? 'Drag into another of this plotline\'s fields' : isRef || placed > 0 ? 'Drag onto a chapter' : 'Drag onto a chapter, or into another of this plotline\'s fields'}
         >
           <GripIcon size={14} />
         </span>
@@ -99,8 +101,10 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus }
             {description}
           </>
         )}
+        {assign && <div className="wrPlotValueWhere">{assign.where}</div>}
       </div>
-      {placed > 0 && <span className="wrCount" title={`Placed ${placed === 1 ? 'once' : `${placed} times`}`} aria-label={`Placed ${placed === 1 ? 'once' : `${placed} times`}`}>×{placed}</span>}
+      {assign?.square}
+      {!assign && placed > 0 && <span className="wrCount" title={`Placed ${placed === 1 ? 'once' : `${placed} times`}`} aria-label={`Placed ${placed === 1 ? 'once' : `${placed} times`}`}>×{placed}</span>}
       <div className="wrPlotValueIcon">{icon}</div>
     </div>
   )

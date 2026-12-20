@@ -1,0 +1,128 @@
+// The Plot tile of the open shelf (bookcase/plot/): the tree, the node beside it, Threads, the assign square with the list of its places, and what is dragged.
+// Everything is on a shelf's own fills (bookcase.scss): white ink, the user's accent for what is pressed, the alert colour for what is lit.
+
+.wr .bk {
+  // A node's own fill with the stripes of its place in the tree down its left edge (plotLook.ts).
+  .bkHued {
+    color: var(--on-accent); background-color: var(--c, var(--bk-card)); background-image: var(--wr-edge, none); background-size: var(--wr-edge-size, auto); background-position: var(--wr-edge-pos, 0 0);
+    background-repeat: no-repeat; padding-left: calc(var(--wr-edge-w, 0px) + 4px);
+  }
+  .bkSerif { font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+  .bkStack--close { gap: 4px; }
+  .bkRow--end { justify-content: flex-end; }
+  .bkChips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; .bkChip { max-width: 100%; } button.bkChip:hover { filter: brightness(1.15); } }
+  .bkTools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; .bkIcon:not([aria-pressed='true']) { background: var(--bk-wash); &:hover:not(:disabled) { background: var(--bk-lift); } } }
+  .bkFind { display: flex; align-items: center; gap: 6px; flex: 1 1 130px; padding: 0 8px; background: var(--bk-field); input { padding: 6px 0; background: none; outline: none; } &:focus-within { outline: 2px solid var(--bk-ring); outline-offset: -2px; } }
+  .bkDots {
+    display: inline-flex; gap: 2px; button { width: 20px; height: 24px; display: grid; place-items: center; }
+    i { width: 11px; height: 11px; border-radius: 6px; border: 1.5px solid currentColor; }
+    [aria-pressed='true'] i { background: var(--bk-ring); }
+  }
+
+  // ---------------------------------------------------------------- the tile
+  .bkPlot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .bkPlotHead { flex: 0 0 auto; display: flex; padding: 6px 8px; }
+  .bkPlotMax { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(230px, 42%) minmax(0, 1fr); }
+  .bkPane { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; animation: bkIn 0.18s both; &--node { background: var(--bk-card); } }
+  .bkPlotFoot { flex: 0 0 auto; display: flex; justify-content: flex-end; padding: 8px; background: var(--wr-fill-3); }
+
+  // ---------------------------------------------------------------- the tree
+  .bkPTree { display: flex; flex-direction: column; gap: 6px; min-width: 0; .wrPresetPickerRoot { .wrSmallBtn.wrPlotNavAdd { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; color: inherit; background: var(--bk-wash); &:hover { background: var(--bk-lift); } } } }
+  .bkPRows { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .bkPBreak { height: 8px; }
+  .bkPRow {
+    position: relative; display: flex; align-items: flex-start; gap: 4px; min-height: 30px; padding: 3px 4px 3px 2px;
+    &--plotpoint { background: var(--bk-inner); }
+    &--element { background: var(--bk-inner); .bkPName { font-weight: 700; } }
+    // What does not touch the book or the chapter chosen: its outline only.
+    &--apart { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, currentColor) 55%, white); padding-left: calc(var(--wr-edge-w, 0px) + 4px); }
+    &--on { outline: 2px solid var(--bk-ring); outline-offset: -2px; }
+    &.bkDragged { opacity: 0.6; }
+    &.bkInto { outline: 2px dashed var(--bk-ring); outline-offset: -2px; }
+    &.bkBefore::before, &.bkAfter::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: var(--bk-ring); }
+    &.bkBefore::before { top: -2px; } &.bkAfter::after { bottom: -2px; }
+    .bkPTool { width: 24px; height: 24px; opacity: 0; &:focus-visible, &[aria-expanded='true'] { opacity: 1; } }
+    &:hover .bkPTool { opacity: 1; }
+  }
+  .bkChev { flex: 0 0 20px; height: 24px; display: grid; place-items: center; }
+  .bkPName { display: inline; padding: 3px 0; font-size: var(--text-ui); line-height: 18px; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
+  .bkPFlag { display: inline-flex; margin-left: 6px; vertical-align: middle; }
+  .bkPSub { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: var(--text-small); line-height: 16px; padding-bottom: 3px; }
+  .bkPCount { min-width: 24px; padding: 3px 4px; text-align: center; font-size: var(--text-small); line-height: 18px; font-variant-numeric: tabular-nums; }
+  .bkPAdd { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
+  @media (hover: none) { .bkPRow .bkPTool { opacity: 1; } }
+
+  // ---------------------------------------------------------------- the assign square, its places, and what is dragged
+  .bkAssign { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .bkSq {
+    flex: 0 0 auto; width: 24px; height: 24px; display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 6px; font-size: var(--text-small); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+    color: inherit; background: var(--bk-lift); cursor: grab; touch-action: none; user-select: none;
+    &:hover { background: var(--level-wash-hi); }
+    &--none { background: none; border-style: dashed; }
+    &--on, &--on:hover { color: var(--bk-on-hot); background: var(--bk-hot); border-color: var(--bk-hot); }
+    &--ghost { display: inline-block; }
+  }
+  .bkGhost { position: absolute; left: 0; top: 0; z-index: 40; pointer-events: none; display: flex; align-items: center; gap: 8px; max-width: 280px; padding: 6px 10px 6px 6px; font-size: var(--text-small); line-height: 16px; color: var(--on-accent); background: var(--c, var(--bk-inner)); box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.45 * var(--shade-k))); }
+  .bkPop {
+    position: absolute; z-index: 30; display: flex; flex-direction: column; gap: 6px; max-height: min(420px, 90%); overflow: auto; padding: 8px 10px 10px; background: var(--wr-fill-4); box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.45 * var(--shade-k))); animation: bkIn 0.12s both;
+    .wrEye { color: inherit; }
+  }
+  .bkPlace { display: flex; align-items: center; gap: 4px; padding: 2px 2px 2px 8px; background: var(--bk-wash); > button:first-child { min-width: 0; padding: 4px 0; &:hover { text-decoration: underline; } } }
+  .bkPopList { display: flex; flex-direction: column; gap: 2px; max-height: 190px; overflow: auto; > button { padding: 5px 8px; background: var(--bk-wash); &:hover { background: var(--bk-lift); } } }
+  // A place of the outline: where the square being dragged may go, where it is over, and where the lit node is.
+  .bkDrop { box-shadow: inset 0 0 0 1.5px var(--bk-ring); }
+  .bkDropOver { box-shadow: inset 0 0 0 3px var(--bk-ring); }
+  .bkLit { box-shadow: inset 0 0 0 2.5px var(--bk-hot); }
+
+  // ---------------------------------------------------------------- the node
+  .bkNode { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .bkNodeHead { display: flex; align-items: flex-start; gap: 8px; padding-block: 7px; padding-right: 8px; padding-left: calc(var(--wr-edge-w, 0px) + 9px); h4 { font-family: Georgia, 'Times New Roman', serif; font-size: 17px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; } .bkSq { width: 30px; height: 30px; } }
+  .bkBeat { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px 7px 10px; background: var(--bk-inner); &--on { outline: 2px solid var(--bk-hot); outline-offset: -2px; } :is(.bkSerif, .bkSoft) { display: block; } .bkSoft { font-size: var(--text-small); } }
+  .bkWorld { .charPortraitCard { display: flex; flex-direction: column; align-items: center; } .charPortraitArt { width: 120px; } }
+
+  // The Writer's own field editors (FieldBlocks.tsx, PlotChipField.tsx, HueSlider.tsx) on a shelf: the shelf's ink, its washes, and no cards of another ground.
+  .bkEdit {
+    --ink: var(--on-accent); --ink-muted: var(--on-accent); --ink-faint: color-mix(in srgb, var(--on-accent) 82%, transparent); --hairline: var(--bk-lift); --wr-field: var(--bk-field); --wr-accent: var(--user-accent); --wr-accent-light: var(--bk-ring);
+    display: flex; flex-direction: column; gap: 12px; min-width: 0; color: var(--on-accent);
+    textarea { resize: none; }
+    .wrLabel { margin: 0; opacity: 1; }
+    .wrSmallBtn, .wrTrashBtn { min-height: 26px; color: inherit; background: var(--bk-wash); border: 0; border-radius: var(--radius-button); &:hover:not(:disabled) { background: var(--bk-lift); } }
+    .wrSmallBtn--accent { background: var(--user-accent); color: var(--user-on-accent); &:hover:not(:disabled) { background: var(--user-accent); filter: brightness(1.08); } }
+    .wrOrderBtn { color: inherit; background: var(--bk-wash); &--on { background: var(--user-accent); color: var(--user-on-accent); } }
+    .wrFieldGroup { padding: 0; background: none; }
+    .wrFieldGroupHead { flex-wrap: wrap; }
+    .wrFieldGroupName, .wrFieldGroupOrigin, .wrFieldSetNameText, .wrFieldSetName { letter-spacing: 1px; }
+    .wrFieldSet { background: var(--bk-wash); border-radius: var(--radius-none); }
+    .wrFieldBlock { border-top: 0; }
+    .wrFieldHead { flex-wrap: wrap; .wrFieldName { flex: 1 1 90px; } .wrSelect { width: auto; flex: 0 1 auto; } }
+    .wrFieldValues { padding-left: 0; }
+    .wrPlotValue {
+      --wr-point-bg: var(--bk-inner); --wr-point-ink: var(--on-accent); align-items: flex-start; padding: 8px 8px 8px calc(var(--wr-edge-w, 4px) + 8px); border-radius: var(--radius-none); box-shadow: none;
+      .wrPlotValuePlace, .wrValueHead { display: none; }
+      &--highlight { outline-color: var(--bk-hot); outline-offset: -2px; }
+    }
+    :is(.wrPointTitle, .wrPointBody, .wrOptionInput) { padding: 0; background: none; }
+    .wrPointTitle { font-family: Georgia, 'Times New Roman', serif; }
+    .wrPlotValueWhere { font-size: var(--text-small); }
+    .wrHint, .wrMuted { opacity: 1; color: inherit; }
+  }
+  .bkWorldTools { color: var(--ink); background: var(--surface-base); padding: 8px; .charSheet { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); } }
+
+  // ---------------------------------------------------------------- Threads
+  .bkThreadsBox { overflow: auto; min-height: 0; }
+  .bkThreads {
+    border-collapse: separate; border-spacing: 0 3px; width: 100%;
+    td, th { padding: 0; font-weight: inherit; text-align: left; }
+    thead th { position: sticky; top: 0; z-index: 1; min-width: 56px; background: var(--wr-fill-2);
+      button { display: flex; flex-direction: column; align-items: center; width: calc(100% - 3px); padding: 4px 3px; background: var(--bk-card); font-size: var(--text-small); text-align: center; &:hover { background: var(--bk-inner); } &[aria-pressed='true'] { background: var(--user-accent); color: var(--user-on-accent); } .bkClip { max-width: 84px; } } }
+    thead td:first-child { min-width: 130px; }
+    tbody th { position: sticky; left: 0; z-index: 1; width: 170px; height: 1px; button { width: 100%; height: 100%; min-height: 34px; padding-block: 6px; padding-right: 8px; padding-left: calc(var(--wr-edge-w, 0px) + 8px); font-size: var(--text-ui); &:hover { text-decoration: underline; } } }
+    tbody td:not(.bkThreadSay) { position: relative; background: var(--bk-inner);
+      &::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--bk-ring); opacity: 0.5; }
+      > div { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; min-height: 34px; padding: 4px 2px; }
+      button { width: 18px; height: 18px; border: 2px solid var(--on-accent); border-radius: 9px; background: var(--c, var(--user-accent)); &:hover { background: var(--bk-hot); } } }
+    tbody td.bkQuiet { background: repeating-linear-gradient(135deg, var(--bk-inner) 0 6px, var(--bk-lift) 6px 12px); &::before { opacity: 0; } }
+    .bkThreadSay { padding: 0 8px; font-size: var(--text-small); white-space: nowrap; }
+  }
+  @container (max-width: 460px) { .bkPlotMax { grid-template-columns: minmax(0, 1fr); overflow: auto; } }
+}

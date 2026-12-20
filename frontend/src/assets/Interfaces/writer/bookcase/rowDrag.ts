@@ -6,9 +6,12 @@ import { followPointer } from './followPointer'
 
 export interface RowTarget { row: string | null; place: string | null; after: boolean }
 
-export function useRowDrag({ scope, can = () => true, onDrop }: {
+export function useRowDrag({ scope, can = () => true, into, across = false, onDrop }: {
   // The rows are looked for inside this element (a selector, from the grip up).
   scope: string
+  // Dropped on this row it goes into it, not beside it (the row is then outlined); and whether the rows stand side by side.
+  into?: (id: string, row: string) => boolean
+  across?: boolean
   can?: (id: string, at: RowTarget) => boolean
   onDrop: (id: string, at: RowTarget) => void
 }) {
@@ -30,7 +33,7 @@ export function useRowDrag({ scope, can = () => true, onDrop }: {
         if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) continue
         const row = el.dataset.row ?? null
         if (row === id) continue
-        const found = { row, place: el.dataset.rows ?? null, after: row !== null && ev.clientY > r.top + r.height / 2 }
+        const found = { row, place: el.dataset.rows ?? null, after: row !== null && (across ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2) }
         if (live.current.can(id, found)) next = found
       }
       at = next ?? { row: null, place: null, after: false }
@@ -40,6 +43,6 @@ export function useRowDrag({ scope, can = () => true, onDrop }: {
       if (commit && at && (at.row !== null || at.place !== null)) live.current.onDrop(id, at)
     })
   }
-  const hint = (id: string): string => (drag?.id === id ? ' bkDragged' : drag?.at?.row === id ? (drag.at.after ? ' bkAfter' : ' bkBefore') : '')
+  const hint = (id: string): string => (drag?.id === id ? ' bkDragged' : drag?.at?.row === id ? (into?.(drag.id, id) ? ' bkInto' : drag.at.after ? ' bkAfter' : ' bkBefore') : '')
   return { start, hint, dragging: drag?.id ?? null, over: drag?.at ?? null }
 }

@@ -1,6 +1,7 @@
 import type { Awareness, OutlineNode, PlotNode, PlotPlacement } from '../../../api/types'
 import { DEFAULT_AWARENESS, awarenessNext } from './awareness'
 import { levelOfTarget, type PlacedPoint } from './plotTree'
+import { BOOKCASE } from '../../../features'
 
 // Where plotpoints (the values of fields) are placed in the outline. A plotpoint can be placed on many outline nodes (a chapter, act, scene
 // or moment), each place a PLACEMENT that stands alone: its own awareness (only on a moment) and paragraph, removed or moved on its own.
@@ -60,9 +61,10 @@ function changePoint(nodes: PlotNode[], pointId: string, change: (point: PlotNod
   return next === point ? nodes : nodes.map(n => (n.id === pointId ? next : n))
 }
 
-// Only a moment has an awareness: front-stage at first, or the one it had on a moment before.
+// Only a moment has an awareness: front-stage at first, or the one it had on a moment before. (In the Writer as a bookcase whatever is below a
+// chapter has one, as a plotpoint is there only on the lowest level used.)
 const awarenessOn = (target: OutlineNode | undefined, was: Awareness | null | undefined): Awareness | null =>
-  target?.kind === 'moment' ? was ?? DEFAULT_AWARENESS : null
+  target?.kind === 'moment' || (BOOKCASE && (target?.kind === 'scene' || target?.kind === 'act')) ? was ?? DEFAULT_AWARENESS : null
 
 // Place a plotpoint on a chapter, act, scene or moment. Nothing happens for anything else, for a target it is already on, or at the limit.
 export function placeValue(

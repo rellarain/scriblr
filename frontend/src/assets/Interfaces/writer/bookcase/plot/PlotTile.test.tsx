@@ -1,0 +1,183 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
+import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
+import { pointerEvent } from '../../../../../test/tileDrag'
+import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
+import type { TileMode } from '../columns'
+import { AssignProvider, dropClass, useAssigning } from './assignTool'
+import PlotTile from './PlotTile'
+
+vi.mock('../../../../../features', () => ({ V2_FEATURES: false, BOOKCASE: true }))
+
+// The Plot tile on the real workspace, with two places of an outline beside it to drop on.
+
+const OUTLINE = [
+  outlineNode('b1', 'book', null, 'Low Water'), outlineNode('c1', 'chapter', 'b1', 'The ferry'), outlineNode('c2', 'chapter', 'b1', 'The vault', 1), outlineNode('c3', 'chapter', 'b1', 'After', 2),
+  outlineNode('c4', 'chapter', 'b1', 'Home', 3), outlineNode('s1', 'scene', 'c2', 'The door'),
+]
+const PLOT = [
+  plotNode('main', 'category', null, 'Main plots', { customFieldDefs: [{ id: 'f1', name: 'Beats' }] }), plotNode('love', 'category', null, 'Love', { order: 1 }),
+  plotNode('heist', 'plotline', 'main', 'The vault job', { order: 1, body: 'They go in for the key.', keywords: ['rope'] }), plotNode('fire', 'plotline', 'main', 'A fire'),
+  plotNode('p1', 'plotpoint', 'heist', 'The rope is cut', { fieldId: 'f1', placements: [placing('s1', 'front')] }), plotNode('p2', 'plotpoint', 'heist', 'The alarm rings', { fieldId: 'f1', order: 1 }),
+]
+let w: WriterWorkspace
+function Place({ id }: { id: string }) { const tool = useAssigning(); return <div data-testid={`place-${id}`} data-drop={id} className={dropClass(tool, id)} /> }
+function Harness({ mode }: { mode: TileMode }) {
+  w = useWriterWorkspace()
+  if (!w.hasOpenProject) return null
+  return <AssignProvider w={w}><PlotTile w={w} mode={mode} />{OUTLINE.map(n => <Place key={n.id} id={n.id} />)}</AssignProvider>
+}
+async function open(mode: TileMode = 'max') {
+  standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: PLOT } })
+  const view = render(<Harness mode={mode} />)
+  await waitFor(() => expect(w.projects).toHaveLength(1))
+  await act(async () => { await w.openProject('p1') })
+  await screen.findByRole('button', { name: 'The vault job' })
+  return { ...view, user: userEvent.setup() }
+}
+const row = (id: string) => document.querySelector<HTMLElement>(`[data-row="${id}"]`)
+const rows = () => [...document.querySelectorAll<HTMLElement>('.bkPRow')].map(r => r.dataset.row)
+const point = (id: string) => w.plotNodeById.get(id)!
+const square = (title: string) => screen.getAllByRole('button', { name: new RegExp(`^${title}: assigned to`) })[0]
+
+beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests() })
+
+describe('the tree', () => {
+  it('has the writer\u2019s plots first and the elements under them, with how often each plotline and plotpoint is assigned', async () => {
+    await open()
+    expect(rows().slice(0, 6)).toEqual(['love', 'main', 'fire', 'heist', 'p1', 'p2'])
+    expect(rows().slice(6)).toContain('el-character')
+    expect(square('The rope is cut')).toHaveTextContent('1')
+    expect(square('The alarm rings')).toHaveTextContent('0')
+  })
+
+  it('narrows to what matches, what is not assigned, and what touches the node chosen', async () => {
+    const { user } = await open()
+    await user.type(screen.getByLabelText('Search the plot'), 'alarm')
+    expect(rows()).toEqual(['main', 'heist', 'p2'])
+    await user.clear(screen.getByLabelText('Search the plot'))
+    await user.click(screen.getByRole('button', { name: 'Assigned' }))
+    expect(rows()).toEqual(['main', 'heist', 'p1'])
+    await user.click(screen.getByRole('button', { name: 'All' }))
+    // Away from the chapter chosen a plotline is drawn without its colour, and "only" leaves it out.
+    act(() => { w.pickOutline('c2') })
+    expect(row('fire')).toHaveClass('bkPRow--apart')
+    expect(row('heist')).not.toHaveClass('bkPRow--apart')
+    await user.click(screen.getByRole('button', { name: 'Only what touches this chapter' }))
+    expect(rows()).toEqual(['main', 'heist', 'p1'])
+  })
+
+  it('folds a row or a whole level, and unfolds to show what is opened', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: 'Fold Main plots' }))
+    expect(row('heist')).toBeNull()
+    act(() => { w.focusPlotNode('heist') })
+    expect(row('heist')).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Fold all plotlines' }))
+    expect(row('p1')).toBeNull()
+  })
+
+  it('adds under a row what can go there, and opens it to be named', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: 'Add under Love' }))
+    await user.click(screen.getByRole('button', { name: 'plotline' }))
+    expect(w.focusedPlotNode).toMatchObject({ kind: 'plotline', parentId: 'love' })
+    expect(screen.getByLabelText('Title')).toHaveFocus()
+    // A plotline takes a plotpoint at once, in its first field.
+    await user.click(screen.getByRole('button', { name: 'Add under A fire' }))
+    expect(w.plotNodes.filter(n => n.parentId === 'fire')).toEqual([expect.objectContaining({ kind: 'plotpoint', fieldId: 'f1' })])
+  })
+
+  it('moves a row by the keys on its grip, in the order it is shown', async () => {
+    const { user } = await open()
+    screen.getByRole('button', { name: /^Move The vault job/ }).focus()
+    await user.keyboard('{ArrowUp}')
+    expect(rows().slice(0, 2)).toEqual(['main', 'heist'])
+    expect(rows().indexOf('heist')).toBeLessThan(rows().indexOf('fire'))
+    expect(screen.getByRole('button', { name: /In your own order/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('assigning', () => {
+  const box = (id: string, top: number) => { screen.getByTestId(`place-${id}`).getBoundingClientRect = () => ({ left: 0, right: 100, top, bottom: top + 20, width: 100, height: 20, x: 0, y: top, toJSON: () => ({}) }) }
+  it('drags a plotpoint\u2019s square onto a place that takes it, and gives the chapter its plotline', async () => {
+    await open()
+    box('c1', 0); box('c2', 40); box('s1', 44); box('b1', 100)
+    const move = (y: number) => act(() => { window.dispatchEvent(pointerEvent('pointermove', { clientX: 10, clientY: y })) })
+    fireEvent(square('The alarm rings'), pointerEvent('pointerdown', { clientX: 10, clientY: 300 }))
+    move(110)
+    // (Not on a book; the chapter and its scene may have it, and are marked.)
+    expect(screen.getByTestId('place-b1').className).not.toContain('bkDrop')
+    expect(screen.getByTestId('place-c1').className).toContain('bkDrop')
+    move(48)
+    expect(screen.getByTestId('place-s1').className).toContain('bkDropOver')
+    expect(screen.getByText('Chapter 2, scene 1: The door', { selector: '.bkGhost *, .bkGhost' })).toBeTruthy()
+    act(() => { window.dispatchEvent(pointerEvent('pointerup', { clientX: 10, clientY: 48 })) })
+    expect(point('p2').placements?.map(p => p.targetId)).toEqual(['s1'])
+    expect(w.outlineNodes.find(n => n.id === 'c2')?.plotlineIds).toEqual(['heist'])
+    // Let go away from every place, nothing changes.
+    fireEvent(square('The alarm rings'), pointerEvent('pointerdown', { clientX: 10, clientY: 300 }))
+    move(400)
+    act(() => { window.dispatchEvent(pointerEvent('pointerup', { clientX: 10, clientY: 400 })) })
+    expect(point('p2').placements).toHaveLength(1)
+  })
+
+  it('lights the places of a square that is pressed and lists them, to take away or add to', async () => {
+    const { user } = await open()
+    await user.click(square('The rope is cut'))
+    const list = within(screen.getByRole('dialog', { name: 'Where The rope is cut is assigned' }))
+    expect(screen.getByTestId('place-s1').className).toContain('bkLit')
+    expect(list.getByRole('button', { name: /Change awareness/ })).toBeTruthy()
+    await user.click(list.getByRole('button', { name: 'Assign to' }))
+    expect(list.queryByRole('button', { name: 'Book: Low Water' })).toBeNull()
+    await user.click(list.getByRole('button', { name: 'Chapter 1: The ferry' }))
+    expect(point('p1').placements?.map(p => p.targetId)).toEqual(['s1', 'c1'])
+    await user.click(list.getByRole('button', { name: 'Take it off Chapter 2, scene 1: The door' }))
+    expect(point('p1').placements?.map(p => p.targetId)).toEqual(['c1'])
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('the node', () => {
+  it('is changed beside the tree at max', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: 'The vault job' }))
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'The heist' } })
+    expect(point('heist').title).toBe('The heist')
+    expect(screen.getByText('Chapter 2, scene 1: The door')).toBeTruthy()
+    // With a plotpoint on the outline it cannot be deleted.
+    expect(screen.getAllByRole('button', { name: 'Delete (unavailable)' })[0]).toHaveAttribute('title', 'Take its plotpoints off the outline first')
+    await user.click(within(screen.getByRole('group', { name: 'What The heist is in' })).getByRole('button', { name: 'Main plots' }))
+    expect(w.focusedPlotNodeId).toBe('main')
+  })
+
+  it('fills the tile at mini: to read, then to change, and back to the tree', async () => {
+    const { user } = await open('mini')
+    await user.click(screen.getByRole('button', { name: 'The vault job' }))
+    expect(screen.queryByLabelText('Search the plot')).toBeNull()
+    expect(screen.getByText('They go in for the key.')).toBeTruthy()
+    expect(screen.getByText('Not assigned yet')).toBeTruthy()
+    expect(screen.queryByLabelText('Title')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Title')).toHaveValue('The vault job')
+    await user.click(screen.getByRole('button', { name: 'The plot tree' }))
+    expect(screen.getByLabelText('Search the plot')).toBeTruthy()
+  })
+})
+
+describe('Threads', () => {
+  it('follows the plotlines along the book, and opens a plotpoint where it is', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: 'Threads' }))
+    const line = screen.getByRole('row', { name: /The vault job/ })
+    expect(within(line).getByText('Quiet for 2 chapters: 3 to 4')).toBeTruthy()
+    expect(within(screen.getByRole('row', { name: /A fire/ })).getByText('Not in this book yet')).toBeTruthy()
+    await user.click(within(line).getByRole('button', { name: 'The rope is cut, chapter 2' }))
+    expect(w.activeChapterId).toBe('c2')
+    expect(w.focusedPlotNodeId).toBe('heist')
+    expect(screen.getByLabelText('Search the plot')).toBeTruthy()
+  })
+})

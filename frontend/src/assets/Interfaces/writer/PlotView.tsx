@@ -2,33 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PlotElement, PlotNode } from '../../../api/types'
 import type { WriterWorkspace } from './useWriterWorkspace'
 import { LockIcon, PlusIcon } from '../../icons'
-import { AutoTextarea, DeleteControl } from './shared'
-import { focusNodeField, useNodeKeys } from '../../../lib/nodeKeys'
-import HueSlider from './HueSlider'
+import { DeleteControl } from './shared'
 import { plotColors, plotColorVars } from './plotColors'
 import { isPlaced } from './plotPlacement'
 import { categoryOf, nodeLabel, sortByTitle, shownKeywords } from './plotTree'
 import { FieldEditor, FieldGroups, type PlotDrag, type PlotUi } from './FieldBlocks'
 import { PlotNav, plotlineCount } from './PlotNav'
-import { PlotParents, type ParentState, type ParentStates } from './PlotParents'
+import { PlotParents } from './PlotParents'
 import { PlotNodeChip } from './PlotNodeChip'
 import { PlotChipField } from './PlotChipField'
-import { linksOf } from './plotLinks'
 import { useStoredState } from './storage'
-import { PlotOrderToggle, usePlotOrder } from './plotOrder'
-import { fieldIndex, fieldsInOrder, isScrapField, orderValues, valuesIn } from './plotFields'
-import { isChoice } from './plotKinds'
+import { PlotOrderToggle } from './plotOrder'
 import { ELEMENT_LABEL, PLOT_ELEMENTS, elementNodeOf, elementOf, elementOfCategory } from './plotElements'
-import CharactersConsole from './characters/CharactersConsole'
-import { notifyCastChanged, useCast } from './characters/castStore'
-import { usePendingOpen, usePendingPeek } from './links/worldNav'
-import MapsConsole from './maps/MapsConsole'
-import { deleteMap, listMaps } from '../../../api/mapsApi'
-import { deleteCharacter } from '../../../api/charactersApi'
-import { deleteItem } from '../../../api/itemsApi'
-import ItemsConsole from './items/ItemsConsole'
-import { notifyItemsChanged, useItemStore } from './items/itemStore'
-import { nearestOfKind } from './outlineTree'
+import { AdminFields, DescriptionField, HueField, LockedFields, LockedNote, NO_DRAG, WorldConsole, deleteWorldThing, mayAdd } from './plotParts'
+import { usePlotKeys, usePlotLinks, usePlotUi } from './plotEditing'
 
 // The Plot console (the four consoles, R3: wui-v1.md, The four consoles): the plot tree, no tiles. Its head keeps the contents' tools (+ Category,
 // + Preset, the circles that fold a level and show the descriptions, keywords and links); choosing a node's name opens its editor in place, under
@@ -41,11 +28,6 @@ import { nearestOfKind } from './outlineTree'
 // the plotline editors' (Show assigned, and the counts on each field).
 
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
-// The scenes of the project, with their locations, for a place's map (its places, and the old-locations tool).
-const scenesOf = (nodes: WriterWorkspace['outlineNodes']) => nodes.filter(n => n.kind === 'scene').map(n => ({ id: n.id, title: n.title, location: n.location ?? '' }))
-
-// What the writer may add under a node: anything under their own; under the admin's locked one (SL4) only what the admin allows.
-export const mayAdd = (node: PlotNode, kind: PlotNode['kind']) => !node.locked || (kind !== 'subcategory' && (node.writerAdds ?? []).includes(kind as 'cluster' | 'plotline'))
 
 function ChildRows({ w, node, kind, addLabel }: { w: WriterWorkspace; node: PlotNode; kind: 'subcategory' | 'cluster' | 'plotline'; addLabel: string }) {
   const kids = sortByTitle((w.plotChildrenByParentId.get(node.id) ?? []).filter(c => c.kind === kind))
@@ -83,24 +65,6 @@ function ChildRows({ w, node, kind, addLabel }: { w: WriterWorkspace; node: Plot
   )
 }
 
-// The colour selector of a category (measured from the project's hue), subcategory (from its category's) or cluster (from its subcategory's, or of its
-// category's when it sits straight under one): each node's own range, 30 to 360 degrees either side (its kind's default until it is chosen), or Inherit.
-// Saturation and lightness are the active zone's, so what the thumb shows is what the app draws.
-function HueField({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
-  const label = node.kind === 'cluster' ? 'Cluster colour' : node.kind === 'subcategory' ? 'Subcategory colour' : 'Category colour'
-  return <HueSlider label={label} {...w.plotHueSliderOf(node)} />
-}
-
-// A plot editor's description: as tall as its text.
-function DescriptionField({ w, node, label }: { w: WriterWorkspace; node: PlotNode; label?: string }) {
-  return (
-    <AutoTextarea
-      className="wrField wrField--grow" keyField={label === undefined} rows={2} placeholder="Description" value={node.body} aria-label={label}
-      onChange={value => w.updatePlotNodeField(node.id, 'body', value)}
-    />
-  )
-}
-
 // What a parent chip opens onto in an editor (PlotParents.tsx): the parent's own title, description, colour, keywords and links, changed in place.
 function ParentFields({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
   const kind = `${node.kind.charAt(0).toUpperCase()}${node.kind.slice(1)}`
@@ -114,33 +78,6 @@ function ParentFields({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
       <DescriptionField w={w} node={node} label={`${kind} description`} />
       <HueField w={w} node={node} />
       <PlotChipField w={w} node={node} />
-    </div>
-  )
-}
-
-// Dragging does nothing in the category, subcategory and cluster editors (their values are not assigned there).
-const NO_DRAG: PlotDrag = {
-  dragId: null, valueDrag: () => ({ onDragStart: () => {}, onDragEnd: () => {} }), dropIntoField: () => {}, dragFieldId: null, setDragFieldId: () => {},
-  dragSetId: null, setDragSetId: () => {}, noPlacing: true,
-}
-
-// The admin's node (SL4): set up in AUI, so its name, description, keywords and fields are read here, not changed; the colour stays the writer's.
-function LockedNote({ node }: { node: PlotNode }) {
-  const adds = node.writerAdds ?? []
-  const what = adds.length === 2 ? 'plotlines and groups (clusters)' : adds.includes('cluster') ? 'groups (clusters)' : adds.includes('plotline') ? 'plotlines' : 'nothing'
-  return <p className="wrLockedNote"><LockIcon size={13} /> Set up by the admin. You add {what} under it.</p>
-}
-
-// What a locked field holds, in words.
-const lockedKindOf = (d: PlotNode['customFieldDefs'][number]) => (d.kind === 'text' ? 'text' : d.kind === 'multi' || d.kind === 'dropdown' ? `a choice: ${(d.options ?? []).map(o => o.label).join(', ')}` : 'plotpoints')
-
-function LockedFields({ node }: { node: PlotNode }) {
-  if (node.customFieldDefs.length === 0) return null
-  const kindOf = lockedKindOf
-  return (
-    <div>
-      <div className="wrLabel">Fields its plotlines take</div>
-      <ul className="wrLockedFields">{node.customFieldDefs.map(d => <li key={d.id}><b>{d.name}</b><span>{kindOf(d)}</span></li>)}</ul>
     </div>
   )
 }
@@ -162,30 +99,6 @@ function LockedCategoryEditor({ w, node }: { w: WriterWorkspace; node: PlotNode 
       </p>
       <LockedFields node={node} />
     </>
-  )
-}
-
-// The admin's fields on an element (PE3): shown, with what each holds, loose ones first and then each fieldset; never changed here (the plotlines
-// under the element answer them).
-function AdminFields({ node, label }: { node: PlotNode; label: string }) {
-  const defs = node.customFieldDefs.filter(d => d.locked)
-  if (defs.length === 0) return null
-  const sets = (node.customFieldSets ?? []).filter(s => s.locked)
-  const loose = defs.filter(d => !sets.some(s => s.id === d.setId))
-  const rows = (list: typeof defs) => <ul className="wrLockedFields">{list.map(d => <li key={d.id}><b>{d.name}</b><span>{lockedKindOf(d)}</span></li>)}</ul>
-  return (
-    <section className="wrFieldGroup wrAdminFields" aria-label="The admin's fields">
-      <div className="wrFieldGroupHead">
-        <span className="wrLabel"><LockIcon size={12} /> From the admin</span>
-        <span className="wrMuted">locked · every project</span>
-      </div>
-      <p className="wrHint">Every plotline under {label} takes them; you answer them there.</p>
-      {loose.length > 0 && rows(loose)}
-      {sets.map(s => {
-        const inSet = defs.filter(d => d.setId === s.id)
-        return inSet.length === 0 ? null : <div key={s.id} className="wrLockedSet"><div className="wrLabel">{s.name}</div>{rows(inSet)}</div>
-      })}
-    </section>
   )
 }
 
@@ -286,33 +199,15 @@ function CharacterLine({ w, node, beats }: { w: WriterWorkspace; node: PlotNode;
   const isItem = Boolean(node.itemId)
   const isMap = Boolean(node.mapId)
   const [tab, setTab] = useStoredState<'character' | 'beats'>(isMap ? 'scriblr.writer.plot.mapTab' : isItem ? 'scriblr.writer.plot.itemTab' : 'scriblr.writer.plot.characterTab', 'character')
-  const projectId = w.activeProjectId
-  const characterId = node.characterId as string
-  const open = (id: string) => { const line = w.plotNodes.find(n => n.characterId === id); if (line) w.focusPlotNode(line.id) }
-  const openScene = (id: string) => { const ch = nearestOfKind(w.outlineNodes, id, 'chapter'); if (ch) w.openChapter(ch.id) }
   return (
     <div className="wrCharLine">
       <div className="wrCharLineTabs" role="group" aria-label={`What to show of ${nodeLabel(node)}`}>
         <button type="button" className={tab === 'character' ? 'on' : undefined} aria-pressed={tab === 'character'} onClick={() => setTab('character')}>{isMap ? 'Map' : isItem ? 'Item' : 'Character'}</button>
         <button type="button" className={tab === 'beats' ? 'on' : undefined} aria-pressed={tab === 'beats'} onClick={() => setTab('beats')}>Beats</button>
       </div>
-      {tab === 'beats' || !projectId ? beats : (
+      {tab === 'beats' || !w.activeProjectId ? beats : (
         <div className="wrCharLineTiles">
-          {isMap
-            ? (
-              <MapsConsole
-                key={node.mapId as string} projectId={projectId} mapId={node.mapId as string} projectTitle={w.activeProject?.title ?? ''} scenes={scenesOf(w.outlineNodes)}
-                onSetLocation={(sceneId, location) => w.updateOutlineNode(sceneId, { location })} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} outline={w.outlineNodes} onOpenScene={openScene}
-              />
-            )
-            : isItem
-            ? <ItemsConsole key={node.itemId as string} projectId={projectId} itemId={node.itemId as string} outline={w.outlineNodes} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} onOpenScene={openScene} />
-            : (
-              <CharactersConsole
-                key={characterId} projectId={projectId} characterId={characterId} outline={w.outlineNodes} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} onOpenCharacter={open}
-                onOpenScene={openScene}
-              />
-            )}
+          <WorldConsole w={w} node={node} />
         </div>
       )}
     </div>
@@ -350,13 +245,6 @@ function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace
   const item = node.itemId ?? null
   const map = node.mapId ?? null
   const thing = character ?? item ?? map
-  const removeCharacter = () => {
-    const projectId = w.activeProjectId
-    if (!projectId) return
-    if (character) void deleteCharacter(projectId, character).then(() => { notifyCastChanged(); w.deletePlotNode(node.id) }, () => {})
-    else if (item) void deleteItem(projectId, item).then(() => { notifyItemsChanged(); w.deletePlotNode(node.id) }, () => {})
-    else if (map) void deleteMap(projectId, map).then(() => w.deletePlotNode(node.id), () => {})
-  }
   const editor = (
     <div className="wrPlotlineEditor">
       <div className="wrCardPanel wrCardPanel--plotline" data-knode={node.id} style={plotColorVars(colors)}>
@@ -369,7 +257,7 @@ function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace
           <DeleteControl
             tone="dark"
             message={character ? `Delete ${nodeLabel(node)}, the character and everything about them?` : item ? `Delete ${nodeLabel(node)}, the item and everything about it?` : map ? `Delete ${nodeLabel(node)}, the place and its map?` : `Delete ${nodeLabel(node)} and its plotpoints?`}
-            onConfirm={() => (thing ? removeCharacter() : w.deletePlotNode(node.id))}
+            onConfirm={() => (thing ? deleteWorldThing(w, node) : w.deletePlotNode(node.id))}
             blockedReason={hasAssigned ? 'Take this plotline\'s plotpoints out of the outline first' : undefined}
           />
         </div>
@@ -396,48 +284,15 @@ function PlotlineEditor({ w, node, ui, dragId, setDragId }: { w: WriterWorkspace
   return thing ? <CharacterLine w={w} node={node} beats={editor} /> : editor
 }
 
-const isBlank = (text: string | undefined) => !text || text.trim() === ''
-
 // The elements folded open at the top of the tree (SL3); Custom (today's plot) to begin with.
 const ELEMENTS_KEY = 'scriblr.writer.plot.elements'
 
 export default function PlotView({ w }: { w: WriterWorkspace }) {
-  const [plotOrder] = usePlotOrder()
   const node = w.focusedPlotNode
-  // Kinds of nodes created a moment ago (the workspace maps have not updated yet),
-  // so focusing one can also open its editor.
-  const created = useRef(new Map<string, PlotNode['kind']>())
   const [openElements, setOpenElements] = useStoredState<PlotElement[]>(ELEMENTS_KEY, ['custom'])
   const open = PLOT_ELEMENTS.filter(e => openElements.includes(e))
   const setElement = (e: PlotElement, on: boolean) => setOpenElements(prev => (prev.includes(e) === on ? prev : on ? [...prev, e] : prev.filter(x => x !== e)))
-  // The characters' and the items' plotlines follow their names (SL5a, SL5b); a link to a character or an item opens its plotline here.
-  const cast = useCast(w.activeProjectId)
-  const library = useItemStore(w.activeProjectId)
-  const follow = w.followNames
-  useEffect(() => { if (cast.ready) follow('characterId', new Map(cast.cast.map(c => [c.id, c.name]))) }, [cast, follow])
-  useEffect(() => { if (library.ready) follow('itemId', new Map(library.items.map(i => [i.id, i.name]))) }, [library, follow])
-  const openLine = (field: 'characterId' | 'itemId', id: string) => {
-    const line = w.plotNodes.find(n => n[field] === id)
-    if (line) w.focusPlotNode(line.id)
-  }
-  usePendingOpen('char', w.plotStatus === 'idle', id => openLine('characterId', id))
-  usePendingOpen('item', w.plotStatus === 'idle', id => openLine('itemId', id))
-  // A link to a place (on a map, or on a map inside one) opens the place's plotline on its map, which then takes the request and picks the place.
-  usePendingPeek('place', w.plotStatus === 'idle', key => {
-    const projectId = w.activeProjectId
-    const mapId = key.split('/')[0]
-    const direct = w.plotNodes.find(n => n.mapId === mapId)
-    if (direct) { w.focusPlotNode(direct.id); return }
-    if (!projectId) return
-    void listMaps(projectId).then(maps => {
-      const byId = new Map(maps.map(m => [m.id, m]))
-      let at = byId.get(mapId)
-      const seen = new Set<string>()
-      while (at && (at.parentId || at.versionOf) && !seen.has(at.id)) { seen.add(at.id); at = byId.get((at.parentId ?? at.versionOf) as string) }
-      const line = at ? w.plotNodes.find(n => n.mapId === at?.id) : undefined
-      if (line) w.focusPlotNode(line.id)
-    }, () => {})
-  })
+  usePlotLinks(w)
   // The plotpoint being dragged: the Writer's own (useWriterWorkspace), so a value from a plotline here drops onto a scene or a moment in the
   // Outline console beside it, and into another field here.
   const dragId = w.plotDragId
@@ -452,31 +307,14 @@ export default function PlotView({ w }: { w: WriterWorkspace }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node?.id])
 
-  // Which fields are open (collapsed by default), and the value just created (it takes focus).
-  const [openFields, setOpenFields] = useState<Set<string>>(new Set())
-  const [newValueId, setNewValueId] = useState<string | null>(null)
-  // The state of the parent chips by level, kept while moving from one node to another (expand the category chip once and every editor's
-  // category chip is expanded). A level not in the map is minimized.
-  const [parentStates, setParentStates] = useState<ParentStates>(new Map())
-  const setParentState = (kind: string, state: ParentState) => setParentStates(prev => { const next = new Map(prev); if (state === 'minimized') next.delete(kind); else next.set(kind, state); return next })
-  const ui: PlotUi = {
-    parentStates, setParentState,
-    isOpen: id => openFields.has(id),
-    setOpen: (id, open) => setOpenFields(prev => {
-      if (prev.has(id) === open) return prev
-      const next = new Set(prev)
-      if (open) next.add(id)
-      else next.delete(id)
-      return next
-    }),
-    newValueId, setNewValueId,
-  }
+  const { ui, setOpenFields, openFields } = usePlotUi()
+  const keys = usePlotKeys(w, node, ui)
 
   // A plotpoint pointed at (a card in Review's compare, a chip in the outline) is brought into view, its field opened.
   const pointedField = w.highlightedPointId ? w.plotNodeById.get(w.highlightedPointId)?.fieldId ?? null : null
   useEffect(() => {
     if (pointedField) setOpenFields(prev => (prev.has(pointedField) ? prev : new Set([...prev, pointedField])))
-  }, [pointedField])
+  }, [pointedField, setOpenFields])
   useEffect(() => {
     if (!w.highlightedPointId) return
     bodyRef.current?.querySelector(`[data-point="${w.highlightedPointId}"]`)?.scrollIntoView?.({ block: 'center' })
@@ -485,149 +323,6 @@ export default function PlotView({ w }: { w: WriterWorkspace }) {
   // A node opened from anywhere (a compare card, the outline, a link) opens its element's tree.
   const focusedElement = node ? elementOf(node, w.plotNodeById) : null
   useEffect(() => { if (focusedElement) setOpenElements(prev => (prev.includes(focusedElement) ? prev : [...prev, focusedElement])) }, [focusedElement, setOpenElements])
-
-  const fields = useMemo(() => fieldIndex(w.plotNodes), [w.plotNodes])
-  const outlineById = useMemo(() => new Map(w.outlineNodes.map(o => [o.id, o])), [w.outlineNodes])
-
-  // Keyboard shortcuts (lib/nodeKeys.ts). Categories, subcategories and plotlines are
-  // separate editors, so a sibling is shown by focusing it. Inside an editor a node's fields
-  // are nodes too: a field's parent is the node being edited, a value's parent is its field.
-  //   Enter        the next value in its field, or the next field after a field name
-  //   Shift+Enter  a child: category > subcategory > cluster > plotline > a value in its first field,
-  //                a field > a value in it, a value has none
-  //   Ctrl+Enter   a value > a new field after its field, a field > a new sibling of the node
-  const holderOf = (fieldId: string) => (node?.kind === 'plotline' ? node : fields.get(fieldId)?.owner)
-  const siblingValues = (id: string) => {
-    const v = w.plotNodeById.get(id)
-    if (!v?.parentId || !v.fieldId) return [id]
-    return orderValues(valuesIn(w.plotNodes, v.parentId, v.fieldId), w.outlineNodes, w.activeProject?.settings.timeSystems ?? [], plotOrder).map(x => x.id)
-  }
-  const keys = useNodeKeys({
-    parentOf: id => {
-      if (fields.has(id)) return node?.id ?? null
-      const n = w.plotNodeById.get(id)
-      if (!n) return null
-      if (n.kind === 'plotpoint') return n.fieldId && fields.has(n.fieldId) ? n.fieldId : n.parentId
-      return n.parentId
-    },
-    siblingsOf: id => {
-      const f = fields.get(id)
-      if (f) return fieldsInOrder(f.owner).map(d => d.id)
-      const n = w.plotNodeById.get(id)
-      if (!n) return [id]
-      if (n.kind === 'plotpoint') return siblingValues(id)
-      return sortByTitle((w.plotChildrenByParentId.get(n.parentId) ?? []).filter(c => c.kind === n.kind)).map(c => c.id)
-    },
-    isEmpty: id => {
-      const f = fields.get(id)
-      if (f) return isBlank(f.def.name) && !isScrapField(f.def) && !w.plotNodes.some(p => p.fieldId === id)
-      const n = w.plotNodeById.get(id)
-      if (!n) return true
-      if (n.kind === 'plotpoint') return !n.refId && isBlank(n.title) && isBlank(n.body) && !isPlaced(n, outlineById)
-      if (!isBlank(n.title) || !isBlank(n.body) || n.keywords.length > 0 || linksOf(n).length > 0 || n.customFieldDefs.length > 0) return false
-      return (w.plotChildrenByParentId.get(id) ?? []).filter(c => !c.refId).length === 0
-    },
-    createSibling: id => {
-      const f = fields.get(id)
-      if (f) { const made = w.addPlotField(f.owner.id, '', id); if (made) ui.setOpen(made, true); return made }
-      const n = w.plotNodeById.get(id)
-      if (!n) return null
-      if (n.kind === 'plotpoint') {
-        if (!n.parentId || !n.fieldId) return null
-        ui.setOpen(n.fieldId, true)
-        return w.addPlotValue(n.parentId, n.fieldId, id)
-      }
-      if (n.locked || n.kind === 'element') return null
-      const parentNode = n.parentId ? w.plotNodeById.get(n.parentId) : undefined
-      if (parentNode && !mayAdd(parentNode, n.kind)) return null
-      const made = w.addPlotNode(n.parentId, n.kind, undefined, id)
-      created.current.set(made, n.kind)
-      return made
-    },
-    // A value or field starts at the plot node above it; a plotline goes down into its first field.
-    createChild: id => {
-      const f = fields.get(id)
-      if (f) {
-        const holder = holderOf(id)
-        if (!holder) return null
-        ui.setOpen(id, true)
-        return w.addPlotValue(holder.id, id)
-      }
-      const n = w.plotNodeById.get(id)
-      if (!n || n.kind === 'plotpoint') return null
-      if (n.kind === 'plotline') {
-        const first = n.customFieldDefs.find(d => !isScrapField(d) && !isChoice(d)) ?? undefined
-        const fieldId = first?.id ?? w.addPlotField(n.id, 'Default')
-        if (!fieldId) return null
-        ui.setOpen(fieldId, true)
-        return w.addPlotValue(n.id, fieldId)
-      }
-      if (n.kind === 'element') {
-        if (elementOfCategory(n) !== 'custom') return null
-        const made = w.addPlotNode(null, 'category')
-        created.current.set(made, 'category')
-        return made
-      }
-      const kind = n.locked
-        ? (n.kind === 'subcategory' && mayAdd(n, 'cluster') ? 'cluster' : 'plotline')
-        : n.kind === 'category' ? 'subcategory' : n.kind === 'subcategory' ? 'cluster' : 'plotline'
-      if (!mayAdd(n, kind)) return null
-      const made = w.addPlotNode(n.id, kind)
-      created.current.set(made, kind)
-      return made
-    },
-    canCreateChild: id => {
-      if (fields.has(id)) return Boolean(holderOf(id))
-      const n = w.plotNodeById.get(id)
-      return Boolean(n && n.kind !== 'plotpoint')
-    },
-    // value -> a new field after its field, field -> a new sibling of the node being edited,
-    // node -> a new sibling of its parent.
-    createParentSibling: id => {
-      const f = fields.get(id)
-      if (f) {
-        if (!node || node.kind === 'element') return null
-        const made = w.addPlotNode(node.parentId, node.kind, undefined, node.id)
-        created.current.set(made, node.kind)
-        return made
-      }
-      const n = w.plotNodeById.get(id)
-      if (!n) return null
-      if (n.kind === 'plotpoint') {
-        const info = n.fieldId ? fields.get(n.fieldId) : undefined
-        const ownerId = info && (info.owner.id === node?.id || info.owner.kind === 'plotline') ? info.owner.id : node?.id
-        if (!ownerId) return null
-        const made = w.addPlotField(ownerId, '', info?.owner.id === ownerId ? n.fieldId ?? undefined : undefined)
-        if (made) ui.setOpen(made, true)
-        return made
-      }
-      const parent = n.parentId ? w.plotNodeById.get(n.parentId) : undefined
-      if (!parent || parent.locked) return null
-      const made = w.addPlotNode(parent.parentId, parent.kind, undefined, parent.id)
-      created.current.set(made, parent.kind)
-      return made
-    },
-    canCreateParentSibling: id => {
-      if (fields.has(id)) return Boolean(node) && node?.kind !== 'element'
-      const n = w.plotNodeById.get(id)
-      if (n?.kind === 'plotpoint') return Boolean(node)
-      const parentId = n?.parentId
-      return Boolean(parentId && w.plotNodeById.get(parentId))
-    },
-    remove: id => {
-      const f = fields.get(id)
-      if (f) { if (!f.owner.locked && !f.def.locked) w.removePlotField(f.owner.id, id) }
-      else if (w.plotNodeById.get(id)?.kind === 'plotpoint') w.removePlotValue(id)
-      else if (!w.plotNodeById.get(id)?.locked && w.plotNodeById.get(id)?.kind !== 'element') w.deletePlotNode(id)
-    },
-    focusNode: (id, which) => {
-      const v = w.plotNodeById.get(id)
-      if (v?.kind === 'plotpoint' && v.fieldId) ui.setOpen(v.fieldId, true)
-      const kind = v?.kind ?? created.current.get(id)
-      if (kind && kind !== 'plotpoint' && w.focusedPlotNodeId !== id) w.focusPlotNode(id)
-      return focusNodeField(id, which)
-    },
-  })
 
   // The open node's editor, under its row.
   const editorOf = (open: PlotNode) => (

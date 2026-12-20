@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { PlotFieldSet, PlotNode } from '../../../api/types'
 import { ChevronDownIcon, ChevronRightIcon, GripIcon, PlusIcon } from '../../icons'
 import { ChoiceBody, KindSelect } from './ChoiceFields'
@@ -51,6 +51,8 @@ export interface PlotDrag {
   setDragSetId: (id: string | null) => void
   // Answers cannot be dragged onto a chapter here (the category, subcategory and cluster editors): they show no grip for it.
   noPlacing?: boolean
+  // The Writer as a bookcase: a plotpoint's assign square, and where it is (PlotValueCard.tsx).
+  assign?: (point: PlotNode) => { square: ReactNode; where: string }
 }
 
 export function FieldBlock({ w, info, holder, editable, ui, drag, showAssigned, slide, edge, lifted }: {
@@ -144,7 +146,7 @@ export function FieldBlock({ w, info, holder, editable, ui, drag, showAssigned, 
         >
           {holder.kind === 'plotline' && !choice ? `${unassigned} / ${all.length}` : all.length}
         </span>
-        {holder.kind === 'plotline' && placements > 0 && (
+        {holder.kind === 'plotline' && placements > 0 && !drag.assign && (
           <span className="wrCount" title={`${placements} ${placements === 1 ? 'placement' : 'placements'} in all`}>×{placements}</span>
         )}
         {editable && !scrap && (
@@ -161,7 +163,7 @@ export function FieldBlock({ w, info, holder, editable, ui, drag, showAssigned, 
             <PlotValueCard
               key={v.id} w={w} point={v} fieldName={def.name || 'Field'} autoFocus={v.id === ui.newValueId}
               drag={drag.valueDrag(v.id)}
-              dragging={drag.dragId === v.id}
+              dragging={drag.dragId === v.id} assign={holder.kind === 'plotline' ? drag.assign?.(v) : undefined}
             />
           ))}
           {shown.length === 0 && <p className="wrMuted">{all.length > 0 && !showAssigned ? 'Everything here is assigned.' : 'No values yet.'}</p>}
