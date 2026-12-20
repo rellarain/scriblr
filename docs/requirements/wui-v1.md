@@ -256,6 +256,74 @@ From the user's word ("combine all tiles in Outline and Plot … we shouldn't lo
 | **Flagging from the copy** | Clicking a sentence opens a **flag pane in the margin**; clicking a word in it chooses the **word**, then its **phrase**, its **clause**, and the sentence again (the dictionary's parts of speech, `aui-v1.md`). The pane flags the chosen draft text, the plot linked there (plotpoints placed or pinned, the chapter's plotlines) or any outline level holding it (moment, scene, act, chapter, arc, book, series), with the flag's kind and note (a Merge on the text names its second sentence, picked on the page); at its foot, the flags already on the sentence and on what holds it. The copy starts on the Flag tool, so a click on a sentence opens the pane. A flag in a notes tab is edited, resolved (with what was done), reopened, deleted or opened where it is: a passage in its chapter's copy, a plot node in the Plot, an outline node in the Outline. |
 | **Not decided by the user (assumed)** | A word not in the dictionary has no part of speech: phrases are not built through it, and the click skips to the next level that exists. |
 
+## The Writer as a bookcase (interview, 2026-12-19 and 2026-12-20)
+
+The user's word: the Writer "simplified with improved functionality", an outer **bookcase** (the writer) holding inner **shelves** (the projects), so a project is finished "in any order between plotting, outlining, and drafting". A multiphase interview, a clickable mockup (the canvas **WUI: the Writer as a bookcase**, the prototype and 24 boards, approved 2026-12-20) and a second interview before the build. It replaces the Dash, the four consoles and Review (above). It is built as B0 to B9 in the roadmap behind `BOOKCASE` in `frontend/src/features.ts`, and turned on at B9.
+
+### The bookcase (the writer's level)
+
+| Part | Decision |
+|---|---|
+| **No project open** | One tile, **Schedule** (the week's sessions and due dates, every project's checklists, the goals and their chart, the activity), and on its right the projects' shelves stacked, in a column dragged wider or narrower and put in order by dragging. Under them, + Project (with or without a template). |
+| **A project open** | Its shelf grows into the open shelf; the others slide away to the right, where neither the keyboard nor the pointer reaches them. The Schedule is one narrow column for this project: today's words against the goal, the sessions, its checklists (ticked and added to there), its activity. The column can be hidden. |
+| **Help and Settings** | Two buttons in a **rail at the far right**, past the shelves, whether a project is open or not. Each opens as **one column** beside the shelves. In a small window the Schedule steps aside while one is open beside a project. |
+| **Writer settings** | The pen name (the User panel's; used in exports and shown on the shelves) and the project templates: the plan, the plot tree, the outline's shape, the formatting and the settings. The readers list waits for real readers. |
+| **Closing a project** | An X on the open shelf. |
+| **Motion** | About 0.4 s, one soft movement; the tiles slide as well. It follows the system's reduced motion. |
+
+### The shelf (a project)
+
+| Part | Decision |
+|---|---|
+| **Mini, top to bottom** | The draft's bar (words against the goal; in the alert colour past it); the plot's bar, **a segment for each plotline** in its hue, filling as its plotpoints are assigned; the title, pen name and number of books; the series dividers and the spines. Each opens its own component at max; a spine opens that book. The last arrangement comes back. |
+| **Open** | The two bars, then the title, **search**, the arrangements, Undo, Redo, Save and Close, then the tiles: **Project settings, Outline, Plot, Draft, Scratchpad**, each hidden, mini or max. A hidden one is a square button in the left rail. As many at max as fit; one dragged too narrow becomes mini. |
+| **Arrangements** | Plotting, Outlining, Drafting and Reading, and the writer's own; the arrangement is kept for each project. |
+| **Following** | The Draft follows the Outline's choice; the Plot shows the plotlines that do not touch it unfilled. |
+| **Search** | One box over the plot, the outline, the draft and the notes and revisions; a result opens its place. |
+
+### Plot
+
+- The writer's own categories are at the top level, in a part without a name that never folds, above the six admin elements (a button puts it under them). + Category, + Preset, and a + on each node for what can go in it.
+- **Max**: the tree on the left, the node on the right, ready to edit. **Mini**: the node fills the tile to be read, with the edit switch at its bottom right. The character, item and map tools are at max; a card to read at mini.
+- **The assign square** at the top right of each plotline and plotpoint has the number of its assignments. It is dragged onto the outline or a spine. Pressed, it takes the alert colour, lights every outline node it is connected to, and lists them, each with an X.
+- **Plotlines** are assigned to books, arcs and chapters (never a series). They go down to what is inside; a lower node can switch one off. Assigning a plotpoint adds its plotline to that chapter.
+- **Plotpoints** are assigned to a chapter or its **lowest used level** (act, scene or moment). When a chapter gets a lower level, they move to its first node of it. The **awareness eye** is on a plotpoint at the lowest used level, not on a whole chapter. Flags stay on plot nodes.
+- Switches: a level folded, descriptions, keywords and links, plotpoints in the tree, assigned, only unassigned, only this book or chapter; search and sort.
+- **Threads** (at max, Tree or Threads): each plotline as a row along the book's chapters, its plotpoints as dots, those on lower levels too. It is **quiet** where two or more chapters in a row after its first have none. Characters, Items or Setting chosen instead of the writer's plots make it the grid of that element (the cast by chapter).
+
+### Outline
+
+- Series, arcs, acts, scenes and moments are **switched on in Project settings**; books and chapters are always there. Turning off a level in use asks first and moves what is in it up.
+- The spines along the top: dragged into order, with their progress bars, then + Series and + Book. A series divider opens its settings. A spine opens the **book outline**: rows of arcs and their chapters, each opening to edit. A chapter chosen narrows it and opens the **chapter outline** (acts, scenes, moments) on its right.
+- Every level has a working title. Scenes and moments have **titles only**. (Their old text becomes the title when there is none and it is short; otherwise it is added to the description of the act or the chapter they are in.)
+- **Settings go up**: a scene has one place and one time, shown read-only on its chapter and book, which can have several of their own. Places are the Setting element's plotlines. Typed places with the name of one are linked to it; the others wait in **Places to sort** in Project settings, to link, make or discard.
+- The cast and the items are read from the assigned plotpoints. (Those set by hand on a scene become plotpoints, *Appears here*, on that character's or item's plotline.)
+- **Word goals**: a chapter's estimate = (the book's goal less the goals typed on chapters) ÷ (the chapters without one), counting the larger of the book's chapter goal and its chapters. It is a placeholder until typed over. When every chapter has its own, the book's goal is locked and is their sum. An arc is the sum of its chapters.
+- **Chapter status**: *idea*; *outlined* with plotpoints or lower levels; *drafted* at its word goal; *revised* when every revision on it is resolved after that. Set by hand, it stays until it is cleared. A ring on the chapter's row fills as it goes.
+- The book's editor keeps its page formatting and stats. Shelf or Timeline by a switch.
+
+### Draft
+
+- The project's text until there is a book; a book as one page with its chapters as headings; a chapter with a row for each act, scene and moment, the text in the lowest used level. The outline is never edited here.
+- Adding a level over written text opens a **splitter** to place the cuts.
+- Tab goes to the next row. Enter starts a paragraph with the indent from Project settings, which Backspace does not remove. Paragraph styles, smart typing, find and replace, focus, the session's count, and spelling: US English, with **every plotline's title in the dictionary** while the plotline is there. No web links, no bold, italic or underline.
+- The plotpoints assigned there and the chapter's plotlines in a column beside the text (a switch). A pin is on a **sentence**: dragged from the column or chosen in the popup; dots in the plotlines' colours in the right margin show them.
+- **Highlighted text opens a popup**: what is pinned and noted there, and a note, a **footnote** or a revision to add. A footnote's number follows its sentence; its words stand at the foot of the passage when read and in exports.
+- The **analysis** at the end of the text, run when pressed: repeated words and phrases, reading level, the sentences' lengths, adverbs, dialogue, filter words, and plotlines the text may belong to.
+- **Reading modes** instead of Review: a book page (day and night), a manuscript page, and read aloud; with notes, revisions and reactions (their icons redrawn).
+
+### Scratchpad, schedule, Project settings
+
+- **Scratchpad**: Notes and Revisions, with filters; each opens its passage or node. A note becomes a checklist item, an outline node, a plotpoint, draft text or a revision.
+- **Checklists** take in what Milestones, Processes and Exercises were: a milestone is a dated item in a list named after its phase; a process is a reusable list, its steps in order; exercises are in one list, **Writing exercises**.
+- **Timed writing exercises** start from that list: a clean page with the prompt, a countdown and the number of words. Prompts are the writer's own or made from the project (a plotpoint not assigned, a character long absent). What is written becomes a note in the Scratchpad and is in the activity. An exercise can be in a routine.
+- **Project settings**, one page: title, hue, description, the levels used, places to sort, the plan (phases with dates, checklists, routines, deadlines and pace), the schedule, the draft's formatting, time systems, revision passes, analytics, history, export, delete.
+
+### What goes, and what is not in this build
+
+- **Goes**: Compare, the paragraph tools, linked and spotted item names, Review as a console.
+- **Not in this build**: what's missing, quick capture, versions of a passage.
+
 ## Moved to a later version
 
 - **WUI v2**: Dash > Readers; Outline > Publish. They are held back by one switch, `V2_FEATURES` in `frontend/src/features.ts` (code and saved data kept), which also covers what only means something with them: a chapter's Publish button and published date, the Preview's published versions, the For readers sections of Characters and Maps, and the Footnote tool's content flags and Published switch. (Project > Items was held back too until 2026-12-04; it is back in v1, see Items.)
