@@ -19,7 +19,17 @@
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
+    "dictionary-en": "^4.0.0",
+    "nspell": "^2.1.5",
     "polygon-clipping": "0.15.7",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.13.0",
+    "prosemirror-view": "^1.44.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^7.18.1"

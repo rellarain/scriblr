@@ -1,13 +1,18 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, PlusIcon, TrashIcon } from '../../../icons'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
-import { ProjectSaveCluster } from '../levels/WorkspaceSaveCluster'
 import { ARRANGEMENTS, type ShelfTileId } from './arrangements'
 import { isShown, type Arrangement } from './columns'
+import type { CutAsk } from './draft/cutText'
+import { DraftsProvider, useDraftsHold } from './draft/DraftsProvider'
+import DraftTile from './draft/DraftTile'
+import { projectText, textOf } from './draft/pages'
 import Meters from './Meters'
+import { outlineIndex } from './plot/assigning'
 import { AssignProvider } from './plot/assignTool'
 import PlotTile from './plot/PlotTile'
-import OutlineTile from './outline/OutlineTile'
+import OutlineTile, { type OutlineTileProps } from './outline/OutlineTile'
+import ShelfSave from './ShelfSave'
 import ShelfTiles, { type ShelfTile } from './ShelfTiles'
 import { plotlineBars, type ShelfBars } from './shelfBars'
 import { useArrangement } from './useArrangement'
@@ -21,17 +26,37 @@ const PAD = 8
 const RAIL_W = 32
 
 // What Undo and Redo act on: the document the tile last used edits.
-const SCOPE: Partial<Record<ShelfTileId, HistoryScope>> = { settings: 'settings', outline: 'outline', plot: 'plot' }
+const SCOPE: Partial<Record<ShelfTileId, HistoryScope | 'draft'>> = { settings: 'settings', outline: 'outline', plot: 'plot', draft: 'draft' }
+
+// The Outline beside the texts: a first lower level put under a node that is written in is not added empty, its text is offered to be cut into it.
+function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { onCut: (ask: CutAsk) => void }) {
+  const drafts = useDraftsHold(), { w } = rest
+  return (
+    <OutlineTile
+      {...rest}
+      onSplit={(parentId, kind, counted, seriesId) => {
+        const ix = outlineIndex(w.outlineNodes), node = parentId ? ix.byId.get(parentId) : undefined
+        if (parentId && !node) return false
+        const at = node ? textOf(ix, node) : projectText(ix), known = drafts.current.status(at.chapterId) === 'ready'
+        if (!at.momentId || (known ? drafts.current.words(at.momentId) : counted) === 0) return false
+        onCut({ ownerId: parentId, kind, seriesId })
+        return true
+      }}
+    />
+  )
+}
 
 // The project that is open: its two bars, its title with the arrangements, Save and Close, and its tiles. The ones put away are the square buttons at
 // its left.
-export default function OpenShelf({ w, width, height, pen, bars, onClose, children }: {
+export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, children }: {
   w: WriterWorkspace
   width: number
   height: number
   pen: string
   bars: ShelfBars
   onClose: () => void
+  // Only the Draft's page is to be seen: what is around the shelf steps aside.
+  onQuiet: (on: boolean) => void
   // What lies over the tiles (a timed exercise).
   children?: ReactNode
 }) {
@@ -41,6 +66,15 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
   const arrange = useArrangement(w.activeProjectId!, room.width)
   const [whole, setWhole] = useState<string | null>(null)
   const [last, setLast] = useState<ShelfTileId>('outline')
+  // A text being cut into rows, and the Draft's page alone (with the tile that was whole before it).
+  const [ask, setAsk] = useState<CutAsk | null>(null)
+  const [quietOver, setQuietOver] = useState<{ whole: string | null } | null>(null)
+  const quiet = quietOver !== null && whole === 'draft'
+  const setQuiet = useCallback((on: boolean) => {
+    onQuiet(on)
+    if (on) { setQuietOver({ whole }); setWhole('draft') } else { setWhole(quietOver?.whole ?? null); setQuietOver(null) }
+  }, [onQuiet, whole, quietOver])
+  const setWholeTile = (id: string | null) => { if (quiet) setQuiet(false); else setWhole(id) }
   const live = useMemo<ShelfBars>(() => ({ ...bars, plotlines: plotlineBars(w.plotNodes) }), [bars, w.plotNodes])
   const show = (id: ShelfTileId) => { setWhole(null); arrange.open(id) }
   const apply = (value: Arrangement) => { setWhole(null); arrange.set(value) }
@@ -50,20 +84,22 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
   const openPlot = (id: string) => {
     if (!isShown(arrange.value, 'plot')) { setWhole(null); arrange.show('plot') }
     const node = w.plotNodeById.get(id)
+    if (quiet) setQuiet(false)
     if (node?.kind === 'plotpoint' && node.parentId) { w.focusPlotNode(node.parentId); w.highlightPlotpoint(id) } else w.focusPlotNode(id)
   }
 
   const soon = (what: string): ReactNode => <p className="bkNote">{what}</p>
   const tiles: ShelfTile<ShelfTileId>[] = [
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => soon('Project settings') },
-    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: mode => <OutlineTile w={shelf} mode={mode} onPlot={openPlot} /> },
+    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: mode => <OutlineHere w={shelf} mode={mode} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: mode => <PlotTile w={shelf} mode={mode} /> },
-    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => soon('Draft') },
+    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: mode => <DraftTile w={shelf} mode={mode} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} /> },
     { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => soon('Scratchpad') },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))
 
   return (
+    <DraftsProvider w={w}>
     <AssignProvider w={w}>
     <div className="bkOpen" data-level="project">
       <Meters bars={live} projectHue={w.projectHue} onDraft={() => show('draft')} onPlot={() => show('plot')} />
@@ -81,7 +117,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
           ))}
           <button type="button" aria-label="Save this arrangement" title="Save this arrangement" onClick={arrange.keep}><PlusIcon size={14} /></button>
         </div>
-        <ProjectSaveCluster w={w} scope={SCOPE[last]} />
+        <ShelfSave w={w} scope={SCOPE[last]} />
         <button type="button" className="bkIcon bkBarClose" aria-label="Close the project" title="Close the project" onClick={onClose}><CloseIcon size={18} /></button>
       </div>
       <div className="bkWork">
@@ -90,7 +126,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
         </div>
         <div className="bkStage">
           <ShelfTiles
-            tiles={tiles} arrangement={arrange.value} width={room.width} height={room.height} whole={whole && isShown(arrange.value, whole) ? whole : null} onWhole={setWhole}
+            tiles={tiles} arrangement={arrange.value} width={room.width} height={room.height} whole={whole && isShown(arrange.value, whole) ? whole : null} onWhole={setWholeTile}
             onChange={arrange.set} onMode={arrange.mode} onHide={id => { setWhole(null); arrange.hide(id) }} onFocusTile={id => setLast(id as ShelfTileId)}
           >
             <p className="bkNote">Every component is put away. Open one from the buttons on the left, or choose an arrangement above.</p>
@@ -100,5 +136,6 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, childr
       </div>
     </div>
     </AssignProvider>
+    </DraftsProvider>
   )
 }

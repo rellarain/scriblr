@@ -28,6 +28,13 @@ import { __resetAccountForTests } from '../account/accountStore'
 import { __resetNotificationsForTests } from '../notifications/notificationStore'
 import { __resetCalendarForTests } from '../schedule/calendarStore'
 
+// jsdom lays nothing out, and has no boxes for a range of text at all: the draft's editor asks for them to bring the caret into view.
+if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {
+  const box = { x: 0, y: 0, left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }
+  Range.prototype.getClientRects = () => [box] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => box
+}
+
 // What one test leaves behind must not reach the next: stubbed globals (fetch, ResizeObserver, ...), the browser storage the stores read,
 // and the settings store itself. (React Testing Library unmounts what a test rendered on its own.)
 afterEach(() => {

@@ -141,6 +141,9 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     add(`paper-error/${gname}`, 'Paper', `Page error text on ${gname}`, 'text', rgbOf(accents.error), ground)
   }
 
+  // The Draft's page (bookcase/draft/draft.scss): its words where they are selected or a plotpoint is held over them, and where a search found them.
+  for (const [name, share] of [['selected', 30], ['found', 26]] as const) add(`paper-ink/${name}`, 'Paper', `Page text, ${name}: the accent at ${share}% over the paper`, 'text', inkRgb, over(rgbOf(colors.accent), share / 100, rgbOf(grounds.paper)))
+
   // ---- reaction bars (icons, 3:1): the like heart on its three fills, the dislike heart on the alert's three
   const react = reactLightness(zone, hues)
   for (const s of LIKE_BAR_SATURATIONS) add(`like/${s}`, 'Reactions', `Like heart on its fill (S ${s})`, 'ui', rgbOf(accents.like), rgbOf(hsl(hues.accent, s, react)))

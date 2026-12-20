@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent, type ReactNode } from 'react'
 import type { OutlineNode, PlotNode } from '../../../../../api/types'
 import { dragJustEnded } from '../../../../../components/tiles/tileDragBus'
 import { CloseIcon, PlusIcon } from '../../../../icons'
@@ -16,6 +16,10 @@ import { nodeLook } from './plotLook'
 // node's id), wherever on the shelf it is drawn. Pressed instead, it lights every place it is on and lists them, each with an X, with a list to choose another
 // (which is the way with the keyboard). One of these is over the whole open shelf, so every tile shares what is being dragged and what is lit.
 
+// The text of the Draft's page, where a plotpoint may be dropped on a sentence: `over` hears where it is held (null: no longer) and says whether it may go there,
+// `drop` where it was let go, and says whether it took it.
+export interface TextPlace { over: (node: PlotNode | null, x: number, y: number) => boolean; drop: (node: PlotNode, x: number, y: number) => boolean }
+
 interface AssignTool {
   index: OutlineIndex
   // The plot node being dragged, and whether it may go on an outline node.
@@ -28,6 +32,7 @@ interface AssignTool {
   start: (e: PointerEvent<HTMLElement>, node: PlotNode) => void
   light: (nodeId: string | null, from?: HTMLElement) => void
   count: (node: PlotNode) => number
+  text: MutableRefObject<TextPlace | null>
 }
 const Context = createContext<AssignTool | null>(null)
 export const useAssigning = (): AssignTool | null => useContext(Context)
@@ -51,7 +56,8 @@ export function placeName(ix: OutlineIndex, node: OutlineNode): string {
 export function AssignProvider({ w, children }: { w: WriterWorkspace; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
   const index = useMemo(() => outlineIndex(w.outlineNodes), [w.outlineNodes])
-  const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null)
+  const [drag, setDrag] = useState<{ id: string; over: string | null; sentence: boolean } | null>(null)
+  const text = useRef<TextPlace | null>(null)
   const ghost = useRef<HTMLDivElement>(null)
   const at = useRef({ x: 0, y: 0 })
   const [lit, setLit] = useState<{ id: string; x: number; y: number } | null>(null)
@@ -72,7 +78,7 @@ export function AssignProvider({ w, children }: { w: WriterWorkspace; children: 
     e.stopPropagation()
     const scope = root.current
     let target: string | null = null
-    let moved = false
+    let moved = false, sentence = false
     stop.current = followPointer(e, (dx, dy, ev) => {
       if (!moved && Math.hypot(dx, dy) < 5) return
       moved = true
@@ -80,10 +86,13 @@ export function AssignProvider({ w, children }: { w: WriterWorkspace; children: 
       const ix = live.current.index
       // The deepest place under the pointer that takes it (a row is inside its book's pane).
       target = (scope ? underPointer(scope, '[data-drop]', ev.clientX, ev.clientY) : []).find(el => takes(ix, node, el.dataset.drop!))?.dataset.drop ?? null
-      setDrag(now => (now && now.over === target ? now : { id: node.id, over: target }))
+      sentence = node.kind === 'plotpoint' && (text.current?.over(node, ev.clientX, ev.clientY) ?? false)
+      setDrag(now => (now && now.over === target && now.sentence === sentence ? now : { id: node.id, over: target, sentence }))
       moveGhost()
     }, commit => {
       setDrag(null)
+      text.current?.over(null, 0, 0)
+      if (commit && sentence && text.current?.drop(node, at.current.x, at.current.y)) return
       if (commit && target) live.current.w.assignPlot(node.id, target)
     })
   }
@@ -93,7 +102,7 @@ export function AssignProvider({ w, children }: { w: WriterWorkspace; children: 
     setLit({ id, x: box && r ? r.right - box.left : 40, y: box && r ? r.bottom - box.top : 40 })
   }
   const tool: AssignTool = {
-    index, dragging, over: drag?.over ?? null, can: id => !!dragging && takes(index, dragging, id), lit: lit?.id ?? null, isLit: id => litIds.has(id), start, light,
+    index, dragging, over: drag?.over ?? null, can: id => !!dragging && takes(index, dragging, id), lit: lit?.id ?? null, isLit: id => litIds.has(id), start, light, text,
     count: node => placesOf(index, node).length,
   }
   const overNode = drag?.over ? index.byId.get(drag.over) : undefined
@@ -104,7 +113,7 @@ export function AssignProvider({ w, children }: { w: WriterWorkspace; children: 
         {dragging && (
           <div ref={ghost} className="bkGhost" style={nodeLook(dragging, w.plotNodeById, w.projectHue)}>
             <span className="bkSq bkSq--ghost" aria-hidden="true" /><span><b>{textOf(dragging, w.plotNodeById).title || nodeLabel(dragging)}</b><br />
-              {overNode ? placeName(index, overNode) : dragging.kind === 'plotline' ? 'Drop it on a book, an arc or a chapter' : 'Drop it on a chapter or its lowest level'}</span>
+              {drag?.sentence ? 'Pin it to this sentence' : overNode ? placeName(index, overNode) : dragging.kind === 'plotline' ? 'Drop it on a book, an arc or a chapter' : 'Drop it on a chapter or its lowest level'}</span>
           </div>
         )}
         {lit && litNode && <Places key={lit.id} w={w} tool={tool} node={litNode} at={lit} places={litPlaces} onClose={() => setLit(null)} />}

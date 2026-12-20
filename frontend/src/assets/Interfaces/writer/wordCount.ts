@@ -1,8 +1,6 @@
-// Words in a piece of draft text: runs of non-whitespace characters.
-export function countWords(text: string): number {
-  const trimmed = text.trim()
-  return trimmed === '' ? 0 : trimmed.split(/\s+/).length
-}
+// Words in a piece of draft text: what is between spaces and has a letter or a digit in it, so a scene break (***), the mark of a heading and a dash on its own are
+// none. The server counts the same way (storage/word_count.py).
+export const countWords = (text: string): number => text.match(/\S*[\p{L}\p{N}]\S*/gu)?.length ?? 0
 
 export function formatWords(count: number): string {
   return `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}`

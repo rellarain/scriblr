@@ -1222,6 +1222,14 @@ export function SplitParagraphIcon(props: IconProps) {
   </IconBase>
 }
 
+// Three stars between two lines of text: a scene break.
+export function SceneBreakIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M4 5h16M4 19h16" />
+    <path d="M6 10.5v3M4.7 11.3l2.6 1.4M7.3 11.3l-2.6 1.4M12 10.5v3M10.7 11.3l2.6 1.4M13.3 11.3l-2.6 1.4M18 10.5v3M16.7 11.3l2.6 1.4M19.3 11.3l-2.6 1.4" />
+  </IconBase>
+}
+
 // An arrow up to a line: move a paragraph to another moment.
 export function MoveToIcon(props: IconProps) {
   return <IconBase {...props}>

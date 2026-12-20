@@ -10,6 +10,7 @@ from ..deps import get_storage_root
 from ..storage import facet_activity, project_store as store
 from ..storage.project_store import new_id
 from ..storage.schema import Planner, ProjectFile, ProjectNote
+from ..storage.word_count import count_words
 
 router = APIRouter(prefix="/api/projects/{project_id}/exercises", tags=["exercises"])
 
@@ -49,6 +50,6 @@ def exercise_done(project_id: str, body: ExerciseDone, root: Path = Depends(get_
 
         store.mutate(root, project_id, _do)
         facet_activity.record(
-            root, project_id, "project", "create", node_id=note.id, kind="exercise", label=body.prompt.strip()[:100] or None, amount=len(body.body.split()),
+            root, project_id, "project", "create", node_id=note.id, kind="exercise", label=body.prompt.strip()[:100] or None, amount=count_words(body.body),
         )
         return ExerciseKept(note=note, planner=store.load_planner(root, project_id))

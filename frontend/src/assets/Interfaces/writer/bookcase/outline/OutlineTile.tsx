@@ -19,7 +19,15 @@ interface Shown { node: OutlineNode; depth: number }
 
 // The Outline tile: the project's books along the top, and under them the book chosen: its arcs and chapters, and beside those the chapter chosen with what is in it.
 // Every row opens to change it there. At mini it is a list to choose from and to drop on. Timeline shows the chapters as they happen instead.
-export default function OutlineTile({ w, mode, onPlot }: { w: WriterWorkspace; mode: TileMode; onPlot: (id: string) => void }) {
+export interface OutlineTileProps {
+  w: WriterWorkspace
+  mode: TileMode
+  onPlot: (id: string) => void
+  // A first lower level is about to go under a node (null: the project gets its first book) that has `words` of its own. Says whether the text is to be cut into it
+  // instead, and then nothing is added here.
+  onSplit?: (parentId: string | null, kind: OutlineNodeKind, words: number, seriesId?: string | null) => boolean
+}
+export default function OutlineTile({ w, mode, onPlot, onSplit }: OutlineTileProps) {
   const assign = useAssigning()!
   const ix = assign.index
   const d = useOutlineDesk(w, ix, onPlot)
@@ -46,7 +54,8 @@ export default function OutlineTile({ w, mode, onPlot }: { w: WriterWorkspace; m
     const t = setTimeout(() => focusNodeField(id, 'first'), 0)
     return () => clearTimeout(t)
   })
-  const add = (parentId: string, kind: OutlineNodeKind): string => {
+  const add = (parentId: string, kind: OutlineNodeKind): string | null => {
+    if (ix.kids(parentId).length === 0 && onSplit?.(parentId, kind, d.words(parentId))) return null
     const id = w.addOutlineNode(parentId, kind)
     opened(id, kind)
     return id
@@ -125,7 +134,7 @@ export default function OutlineTile({ w, mode, onPlot }: { w: WriterWorkspace; m
   return (
     <div ref={box} className={mode === 'mini' ? 'bkOutline bkOutline--mini' : 'bkOutline'} data-outline="" onKeyDown={keys.onKeyDown}>
       {mode === 'max' && views}
-      <OutlineSpines d={d} onAdded={id => { naming.current = id }} />
+      <OutlineSpines d={d} onAdded={id => { naming.current = id }} onFirst={seriesId => !w.outlineNodes.some(n => n.kind === 'book') && !!onSplit?.(null, 'chapter', d.words(w.outlineNodes.find(n => n.freeDraft && n.parentId === null)?.id ?? ''), seriesId)} />
       {!book && <p className="bkNote">{books ? 'Choose a book to see its arcs and chapters.' : 'No books yet. Add one when you are ready: what you have written so far can be cut into its chapters.'}</p>}
       {book && mode === 'mini' && (
         <div className="bkPane bkOList" key={book.id}>

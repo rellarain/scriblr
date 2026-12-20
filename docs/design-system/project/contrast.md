@@ -157,6 +157,8 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Page error text on page | 4.5:1 | 4.9 (4.8) | 4.9 (4.8) | 6.6 (4.7) | 7.2 (4.7) |
 | Page error text on field | 4.5:1 | 4.7 (4.6) | 4.8 (4.6) | 7.3 (5.4) | 8.1 (5.2) |
 | Page error text on frame-1 | 4.5:1 | 4.7 (4.6) | 4.7 (4.6) | 6.4 (4.6) | 7.0 (4.6) |
+| Page text, selected: the accent at 30% over the paper | 4.5:1 | 10.2 (8.3) | 10.0 (7.2) | 7.0 (4.8) | 8.8 (7.0) |
+| Page text, found: the accent at 26% over the paper | 4.5:1 | 10.7 (8.9) | 10.5 (7.9) | 7.6 (5.3) | 9.6 (7.7) |
 
 ## Preview page
 

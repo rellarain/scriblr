@@ -40,6 +40,8 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   const [shelvesW, setShelvesW] = useStoredState<number>('scriblr.writer.bookcase.shelvesWidth', DEFAULT_SHELVES)
   const [hideCase, setHideCase] = useStoredState<boolean>('scriblr.writer.bookcase.hideSchedule', false)
   const [side, setSide] = useState<Side | null>(null)
+  // Only the Draft's page: the Schedule and the consoles step aside while it lasts.
+  const [quiet, setQuiet] = useState(false)
   // The project being opened, until it has loaded.
   const [opening, setOpening] = useState<string | null>(null)
   const open = opening ?? (w.hasOpenProject ? w.activeProjectId : null)
@@ -51,7 +53,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
 
-  const frameOf = (openId: string | null) => bookcaseFrame({ width: size.width, height: size.height, order, open: openId, shelvesW, hideCase, console: side !== null })
+  const frameOf = (openId: string | null) => bookcaseFrame({ width: size.width, height: size.height, order, open: openId, shelvesW, hideCase: hideCase || (quiet && openId !== null), console: side !== null && !quiet })
   const frame = frameOf(open)
   // More shelves than fit are scrolled (by the wheel, or by tabbing to one).
   const over = Math.max(0, frame.stackH - frame.rail.h)
@@ -124,7 +126,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   // How far the shelves that are not open go: past the right edge.
   const away = open ? `translateX(${Math.ceil(size.width - frame.newRow.x + 20)}px)` : undefined
   const sides: Array<{ id: Side; title: string; Icon: typeof HelpIcon }> = [{ id: 'help', title: 'Help', Icon: HelpIcon }, { id: 'settings', title: 'Writer settings', Icon: GearIcon }]
-  const beside = sides.find(s => s.id === side)
+  const beside = quiet ? undefined : sides.find(s => s.id === side)
 
   return (
     <div ref={rootRef} className={still ? 'bk bkStill' : 'bk'} data-open={open ?? undefined}>
@@ -157,7 +159,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
               {/* Laid out at the size it is going to, so what is in it does not reflow while the shelf moves. */}
               <div key={isOpen ? 'open' : 'mini'} className="bkShelfIn" style={{ width: box.w, height: box.h }}>
                 {ready ? (
-                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} onClose={() => { setExercise(null); w.backToShelves() }}>
+                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} onQuiet={setQuiet} onClose={() => { setExercise(null); setQuiet(false); w.backToShelves() }}>
                     {exercise?.projectId === id && (
                       <Exercise key={exercise.itemId} start={exercise} prompts={exercisePrompts(planStore.get(id)?.items ?? [], w.plotNodes, w.outlineNodes)} onClose={text => { setExercise(null); setSaid(text); w.refreshBars() }} />
                     )}
@@ -209,7 +211,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
       )}
       {said && <p className="bkSaid" role="status">{said}</p>}
       <nav className="bkSide" style={at(frame.rail)} aria-label="Writer">
-        {sides.map(s => <button key={s.id} type="button" className="bkRailBtn" aria-pressed={side === s.id} aria-label={s.title} title={s.title} onClick={() => setSide(side === s.id ? null : s.id)}><s.Icon size={18} /></button>)}
+        {sides.map(s => <button key={s.id} type="button" className="bkRailBtn" aria-pressed={beside?.id === s.id} aria-label={s.title} title={s.title} onClick={() => setSide(side === s.id ? null : s.id)}><s.Icon size={18} /></button>)}
         {open && <button type="button" className="bkRailBtn bkSideCase" aria-pressed={!frame.scheduleHidden} aria-label={caseLabel} title={caseLabel} onClick={toggleCase}><CalendarIcon size={18} /></button>}
       </nav>
     </div>

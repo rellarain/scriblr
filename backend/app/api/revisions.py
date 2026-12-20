@@ -18,6 +18,7 @@ from ..storage.schema import (
     RevisionTrigger,
     utcnow,
 )
+from ..storage.word_count import count_words
 
 router = APIRouter(prefix="/api/projects/{project_id}/revisions/{chapter_id}", tags=["revisions"])
 
@@ -25,7 +26,7 @@ _TOKEN_RE = re.compile(r"\S+|\s+")
 
 
 def _word_count(body: str) -> int:
-    return len(body.split())
+    return count_words(body)
 
 
 def _tokenize(text: str) -> list[str]:

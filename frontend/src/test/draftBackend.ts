@@ -1,0 +1,48 @@
+import type { DraftPiece, DraftTarget } from '../api/draftFetch'
+import type { DraftMark, NewMark } from '../api/marksApi'
+
+// The draft's routes for `standInBackend` (its `answer`): the texts of chapters, read together, saved one by one and cut or joined, and the marks on them, which
+// follow their text when it is cut. `texts` is by chapter, then by moment.
+export function draftBackend(texts: Record<string, Record<string, string>>, marks: DraftMark[] = []) {
+  const server = { texts: structuredClone(texts), marks: structuredClone(marks), asked: [] as string[] }
+  const chapter = (id: string) => ({ chapterId: id, updatedAt: '', moments: Object.fromEntries(Object.entries(server.texts[id] ?? {}).map(([m, body]) => [m, { body, wordCount: body.split(/\s+/).filter(Boolean).length, updatedAt: '' }])) })
+  const arrange = (targets: DraftTarget[], leftOut: DraftPiece[]) => {
+    const pieces = [...targets.flatMap(t => t.pieces), ...leftOut]
+    const before = new Map(pieces.map(p => [p.momentId, server.texts[p.chapterId]?.[p.momentId] ?? '']))
+    const changed = new Set([...pieces.map(p => p.chapterId), ...targets.map(t => t.chapterId)])
+    for (const p of pieces) delete server.texts[p.chapterId]?.[p.momentId]
+    const moved = new Map<string, Partial<DraftMark>>()
+    for (const t of targets) {
+      let body = ''
+      for (const p of t.pieces) {
+        const words = before.get(p.momentId)!.slice(p.start, p.end), lead = words.length - words.trimStart().length, at = body ? body.length + 2 : 0
+        body += (body ? '\n\n' : '') + words.trim()
+        for (const m of server.marks) if (m.momentId === p.momentId && m.start >= p.start && m.start < p.end) moved.set(m.id, { chapterId: t.chapterId, momentId: t.momentId, start: at + m.start - p.start - lead, end: at + m.end - p.start - lead })
+      }
+      server.texts[t.chapterId] = { ...server.texts[t.chapterId], [t.momentId]: body }
+    }
+    server.marks = server.marks.map(m => ({ ...m, ...moved.get(m.id) }))
+    return [...changed].map(chapter)
+  }
+  const answer = (path: string, method: string, init?: RequestInit): unknown => {
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    if (/\/(drafts|draft|marks)\b/.test(path) && method !== 'GET') server.asked.push(`${method} ${path.replace(/^\/projects\/[^/]+/, '')}`)
+    const read = /\/drafts\?(.*)$/.exec(path)
+    if (read) return new URLSearchParams(read[1]).getAll('chapter').map(chapter)
+    if (path.endsWith('/drafts/arrange')) return arrange(body.targets, body.leftOut ?? [])
+    const save = /\/draft\/chapter\/([^/]+)\/moment\/([^/]+)$/.exec(path)
+    if (save && method === 'PUT') { server.texts[save[1]] = { ...server.texts[save[1]], [save[2]]: body.body }; return { outlineNodeId: save[2], body: body.body } }
+    if (path.endsWith('/marks') && method === 'GET') return server.marks
+    if (path.endsWith('/marks') && method === 'POST') {
+      const made = { id: `mark-${server.marks.length + 1}`, text: '', value: 0, plotpointId: null, published: false, createdAt: '', resolvedAt: null, stale: false, snippet: (server.texts[(body as NewMark).chapterId]?.[(body as NewMark).momentId] ?? '').slice(body.start, body.end), ...body } as DraftMark
+      server.marks = [...server.marks, made]
+      return made
+    }
+    const one = /\/marks\/([^/]+)$/.exec(path)
+    if (one && method === 'DELETE') { server.marks = server.marks.filter(m => m.id !== one[1]); return null }
+    if (path.includes('/analytics')) return { perChapter: [], perBook: [], nodeWordCounts: Object.fromEntries(Object.values(server.texts).flatMap(t => Object.entries(t).map(([m, text]) => [m, text.split(/\s+/).filter(Boolean).length]))) }
+    if (path.includes('/flags') || path.includes('/revision-flags')) return []
+    return undefined
+  }
+  return { server, answer }
+}

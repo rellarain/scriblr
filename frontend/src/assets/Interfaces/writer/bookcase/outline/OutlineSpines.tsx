@@ -18,7 +18,12 @@ const heightOf = (goal: number) => Math.min(HIGH, 104 + goal / 4000)
 
 // The project's books along the top of the Outline: a divider for each series (pressed, its settings open beside its name) and a spine for each book, which shows
 // its cover while it is the one chosen. Spines are dragged into order, or moved by the arrow keys, and a plotline's square is dropped on them.
-export default function OutlineSpines({ d, onAdded }: { d: OutlineDesk; onAdded: (id: string) => void }) {
+export default function OutlineSpines({ d, onAdded, onFirst }: {
+  d: OutlineDesk
+  onAdded: (id: string) => void
+  // The project's first book, going into this series (null: none): says whether the project's own text becomes it instead.
+  onFirst: (seriesId: string | null) => boolean
+}) {
   const { w, ix } = d
   const assign = useAssigning()
   const groups = shelfGroups(w.outlineNodes)
@@ -91,7 +96,7 @@ export default function OutlineSpines({ d, onAdded }: { d: OutlineDesk; onAdded:
       })}
       <div className="bkStripAdd">
         {d.used.has('series') && <button type="button" className="bkBtn" onClick={() => { const id = w.addOutlineNode(null, 'series'); w.pickOutline(id); onAdded(id) }}><PlusIcon size={13} /> Series</button>}
-        <button type="button" className="bkBtn" onClick={() => { const id = w.addOutlineNode(picked?.kind === 'series' ? picked.id : book?.parentId ?? null, 'book'); w.pickOutline(id); onAdded(id) }}><PlusIcon size={13} /> Book</button>
+        <button type="button" className="bkBtn" onClick={() => { const into = picked?.kind === 'series' ? picked.id : book?.parentId ?? null; if (onFirst(into)) return; const id = w.addOutlineNode(into, 'book'); w.pickOutline(id); onAdded(id) }}><PlusIcon size={13} /> Book</button>
       </div>
     </div>
   )

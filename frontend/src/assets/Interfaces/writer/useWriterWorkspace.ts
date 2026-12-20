@@ -21,6 +21,7 @@ import {
   PROJECTS_CHANGED,
   updateProject as apiUpdateProject,
 } from '../../../api/projectsApi'
+import { getWordCounts } from '../../../api/draftFetch'
 import { putOutline as apiPutOutline } from '../../../api/outlineApi'
 import { putPlot as apiPutPlot } from '../../../api/plotApi'
 import { createCharacter } from '../../../api/charactersApi'
@@ -67,7 +68,7 @@ type ProjectView = 'shelves' | 'project'
 // The project level's tabs (levels/projectTabs.tsx), asked for by name when something opens a book or a chapter.
 const PROJECT_LEVEL = 'scriblr.writer.project'
 
-function newId(prefix: string): string {
+export function newId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
 }
 
@@ -439,7 +440,9 @@ export function useWriterWorkspace() {
             description: before?.description ?? activeProjectRef.current?.settings.description ?? '',
           }
         } else if (scope === 'outline') {
-          value = (await getOutlineSnapshot(projectId, target.id)).nodes
+          const nodes = (await getOutlineSnapshot(projectId, target.id)).nodes
+          if (await losesWords(projectId, nodes)) { setLogs(prev => ({ ...prev, outline: [] })); return }
+          value = nodes
         } else {
           value = (await getPlotSnapshot(projectId, target.id)).nodes
         }
@@ -449,7 +452,7 @@ export function useWriterWorkspace() {
       logCursors.current[scope] = cursor
       applyingHistory.current = true
       try {
-        if (scope === 'outline') { outlineHistory.stepBack(value as OutlineNode[]); commitOutline(value as OutlineNode[], false) }
+        if (scope === 'outline') { const nodes = withWriting(value as OutlineNode[]); outlineHistory.stepBack(nodes); commitOutline(nodes, false) }
         else if (scope === 'plot') { plotHistory.stepBack(value as PlotNode[]); commitPlot(value as PlotNode[], false) }
         else {
           const v = value as ProjectSettingsValue
@@ -464,13 +467,31 @@ export function useWriterWorkspace() {
     logCursors.current[scope] = cursor
   }
 
+  // The Writer as a bookcase: an outline from before something that has been written in since (a text cut into chapters, say) is not gone back to: the words would
+  // be left without their place.
+  async function losesWords(projectId: string, nodes: OutlineNode[]): Promise<boolean> {
+    if (!BOOKCASE) return false
+    const has = new Set(nodes.map(n => n.id)), gone = outlineNodesRef.current.filter(n => !has.has(n.id))
+    if (gone.length === 0) return false
+    const { nodes: words } = await getWordCounts(projectId)
+    return gone.some(n => (words?.[n.id] ?? 0) > 0)
+  }
+
+  // The Writer as a bookcase: an earlier outline does not take away where text is written (the hidden free drafts): those whose owner is in it stay.
+  function withWriting(nodes: OutlineNode[]): OutlineNode[] {
+    if (!BOOKCASE) return nodes
+    const has = new Set(nodes.map(n => n.id))
+    const kept = outlineNodesRef.current.filter(n => n.freeDraft && !has.has(n.id) && (n.parentId === null || has.has(n.parentId)))
+    return kept.length ? [...nodes, ...kept] : nodes
+  }
+
   // Undo and Redo of one document (outline, plot or the project's settings): the step is applied as an unsaved edit.
   function stepHistory(scope: HistoryScope, direction: 'undo' | 'redo') {
     applyingHistory.current = true
     try {
       if (scope === 'outline') {
         const value = direction === 'undo' ? outlineHistory.undo() : outlineHistory.redo()
-        if (value) commitOutline(value, false)
+        if (value) commitOutline(withWriting(value), false)
       } else if (scope === 'plot') {
         const value = direction === 'undo' ? plotHistory.undo() : plotHistory.redo()
         if (value) commitPlot(value, false)
@@ -750,6 +771,41 @@ export function useWriterWorkspace() {
     const node = freshNode(prev, parentId, kind, patch)
     commitOutline(afterId ? insertAfter(prev, node, afterId, n => n.parentId === parentId) : [...prev, node], true)
     return node.id
+  }
+
+  // The Writer as a bookcase: where the text of a node with no lower level is kept, a hidden free draft made when it is first written (`ownerId` null: the
+  // project's). It is no step of Undo. Returns its id.
+  function addFreeDraft(ownerId: string | null): string {
+    const prev = outlineNodesRef.current
+    const there = prev.find(n => n.freeDraft && n.parentId === ownerId)
+    if (there) return there.id
+    const node = freshNode(prev, ownerId, 'moment', { freeDraft: true, order: -1 })
+    const applying = applyingHistory.current
+    applyingHistory.current = true
+    try { commitOutline([...prev, node], true) } finally { applyingHistory.current = applying }
+    return node.id
+  }
+  // Rows made of written text that was cut (bookcase/draft/): under `parentId`, each with its title and where its text is now (a row that is not a moment keeps it
+  // in a hidden free draft, `momentId`); the free draft the text came from goes. Undo does not go back past it (the text would be left without its rows): the Draft
+  // offers to put the text back as it was. `book`: a book to make first, for the project's own text.
+  function addCut(parentId: string | null, kind: OutlineNodeKind, rows: Array<{ id: string; momentId: string; title: string }>, spentId: string | null, book?: { id: string; title: string; parentId: string | null }): void {
+    let list = outlineNodesRef.current.filter(n => n.id !== spentId)
+    if (book) list = [...list, { ...freshNode(list, book.parentId, 'book', { title: book.title }), id: book.id }]
+    const under = book?.id ?? parentId
+    for (const row of rows) {
+      list = [...list, { ...freshNode(list, under, kind, { title: row.title }), id: row.id }]
+      if (row.momentId !== row.id) list = [...list, { ...freshNode(list, row.id, 'moment', { freeDraft: true, order: -1 }), id: row.momentId }]
+    }
+    commitOutline(list, true)
+    outlineHistory.reset(list)
+  }
+  // The other way: rows whose text was joined again go, and the node they were in keeps it, in the hidden free draft of that id (null: the project's).
+  function joinRows(ownerId: string | null, goneIds: string[], momentId: string): void {
+    const gone = new Set(goneIds)
+    const list = outlineNodesRef.current.filter(n => !gone.has(n.id) && !(n.freeDraft && n.parentId !== null && gone.has(n.parentId)))
+    const next = list.some(n => n.id === momentId) ? list : [...list, { ...freshNode(list, ownerId, 'moment', { freeDraft: true, order: -1 }), id: momentId }]
+    commitOutline(next, true)
+    outlineHistory.reset(next)
   }
 
   // Make chapters (the Draft console, R5): a book with a chapter for each part of the project's free draft, each chapter with a free-draft moment
@@ -1422,7 +1478,7 @@ export function useWriterWorkspace() {
     setProjectHue, setProjectHueRange, setProjectInherit, setPlotHueRange, setPlotInherit,
     loadProjects, createProject, openProject, backToShelves, deleteProject,
     showDash, showProject, openBook, selectChapter, openChapter, showDraft, showPreview, backToBook,
-    addOutlineNode, addBookOfChapters, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto, toggleNodeFlag,
+    addOutlineNode, addFreeDraft, addCut, joinRows, addBookOfChapters, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto, toggleNodeFlag,
 
     plotNodes, plotStatus, plotError, plotSaving: plotSave.saving, plotSaveError: plotSave.error,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,

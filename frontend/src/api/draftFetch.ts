@@ -16,6 +16,17 @@ export async function getChapterDraft(projectId: string, chapterId: string): Pro
   }
 }
 
+// The drafts of several chapters at once, in the order asked for (one with no text yet is empty), for a book on one page.
+export const getDrafts = (projectId: string, chapterIds: string[]): Promise<DraftChapter[]> =>
+  api.get<DraftChapter[]>(`/projects/${encodeURIComponent(projectId)}/drafts?${chapterIds.map(id => `chapter=${encodeURIComponent(id)}`).join('&')}`)
+
+// Written text cut or joined (backend storage/draft_arrange.py): each target's text is made of the pieces named, in order. What is neither in a piece nor said to
+// be left out (a heading that became a title) is refused, so no words are lost; what is on the text goes with it. Answers with the chapters that changed.
+export interface DraftPiece { chapterId: string; momentId: string; start: number; end: number }
+export interface DraftTarget { chapterId: string; momentId: string; pieces: DraftPiece[] }
+export const arrangeDrafts = (projectId: string, targets: DraftTarget[], leftOut: DraftPiece[] = []): Promise<DraftChapter[]> =>
+  api.post<DraftChapter[]>(`/projects/${encodeURIComponent(projectId)}/drafts/arrange`, { targets, leftOut })
+
 export interface WordCounts {
   chapters: Record<string, number>
   books: Record<string, number>

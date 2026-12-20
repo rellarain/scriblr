@@ -6,12 +6,13 @@ from ..deps import get_storage_root
 from ..models import UpsertDraftRequest
 from ..storage import activity, draft_sessions, facet_activity, project_store as store, revision_flags
 from ..storage.schema import DraftChapter, DraftMoment, utcnow
+from ..storage.word_count import count_words
 
 router = APIRouter(prefix="/api/projects/{project_id}/draft/chapter/{chapter_id}", tags=["draft"])
 
 
 def _word_count(body: str) -> int:
-    return len(body.split())
+    return count_words(body)
 
 
 @router.get("", response_model=DraftChapter)

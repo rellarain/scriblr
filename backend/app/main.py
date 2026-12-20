@@ -15,6 +15,7 @@ from .api import (
     calendar,
     character_library,
     draft,
+    drafts,
     exercises,
     export,
     facets,
@@ -195,6 +196,7 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     app.include_router(facets.account_router)
     app.include_router(revision_flags.router)
     app.include_router(marks.router)
+    app.include_router(drafts.router)
     app.include_router(notes.router)
     app.include_router(exercises.router)
     app.include_router(templates.router)

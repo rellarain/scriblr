@@ -1,0 +1,84 @@
+// The Draft tile of the open shelf (bookcase/draft/): the page the writer types on, with the plot beside it, the dots of what is pinned, find, and the cutting of a
+// text into rows. The page is paper in the book's own hue (its BookScope) in the theme's paper ink; what is around it is the shelf's (bookcase.scss).
+
+.wr .bk {
+  .bkDraft { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .bkDTools { flex: 0 0 auto; padding: 6px 8px; select { width: auto; max-width: 130px; min-height: 28px; padding: 2px 6px; font-size: var(--text-small); } }
+  .bkDFind { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 8px 6px; .bkFind { flex: 1 1 110px; } }
+  .bkDFound { min-width: 52px; text-align: center; font-size: var(--text-small); }
+  .bkDFoot { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 4px 10px; font-size: var(--text-small); background: var(--wr-fill-3); > b { flex: 0 1 auto; min-width: 0; } .bkNum { flex: 0 0 auto; white-space: nowrap; } }
+  .bkDHint { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bkDSaid { position: absolute; left: 50%; bottom: 38px; z-index: 12; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 8px 12px; color: var(--on-accent); background: var(--wr-fill-4); box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.45 * var(--shade-k))); animation: bkIn 0.15s both; }
+  .bkSpell { .bkPopList { max-height: 200px; } .bkBtn { justify-content: flex-start; max-width: 100%; overflow: hidden; } }
+
+  // ---------------------------------------------------------------- the paper
+  .bkPaper {
+    --bk-ring: var(--accent); --bk-wash: var(--ov-sink-1); --bk-lift: var(--ov-sink-2); --bk-field: var(--ov-sink-1); --ink: var(--paper-ink);
+    // (The book's own scope says what reads on its accent; the plot's cards and chips keep the shelf's white.)
+    --on-accent: white;
+    position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; color: var(--paper-ink); background: var(--paper);
+    .bkSheet { display: flex; flex-direction: column; gap: 6px; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 24px 34px 40vh; &--side { max-width: 1010px; } }
+    select { width: auto; }
+  }
+  .bkDKick { display: block; font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--paper-label); }
+  .bkDTitle { font-family: Georgia, 'Times New Roman', serif; font-size: 26px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+  .bkDHead { padding: 14px 0 8px; }
+  .bkDAct, .bkDSub { margin: 0; padding: 6px 0 2px; font-size: var(--text-ui); font-weight: 400; color: var(--paper-ink2); b { font-weight: 700; } }
+  .bkDAct { padding: 14px 0 6px; font-size: 15px; border-top: 1px solid var(--paper-line); }
+  .bkDWait { color: var(--paper-label); }
+  .bkDRow--text { padding-bottom: 12px; }
+
+  .bkDRow { position: relative; min-width: 0; scroll-margin-top: 16px; &--side { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 0 28px; align-items: start; } }
+  .bkDRow:is(.bkDrop, .bkDropOver, .bkLit) { outline-offset: 4px; }
+  .bkDMain { position: relative; min-width: 0; }
+  .bkDWrite { position: relative; &[data-empty]::before { content: attr(data-empty); position: absolute; inset: 0 0 auto; pointer-events: none; font-family: var(--wr-pv-font); font-size: var(--wr-pv-size); line-height: var(--wr-pv-line); text-indent: var(--wr-pv-indent); color: var(--paper-label); } &:focus-within::before { opacity: 0.6; } }
+  .bkDLoose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: var(--text-small); background: var(--bk-wash); box-shadow: inset 3px 0 0 var(--accent); > .bkGrow { flex: 1 1 240px; } }
+
+  // The words: the same in the editor and before it is one.
+  .bkProse {
+    outline: none; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--wr-pv-font); font-size: var(--wr-pv-size); font-style: var(--wr-pv-style); font-weight: var(--wr-pv-weight); line-height: var(--wr-pv-line); text-align: var(--wr-pv-align); caret-color: var(--accent);
+    // The caret says where one is: no ring around the whole text.
+    &:focus-visible { outline: none; }
+    // (The app gives every paragraph its own face: here it has the page's.)
+    span, > div { font: inherit; }
+    p { font: inherit; min-height: 1lh; margin: 0; text-indent: var(--wr-pv-indent); }
+    > p + p { margin-top: var(--wr-pv-gap, 0); }
+    p[data-style='heading'] { padding: 10px 0 4px; font-size: 1.2em; font-weight: 700; text-indent: 0; text-align: left; }
+    p[data-style='quote'] { margin-inline: 2em; padding: 4px 0; font-style: italic; text-indent: 0; }
+    hr { height: 2.6em; margin: 0; border: 0; text-align: center; &::after { content: '* * *'; line-height: 2.6em; } &.ProseMirror-selectednode { background: var(--bk-lift); } }
+    ::selection, &::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+  }
+  .ProseMirror-hideselection *::selection { background: transparent; }
+  .bkFound { background: color-mix(in srgb, var(--accent) 26%, transparent); &--on { outline: 2px solid var(--accent); } }
+  .bkMisspelled { text-decoration: underline wavy var(--paper-alert, var(--alert)); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+  .bkDropSentence { background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: 0 0 0 2px var(--accent); }
+
+  // A pin in the margin, in its plotline's own colour.
+  .bkDot { position: absolute; right: calc(-16px - 12px * var(--n, 0)); width: 12px; height: 12px; margin-top: 0.45em; padding: 0; border-radius: 6px; background: var(--c, var(--accent)); box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 2.5px var(--paper-ink); &:hover { transform: scale(1.2); } }
+
+  // ---------------------------------------------------------------- the plot beside it
+  .bkDSide { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 8px; &:empty { display: none; } font-size: var(--text-small); line-height: 16px; }
+  .bkDPoint {
+    --bk-ring: color-mix(in srgb, var(--user-accent) 35%, white); --bk-wash: var(--level-wash-lo); --bk-lift: var(--level-wash);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block: 5px; padding-right: 5px; cursor: grab; touch-action: none; user-select: none;
+    .wrEye { color: inherit; } .bkSq { width: 22px; height: 22px; }
+  }
+  .bkDPointName { flex: 1 1 90px; min-width: 0; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
+  .bkDPin { flex: 1 0 100%; display: flex; align-items: center; gap: 4px; min-width: 0; .bkGrow { min-width: 0; overflow-wrap: anywhere; } .bkIcon { width: 24px; height: 24px; } .bkSerif { font-size: var(--text-small); line-height: 16px; font-style: italic; } &--apart { padding: 5px 5px 5px 9px; background: var(--bk-wash); } }
+  // Narrow: beside becomes under.
+  @container (max-width: 660px) {
+    .bkPaper .bkSheet { padding-inline: 20px 30px; }
+    .bkDRow--side { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .bkDHint { display: none; }
+  }
+  .bkDraft--mini { .bkPaper .bkSheet { gap: 8px; padding: 10px 20px 30vh 12px; } .bkDTitle { font-size: 18px; } .bkDHead { padding: 4px 0; } .bkProse, .bkDWrite::before { font-size: min(var(--wr-pv-size), 15px); } }
+
+  // ---------------------------------------------------------------- cutting
+  .bkCutName { display: block; font: 700 var(--text-small)/24px system-ui, 'Segoe UI', sans-serif; color: var(--paper-label); }
+  .bkCut {
+    display: flex; align-items: center; gap: 8px; width: 100%; height: 22px; font: 700 var(--text-small)/22px system-ui, 'Segoe UI', sans-serif; color: var(--paper-label);
+    &::after { content: ''; flex: 1 1 auto; border-top: 1px dashed var(--paper-line); }
+    span { font: inherit; } &:hover { color: var(--paper-ink); &::after { border-top-color: var(--accent); } }
+    &[aria-pressed='true'] { height: 34px; color: var(--paper-ink); &::after { border-top: 2px solid var(--accent); } }
+  }
+}

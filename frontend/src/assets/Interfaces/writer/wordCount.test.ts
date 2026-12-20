@@ -11,6 +11,10 @@ describe('countWords', () => {
     expect(countWords('')).toBe(0)
     expect(countWords(' \n\t ')).toBe(0)
   })
+
+  it('leaves out what is not a word: a scene break, the mark of a heading, a dash on its own', () => {
+    expect(countWords('# The landing\n\n***\n\nShe went \u2014 at 9 \u2014 ashore.')).toBe(7)
+  })
 })
 
 describe('formatWords', () => {
