@@ -14,7 +14,7 @@ One **global Schedule** for planning and time, used in every interface in place 
 | Phases that move together when one runs late; the plan as it was beside what happened | ClickUp, Asana, Monday |
 | A start apart from a deadline; Today and Upcoming lists | Things |
 
-Next, as for every phase 1 piece: a **mockup**, approved before any code, then a **pre-build interview** on the open questions at the end of this page, then the build in slices.
+The **mockup** was approved on 2026-12-21 (the Design canvas *Schedule: one Schedule for every interface*). The **pre-build interview** followed the same day, three rounds of questions: its answers are folded into this page and listed under Pre-build interview, below. Next: the new pieces drawn in the mockup and approved, then the build in slices, **interface by interface** (roadmap GS3 on).
 
 ## Where it is used, and what it plans
 
@@ -31,18 +31,19 @@ It sets up and runs these plans:
 - **Each project's plan.** Plans are always **kept on the project** and are independent of one another.
 - **The writer's templates.** At the writer level, templates of whole plans and of items are copied into a project when it starts, and template items are copied in later as needed (Library, below).
 - **The pledge across projects.** The writer pledges a range of writing time and shares it out among projects (Pledge, below).
-- **The Office's Project Plan**, on the same six kinds (Other interfaces, below).
+- **The Office's Project Plan**, on the same kinds (Other interfaces, below).
 - **Reading and learning plans.**
 
-## The six kinds
+## The seven kinds
 
-All six stay: **phases, milestones, processes, routines, exercises and tasks**.
+**Phases, milestones, processes, checklists, routines, exercises and tasks.** The six of the interview stay, and **checklists** come back as a seventh (the pre-build interview): a process's tasks are done **in order**, a checklist's **together**, in any order.
 
 | Kind | What it is |
 |---|---|
 | **Phase** | A **container** of items, with an **id of 1 to 3 letters** (DR), a title, a description and a colour. It holds processes and tasks, routines just for it, a word goal and its pace, and three to five **weekly aims**. |
 | **Milestone** | A **narrow strip** dividing a phase, named by its phase's id and two digits for its order in the phase (DR01, DR02), with its estimated or locked date. |
-| **Process** | A collapsible card with its tasks nested in it, done together or in order. |
+| **Process** | A collapsible card with its tasks nested in it, done **in order**. |
+| **Checklist** | A collapsible card with its tasks nested in it, done **together**, in any order. |
 | **Routine** | A collapsible card with its tasks nested in it, that comes back. |
 | **Exercise** | A timed writing exercise (a prompt and its minutes), as built. |
 | **Task** | One thing to do. |
@@ -58,6 +59,19 @@ All six stay: **phases, milestones, processes, routines, exercises and tasks**.
   - An **open phase** has no phase before it. It starts whenever one of its tasks is first completed.
   - A **sequential phase** starts after the milestone of the phase or phases it needs.
 - **Phases can run at the same time**, and phases that do are stacked.
+- **Phases can be copied and put in another order** within their lane.
+- **A phase can repeat** (a revision phase, say): **rounds back to back** (the next round starts when the last one's final milestone is reached, its items fresh), **a set number of rounds**, or **until a goal is met** (a measured goal, such as no revisions left open).
+
+### Lanes in a project
+
+A project's plan has **lanes of its own**, which the writer defines (a book, research, the marketing).
+- **Shared milestones.** Phases in different lanes can **share a milestone**, to show they run together. A milestone is **dragged across to the next lane** to link the lanes and their phases. A shared milestone:
+  - has **one date** for all of them, and moving it moves them together;
+  - is **reached when all are** (every phase sharing it has finished the items before it);
+  - **gates them all**: a phase that starts after it waits for every lane;
+  - is **drawn across** every lane that shares it.
+- **Separate lanes.** A lane can also stand **on its own**, with routines, processes, checklists and tasks done in the project but not tied to the other lanes.
+- **At the writer level**, each project is a **group** with its lanes inside, and it **folds** to one line with its phases end to end.
 
 ### Repeats
 
@@ -125,6 +139,8 @@ The Schedule then shows the pledge in two ways:
 | Night and dusk | Lighter | Darker |
 | Day and dawn | Darker | Lighter |
 
+This is the design system's **emphasis rule** (`colour-zones.md`, the user, 2026-12-21): **emphasised** is darker in Dawn and Day and lighter in Dusk and Night; **de-emphasised** is lighter in Dawn and Day and darker in Dusk and Night.
+
 ## Schedule and timeline together
 
 **Both are always open, one in focus.** The one out of focus is a **narrow banner**:
@@ -133,7 +149,11 @@ The Schedule then shows the pledge in two ways:
 
 **With the schedule in focus**, the timeline is the banner:
 - **Where it sits.** In a wide tile it stands **down the left**, with the weeks as rows. In a tall tile it lies **across the top**, with the weeks as columns.
-- **What it shows.** A simple view of the phases, milestones, processes, routines and tasks, week by week.
+- **What it shows** (the pre-build interview). Week by week, the phases running as **bands** with their **milestone strips**, and inside them **cards**:
+  - processes, routines and checklists are cards with their **tasks nested in them as squares**;
+  - a task on its own is a **square**, smaller than the cards;
+  - all are **rounded rectangles with a 4px radius**;
+  - a square still to do is **emphasised**, a finished one **de-emphasised** (the design system's rule, below).
 
 **With the timeline in focus**, the schedule is the banner. It shows **today's items** and **now and next**.
 
@@ -160,7 +180,7 @@ The focused timeline's direction **follows the tile**: across in a wide one, dow
 **How it is laid out:**
 - **Phases are colour-coded containers** with their items nested in them. Phases that run together are stacked.
 - **Processes and routines inside a phase** stack together or follow in order. Each is a collapsible card. Clicking one **floats it over** the cards beside it to show its tasks.
-- **Lanes:** one lane per project at the writer level, and one per role in the UUI.
+- **Lanes:** a project's own lanes (above), grouped by project and foldable at the writer level; one per role in the UUI.
 - **Past and present:**
   - the past **folds away**;
   - **today can always be found**;
@@ -171,6 +191,10 @@ The focused timeline's direction **follows the tile**: across in a wide one, dow
 - Move items between phases.
 - Stack cards to run together, or chain them to run in order.
 - Link a phase to a milestone, so that it starts there.
+- Drag a milestone across to the next lane to share it.
+- Copy a phase, and put phases in another order within their lane.
+
+**The plan is set up on the focused timeline** (the pre-build interview): phases, milestones, word goals and pace, measured goals, lanes and repeats are all made and changed there, in the phase editor that opens from a phase. Project settings no longer holds the plan.
 
 ### Making things
 
@@ -179,15 +203,19 @@ The focused timeline's direction **follows the tile**: across in a wide one, dow
 2. Then it uses a template or makes something new.
 3. Its project and phase fields default to the phase running at that time.
 
+Phases and milestones are made on the timeline only; the creator shows them greyed (the mockup).
+
 ## The library
 
 The **writer-level library** is kept in the Writer's settings. It holds:
-- processes;
+- processes and checklists;
 - routines and exercises;
 - eventual templates;
 - whole plans.
 
 When a template changes, items **already under way stay as they are**. **Future** ones follow the template as it is set at the writer or the project level.
+
+An item's **expected time is learnt from its template** (the pre-build interview): items from the same template, or with the same title, give the average of their last five times once done three times; until then the typed estimate holds.
 
 ## Tracking and the day's routines
 
@@ -201,11 +229,11 @@ When a template changes, items **already under way stay as they are**. **Future*
 - **Plan today**: pick carried and anytime items and place them.
 - **Wrap up the day.**
 - **Weekly review**: the aims, phase progress, and loose deadlines whose review date has come.
-- **Reminders** before a timed item.
+- **Reminders** before a timed item, **inside the app**: they appear in the top bar, **to the left of the Clock's toggle** (the pre-build interview).
 
 ## Other interfaces
 
-**The Office's Project Plan** maps onto the six kinds:
+**The Office's Project Plan** maps onto the kinds:
 - a **procedure** becomes a phase with milestones;
 - the timeline has **lanes per assignee**;
 - each item's **SLA** is its expected time, so milestones get estimated dates;
@@ -217,21 +245,25 @@ When a template changes, items **already under way stay as they are**. **Future*
 - **Due dates** (book returns, course deadlines) are on the grid and the timeline.
 - **Blocks** (reading sessions, book clubs, study) stay as they are now, made with the same creator.
 
-## Open questions (for the pre-build interview)
+## Pre-build interview (2026-12-21)
 
-**The data:**
-- **What today's checklists become.** In B9, milestones became dated items in a phase's list, processes became reusable lists and exercises became one *Writing exercises* list. Proposed: they go back to milestones, processes and exercises.
-- **The data shape.** This covers the file version, where the writer's library and pledge are kept, and phase ids being unique in a project.
-- **Today's pieces.** It needs deciding what happens to sessions (shifts), revision passes and book goals: whether each becomes a kind, a phase or a goal.
+Three rounds of questions after the mockup was approved. What it settled, beside what is folded in above:
 
-**The creator:**
-- Which kinds a drag on the grid can make. Phases and milestones may be made on the timeline only.
+| Point | Decision |
+|---|---|
+| **B9's lists in the upgrade** | By what they hold: a phase's milestone list becomes **milestone strips**, its items tasks in their stages; an ordered list becomes a **process**; an unordered list stays a **checklist**; *Writing exercises* become **exercises**. |
+| **Writing sessions** | A repeating session becomes a **routine** at its time (regular or irregular), its word target a task inside it; a one-off session becomes a **task** at its time; session templates go into the **library**. |
+| **Revision passes** | **Revision is a phase.** A pass's goals (revisions resolved, words cut or added, chapters read) become the **conditions of its milestones**, and the phase can **repeat** (above). The recipes for phases that come round become phase templates in the library. |
+| **Word goals** | Set on the focused timeline: a project's word goals become its phases' **word goals and pace**, or measured goals; the outline's own book and chapter goals stay on the outline and are read by them. |
+| **Lanes** | A project's own lanes, shared and separate (above); nested and foldable at the writer level. |
+| **Reminders** | Inside the app, to the left of the Clock's toggle. |
+| **Expected time** | Learnt from the item's template (above). |
+| **Rollout** | **Interface by interface**: each interface moves to the new Schedule as soon as its slices are done (the Writer first). |
+| **The banner** | Cards inside the phase bands, with the emphasis rule (above). |
 
-**Measured goals:**
-- **The presets that come with the app**, and how a definition picks its part (a plot category, a book).
-- **How an item's expected time is learnt** from logged activity, and how much activity it needs first.
-
-**Other:**
-- **Reminders in the desktop app:** the computer's notifications or the app's own.
-- **The top bar's strip:** how it sits beside the banners.
-- **The Office:** how its claims, statuses and assignees show on the cards.
+**Settled while planning** (for approval with the new boards of the mockup):
+- The writer's **library and pledge** are kept beside the account, as the writer's project templates already are (`project-templates.json` grows to hold them), not in a project.
+- A measured goal's definition picks its part by **plot category or element** (as drawn), or by **book**; the presets that come with the app are a complete plotline, character, item and place, an outlined, a drafted and a revised chapter, and words written.
+- The Office's cards show the **assignee's initials** and the **status**, with **Claim** in the opened card and the SLA's due time as the card's date.
+- The top bar's **strip** is the schedule banner's *Now and next* (the mockup).
+- A phase's id is suggested from its title's first letters, and kept unique in the project.
