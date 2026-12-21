@@ -18,7 +18,7 @@ import { ColorRange } from '../components/ColorRange'
 import HueSlider from '../assets/Interfaces/writer/HueSlider'
 import { clampHueToWindow, fillColorCss } from '../theme/bookColors'
 import Bookcase from '../assets/Interfaces/writer/bookcase/Bookcase'
-import { ARRANGEMENTS } from '../assets/Interfaces/writer/bookcase/arrangements'
+import { FIRST_ARRANGEMENT } from '../assets/Interfaces/writer/bookcase/arrangements'
 import type { Arrangement } from '../assets/Interfaces/writer/bookcase/columns'
 import OpenShelf from '../assets/Interfaces/writer/bookcase/OpenShelf'
 import { NO_BARS } from '../assets/Interfaces/writer/bookcase/shelfBars'
@@ -85,7 +85,6 @@ function PreviewBookcase({ open }: { open: boolean }) {
 const ONE = (tile: string): Arrangement => ({ cols: [{ w: 1, tiles: [tile] }] })
 // A tile narrow beside the Draft: the same tile, laid out for the room it has.
 const NARROW = (tile: string): Arrangement => ({ cols: [{ w: 1.9, tiles: ['draft'] }, { w: 0.75, tiles: [tile] }] })
-const arranged = (name: string) => ARRANGEMENTS.find(a => a.name === name)!.value
 interface TileView { arrangement: Arrangement; pick?: string; plot?: string; kv?: Record<string, unknown>; press?: string }
 function ShelfCardBody({ w, at }: { w: WriterWorkspace; at: TileView }) {
   const [ref, size] = useContainerSize<HTMLDivElement>({ width: 1180, height: 700 })
@@ -602,8 +601,8 @@ const TILE_VIEWS: Record<string, Record<string, TileView>> = {
     narrow: { arrangement: NARROW('outline'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.outlineView': 'shelf' } },
   },
   draft: {
-    write: { arrangement: arranged('Drafting'), pick: FIXTURE_IDS.chapter },
-    read: { arrangement: arranged('Reading'), pick: FIXTURE_IDS.chapter, press: '.bkSeg[aria-label="Arrangements"] button:nth-child(4)' },
+    write: { arrangement: FIRST_ARRANGEMENT, pick: FIXTURE_IDS.chapter },
+    read: { arrangement: { cols: [{ w: 1.8, tiles: ['draft'] }, { w: 0.6, tiles: ['scratch'] }] }, pick: FIXTURE_IDS.chapter, press: '.bkDTools button[aria-label="Book page"]' },
   },
   settings: { page: { arrangement: ONE('settings') } },
 }

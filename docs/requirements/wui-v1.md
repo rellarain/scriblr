@@ -292,7 +292,7 @@ The user's word, after the bookcase was turned on: "remove the max and min funct
 |---|---|
 | **No project open** | One tile, **Schedule** (the week's sessions and due dates, every project's checklists, the goals and their chart, the activity), and on its right the projects' shelves stacked, in a column dragged wider or narrower and put in order by dragging. Under them, + Project (with or without a template). |
 | **A project open** | Its shelf grows into the open shelf; the others slide away to the right, where neither the keyboard nor the pointer reaches them. The Schedule is one narrow column with everything it has, for this project (see One size for every tile). The column can be hidden. |
-| **Help and Settings** | Two buttons in a **rail at the far right**, past the shelves, whether a project is open or not. Each opens as **one column** beside the shelves. In a small window the Schedule steps aside while one is open beside a project. |
+| **Help and Settings** | Two buttons in a **rail at the far right**, past the shelves, whether a project is open or not, under **Close Writer** (one interface at a time, `shell-v1.md`, Round 4). Each opens as **one column** beside the shelves. In a small window the Schedule steps aside while one is open beside a project. |
 | **Writer settings** | The pen name (the User panel's; used in exports and shown on the shelves) and the project templates: the plan, the plot tree, the outline's shape, the formatting and the settings. The readers list waits for real readers. |
 | **Closing a project** | An X on the open shelf. |
 | **Motion** | About 0.4 s, one soft movement; the tiles slide as well. It follows the system's reduced motion. |
@@ -302,8 +302,8 @@ The user's word, after the bookcase was turned on: "remove the max and min funct
 | Part | Decision |
 |---|---|
 | **A closed shelf, top to bottom** | The draft's bar (words against the goal; in the alert colour past it); the plot's bar, **a segment for each plotline** in its hue, filling as its plotpoints are assigned; the title, pen name and number of books; the series dividers and the spines. Each opens its own component; a spine opens that book. The last arrangement comes back. |
-| **Open** | The two bars, then the title, **search**, the arrangements, Undo, Redo, Save and Close, then the tiles: **Project settings, Outline, Plot, Draft, Scratchpad**, each out or hidden, the same at every size. A hidden one is a square button in the left rail, and comes back beside the tile last worked in. |
-| **Arrangements** | Plotting, Outlining, Drafting and Reading, and the writer's own; the arrangement is kept for each project. |
+| **Open** | The two bars, then the title, **search**, Undo, Redo, Save and Close (one line), then the tiles: **Project settings, Outline, Plot, Draft, Scratchpad**, each out or hidden, the same at every size. A hidden one is a square button in the left rail, and comes back beside the tile last worked in. |
+| **Arrangements** | None to choose from (taken out 2026-12-20, the user's word: "redundant"): each project keeps its tiles as they were left; a new one starts with the Outline, the Draft and the Plot. |
 | **Following** | The Draft follows the Outline's choice; the Plot shows the plotlines that do not touch it unfilled. |
 | **Search** | One box over the plot, the outline, the draft and the notes and revisions; a result opens its place. |
 

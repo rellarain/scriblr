@@ -1,12 +1,12 @@
 import { Suspense, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { MinimizeIcon, OpenHereIcon } from '../assets/icons'
-import { ReaderNavContext, type ReaderNav } from '../assets/Interfaces/reader/readerNav'
+import { ExpandIcon } from '../assets/icons'
 import { useStoredState } from '../assets/Interfaces/writer/storage'
 import TileArea, { type AreaTile } from '../components/tiles/TileArea'
 import type { SplitNode } from '../components/tiles/splitTree'
 import type { MainInterface } from '../interfaceShellTypes'
-import { shownInterfaces, useOpenInterfaces, type InterfaceId } from './interfaces'
+import { InterfaceCloseContext } from './interfaceClose'
+import { shownInterfaces, type InterfaceId } from './interfaces'
 import LearningMini from './minis/LearningMini'
 import { MiniSummary } from './minis/miniSlot'
 import ReaderMini from './minis/ReaderMini'
@@ -26,14 +26,12 @@ export const INTERFACES_GRID = 'shell.interfaces'
 
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`)
 
-// The centre (the shell round, SH2; tiles since the shell's round 2, SR6 and SR7: shell-v1.md): every interface the account's plan opens (one it
-// does not open is hidden), each a tile as a console's are, filling the height under the header. The centre never scrolls: each interface scrolls
-// inside its tile. A tile is dragged by its title bar beside, over or under another and resized by the dividers, the layout kept per user.
-// Each interface has three states, window-style buttons in its title bar:
-// - minimized (All Interfaces, `/`): its preview (the mini), its line about itself in the title bar; Open here, Maximize;
-// - open here: the whole interface in its tile, beside the others (several at once, kept per user); Minimize, Maximize;
-// - maximized: the centre to itself, at its address (`/write`, `/read`, `/learn`, `/welcome`; a link to one opens it so); Minimize, Restore.
-// The others stay mounted out of sight while one is maximized, so an interface open here is as it was when the layout comes back.
+// The centre (the shell round, SH2; tiles since the shell's round 2, SR6; one at a time since 2026-12-20, the user's word: shell-v1.md).
+// - Nothing open (All Interfaces, `/`): every interface the account's plan opens (one it does not open is hidden) is a tile as a console's are, its
+//   preview (the mini) under a title bar with its line about itself, dragged beside, over or under another and resized by the dividers, the
+//   layout kept per user. Its title bar's Open (or a press on the preview's own way in) opens it.
+// - One open: that interface alone fills the centre at its address (`/write`, `/read`, `/learn`, `/welcome`; a link to one opens it so), with no
+//   title bar of the shell's. It closes from its own close button (interfaceClose.tsx), back to All Interfaces. The Reader keeps the page it was on.
 function InterfaceTiles({ pages, full, onOpenProject }: {
   pages: readonly MainInterface[]
   // Each interface whole (the Reader and Learning load when first shown).
@@ -43,77 +41,57 @@ function InterfaceTiles({ pages, full, onOpenProject }: {
   const location = useLocation()
   const navigate = useNavigate()
   const view = viewOf(location.pathname)
-  const maximized: InterfaceId | null = view === 'home' ? null : view
-  const [open, setOpen] = useOpenInterfaces()
-  const setOpenOne = (id: InterfaceId, on: boolean) => setOpen(prev => (on ? [...prev.filter(x => x !== id), id] : prev.filter(x => x !== id)))
+  const shown = shownInterfaces(pages)
+  const opened = view === 'home' ? null : shown.find(i => i.id === view) ?? null
 
-  // The Reader's pages are addresses (RUI.tsx): open in its tile it keeps its own (kept per user), so working in it never maximizes it.
+  // The Reader's pages are addresses (RUI.tsx): the page it was on when it closed is where it opens again (kept per user).
   const [readerPath, setReaderPath] = useStoredState<string>('scriblr.shell.reader.path', MAIN_PATH.reader)
-  const readerNav = useMemo<ReaderNav>(() => ({ pathname: readerPath, navigate: to => setReaderPath(to) }), [readerPath, setReaderPath])
-
-  // Maximize goes to the interface's address (the Reader, open in its tile, to the page it is on); Restore back to All Interfaces (the Reader
-  // keeping the page it was on).
-  function maximize(id: InterfaceId | null) {
-    if (id === null) {
-      if (maximized === 'reader' && under(location.pathname, MAIN_PATH.reader)) setReaderPath(location.pathname)
-      navigate('/')
-    } else {
-      navigate(id === 'reader' && open.includes('reader') && under(readerPath, MAIN_PATH.reader) ? readerPath : VIEW_PATH[id])
-    }
-  }
-  function minimize(id: InterfaceId) {
-    setOpenOne(id, false)
-    if (maximized === id) maximize(null)
-  }
+  const open = (id: InterfaceId) => navigate(id === 'reader' && under(readerPath, MAIN_PATH.reader) ? readerPath : VIEW_PATH[id])
+  const close = useCallback(() => {
+    if (view === 'reader' && under(location.pathname, MAIN_PATH.reader)) setReaderPath(location.pathname)
+    navigate('/')
+  }, [view, location.pathname, setReaderPath, navigate])
+  const closing = useMemo(() => (opened ? { title: opened.title, close } : null), [opened, close])
 
   // Each mini's line about itself, for its title bar.
   const [summaries, setSummaries] = useState<Partial<Record<string, string>>>({})
   const report = useCallback((id: string, summary: string | undefined) => setSummaries(prev => (prev[id] === summary ? prev : { ...prev, [id]: summary })), [])
-  const minis: Record<InterfaceId, ReactNode> = {
-    reader: <ReaderMini onExpand={() => maximize('reader')} />,
-    welcome: <WelcomeMini />,
-    learning: <LearningMini onExpand={() => maximize('learning')} />,
-    writer: <WriterMini onOpenProject={onOpenProject} />,
+
+  if (opened) {
+    return (
+      <main className={`shellHome shellOne shellOne--${opened.id}`} aria-label={opened.title}>
+        <InterfaceCloseContext.Provider value={closing}>
+          <Suspense fallback={null}>{full[opened.id]}</Suspense>
+        </InterfaceCloseContext.Provider>
+      </main>
+    )
   }
 
-  const tiles: AreaTile[] = shownInterfaces(pages).map(({ id, title, Icon }) => {
-    const whole = maximized === id || open.includes(id)
-    let body: ReactNode = minis[id]
-    if (whole) {
-      body = <Suspense fallback={null}>{full[id]}</Suspense>
-      // (always wrapped, so maximizing it does not mount it afresh: maximized, it has no address of its own)
-      if (id === 'reader') body = <ReaderNavContext.Provider value={maximized === 'reader' ? null : readerNav}>{body}</ReaderNavContext.Provider>
-    }
-    return {
-      id,
-      title,
-      Icon,
-      maximizable: true,
-      className: `shellIface shellIface--${id}${whole ? ' shellIface--whole' : ''}`,
-      bodyClassName: whole ? 'shellIfaceBody shellIfaceBody--whole' : 'shellIfaceBody',
-      titleExtras: (
-        <>
-          <span className="shellIfaceSummary">{whole ? '' : summaries[id] ?? ''}</span>
-          {whole ? (
-            <button type="button" className="gtTitleBtn" aria-label={`Minimize ${title}`} title="Minimize" onClick={() => minimize(id)}>
-              <MinimizeIcon size={16} />
-            </button>
-          ) : (
-            <button type="button" className="gtTitleBtn" aria-label={`Open ${title} here`} title="Open here" onClick={() => setOpenOne(id, true)}>
-              <OpenHereIcon size={16} />
-            </button>
-          )}
-        </>
-      ),
-      children: body,
-    }
-  })
+  const minis: Record<InterfaceId, ReactNode> = {
+    reader: <ReaderMini onExpand={() => open('reader')} />,
+    welcome: <WelcomeMini />,
+    learning: <LearningMini onExpand={() => open('learning')} />,
+    writer: <WriterMini onOpenProject={onOpenProject} />,
+  }
+  const tiles: AreaTile[] = shown.map(({ id, title, Icon }) => ({
+    id,
+    title,
+    Icon,
+    className: `shellIface shellIface--${id}`,
+    bodyClassName: 'shellIfaceBody',
+    titleExtras: (
+      <>
+        <span className="shellIfaceSummary">{summaries[id] ?? ''}</span>
+        <button type="button" className="gtTitleBtn" aria-label={`Open ${title}`} title={`Open ${title}`} onClick={() => open(id)}><ExpandIcon size={16} /></button>
+      </>
+    ),
+    children: minis[id],
+  }))
   return (
-    <main className="shellHome" aria-label={maximized ? `${tiles.find(t => t.id === maximized)?.title ?? ''}, maximized` : 'All Interfaces'}>
+    <main className="shellHome" aria-label="All Interfaces">
       <MiniSummary.Provider value={report}>
         <TileArea
           gridId={INTERFACES_GRID} label="Interfaces" tiles={tiles} defaultTree={INTERFACES_TREE} iconSize={16} gutter={8}
-          maximized={maximized} onMaximizedChange={id => maximize(id as InterfaceId | null)} keepMounted
         />
       </MiniSummary.Provider>
     </main>

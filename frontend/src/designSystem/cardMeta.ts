@@ -6,7 +6,7 @@ export interface CardMeta { id: string; dir: string; title: string; group: strin
 export const CARD_META: CardMeta[] = [
   {
     id: 'bookcase', dir: 'Bookcase', title: 'Bookcase: the Schedule, the shelves and the open shelf', group: 'Writer', height: 760,
-    summary: 'The whole Writer: the Schedule with every project a shelf beside it (its draft bar, its plot bar, its books as spines), Help and the writer’s settings in the rail at the right, and a project open over the bookcase: its bars, its arrangements, and its tiles to drag, resize and put away, each the same at every size.',
+    summary: 'The whole Writer: the Schedule with every project a shelf beside it (its draft bar, its plot bar, its books as spines), Help and the writer’s settings in the rail at the right, and a project open over the bookcase: its bars and its tiles to drag, resize and put away, each the same at every size.',
   },
   {
     id: 'plot-tile', dir: 'PlotTile', title: 'Plot: the tree, the node and the threads', group: 'Writer', height: 720,
@@ -110,7 +110,7 @@ export const CARD_META: CardMeta[] = [
   },
   {
     id: 'app-shell', dir: 'AppShell', title: 'App shell: the UUI bar, the rails, All Interfaces and the drawer', group: 'Shell', height: 640,
-    summary: 'The whole app: the UUI bar (the user card, the Clock and the Schedule strip), HUI\'s and AUI\'s rails with their panels, and the Writer maximized in its frame (Restore goes back to All Interfaces).',
+    summary: 'The whole app: the UUI bar (the user card, the Clock and the Schedule strip), HUI\'s and AUI\'s rails with their panels, and the Writer open on its own (its close button, at the top of its rail, goes back to All Interfaces).',
   },
   {
     id: 'sky-toggle', dir: 'SkyToggle', title: 'Sky toggle', group: 'Shell', height: 110,

@@ -17,7 +17,7 @@ npx vitest run            # includes the contrast audit and the design-system te
 
 ## Add a tile to the shelf
 
-A tile is an entry in the list in `bookcase/OpenShelf.tsx` (its id, title, icon and body, the same at every size), with its place in each of the four arrangements (`arrangements.ts`). Think twice: every column keeps 240px at least (`TILE_MIN`, `columns.ts`), and five is what fits.
+A tile is an entry in the list in `bookcase/OpenShelf.tsx` (its id, title, icon and body, the same at every size), and in the first arrangement a new project has (`arrangements.ts`) if it belongs there. Think twice: every column keeps 240px at least (`TILE_MIN`, `columns.ts`), and five is what fits.
 
 ## Add a tile or a tab outside the Writer
 

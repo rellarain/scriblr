@@ -26,6 +26,7 @@ import { loadBook, loadReader, useReader } from './reader/readerStore'
 import './reader/reader.scss'
 import HelpTile from '../../components/help/HelpTile'
 import { HELP_TARGETS } from '../../channels/helpTargets'
+import { CloseInterfaceButton } from '../../shell/interfaceClose'
 
 // The Reader (RUI): four pages that open one from the next, as the Writer's levels do. The Nook (home) holds the Reader's own things (the Stack,
 // the Journal, Analytics, the Feed); the Library the shelves and the catalog; the Book one book and its cover; Pages reads it. The earlier
@@ -122,6 +123,7 @@ function RUI() {
         const Icon = PAGE_ICON[page]
         return <button key={page} type="button" className="rdIconBtn" aria-label={`Open ${PAGE_LABEL[page]}`} title={`Open ${PAGE_LABEL[page]}`} onClick={() => go(page)}><Icon size={20} /></button>
       })}
+      <CloseInterfaceButton className="rdIconBtn" size={20} />
     </>
   )
 

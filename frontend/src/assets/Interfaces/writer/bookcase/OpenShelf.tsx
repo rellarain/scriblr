@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PlanItem } from '../../../../lib/facets'
-import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, PlusIcon, SearchIcon, TrashIcon } from '../../../icons'
+import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, SearchIcon } from '../../../icons'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
-import { ARRANGEMENTS, type ShelfTileId } from './arrangements'
-import { isShown, type Arrangement } from './columns'
+import type { ShelfTileId } from './arrangements'
+import { isShown } from './columns'
 import type { CutAsk } from './draft/cutText'
 import { DraftsProvider, useDraftsHold } from './draft/DraftsProvider'
 import DraftTile, { type DraftView, type ShowWords } from './draft/DraftTile'
@@ -25,9 +25,6 @@ import { useArrangement } from './useArrangement'
 
 const METERS_H = 46
 const BAR_H = 40
-// Under this width the bar's tools go on a second line, so the title and Close always show.
-const SLIM_UNDER = 700
-const SLIM_H = 78
 const PAD = 8
 const WARN_H = 40
 const RAIL_W = 32
@@ -53,7 +50,7 @@ function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { o
   )
 }
 
-// The project that is open: its two bars, its title with the arrangements, Save and Close, and its tiles. The ones put away are the square buttons at
+// The project that is open: its two bars, its title with search, Save and Close, and its tiles (each project's arrangement of them kept as it was left). The ones put away are the square buttons at
 // its left.
 export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, onExercise, children }: {
   w: WriterWorkspace
@@ -70,9 +67,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   children?: ReactNode
 }) {
   const title = w.activeProject?.title ?? 'Project'
-  const slim = width < SLIM_UNDER
   const [warned, setWarned] = useState(w.warnings.length > 0)
-  const room = { width: Math.max(0, width - RAIL_W - 3 * PAD), height: Math.max(0, height - METERS_H - (slim ? SLIM_H : BAR_H) - (warned ? WARN_H : 0) - 2 * PAD) }
+  const room = { width: Math.max(0, width - RAIL_W - 3 * PAD), height: Math.max(0, height - METERS_H - BAR_H - (warned ? WARN_H : 0) - 2 * PAD) }
   const [last, setLast] = useState<ShelfTileId>('outline')
   const arrange = useArrangement(w.activeProjectId!, last)
   // A text being cut into rows, and the Draft's page alone (it then has the whole shelf).
@@ -80,7 +76,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   const [quietOn, setQuietOn] = useState(false)
   const quiet = quietOn && isShown(arrange.value, 'draft')
   const setQuiet = useCallback((on: boolean) => { onQuiet(on); setQuietOn(on) }, [onQuiet])
-  // How the draft shows: the arrangements Drafting and Reading say it too.
+  // How the draft shows.
   const [view, setView] = useState<DraftView>('write')
   const [words, setWords] = useState<ShowWords | null>(null)
   const [jotted, setJotted] = useState<{ tab: 'notes' | 'revisions'; id?: string; n: number } | null>(null)
@@ -93,7 +89,6 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   const live = useMemo<ShelfBars>(() => ({ ...bars, plotlines: plotlineBars(w.plotNodes) }), [bars, w.plotNodes])
   // A tile shown (and, while the Draft's page is alone, the rest come back for it).
   const show = (id: ShelfTileId) => { if (quiet && id !== 'draft') setQuiet(false); arrange.show(id) }
-  const apply = (value: Arrangement) => { if (quiet) setQuiet(false); arrange.set(value) }
 
   // What the tiles are given: a chapter opened from one of them is chosen, and its draft shows.
   const shelf: WriterWorkspace = { ...w, openChapter: id => { w.pickOutline(id); if (!isShown(arrange.value, 'draft')) show('draft') } }
@@ -139,20 +134,10 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     <AssignProvider w={w}>
     <div className="bkOpen" data-level="project">
       <Meters bars={live} projectHue={w.projectHue} onDraft={() => show('draft')} onPlot={() => show('plot')} />
-      <div className={slim ? 'bkBar bkBar--slim' : 'bkBar'}>
+      <div className="bkBar">
         <button type="button" className="bkBarName" title="Project settings" aria-label={`${title}: project settings`} onClick={() => show('settings')}>{title}</button>
         <span className="bkBarPen">{pen}</span>
         <span className="bkBarSpace" />
-        <div className="bkSeg" role="group" aria-label="Arrangements">
-          {ARRANGEMENTS.map(a => <button key={a.name} type="button" onClick={() => { apply(a.value); if (a.name === 'Reading') setView('book'); else if (a.name === 'Drafting') setView('write') }}>{a.name}</button>)}
-          {arrange.mine.map(a => (
-            <span key={a.name} className="bkSegOwn">
-              <button type="button" onClick={() => apply(a.value)}>{a.name}</button>
-              <button type="button" className="bkSegDrop" aria-label={`Delete the arrangement ${a.name}`} title="Delete this arrangement" onClick={() => arrange.forget(a.name)}><TrashIcon size={12} /></button>
-            </span>
-          ))}
-          <button type="button" aria-label="Save this arrangement" title="Save this arrangement" onClick={arrange.keep}><PlusIcon size={14} /></button>
-        </div>
         <button type="button" className="bkIcon" aria-expanded={searching} aria-label="Search the project" title="Search the project (Ctrl+Shift+F)" onClick={() => setSearching(s => !s)}><SearchIcon size={16} /></button>
         <ShelfSave w={w} scope={SCOPE[last]} />
         <button type="button" className="bkIcon bkBarClose" aria-label="Close the project" title="Close the project" onClick={onClose}><CloseIcon size={18} /></button>
@@ -168,7 +153,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
             tiles={tiles} arrangement={arrange.value} width={room.width} height={room.height} whole={quiet ? 'draft' : null}
             onChange={arrange.set} onHide={id => { if (quiet) setQuiet(false); arrange.hide(id) }} onFocusTile={id => setLast(id as ShelfTileId)}
           >
-            <p className="bkNote">Every component is put away. Open one from the buttons on the left, or choose an arrangement above.</p>
+            <p className="bkNote">Every component is put away. Open one from the buttons on the left.</p>
           </ShelfTiles>
         </div>
         {searching && <ShelfSearch w={shelf} onOpen={openFound} onClose={() => setSearching(false)} />}

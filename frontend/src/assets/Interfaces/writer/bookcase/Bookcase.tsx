@@ -12,6 +12,7 @@ import Schedule from './schedule/Schedule'
 import { planStore } from '../schedule/planStore'
 import { useTemplates } from './useTemplates'
 import WriterSettings from './WriterSettings'
+import { CloseInterfaceButton } from '../../../../shell/interfaceClose'
 import BookScope from '../BookScope'
 import { shelfGroups } from '../outlineTree'
 import { useStoredState } from '../storage'
@@ -210,6 +211,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
       )}
       {said && <p className="bkSaid" role="status">{said}</p>}
       <nav className="bkSide" style={at(frame.rail)} aria-label="Writer">
+        <CloseInterfaceButton className="bkRailBtn bkSideClose" />
         {sides.map(s => <button key={s.id} type="button" className="bkRailBtn" aria-pressed={beside?.id === s.id} aria-label={s.title} title={s.title} onClick={() => setSide(side === s.id ? null : s.id)}><s.Icon size={18} /></button>)}
         {open && <button type="button" className="bkRailBtn bkSideCase" aria-pressed={!frame.scheduleHidden} aria-label={caseLabel} title={caseLabel} onClick={toggleCase}><CalendarIcon size={18} /></button>}
       </nav>

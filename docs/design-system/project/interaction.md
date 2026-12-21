@@ -6,7 +6,7 @@ How the Writer responds. The rule behind all of it: **everything you can do with
 
 A project opens by its shelf growing over the bookcase, and closes with the X on its bar. The Schedule stands beside the open project, and Help and the writer's settings open as one column beside whatever is there, from the rail at the far right, one at a time.
 
-Each part of a mini shelf opens its own component at full size (the draft's bar the Draft, the plot's bar the Plot, the title the settings, a spine the book), and the last arrangement of each project comes back with it.
+Each part of a mini shelf opens its own component at full size (the draft's bar the Draft, the plot's bar the Plot, the title the settings, a spine the book), and each project's tiles come back as they were left.
 
 A tile of the open shelf is out or *hidden* ([Bookcase](components/Bookcase/README.md)), and has everything it has at any width: made narrow, it lays itself out again. What is chosen in the Outline is what the Draft shows and what the Plot measures against.
 

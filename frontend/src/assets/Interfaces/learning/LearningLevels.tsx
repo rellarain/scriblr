@@ -13,6 +13,7 @@ import { loadLearning, useLearning } from './learningStore'
 import { useLearningState } from './useLearningState'
 import { useActivityTime } from './useActivityTime'
 import { learningFor, useAccount } from '../../../account/accountStore'
+import { CloseInterfaceButton } from '../../../shell/interfaceClose'
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
@@ -37,7 +38,7 @@ function LearningLevels({ startAt }: { startAt?: LearningPath }) {
   if (data.status === 'ready' && data.training) return <ReadyLevels training={data.training} actionError={data.actionError} startAt={startAt} />
   return (
     <div className="wrLevels lrLevels lrLevels--focus-desk">
-      <LevelPanel level="desk" size="max" title="Learning Desk" onPromote={() => {}} onSetSize={() => {}}>
+      <LevelPanel level="desk" size="max" title="Learning Desk" headerExtras={<CloseInterfaceButton className="wrTabBtn lrClose" />} onPromote={() => {}} onSetSize={() => {}}>
         {data.status === 'error'
           ? (
             <div className="lrStatus" role="alert">
@@ -86,13 +87,15 @@ function ReadyLevels({ training: all, actionError, startAt }: { training: Traini
   const articleTab = useLearningTabs('article', course && lesson && article ? articleTabs(t, course, lesson.id, article) : null, sizes.article ?? 'min')
 
   const sizeOf = (level: LearningLevel) => sizes[level] ?? 'min'
+  // The level in focus (the main panel, on the right) has the button that closes Learning at its header's end.
+  const withClose = (level: LearningLevel, extras: ReactNode): ReactNode => (level === focus ? <>{extras}<CloseInterfaceButton className="wrTabBtn lrClose" /></> : extras)
 
   function panel(level: LearningLevel): ReactNode {
     const size = sizeOf(level)
     switch (level) {
       case 'desk':
         return (
-          <LevelPanel key={level} level={level} size={size} title="Learning Desk" headerExtras={desk.headerExtras} onPromote={t.showDesk} onSetSize={t.setSize(level)}
+          <LevelPanel key={level} level={level} size={size} title="Learning Desk" headerExtras={withClose(level, desk.headerExtras)} onPromote={t.showDesk} onSetSize={t.setSize(level)}
             minBody={<MinBody level="desk" line={deskLine(t)} />}>
             {actionError && <p className="wrError" role="alert">{actionError}</p>}
             {desk.body}
@@ -100,28 +103,28 @@ function ReadyLevels({ training: all, actionError, startAt }: { training: Traini
         )
       case 'course':
         return (
-          <LevelPanel key={level} level={level} size={size} title={course?.title ?? 'Course'} hue={hue} headerExtras={courseTab.headerExtras} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
+          <LevelPanel key={level} level={level} size={size} title={course?.title ?? 'Course'} hue={hue} headerExtras={withClose(level, courseTab.headerExtras)} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
             minBody={<MinBody level="course" line={course ? courseLine(t, course) : ''} />}>
             {courseTab.body}
           </LevelPanel>
         )
       case 'module':
         return (
-          <LevelPanel key={level} level={level} size={size} title={mod?.title ?? 'Module'} hue={hue} headerExtras={moduleTab.headerExtras} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
+          <LevelPanel key={level} level={level} size={size} title={mod?.title ?? 'Module'} hue={hue} headerExtras={withClose(level, moduleTab.headerExtras)} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
             minBody={<MinBody level="module" line={`${plural(mod?.lessons.length ?? 0, 'lesson')} and ${plural(mod?.tests.length ?? 0, 'test')}.`} />}>
             {moduleTab.body}
           </LevelPanel>
         )
       case 'lesson':
         return (
-          <LevelPanel key={level} level={level} size={size} title={lesson?.title ?? 'Lesson'} hue={hue} headerExtras={lessonTab.headerExtras} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
+          <LevelPanel key={level} level={level} size={size} title={lesson?.title ?? 'Lesson'} hue={hue} headerExtras={withClose(level, lessonTab.headerExtras)} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
             minBody={<MinBody level="lesson" line={`${plural(lesson?.articles.length ?? 0, 'article')} and ${plural(lesson?.quizzes.length ?? 0, 'quiz')}.`} />}>
             {lessonTab.body}
           </LevelPanel>
         )
       case 'article':
         return (
-          <LevelPanel key={level} level={level} size={size} title={article?.title ?? 'Article'} hue={hue} headerExtras={articleTab.headerExtras} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
+          <LevelPanel key={level} level={level} size={size} title={article?.title ?? 'Article'} hue={hue} headerExtras={withClose(level, articleTab.headerExtras)} onPromote={() => t.promote(level)} onSetSize={t.setSize(level)}
             minBody={<MinBody level="article" line={`${plural(article?.practice?.checks.length ?? 0, 'practice check')}.`} />}>
             {articleTab.body}
           </LevelPanel>

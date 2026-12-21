@@ -11,7 +11,7 @@ import HUI from './assets/Interfaces/HUI'
 import ShellBar from './shell/ShellBar'
 import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
 import InterfaceTiles from './shell/InterfaceTiles'
-import { MAIN_PATH, VIEW_PATH, redirectOf, viewOf } from './shell/routes'
+import { MAIN_PATH, redirectOf, viewOf } from './shell/routes'
 import HuiRail from './shell/HuiRail'
 import AuiRail from './shell/AuiRail'
 import PanelResize from './shell/PanelResize'
@@ -226,7 +226,7 @@ function App() {
 
   return (
     <div className="uiShell">
-      <ShellBar view={view} pages={pages} onInterface={id => navigate(VIEW_PATH[id])} currentUser={currentUser} drawer={drawer} onDrawer={toggleDrawer} />
+      <ShellBar currentUser={currentUser} drawer={drawer} onDrawer={toggleDrawer} />
       <div className="shellBody">
         {sides.left.map(id => unit(id, 'left'))}
         <div className="shellCentre">

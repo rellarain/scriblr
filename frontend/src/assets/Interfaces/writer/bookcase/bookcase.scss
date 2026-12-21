@@ -113,14 +113,6 @@
   .bkBar {
     --cluster-bg: var(--level-wash-lo);
     flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 12px; background: var(--wr-fill-3);
-    // Narrow: the title and Close on one line, the tools under them.
-    &--slim {
-      height: 78px; flex-wrap: wrap; align-content: center; row-gap: 4px;
-      > * { order: 2; }
-      .bkBarName { order: 0; flex: 1 1 calc(100% - 46px); max-width: calc(100% - 46px); }
-      .bkBarClose { order: 1; }
-      .bkBarPen, .bkBarSpace { display: none; }
-    }
   }
   // The Save component on the bar, as in a level's header: 30 by 30 buttons on the bar's wash; unsaved work wears the user's accent.
   .bkBar .saveCluster {
@@ -140,7 +132,6 @@
     flex: 0 0 auto; display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-button); background: var(--bk-wash);
     button { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 9px; border-radius: 3px; font-size: var(--text-small); font-weight: 700; white-space: nowrap; &:hover { background: var(--bk-lift); } &[aria-pressed='true'] { background: var(--user-accent); color: var(--user-on-accent); } }
   }
-  .bkSegOwn { display: inline-flex; .bkSegDrop { padding: 0 5px; opacity: 0; &:focus-visible { opacity: 1; } } &:hover .bkSegDrop { opacity: 1; } }
   .bkWork { position: relative; flex: 1 1 auto; min-height: 0; animation: bkIn 0.3s 0.12s both; }
   .bkRail { position: absolute; left: 8px; top: 8px; width: 32px; display: flex; flex-direction: column; gap: 4px; }
   .bkRailBtn { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; background: var(--bk-wash); &:hover { background: var(--bk-lift); } &[aria-pressed='true'] { background: var(--user-accent); color: var(--user-on-accent); } }
@@ -167,6 +158,8 @@
   // ---------------------------------------------------------------- the rail at the far right, and its console
   .bkSide { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 2px; background: var(--surface-raised); }
   .bkSideCase { margin-top: auto; }
+  // Closing the Writer (back to All Interfaces) is the rail's first button, set apart from Help and Settings under it.
+  .bkSideClose { margin-bottom: 6px; }
   .bkConsole { position: absolute; z-index: 5; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-side); animation: bkIn 0.2s both; }
 
   .bkSaid { position: absolute; z-index: 9; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 14px; background: var(--user-accent); color: var(--user-on-accent); font-weight: 700; animation: bkIn 0.2s both; }

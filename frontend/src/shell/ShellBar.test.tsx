@@ -32,7 +32,6 @@ function Harness() {
   return (
     <MemoryRouter>
       <ShellBar
-        view="learning"
         currentUser={{ displayName: 'Mara Quill', orgId: 'ORG-1', role: 'user' }}
         drawer={drawer} onDrawer={kind => setDrawer(open => (open === kind ? null : kind))}
       />
@@ -71,16 +70,9 @@ describe('the UUI bar (the shell round)', () => {
     expect(screen.queryByRole('button', { name: /^Admin/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Helper/ })).toBeNull()
   })
-  it('shows a button for each interface while one is maximized, the one shown pressed, to switch (SR7)', () => {
-    const onInterface = vi.fn()
-    const user = { displayName: 'Mara Quill', orgId: 'ORG-1', role: 'user' as const }
-    const { rerender } = render(<MemoryRouter><ShellBar view="home" pages={['writer', 'learning']} onInterface={onInterface} currentUser={user} drawer={null} onDrawer={() => {}} /></MemoryRouter>)
+  it('has nothing for the interfaces: each closes from its own button', () => {
+    render(<MemoryRouter><ShellBar currentUser={{ displayName: 'Mara Quill', orgId: 'ORG-1', role: 'user' }} drawer={null} onDrawer={() => {}} /></MemoryRouter>)
     expect(screen.queryByRole('group', { name: /^Interfaces/ })).toBeNull()
-    rerender(<MemoryRouter><ShellBar view="learning" pages={['writer', 'learning']} onInterface={onInterface} currentUser={user} drawer={null} onDrawer={() => {}} /></MemoryRouter>)
-    const group = screen.getByRole('group', { name: 'Interfaces: one is maximized' })
-    const buttons = [...group.querySelectorAll('button')]
-    expect(buttons.map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Welcome', 'false'], ['Learning', 'true'], ['Writer', 'false']])
-    fireEvent.click(screen.getByRole('button', { name: 'Writer' }))
-    expect(onInterface).toHaveBeenCalledWith('writer')
+    expect(screen.queryByRole('button', { name: 'Writer' })).toBeNull()
   })
 })

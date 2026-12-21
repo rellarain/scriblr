@@ -36,6 +36,7 @@ vi.mock('../notifications/notificationStore', () => ({
 }))
 
 import InterfaceTiles, { INTERFACES_TREE } from './InterfaceTiles'
+import { CloseInterfaceButton } from './interfaceClose'
 import { leafIds } from '../components/tiles/splitTree'
 import { useReaderNav } from '../assets/Interfaces/reader/readerNav'
 import type { MainInterface } from '../interfaceShellTypes'
@@ -49,9 +50,12 @@ const tileIds = () => [...document.querySelectorAll<HTMLElement>('[data-tile-id]
 function Where() { return <output data-testid="where">{useLocation().pathname}</output> }
 function ReaderWhole() {
   const nav = useReaderNav()
-  return <div>whole reader at {nav.pathname}<button type="button" onClick={() => nav.navigate('/read/library')}>Go to the library</button></div>
+  return <div>whole reader at {nav.pathname}<button type="button" onClick={() => nav.navigate('/read/library')}>Go to the library</button><CloseInterfaceButton className="x" /></div>
 }
-const FULL = { welcome: <div>whole welcome</div>, reader: <ReaderWhole />, learning: <div>whole learning</div>, writer: <div>whole writer</div> }
+const FULL = {
+  welcome: <div>whole welcome<CloseInterfaceButton className="x" /></div>, reader: <ReaderWhole />,
+  learning: <div>whole learning<CloseInterfaceButton className="x" /></div>, writer: <div>whole writer<CloseInterfaceButton className="x" /></div>,
+}
 function show(path = '/', pages: MainInterface[] = [...ALL], onOpenProject = vi.fn()) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -111,71 +115,37 @@ describe('All Interfaces: the interfaces as tiles (the shell round, SH2; the she
   })
 })
 
-describe('Open here and Maximize (the shell\'s round 2, SR7)', () => {
-  it('opens an interface whole in its tile, beside the others (several at once), and minimizes it again', () => {
+describe('one interface at a time (2026-12-20)', () => {
+  it('opens an interface alone at its address, with no title bar of the shell\'s, and closes it from its own button', () => {
     show()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Writer here' }))
-    expect(within(tile('Writer')).getByText('whole writer')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Writer, minimized' })).toBeNull()
-    expect(screen.getByRole('region', { name: 'Reader, minimized' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Learning here' }))
-    expect(within(tile('Learning')).getByText('whole learning')).toBeInTheDocument()
-    expect(within(tile('Writer')).getByText('whole writer')).toBeInTheDocument()
-    expect(where()).toBe('/') // still All Interfaces
-    fireEvent.click(screen.getByRole('button', { name: 'Minimize Writer' }))
-    expect(screen.getByRole('region', { name: 'Writer, minimized' })).toBeInTheDocument()
-    expect(within(tile('Learning')).getByText('whole learning')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Minimize Reader' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Open Reader here' })).toBeInTheDocument()
-  })
-
-  it("maximizes an interface at its address, alone in the centre; Restore goes back to the layout", () => {
-    show()
-    fireEvent.click(screen.getByRole('button', { name: 'Maximize Learning' }))
+    expect(screen.queryByRole('button', { name: /here$/ })).toBeNull() // no Open here
+    fireEvent.click(screen.getByRole('button', { name: 'Open Learning' }))
     expect(where()).toBe('/learn')
-    expect(screen.getByRole('main', { name: 'Learning, maximized' })).toBeInTheDocument()
-    expect(tileIds()).toEqual(['learning'])
-    expect(within(tile('Learning')).getByText('whole learning')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Restore Learning' }))
+    expect(screen.getByRole('main', { name: 'Learning' })).toBeInTheDocument()
+    expect(screen.getByText('whole learning')).toBeInTheDocument()
+    expect(tileIds()).toEqual([])
+    expect(screen.queryByRole('button', { name: /^(Restore|Minimize) / })).toBeNull()
+    expect(screen.queryByText('whole writer')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Learning' }))
     expect(where()).toBe('/')
-    expect(tileIds()).toEqual(['reader', 'welcome', 'learning', 'writer'])
+    expect(screen.getByRole('main', { name: 'All Interfaces' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Learning, minimized' })).toBeInTheDocument()
   })
 
-  it('opens an interface maximized from its address (a link to /write), and Minimize goes back to All Interfaces with it minimized', () => {
+  it('opens an interface from its address (a link to /write)', () => {
     show('/write')
-    expect(tileIds()).toEqual(['writer'])
-    expect(within(tile('Writer')).getByText('whole writer')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Restore Writer' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Minimize Writer' }))
+    expect(screen.getByRole('main', { name: 'Writer' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Writer' }))
     expect(where()).toBe('/')
-    expect(screen.getByRole('region', { name: 'Writer, minimized' })).toBeInTheDocument()
   })
 
-  it('gives the Reader an address of its own while it is open in its tile, which Maximize and Restore carry', () => {
-    show()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Reader here' }))
-    expect(within(tile('Reader')).getByText('whole reader at /read')).toBeInTheDocument()
+  it('opens the Reader again on the page it was on', () => {
+    show('/read')
     fireEvent.click(screen.getByRole('button', { name: 'Go to the library' }))
-    expect(within(tile('Reader')).getByText('whole reader at /read/library')).toBeInTheDocument()
-    expect(where()).toBe('/') // working in it never maximizes it
-    fireEvent.click(screen.getByRole('button', { name: 'Maximize Reader' }))
-    expect(where()).toBe('/read/library')
-    fireEvent.click(screen.getByRole('button', { name: 'Restore Reader' }))
+    expect(screen.getByText('whole reader at /read/library')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Reader' }))
     expect(where()).toBe('/')
-    expect(within(tile('Reader')).getByText('whole reader at /read/library')).toBeInTheDocument()
-  })
-
-  it('keeps an interface open here as it was while another is maximized', () => {
-    show()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Writer here' }))
-    const writer = screen.getByText('whole writer')
-    fireEvent.click(screen.getByRole('button', { name: 'Maximize Learning' }))
-    expect(tileIds()).toEqual(['learning'])
-    expect(writer.isConnected).toBe(true) // out of sight, still mounted
-    expect(writer.closest('[data-tile-id]')).toHaveAttribute('hidden')
-    fireEvent.click(screen.getByRole('button', { name: 'Restore Learning' }))
-    expect(screen.getByText('whole writer')).toBe(writer)
-    expect(writer.closest('[data-tile-id]')).not.toHaveAttribute('hidden')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Reader' }))
+    expect(where()).toBe('/read/library')
   })
 })

@@ -161,14 +161,15 @@ describe('the open shelf', () => {
   }
   const tiles = () => Array.from(document.querySelectorAll<HTMLElement>('.bkTile')).sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left)).map(t => t.getAttribute('aria-label'))
 
-  it('changes arrangement with one press, and keeps it for the project', async () => {
+  it('keeps each project\u2019s tiles as they were left, with no arrangements to choose from', async () => {
     const user = await openGlass()
     expect(tiles()).toEqual(['Outline', 'Draft', 'Plot'])
-    await user.click(screen.getByRole('button', { name: 'Plotting' }))
-    expect(tiles()).toEqual(['Plot', 'Outline'])
+    expect(screen.queryByRole('group', { name: 'Arrangements' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Hide Draft' }))
+    expect(tiles()).toEqual(['Outline', 'Plot'])
     await user.click(screen.getByRole('button', { name: 'Close the project' }))
     await user.click(screen.getByRole('button', { name: 'Open The Glass Harbor' }))
-    expect(tiles()).toEqual(['Plot', 'Outline'])
+    expect(tiles()).toEqual(['Outline', 'Plot'])
   })
 
   it('says that a part of the project\u2019s file could not be read, until the notice is closed', async () => {
@@ -179,18 +180,6 @@ describe('the open shelf', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The plot in this project\u2019s file could not be read.')
     await user.click(screen.getByRole('button', { name: 'Close this notice' }))
     expect(screen.queryByRole('alert')).toBeNull()
-  })
-
-  it('saves an arrangement of the writer\u2019s own and deletes it', async () => {
-    const user = await openGlass()
-    await user.click(screen.getByRole('button', { name: 'Hide Plot' }))
-    await user.click(screen.getByRole('button', { name: 'Save this arrangement' }))
-    await user.click(screen.getByRole('button', { name: 'Reading' }))
-    expect(tiles()).toEqual(['Draft', 'Scratchpad'])
-    await user.click(screen.getByRole('button', { name: 'Mine 1' }))
-    expect(tiles()).toEqual(['Outline', 'Draft'])
-    await user.click(screen.getByRole('button', { name: 'Delete the arrangement Mine 1' }))
-    expect(screen.queryByRole('button', { name: 'Mine 1' })).toBeNull()
   })
 
   it('has one size for every tile: it hides a tile and brings it back, and nothing makes it mini, max or the whole shelf', async () => {

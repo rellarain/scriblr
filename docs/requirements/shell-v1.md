@@ -86,6 +86,20 @@ From the user's word ("put the UUI, HUI and AUI settings in the column too"), a 
 | **HUI's and AUI's panels** | The panel's gear and Help open the column **inside the panel, always on its right**: it takes one of the panel's 300px columns and the consoles narrow into the rest; the panel keeps its size. In a panel one column wide it **covers the consoles** until it closes; with no console open it takes the panel. The header keeps Help and the gear; the band under it goes. |
 | **A console's own Help** | The Help button in a Helper or Admin console's title bar opens that console's help in the panel's column (titled with the console's name), not in a band under the title bar; its button stays pressed while it shows. The panel's Help, its Settings and a console's Help share the one column: opening one swaps out the other. |
 
+## Round 4 (2026-12-20): one interface at a time
+
+From the user's word (pointing at the bar's interface buttons and the Writer's title bar: "remove these"), and two rounds of questions:
+
+| Part | Round 4 |
+|---|---|
+| **One at a time** | "You can only have one open at a time (WUI, UUI, RUI, LUI, VUI, etc.)": *Open here* goes. An interface opened from its tile fills the centre on its own, at its address. |
+| **Closing** | "Close out of the current interface to open another interface": each interface has a **close button of its own**, "nothing in the top bar, just the close button in the interface itself". It goes back to All Interfaces. |
+| **The top bar** | The buttons for each interface go. |
+| **The title bar** | The open interface has no title bar of the shell's (its grip, name, Minimize and Restore go). |
+| **All Interfaces** | As before: the tiles, dragged and resized, each its preview, with an **Open** button. |
+| **The User UI** | Stays a drawer from the account card, over whatever is open. |
+| **Helper and Admin** | Their rails stay beside the open interface. |
+
 ## Left for later rounds
 
 - The WUI levels redesigned (Plot and Outline at the Project level): `wui-v1.md`, The levels redesigned.

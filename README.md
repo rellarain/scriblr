@@ -547,7 +547,7 @@ Plus `GET /api/health` (inline in `main.py`, not part of a router).
 ## Frontend design
 
 - **Shell** (`frontend/src/App.tsx`, React Router; the addresses in `shell/routes.ts`): `/` is **All Interfaces** (every interface the plan opens, minimized); `/write` is the Writer (`assets/Interfaces/WUI.tsx`, its code in `writer/`),
-  `/read` the Reader (`RUI`), `/learn` Learning (`LUI`, below; the old `/train` goes there), `/welcome` the Visitor UI (`VUI`), each maximized in its tile; an address the plan does not open goes to `/`. The UUI bar and the side interfaces' rails (Admin `AUI`, Helper `HUI`) are shared.
+  `/read` the Reader (`RUI`), `/learn` Learning (`LUI`, below; the old `/train` goes there), `/welcome` the Visitor UI (`VUI`), one at a time, filling the centre and closed from its own button; an address the plan does not open goes to `/`. The UUI bar and the side interfaces' rails (Admin `AUI`, Helper `HUI`) are shared.
   The Writer is described in the section after next.
 - **State and data**: there is no global query cache. The Writer's workspace hook (`writer/useWriterWorkspace.ts`) loads and saves the project's outline,
   plot and settings through `api/` and keeps them in React state with its own autosave and undo history; other interfaces use small stores
@@ -652,8 +652,8 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   the centre: **All Interfaces** (`InterfaceTiles.tsx`: the Reader, the Welcome over Learning, the Writer, each a tile of the
   global `TileArea`, dragged, resized and kept per user, filling the height and scrolling inside itself, its body the minimized
   interface, `minis/`: the Writer's dash bar and a shelf per project, the Reader's books being read, Learning's Continue and To
-  review, the Welcome's news); an interface opens whole in its tile (Open here, several at once) or maximized at its address (the
-  header then shows a button for each; Restore puts the layout back; the others stay mounted out of sight), and
+  review, the Welcome's news); one interface is open at a time: Open on its tile puts it alone in the centre at its address, with no title
+  bar, and its own close button (`interfaceClose.tsx`) goes back to All Interfaces, and
   `ShellDrawer.tsx`, UUI or the Schedule, one at a time.
 
 ### One pointer drag for lists (`frontend/src/lib/pointerDrag.ts`)
@@ -778,8 +778,8 @@ mounted it; it remains in git history.
   their autosave and their Undo; what is chosen in the outline (`pickedId`) is kept per project.
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
-  - **The open shelf** (`OpenShelf.tsx`): the two bars, the title, the arrangements (`arrangements.ts`, `useArrangement.ts`: Plotting, Outlining, Drafting,
-    Reading, and the writer's own), search, Save with Undo and Redo of what was last worked in (`ShelfSave.tsx`), Close, and the stage with five tiles
+  - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,
+    `useArrangement.ts`), search, Save with Undo and Redo of what was last worked in (`ShelfSave.tsx`), Close, and the stage with five tiles
     (`ShelfTiles.tsx` over `columns.ts`): out or hidden (a button in the left rail). A tile has everything it has at any width (no mini or max): a column is at
     least 240 wide, and narrow, a tile's two parts go one under the other (container queries on `.bkTileBody`).
   - **Schedule** (`schedule/`, over `usePlanDesk.ts`): the sessions of a week or a month, each plan's **checklists** (which take in what milestones,

@@ -183,6 +183,13 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   background-color: hsl(var(--color-theme-h), var(--color-theme-s), var(--color-theme-l));
 }
 
+// The Welcome's close button (one interface at a time: it closes back to All Interfaces), at its top right.
+.vClose {
+  position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0;
+  border-radius: var(--radius-button); background: transparent; color: var(--ink); cursor: pointer;
+  &:hover { background: var(--ov-sink-1); }
+  &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
+}
 .vUI {
   flex: 1 1 auto;
   display: flex;

@@ -2,7 +2,7 @@
 
 The Writer is one screen: a **bookcase** holding a shelf for each project. Nothing is a page of its own. A project opens by its shelf growing until it fills the bookcase, and closes by shrinking back among the others.
 
-Code: `writer/bookcase/`: `Bookcase.tsx` and `frame.ts` (where everything stands), `MiniShelf.tsx`, `OpenShelf.tsx`, `ShelfTiles.tsx` with `columns.ts` (the tiles), `arrangements.ts`, `Meters.tsx`, `schedule/`, `WriterSettings.tsx`, `bookcase.scss`; classes `.bk*`, always inside `.wr .bk`.
+Code: `writer/bookcase/`: `Bookcase.tsx` and `frame.ts` (where everything stands), `MiniShelf.tsx`, `OpenShelf.tsx`, `ShelfTiles.tsx` with `columns.ts` (the tiles), `arrangements.ts` (the tiles a new project starts with), `Meters.tsx`, `schedule/`, `WriterSettings.tsx`, `bookcase.scss`; classes `.bk*`, always inside `.wr .bk`.
 
 ## Anatomy
 
@@ -11,11 +11,11 @@ Code: `writer/bookcase/`: `Bookcase.tsx` and `frame.ts` (where everything stands
 | **Schedule** `.bkCase` | left | Its sessions, checklists, goals, activity and settings: every project's with no project open; with one open, a column 258 wide with all of the same for that project, one part under the other. It can be hidden, and brought back by the calendar button in the rail. |
 | **Shelves** `.bkShelf` | right, stacked | A mini shelf for each project, in the writer's own order (dragged by its grip, or the up and down keys on it). The line between them and the Schedule is dragged, or moved with the left and right keys. |
 | **New project** `.bkNew` | under the shelves | A title, a template when there is one, **+ Project**. |
-| **Side rail** `.bkSide` | far right, always | **Help** and **Writer settings**. Each opens as one column (`.bkConsole`) beside the shelves. In a small window the Schedule steps aside for it. |
+| **Side rail** `.bkSide` | far right, always | **Close Writer** first (back to All Interfaces: the Writer has no title bar of the shell's), then **Help** and **Writer settings**. Each opens as one column (`.bkConsole`) beside the shelves. In a small window the Schedule steps aside for it. |
 
 **A mini shelf**, top to bottom: the draft's bar, the plot's bar (a segment for each plotline, in its colour, filling as its plotpoints are assigned), the title, then the series as dividers with their books' spines. Each part opens its own component at full size: a bar the Draft or the Plot, the title the project, a spine the book.
 
-**An open shelf** has the two bars across the top, then one line: the title (it opens Project settings), the pen name, the arrangements, search, Undo, Redo, Save and Close. Under it is the stage with the tiles. When a part of the project's file could not be read, a line in the alert colour says so over the stage until it is closed (`.bkWarn`). In a narrow window the tools go on a second line, so the title and Close always show.
+**An open shelf** has the two bars across the top, then one line: the title (it opens Project settings), the pen name, search, Undo, Redo, Save and Close, on one line at every width (the pen name gives way first). Under it is the stage with the tiles. When a part of the project's file could not be read, a line in the alert colour says so over the stage until it is closed (`.bkWarn`). In a narrow window the tools go on a second line, so the title and Close always show.
 
 ## The tiles
 
@@ -24,8 +24,7 @@ Five: **Project settings, Outline, Plot, Draft, Scratchpad**. They stand in colu
 - Dragging a tile's head moves it beside, above or below another; the arrow keys do the same. Lines between columns and tiles are dragged, or moved with the arrow keys.
 - A column is never drawn narrower than 240 (`TILE_MIN`). A shelf with no room for that many columns puts the narrowest pair over one another.
 - A hidden tile comes back as a column beside the one last worked in.
-- Four arrangements, **Plotting, Outlining, Drafting, Reading**, and the writer's own (+ keeps the one on the screen). An arrangement says which tiles are out and how wide each is beside the others.
-- The last arrangement of each project is kept.
+- Each project keeps its tiles as they were left: which are out and how wide each is. A new project starts with the Outline, the Draft and the Plot. There are no arrangements to choose from (taken out 2026-12-20).
 - **Only the page** (in the Draft) gives the Draft the stage until it is pressed again.
 
 Narrow, a tile with two parts side by side puts the second under the first, each scrolling on its own and each keeping some height, so a short tile scrolls as a whole: the Plot's node under its tree, the Outline's chapter under its book, the Draft's plotlines and plotpoints under each row.
