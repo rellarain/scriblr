@@ -42,6 +42,8 @@ What the User UI must do to be complete for phase 1 (see the [roadmap](../roadma
 
 ## Schedule: one console, every role (UUI round)
 
+The Schedule round (2026-12-20, [`schedule-v1.md`](schedule-v1.md)) makes it **one global component**, with a timeline beside the calendar and plans set up in it; the rule below stands.
+
 The Schedule is **one reusable console** across the interfaces. **UUI's edits every role at once**; each interface's own Schedule shows and edits **its own role only**:
 
 | Interface | Its Schedule edits |

@@ -344,6 +344,8 @@ The user's word: "move the draft progress and plot distribution bars under the p
 
 ### Scratchpad, schedule, Project settings
 
+The Schedule round (2026-12-20, [`schedule-v1.md`](schedule-v1.md)) redesigns the Schedule tile and the plan in Project settings as the one global Schedule, with the six kinds (phases, milestones, processes, routines, exercises, tasks) back in place of checklists; what is below holds until it is built.
+
 - **Scratchpad**: Notes and Revisions, with filters; each opens its passage or node. A note becomes a checklist item, an outline node, a plotpoint, draft text or a revision.
 - **Checklists** take in what Milestones, Processes and Exercises were: a milestone is a dated item in a list named after its phase; a process is a reusable list, its steps in order; exercises are in one list, **Writing exercises**.
 - **Timed writing exercises** start from that list: a clean page with the prompt, a countdown and the number of words. Prompts are the writer's own or made from the project (a plotpoint not assigned, a character long absent). What is written becomes a note in the Scratchpad and is in the activity. An exercise can be in a routine.

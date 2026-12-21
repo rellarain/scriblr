@@ -8,7 +8,7 @@ How every interface sits on the screen together: the top bar, the side rails, th
 
 | Part | Version 1 |
 |---|---|
-| **UUI bar** (across the top) | The **Account card** on the left expands to reveal UUI (today's drawer). The **Clock** on the right is today's sky toggle (the time of day, the time and the date), with a **schedule toggle** in it that opens the **Schedule drawer** (the one Schedule console). Only one drawer is open at a time, never both. Along the bar's bottom edge, the **Schedule strip**: today's timeline, every role's blocks (writing, helper time, admin work, reading, learning) with now marked. |
+| **UUI bar** (across the top; its strip and drawer become views of the one Schedule, [`schedule-v1.md`](schedule-v1.md)) | The **Account card** on the left expands to reveal UUI (today's drawer). The **Clock** on the right is today's sky toggle (the time of day, the time and the date), with a **schedule toggle** in it that opens the **Schedule drawer** (the one Schedule console). Only one drawer is open at a time, never both. Along the bar's bottom edge, the **Schedule strip**: today's timeline, every role's blocks (writing, helper time, admin work, reading, learning) with now marked. |
 | **HUI rail** and **AUI rail** | A rail of console buttons down each side. Always shown to whom it belongs (HUI to people with helper time, AUI to admins) and hidden otherwise, the centre taking its room. No on/off toggle: the header's switcher (Admin, Helper, Writer, Reader, Learning) and the band under the header go. **Each user picks the side** each rail is on. |
 | **The centre** | One main interface at a time between the rails, or **All Interfaces** when none is selected. |
 
