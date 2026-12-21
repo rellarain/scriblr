@@ -8,7 +8,7 @@ A redesign of the **Setting** element's map builder, and a new plot element, **T
 
 In round 9 the Timeline became **mostly read-only** ("to view other plot element plotlines and plotpoints chronologically"). The answers from before the turn that it overrides are not kept here. Where an answer said more than the options offered, its words are kept.
 
-Next: the **mockup** (roadmap ST1), approved before any code, then a **pre-build interview** (ST2) on the open questions at the end of this page.
+The **mockup** was approved on 2026-12-21 (the Design canvas *Setting and Timeline: maps as levels, time as a view*: a clickable prototype and 20 boards), with what was settled while drawing it (below). The **pre-build interview** followed the same day, five rounds of questions: its answers are under Pre-build interview, at the end of this page, and override anything above them. Next: the build in slices, **after the Schedule round**, each slice going into the app as it is finished (roadmap ST3 on).
 
 ## What it was before
 
@@ -189,10 +189,65 @@ An era is a **named span**, drawn as a **band over the levels**, not part of the
 - **Time systems are converted** into the Timeline element; scene times keep their values.
 - **Markers become plain outline shapes.**
 
-## Open questions for the pre-build interview
+## Settled while drawing the mockup
 
-- **Inherited parts.** Are the rivers, roads and biomes a child map takes from its origin **live** (changed on the origin, changed on the child) or **copied** when the child map is made?
-- **The element's map.** Its scale (a proposal: one above the highest level in use), and what a node without an origin shape looks like (a plain rectangle?).
-- **Siblings of different levels** under one parent (a planet and a station beside it): neighbours, or nested?
-- **Scenes' places.** What happens to a scene's place (`placeIds`) and Places to sort when Setting nodes have levels.
-- **Order and file version.** Whether this round is built after the Schedule round (GS7 to GS12 are open), and its file version (GS4 takes 13, so this round's is 14).
+Approved with the mockup (2026-12-21):
+
+| Part | Settled |
+|---|---|
+| **Tree rows** | A place's row shows its level, a thumbnail of its outline and its counts (places in it, links in time, squares). The Setting element's row says how many levels are in use. |
+| **Popups** | A popup opens beside its shape; pinned popups stack at the top left of the map. |
+| **Neighbours** | Siblings outside the outline can be hovered and opened like children. |
+| **Editable mode** | The map sits between four toolbars: drawing tools at the left, the chosen shape's tools at the top, its properties at the right, the scale and hints at the bottom. |
+| **Refined lines** | A river or road drawn on a child map refines the one it takes from above, which is then not drawn there twice. |
+| **A building's outline** | Its grounds: the yard and the garden wall are inside it. Floors switch at the top left, lowest first. |
+| **Map at a moment** | The slider steps through the moments that change this map. |
+| **The Timeline element** | Three tabs: Lanes, Time systems and A moment. Its read-only tree goes system, year, month, moment. Eras have a row of their own for their names, their bands running down every lane. |
+
+## Pre-build interview (2026-12-21)
+
+Five rounds of questions after the mockup was approved. Where an answer said more than the options offered, its words are kept.
+
+### Maps
+
+| Question | Answer |
+|---|---|
+| **What can be edited on a map** | Only the map's own shapes and its **immediate children's**: "you can't edit sibling shapes, only selected shapes and their immediate children". Neighbours and what is taken from above are not editable there. |
+| **What a child takes from above** | **Live**: rivers, roads and biomes follow the origin map as it changes. Drawing a finer one on the child replaces the inherited one there (refined, as in the mockup). |
+| **Places deeper down** | Shown **faintly** inside their parent's shape (Brenford inside Tarrow Vale, seen from Kesh's map), not editable, and shown fully while their parent's shape is **hovered**. |
+| **The element's map** | **One level above the highest level in use**. The writer can make the top map smaller, which lowers the limit for every map below it: |
+| **The cap by parent** | Each level keeps its range of squares, but **a map can't have more squares a side than the map above it**. |
+| **A place with no outline yet** | Made in the tree, it gets **a plain rectangle** of its level's default size on the map above, to reshape. |
+| **Places of different levels under one parent** | **Both are its children** (a planet and a space station in a star system), each a shape on the parent's map; the level only sets the size of each one's own map. On each other's maps, **siblings stay neighbours**, whatever their levels. |
+
+### Places in the story
+
+| Question | Answer |
+|---|---|
+| **A scene's place** | **Any place at any level**, from a planet to a room. **Places to sort goes.** |
+| **On the map** | A place's popup and drawer **list the scenes set there**, each opening in the Outline. In scrollable mode, **places with scenes** in the chosen book are outlined more strongly. |
+| **Assigning** | **Every place has the assign square**: assigned to books, arcs and chapters, reaching what is inside them. A place's **plotpoints** are still placed on scenes and moments. |
+| **Spans** | A place can have a **start and an end** (built to ruined, founded to fallen), drawn as a bar on the Timeline. **Its ends are map changes**: the place's built and gone changes on its parent's map, so the map at a moment agrees with the Timeline. |
+| **Threads** | With Setting chosen, Threads is **places by chapter**: a row per place, a mark in each chapter with a scene set there or an assignment. Rows **fold to a level** (nations only), counting what is inside. |
+| **Colours** | Each level has a hue, set at the element, and **a new place starts at its level's hue**. The writer can move it **within its parent's range** (shared by its siblings), or let it **inherit** its parent's. The saturation tiers carry on down: **louder deeper down**. |
+
+### Carried over from today's maps
+
+- **Items kept at a place**: an item's holder can be any place at any level; the place's popup lists what is kept there.
+- **Journeys on any map**: a character's path, its stops at moments.
+- **The Measure tool**, in the map's real units.
+- **What readers may see of a map** stays held back for version 2, as today.
+
+### The upgrade
+
+| Part | Answer |
+|---|---|
+| **Today's groups** | Setting's categories, subcategories and clusters **become places**, each at a level picked for it (one above its places by default), with a rectangle outline to reshape. |
+| **Names waiting in Places to sort** | **Matched by name first**: a name matching a place's name or keyword links to it. The rest become new places straight under the Setting element, with a rectangle, their scenes set there. |
+| **Time systems without lengths** | Missing unit lengths are filled **as on Earth** (24 hours a day, 30 days a month, 12 months a year), for the writer to change after. |
+
+### Order and rollout
+
+- **After the Schedule round** (GS7 to GS12). This round's file version is **14** (GS4 took 13).
+- **Each slice goes into the app as it is finished**, with no switch; the upgrade runs from the first data slice (ST3).
+- **Straight to the build**: what this interview added is not drawn in the mockup first.
