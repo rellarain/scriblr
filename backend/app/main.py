@@ -48,6 +48,7 @@ from .api import (
     project_history,
     revisions,
     schedule,
+    schedule_plan,
     scrap,
     templates,
     training,
@@ -192,6 +193,8 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     app.include_router(analytics.router)
     app.include_router(book_progress.router)
     app.include_router(schedule.router)
+    app.include_router(schedule_plan.project_router)
+    app.include_router(schedule_plan.writer_router)
     app.include_router(facets.project_router)
     app.include_router(facets.account_router)
     app.include_router(revision_flags.router)

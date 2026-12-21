@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 from . import bookcase_rules, map_trace, settings_log, tree_pack
 from .ids import InvalidIdError, check_id
+from .schedule_schema import SchedulePlan
 from .schema import (
     HUE_SCHEME,
     PROJECT_FILE_VERSION,
@@ -615,7 +616,7 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
 
     outline_default, plot_default = OutlineTree(), PlotTree()
     activity_default, schedule_default, scrap_default = DailyActivityLog(), ScheduleCompletionLog(), ScrapRegistry()
-    facets_default, planner_default = FacetActivity(), Planner()
+    facets_default, planner_default, plan_default = FacetActivity(), Planner(), SchedulePlan()
     pf = ProjectFile(
         schemaVersion=raw.get("schemaVersion", SCHEMA_VERSION),
         hueScheme=raw.get("hueScheme", HUE_SCHEME),
@@ -636,6 +637,7 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
         marks=_parse_list_section(raw, "marks", DraftMark, project_dir, path, errors),
         notes=_parse_list_section(raw, "notes", ProjectNote, project_dir, path, errors),
         planner=_parse_section_default(raw, "planner", Planner, project_dir, path, errors, planner_default),
+        plan=_parse_section_default(raw, "plan", SchedulePlan, project_dir, path, errors, plan_default),
         maps=_parse_dict_section(raw, "maps", MapDoc, project_dir, path, errors),
         characters=_parse_dict_section(raw, "characters", CharacterDoc, project_dir, path, errors),
         worldLinks=_parse_list_section(raw, "worldLinks", WorldLink, project_dir, path, errors),
@@ -648,7 +650,7 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
     map_trace.upgrade_project(pf)
     for key, placeholder in (
         ("outline", outline_default), ("plot", plot_default), ("activity", activity_default), ("schedule", schedule_default), ("scrap", scrap_default),
-        ("facets", facets_default), ("planner", planner_default),
+        ("facets", facets_default), ("planner", planner_default), ("plan", plan_default),
     ):
         if key in errors:
             pf._unreadable[key] = (raw.get(key), placeholder)
@@ -1416,6 +1418,17 @@ def load_planner(root: Path, project_id: str) -> Planner:
 def save_planner(root: Path, project_id: str, planner: Planner) -> None:
     def _do(pf: ProjectFile) -> None:
         pf.planner = planner
+
+    _mutate(root, project_id, _do)
+
+
+def load_plan(root: Path, project_id: str) -> SchedulePlan:
+    return _read(root, project_id, lambda pf, _errors: pf.plan)
+
+
+def save_plan(root: Path, project_id: str, plan: SchedulePlan) -> None:
+    def _do(pf: ProjectFile) -> None:
+        pf.plan = plan
 
     _mutate(root, project_id, _do)
 

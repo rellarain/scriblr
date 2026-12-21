@@ -8,6 +8,7 @@ import re
 from pydantic import BaseModel, BeforeValidator, Field, PrivateAttr, field_validator, model_validator
 
 from .character_library_schema import CreatorLook, creator_look_or_none
+from .schedule_schema import SchedulePlan
 
 SCHEMA_VERSION = 2
 # The version of the project.json file as a whole (ProjectFile.schemaVersion), which a build refuses to write over when the file is newer than it
@@ -27,6 +28,8 @@ SCHEMA_VERSION = 2
 #     moments with titles only, a scene's typed place linked to the Setting plotline of its name, the cast and items of a scene as plotpoints, pins,
 #     footnotes and reactions as marks on the text, and milestones, processes and exercises as checklists (the file as it was is
 #     kept beside it, project.json.v11.bak).
+# 13 (written at GS9; until then files stay at 12): the global Schedule's plan (`plan`, schedule_schema.py): lanes, phases with milestones, repeats and
+#     shared ends, and items of seven kinds; the older `planner` is brought into it once (schedule_rules.py; project.json.v12.bak kept).
 PROJECT_FILE_VERSION = 12
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
@@ -4485,6 +4488,8 @@ class ProjectFile(BaseModel):
     marks: list[DraftMark] = Field(default_factory=list)
     notes: list[ProjectNote] = Field(default_factory=list)
     planner: Planner = Field(default_factory=Planner)
+    # The global Schedule's plan (schedule_schema.py). Empty until the Writer switches to it (GS9), when `planner` is brought into it.
+    plan: SchedulePlan = Field(default_factory=SchedulePlan)
     # Map id -> the map. A map that cannot be read is dropped from here (and kept in quarantine), so the other maps still load.
     maps: dict[str, MapDoc] = Field(default_factory=dict)
     # Character id -> the character (the cast). Read the way the maps are: one that cannot be read is dropped and kept in quarantine.

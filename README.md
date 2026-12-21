@@ -47,6 +47,8 @@ backend/
 │       ├── user_settings_store.py      # global user settings: time-of-day theme, UI prefs, Writer UI state (kv)
 │       ├── training_schema.py / training_store.py   # Learning (LUI; stored under its old name): the courses (training.json) and one learner's progress (training-progress.json)
 │       ├── bookcase_rules.py            # the upgrade to project file version 12 (the Writer as a bookcase), run once on an older file
+│       ├── schedule_schema.py           # the global Schedule's plan (ProjectFile.plan) and the writer's pledge, library and own items (GS4)
+│       ├── schedule_rules.py            # the older planner brought into the plan (written at GS4, run from GS9 for file version 13)
 │       ├── word_goals.py                # a chapter's estimate from its book's goal (the same rules as frontend lib/wordGoals.ts)
 │       ├── outline_levels.py            # an outline level switched off: what is in it goes up, its text with it
 │       ├── draft_arrange.py             # texts cut, joined and moved between moments, with the marks and flags on them
@@ -392,6 +394,15 @@ which Portfolio calls when the course is complete).
   items are the planner's `items`): the upgrade turns milestones, processes and exercises into them, and the older lists stay readable. A **project template**
   (`project-templates.json`, `storage/project_templates.py`) keeps a project's plan, plot tree, outline shape, formatting and settings without its story; a
   new project can start from one. Dates are local days.
+  The **global Schedule** (`docs/requirements/schedule-v1.md`; GS4 on) has its own plan beside the planner, `plan` (`storage/schedule_schema.py`,
+  `SchedulePlan`): **lanes** (one may stand on its own), **phases** (an id of one to three letters, a lane, open or after milestones of other
+  phases, a strict, loose or free deadline, an estimate in hours, a word goal, weekly aims, **milestones** numbered DR01, DR02 with conditions,
+  a repeat in rounds, and an end shared with a milestone of another lane), **items** of six kinds (task, routine, exercise, process, checklist,
+  measured goal; in a phase, or in a lane with none) with the four repeats (regular, irregular, spontaneous, eventual), nested steps and times
+  in minutes, and **occurrences** (done, skipped or moved). A bad entry is dropped on its own and what one part says of another is put right
+  (`tidy`). The writer's **pledge**, **library** and **own items** are in `project-templates.json` (`WriterSchedule`). `storage/schedule_rules.py`
+  brings the older planner in (B9's lists by what they hold, sessions to routines and tasks, passes to revision phases, word goals into phases);
+  it runs when the Writer switches over (GS9, file version 13).
 - **Scrap** — `ScrapRegistry`: any `moment` node removed from the outline
   that had existing draft content becomes a `ScrapEntry` (captures its
   last-known chapter/book ancestry) instead of silently vanishing; it can
@@ -491,6 +502,7 @@ the one project-independent router).
 | `marks` | `/api/projects/{id}/marks` | `GET ""` · `POST ""` `{kind, chapterId, momentId, start, end, text?, value?, plotpointId?}` · `PATCH "/{markId}"` `{text?, value?, published?, resolved?}` · `DELETE "/{markId}"` (204) |
 | `notes` | `/api/projects/{id}/notes` | `GET ""` / `PUT ""` `{notes}` the Scratchpad's notes, in order |
 | `exercises` | `/api/projects/{id}/exercises` | `POST ""` a timed exercise finished: its text kept as a note, the exercise ticked and logged |
+| `schedule_plan` | `/api/projects/{id}` · `/api/writer-schedule` | `GET "/plan"` · `PUT "/plan"` the global Schedule's plan (`SchedulePlan`, repaired as it is read: one of each id, links to what is gone put right) · `GET /api/writer-schedule` the writer's pledge, library and own items · `PUT /api/writer-schedule/pledge` · `PUT /api/writer-schedule/library` (422 for an entry without what its kind holds) · `PUT /api/writer-schedule/own` — global (`project-templates.json`) |
 | `templates` | `/api/project-templates` | `GET ""` · `POST ""` `{projectId, name, parts}` · `PATCH "/{id}"` `{name?, parts?, projectId?}` · `DELETE "/{id}"` (204) — global (`project-templates.json`) |
 | `revisions` | `/api/projects/{id}/revisions/{chapterId}` | `GET ""` list (runs a one-time legacy migration first) · `GET "/diff"` (`momentId`,`from`,`to=current`) · `GET "/{snapshotId}"` · `POST ""` manual snapshot · `POST "/auto"` rolling auto-snapshot · `POST "/{snapshotId}/revert"` (safety-snapshots first) · `POST "/{snapshotId}/notes"` · `PATCH "/{snapshotId}/notes/{noteId}"` · `DELETE "/{snapshotId}/notes/{noteId}"` (204) |
 | `history` | `/api/projects/{id}` | `GET "/revision-summaries"` every chapter's revisions in one list, oldest first, each with its `chapterId` (the history timeline, `history/HistoryTab.tsx`, in Project settings) |

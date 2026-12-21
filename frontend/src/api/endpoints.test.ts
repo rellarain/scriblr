@@ -22,6 +22,7 @@ import {
   restorePresetVersion, unpublishElementCard, unpublishPreset,
 } from './presetsApi'
 import { listPublications, publishChapter } from './publicationFetch'
+import { emptyPlan, getPlan, getWriterSchedule, putLibrary, putOwn, putPlan, putPledge } from './scheduleApi'
 import { clearCompleted, enrol, getTraining, leave, recordAttempt, recordExercises, saveTrainingContent, setCompleted } from './trainingApi'
 
 // Each call to the backend asks for the route, with the verb and body, the backend expects: a table of them, with an id that needs escaping
@@ -55,6 +56,12 @@ const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ['updateProject', () => updateProject(ID, { themeHue: 5 }), 'PATCH', `/api/projects/${ESC}`, { themeHue: 5 }],
   ['deleteProject', () => deleteProject(ID), 'DELETE', `/api/projects/${ESC}`],
   ['getOutline', () => getOutline(ID), 'GET', `/api/projects/${ESC}/outline`],
+  ['getPlan', () => getPlan(ID), 'GET', `/api/projects/${ESC}/plan`],
+  ['putPlan', () => putPlan(ID, emptyPlan()), 'PUT', `/api/projects/${ESC}/plan`, emptyPlan()],
+  ['getWriterSchedule', () => getWriterSchedule(), 'GET', '/api/writer-schedule'],
+  ['putPledge', () => putPledge({ low: 1, high: 2, per: 'week', times: [], shares: {} }), 'PUT', '/api/writer-schedule/pledge', { low: 1, high: 2, per: 'week', times: [], shares: {} }],
+  ['putLibrary', () => putLibrary([]), 'PUT', '/api/writer-schedule/library', []],
+  ['putOwn', () => putOwn({ items: [], occurrences: [] }), 'PUT', '/api/writer-schedule/own', { items: [], occurrences: [] }],
   ['putOutline', () => putOutline(ID, TREE), 'PUT', `/api/projects/${ESC}/outline`, TREE],
   ['getPlot', () => getPlot(ID), 'GET', `/api/projects/${ESC}/plot`],
   ['putPlot', () => putPlot(ID, TREE), 'PUT', `/api/projects/${ESC}/plot`, TREE],

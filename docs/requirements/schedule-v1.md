@@ -14,7 +14,7 @@ One **global Schedule** for planning and time, used in every interface in place 
 | Phases that move together when one runs late; the plan as it was beside what happened | ClickUp, Asana, Monday |
 | A start apart from a deadline; Today and Upcoming lists | Things |
 
-The **mockup** was approved on 2026-12-21 (the Design canvas *Schedule: one Schedule for every interface*). The **pre-build interview** followed the same day, three rounds of questions: its answers are folded into this page and listed under Pre-build interview, below. The **new pieces** were then drawn in the mockup (a fifth row of boards: Lanes, Repeat, Checklist, Reminder; the banner on every board), awaiting approval (roadmap GS3). Next: the build in slices, **interface by interface** (GS4 on).
+The **mockup** was approved on 2026-12-21 (the Design canvas *Schedule: one Schedule for every interface*). The **pre-build interview** followed the same day, three rounds of questions: its answers are folded into this page and listed under Pre-build interview, below. The **new pieces** were then drawn in the mockup (a fifth row of boards: Lanes, Repeat, Checklist, Reminder; the banner on every board), approved the same day (roadmap GS3). Next: the build in slices, **interface by interface** (GS4 on).
 
 ## Where it is used, and what it plans
 
@@ -268,7 +268,7 @@ Three rounds of questions after the mockup was approved. What it settled, beside
 - The top bar's **strip** is the schedule banner's *Now and next* (the mockup).
 - A phase's id is suggested from its title's first letters, and kept unique in the project.
 
-**Settled while drawing the new pieces** (2026-12-21, for approval with the mockup's new row):
+**Settled while drawing the new pieces** (2026-12-21, approved with the mockup's new row):
 - **The banner:** each lane is a column in a wide tile (a row in a tall one) with its name, and at the writer level its project's, kept in view. A phase is a band with its id at its start; a process, checklist or routine is a card with its tasks as **12px squares** in it, a task on its own a square; a week too full for its cards shows **+n**; a lane on its own, with no phases, is one faint band the whole time.
 - **Sharing a milestone:** dragged **along** the timeline, a milestone moves; dragged **sideways** onto a phase in the next lane of the same project, it is shared. It is drawn once, across both lanes, and the phase that ends at it says *Ends at DR01* in its head. The phase's editor offers the same choice (*Ends at a milestone shared with another lane*). A milestone already reached, one in the same lane, or one that would make a loop cannot be shared.
 - **Repeats:** a phase's later rounds carry on its **milestone numbering** (round two of RV has RV03 and RV04), each round as long as the first, its items fresh. A set number of rounds is drawn solid; a round that may not be needed (back to back, or until a goal) is drawn **hatched**. A repeat set in the editor: Once, Back to back, Rounds (2 to 9), Until a goal (no revisions left open, every chapter revised, or one of the phase's measured goals).

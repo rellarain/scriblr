@@ -11,6 +11,10 @@ A template is made from a project, with the parts the writer picks:
 - **settings**: the levels used, the time systems, and the word and book goals.
 
 Everything put into a project gets ids of its own; what one part says of another (a session on a chapter, a book phase) follows when both are there.
+
+The same file keeps what the writer plans across projects for the global Schedule (`schedule`, schedule_schema.WriterSchedule): the pledged
+writing time and each project's share, the library of templates (processes, checklists, routines, exercises, eventual tasks, phases), and the
+writer's own items.
 """
 
 import threading
@@ -22,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from . import bookcase_rules, project_store as store
 from .project_store import new_id
+from .schedule_schema import LibraryEntry, OwnPlan, Pledge, WriterSchedule
 from .schema import (
     REQUIRED_OUTLINE_LEVELS, OUTLINE_KIND_ORDER, OutlineNode, OutlineNodeKind, Planner, PlotNode, PlotNodeKind, PreviewFormat, ProjectFile, TimeSystem, utcnow,
 )
@@ -76,6 +81,8 @@ class TemplatesFile(BaseModel):
     templates: list[ProjectTemplate] = Field(default_factory=list, max_length=TEMPLATES_MAX)
     # The old plan template was taken in (it is taken once).
     oldPlanTaken: bool = False
+    # The writer's pledge, library and own items for the global Schedule.
+    schedule: WriterSchedule = Field(default_factory=WriterSchedule)
 
 
 class TemplateNotFoundError(Exception):
@@ -167,6 +174,54 @@ def delete(app_root: Path, template_id: str) -> None:
             raise TemplateNotFoundError(template_id)
         file.templates = kept
         _write(app_root, file)
+
+
+# ---------------------------------------------------------------- the writer's pledge, library and own items
+
+
+def load_schedule(app_root: Path) -> WriterSchedule:
+    with _lock:
+        return _read(app_root).schedule
+
+
+def _set_schedule(app_root: Path, **parts: Any) -> WriterSchedule:
+    with _lock:
+        file = _read(app_root)
+        file.schedule = WriterSchedule.model_validate({**file.schedule.model_dump(mode="json"), **parts})
+        _write(app_root, file)
+        return file.schedule
+
+
+def save_pledge(app_root: Path, pledge: Pledge) -> WriterSchedule:
+    return _set_schedule(app_root, pledge=pledge.model_dump(mode="json"))
+
+
+def save_library(app_root: Path, library: list[LibraryEntry]) -> WriterSchedule:
+    return _set_schedule(app_root, library=[e.model_dump(mode="json") for e in library])
+
+
+def save_own(app_root: Path, own: OwnPlan) -> WriterSchedule:
+    return _set_schedule(app_root, own=own.model_dump(mode="json"))
+
+
+def add_to_library(app_root: Path, entries: list[LibraryEntry]) -> WriterSchedule:
+    """Entries put into the library, leaving out one of the same kind and title as one there (an upgrade may bring the same template twice)."""
+    with _lock:
+        file = _read(app_root)
+        have = {(e.kind, e.title.strip().casefold()) for e in file.schedule.library}
+        taken = {e.id for e in file.schedule.library}
+        for entry in entries:
+            key = (entry.kind, entry.title.strip().casefold())
+            if key in have:
+                continue
+            while entry.id in taken:
+                entry = entry.model_copy(update={"id": f"{entry.id}_x"[:80]})
+            have.add(key)
+            taken.add(entry.id)
+            file.schedule.library.append(entry)
+        file.schedule = WriterSchedule.model_validate(file.schedule.model_dump(mode="json"))
+        _write(app_root, file)
+        return file.schedule
 
 
 # ---------------------------------------------------------------- dates
