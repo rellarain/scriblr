@@ -21,10 +21,9 @@
   .bkCoverTitle { font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 18px; font-weight: 700; overflow: hidden; overflow-wrap: anywhere; }
   .bkSeriesEdit { flex: 0 0 270px; max-height: 320px; overflow: auto; padding: 0 4px 8px; }
   .bkStripAdd { flex: 0 0 auto; align-self: flex-end; display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
-  .bkOutline--mini .bkStrip { .bkSpines { min-height: 110px; } .bkSeriesName { max-height: 120px; } .bkStripAdd { display: none; } .bkSeriesEdit { display: none; } }
 
   // ---------------------------------------------------------------- the rows
-  .bkPanes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); &--two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
+  .bkPanes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); &--two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
   .bkORow {
     position: relative; flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; background: var(--bk-card); border-left: 4px solid transparent;
     .bkPane--node & { background: var(--bk-inner); }
@@ -38,13 +37,10 @@
     &:hover .bkPTool { opacity: 1; }
   }
   @media (hover: none) { .bkORow .bkPTool { opacity: 1; } }
-  .bkOTop { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px 0 2px; .bkOutline--mini & { padding-left: 8px; min-height: 28px; } }
+  .bkOTop { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px 0 2px; }
   .bkOName { flex: 1 1 auto; min-width: 0; padding: 6px 2px; line-height: 18px; overflow-wrap: anywhere; b { margin-right: 4px; font-size: var(--text-small); } &:hover { text-decoration: underline; } }
   .bkOWords { flex: 0 0 auto; padding: 0 4px; font-size: var(--text-small); white-space: nowrap; }
-  .bkOCount { flex: 0 0 auto; min-width: 20px; padding: 1px 5px; border: 1.5px solid currentColor; border-radius: 6px; font-size: var(--text-small); font-weight: 700; text-align: center; }
   .bkOPoints { padding: 0 8px 8px 24px; }
-  .bkOBook { flex: 0 0 auto; padding: 4px 8px; font-weight: 700; &:hover { text-decoration: underline; } }
-  .bkOList { gap: 4px; }
   .bkStatus { flex: 0 0 auto; .bkStatusTick { stroke: var(--wr-fill-4); stroke-width: 2.6; } }
   [aria-pressed='true'] .bkStatusTick { stroke: var(--user-accent); }
   .bkSeg--wrap { flex-wrap: wrap; align-self: flex-start; max-width: 100%; }
@@ -66,5 +62,11 @@
   }
   .bkTimeline { --wr-page-line: var(--bk-lift); .wrTimelineBlock { color: var(--on-accent); } }
 
-  @container (max-width: 560px) { .bkPanes--two { grid-template-columns: minmax(0, 1fr); overflow: auto; .bkPane { overflow: visible; flex: 0 0 auto; } } }
+  // In a narrow tile the chapter is under the book, each scrolling on its own; the spines take less of the height.
+  @container (max-width: 560px) {
+    .bkPanes--two { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(150px, 1fr) minmax(190px, 1.2fr); }
+    .bkStrip { max-height: 34%; .bkSpines { min-height: 110px; } .bkSeriesName { max-height: 120px; } }
+  }
+  // Narrower still: a row's name has its own line, and its numbers and tools go under it.
+  @container (max-width: 380px) { .bkOTop { flex-wrap: wrap; padding-bottom: 2px; } .bkOName { flex: 1 1 calc(100% - 28px); } .bkOWords { margin-left: 24px; } }
 }

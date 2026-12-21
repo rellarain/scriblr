@@ -22,9 +22,11 @@
   // ---------------------------------------------------------------- the tile
   .bkPlot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .bkPlotHead { flex: 0 0 auto; display: flex; padding: 6px 8px; }
-  .bkPlotMax { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(230px, 42%) minmax(0, 1fr); }
+  // The tree and the node: side by side, or, in a narrow tile, the node under the tree, each scrolling on its own.
+  .bkPlotParts { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(220px, 42%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  // (Each part keeps some height: a short tile scrolls as a whole.)
+  @container (max-width: 560px) { .bkPlotParts { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(170px, 1fr) minmax(220px, 1.25fr); } }
   .bkPane { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; animation: bkIn 0.18s both; &--node { background: var(--bk-card); } }
-  .bkPlotFoot { flex: 0 0 auto; display: flex; justify-content: flex-end; padding: 8px; background: var(--wr-fill-3); }
 
   // ---------------------------------------------------------------- the tree
   .bkPTree { display: flex; flex-direction: column; gap: 6px; min-width: 0; .wrPresetPickerRoot { .wrSmallBtn.wrPlotNavAdd { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; color: inherit; background: var(--bk-wash); &:hover { background: var(--bk-lift); } } } }
@@ -50,6 +52,7 @@
   .bkPName { display: inline; padding: 3px 0; font-size: var(--text-ui); line-height: 18px; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
   .bkPFlag { display: inline-flex; margin-left: 6px; vertical-align: middle; }
   .bkPSub { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: var(--text-small); line-height: 16px; padding-bottom: 3px; }
+  .bkPSay { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; font-size: var(--text-small); line-height: 16px; .bkBtn { min-height: 24px; padding: 0 8px; } }
   .bkPCount { min-width: 24px; padding: 3px 4px; text-align: center; font-size: var(--text-small); line-height: 18px; font-variant-numeric: tabular-nums; }
   .bkPAdd { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
   @media (hover: none) { .bkPRow .bkPTool { opacity: 1; } }
@@ -80,7 +83,6 @@
   .bkNode { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .bkNodeHead { display: flex; align-items: flex-start; gap: 8px; padding-block: 7px; padding-right: 8px; padding-left: calc(var(--wr-edge-w, 0px) + 9px); h4 { font-family: Georgia, 'Times New Roman', serif; font-size: 17px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; } .bkSq { width: 30px; height: 30px; } }
   .bkBeat { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px 7px 10px; background: var(--bk-inner); &--on { outline: 2px solid var(--bk-hot); outline-offset: -2px; } :is(.bkSerif, .bkSoft) { display: block; } .bkSoft { font-size: var(--text-small); } }
-  .bkWorld { .charPortraitCard { display: flex; flex-direction: column; align-items: center; } .charPortraitArt { width: 120px; } }
 
   // The Writer's own field editors (FieldBlocks.tsx, PlotChipField.tsx, HueSlider.tsx) on a shelf: the shelf's ink, its washes, and no cards of another ground.
   .bkEdit, .bkForm {
@@ -126,5 +128,4 @@
     tbody td.bkQuiet { background: repeating-linear-gradient(135deg, var(--bk-inner) 0 6px, var(--bk-lift) 6px 12px); &::before { opacity: 0; } }
     .bkThreadSay { padding: 0 8px; font-size: var(--text-small); white-space: nowrap; }
   }
-  @container (max-width: 460px) { .bkPlotMax { grid-template-columns: minmax(0, 1fr); overflow: auto; } }
 }

@@ -163,11 +163,12 @@ describe('the checklists', () => {
 })
 
 describe('the Schedule beside an open project', () => {
-  it('is that project\u2019s day in one column', async () => {
+  it('has everything it has with no project open, for that project only', async () => {
     await show('glass')
-    expect(document.querySelector('[data-day]')).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Words today' })).getByText('640 of 1,000')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Sessions' })).getAllByText(/^Draft, two hours/).map(x => x.textContent)).toEqual(['Draft, two hours', 'Draft, two hours, 8:00 AM'])
+    expect(document.querySelectorAll('[data-day]').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Schedule settings' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Words today: 640 of 1,000' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Activity' })).toBeTruthy()
     expect(list('This week').getByRole('checkbox', { name: 'Name the ferry' })).toBeTruthy()
     expect(screen.queryByText('Saltmarsh')).toBeNull()
   })

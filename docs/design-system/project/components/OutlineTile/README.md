@@ -1,6 +1,6 @@
 # Outline: spines, rows and their forms
 
-The Outline tile carries the books as spines along its top. A book chosen opens **the book outline** under them: rows for its arcs and chapters. A chapter chosen narrows it and opens **the chapter outline** beside it: rows for its acts, scenes and moments.
+The Outline tile carries the books as spines along its top. A book chosen opens **the book outline** under them: rows for its arcs and chapters. A chapter chosen narrows it and opens **the chapter outline** beside it: rows for its acts, scenes and moments. In a narrow tile the chapter outline is under the book's, each scrolling on its own; narrower still, a row's numbers and tools go under its name. The tile is the same at every size: every row opens to change it.
 
 Code: `writer/bookcase/outline/`: `OutlineTile.tsx`, `OutlineSpines.tsx`, `OutlineRow.tsx`, `NodeForm.tsx`, `chapterStatus.ts`, `settingsUp.ts`, `levels.ts`, `StatusMark.tsx`, `outline.scss`; `lib/wordGoals.ts`.
 

@@ -12,12 +12,12 @@ npx vitest run            # includes the contrast audit and the design-system te
 
 1. Find the tile's folder: `writer/bookcase/plot`, `outline`, `draft`, `scratch` or `settings`. A setting of the project is a section in `settings/SettingsTile.tsx`; one of the writer's is in `WriterSettings.tsx`, in the rail.
 2. Draw it with the bookcase's classes: `.bkCard` and `.bkSec` for a block, `.bkBtn` (`--main` for the one to press first), `.bkIcon`, `.bkSeg`, `.bkChip`, `.bkField` round a plain field, `.bkTools` for a line of tools, `.bkLab` for a small heading. On a shelf the colours are the shelf's (`--bk-card`, `--bk-field`, `--bk-wash`); in the Schedule and the side consoles the same names are the theme's.
-3. Say what it is at **mini** too. A mini tile holds less, and what it holds works.
+3. Make it work at every width a tile can have, from 240 up: no mini or max. Narrow, what stands side by side goes one under the other (container queries on `.bkTileBody`).
 4. Everything that is dragged has keys.
 
 ## Add a tile to the shelf
 
-A tile is an entry in the list in `bookcase/OpenShelf.tsx` (its id, title, icon and body, which is told whether it is mini or max), with its place in each of the four arrangements (`arrangements.ts`). Think twice: at max each needs 400px (`columns.ts`), and five is what fits.
+A tile is an entry in the list in `bookcase/OpenShelf.tsx` (its id, title, icon and body, the same at every size), with its place in each of the four arrangements (`arrangements.ts`). Think twice: every column keeps 240px at least (`TILE_MIN`, `columns.ts`), and five is what fits.
 
 ## Add a tile or a tab outside the Writer
 

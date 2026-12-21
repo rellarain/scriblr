@@ -1,12 +1,12 @@
 # Plot: the tree, the node and the square
 
-The Plot tile at max is the plot tree on the left and the chosen node, open to change, on the right. At mini the node fills the tile as a card to read, with an edit button.
+The Plot tile is the plot tree on the left and the chosen node, open to change, on the right; in a narrow tile the node is under the tree, each scrolling on its own. It is the same at every size: there is no mini or max.
 
-Code: `writer/bookcase/plot/`: `PlotTile.tsx`, `PlotTree.tsx`, `NodePane.tsx`, `assignTool.tsx`, `assigning.ts` (the rules), `Threads.tsx`, `WorldCard.tsx`, `plot.scss`; the node's fields are the Writer's own editors (`writer/FieldBlocks.tsx`, `PlotChipField.tsx`).
+Code: `writer/bookcase/plot/`: `PlotTile.tsx`, `PlotTree.tsx`, `NodePane.tsx`, `assignTool.tsx`, `assigning.ts` (the rules), `Threads.tsx`, `plot.scss`; the node's fields are the Writer's own editors (`writer/FieldBlocks.tsx`, `PlotChipField.tsx`).
 
 ## The tree `.bkTree`
 
-The writer's own categories come first, in a part with no name that never folds; the six elements (Character, Items, Setting, Style, Conflict, Theme) are under them, or over them by the swap button. A row is its node's colour with a stripe for each level above it, its **+** (what can go under it), its grip, and, on a plotline or a plotpoint, its square.
+The writer's own categories come first, in a part with no name that never folds; the six elements (Character, Items, Setting, Style, Conflict, Theme) are under them, or over them by the swap button. Each element keeps the levels of the plot under it: its categories (the admin's, locked, then the writer's own), their subcategories, clusters and plotlines. An element's **+** adds a category of the writer's own to it. A character's, an item's or a place's plotline that sits on an admin's category or subcategory with the admin's lower levels under it says so (`.bkPSay`) until it is dragged into one of them or kept there. A row is its node's colour with a stripe for each level above it, its **+** (what can go under it), its grip, and, on a plotline or a plotpoint, its square.
 
 Above the tree: search, + Category, + Preset, *All / Assigned / Not assigned*, then switches for what matters here only, descriptions, keywords and links, plotpoints, and the order; and a dot for each level that folds it.
 
@@ -21,20 +21,20 @@ Plotlines go on books, arcs and chapters, and reach what is inside them; a lower
 
 ## Threads `.bkThreads`
 
-At max the tile can show the plotlines as rows across the chosen book's chapters, a dot for each plotpoint. Two or more chapters in a row without one, after the first, are hatched as quiet. With an element chosen it is that element's grid, so *Character* is the cast by chapter.
+The tile can show the plotlines as rows across the chosen book's chapters, a dot for each plotpoint. Two or more chapters in a row without one, after the first, are hatched as quiet. With an element chosen it is that element's grid, so *Character* is the cast by chapter.
 
 ## The node
 
-The node's colour on its head, with what it is in as chips over it. Read, it is its words, its keywords, its links and its plotpoints with where each is. Open to change, top to bottom:
+The node's colour on its head, with what it is in as chips over it, then everything about it, open to change, top to bottom:
 
 - **Title, colour, description.** The description is as tall as its text. A locked node (the admin's) says so and shows them as text.
 - **Keywords and links** (`PlotChipField.tsx`, `.wrChipField`): one row of chips and one box. What is typed is a keyword; text that starts with **@** searches the plot and links what is chosen. The node's name is always its first keyword: outlined, not removable. A link chip is a keyword chip in the linked node's hue, its title opens that node, and its x asks first, because the link leaves both ends.
 - **Fields** (`FieldBlocks.tsx`, `.wrFieldSet`): a node's own fields, loose or in named **fieldsets** that fold, then those it takes from its cluster, subcategory, category and element, under their names. Fields and sets are put in order by their grip; the others slide out of the way.
 - **Kinds of field** (`ChoiceFields.tsx`): a list of plotpoints (the usual one), a multi-select, a dropdown or a short text. A field keeps its kind once it has values. A choice answered on the category is shown over the plotline's own answer, and is changed there.
 - **A plotpoint's card** (`PlotValueCard.tsx`, `.wrValueHead`): where it belongs in small capitals, its title and its description, its **square** at the right, and under them where it is assigned in words. Its grip moves it to another field. One that comes from a category is a reference: its title and description are locked, and the plotline adds a description of its own. It can be deleted only when it is assigned nowhere.
-- **Under it**: the nodes in it as chips in their own colours, and a button for each kind that can be added.
+- **Under it**: the nodes in it as chips in their own colours, and a button for each kind that can be added. An element's are its categories, with **+ Category** for one of the writer's own.
 
-A character's, an item's or a place's plotline has two parts at max: its own tools ([Characters](../Characters/README.md), [Items](../Items/README.md), [Maps](../Maps/README.md)) and its plotpoints. At mini a read-only card of it stands over its words (`WorldCard.tsx`).
+A character's, an item's or a place's plotline has two parts: its own tools ([Characters](../Characters/README.md), [Items](../Items/README.md), [Maps](../Maps/README.md)) and its plotpoints. One made outside the tree goes to the first open spot of its element: its first category, the admin's first, then down its first subcategory and cluster that take plotlines (`plotlineHome`, and `_home` in the backend).
 
 ## The elements
 
@@ -52,4 +52,4 @@ A category, a subcategory and a cluster are the level fill of their hue at the t
 
 - Don't show a plotline that does not matter to the chosen chapter in colour: it is drawn without it.
 - Don't put a plotpoint on a book or an arc: it has no place in the text there.
-- Don't give a node a window: at max it is beside the tree, at mini it fills the tile.
+- Don't give a node a window: it is beside the tree, or under it when the tile is narrow.

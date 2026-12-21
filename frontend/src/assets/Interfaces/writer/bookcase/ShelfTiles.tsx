@@ -1,16 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { CloseIcon, ExpandIcon, GripIcon, LayoutMaxIcon, LayoutMiniIcon, ShrinkIcon, type IconProps } from '../../../icons'
+import { CloseIcon, GripIcon, type IconProps } from '../../../icons'
 import { followPointer } from './followPointer'
-import { fitColumns, moveDivider, nudgeTile, placeTiles, putBeside, sideAt, type Arrangement, type PlacedTile, type Side, type TileDivider, type TileMode } from './columns'
+import { fitColumns, moveDivider, nudgeTile, placeTiles, putBeside, sideAt, type Arrangement, type PlacedTile, type Side, type TileDivider } from './columns'
 
 export interface ShelfTile<Id extends string = string> {
   id: Id
   title: string
   Icon: ComponentType<IconProps>
-  // What is in it, for the mode it is shown in.
-  body: (mode: TileMode) => ReactNode
+  // What is in it: the same at every size (it lays itself out for the room it has).
+  body: () => ReactNode
   // Controls of its own in its title bar.
-  extras?: (mode: TileMode) => ReactNode
+  extras?: () => ReactNode
 }
 
 const ARROWS: Record<string, Side> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'top', ArrowDown: 'bottom' }
@@ -19,18 +19,15 @@ const STEP = 24
 interface Dragged { id: string; over: string | null; side: Side }
 
 // The tiles of the open shelf (columns.ts has the rules): each with the same title bar, its handle. Dragged, it leaves a highlighted gap where it would
-// land and the others slide aside; the arrow keys on the title bar move it too. Its buttons make it mini or max, give it the whole shelf, and put it
-// away. The strips between tiles resize them.
-export default function ShelfTiles({ tiles, arrangement: stored, width, height, whole, onWhole, onChange, onMode, onHide, onFocusTile, children }: {
+// land and the others slide aside; the arrow keys on the title bar move it too. Its X puts it away. The strips between tiles resize them.
+export default function ShelfTiles({ tiles, arrangement: stored, width, height, whole, onChange, onHide, onFocusTile, children }: {
   tiles: ShelfTile[]
   arrangement: Arrangement
   width: number
   height: number
-  // The tile that has the whole shelf to itself, if any.
+  // The tile that has the whole shelf to itself while the Draft's page is alone (Only the page), if any.
   whole: string | null
-  onWhole: (id: string | null) => void
   onChange: (next: Arrangement) => void
-  onMode: (id: string, mode: TileMode) => void
   onHide: (id: string) => void
   onFocusTile?: (id: string) => void
   // What is shown when every tile is put away.
@@ -48,7 +45,7 @@ export default function ShelfTiles({ tiles, arrangement: stored, width, height, 
 
   const base = placeTiles(arrangement, width, height)
   const shown = drag?.over ? placeTiles(putBeside(arrangement, drag.id, drag.over, drag.side), width, height) : base
-  const placed: PlacedTile[] = whole ? [{ id: whole, x: 0, y: 0, w: width, h: height, mode: 'max', auto: false }] : shown.tiles
+  const placed: PlacedTile[] = whole ? [{ id: whole, x: 0, y: 0, w: width, h: height }] : shown.tiles
   const live = useRef({ arrangement, base, onChange })
   live.current = { arrangement, base, onChange }
 
@@ -117,31 +114,19 @@ export default function ShelfTiles({ tiles, arrangement: stored, width, height, 
         if (!at) return null
         const lifted = drag?.id === t.id
         const box = lifted ? base.tiles.find(p => p.id === t.id) ?? at : at
-        const mini = box.mode === 'mini'
         const used = onFocusTile && (() => onFocusTile(t.id))
         return (
           <section
-            key={t.id} data-shelf-tile={t.id} className={`bkTile bkTile--${box.mode}${lifted ? ' bkTile--lifted' : ''}`} aria-label={t.title}
+            key={t.id} data-shelf-tile={t.id} className={lifted ? 'bkTile bkTile--lifted' : 'bkTile'} aria-label={t.title}
             style={{ left: box.x, top: box.y, width: box.w, height: box.h }} onPointerDownCapture={used} onFocusCapture={used}
           >
             <header className="bkTileHead" tabIndex={0} aria-label={`${t.title}: drag to move it, or use the arrow keys`} onPointerDown={e => beginMove(e, t.id)} onKeyDown={e => onHeadKey(e, t.id)}>
               <GripIcon size={12} /><t.Icon size={14} />
               <h3>{t.title}</h3>
-              {t.extras?.(box.mode)}
-              {!whole && (
-                <button
-                  type="button" className="bkIcon" aria-label={mini ? `Open ${t.title} at full function` : `Make ${t.title} mini`}
-                  title={box.auto ? 'Mini because it is narrow: full function makes room for it' : mini ? 'Max: full function' : 'Mini: one column'} onClick={() => onMode(t.id, mini ? 'max' : 'mini')}
-                >
-                  {mini ? <LayoutMaxIcon size={16} /> : <LayoutMiniIcon size={16} />}
-                </button>
-              )}
-              <button type="button" className="bkIcon" aria-label={whole ? `Restore ${t.title}` : `Give ${t.title} the whole shelf`} title={whole ? 'Restore' : 'The whole shelf'} onClick={() => onWhole(whole ? null : t.id)}>
-                {whole ? <ShrinkIcon size={16} /> : <ExpandIcon size={16} />}
-              </button>
+              {t.extras?.()}
               <button type="button" className="bkIcon" aria-label={`Hide ${t.title}`} title="Hide" onClick={() => onHide(t.id)}><CloseIcon size={16} /></button>
             </header>
-            <div className="bkTileBody">{t.body(box.mode)}</div>
+            <div className="bkTileBody">{t.body()}</div>
           </section>
         )
       })}

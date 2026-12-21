@@ -11,7 +11,6 @@ import { formatVars } from '../../previewFormat'
 import { sentenceRanges } from '../../sentences'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
-import type { TileMode } from '../columns'
 import { usedLevels } from '../outline/levels'
 import { chaptersOf, relevantLines, takes } from '../plot/assigning'
 import { placeName, useAssigning } from '../plot/assignTool'
@@ -56,9 +55,8 @@ interface Said { text: string; undo?: { label: string; run: () => void } }
 // The Draft tile: the text of what the Outline has chosen, on one page. A book has its chapters as headings, a chapter its acts, scenes and moments as rows, and
 // the words are in the lowest of them; before there is a book it is the project's own text. Beside the rows are their plotlines and plotpoints. `ask`: a text to
 // be cut into rows (asked for here, or by the Outline when a level is added to a node already written in).
-export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show }: {
+export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show }: {
   w: WriterWorkspace
-  mode: TileMode
   onPlot: (id: string) => void
   ask: CutAsk | null
   onAsk: (ask: CutAsk | null) => void
@@ -74,10 +72,9 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet,
   const root = useRef<HTMLDivElement>(null)
   const settings = w.activeProject?.settings
   const { marks, flags, byText } = useShelfMarks()
-  // (At mini the page is always there to type on.)
-  const view = mode === 'mini' ? 'write' : chosenView, reading = view !== 'write'
+  const view = chosenView, reading = view !== 'write'
   const [plotColumn, setPlotColumn] = useStoredState('scriblr.writer.bookcase.plotColumn', true)
-  const side = plotColumn && !quiet && mode === 'max' && !reading
+  const side = plotColumn && !quiet && !reading
 
   // ---- the page
   const page = useMemo(() => draftPage(ix, w.pickedId), [ix, w.pickedId])
@@ -394,8 +391,8 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet,
   const editor = () => (last.current ? handles.current.get(last.current.key) : undefined)
 
   return (
-    <div ref={root} className={`bkDraft${mode === 'mini' ? ' bkDraft--mini' : ''}${quiet ? ' bkDraft--quiet' : ''}`}>
-      {mode === 'max' && !ask && page.kind !== 'none' && (
+    <div ref={root} className={quiet ? 'bkDraft bkDraft--quiet' : 'bkDraft'}>
+      {!ask && page.kind !== 'none' && (
         <div className="bkDTools bkTools" role="group" aria-label="The draft">
           <div className="bkSeg" role="group" aria-label="How the draft shows">{VIEWS.map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={view === id} aria-label={label} title={label} onClick={() => onView(id)}><Icon size={14} /></button>)}</div>
           {view === 'aloud' && (
@@ -451,7 +448,7 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet,
                   />
                 )
               })}
-              {mode === 'max' && !quiet && page.kind !== 'none' && words > 0 && (
+              {!quiet && page.kind !== 'none' && words > 0 && (
                 <Analysis
                   found={analysed?.found ?? null} stale={!!analysed && analysed.bodies.some((b, i) => b !== drafts.body(texts[i]?.text?.momentId ?? null))} shown={tell} hints={hints} where={chapter ? 'this chapter' : 'this text'} onRun={analyse} onShow={setTell}
                   onHint={id => chapter && w.assignPlot(id, chapter.id)} onDismiss={id => chapter && setNotThese(prev => [...prev, `${chapter.id}:${id}`])}
@@ -466,8 +463,8 @@ export default function DraftTile({ w, mode, onPlot, ask, onAsk, quiet, onQuiet,
       {!ask && page.kind !== 'none' && (
         <footer className="bkDFoot"><b className="bkClip">{page.of ? placeName(ix, page.of) : 'The project\u2019s draft'}</b>
           <span className="bkNum">{goal ? `${fmt(words)} of ${fmt(goal)} words` : `${fmt(words)} ${words === 1 ? 'word' : 'words'}`}</span>
-          <span className="bkNum" title="Words written since the project was opened">{drafts.session < 0 ? '\u2212' : '+'}{fmt(Math.abs(drafts.session))}{mode === 'max' ? ' this sitting' : ''}</span>
-          {mode === 'max' && <span className="bkDHint">{reading ? 'Press a sentence, or highlight words, to note something on them.' : 'Tab: the next row. Enter: a new paragraph. Highlight words to note something on them.'}</span>}
+          <span className="bkNum" title="Words written since the project was opened">{drafts.session < 0 ? '\u2212' : '+'}{fmt(Math.abs(drafts.session))} this sitting</span>
+          <span className="bkDHint">{reading ? 'Press a sentence, or highlight words, to note something on them.' : 'Tab: the next row. Enter: a new paragraph. Highlight words to note something on them.'}</span>
         </footer>
       )}
       {pop && popMoment && (

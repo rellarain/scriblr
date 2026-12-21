@@ -71,7 +71,8 @@
     .bkDRow--side { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .bkDHint { display: none; }
   }
-  .bkDraft--mini { .bkPaper .bkSheet { gap: 8px; padding: 10px 20px 30vh 12px; } .bkDTitle { font-size: 18px; } .bkDHead { padding: 4px 0; } .bkProse, .bkDWrite::before { font-size: min(var(--wr-pv-size), 15px); } }
+  // Very narrow: a closer page, and the words a little smaller.
+  @container (max-width: 400px) { .bkPaper .bkSheet { gap: 8px; padding: 10px 20px 30vh 12px; } .bkDTitle { font-size: 18px; } .bkDHead { padding: 4px 0; } .bkProse, .bkDWrite::before { font-size: min(var(--wr-pv-size), 15px); } }
 
   // ---------------------------------------------------------------- what is noted on the words, and the popup on those highlighted
   .bkNoted, .bkFlagged { border-radius: 2px; cursor: pointer; }

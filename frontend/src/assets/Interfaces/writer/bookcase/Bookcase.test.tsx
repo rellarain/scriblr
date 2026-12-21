@@ -84,7 +84,7 @@ describe('the bookcase', () => {
     render(<Harness />)
     await user.click(screen.getByRole('button', { name: 'Open High Water, book 2' }))
     expect(opened).toHaveBeenCalledWith('glass', 'b2')
-    expect(screen.getByRole('region', { name: 'Outline' })).toHaveClass('bkTile--max')
+    expect(screen.getByRole('region', { name: 'Outline' })).toBeTruthy()
   })
 
   it('waits for the project to load', async () => {
@@ -193,17 +193,11 @@ describe('the open shelf', () => {
     expect(screen.queryByRole('button', { name: 'Mine 1' })).toBeNull()
   })
 
-  it('makes a tile mini or max, gives it the whole shelf, hides it and brings it back', async () => {
+  it('has one size for every tile: it hides a tile and brings it back, and nothing makes it mini, max or the whole shelf', async () => {
     const user = await openGlass()
-    expect(screen.getByRole('region', { name: 'Draft' })).toHaveClass('bkTile--max')
-    await user.click(screen.getByRole('button', { name: 'Make Draft mini' }))
-    expect(screen.getByRole('region', { name: 'Draft' })).toHaveClass('bkTile--mini')
-    await user.click(screen.getByRole('button', { name: 'Give Plot the whole shelf' }))
-    expect(tiles()).toEqual(['Plot'])
-    expect(screen.getByRole('region', { name: 'Plot' })).toHaveClass('bkTile--max')
-    await user.click(screen.getByRole('button', { name: 'Restore Plot' }))
-    expect(tiles()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /mini|full function|whole shelf/i })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Hide Outline' }))
+    expect(tiles()).toEqual(['Draft', 'Plot'])
     await user.click(within(screen.getByRole('group', { name: 'Hidden components' })).getByRole('button', { name: 'Open Outline' }))
     expect(tiles()).toContain('Outline')
   })

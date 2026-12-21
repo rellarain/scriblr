@@ -6,11 +6,11 @@ export interface CardMeta { id: string; dir: string; title: string; group: strin
 export const CARD_META: CardMeta[] = [
   {
     id: 'bookcase', dir: 'Bookcase', title: 'Bookcase: the Schedule, the shelves and the open shelf', group: 'Writer', height: 760,
-    summary: 'The whole Writer: the Schedule with every project a shelf beside it (its draft bar, its plot bar, its books as spines), Help and the writer’s settings in the rail at the right, and a project open over the bookcase: its bars, its arrangements, and its tiles to drag, resize, make mini or max, and put away.',
+    summary: 'The whole Writer: the Schedule with every project a shelf beside it (its draft bar, its plot bar, its books as spines), Help and the writer’s settings in the rail at the right, and a project open over the bookcase: its bars, its arrangements, and its tiles to drag, resize and put away, each the same at every size.',
   },
   {
     id: 'plot-tile', dir: 'PlotTile', title: 'Plot: the tree, the node and the threads', group: 'Writer', height: 720,
-    summary: 'The Plot tile: the tree of elements, categories and plotlines beside the node that is open, with the assign square that is dragged onto the outline; at mini the tree, then the node to read; and the Threads of a book, with its quiet stretches.',
+    summary: 'The Plot tile: the tree of elements, categories and plotlines beside the node that is open, with the assign square that is dragged onto the outline; narrow, the node under the tree; and the Threads of a book, with its quiet stretches.',
   },
   {
     id: 'outline-tile', dir: 'OutlineTile', title: 'Outline: the spines and the rows', group: 'Writer', height: 720,

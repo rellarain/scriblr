@@ -184,13 +184,4 @@ describe('Project settings', () => {
     await waitFor(() => expect(closed).toHaveBeenCalled())
     expect(asked).toContain('DELETE ')
   })
-
-  it('says at mini what the project is about, its phases and what is due next', async () => {
-    const { user } = await open()
-    await user.click(screen.getByRole('button', { name: 'Make Project settings mini' }))
-    const about = screen.getByRole('region', { name: 'About' })
-    expect(about.textContent).toContain('No description yet')
-    expect(part('Plan').getByText(/1 of 2 done/)).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Next dates' }).textContent).toMatch(/The north canal.*Outlining ends/)
-  })
 })

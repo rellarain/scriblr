@@ -4,7 +4,6 @@
 .wr .bk {
   .bkSettings {
     flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 880px; margin: 0 auto; padding: 10px;
-    &--mini { padding: 8px; gap: 8px; }
     .bkSec { gap: 10px; }
     // The older parts' cards and pages are the shelf's own ground here, in its ink.
     --wr-card: var(--bk-inner); --wr-page: var(--bk-inner); --wr-ink: var(--on-accent); --wr-page-muted: var(--on-accent); --wr-page-line: var(--bk-lift); --wr-hl: var(--bk-wash); --wr-hl-selected: var(--bk-lift);

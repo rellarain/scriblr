@@ -720,11 +720,12 @@ describe('an element as a level (PE2): its editor, its fields and values', () =>
     expect(editor().getByText('Each value here appears on every plotline under this element.')).toBeInTheDocument()
   })
 
-  it('lists its categories; only Custom adds one', () => {
+  it('lists its categories, and adds one of the writer\u2019s own, in an admin\u2019s element too', () => {
     let nodes: PlotNode[] = []
     const { unmount } = render(<Editor start={plot()} focused="el-conflict" onNodes={n => { nodes = n }} />)
     expect(editor().getByRole('button', { name: 'Tension' })).toBeInTheDocument()
-    expect(editor().queryByRole('button', { name: /^Category$/ })).toBeNull()
+    fireEvent.click(editor().getByRole('button', { name: /^Category$/ }))
+    expect(nodes.filter(n => n.kind === 'category' && n.element === 'conflict').map(n => n.title)).toEqual(['Tension', ''])
     unmount()
     render(<Editor start={plot()} focused="el-custom" onNodes={n => { nodes = n }} />)
     expect(editor().getByRole('button', { name: 'Romance' })).toBeInTheDocument()

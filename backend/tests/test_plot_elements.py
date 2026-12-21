@@ -110,7 +110,7 @@ def test_every_character_is_a_plotline_of_character_titled_with_its_name(client:
     assert {n["id"]: n for n in client.put(f"/api/projects/{pid}/plot", json=tree).json()["nodes"]}[line["id"]]["title"] == "Wren Vane"
 
 
-def test_a_characters_plotline_goes_under_the_admins_character_category_and_goes_when_the_character_does(client: TestClient) -> None:
+def test_a_characters_plotline_goes_down_the_admins_character_category_and_goes_when_the_character_does(client: TestClient) -> None:
     _publish(client, [{"_id": "cast", **CAST}])
     pid = client.post("/api/projects", json={"title": "Cast"}).json()["projectId"]
     tom = client.post(f"/api/projects/{pid}/characters", json={"name": "Tom"}).json()
@@ -119,7 +119,8 @@ def test_a_characters_plotline_goes_under_the_admins_character_category_and_goes
     assert "sys-character" not in nodes
     tom_line = next(n for n in nodes.values() if n.get("characterId") == tom["id"])
     mara_line = next(n for n in nodes.values() if n.get("characterId") == mara["id"])
-    assert tom_line["parentId"] == "adm-cast"
+    # The first open spot: the category, its first subcategory, then its first cluster.
+    assert tom_line["parentId"] == "adm-cast-house"
     # Mara's plotline holds a plotpoint; Tom's holds nothing
     tree = client.get(f"/api/projects/{pid}/plot").json()
     tree["nodes"].append({"id": "pp1", "kind": "plotpoint", "parentId": mara_line["id"], "order": 0, "title": "Leaves"})
@@ -129,6 +130,26 @@ def test_a_characters_plotline_goes_under_the_admins_character_category_and_goes
     nodes = _plot(client, pid)
     assert tom_line["id"] not in nodes
     assert nodes[mara_line["id"]]["characterId"] is None and nodes["pp1"]["parentId"] == mara_line["id"]
+
+
+def test_a_new_things_plotline_stops_where_the_levels_take_no_plotlines() -> None:
+    def node(id: str, kind: str, parent: str | None, order: int = 0, **more) -> PlotNode:
+        return PlotNode(id=id, kind=kind, parentId=parent, order=order, title=id, **more)
+
+    nodes = [
+        node("mine", "category", None, 0, element="character"),
+        node("adm-cast", "category", None, 1, element="character", locked=True, writerAdds=["plotline"]),
+        node("adm-cast-b", "subcategory", "adm-cast", 1, locked=True, writerAdds=["plotline"]),
+        node("adm-cast-a", "subcategory", "adm-cast", 0, locked=True, writerAdds=["plotline"]),
+        node("adm-cast-a-1", "cluster", "adm-cast-a", 0, locked=True, writerAdds=["plotline"]),
+    ]
+    assert plot_elements._home(nodes, "character", "sys-character") == "adm-cast-a-1"
+    # Clusters only, for writers: the plotline stays on the subcategory.
+    closed = [n.model_copy(update={"writerAdds": ["cluster"]}) if n.kind == "cluster" else n for n in nodes]
+    assert plot_elements._home(closed, "character", "sys-character") == "adm-cast-a"
+    # The writer's own category, when the admin has none.
+    assert plot_elements._home(nodes[:1], "character", "sys-character") == "mine"
+    assert plot_elements._home([], "character", "sys-character") is None
 
 
 def test_the_sync_of_the_cast_is_steady() -> None:

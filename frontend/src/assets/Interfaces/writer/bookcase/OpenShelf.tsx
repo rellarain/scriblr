@@ -74,16 +74,12 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   const [warned, setWarned] = useState(w.warnings.length > 0)
   const room = { width: Math.max(0, width - RAIL_W - 3 * PAD), height: Math.max(0, height - METERS_H - (slim ? SLIM_H : BAR_H) - (warned ? WARN_H : 0) - 2 * PAD) }
   const [last, setLast] = useState<ShelfTileId>('outline')
-  const arrange = useArrangement(w.activeProjectId!, room.width, last)
-  const [whole, setWhole] = useState<string | null>(null)
-  // A text being cut into rows, and the Draft's page alone (with the tile that was whole before it).
+  const arrange = useArrangement(w.activeProjectId!, last)
+  // A text being cut into rows, and the Draft's page alone (it then has the whole shelf).
   const [ask, setAsk] = useState<CutAsk | null>(null)
-  const [quietOver, setQuietOver] = useState<{ whole: string | null } | null>(null)
-  const quiet = quietOver !== null && whole === 'draft'
-  const setQuiet = useCallback((on: boolean) => {
-    onQuiet(on)
-    if (on) { setQuietOver({ whole }); setWhole('draft') } else { setWhole(quietOver?.whole ?? null); setQuietOver(null) }
-  }, [onQuiet, whole, quietOver])
+  const [quietOn, setQuietOn] = useState(false)
+  const quiet = quietOn && isShown(arrange.value, 'draft')
+  const setQuiet = useCallback((on: boolean) => { onQuiet(on); setQuietOn(on) }, [onQuiet])
   // How the draft shows: the arrangements Drafting and Reading say it too.
   const [view, setView] = useState<DraftView>('write')
   const [words, setWords] = useState<ShowWords | null>(null)
@@ -94,21 +90,20 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  const setWholeTile = (id: string | null) => { if (quiet) setQuiet(false); else setWhole(id) }
   const live = useMemo<ShelfBars>(() => ({ ...bars, plotlines: plotlineBars(w.plotNodes) }), [bars, w.plotNodes])
-  const show = (id: ShelfTileId) => { setWhole(null); arrange.open(id) }
-  const apply = (value: Arrangement) => { setWhole(null); arrange.set(value) }
+  // A tile shown (and, while the Draft's page is alone, the rest come back for it).
+  const show = (id: ShelfTileId) => { if (quiet && id !== 'draft') setQuiet(false); arrange.show(id) }
+  const apply = (value: Arrangement) => { if (quiet) setQuiet(false); arrange.set(value) }
 
   // What the tiles are given: a chapter opened from one of them is chosen, and its draft shows.
   const shelf: WriterWorkspace = { ...w, openChapter: id => { w.pickOutline(id); if (!isShown(arrange.value, 'draft')) show('draft') } }
   const openPlot = (id: string) => {
-    if (!isShown(arrange.value, 'plot')) { setWhole(null); arrange.show('plot') }
+    show('plot')
     const node = w.plotNodeById.get(id)
-    if (quiet) setQuiet(false)
     if (node?.kind === 'plotpoint' && node.parentId) { w.focusPlotNode(node.parentId); w.highlightPlotpoint(id) } else w.focusPlotNode(id)
   }
 
-  const reveal = (id: ShelfTileId) => { if (!isShown(arrange.value, id)) show(id); else if (whole && whole !== id) setWhole(null) }
+  const reveal = show
   // Words of the draft, in their row, wherever it is.
   const openWords = (at: { momentId: string; start: number; end: number }) => {
     const owner = ownerOf(outlineIndex(w.outlineNodes), at.momentId)
@@ -131,11 +126,11 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   }
 
   const tiles: ShelfTile<ShelfTileId>[] = [
-    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: mode => <SettingsTile w={shelf} mode={mode} onExercise={onExercise} onGone={onClose} /> },
-    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: mode => <OutlineHere w={shelf} mode={mode} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
-    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: mode => <PlotTile w={shelf} mode={mode} /> },
-    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: mode => <DraftTile w={shelf} mode={mode} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} /> },
-    { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: mode => <ScratchTile w={shelf} mode={mode} onOpen={openRevision} show={jotted} /> },
+    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onExercise={onExercise} onGone={onClose} /> },
+    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
+    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => <PlotTile w={shelf} /> },
+    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} /> },
+    { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => <ScratchTile w={shelf} onOpen={openRevision} show={jotted} /> },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))
 
@@ -166,12 +161,12 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
       {warned && <div className="bkWarn" role="alert"><p>{w.warnings.join(' ')}</p><button type="button" className="bkIcon" aria-label="Close this notice" title="Close" onClick={() => setWarned(false)}><CloseIcon size={14} /></button></div>}
       <div className="bkWork">
         <div className="bkRail" role="group" aria-label="Hidden components">
-          {away.map(t => <button key={t.id} type="button" className="bkRailBtn" aria-label={`Open ${t.title}`} title={t.title} onClick={() => { setWhole(null); arrange.show(t.id) }}><t.Icon size={18} /></button>)}
+          {away.map(t => <button key={t.id} type="button" className="bkRailBtn" aria-label={`Open ${t.title}`} title={t.title} onClick={() => show(t.id)}><t.Icon size={18} /></button>)}
         </div>
         <div className="bkStage">
           <ShelfTiles
-            tiles={tiles} arrangement={arrange.value} width={room.width} height={room.height} whole={whole && isShown(arrange.value, whole) ? whole : null} onWhole={setWholeTile}
-            onChange={arrange.set} onMode={arrange.mode} onHide={id => { setWhole(null); arrange.hide(id) }} onFocusTile={id => setLast(id as ShelfTileId)}
+            tiles={tiles} arrangement={arrange.value} width={room.width} height={room.height} whole={quiet ? 'draft' : null}
+            onChange={arrange.set} onHide={id => { if (quiet) setQuiet(false); arrange.hide(id) }} onFocusTile={id => setLast(id as ShelfTileId)}
           >
             <p className="bkNote">Every component is put away. Open one from the buttons on the left, or choose an arrangement above.</p>
           </ShelfTiles>

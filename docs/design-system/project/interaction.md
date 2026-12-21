@@ -8,7 +8,7 @@ A project opens by its shelf growing over the bookcase, and closes with the X on
 
 Each part of a mini shelf opens its own component at full size (the draft's bar the Draft, the plot's bar the Plot, the title the settings, a spine the book), and the last arrangement of each project comes back with it.
 
-A tile of the open shelf is *hidden*, *mini* or *max* ([Bookcase](components/Bookcase/README.md)). Pressing what is in a mini tile does what it does at max; the button on its head makes it max, and a tile made too narrow for max becomes mini by itself. What is chosen in the Outline is what the Draft shows and what the Plot measures against.
+A tile of the open shelf is out or *hidden* ([Bookcase](components/Bookcase/README.md)), and has everything it has at any width: made narrow, it lays itself out again. What is chosen in the Outline is what the Draft shows and what the Plot measures against.
 
 | Keys | Where | What |
 |---|---|---|

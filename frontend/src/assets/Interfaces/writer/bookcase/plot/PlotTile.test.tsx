@@ -5,7 +5,7 @@ import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
 import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
 import { pointerEvent } from '../../../../../test/tileDrag'
 import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
-import type { TileMode } from '../columns'
+import type { PlotNode } from '../../../../../api/types'
 import { AssignProvider, dropClass, useAssigning } from './assignTool'
 import PlotTile from './PlotTile'
 
@@ -22,14 +22,14 @@ const PLOT = [
 ]
 let w: WriterWorkspace
 function Place({ id }: { id: string }) { const tool = useAssigning(); return <div data-testid={`place-${id}`} data-drop={id} className={dropClass(tool, id)} /> }
-function Harness({ mode }: { mode: TileMode }) {
+function Harness() {
   w = useWriterWorkspace()
   if (!w.hasOpenProject) return null
-  return <AssignProvider w={w}><PlotTile w={w} mode={mode} />{OUTLINE.map(n => <Place key={n.id} id={n.id} />)}</AssignProvider>
+  return <AssignProvider w={w}><PlotTile w={w} />{OUTLINE.map(n => <Place key={n.id} id={n.id} />)}</AssignProvider>
 }
-async function open(mode: TileMode = 'max') {
-  standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: PLOT } })
-  const view = render(<Harness mode={mode} />)
+async function open(more: PlotNode[] = []) {
+  standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: [...PLOT, ...more] } })
+  const view = render(<Harness />)
   await waitFor(() => expect(w.projects).toHaveLength(1))
   await act(async () => { await w.openProject('p1') })
   await screen.findByRole('button', { name: 'The vault job' })
@@ -140,7 +140,7 @@ describe('assigning', () => {
 })
 
 describe('the node', () => {
-  it('is changed beside the tree at max', async () => {
+  it('is changed beside the tree', async () => {
     const { user } = await open()
     await user.click(screen.getByRole('button', { name: 'The vault job' }))
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'The heist' } })
@@ -152,17 +152,48 @@ describe('the node', () => {
     expect(w.focusedPlotNodeId).toBe('main')
   })
 
-  it('fills the tile at mini: to read, then to change, and back to the tree', async () => {
-    const { user } = await open('mini')
+  it('has the node beside the tree to change at once, with nothing to switch', async () => {
+    const { user } = await open()
     await user.click(screen.getByRole('button', { name: 'The vault job' }))
-    expect(screen.queryByLabelText('Search the plot')).toBeNull()
-    expect(screen.getByText('They go in for the key.')).toBeTruthy()
-    expect(screen.getByText('Not assigned yet')).toBeTruthy()
-    expect(screen.queryByLabelText('Title')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
-    expect(screen.getByLabelText('Title')).toHaveValue('The vault job')
-    await user.click(screen.getByRole('button', { name: 'The plot tree' }))
     expect(screen.getByLabelText('Search the plot')).toBeTruthy()
+    expect(screen.getByLabelText('Title')).toHaveValue('The vault job')
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+  })
+})
+
+describe('the elements', () => {
+  // The admin's Cast in Character: a category with a subcategory and a cluster under it, and a character put on the category itself when it was made.
+  const CAST = [
+    plotNode('adm-cast', 'category', null, 'Cast', { element: 'character', locked: true, writerAdds: ['plotline'], order: 5 }),
+    plotNode('adm-cast-main', 'subcategory', 'adm-cast', 'Main cast', { locked: true, writerAdds: ['plotline'] }),
+    plotNode('adm-cast-heroes', 'cluster', 'adm-cast-main', 'Heroes', { locked: true, writerAdds: ['plotline'] }),
+    plotNode('mara', 'plotline', 'adm-cast', 'Mara', { characterId: 'ch-mara' }),
+    plotNode('el-items', 'element', null, 'Items', { element: 'items', order: 9 }),
+  ]
+
+  it('keeps the admin\u2019s category, subcategory and cluster under an element', async () => {
+    await open(CAST)
+    const all = rows()
+    expect(all.slice(all.indexOf('el-character'), all.indexOf('el-character') + 5)).toEqual(['el-character', 'adm-cast', 'mara', 'adm-cast-main', 'adm-cast-heroes'])
+  })
+
+  it('takes a category of the writer\u2019s own, from its row and from its card', async () => {
+    const { user } = await open(CAST)
+    await user.click(screen.getByRole('button', { name: 'Add a category to Character' }))
+    const made = w.plotNodes.find(n => n.kind === 'category' && n.element === 'character' && !n.locked)!
+    expect(made).toBeTruthy()
+    expect(w.focusedPlotNodeId).toBe(made.id)
+    expect(made.locked).toBeFalsy()
+    await user.click(screen.getByRole('button', { name: 'Items' }))
+    await user.click(within(document.querySelector<HTMLElement>('.bkPane--node')!).getByRole('button', { name: 'Category' }))
+    expect(w.plotNodes.filter(n => n.kind === 'category' && n.element === 'items')).toHaveLength(1)
+  })
+
+  it('says when a character sits above the admin\u2019s lower levels, until it is kept there', async () => {
+    const { user } = await open(CAST)
+    expect(within(row('mara')!).getByText(/Put here when it was made/)).toBeTruthy()
+    await user.click(within(row('mara')!).getByRole('button', { name: 'Keep it here' }))
+    expect(within(row('mara')!).queryByText(/Put here when it was made/)).toBeNull()
   })
 })
 

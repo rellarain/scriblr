@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import type { PlotElement, PlotNode, PlotNodeKind } from '../../../../../api/types'
-import { ChevronDownIcon, ChevronRightIcon, FilterIcon, FlagIcon, GripIcon, LinkIcon, ListIcon, PinIcon, PlusIcon, SearchIcon, SortAzIcon, SwapIcon, type IconProps } from '../../../../icons'
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, FlagIcon, GripIcon, LinkIcon, ListIcon, PinIcon, PlusIcon, SearchIcon, SortAzIcon, SwapIcon, type IconProps } from '../../../../icons'
 import { PlotLinkChips } from '../../PlotChipField'
 import { PresetPicker } from '../../PresetPicker'
 import { ADMIN_ELEMENTS, ELEMENT_LABEL, elementNodeId, elementOf, elementOfCategory } from '../../plotElements'
@@ -24,8 +24,9 @@ const THING: Partial<Record<PlotElement, string>> = { character: 'character', it
 const LEVELS: Array<[PlotNodeKind, string]> = [['category', 'categories'], ['subcategory', 'subcategories'], ['cluster', 'clusters'], ['plotline', 'plotlines']]
 const DEPTH = 12
 
-// The plot as a tree: the writer's own categories first, in a part without a name, and under them (or above, by the swap button) the six elements. A name opens its
-// node; a plotline's and a plotpoint's square assigns it; the + on a row adds what can go under it; a row is moved by its grip.
+// The plot as a tree: the writer's own categories first, in a part without a name, and under them (or above, by the swap button) the six elements, each with
+// its categories (the admin's, then the writer's own), their subcategories, clusters and plotlines. A name opens its node; a plotline's and a plotpoint's square
+// assigns it; the + on a row adds what can go under it (on an element, a category of the writer's own); a row is moved by its grip.
 export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   w: WriterWorkspace
   ix: OutlineIndex
@@ -47,6 +48,8 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   const [onlyHere, setOnlyHere] = useStoredState<boolean>('scriblr.writer.bookcase.plotHere', false)
   const [byHand, setByHand] = useStoredState<boolean>('scriblr.writer.bookcase.plotByHand', false)
   const [elementsFirst, setElementsFirst] = useStoredState<boolean>('scriblr.writer.bookcase.plotElementsFirst', false)
+  // A character's, an item's or a place's plotline put on an admin's category or subcategory with levels under it when it was made, which the writer keeps there.
+  const [keptHere, setKeptHere] = useStoredState<string[]>(`scriblr.writer.bookcase.keptHere.${w.activeProjectId ?? ''}`, [])
   const [adding, setAdding] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const rows = useRef<HTMLDivElement>(null)
@@ -79,6 +82,14 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
     if (n.kind === 'plotline') return points ? beatsOf(n) : []
     const kids = (children.get(n.id) ?? []).filter(c => c.kind !== 'plotpoint')
     return [...sorted(kids.filter(k => k.kind === 'plotline')), ...sorted(kids.filter(k => k.kind !== 'plotline'))]
+  }
+
+  // A thing's plotline (a character, an item, a place) straight on an admin's node that has the admin's subcategories or clusters under it: made before it
+  // had a place lower down, it says so until it is dragged there or kept.
+  const above = (n: PlotNode): boolean => {
+    if (n.kind !== 'plotline' || !(n.characterId || n.itemId || n.mapId) || keptHere.includes(n.id)) return false
+    const parent = n.parentId ? byId.get(n.parentId) : undefined
+    return !!parent?.locked && (children.get(parent.id) ?? []).some(c => c.locked && (c.kind === 'subcategory' || c.kind === 'cluster'))
   }
 
   // ---- folding
@@ -180,6 +191,12 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
           <button type="button" className="bkPName" aria-current={node.id === focused || undefined} title={isPoint ? valueHeader(node, byId).field : undefined} onClick={() => onPick(node.id)}>{label}</button>
           {flagged.has(node.id) && <span className="bkPFlag" role="img" aria-label="Has a revision flag" title="Has a revision flag"><FlagIcon size={12} /></span>}
           {descs && text.body.trim() !== '' && <p className="bkPSub">{text.body}</p>}
+          {above(node) && (
+            <p className="bkPSay">
+              <span>Put here when it was made: drag it into a group below, or</span>
+              <button type="button" className="bkBtn" onClick={() => setKeptHere(prev => [...prev, node.id])}><CheckIcon size={12} /> Keep it here</button>
+            </p>
+          )}
           {keys && !isPoint && (own.length > 0 || linksOf(node).length > 0) && (
             <div className="bkChips">{own.map(k => <span key={k} className="bkChip">{k}</span>)}<PlotLinkChips node={node} byId={byId} projectHue={w.projectHue} label={label} look="nav" onOpen={onPick} /></div>
           )}
@@ -207,6 +224,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
       <div key={id} className={`bkPRow bkPRow--element${id === focused ? ' bkPRow--on' : ''}`} data-row={id}>
         {chevron(id, ELEMENT_LABEL[e], cats.length > 0)}
         {byId.has(id) ? <button type="button" className="bkPName bkGrow" aria-current={id === focused || undefined} onClick={() => onPick(id)}>{ELEMENT_LABEL[e]}</button> : <span className="bkPName bkGrow">{ELEMENT_LABEL[e]}</span>}
+        <button type="button" className="bkIcon bkPTool" aria-label={`Add a category to ${ELEMENT_LABEL[e]}`} title="Add a category of your own" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); onPick(w.addElementCategory(e), true) }}><PlusIcon size={14} /></button>
         <span className="bkPCount" title={`${lines} ${lines === 1 ? 'plotline' : 'plotlines'}`}>{lines}</span>
       </div>,
       ...(!shut.has(id) || words !== '' ? list : []),

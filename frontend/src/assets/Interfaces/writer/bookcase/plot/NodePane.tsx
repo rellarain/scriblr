@@ -1,24 +1,20 @@
 import { useState, type ReactNode } from 'react'
 import type { PlotNode, PlotNodeKind } from '../../../../../api/types'
-import { LinkIcon, PlusIcon } from '../../../../icons'
+import { PlusIcon } from '../../../../icons'
 import { FieldEditor, FieldGroups, type PlotDrag, type PlotUi } from '../../FieldBlocks'
-import { PlotChipField, PlotLinkChips } from '../../PlotChipField'
+import { PlotChipField } from '../../PlotChipField'
 import { ELEMENT_LABEL, elementNodeOf, elementOf, elementOfCategory } from '../../plotElements'
-import { fieldGroups, isScrapField, textOf, valuesIn } from '../../plotFields'
-import { isChoice } from '../../plotKinds'
-import { linksOf } from '../../plotLinks'
+import { textOf } from '../../plotFields'
 import { PlotOrderToggle } from '../../plotOrder'
 import { AdminFields, HueField, LockedFields, LockedNote, NO_DRAG, WorldConsole, deleteWorldThing, mayAdd } from '../../plotParts'
-import { nodeLabel, plotTrail, shownKeywords, sortByTitle } from '../../plotTree'
+import { nodeLabel, plotTrail, sortByTitle } from '../../plotTree'
 import { AutoTextarea, DeleteControl } from '../../shared'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import NodeFlags, { type Flags } from '../NodeFlags'
-import type { TileMode } from '../columns'
 import { placesOf, type OutlineIndex } from './assigning'
 import { AssignSquare, placeName } from './assignTool'
 import { nodeLook } from './plotLook'
-import WorldCard from './WorldCard'
 
 const kindOf = (n: PlotNode): string => (n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
 // Where a plotpoint or a plotline is, in words.
@@ -27,14 +23,12 @@ export function whereSay(ix: OutlineIndex, node: PlotNode): string {
   return places.length === 0 ? 'Not assigned yet' : `${placeName(ix, places[0].node)}${places.length > 1 ? `, and ${places.length - 1} more` : ''}`
 }
 
-// A node of the plot: what it is in, its name with its assign square, then to read (its words, keywords, links, plotpoints and where each is) or to change
-// (everything about it). At max it is beside the tree and a character's, an item's or a place's tools are in it; at mini it fills the tile.
-export default function NodePane({ w, ix, node, mode, edit, ui, flags, onPick }: {
+// A node of the plot: what it is in, its name with its assign square, then everything about it to change. A character's, an item's or a place's tools
+// are in it too, beside its plotpoints.
+export default function NodePane({ w, ix, node, ui, flags, onPick }: {
   w: WriterWorkspace
   ix: OutlineIndex
   node: PlotNode
-  mode: TileMode
-  edit: boolean
   ui: PlotUi
   flags: Flags
   onPick: (id: string, fresh?: boolean) => void
@@ -47,7 +41,7 @@ export default function NodePane({ w, ix, node, mode, edit, ui, flags, onPick }:
   const top = node.kind === 'category' ? node : plotTrail(node, byId)[0]
   const element = top && !isElement && elementOfCategory(top) !== 'custom' ? elementNodeOf(top, byId) : undefined
   const up = [...(element ? [element] : []), ...plotTrail(node, byId)]
-  const tools = thing && mode === 'max' && edit && tab === 'tools'
+  const tools = thing && tab === 'tools'
   return (
     <div className="bkNode" data-knode={node.id} style={nodeLook(node, byId, w.projectHue)}>
       {up.length > 0 && (
@@ -59,7 +53,7 @@ export default function NodePane({ w, ix, node, mode, edit, ui, flags, onPick }:
         <div className="bkGrow"><span className="bkLab">{kindOf(node)}</span><h4>{isElement ? ELEMENT_LABEL[elementOfCategory(node)] : label}</h4></div>
         {isLine && <AssignSquare node={node} title={label} />}
       </div>
-      {thing && mode === 'max' && edit && (
+      {thing && (
         <div className="bkRow">
           <div className="bkSeg" role="group" aria-label={`What to show of ${label}`}>
             <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>{node.mapId ? 'Map' : node.itemId ? 'Item' : 'Character'}</button>
@@ -68,28 +62,28 @@ export default function NodePane({ w, ix, node, mode, edit, ui, flags, onPick }:
         </div>
       )}
       {tools ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div>
-        : edit ? <div className="bkEdit"><Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} /></div>
-          : <Reading w={w} ix={ix} node={node} onPick={onPick} />}
+        : <div className="bkEdit"><Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} /></div>}
       {!tools && !isElement && <NodeFlags key={node.id} flags={flags} tree="plot" nodeId={node.id} label={label} />}
     </div>
   )
 }
 
-function Under({ w, node, onPick, adding }: { w: WriterWorkspace; node: PlotNode; onPick: (id: string, fresh?: boolean) => void; adding: boolean }) {
+// What is in a node, as chips, and a button for each kind it can take. An element takes categories: the writer's own, beside the admin's.
+function Under({ w, node, onPick }: { w: WriterWorkspace; node: PlotNode; onPick: (id: string, fresh?: boolean) => void }) {
   const [failed, setFailed] = useState(false)
   const byId = w.plotNodeById
   const isElement = node.kind === 'element'
   const kids = sortByTitle(isElement
     ? (w.plotChildrenByParentId.get(null) ?? []).filter(n => n.kind === 'category' && elementOfCategory(n) === elementOfCategory(node))
     : (w.plotChildrenByParentId.get(node.id) ?? []).filter(n => n.kind !== 'plotpoint'))
-  const offers: PlotNodeKind[] = !adding ? [] : isElement ? (elementOfCategory(node) === 'custom' ? ['category'] : [])
+  const offers: PlotNodeKind[] = isElement ? ['category']
     : (node.kind === 'category' ? ['subcategory', 'cluster', 'plotline'] as const : node.kind === 'subcategory' ? ['cluster', 'plotline'] as const : ['plotline'] as const).filter(k => mayAdd(node, k))
   const what = isElement ? 'custom' : elementOf(node, byId)
   const add = (kind: PlotNodeKind) => {
     setFailed(false)
     const make = kind !== 'plotline' ? null : what === 'character' ? w.addCharacter : what === 'items' ? w.addItem : what === 'setting' ? w.addPlace : null
     if (make) void make(node.id).then(id => { if (id) onPick(id, true) }, () => setFailed(true))
-    else onPick(w.addPlotNode(isElement ? null : node.id, kind), true)
+    else onPick(isElement ? w.addElementCategory(elementOfCategory(node)) : w.addPlotNode(node.id, kind), true)
   }
   if (kids.length === 0 && offers.length === 0) return null
   return (
@@ -102,40 +96,6 @@ function Under({ w, node, onPick, adding }: { w: WriterWorkspace; node: PlotNode
       {offers.length > 0 && <div className="bkRow bkRow--wrap">{offers.map(k => <button key={k} type="button" className="bkBtn" onClick={() => add(k)}><PlusIcon size={13} /> {k === 'plotline' ? ({ character: 'Character', items: 'Item', setting: 'Place' } as Record<string, string>)[what] ?? 'Plotline' : k[0].toUpperCase() + k.slice(1)}</button>)}</div>}
       {failed && <p role="alert">It could not be made. Try again.</p>}
     </div>
-  )
-}
-
-function Reading({ w, ix, node, onPick }: { w: WriterWorkspace; ix: OutlineIndex; node: PlotNode; onPick: (id: string) => void }) {
-  const byId = w.plotNodeById
-  const own = shownKeywords(node).own, admin = node.adminBody?.trim()
-  const groups = fieldGroups(node, byId)
-  const fields = [...groups.plotline, ...groups.cluster, ...groups.subcategory, ...groups.category, ...groups.element]
-    .map(f => ({ f, values: valuesIn(w.plotNodes, node.id, f.def.id) })).filter(x => x.values.length > 0)
-  return (
-    <>
-      <WorldCard projectId={w.activeProjectId} node={node} />
-      {admin && <p className="bkSerif">{admin}</p>}
-      {node.body.trim() ? <p className="bkSerif">{node.body}</p> : !admin && <p className="bkSoft">No description yet.</p>}
-      {own.length > 0 && <div className="bkChips" aria-label="Keywords">{own.map(k => <span key={k} className="bkChip">{k}</span>)}</div>}
-      {linksOf(node).length > 0 && <div className="bkChips"><LinkIcon size={14} /><PlotLinkChips node={node} byId={byId} projectHue={w.projectHue} label={nodeLabel(node)} look="nav" onOpen={onPick} /></div>}
-      {fields.map(({ f, values }) => (
-        <div key={f.def.id} className="bkStack bkStack--close">
-          <span className="bkLab">{f.def.name || 'Untitled field'}</span>
-          {isChoice(f.def)
-            ? <div className="bkChips">{values.map(v => <span key={v.id} className="bkChip">{textOf(v, byId).title}</span>)}</div>
-            : values.map(v => {
-              const text = textOf(v, byId)
-              return (
-                <div key={v.id} className={w.highlightedPointId === v.id ? 'bkBeat bkBeat--on' : 'bkBeat'} data-point={v.id}>
-                  <div className="bkGrow"><span className="bkSerif">{text.title || 'Untitled'}</span>{text.body.trim() && <p className="bkPSub">{text.body}</p>}{node.kind === 'plotline' && !isScrapField(f.def) && <span className="bkSoft">{whereSay(ix, v)}</span>}</div>
-                  {node.kind === 'plotline' && <AssignSquare node={v} title={text.title || 'Untitled'} />}
-                </div>
-              )
-            })}
-        </div>
-      ))}
-      {node.kind !== 'plotline' && <Under w={w} node={node} onPick={onPick} adding={false} />}
-    </>
   )
 }
 
@@ -196,7 +156,7 @@ function Edit({ w, ix, node, ui, thing, onPick }: { w: WriterWorkspace; ix: Outl
           <FieldGroups w={w} plotline={node} ui={ui} drag={drag} showAssigned={showAssigned} />
         </div>
       ) : !node.locked && <FieldEditor w={w} owner={own} ui={ui} drag={groupDrag} title={isElement && node.customFieldDefs.some(d => d.locked) ? 'Your fields' : undefined} />}
-      {!isLine && <Under w={w} node={node} onPick={onPick} adding />}
+      {!isLine && <Under w={w} node={node} onPick={onPick} />}
       {!node.locked && !isElement && (
         <div className="bkRow bkRow--end">
           <DeleteControl

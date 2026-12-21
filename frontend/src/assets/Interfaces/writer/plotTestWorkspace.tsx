@@ -101,6 +101,11 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
       commit([...ref.current, plotNode(id, kind, parent, { title: '', order })])
       return id
     },
+    addElementCategory: (element: PlotNode['element']) => {
+      const id = randomId('plot')
+      commit([...ref.current, plotNode(id, 'category', null, { title: '', order: ref.current.filter(n => n.parentId === null).length, ...(element && element !== 'custom' ? { element } : {}) })])
+      return id
+    },
     // A character made from the Plot (SL5a): the fake makes its plotline at once, for a character called New character.
     addCharacter: async (parent: string) => {
       const id = randomId('plot')
@@ -150,7 +155,7 @@ export function PlotEditor({ w }: { w: WriterWorkspace }) {
   return (
     <AssignProvider w={w}>
       <section aria-label="Editor" onKeyDown={keys.onKeyDown}>
-        <NodePane key={node.id} w={w} ix={outlineIndex(w.outlineNodes)} node={node} mode="max" edit ui={ui} flags={NO_FLAGS} onPick={w.focusPlotNode} />
+        <NodePane key={node.id} w={w} ix={outlineIndex(w.outlineNodes)} node={node} ui={ui} flags={NO_FLAGS} onPick={w.focusPlotNode} />
       </section>
     </AssignProvider>
   )

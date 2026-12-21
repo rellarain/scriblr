@@ -1,73 +1,79 @@
-// How the open shelf's tiles are arranged (the Writer as a bookcase): columns of tiles. A column whose tiles are all mini keeps a fixed width; the others
-// share what is left. A tile is mini when the writer says so, or by itself when its column is too narrow for it at max. Pure rules; ShelfTiles.tsx
-// draws them.
+// How the open shelf's tiles are arranged (the Writer as a bookcase): columns of tiles, each column a share of the width and each tile a share of its
+// column's height. Every tile works at any size (what is in it lays itself out for the room it has), so nothing here is a mode: a column is never
+// narrower than TILE_MIN, and a shelf with no room for that many columns puts the last ones over one another. Pure rules; ShelfTiles.tsx draws them.
 
-export type TileMode = 'mini' | 'max'
 export interface TileColumn {
   tiles: string[]
-  // Its share of the width beside the other wide columns, and the width of a column of minis (both have a default).
+  // Its share of the width beside the other columns (1 until it is dragged).
   w?: number
-  px?: number
   // Each tile's share of the column's height (1 until it is dragged).
   h?: Record<string, number>
 }
-export interface Arrangement { cols: TileColumn[]; modes: Record<string, TileMode> }
+export interface Arrangement { cols: TileColumn[] }
 
-export const MINI_WIDTH = 272
-export const MINI_RANGE = { min: 220, max: 520 }
-// Narrower than this, a tile at max is shown mini.
-export const MAX_NEEDS = 400
+// The narrowest a column is drawn.
+export const TILE_MIN = 240
 export const TILE_GAP = 8
 
-export interface PlacedTile { id: string; x: number; y: number; w: number; h: number; mode: TileMode; auto: boolean }
-// A strip between two columns ('col') or two tiles of one ('row'), dragged to resize them. `unit` is how many pixels one share is.
+export interface PlacedTile { id: string; x: number; y: number; w: number; h: number }
+// A strip between two columns ('col', with the widths they are drawn at) or two tiles of one ('row'), dragged to resize them. `unit` is how many pixels
+// one share of height is.
 export type TileDivider =
-  | { dir: 'col'; key: string; x: number; y: number; w: number; h: number; left: number; right: number; unit: number }
+  | { dir: 'col'; key: string; x: number; y: number; w: number; h: number; left: number; right: number; lw: number; rw: number }
   | { dir: 'row'; key: string; x: number; y: number; w: number; h: number; col: number; above: string; below: string; unit: number }
 
-const isMini = (a: Arrangement, c: TileColumn) => c.tiles.every(t => a.modes[t] === 'mini')
+const share = (c: TileColumn) => c.w ?? 1
 
-// The arrangement as a narrow shelf has it: more columns than can each be a mini's width go over one another, the minis first.
+// The arrangement as a narrow shelf has it: more columns than fit at TILE_MIN each go over one another, the narrowest pair first.
 export function fitColumns(a: Arrangement, width: number): Arrangement {
   let cols = a.cols.filter(c => c.tiles.length > 0)
-  const fits = Math.max(1, Math.floor((width + TILE_GAP) / (MINI_RANGE.min + TILE_GAP)))
+  const fits = Math.max(1, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP)))
   if (cols.length <= fits) return a
   while (cols.length > fits) {
-    const minis = cols.filter(c => isMini(a, c))
-    const [into, from] = minis.length > 1 ? minis.slice(-2) : cols.slice(-2)
-    cols = cols.filter(c => c !== from).map(c => (c === into ? { ...into, tiles: [...into.tiles, ...from.tiles], h: { ...into.h, ...from.h } } : c))
+    let at = 0
+    for (let i = 1; i < cols.length - 1; i += 1) if (share(cols[i]) + share(cols[i + 1]) < share(cols[at]) + share(cols[at + 1])) at = i
+    const [into, from] = [cols[at], cols[at + 1]]
+    const joined: TileColumn = { ...into, w: Math.max(share(into), share(from)), tiles: [...into.tiles, ...from.tiles], h: { ...into.h, ...from.h } }
+    cols = [...cols.slice(0, at), joined, ...cols.slice(at + 2)]
   }
   return { ...a, cols }
+}
+
+// Each column's width: its share of the room, none under TILE_MIN while the room allows.
+function widths(cols: TileColumn[], room: number): number[] {
+  const floor = Math.min(TILE_MIN, room / Math.max(1, cols.length))
+  const pinned = new Set<number>()
+  let out: number[] = []
+  for (let pass = 0; pass <= cols.length; pass += 1) {
+    const left = room - floor * pinned.size
+    const shares = cols.reduce((m, c, i) => m + (pinned.has(i) ? 0 : share(c)), 0)
+    out = cols.map((c, i) => (pinned.has(i) ? floor : (left * share(c)) / (shares || 1)))
+    const under = out.findIndex((w, i) => !pinned.has(i) && w < floor - 0.01)
+    if (under < 0) break
+    pinned.add(under)
+  }
+  return out
 }
 
 export function placeTiles(a: Arrangement, width: number, height: number): { tiles: PlacedTile[]; dividers: TileDivider[] } {
   const cols = a.cols.map((c, at) => ({ c, at })).filter(x => x.c.tiles.length > 0)
   const room = Math.max(0, width - TILE_GAP * Math.max(0, cols.length - 1))
-  const allMini = cols.length > 0 && cols.every(x => isMini(a, x.c))
-  // The fixed columns leave the others at least a mini's width.
-  const wanted = cols.map(x => (allMini ? Math.min(360, room / cols.length) : isMini(a, x.c) ? x.c.px ?? MINI_WIDTH : 0))
-  const sum = wanted.reduce((m, n) => m + n, 0)
-  const most = Math.max(0, room - MINI_RANGE.min * wanted.filter(n => n === 0).length)
-  const fixed = sum > most ? wanted.map(n => (n * most) / sum) : wanted
-  const free = Math.max(0, room - fixed.reduce((m, n) => m + n, 0))
-  const shares = cols.reduce((m, x, i) => m + (wanted[i] ? 0 : x.c.w ?? 1), 0)
+  const each = widths(cols.map(x => x.c), room)
   const tiles: PlacedTile[] = []
   const dividers: TileDivider[] = []
   let x = 0
   cols.forEach(({ c, at }, i) => {
-    const w = wanted[i] ? fixed[i] : (free * (c.w ?? 1)) / shares
+    const w = each[i]
     const parts = c.tiles.map(t => c.h?.[t] ?? 1)
-    const unit = (height - TILE_GAP * (c.tiles.length - 1)) / parts.reduce((m, n) => m + n, 0)
+    const rowUnit = (height - TILE_GAP * (c.tiles.length - 1)) / parts.reduce((m, n) => m + n, 0)
     let y = 0
     c.tiles.forEach((id, j) => {
-      const h = unit * parts[j]
-      const asked = a.modes[id] ?? 'max'
-      const narrow = w < MAX_NEEDS
-      tiles.push({ id, x, y, w, h, mode: asked === 'mini' || narrow ? 'mini' : 'max', auto: asked !== 'mini' && narrow })
-      if (j < c.tiles.length - 1) dividers.push({ dir: 'row', key: `row-${id}`, x, y: y + h, w, h: TILE_GAP, col: at, above: id, below: c.tiles[j + 1], unit })
+      const h = rowUnit * parts[j]
+      tiles.push({ id, x, y, w, h })
+      if (j < c.tiles.length - 1) dividers.push({ dir: 'row', key: `row-${id}`, x, y: y + h, w, h: TILE_GAP, col: at, above: id, below: c.tiles[j + 1], unit: rowUnit })
       y += h + TILE_GAP
     })
-    if (i < cols.length - 1) dividers.push({ dir: 'col', key: `col-${c.tiles[0]}`, x: x + w, y: 0, w: TILE_GAP, h: height, left: at, right: cols[i + 1].at, unit: free / (shares || 1) })
+    if (i < cols.length - 1) dividers.push({ dir: 'col', key: `col-${c.tiles[0]}`, x: x + w, y: 0, w: TILE_GAP, h: height, left: at, right: cols[i + 1].at, lw: w, rw: each[i + 1] })
     x += w + TILE_GAP
   })
   return { tiles, dividers }
@@ -75,7 +81,7 @@ export function placeTiles(a: Arrangement, width: number, height: number): { til
 
 export const isShown = (a: Arrangement, id: string) => a.cols.some(c => c.tiles.includes(id))
 
-// The arrangement with a tile put away (its mode is kept for when it is back).
+// The arrangement with a tile put away.
 export const hideTile = (a: Arrangement, id: string): Arrangement =>
   ({ ...a, cols: a.cols.map(c => ({ ...c, tiles: c.tiles.filter(t => t !== id) })).filter(c => c.tiles.length > 0) })
 
@@ -99,62 +105,48 @@ export function putBeside(a: Arrangement, id: string, target: string, side: Side
   return { ...rest, cols }
 }
 
-// Room for a tile at max: the other tiles go mini first, then the columns furthest from it close, until it is wide enough. The one with the tile that was being
-// worked in (`keep`) is the last to close.
-export function openAtMax(a: Arrangement, id: string, width: number, keep?: string): Arrangement {
-  let next: Arrangement = { cols: isShown(a, id) ? a.cols : [...a.cols, { w: 1, tiles: [id] }], modes: { ...a.modes, [id]: 'max' } }
-  const narrow = () => { const t = placeTiles(next, width, 600).tiles.find(p => p.id === id); return !t || t.w < MAX_NEEDS }
-  if (narrow()) {
-    const modes = { ...next.modes }
-    for (const c of next.cols) for (const t of c.tiles) if (t !== id) modes[t] = 'mini'
-    next = { ...next, modes }
-  }
-  while (narrow() && next.cols.length > 1) {
-    const at = next.cols.findIndex(c => c.tiles.includes(id))
-    const others = next.cols.map((c, i) => ({ i, kept: keep !== undefined && c.tiles.includes(keep), far: Math.abs(i - at) })).filter(c => c.i !== at)
-    const gone = others.sort((x, y) => Number(x.kept) - Number(y.kept) || y.far - x.far || y.i - x.i)[0].i
-    next = { ...next, cols: next.cols.filter((_, i) => i !== gone) }
-  }
-  return next
+// A hidden tile shown again: a column of its own beside the one with the tile last worked in (`near`), or at the end.
+export function showTile(a: Arrangement, id: string, near?: string): Arrangement {
+  if (isShown(a, id)) return a
+  const at = near ? a.cols.findIndex(c => c.tiles.includes(near)) : -1
+  const cols = a.cols.slice()
+  cols.splice(at < 0 ? cols.length : at + 1, 0, { w: 1, tiles: [id] })
+  return { ...a, cols }
 }
 
-// A hidden tile opened as it was: at max it is given room, mini it takes a column of its own at the end.
-export const showTile = (a: Arrangement, id: string, width: number, keep?: string): Arrangement =>
-  isShown(a, id) ? a : a.modes[id] === 'mini' ? { ...a, cols: [...a.cols, { w: 1, tiles: [id] }] } : openAtMax(a, id, width, keep)
-
-export const setMode = (a: Arrangement, id: string, mode: TileMode, width: number): Arrangement =>
-  (mode === 'max' ? openAtMax(a, id, width) : { ...a, modes: { ...a.modes, [id]: 'mini' } })
-
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
-// A divider moved by so many pixels.
+// A divider moved by so many pixels: the two columns as wide as they were drawn plus and less that (neither under TILE_MIN), as their shares; or the two
+// tiles' heights.
 export function moveDivider(a: Arrangement, d: TileDivider, by: number): Arrangement {
   const cols = a.cols.map(c => ({ ...c }))
   if (d.dir === 'row') {
-    const c = cols[d.col], share = by / d.unit
-    c.h = { ...c.h, [d.above]: Math.max(0.15, (c.h?.[d.above] ?? 1) + share), [d.below]: Math.max(0.15, (c.h?.[d.below] ?? 1) - share) }
+    const c = cols[d.col], part = by / d.unit
+    c.h = { ...c.h, [d.above]: Math.max(0.15, (c.h?.[d.above] ?? 1) + part), [d.below]: Math.max(0.15, (c.h?.[d.below] ?? 1) - part) }
   } else {
-    const left = cols[d.left], right = cols[d.right]
-    const width = (c: TileColumn, px: number) => clamp((c.px ?? MINI_WIDTH) + px, MINI_RANGE.min, MINI_RANGE.max)
-    if (isMini(a, left)) left.px = width(left, by)
-    else if (isMini(a, right)) right.px = width(right, -by)
-    else if (d.unit > 0) { left.w = Math.max(0.2, (left.w ?? 1) + by / d.unit); right.w = Math.max(0.2, (right.w ?? 1) - by / d.unit) }
+    const left = cols[d.left], right = cols[d.right], both = d.lw + d.rw
+    if (both < 2 * TILE_MIN) return a
+    const lw = Math.max(TILE_MIN, Math.min(both - TILE_MIN, d.lw + by))
+    const total = share(left) + share(right)
+    left.w = (total * lw) / both
+    right.w = total - left.w
   }
   return { ...a, cols }
 }
 
-// A stored arrangement made safe to use: only known tiles, each once, in columns that have some. Null when there is nothing left of it.
+// A stored arrangement made safe to use: only known tiles, each once, in columns that have some. Null when there is nothing left of it. (One kept
+// before tiles had no modes has a fixed width on its narrow columns: those become a narrow share.)
 export function readArrangement(value: unknown, known: readonly string[]): Arrangement | null {
-  const v = value as Partial<Arrangement> | null | undefined
+  const v = value as { cols?: Array<TileColumn & { px?: number }> } | null | undefined
   if (!v || !Array.isArray(v.cols)) return null
   const seen = new Set<string>()
   const cols: TileColumn[] = []
   for (const c of v.cols) {
     if (!c || !Array.isArray(c.tiles)) continue
     const tiles = c.tiles.filter(t => known.includes(t) && !seen.has(t) && (seen.add(t), true))
-    if (tiles.length) cols.push({ ...c, tiles })
+    if (!tiles.length) continue
+    const w = typeof c.w === 'number' && c.w > 0 ? c.w : typeof c.px === 'number' ? 0.5 : undefined
+    cols.push({ tiles, ...(w !== undefined ? { w } : {}), ...(c.h ? { h: c.h } : {}) })
   }
-  const modes = Object.fromEntries(known.map(id => [id, v.modes?.[id] === 'mini' ? 'mini' : 'max'])) as Record<string, TileMode>
-  return { cols, modes }
+  return { cols }
 }
 
 // A tile moved by the keyboard: past the column beside it, or past the tile over or under it in its own column (and, from a shared column, out into

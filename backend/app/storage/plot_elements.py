@@ -10,7 +10,7 @@ and options (from their names), so a plotline's answers keep their field from on
 deleted, its nodes go, unless the writer has something under them: then they stay, unlocked, as the writer's own.
 
 Characters are plotlines too (SL5a), and so are items (SL5b) and places (SL5c): every character of the project has one plotline in the
-Character element (`characterId`), every item one in Items (`itemId`), every map of its own one in Setting (`mapId`), titled with its name. A character without one gets it under the first category of Character, or, when the project has none, under a category of its own,
+Character element (`characterId`), every item one in Items (`itemId`), every map of its own one in Setting (`mapId`), titled with its name. A character without one gets it under the first category of Character (down its first subcategory and cluster), or, when the project has none, under a category of its own,
 "Characters" (`sys-character`, locked, for groups and characters). A plotline whose character is gone goes with it, unless it holds plotpoints:
 then it stays, a plain plotline.
 
@@ -266,11 +266,25 @@ SUBJECTS: dict[str, dict[str, str]] = {
 }
 
 
+def _takes_lines(node: PlotNode) -> bool:
+    return not node.locked or "plotline" in node.writerAdds
+
+
 def _home(nodes: list[PlotNode], element: str, home_id: str) -> Optional[str]:
-    """Where a thing's new plotline goes: the first category of its element (the admin's first, in their order)."""
+    """Where a thing's new plotline goes: the first category of its element (the admin's first, in their order), then down its first subcategory and
+    its first cluster, as far as they take plotlines (the frontend's `plotlineHome` is the same rule)."""
     cats = [n for n in nodes if n.kind == "category" and n.element == element]
     cats.sort(key=lambda n: (not n.id.startswith(ID_PREFIX), n.id == home_id, n.order))
-    return cats[0].id if cats else None
+    if not cats:
+        return None
+    at = cats[0]
+    for _ in range(4):
+        lower = [n for n in nodes if n.parentId == at.id and n.kind in ("subcategory", "cluster") and _takes_lines(n)]
+        if not lower:
+            break
+        lower.sort(key=lambda n: (n.kind != "subcategory", not n.locked, n.order))
+        at = lower[0]
+    return at.id
 
 
 def sync_subjects(nodes: Iterable[PlotNode], field: str, things: list[tuple[str, str]]) -> tuple[list[PlotNode], bool]:

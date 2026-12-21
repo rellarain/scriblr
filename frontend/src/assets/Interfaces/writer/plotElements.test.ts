@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlotNode } from '../../../api/types'
-import { ADMIN_ELEMENTS, PLOT_ELEMENTS, elementNodeId, elementNodeOf, elementOf, elementOfCategory, isElementNode, plotlinesByElement } from './plotElements'
+import { ADMIN_ELEMENTS, PLOT_ELEMENTS, elementNodeId, elementNodeOf, elementOf, elementOfCategory, isElementNode, plotlineHome, plotlinesByElement } from './plotElements'
 
 const p = (id: string, kind: PlotNode['kind'], parentId: string | null, over: Partial<PlotNode> = {}): PlotNode =>
   ({ id, kind, parentId, order: 0, title: id, body: '', sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null, ...over } as PlotNode)
@@ -42,5 +42,24 @@ describe('the elements as nodes (PE1)', () => {
     expect(elementOf(el, index)).toBe('character')
     // an element node holds no plotlines: the counts are the categories'
     expect(plotlinesByElement([...nodes, el]).character).toBe(2)
+  })
+})
+
+describe('where a new character, item or place goes', () => {
+  const lock = { locked: true, writerAdds: ['plotline'] as Array<'plotline' | 'cluster'> }
+  const levels = [
+    p('mine', 'category', null, { element: 'setting' }),
+    p('adm-world', 'category', null, { element: 'setting', order: 1, ...lock }),
+    p('adm-world-b', 'subcategory', 'adm-world', { order: 1, ...lock }), p('adm-world-a', 'subcategory', 'adm-world', lock),
+    p('adm-world-a-n', 'cluster', 'adm-world-a', lock),
+  ]
+  it('takes the admin\u2019s first category, down its first subcategory and cluster', () => {
+    expect(plotlineHome(levels, 'setting')).toBe('adm-world-a-n')
+  })
+  it('stops where the levels take no plotlines, and has the writer\u2019s own when the admin has none', () => {
+    const closed = levels.map(n => (n.kind === 'cluster' ? { ...n, writerAdds: ['cluster' as const] } : n))
+    expect(plotlineHome(closed, 'setting')).toBe('adm-world-a')
+    expect(plotlineHome(levels.slice(0, 1), 'setting')).toBe('mine')
+    expect(plotlineHome([], 'setting')).toBeUndefined()
   })
 })

@@ -26,9 +26,7 @@ import './bookcase.scss'
 
 type Side = 'help' | 'settings'
 const at = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h })
-const HELP = 'The bookcase holds your projects, each a shelf, with your Schedule beside them. Open one and its outline, plot, draft, Scratchpad and settings are tiles: drag them by their title bars, make them mini or max, and put away what you do not need.'
-// What the open shelf's rail and edges take of its width (OpenShelf.tsx), to know what fits before it is drawn.
-const TILES_LESS = 56
+const HELP = 'The bookcase holds your projects, each a shelf, with your Schedule beside them. Open one and its outline, plot, draft, Scratchpad and settings are tiles: drag them by their title bars, drag the strips between them to make them wider or narrower, and put away what you do not need. Each works at any size.'
 
 // The Writer as a bookcase (docs/requirements/wui-v1.md): the Schedule, and every project a shelf beside it. A project opens by its shelf growing over the
 // bookcase while the others slide away; the Schedule is then one column. Help and the writer's settings are in the rail at the far right, each one
@@ -70,8 +68,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
 
   function openProject(id: string, { tile, bookId, seriesId }: ShelfOpening) {
     if (opening) return
-    // As wide as its shelf will be, to know what fits beside the tile asked for.
-    if (tile) rememberTile(id, tile, frameOf(id).shelves[id].w - TILES_LESS)
+    if (tile) rememberTile(id, tile)
     setOpening(id)
     void w.openProject(id, bookId ?? seriesId).finally(() => setOpening(null))
   }

@@ -6,7 +6,6 @@ import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
 import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
 import { pointerEvent } from '../../../../../test/tileDrag'
 import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
-import type { TileMode } from '../columns'
 import { AssignProvider } from '../plot/assignTool'
 import OutlineTile from './OutlineTile'
 
@@ -25,14 +24,14 @@ const PLOT = [
 ]
 let w: WriterWorkspace
 const opened = vi.fn()
-function Harness({ mode }: { mode: TileMode }) {
+function Harness() {
   w = useWriterWorkspace()
-  return w.hasOpenProject ? <AssignProvider w={w}><OutlineTile w={w} mode={mode} onPlot={opened} /></AssignProvider> : null
+  return w.hasOpenProject ? <AssignProvider w={w}><OutlineTile w={w} onPlot={opened} /></AssignProvider> : null
 }
-async function open(mode: TileMode = 'max', levels = ['series', 'arc', 'scene']) {
+async function open(levels = ['series', 'arc', 'scene']) {
   const index = projectIndex('p1', 'First')
   standInBackend({ p1: { index: { ...index, settings: { ...index.settings, outlineLevels: levels as never } }, outline: OUTLINE, plot: PLOT } })
-  render(<Harness mode={mode} />)
+  render(<Harness />)
   await waitFor(() => expect(w.projects).toHaveLength(1))
   await act(async () => { await w.openProject('p1') })
   await screen.findByRole('button', { name: /^Low Water, book 1/ })
@@ -168,17 +167,5 @@ describe('the form', () => {
     expect(row('c1').getByRole('img', { name: 'Revised, set by you' })).toBeTruthy()
     await user.click(row('c1').getByRole('button', { name: 'Work it out' }))
     expect(node('c1').status).toBeNull()
-  })
-})
-
-describe('at mini', () => {
-  it('is a list to choose from, the chapter chosen with what is in it', async () => {
-    const user = await open('mini')
-    await user.click(book())
-    expect(rows()).toEqual(['a1', 'c1', 'c2', 'a2', 'c3'])
-    await user.click(row('c2').getByRole('button', { name: /^Chapter 2/ }))
-    expect(rows()).toEqual(['a1', 'c1', 'c2', 's1', 'a2', 'c3'])
-    expect(row('s1').getByTitle('1 plotpoint')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull()
   })
 })

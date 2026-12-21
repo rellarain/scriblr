@@ -21,7 +21,7 @@ const OUTLINE = [outlineNode('b1', 'book', null, 'Low Water'), outlineNode('c1',
 let w: WriterWorkspace
 function Outline() {
   w = useWriterWorkspace()
-  return w.hasOpenProject ? <DraftsProvider w={w}><AssignProvider w={w}><OutlineTile w={w} mode="max" onPlot={() => {}} /></AssignProvider></DraftsProvider> : null
+  return w.hasOpenProject ? <DraftsProvider w={w}><AssignProvider w={w}><OutlineTile w={w} onPlot={() => {}} /></AssignProvider></DraftsProvider> : null
 }
 
 describe('publishing, when it is on', () => {

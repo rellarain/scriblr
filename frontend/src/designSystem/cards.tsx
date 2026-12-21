@@ -82,7 +82,9 @@ function PreviewBookcase({ open }: { open: boolean }) {
 }
 
 // One of the open shelf's tiles: the shelf of the real Writer in the arrangement given, on what the view is about.
-const ONE = (tile: string, mode: 'mini' | 'max' = 'max'): Arrangement => ({ cols: [{ w: 1, tiles: [tile] }], modes: { [tile]: mode } })
+const ONE = (tile: string): Arrangement => ({ cols: [{ w: 1, tiles: [tile] }] })
+// A tile narrow beside the Draft: the same tile, laid out for the room it has.
+const NARROW = (tile: string): Arrangement => ({ cols: [{ w: 1.9, tiles: ['draft'] }, { w: 0.75, tiles: [tile] }] })
 const arranged = (name: string) => ARRANGEMENTS.find(a => a.name === name)!.value
 interface TileView { arrangement: Arrangement; pick?: string; plot?: string; kv?: Record<string, unknown>; press?: string }
 function ShelfCardBody({ w, at }: { w: WriterWorkspace; at: TileView }) {
@@ -592,12 +594,12 @@ const TILE_VIEWS: Record<string, Record<string, TileView>> = {
   plot: {
     tree: { arrangement: ONE('plot'), plot: 'line1', kv: { 'scriblr.writer.bookcase.plotView': 'tree' } },
     threads: { arrangement: ONE('plot'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.plotView': 'threads' } },
-    mini: { arrangement: ONE('plot', 'mini') },
+    narrow: { arrangement: NARROW('plot'), plot: 'line1', pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.plotView': 'tree' } },
   },
   outline: {
     rows: { arrangement: ONE('outline'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.outlineView': 'shelf' } },
     time: { arrangement: ONE('outline'), pick: FIXTURE_IDS.book, kv: { 'scriblr.writer.bookcase.outlineView': 'time' } },
-    mini: { arrangement: ONE('outline', 'mini'), pick: FIXTURE_IDS.chapter },
+    narrow: { arrangement: NARROW('outline'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.outlineView': 'shelf' } },
   },
   draft: {
     write: { arrangement: arranged('Drafting'), pick: FIXTURE_IDS.chapter },
@@ -626,8 +628,8 @@ const card = (id: string, rest: Omit<CardDef, 'id' | 'title' | 'group' | 'summar
 
 export const CARDS: CardDef[] = [
   card('bookcase', { views: viewsOf({ case: 'Bookcase', open: 'A project open' }), defaults: { view: 'case', zones: ['day'] }, render: ({ view }) => <PreviewBookcase key={view} open={view === 'open'} /> }),
-  card('plot-tile', { views: viewsOf({ tree: 'Tree', threads: 'Threads', mini: 'Mini' }), defaults: { view: 'tree', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.plot[view]} /> }),
-  card('outline-tile', { views: viewsOf({ rows: 'Rows', time: 'Timeline', mini: 'Mini' }), defaults: { view: 'rows', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.outline[view]} /> }),
+  card('plot-tile', { views: viewsOf({ tree: 'Tree', threads: 'Threads', narrow: 'Narrow' }), defaults: { view: 'tree', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.plot[view]} /> }),
+  card('outline-tile', { views: viewsOf({ rows: 'Rows', time: 'Timeline', narrow: 'Narrow' }), defaults: { view: 'rows', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.outline[view]} /> }),
   card('draft-page', { views: viewsOf({ write: 'Write', read: 'Read' }), defaults: { view: 'write', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.draft[view]} /> }),
   card('project-settings', { defaults: { zones: ['day'] }, render: () => <TileCard at={TILE_VIEWS.settings.page} /> }),
   card('split-tiles', { frame: 'writer', render: () => <SplitGridCard /> }),

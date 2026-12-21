@@ -1,6 +1,6 @@
 # Project settings
 
-Everything about a project on one page, in its tile: Details, Outline levels, Places to sort (only while there are any), Plan, Checklists, Routines, Goals, Schedule, Draft formatting, Time systems, Revision passes, Analytics, History, Export, Delete. At mini: what the project is about, its phases and what is due next.
+Everything about a project on one page, in its tile: Details, Outline levels, Places to sort (only while there are any), Plan, Checklists, Routines, Goals, Schedule, Draft formatting, Time systems, Revision passes, Analytics, History, Export, Delete. The same at every width: side-by-side sections go one under the other when it is narrow.
 
 Code: `writer/bookcase/settings/`: `SettingsTile.tsx` (the page), `Levels.tsx`, `PlacesToSort.tsx`, `Plan.tsx` with `phaseLines.ts`, `Passes.tsx`, `parts.tsx`, `settings.scss`.
 

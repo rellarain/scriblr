@@ -612,7 +612,7 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   `scriblr.tiles.<gridId>`): the tree, which tiles are minimized (`shapes`) and the maximized tile. A console can control
   minimizing (`minimized` / `onMinimizedChange`) and maximizing (`maximized` / `onMaximizedChange`) itself: Learning's
   tabs do the first, the Reader the second. Pure logic in `tileLayout.ts` (`applyLayout`) and `tileNav.ts` (`nextFocus`).
-- **Writer:** its open shelf has a tile area of its own, columns of tiles that are mini, max or put away (`writer/bookcase/ShelfTiles.tsx` over `columns.ts`), not
+- **Writer:** its open shelf has a tile area of its own, columns of tiles that are out or put away, each the same at every size (`writer/bookcase/ShelfTiles.tsx` over `columns.ts`), not
   this tree: see the Writer below.
 - **Reader** (`reader/ReaderPanel.tsx`): a page's consoles are tiles; an icon in the header bar is a minimized console, an
   open one a tile, and Maximize makes it the full console (the others become icons; the URL names it).
@@ -780,17 +780,20 @@ mounted it; it remains in git history.
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
   - **The open shelf** (`OpenShelf.tsx`): the two bars, the title, the arrangements (`arrangements.ts`, `useArrangement.ts`: Plotting, Outlining, Drafting,
     Reading, and the writer's own), search, Save with Undo and Redo of what was last worked in (`ShelfSave.tsx`), Close, and the stage with five tiles
-    (`ShelfTiles.tsx` over `columns.ts`): hidden (a button in the left rail), mini or max. As many at max as fit; one made too narrow becomes mini.
+    (`ShelfTiles.tsx` over `columns.ts`): out or hidden (a button in the left rail). A tile has everything it has at any width (no mini or max): a column is at
+    least 240 wide, and narrow, a tile's two parts go one under the other (container queries on `.bkTileBody`).
   - **Schedule** (`schedule/`, over `usePlanDesk.ts`): the sessions of a week or a month, each plan's **checklists** (which take in what milestones,
-    processes and exercises were), routines, goals and the activity; with a project open, a column with that project's day. Plans are shared by every
+    processes and exercises were), routines, goals and the activity; with a project open, all of it for that project, in a column. Plans are shared by every
     part that shows them (`writer/schedule/planStore.ts`). **Timed writing exercises** (`Exercise.tsx`): a clean page with the prompt, a countdown and a
     word count; the text becomes a Scratchpad note.
-  - **Plot** (`plot/`): the tree (the writer's own categories first, then the six elements), the chosen node open to change beside it, and **Threads**, the
+  - **Plot** (`plot/`): the tree (the writer's own categories first, then the six elements, each with the admin's categories and the writer's own, their
+    subcategories, clusters and plotlines), the chosen node open to change beside it (under it when narrow), and **Threads**, the
     plotlines as rows across a book's chapters, with the quiet stretches marked. The **square** on a plotline or a plotpoint says how many places it is
     assigned to; it is dragged onto the Outline, a spine or a sentence of the Draft, or pressed to light its places and list them (`assignTool.tsx`; the
     rules are in `assigning.ts`: plotlines on books, arcs and chapters, reaching what is inside them unless switched off; plotpoints on a chapter or its
     lowest used level, following when a level appears or goes). A character's, an item's or a place's plotline has its own tools beside its fields (the
-    Characters, Items or Maps console for that one, below).
+    Characters, Items or Maps console for that one, below); one made outside the tree goes to the first open spot of its element, down the admin's
+    category, subcategory and cluster (`plotlineHome`, the backend's `_home`).
   - **Outline** (`outline/`): the spines along the top, then rows of arcs and chapters, then the chosen chapter's acts, scenes and moments; a row opens to its
     form where it stands (`NodeForm.tsx`). Places and times go up from scenes to their chapter and book (`settingsUp.ts`), the cast and the items are read
     from the plotpoints, a chapter's status is worked out or said by hand (`chapterStatus.ts`), and **word goals** add up (`lib/wordGoals.ts`, the same

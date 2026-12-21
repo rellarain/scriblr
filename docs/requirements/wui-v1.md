@@ -272,12 +272,26 @@ From the user's word ("combine all tiles in Outline and Plot … we shouldn't lo
 
 The user's word: the Writer "simplified with improved functionality", an outer **bookcase** (the writer) holding inner **shelves** (the projects), so a project is finished "in any order between plotting, outlining, and drafting". A multiphase interview, a clickable mockup (the canvas **WUI: the Writer as a bookcase**, the prototype and 24 boards, approved 2026-12-20) and a second interview before the build. It replaces the Dash, the four consoles and Review (above). It was built as B0 to B9 in the roadmap and turned on 2026-12-20; a project is brought to it when it is first opened (file version 12), and the file as it was is kept beside it.
 
+### One size for every tile (2026-12-20)
+
+The user's word, after the bookcase was turned on: "remove the max and min functionality in WUI, make it functional at all sizes", and the admin's elements "should still follow the category, subcategory, cluster, and plotline structure". Two rounds of questions:
+
+| Point | Decision |
+|---|---|
+| **Tiles** | No mini or max: each tile has everything it has at any width. A column is at least 240 wide; a shelf without room for its columns puts the narrowest pair over one another. |
+| **Narrow** | A tile's two parts side by side (the Plot's tree and node, the Outline's book and chapter, the Draft's text and the plot beside it) go **one under the other**, each scrolling on its own. |
+| **Whole shelf** | The button goes. Resizing and hiding the others does it; *Only the page* in the Draft still gives it the stage. |
+| **Schedule beside a project** | Everything it has with no project open (the calendar, checklists, goals, activity and its settings), for that project only, one part under the other. |
+| **Elements** | Each element takes **categories of the writer's own** beside the admin's (a + on its row in the tree, + Category on its card), with their subcategories, clusters and plotlines. A plotline may still sit at any level. |
+| **New characters, items and places** | One made outside the tree goes to the **first open spot**: the element's first category (the admin's first), then down its first subcategory and cluster that take plotlines. |
+| **Ones already placed** | One that sits straight on an admin's category or subcategory with the admin's lower levels under it stays there, and its row says so until it is dragged lower or kept there. |
+
 ### The bookcase (the writer's level)
 
 | Part | Decision |
 |---|---|
 | **No project open** | One tile, **Schedule** (the week's sessions and due dates, every project's checklists, the goals and their chart, the activity), and on its right the projects' shelves stacked, in a column dragged wider or narrower and put in order by dragging. Under them, + Project (with or without a template). |
-| **A project open** | Its shelf grows into the open shelf; the others slide away to the right, where neither the keyboard nor the pointer reaches them. The Schedule is one narrow column for this project: today's words against the goal, the sessions, its checklists (ticked and added to there), its activity. The column can be hidden. |
+| **A project open** | Its shelf grows into the open shelf; the others slide away to the right, where neither the keyboard nor the pointer reaches them. The Schedule is one narrow column with everything it has, for this project (see One size for every tile). The column can be hidden. |
 | **Help and Settings** | Two buttons in a **rail at the far right**, past the shelves, whether a project is open or not. Each opens as **one column** beside the shelves. In a small window the Schedule steps aside while one is open beside a project. |
 | **Writer settings** | The pen name (the User panel's; used in exports and shown on the shelves) and the project templates: the plan, the plot tree, the outline's shape, the formatting and the settings. The readers list waits for real readers. |
 | **Closing a project** | An X on the open shelf. |
@@ -287,8 +301,8 @@ The user's word: the Writer "simplified with improved functionality", an outer *
 
 | Part | Decision |
 |---|---|
-| **Mini, top to bottom** | The draft's bar (words against the goal; in the alert colour past it); the plot's bar, **a segment for each plotline** in its hue, filling as its plotpoints are assigned; the title, pen name and number of books; the series dividers and the spines. Each opens its own component at max; a spine opens that book. The last arrangement comes back. |
-| **Open** | The two bars, then the title, **search**, the arrangements, Undo, Redo, Save and Close, then the tiles: **Project settings, Outline, Plot, Draft, Scratchpad**, each hidden, mini or max. A hidden one is a square button in the left rail. As many at max as fit; one dragged too narrow becomes mini. Where a tile that is opened has no room, others are put away, the one last worked in last. |
+| **A closed shelf, top to bottom** | The draft's bar (words against the goal; in the alert colour past it); the plot's bar, **a segment for each plotline** in its hue, filling as its plotpoints are assigned; the title, pen name and number of books; the series dividers and the spines. Each opens its own component; a spine opens that book. The last arrangement comes back. |
+| **Open** | The two bars, then the title, **search**, the arrangements, Undo, Redo, Save and Close, then the tiles: **Project settings, Outline, Plot, Draft, Scratchpad**, each out or hidden, the same at every size. A hidden one is a square button in the left rail, and comes back beside the tile last worked in. |
 | **Arrangements** | Plotting, Outlining, Drafting and Reading, and the writer's own; the arrangement is kept for each project. |
 | **Following** | The Draft follows the Outline's choice; the Plot shows the plotlines that do not touch it unfilled. |
 | **Search** | One box over the plot, the outline, the draft and the notes and revisions; a result opens its place. |
@@ -296,12 +310,12 @@ The user's word: the Writer "simplified with improved functionality", an outer *
 ### Plot
 
 - The writer's own categories are at the top level, in a part without a name that never folds, above the six admin elements (a button puts it under them). + Category, + Preset, and a + on each node for what can go in it.
-- **Max**: the tree on the left, the node on the right, ready to edit. **Mini**: the node fills the tile to be read, with the edit switch at its bottom right. The character, item and map tools are at max; a card to read at mini.
+- The tree on the left, the node on the right, ready to edit (under the tree in a narrow tile). The character, item and map tools are in the node at every size.
 - **The assign square** at the top right of each plotline and plotpoint has the number of its assignments. It is dragged onto the outline or a spine. Pressed, it takes the alert colour, lights every outline node it is connected to, and lists them, each with an X.
 - **Plotlines** are assigned to books, arcs and chapters (never a series). They go down to what is inside; a lower node can switch one off. Assigning a plotpoint adds its plotline to that chapter.
 - **Plotpoints** are assigned to a chapter or its **lowest used level** (act, scene or moment). When a chapter gets a lower level, they move to its first node of it. The **awareness eye** is on a plotpoint at the lowest used level, not on a whole chapter. Flags stay on plot nodes.
 - Switches: a level folded, descriptions, keywords and links, plotpoints in the tree, assigned, only unassigned, only this book or chapter; search and sort.
-- **Threads** (at max, Tree or Threads): each plotline as a row along the book's chapters, its plotpoints as dots, those on lower levels too. It is **quiet** where two or more chapters in a row after its first have none. Characters, Items or Setting chosen instead of the writer's plots make it the grid of that element (the cast by chapter).
+- **Threads** (Tree or Threads): each plotline as a row along the book's chapters, its plotpoints as dots, those on lower levels too. It is **quiet** where two or more chapters in a row after its first have none. Characters, Items or Setting chosen instead of the writer's plots make it the grid of that element (the cast by chapter).
 
 ### Outline
 

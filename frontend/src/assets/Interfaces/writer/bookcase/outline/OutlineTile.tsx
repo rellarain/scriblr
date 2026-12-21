@@ -6,7 +6,6 @@ import TimelineTile from '../../shelf/TimelineTile'
 import { useStoredState } from '../../storage'
 import { hasTime } from '../../timeSystem'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
-import type { TileMode } from '../columns'
 import { dropClass, useAssigning } from '../plot/assignTool'
 import { useRowDrag } from '../rowDrag'
 import { KIND_NAME, addable, goesInto } from './levels'
@@ -18,16 +17,15 @@ import './outline.scss'
 interface Shown { node: OutlineNode; depth: number }
 
 // The Outline tile: the project's books along the top, and under them the book chosen: its arcs and chapters, and beside those the chapter chosen with what is in it.
-// Every row opens to change it there. At mini it is a list to choose from and to drop on. Timeline shows the chapters as they happen instead.
+// Every row opens to change it there; in a narrow tile the chapter is under the book, each scrolling on its own. Timeline shows the chapters as they happen instead.
 export interface OutlineTileProps {
   w: WriterWorkspace
-  mode: TileMode
   onPlot: (id: string) => void
   // A first lower level is about to go under a node (null: the project gets its first book) that has `words` of its own. Says whether the text is to be cut into it
   // instead, and then nothing is added here.
   onSplit?: (parentId: string | null, kind: OutlineNodeKind, words: number, seriesId?: string | null) => boolean
 }
-export default function OutlineTile({ w, mode, onPlot, onSplit }: OutlineTileProps) {
+export default function OutlineTile({ w, onPlot, onSplit }: OutlineTileProps) {
   const assign = useAssigning()!
   const ix = assign.index
   const d = useOutlineDesk(w, ix, onPlot)
@@ -109,9 +107,9 @@ export default function OutlineTile({ w, mode, onPlot, onSplit }: OutlineTilePro
   const bookRows: Shown[] = book ? ix.kids(book.id).flatMap(n => [{ node: n, depth: 0 }, ...(n.kind === 'arc' ? ix.kids(n.id).map(c => ({ node: c, depth: 1 })) : [])]) : []
   const row = ({ node, depth }: Shown, pane: 'book' | 'chapter') => (
     <OutlineRow
-      key={node.id} d={d} node={node} depth={depth} open={mode === 'max' && isOpen(node, pane)} chosen={node.id === picked?.id || (pane === 'book' && node.id === chapter?.id)} flagged={flagged.has(node.id)}
-      dropping={dropClass(assign, node.id)} hint={drag.hint(node.id)} short={mode === 'mini'} onOpen={() => setOpen(pane, node.id, !isOpen(node, pane))}
-      onPick={() => (node.kind === 'arc' && mode === 'max' ? setOpen(pane, node.id, !isOpen(node, pane)) : w.pickOutline(node.id))}
+      key={node.id} d={d} node={node} depth={depth} open={isOpen(node, pane)} chosen={node.id === picked?.id || (pane === 'book' && node.id === chapter?.id)} flagged={flagged.has(node.id)}
+      dropping={dropClass(assign, node.id)} hint={drag.hint(node.id)} onOpen={() => setOpen(pane, node.id, !isOpen(node, pane))}
+      onPick={() => (node.kind === 'arc' ? setOpen(pane, node.id, !isOpen(node, pane)) : w.pickOutline(node.id))}
       onAdd={() => { const kind = addable(node.kind, d.used)[0]; if (!kind) return; if (node.kind === 'chapter') w.pickOutline(node.id); add(node.id, kind) }}
       onGrip={e => drag.start(e, node.id)} onGripKey={e => gripKey(e, node)}
     />
@@ -130,20 +128,13 @@ export default function OutlineTile({ w, mode, onPlot, onSplit }: OutlineTilePro
       <button type="button" aria-pressed={view === 'time'} onClick={() => setView('time')}><ClockIcon size={14} /> Timeline</button>
     </div></div>
   )
-  if (view === 'time' && mode === 'max') return <div className="bkOutline">{views}<div className="bkPane bkEdit bkTimeline"><TimelineTile w={w} /></div></div>
+  if (view === 'time') return <div className="bkOutline">{views}<div className="bkPane bkEdit bkTimeline"><TimelineTile w={w} /></div></div>
   return (
-    <div ref={box} className={mode === 'mini' ? 'bkOutline bkOutline--mini' : 'bkOutline'} data-outline="" onKeyDown={keys.onKeyDown}>
-      {mode === 'max' && views}
+    <div ref={box} className="bkOutline" data-outline="" onKeyDown={keys.onKeyDown}>
+      {views}
       <OutlineSpines d={d} onAdded={id => { naming.current = id }} onFirst={seriesId => !w.outlineNodes.some(n => n.kind === 'book') && !!onSplit?.(null, 'chapter', d.words(w.outlineNodes.find(n => n.freeDraft && n.parentId === null)?.id ?? ''), seriesId)} />
       {!book && <p className="bkNote">{books ? 'Choose a book to see its arcs and chapters.' : 'No books yet. Add one when you are ready: what you have written so far can be cut into its chapters.'}</p>}
-      {book && mode === 'mini' && (
-        <div className="bkPane bkOList" key={book.id}>
-          <button type="button" className={`bkOBook${picked?.id === book.id ? ' bkORow--on' : ''}${dropClass(assign, book.id)}`} data-drop={book.id} onClick={() => w.pickOutline(book.id)}>{book.title.trim() || 'Untitled book'}</button>
-          {bookRows.flatMap(r => [row(r, 'book'), ...(r.node.id === chapter?.id ? under(r.node.id, r.depth + 1).map(x => row(x, 'chapter')) : [])])}
-          {bookRows.length === 0 && <p className="bkSoft">No chapters yet.</p>}
-        </div>
-      )}
-      {book && mode === 'max' && (
+      {book && (
         <div className={chapter ? 'bkPanes bkPanes--two' : 'bkPanes'}>
           <div className="bkPane" key={book.id}>
             {head('Book outline', addable('book', d.used), book)}

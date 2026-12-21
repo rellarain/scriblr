@@ -3,7 +3,6 @@ import type { ProjectNote } from '../../../../../api/notesApi'
 import { CheckIcon, RestoreIcon, SwapIcon, TrashIcon } from '../../../../icons'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
-import type { TileMode } from '../columns'
 import { useNotesHere, useShelfMarks } from '../draft/DraftsProvider'
 import { useAssigning } from '../plot/assignTool'
 import MakeInto from './MakeInto'
@@ -17,9 +16,8 @@ import './scratch.scss'
 const OLD_NOTES = 'scriblr.writer.scratchpad'
 interface OldNote { title?: string; body?: string }
 
-export default function ScratchTile({ w, mode, onOpen, show }: {
+export default function ScratchTile({ w, onOpen, show }: {
   w: WriterWorkspace
-  mode: TileMode
   onOpen: (r: Revision) => void
   // A note or a list asked for from elsewhere (the search); `n` goes up with each asking.
   show: { tab: 'notes' | 'revisions'; id?: string; n: number } | null
@@ -53,7 +51,7 @@ export default function ScratchTile({ w, mode, onOpen, show }: {
   const settle = (r: Revision) => { if (r.from === 'mark') void marks.patch(r.id, { resolved: !r.resolved }); else void (r.resolved ? flags.reopen(r.id) : flags.resolve(r.id, '')) }
   const tabs: Array<['notes' | 'revisions' | 'removed', string]> = [['notes', `Notes ${notes.list.length || ''}`], ['revisions', `Revisions ${open || ''}`], ...(removed.list.length ? [['removed', `Removed ${removed.list.length}`] as ['removed', string]] : [])]
   return (
-    <div ref={box} className={mode === 'mini' ? 'bkScratch bkScratch--mini' : 'bkScratch'}>
+    <div ref={box} className="bkScratch">
       <div className="bkSeg bkSeg--wrap" role="group" aria-label="Lists">{tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={at === key} onClick={() => setTab(key)}>{label.trim()}</button>)}</div>
       {at === 'notes' && (
         <>
@@ -71,7 +69,7 @@ export default function ScratchTile({ w, mode, onOpen, show }: {
               return (
                 <div key={n.id} className="bkCard bkNoteCard" data-note={n.id}>
                   <input className="bkSerif" aria-label="Note title" placeholder="Title" maxLength={300} value={n.title} onChange={e => notes.edit(n.id, { title: e.target.value })} />
-                  <textarea className="bkSerif" rows={mode === 'mini' ? 2 : 3} aria-label={`${name}: its words`} value={n.body} onChange={e => notes.edit(n.id, { body: e.target.value })} />
+                  <textarea className="bkSerif" rows={3} aria-label={`${name}: its words`} value={n.body} onChange={e => notes.edit(n.id, { body: e.target.value })} />
                   {n.became && <p className="bkSoft">Became: {n.became}</p>}
                   {making === n.id ? <MakeInto w={w} note={n} onClose={() => setMaking(null)} onDone={(became, keep) => { setMaking(null); if (keep) notes.edit(n.id, { became }); else drop(n) }} /> : (
                     <div className="bkRow"><button type="button" className="bkBtn" aria-label={`Make ${name} into something else`} onClick={() => setMaking(n.id)}><SwapIcon size={13} /> Make it into{'\u2026'}</button><span className="bkGrow" />

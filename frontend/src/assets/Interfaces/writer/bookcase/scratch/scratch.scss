@@ -2,8 +2,7 @@
 
 .wr .bk {
   .bkScratch { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; > .bkSeg { align-self: flex-start; } q { font-style: italic; } }
-  .bkNotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; align-items: start; }
-  .bkScratch--mini .bkNotes { grid-template-columns: minmax(0, 1fr); }
+  .bkNotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px; align-items: start; }
   .bkNoteCard { input.bkSerif { font-weight: 700; } textarea { resize: vertical; } }
   .bkMake { gap: 6px; padding-top: 4px; }
   .bkWhere { min-width: 0; text-decoration: underline; &:disabled { text-decoration: none; opacity: 1; } }

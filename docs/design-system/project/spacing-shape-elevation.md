@@ -45,8 +45,10 @@ The Writer answers to the width of the **element** it is in, not the window, bec
 
 | Width | Of | What changes |
 |---|---|---|
-| under 400px (`MAX_NEEDS`) | a tile at max | it becomes mini by itself, and max again when there is room |
-| 220 to 520px (`MINI_RANGE`) | a column of mini tiles | the range its line holds it in; 272 to begin with |
+| 240px (`TILE_MIN`) | a column of tiles | the narrowest it is drawn; a shelf with no room for its columns at that puts the narrowest pair over one another |
+| under 560px | the Plot or the Outline tile | its second part (the node, the chapter) goes under the first, each scrolling on its own |
+| under 380px | the Outline tile | a row's numbers and tools go under its name |
+| under 660px | the Draft tile | the plot beside a row goes under it |
 | under 700px (`SLIM_UNDER`) | an open shelf | its tools go on a second line, so the title and Close always show |
 | under 640px (`SHELF_NEEDS`) left for the shelf | the bookcase with a project open | the Schedule steps aside while Help or the writer's settings are open |
 | under 760px | a page to read | the notes go under the passage they are on |

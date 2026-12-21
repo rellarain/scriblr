@@ -2,7 +2,7 @@ import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  BookProgress, OutlineNode, OutlineNodeKind, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
+  BookProgress, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
 } from '../../../api/types'
 import { OUTLINE_KIND_ORDER } from '../../../api/types'
 import type { DraftChapter, SettingsLogEntry } from '../../../types'
@@ -34,7 +34,7 @@ import {
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
 import { cycleAwareness, isPlaced, placeValue, placementsOf, unplace } from './plotPlacement'
-import { elementOf } from './plotElements'
+import { plotlineHome } from './plotElements'
 import { nodesFromPreset } from './plotPreset'
 import {
   addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, migratePlot, moveFieldset, moveValue, renameField,
@@ -885,6 +885,19 @@ export function useWriterWorkspace() {
     return id
   }
 
+  // A category of the writer's own in an element (Character, Items, ...: beside the admin's there; Custom: the writer's plots), at the end of the
+  // top level. Returns its id.
+  function addElementCategory(element: PlotElement): string {
+    const id = newId('plot')
+    const prev = plotNodesRef.current
+    const node: PlotNode = {
+      id, kind: 'category', parentId: null, order: nextOrderAmong(prev, null), title: '', body: '', hue: projectHueRef.current,
+      sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null, ...(element !== 'custom' ? { element } : {}),
+    }
+    commitPlot([...prev, node], true)
+    return id
+  }
+
   // A character made from the Plot (SL5a): the character first (it is the cast's), then its plotline under `parentId`, titled with its name. Undo takes
   // the plotline back; the character stays, and its plotline comes back under Character the next time the plot is read. Returns the plotline's id.
   async function addCharacter(parentId: string): Promise<string | null> {
@@ -930,8 +943,7 @@ export function useWriterWorkspace() {
     const id = newId('plot')
     let prev = plotNodesRef.current
     if (parentId === null) {
-      const byId = new Map(prev.map(n => [n.id, n]))
-      const home = prev.find(n => n.kind === 'plotline' && n.parentId && elementOf(n, byId) === 'setting')?.parentId ?? prev.find(n => n.kind === 'category' && n.element === 'setting')?.id
+      const home = plotlineHome(prev, 'setting')
       parentId = home ?? newId('plot')
       if (!home) prev = [...prev, { id: parentId, kind: 'category', parentId: null, order: nextOrderAmong(prev, null), title: 'Places', element: 'setting', body: '', sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null }]
     }
@@ -1307,7 +1319,7 @@ export function useWriterWorkspace() {
 
     plotNodes, plotStatus, plotError,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
-    focusPlotNode, addPlotNode, addCharacter, addItem, addPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
+    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,

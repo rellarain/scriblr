@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PlanItem } from '../../../../../lib/facets'
-import { addDays } from '../../../../../lib/projection'
-import type { TileMode } from '../columns'
 import ExportTool from '../../draft/ExportTool'
 import HistoryTab from '../../history/HistoryTab'
 import HueSlider from '../../HueSlider'
@@ -19,17 +17,16 @@ import { useAssigning } from '../plot/assignTool'
 import { ListAdder, OwnerLists } from '../schedule/Checklists'
 import Goals from '../schedule/Goals'
 import SessionCalendar from '../schedule/SessionCalendar'
-import { usePlanDesk, type PlanDesk, type PlanOwner } from '../schedule/usePlanDesk'
+import { usePlanDesk } from '../schedule/usePlanDesk'
 import Levels from './Levels'
-import { Later, Section, dayText } from './parts'
+import { Later, Section } from './parts'
 import Passes from './Passes'
-import { phaseLines } from './phaseLines'
 import PlacesToSort from './PlacesToSort'
 import { Phases, Routines } from './Plan'
 import './settings.scss'
 
-// The Project settings tile (docs/requirements/wui-v1.md, The Writer as a bookcase): everything about the project on one page. At mini, what it is about, its
-// phases and what is due next.
+// The Project settings tile (docs/requirements/wui-v1.md, The Writer as a bookcase): everything about the project on one page, the same at every width (its
+// pairs of sections go one under the other when it is narrow).
 
 function Details({ w }: { w: WriterWorkspace }) {
   const now = w.activeProject?.title ?? ''
@@ -100,37 +97,8 @@ function DeleteProject({ w, onGone }: { w: WriterWorkspace; onGone: () => void }
   )
 }
 
-// What falls due in the plan, the soonest first.
-export function nextDates(owner: PlanOwner, today: string): Array<{ key: string; date: string; what: string }> {
-  const plan = owner.planner
-  return [
-    ...plan.items.flatMap(i => (i.dueDate && !i.doneOn ? [{ key: i.id, date: i.dueDate, what: i.label || 'Untitled item' }] : [])),
-    ...plan.goals.flatMap(g => (g.deadline ? [{ key: g.id, date: g.deadline, what: 'Goal due' }] : [])),
-    ...plan.phases.flatMap(p => (p.end && p.status !== 'done' ? [{ key: p.id, date: p.end, what: `${p.title.trim() || 'Phase'} ends` }] : [])),
-    ...(plan.timelineEnd ? [{ key: 'end', date: plan.timelineEnd, what: 'The project is to be finished' }] : []),
-  ].filter(d => d.date >= addDays(today, -14)).sort((a, b) => a.date.localeCompare(b.date))
-}
-
-function Mini({ w, owner, desk }: { w: WriterWorkspace; owner: PlanOwner; desk: PlanDesk }) {
-  const { lines } = phaseLines(owner.planner, desk.today), dates = nextDates(owner, desk.today).slice(0, 5), about = w.activeProject?.settings.description?.trim()
-  return (
-    <div className="bkSettings bkSettings--mini">
-      <section className="bkCard" aria-label="About"><b className="bkSerif bkSettingsName">{w.activeProject?.title}</b>{about ? <p className="bkSerif">{about}</p> : <p className="bkSoft">No description yet. Widen this tile to write one.</p>}</section>
-      <section className="bkCard" aria-label="Plan"><h3 className="bkLab">Plan</h3>
-        {lines.length === 0 && <p className="bkSoft">No phases yet.</p>}
-        {lines.map(l => <div key={l.phase.id}><b>{l.phase.title.trim() || 'Untitled phase'}</b><br /><span className="bkSoft">{l.say}</span></div>)}
-      </section>
-      <section className="bkCard" aria-label="Next dates"><h3 className="bkLab">Next dates</h3>
-        {dates.length === 0 && <p className="bkSoft">Nothing is due.</p>}
-        {dates.map(d => <div key={d.key}><b>{d.what}</b><br /><span className={d.date < desk.today ? 'bkWhen bkWhen--late' : 'bkWhen'}>{dayText(d.date, true)}</span></div>)}
-      </section>
-    </div>
-  )
-}
-
-export default function SettingsTile({ w, mode, onExercise, onGone }: {
+export default function SettingsTile({ w, onExercise, onGone }: {
   w: WriterWorkspace
-  mode: TileMode
   onExercise?: (item: PlanItem) => void
   // The project is being deleted: its shelf closes.
   onGone: () => void
@@ -142,7 +110,6 @@ export default function SettingsTile({ w, mode, onExercise, onGone }: {
   const [made, setMade] = useState<string | null>(null)
   const owner = desk.owners[0]
   if (!owner) return null
-  if (mode === 'mini') return <Mini w={w} owner={owner} desk={desk} />
   const hue = w.projectHue
   return (
     <div className="bkSettings bkEdit">

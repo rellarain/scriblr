@@ -39,3 +39,23 @@ export function plotlinesByElement(nodes: PlotNode[]): Record<PlotElement, numbe
   for (const n of nodes) if (n.kind === 'plotline') out[elementOf(n, byId)] += 1
   return out
 }
+
+// Where a character's, an item's or a place's plotline goes when it is made outside the plot tree (backend storage/plot_elements.py `_home` is the same
+// rule): the element's first category, the admin's first, then down its first subcategory and its first cluster, as far as they take plotlines.
+// Undefined: the element has no category yet.
+const takesLines = (n: PlotNode) => !n.locked || (n.writerAdds ?? []).includes('plotline')
+export function plotlineHome(nodes: readonly PlotNode[], element: PlotElement): string | undefined {
+  const admin = (n: PlotNode) => n.id.startsWith('adm-')
+  const home = `sys-${element === 'items' ? 'items' : element}`
+  const cats = nodes.filter(n => n.kind === 'category' && n.element === element)
+    .sort((a, b) => Number(!admin(a)) - Number(!admin(b)) || Number(a.id === home) - Number(b.id === home) || a.order - b.order)
+  let at = cats[0]
+  for (let guard = 0; at && guard < 4; guard += 1) {
+    const here: PlotNode = at
+    const lower = nodes.filter(n => n.parentId === here.id && (n.kind === 'subcategory' || n.kind === 'cluster') && takesLines(n))
+      .sort((a, b) => Number(a.kind !== 'subcategory') - Number(b.kind !== 'subcategory') || Number(!a.locked) - Number(!b.locked) || a.order - b.order)
+    if (!lower.length) break
+    at = lower[0]
+  }
+  return at?.id
+}
