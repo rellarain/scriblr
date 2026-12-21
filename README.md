@@ -74,6 +74,7 @@ frontend/
 │   ├── dictionary/               # the dictionary store, edited in AUI > Configuration > Dictionary
 │   ├── designSystem/             # the preview app that generates docs/design-system
 │   ├── lib/                       # pure helpers (nodeKeys, ...) with unit tests
+│   │   ├── schedule/              # the global Schedule's engine (GS5): repeats, a day's items, phase spans and estimates, measured goals, expected times, the pledge
 │   └── test/                      # shared test setup and helpers (setup.ts, mockFetch.ts, makeWorkspace.ts, workspaceBackend.ts)
 ├── scripts/design-system/      # generates docs/design-system from the code (npm run design-system)
 └── vite.config.ts             # dev proxy /api → 127.0.0.1:8000; Vitest config lives here too
