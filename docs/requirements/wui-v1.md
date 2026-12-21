@@ -40,6 +40,8 @@ Everything in the WUI section of the feature inventory ([`scrilbrPlan.md`](../..
 
 **Revision passes**: a pass is planned in the project's schedule, with **goals of its own** (set per pass), and applies **across all the books and chapters of the project**. Its open revision flags show in the backlog as its tasks. Built (slice 4): a pass has a name, a first day and an optional last day, and the kinds of flag it works through; its goals are to resolve those flags, to cut or add a number of words, or to read every chapter once (a chapter opened in the Preview while the pass runs); its open flags are a group in the Backlog, due on its last day.
 
+> Replaced 2026-12-21 by [Setting and Timeline](setting-timeline-v1.md): Setting is a tree of its own levels, each node a place with a map, and Timeline is an eighth element that takes over the time systems. Kept as the record of what was asked then.
+
 **Maps v1**:
 - **Shapes only, no pens.** Biomes are the shapes' fill and outline hues.
 - **Lock the environment layer** (land, water, biomes) before adding roads, buildings and the rest, so they can't move it by accident.
@@ -198,6 +200,8 @@ The **Shelf** is the level (the page) for managing writing projects. Its project
 - **Today's plot moves under Custom.** Every category a writer has now goes under Custom, unchanged; the admin's plot presets are offered when adding a category in Custom.
 - The mockup (the WUI v1 canvas's page *WUI: the Shelf level (12/6)*, nine boards) was **approved on 2026-12-06**, with the groups answered as above.
 
+> 2026-12-21: the Setting rows here (places as plotlines in categories set up by the admin) and the fixed set of seven are replaced by [Setting and Timeline](setting-timeline-v1.md).
+
 **Elements as a level** (the user, 2026-12-09: "the plot elements should retain the functionality of other plot tree levels (keywords, fields, fieldsets, inherited values for children nodes, etc.)"; a round of questions; the mockup on the WUI v1 canvas's page *WUI: plot elements as a level (12/9)*, four boards, approved 2026-12-09):
 
 | Part | Decided |
@@ -313,6 +317,8 @@ The user's word: "move the draft progress and plot distribution bars under the p
 
 ### Plot
 
+> 2026-12-21: the map tools in a Setting node, and places as Setting plotlines, are replaced by [Setting and Timeline](setting-timeline-v1.md) (built from roadmap ST3).
+
 - The writer's own categories are at the top level, in a part without a name that never folds, above the six admin elements (a button puts it under them). + Category, + Preset, and a + on each node for what can go in it.
 - The tree on the left, the node on the right, ready to edit (under the tree in a narrow tile). The character, item and map tools are in the node at every size.
 - **The assign square** at the top right of each plotline and plotpoint has the number of its assignments. It is dragged onto the outline or a spine. Pressed, it takes the alert colour, lights every outline node it is connected to, and lists them, each with an X.
@@ -322,6 +328,8 @@ The user's word: "move the draft progress and plot distribution bars under the p
 - **Threads** (Tree or Threads): each plotline as a row along the book's chapters, its plotpoints as dots, those on lower levels too. It is **quiet** where two or more chapters in a row after its first have none. Characters, Items or Setting chosen instead of the writer's plots make it the grid of that element (the cast by chapter).
 
 ### Outline
+
+> 2026-12-21: a scene's place and time are replaced by [Setting and Timeline](setting-timeline-v1.md): places are Setting nodes at any level, and times are picked in the Timeline's systems.
 
 - Series, arcs, acts, scenes and moments are **switched on in Project settings**; books and chapters are always there. Turning off a level in use asks first and moves what is in it up.
 - The spines along the top: dragged into order, with their progress bars, then + Series and + Book. A series divider opens its settings. A spine opens the **book outline**: rows of arcs and their chapters, each opening to edit. A chapter chosen narrows it and opens the **chapter outline** (acts, scenes, moments) on its right.
