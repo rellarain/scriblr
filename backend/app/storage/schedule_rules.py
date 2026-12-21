@@ -49,6 +49,7 @@ from .schedule_schema import (
     TimeSpan,
     WordAim,
     milestone_key,
+    split_key,
     tidy,
 )
 from .schema import (
@@ -440,6 +441,35 @@ class _Converter:
                 if item_id in ids:
                     self.plan.occurrences.append(Occurrence(itemId=item_id, date=day, doneOn=day))
 
+    def stacks(self) -> None:
+        """Phases of one lane that ran at the same time stand side by side: each in the first stack free from its start (one that follows another
+        starts when that one ends). The older planner let them overlap in one row."""
+        by_id = {p.id: p for p in self.plan.phases}
+        ends: dict[str, Optional[str]] = {}
+        late = "9999-12-31"  # not known: after everything
+
+        def end_of(phase: Phase, depth: int = 0) -> Optional[str]:
+            if phase.id not in ends:
+                ends[phase.id] = phase.done or phase.deadline.date or begin_of(phase, depth + 1)
+            return ends[phase.id]
+
+        def begin_of(phase: Phase, depth: int = 0) -> Optional[str]:
+            if phase.start or depth > len(by_id):
+                return phase.start
+            lead = by_id.get((split_key(phase.after[0]) or ("", 0))[0]) if phase.after else None
+            return _day(end_of(lead, depth + 1), 1) if lead is not None and lead is not phase else None
+
+        for lane in self.plan.lanes:
+            mine = sorted((p for p in self.plan.phases if p.laneId == lane.id), key=lambda p: (begin_of(p) or late, p.order))
+            last: list[str] = []
+            for phase in mine:
+                begin = begin_of(phase) or late
+                k = next((i for i, day in enumerate(last) if day < begin), len(last))
+                if k == len(last):
+                    last.append("")
+                last[k] = max(last[k], end_of(phase) or begin)
+                phase.stack = k
+
     def estimates(self) -> None:
         for phase in self.plan.phases:
             minutes = sum(i.estimateMinutes or 0 for i in self.plan.items if i.phaseId == phase.id)
@@ -455,6 +485,7 @@ class _Converter:
         self.passes()
         self.goals()
         self.ticks()
+        self.stacks()
         self.estimates()
         self.plan.restDays = [RestRange(id=r.id, start=r.start, end=r.end, label=r.label) for r in self.p.restDays]
         if any(i.phaseId is None and i.laneId is None for i in self.plan.items) and not any(l.id == ONGOING_LANE for l in self.plan.lanes):

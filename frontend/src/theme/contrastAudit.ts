@@ -34,6 +34,10 @@ export interface AuditHues { theme: number; accent: number; alert: number }
 export const DEFAULT_HUES: AuditHues = { theme: 330, accent: 32, alert: 200 }
 
 const hsl = (h: number, s: number, l: number): HSL => ({ h, s, l })
+/** The ink's share in the global Schedule's pledged hours (schedule.scss, --sg-pledged). */
+const PLEDGED_INK = 0.09
+/** The ink's share in its strong marks (schedule.scss, --sg-mark). */
+const MARK_INK = 0.8
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
 // ---------------------------------------------------------------- the pairs that depend on the palette
@@ -74,6 +78,22 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
       worst = Math.min(worst, ratioOfRgb(role, sunk), ratioOfRgb(role, base))
     }
     out.push({ id: 'schedule/role-stripe', group: 'Schedule', label: "A role's stripe or dot on its block (the recess) or on the panel, the worst role", kind: 'ui', ratio: worst })
+  }
+
+  // ---- the global Schedule (schedule/global/schedule.scss, roadmap GS6): the pledged hours are the ink stepped 9% into the base surface (emphasised by
+  // the zone: darker by day, lighter by night), under a missed item's ink (a dashed outline, no fill) and under the stretch being dragged out (the
+  // accent at 22% over them, the ink on it).
+  {
+    const base = rgbOf(surfaceAt(colors.theme, 0))
+    const pledged = over(ink, PLEDGED_INK, base)
+    add('schedule/pledged-ink', 'Schedule', 'Ink on the pledged hours (a missed item, the hours)', 'text', ink, pledged)
+    add('schedule/drag-ink', 'Schedule', 'Ink on the stretch being dragged out (the accent at 22% over the pledged hours)', 'text', ink, over(rgbOf(colors.accent), 0.22, pledged))
+    // A strong mark (--sg-mark, the ink at 80% in the base surface): a milestone's key on it, and the meter's ends on its track (a recess in the
+    // tile's head, surface-raised-b).
+    const mark = over(ink, MARK_INK, base)
+    add('schedule/milestone-key', 'Schedule', "A milestone's key (the base surface) on its mark", 'text', base, mark)
+    const track = over(BLACK, SINK_ALPHAS[2] * shadeK(look.mode), rgbOf(surfaceAt(colors.theme, SURFACE_OFFSETS[6])))
+    add('schedule/meter-end', 'Schedule', "The pledge meter's ends (the mark) on its track", 'ui', mark, track)
   }
 
   // ---- the Project outline's series card (ProjectOutline.tsx, .wrProjSeries): the series' colour at the theme's saturation (its quiet tier) and

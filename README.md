@@ -73,6 +73,7 @@ frontend/
 │   ├── settings/ theme/          # the settings store (backend-backed, cached in localStorage) and the time-of-day theme engine
 │   ├── dictionary/               # the dictionary store, edited in AUI > Configuration > Dictionary
 │   ├── designSystem/             # the preview app that generates docs/design-system
+│   ├── schedule/global/          # the global Schedule's tile (GS6; in the Writer behind SCHEDULE_V2 until GS9): the board, the grids, the timeline, the creator
 │   ├── lib/                       # pure helpers (nodeKeys, ...) with unit tests
 │   │   ├── schedule/              # the global Schedule's engine (GS5): repeats, a day's items, phase spans and estimates, measured goals, expected times, the pledge
 │   └── test/                      # shared test setup and helpers (setup.ts, mockFetch.ts, makeWorkspace.ts, workspaceBackend.ts)
@@ -400,10 +401,10 @@ which Portfolio calls when the course is complete).
   phases, a strict, loose or free deadline, an estimate in hours, a word goal, weekly aims, **milestones** numbered DR01, DR02 with conditions,
   a repeat in rounds, and an end shared with a milestone of another lane), **items** of six kinds (task, routine, exercise, process, checklist,
   measured goal; in a phase, or in a lane with none) with the four repeats (regular, irregular, spontaneous, eventual), nested steps and times
-  in minutes, and **occurrences** (done, skipped or moved). A bad entry is dropped on its own and what one part says of another is put right
+  in minutes, and **occurrences** (done, started, skipped or moved). A bad entry is dropped on its own and what one part says of another is put right
   (`tidy`). The writer's **pledge**, **library** and **own items** are in `project-templates.json` (`WriterSchedule`). `storage/schedule_rules.py`
-  brings the older planner in (B9's lists by what they hold, sessions to routines and tasks, passes to revision phases, word goals into phases);
-  it runs when the Writer switches over (GS9, file version 13).
+  brings the older planner in (B9's lists by what they hold, sessions to routines and tasks, passes to revision phases, word goals into phases,
+  phases that ran at the same time into stacks side by side); it runs when the Writer switches over (GS9, file version 13).
 - **Scrap** — `ScrapRegistry`: any `moment` node removed from the outline
   that had existing draft content becomes a `ScrapEntry` (captures its
   last-known chapter/book ancestry) instead of silently vanishing; it can

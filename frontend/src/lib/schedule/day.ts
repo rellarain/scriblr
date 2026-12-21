@@ -111,7 +111,7 @@ export function entriesOn(items: Item[], day: string, ctx: DayContext): DayEntry
 }
 
 /** A day's timed entries: the one under way at `now` (minutes from midnight) and the next to start. */
-export function nowAndNext(entries: DayEntry[], now: number): { now: DayEntry | null; next: DayEntry | null } {
+export function nowAndNext<E extends DayEntry>(entries: E[], now: number): { now: E | null; next: E | null } {
   const timed = entries.filter(e => e.time && e.status !== 'skipped')
   return {
     now: timed.find(e => e.time!.start <= now && e.time!.end > now) ?? null,

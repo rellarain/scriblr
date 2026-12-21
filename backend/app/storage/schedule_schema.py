@@ -43,7 +43,7 @@ PhaseRepeatMode = Literal["back", "count", "until"]
 GoalPreset = Literal["plotline", "character", "item", "place", "outlined", "drafted", "revised", "words"]
 GoalPart = Literal["all", "category", "element", "book"]
 RuleOp = Literal["required", "optional", "atLeast", "between"]
-OccurrenceStatus = Literal["done", "skipped", "moved"]
+OccurrenceStatus = Literal["done", "started", "skipped", "moved"]
 Facet = Literal["outline", "plot", "draft", "revision", "project"]
 TargetTree = Literal["outline", "plot"]
 LibraryKind = Literal["process", "checklist", "routine", "exercise", "task", "phase"]
@@ -401,8 +401,8 @@ class Lane(BaseModel):
 
 
 class Occurrence(BaseModel):
-    """One time of an item, on the day it was due: done (with the routine's steps ticked that time and the minutes it took), skipped, or moved to
-    another day or time. A regular item's past day with none is missed; a task's, carried over."""
+    """One time of an item, on the day it was due: done (with the routine's steps ticked that time and the minutes it took), started (some of its
+    steps ticked), skipped, or moved to another day or time. A regular item's past day with none is missed; a task's, carried over."""
 
     itemId: str = Field(min_length=1, max_length=80)
     date: str

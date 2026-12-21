@@ -9,6 +9,8 @@ import { exercisePrompts } from './exercisePrompts'
 import Exercise, { type ExerciseStart } from './Exercise'
 import type { PlanItem } from '../../../../lib/facets'
 import Schedule from './schedule/Schedule'
+import { SCHEDULE_V2 } from '../../../../features'
+import ScheduleTile from '../../../../schedule/global/ScheduleTile'
 import { planStore } from '../schedule/planStore'
 import { useTemplates } from './useTemplates'
 import WriterSettings from './WriterSettings'
@@ -132,10 +134,12 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
     <div ref={rootRef} className={still ? 'bk bkStill' : 'bk'} data-open={open ?? undefined}>
       <section className={frame.scheduleHidden ? 'bkCase bkCase--hidden' : 'bkCase'} style={at(frame.schedule)} aria-label="Schedule" data-level="dash">
         <div className="bkShelfIn" style={{ width: frame.schedule.w, height: frame.schedule.h }}>
-          <Schedule
-            projects={projects} open={open} savedAt={w.savedAt} onHide={open && !frame.scheduleHidden ? toggleCase : undefined}
-            onExercise={startExercise}
-          />
+          {SCHEDULE_V2
+            ? <ScheduleTile projects={projects} open={open} onHide={open && !frame.scheduleHidden ? toggleCase : undefined} onPledge={() => setSide('settings')} />
+            : <Schedule
+                projects={projects} open={open} savedAt={w.savedAt} onHide={open && !frame.scheduleHidden ? toggleCase : undefined}
+                onExercise={startExercise}
+              />}
         </div>
       </section>
 

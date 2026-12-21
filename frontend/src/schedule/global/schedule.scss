@@ -1,0 +1,147 @@
+// The global Schedule's tile (schedule/global; roadmap GS6): flat and square on the theme's surfaces, the user's accent for what is chosen, a level
+// fill (a project's or a phase's hue) with white text for an item. The pledged hours are emphasised by the zone (a step toward the ink: darker by
+// day, lighter by night); the rest steps back to the surface (docs/design-system/project/colour-zones.md, Emphasised and de-emphasised).
+// The root is `div.sg`, so its rules outweigh an interface's button reset (`.wUI.wr :where(button)`): the tile lies in any interface.
+
+div.sg {
+  --sg-ground: var(--surface-base);
+  --sg-pledged: color-mix(in srgb, var(--ink) 9%, var(--surface-base));
+  --sg-head: var(--surface-raised-b);
+  // A strong mark (the meter's ends, a milestone): the ink stepped back a little into the surface, never the ink itself.
+  --sg-mark: color-mix(in srgb, var(--ink) 80%, var(--surface-base));
+  position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--surface-raised); color: var(--ink); font-size: var(--text-ui, 13px);
+
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+  :where(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
+  :where(input, select, textarea) { font: inherit; color: inherit; background: var(--ov-sink-1); border: 0; padding: 4px 6px; min-width: 0; }
+
+  .sgGrow { flex: 1 1 auto; min-width: 0; }
+  .sgClip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .sgNum { font-variant-numeric: tabular-nums; }
+  .sgNoWrap { white-space: nowrap; }
+  .sgSmall { font-size: var(--text-small, 11px); }
+  .sgSerif { font-family: Georgia, 'Times New Roman', serif; }
+  .sgLab { font-size: var(--text-small, 11px); line-height: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .sgHint { font-size: var(--text-small, 11px); line-height: 16px; }
+  .sgPad { padding: var(--space-3, 6px) var(--space-5, 10px); }
+  .sgRow { display: flex; align-items: center; gap: var(--space-3, 6px); min-width: 0; &--top { align-items: flex-start; } }
+  .sgWrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 6px); }
+  .sgShort { width: 64px; }
+  .sgMid { width: 170px; }
+  .sgIb { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: var(--radius-button, 4px); &:hover { background: var(--ov-lift-2); } &[aria-pressed='true'] { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); } }
+  .sgBtn {
+    display: inline-flex; align-items: center; gap: var(--space-3, 6px); min-height: 26px; padding: 0 var(--space-4, 8px); font-weight: 700; font-size: var(--text-small, 11px);
+    background: var(--ov-lift-1); border-radius: var(--radius-button, 4px); white-space: nowrap;
+    &:hover { background: var(--ov-lift-2); }
+    &[aria-pressed='true'], &--main { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); }
+  }
+  .sgSeg {
+    display: inline-flex; gap: 2px; padding: 2px; background: var(--ov-lift-1); border-radius: var(--radius-button, 4px); flex: 0 0 auto;
+    button { min-height: 24px; padding: 0 var(--space-4, 8px); font-weight: 700; font-size: var(--text-small, 11px); border-radius: 3px; white-space: nowrap; &:hover { background: var(--ov-lift-2); } }
+    button[aria-pressed='true'] { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); }
+  }
+  .sgDays { display: flex; gap: 3px; flex-wrap: wrap; button { width: 28px; height: 24px; font-weight: 700; background: var(--ov-lift-1); border-radius: 3px; text-align: center; } button[aria-pressed='true'] { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); } }
+
+  // ---- the head
+  .sgHead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3, 6px); padding: 5px var(--space-3, 6px) 5px var(--space-5, 10px); background: var(--sg-head); flex: 0 0 auto;
+    h2 { margin: 0; font-size: 13px; font-weight: 700; white-space: nowrap; } .sgScope { white-space: nowrap; } }
+
+  // ---- the body: the banner, the meter, what is in focus
+  .sgBody { flex: 1 1 auto; min-height: 0; display: flex; position: relative; }
+  &.sg--wide .sgBody { flex-direction: row; }
+  &.sg--tall .sgBody { flex-direction: column; }
+  .sgBnr { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-side); cursor: pointer; &:hover { background: color-mix(in srgb, var(--ink) 4%, var(--surface-side)); } }
+  &.sg--wide .sgBnr { width: 330px; }
+  &.sg--tall .sgBnr { height: 220px; }
+  .sgBnrHead { display: flex; align-items: center; gap: var(--space-3, 6px); padding: 4px 4px 4px var(--space-4, 8px); flex: 0 0 auto; }
+  .sgFocus { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
+
+  // ---- the meter
+  .sgMeter { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-4, 8px); padding: 4px var(--space-5, 10px); background: var(--sg-head); min-width: 0;
+    &--up { flex-direction: column; width: 64px; padding: var(--space-4, 8px) 4px; gap: var(--space-3, 6px); text-align: center; .sgTrack { width: 12px; min-height: 60px; } }
+    > b { font-size: 15px; line-height: 18px; }
+    .sgLab { font-size: 9px; letter-spacing: 0.4px; }
+  }
+  .sgTrack { position: relative; flex: 1 1 auto; background: var(--ov-sink-2); }
+  .sgMeter:not(.sgMeter--up) .sgTrack { height: 10px; min-width: 120px; }
+  .sgFill { position: absolute; left: 0; bottom: 0; background: var(--user-accent, var(--accent)); }
+  .sgMeter:not(.sgMeter--up) .sgFill { top: 0; }
+  .sgMeter--up .sgFill { right: 0; }
+  .sgTick { position: absolute; background: var(--sg-mark); }
+  .sgMeter:not(.sgMeter--up) .sgTick { top: -3px; bottom: -3px; width: 2px; }
+  .sgMeter--up .sgTick { left: -3px; right: -3px; height: 2px; }
+
+  // ---- the day and the week
+  .sgGrid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .sgGHead, .sgAny { display: flex; flex: 0 0 auto; }
+  .sgGut { width: 46px; flex: 0 0 auto; padding: 4px var(--space-3, 6px) 0 0; text-align: right; font-size: 10px; font-weight: 700; }
+  .sgGDay { flex: 1 1 0; min-width: 0; padding: 4px var(--space-3, 6px) 3px; border-left: 1px solid var(--hairline, var(--ov-lift-1)); display: flex; flex-direction: column; gap: 2px;
+    &--today { box-shadow: inset 0 -3px 0 var(--user-accent, var(--accent)); } b, .sgDayName { font-size: 12px; font-weight: 700; } .sgDayName:hover { text-decoration: underline; } }
+  .sgStrip { display: flex; gap: 2px; height: 4px; i { flex: 1 1 0; background: var(--c); } }
+  .sgMsRow { display: flex; gap: 3px; min-height: 12px; flex-wrap: wrap; }
+  .sgMsTag { font-size: 9px; line-height: 12px; font-weight: 800; padding: 0 3px; background: var(--sg-mark); color: var(--surface-base); align-self: flex-start; }
+  .sgAny { background: var(--ov-lift-1); max-height: 30%; }
+  .sgAnyCell { flex: 1 1 0; min-width: 0; border-left: 1px solid var(--hairline, var(--ov-lift-1)); padding: 3px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: none; }
+  .sgChip { display: flex; align-items: center; gap: 4px; padding: 1px 4px; min-height: 18px; background: var(--c); color: white; font-size: 10.5px; line-height: 14px; font-weight: 600; min-width: 0; text-align: left;
+    &--done .sgClip { text-decoration: line-through; } &--missed { background: transparent; color: var(--ink); outline: 1px dashed var(--ink); outline-offset: -1px; } }
+  .sgTag { font-size: 9px; line-height: 12px; font-weight: 700; padding: 0 3px; background: var(--ov-sink-2); color: white; flex: 0 0 auto; }
+  .sgHours { flex: 1 1 auto; display: flex; position: relative; min-height: 0; }
+  .sgHoursGut { width: 46px; flex: 0 0 auto; position: relative; span { position: absolute; right: var(--space-3, 6px); font-size: 10px; font-weight: 700; transform: translateY(-6px); &:first-child { transform: none; } } }
+  .sgCol { flex: 1 1 0; min-width: 0; position: relative; background: var(--sg-ground); border-left: 1px solid var(--hairline, var(--ov-lift-1)); cursor: crosshair; touch-action: none; }
+  .sgPledged { position: absolute; left: 0; right: 0; background: var(--sg-pledged); pointer-events: none; }
+  .sgHl { position: absolute; left: 0; right: 0; height: 1px; background: var(--hairline, var(--ov-lift-1)); pointer-events: none; }
+  .sgBlk { position: absolute; left: 3px; right: 3px; background: var(--c); color: white; padding: 2px 5px; overflow: hidden; display: flex; flex-direction: column; gap: 1px; font-size: 11px; line-height: 14px; font-weight: 600; text-align: left;
+    &:hover { filter: brightness(1.08); }
+    .sgTm { font-size: 10px; line-height: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    &--done .sgBt { text-decoration: line-through; }
+    &--missed { background: transparent; color: var(--ink); outline: 1.5px dashed var(--ink); outline-offset: -1.5px; }
+    .sgStep { font-weight: 400; &--done { text-decoration: line-through; } } }
+  .sgNow { position: absolute; left: 0; right: 0; height: 2px; background: var(--user-accent, var(--accent)); pointer-events: none; z-index: 2;
+    &::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--user-accent, var(--accent)); } }
+  .sgSel { position: absolute; left: 2px; right: 2px; outline: 2px solid var(--user-accent, var(--accent)); background: color-mix(in srgb, var(--user-accent, var(--accent)) 22%, var(--sg-ground)); pointer-events: none; z-index: 3; padding: 2px 4px; font-size: 10px; font-weight: 700; }
+
+  // ---- the month
+  .sgMonth { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .sgMHead { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 0 0 auto; span { padding: 4px var(--space-3, 6px); font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; } }
+  .sgMCells { flex: 1 1 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; }
+  .sgMCell { border-left: 1px solid var(--hairline, var(--ov-lift-1)); border-top: 1px solid var(--hairline, var(--ov-lift-1)); padding: 3px; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; background: var(--sg-ground);
+    &--out { background: var(--surface-side); } &--today { box-shadow: inset 0 0 0 2px var(--user-accent, var(--accent)); } }
+  .sgMDay { display: flex; align-items: center; gap: 4px; button { font-weight: 700; font-size: 11px; padding: 0 3px; &:hover { text-decoration: underline; } } .sgStrip { flex: 1 1 auto; } }
+  .sgMore { font-size: 10px; font-weight: 700; padding: 0 4px; align-self: flex-start; &:hover { text-decoration: underline; } }
+
+  // ---- the timeline as bands (until GS7 draws its cards and squares)
+  .sgBands { flex: 1 1 auto; overflow: auto; position: relative; min-height: 0; min-width: 0; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  .sgBandsIn { position: relative; }
+  .sgWk { position: absolute; font-size: 10px; font-weight: 700; white-space: nowrap; &--now { color: var(--user-accent, var(--accent)); } }
+  .sgSlotName { position: absolute; padding: 1px 4px; font-size: 9px; line-height: 13px; font-weight: 700; color: white; background: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; z-index: 1; }
+  .sgBand { position: absolute; background: color-mix(in srgb, var(--c) 35%, var(--sg-ground)); overflow: hidden;
+    b { display: block; background: var(--c); color: white; font-size: 9px; line-height: 13px; font-weight: 800; padding: 0 3px; }
+    &--ghost { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 35%, var(--sg-ground)) 0 6px, var(--sg-ground) 6px 12px); } }
+  .sgStripMs { position: absolute; z-index: 2; background: var(--sg-mark); color: var(--surface-base); font-size: 9px; line-height: 12px; font-weight: 800; text-align: center; overflow: hidden; white-space: nowrap; }
+  .sgBands:not(.sgBands--down) .sgStripMs { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .sgToday { position: absolute; background: var(--user-accent, var(--accent)); z-index: 3; pointer-events: none; }
+
+  // ---- the schedule as a banner: today, now and next
+  .sgTodayBnr { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  .sgNowCard { padding: var(--space-3, 6px) var(--space-4, 8px); background: var(--c); color: white; display: flex; flex-direction: column; gap: 1px; margin: 0 var(--space-4, 8px) var(--space-3, 6px); b { font-size: 12px; } }
+  .sgTodayList { display: flex; flex-direction: column; gap: 3px; padding: var(--space-3, 6px) var(--space-4, 8px); overflow-y: auto; scrollbar-width: none; }
+  .sgTItem { display: flex; gap: var(--space-3, 6px); align-items: center; padding: 3px var(--space-3, 6px); background: var(--ov-lift-1); min-width: 0; .sgNum { font-weight: 700; flex: 0 0 auto; } &--done .sgClip { text-decoration: line-through; } }
+  .sgDot { width: 8px; height: 8px; background: var(--c); flex: 0 0 auto; }
+  &.sg--tall .sgTodayBnr { flex-direction: row; gap: var(--space-3, 6px); overflow-x: auto; padding-bottom: var(--space-3, 6px); .sgNowCard { margin: 0 0 0 var(--space-4, 8px); width: 190px; flex: 0 0 auto; } }
+
+  // ---- what floats: an item, the creator, the settings, help
+  .sgFloat { position: absolute; z-index: 8; background: var(--surface-raised-active, var(--surface-base)); color: var(--ink); box-shadow: 0 10px 30px rgb(0 0 0 / calc(0.32 * var(--shade-k, 1))); display: flex; flex-direction: column; max-height: calc(100% - 16px); min-height: 0; }
+  .sgFHead { display: flex; align-items: center; gap: var(--space-3, 6px); padding: var(--space-3, 6px) var(--space-3, 6px) var(--space-3, 6px) var(--space-5, 10px); background: var(--sg-head); flex: 0 0 auto;
+    h3 { margin: 0; font-size: 14px; font-weight: 700; } &--hued { background: var(--c); color: white; } }
+  .sgFBody { padding: var(--space-5, 10px); display: flex; flex-direction: column; gap: var(--space-5, 10px); overflow-y: auto; min-height: 0; scrollbar-width: none; }
+  .sgFFoot { display: flex; gap: var(--space-3, 6px); padding: var(--space-4, 8px) var(--space-5, 10px); background: var(--sg-head); flex: 0 0 auto; align-items: center; }
+  .sgFld { display: flex; flex-direction: column; gap: 3px; min-width: 0; > span:first-child { font-size: 11px; font-weight: 700; } }
+  .sgSec { display: flex; flex-direction: column; gap: var(--space-3, 6px); padding-top: var(--space-4, 8px); border-top: 1px solid var(--hairline, var(--ov-lift-1)); }
+  .sgCk { display: flex; gap: 7px; align-items: flex-start; padding: 2px 0; cursor: pointer; input { accent-color: var(--user-accent, var(--accent)); } &--done > span:not(.sgNum) { text-decoration: line-through; } }
+  .sgKinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: var(--space-3, 6px); }
+  .sgKind { display: flex; flex-direction: column; gap: 3px; padding: var(--space-4, 8px); background: var(--ov-lift-1); text-align: left; min-height: 74px;
+    &:hover { background: var(--ov-lift-2); } b { display: flex; gap: var(--space-3, 6px); align-items: center; font-size: 12px; }
+    &:disabled { cursor: default; background: transparent; outline: 1px dashed var(--hairline, var(--ov-lift-2)); } }
+  .sgToast { position: absolute; z-index: 12; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); padding: var(--space-3, 6px) var(--space-6, 12px); font-weight: 600; max-width: 70%; }
+}

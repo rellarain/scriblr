@@ -185,6 +185,23 @@ def test_phases_get_letter_ids_lanes_and_follow_the_one_before_them() -> None:
     assert line.milestones[1].conditions[0].words == -5000
 
 
+def test_phases_that_ran_at_the_same_time_stand_side_by_side() -> None:
+    old = {
+        "phases": [
+            {"id": "a", "title": "Plotting", "status": "done", "start": "2026-10-21", "end": "2026-11-30", "order": 0},
+            {"id": "b", "title": "Outlining", "status": "active", "start": "2026-11-20", "end": "2027-01-01", "order": 1},
+            {"id": "c", "title": "Drafting", "status": "active", "start": "2026-12-15", "end": "2027-04-09", "order": 2},
+            {"id": "d", "title": "Revising", "end": "2027-05-19", "order": 3},
+        ],
+        "passes": [{"id": "p", "name": "Cut the adverbs", "start": "2026-12-10", "end": "2027-01-09"}],
+    }
+    plan, _library = schedule_rules.plan_from(Planner.model_validate(old), today="2026-12-21")
+    # Each in the first stack free from its start; Revising follows Drafting, so it starts when Drafting ends and the first stack is free again.
+    assert {p.title: p.stack for p in plan.phases} == {"Plotting": 0, "Outlining": 1, "Cut the adverbs": 0, "Drafting": 2, "Revising": 0}
+    _plan, _library, _items, phases = _converted()
+    assert {p.id: p.stack for p in phases.values()} == {"PL": 0, "DR": 0, "RE": 0, "BOO": 0, "LE": 0}  # one after another: one stack
+
+
 def test_a_phases_milestone_list_becomes_its_strips_with_its_tasks_in_their_stages() -> None:
     _plan, _library, items, phases = _converted()
     dr = phases["DR"]
