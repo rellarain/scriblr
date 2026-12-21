@@ -2,7 +2,7 @@
 // and the writer's own items, worked out by the engine (lib/schedule). A phase's id is a project's own, so on the board a phase is named by its
 // project too.
 
-import type { Item, Phase, SchedulePlan, WriterSchedule } from '../../api/scheduleApi'
+import type { Item, Occurrence, Phase, SchedulePlan, WriterSchedule } from '../../api/scheduleApi'
 import { entriesOn, indexOccurrences, type DayEntry, type DayIndex } from '../../lib/schedule/day'
 import { measure, type GoalFacts } from '../../lib/schedule/goals'
 import { phaseWeekly } from '../../lib/schedule/pledge'
@@ -32,6 +32,8 @@ export interface Board {
   entriesOn: (day: string) => BoardEntry[]
   /** An item's share done, a measured goal's from the project's facts. */
   goalShare: (projectId: string, item: Item) => number
+  /** The times of the writer's own items. */
+  ownOccurrences: Occurrence[]
 }
 
 export interface BoardInput {
@@ -104,7 +106,7 @@ export function buildBoard(input: BoardInput): Board {
   return {
     today, projects, plans, phases,
     spanOf: (projectId, phaseId) => spans[projectId]?.[phaseId] ?? null,
-    hueOfItem, entriesOn: entries, goalShare,
+    hueOfItem, entriesOn: entries, goalShare, ownOccurrences: writer?.own.occurrences ?? [],
   }
 }
 

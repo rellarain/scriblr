@@ -73,9 +73,9 @@ frontend/
 │   ├── settings/ theme/          # the settings store (backend-backed, cached in localStorage) and the time-of-day theme engine
 │   ├── dictionary/               # the dictionary store, edited in AUI > Configuration > Dictionary
 │   ├── designSystem/             # the preview app that generates docs/design-system
-│   ├── schedule/global/          # the global Schedule's tile (GS6, GS7; in the Writer behind SCHEDULE_V2 until GS9): the board, the grids, the creator, the timeline in focus (timelineLayout, planEdits) with the phase editor and the measured-goal builder (projectFacts), the banner
+│   ├── schedule/global/          # the global Schedule's tile (GS6, GS7; in the Writer behind SCHEDULE_V2 until GS9): the board, the grids, the creator, the timeline in focus (timelineLayout, planEdits) with the phase editor and the measured-goal builder (projectFacts), the banner; Plan today, Wrap up and the Weekly review (Rituals), the top bar's reminder (ScheduleReminder; GS8)
 │   ├── lib/                       # pure helpers (nodeKeys, ...) with unit tests
-│   │   ├── schedule/              # the global Schedule's engine (GS5): repeats, a day's items, phase spans and estimates, measured goals, expected times, the pledge
+│   │   ├── schedule/              # the global Schedule's engine (GS5, GS8): repeats, a day's items, phase spans and estimates, measured goals, expected times, the pledge, tracking
 │   └── test/                      # shared test setup and helpers (setup.ts, mockFetch.ts, makeWorkspace.ts, workspaceBackend.ts)
 ├── scripts/design-system/      # generates docs/design-system from the code (npm run design-system)
 └── vite.config.ts             # dev proxy /api → 127.0.0.1:8000; Vitest config lives here too

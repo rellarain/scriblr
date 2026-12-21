@@ -9,6 +9,8 @@ import type { ProjectRef } from './board'
 
 export type Status = 'loading' | 'ready' | 'error'
 const SAVE_AFTER_MS = 600
+/** Said on the window when the Schedule has saved a change (what reads the plans elsewhere, such as the top bar's reminder, reads them again). */
+export const SCHEDULE_SAVED = 'scriblr:schedule-saved'
 
 export interface ScheduleData {
   status: Status
@@ -22,7 +24,8 @@ export interface ScheduleData {
   flush: () => void
 }
 
-export function useScheduleData(projects: ProjectRef[]): ScheduleData {
+/** `reload`: read everything again when it changes. */
+export function useScheduleData(projects: ProjectRef[], reload = 0): ScheduleData {
   const ids = useMemo(() => projects.map(p => p.id).join('|'), [projects])
   const [status, setStatus] = useState<Status>('loading')
   const [plans, setPlans] = useState<Record<string, SchedulePlan>>({})
@@ -43,14 +46,15 @@ export function useScheduleData(projects: ProjectRef[]): ScheduleData {
       })
       .catch(() => { if (live) setStatus('error') })
     return () => { live = false }
-  }, [ids])
+  }, [ids, reload])
 
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
     const jobs = [...waiting.current.values()]
     waiting.current.clear()
-    for (const job of jobs) void job().catch(() => setStatus('error'))
+    if (!jobs.length) return
+    void Promise.all(jobs.map(job => job())).then(() => window.dispatchEvent(new Event(SCHEDULE_SAVED)), () => setStatus('error'))
   }, [])
   const later = useCallback((key: string, job: () => Promise<unknown>) => {
     waiting.current.set(key, job)

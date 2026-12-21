@@ -268,6 +268,10 @@ Three rounds of questions after the mockup was approved. What it settled, beside
 - The top bar's **strip** is the schedule banner's *Now and next* (the mockup).
 - A phase's id is suggested from its title's first letters, and kept unique in the project.
 
+**Settled while building** (GS8, 2026-12-21):
+- Wrap up's **note for tomorrow** is kept as a task on tomorrow, any time, among the writer's own items ("Where to start: …"): the activity log has no notes to write to yet.
+- A routine's week and month count **what has come round**: a time still to come today counts once it is done, and a time skipped is not counted either way.
+
 **Settled while drawing the new pieces** (2026-12-21, approved with the mockup's new row):
 - **The banner:** each lane is a column in a wide tile (a row in a tall one) with its name, and at the writer level its project's, kept in view. A phase is a band with its id at its start; a process, checklist or routine is a card with its tasks as **12px squares** in it, a task on its own a square; a week too full for its cards shows **+n**; a lane on its own, with no phases, is one faint band the whole time.
 - **Sharing a milestone:** dragged **along** the timeline, a milestone moves; dragged **sideways** onto a phase in the next lane of the same project, it is shared. It is drawn once, across both lanes, and the phase that ends at it says *Ends at DR01* in its head. The phase's editor offers the same choice (*Ends at a milestone shared with another lane*). A milestone already reached, one in the same lane, or one that would make a loop cannot be shared.

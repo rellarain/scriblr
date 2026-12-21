@@ -237,4 +237,33 @@ div.sg {
   .sgBnHead { position: absolute; display: block; padding: 0 3px; border-radius: 4px; background: var(--c); color: white; font-size: 9px; line-height: 16px; font-weight: 700; text-align: center;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     &--group { line-height: 15px; text-transform: uppercase; letter-spacing: 0.5px; background: color-mix(in srgb, var(--c) 70%, var(--sg-mark)); } }
-  .sgBn:not(.sgBn--down) .sgBnHead { display: flex; align-items: center; justify-content: center; white-space: normal; line-height: 11px; }}
+  .sgBn:not(.sgBn--down) .sgBnHead { display: flex; align-items: center; justify-content: center; white-space: normal; line-height: 11px; }
+  // ---- the day's and the week's routines (GS8): Plan today, Wrap up, the Weekly review; a routine's streak, rates and its five weeks of days
+  .sgRt { left: 50%; top: 8px; transform: translateX(-50%); width: 460px; max-width: calc(100% - 16px); bottom: 8px; z-index: 9; }
+  .sgRtRow { display: flex; align-items: center; gap: var(--space-3, 6px); padding: 3px var(--space-3, 6px); background: var(--ov-lift-1); min-width: 0; flex-wrap: wrap; }
+  .sgRtBar { width: 70px; height: 6px; background: var(--ov-sink-2); flex: 0 0 auto; position: relative; i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c); } }
+  .sgStats { display: flex; flex-wrap: wrap; gap: var(--space-3, 6px);
+    > span { display: flex; flex-direction: column; gap: 1px; padding: 4px 8px; background: var(--ov-lift-1); font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; min-width: 78px; }
+    b { font-size: 15px; line-height: 18px; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; } }
+  .sgHint--late { text-decoration: underline wavy; }
+  .sgHeat { display: grid; grid-template-columns: repeat(7, 14px); gap: 3px; }
+  .sgHeatDay { width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hairline, var(--ov-lift-2));
+    &--l0 { box-shadow: none; background: color-mix(in srgb, var(--c) 12%, var(--surface-base)); }
+    &--l1 { box-shadow: none; background: color-mix(in srgb, var(--c) 40%, var(--surface-base)); }
+    &--l2 { box-shadow: none; background: color-mix(in srgb, var(--c) 75%, var(--surface-base)); }
+    &--l3 { box-shadow: none; background: color-mix(in srgb, var(--c) 60%, var(--ink)); } }
+}
+
+// The top bar's reminder (GS8), to the left of the Clock: the item, its time and how soon, Open and dismiss; on the bar's raised surface with the
+// user's accent on its edge, Open in the accent.
+div.sgRemind {
+  display: flex; align-items: center; gap: 6px; max-width: 420px; min-width: 0; height: 28px; padding: 0 4px 0 10px; margin-right: 8px;
+  background: var(--surface-raised); color: var(--ink); box-shadow: inset 3px 0 0 var(--user-accent, var(--accent)); font-size: 12px;
+  .sgRemindTitle { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .sgRemindWhen { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; background: var(--ov-lift-1); border-radius: var(--radius-button, 4px); &:hover { background: var(--ov-lift-2); } }
+  .sgRemindBtn { padding: 2px 8px; font-weight: 700; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent));
+    &:hover { background: var(--user-accent, var(--accent)); filter: brightness(1.08); } }
+  .sgRemindX { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+  :where(button):focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 1px; }
+}

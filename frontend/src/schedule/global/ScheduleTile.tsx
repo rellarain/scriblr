@@ -3,7 +3,9 @@ import type { Item, LibraryEntry } from '../../api/scheduleApi'
 import { addDays, clock, weekStartOf, type WeekStart } from '../../lib/schedule/dates'
 import { nowAndNext } from '../../lib/schedule/day'
 import { meter as meterOf } from '../../lib/schedule/pledge'
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, GanttIcon, GearIcon, HelpIcon, PlusIcon } from '../../assets/icons'
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardIcon, CloseIcon, ExpandIcon, GanttIcon, GearIcon, HelpIcon, MoonIcon, PlusIcon, SunriseIcon } from '../../assets/icons'
+import { getFacetActivity } from '../../assets/Interfaces/writer/schedule/scheduleApi'
+import { mergeDaily, type FacetTotals } from '../../lib/schedule/tracking'
 import { useStoredState } from '../../assets/Interfaces/writer/storage'
 import { fillColorCss } from '../../theme/bookColors'
 import { OWN, buildBoard, minutesOf, type BoardEntry, type ProjectRef } from './board'
@@ -15,7 +17,9 @@ import FocusTimeline from './FocusTimeline'
 import ItemFloat from './ItemFloat'
 import Meter from './Meter'
 import MonthGrid from './MonthGrid'
+import Rituals, { type Ritual } from './Rituals'
 import { loadFacts, type ProjectFacts } from './projectFacts'
+import { SCHEDULE_OPEN, takeOpen } from './openRequest'
 import { useScheduleData } from './useScheduleData'
 import { DAYS_LONG, MONTHS_LONG, dayName, duration, weekLabel } from './words'
 import './schedule.scss'
@@ -65,9 +69,24 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   const [creator, setCreator] = useState<{ at: CreatorAt; style: CSSProperties } | null>(null)
   const [opened, setOpened] = useState<{ key: string; day: string } | null>(null)
   const [float, setFloat] = useState<'settings' | 'help' | null>(null)
+  const [ritual, setRitual] = useState<Ritual | null>(null)
+  const [remind, setRemind] = useStoredState<number>('scriblr.schedule.remind', 10)
+  const [reviewed, setReviewed] = useStoredState<string>('scriblr.schedule.reviewedWeek', '')
   const [toast, setToast] = useState<string | null>(null)
   useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t) }, [toast])
 
+  // An item asked to be opened from elsewhere (the top bar's reminder): its day, in focus, opened.
+  useEffect(() => {
+    const go = () => {
+      const r = takeOpen()
+      if (!r) return
+      setFocus('schedule'); setAnchor(r.day); setCreator(null); setFloat(null); setRitual(null)
+      setOpened({ key: r.key, day: r.day })
+    }
+    go()
+    window.addEventListener(SCHEDULE_OPEN, go)
+    return () => window.removeEventListener(SCHEDULE_OPEN, go)
+  }, [])
   const rootRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [tall, setTall] = useState(!!open)
@@ -92,6 +111,16 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   useEffect(() => { for (const [id, plan] of Object.entries(data.plans)) if (plan.items.some(i => i.kind === 'goal')) needFacts(id) }, [data.plans, needFacts])
   const goalFacts = useMemo(() => Object.fromEntries(Object.entries(facts).filter(([, f]) => f).map(([id, f]) => [id, f!.facts])), [facts])
   const board = useMemo(() => buildBoard({ today, projects: scope, plans: data.plans, writer: data.writer, facts: goalFacts }), [today, scope, data.plans, data.writer, goalFacts])
+  // The activity log's days, read once something asks for them (an opened routine's activity, Wrap up, the review).
+  const [activity, setActivity] = useState<Record<string, Record<string, FacetTotals>>>({})
+  const askedActivity = useRef(false)
+  const needActivity = useCallback(() => {
+    if (askedActivity.current) return
+    askedActivity.current = true
+    Promise.all(scope.map(p => getFacetActivity(p.id).then(a => [p.id, a.daily] as const)))
+      .then(rows => setActivity(Object.fromEntries(rows)), () => { askedActivity.current = false })
+  }, [scope])
+  const allDaily = useMemo(() => (Object.keys(activity).length ? mergeDaily(Object.values(activity)) : null), [activity])
   const first = weekStartOf(anchor, weekStart, today)
   const days = view === 'day' ? [anchor] : Array.from({ length: 7 }, (_, k) => addDays(first, k))
   const thisWeek = weekStartOf(today, weekStart, today)
@@ -105,6 +134,13 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   const pledge = data.writer?.pledge ?? null
   const meter = pledge ? meterOf(pledge, used) : null
 
+  // The weekly review comes by itself on the day the week starts, once.
+  useEffect(() => {
+    if (data.status !== 'ready' || today !== thisWeek || reviewed === thisWeek) return
+    setReviewed(thisWeek)
+    setRitual('review')
+  }, [data.status, today, thisWeek, reviewed, setReviewed])
+  useEffect(() => { if (ritual === 'wrap' || ritual === 'review') needActivity() }, [ritual, needActivity])
   const step = view === 'month' ? 0 : view === 'week' ? 7 : 1
   const shift = (dir: number) => {
     if (step) { setAnchor(addDays(anchor, dir * step)); return }
@@ -162,7 +198,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   const title = open ? scope[0]?.title ?? '' : 'Every project'
 
   return (
-    <div ref={rootRef} className={wide ? 'sg sg--wide' : 'sg sg--tall'} onKeyDown={e => { if (e.key === 'Escape') { setCreator(null); setOpened(null); setFloat(null) } }}>
+    <div ref={rootRef} className={wide ? 'sg sg--wide' : 'sg sg--tall'} onKeyDown={e => { if (e.key === 'Escape') { setCreator(null); setOpened(null); setFloat(null); setRitual(null) } }}>
       <div className="sgHead">
         <CalendarIcon size={14} /><h2>Schedule</h2><span className="sgScope">{title}</span>
         <span className="sgGrow" />
@@ -186,6 +222,9 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
             </label>
           )}
         </> : <b className="sgNoWrap">The timeline</b>}
+        {([['plan', 'Plan today', SunriseIcon], ['wrap', 'Wrap up the day', MoonIcon], ['review', 'Weekly review', ClipboardIcon]] as const).map(([k, label, Icon]) => (
+          <button key={k} type="button" className="sgIb" aria-label={label} title={label} aria-pressed={ritual === k} onClick={() => { setRitual(ritual === k ? null : k); setCreator(null); setOpened(null); setFloat(null) }}><Icon size={16} /></button>
+        ))}
         <button type="button" className="sgIb" aria-label="Make something" title="Make something (or drag across time on the grid)" onClick={makeNew}><PlusIcon size={16} /></button>
         <button type="button" className="sgIb" aria-label="The Schedule's settings" title="The Schedule's settings" aria-pressed={float === 'settings'} onClick={() => setFloat(float === 'settings' ? null : 'settings')}><GearIcon size={16} /></button>
         <button type="button" className="sgIb" aria-label="Help" title="Help" aria-pressed={float === 'help'} onClick={() => setFloat(float === 'help' ? null : 'help')}><HelpIcon size={16} /></button>
@@ -226,7 +265,11 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
             <Creator at={creator.at} style={creator.style} projects={scope} plans={data.plans} library={data.writer.library} board={board} home={home} onMake={made} onClose={() => setCreator(null)} />
           )}
           {entry && (
-            <ItemFloat entry={entry} board={board} style={{ right: 8, top: 8, width: 340 }} onStep={k => onStep(entry, k)} onDone={d => onDone(entry, d)} onSkip={s => onSkip(entry, s)} onClose={() => setOpened(null)} />
+            <ItemFloat entry={entry} board={board} style={{ right: 8, top: 8, width: 340 }} onStep={k => onStep(entry, k)} onDone={d => onDone(entry, d)} onSkip={s => onSkip(entry, s)} onClose={() => setOpened(null)}
+              weekFirst={thisWeek} daily={entry.projectId === OWN ? allDaily : activity[entry.projectId] ?? null} needActivity={needActivity} />
+          )}
+          {ritual && (
+            <Rituals ritual={ritual} board={board} data={data} today={today} now={now} weekFirst={thisWeek} meter={meter} daily={allDaily} say={setToast} onClose={() => setRitual(null)} />
           )}
           {float === 'settings' && (
             <section className="sgFloat" style={{ right: 8, top: 8, width: 300 }} aria-label="The Schedule's settings">
@@ -244,6 +287,12 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
                   <label className="sgFld sgGrow"><span>to</span><select value={hours.to} onChange={e => setHours({ ...hours, to: Number(e.target.value) })}>{UNTIL.map(h => <option key={h} value={h}>{clock(h % 1440 === 0 && h ? 1439 : h)}</option>)}</select></label>
                 </div>
                 <label className="sgCk"><input type="checkbox" checked={anyArea} onChange={() => setAnyArea(!anyArea)} /><span>Show each day's anytime area</span></label>
+                <label className="sgFld"><span>Remind me</span>
+                  <select value={remind} onChange={e => setRemind(Number(e.target.value))}>
+                    <option value={0}>never</option><option value={5}>5 minutes before a timed item</option><option value={10}>10 minutes before a timed item</option>
+                    <option value={30}>30 minutes before a timed item</option><option value={60}>an hour before a timed item</option>
+                  </select></label>
+                <span className="sgHint">A reminder shows in the top bar, left of the Clock.</span>
                 <span className="sgHint">The grid always fills the tile: the hours shown share its height.</span>
               </div>
             </section>
@@ -256,6 +305,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
                 <p className="sgHint">Drag across a stretch of time on the day or the week to make something there, or use the plus.</p>
                 <p className="sgHint">Open an item to tick its tasks, or to mark this time of it done or skipped.</p>
                 <p className="sgHint">The meter is your pledged time this week; the pledged hours stand out on the grid.</p>
+                <p className="sgHint">Plan today, Wrap up the day and the Weekly review are the three buttons by the plus; the review also comes by itself on the day your week starts. An opened routine shows its streak, its week and month, and its last five weeks. A reminder before a timed item shows in the top bar, left of the Clock (Remind me, in the settings).</p>
                 <p className="sgHint">On the timeline, the plan is set up: open a phase to change it, drag it to move it and its end to change its deadline. Drag a milestone along to move it, or across onto a phase in another lane to share it; drag its dot onto a phase to make that phase start there. With a phase, milestone or card chosen, Alt and the arrows move it a day (a week with Shift).</p>
               </div>
             </section>
