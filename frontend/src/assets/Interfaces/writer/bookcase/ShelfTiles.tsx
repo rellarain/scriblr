@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { CloseIcon, GripIcon, type IconProps } from '../../../icons'
+import { CloseIcon, type IconProps } from '../../../icons'
 import { followPointer } from './followPointer'
 import { fitColumns, moveDivider, nudgeTile, placeTiles, putBeside, sideAt, type Arrangement, type PlacedTile, type Side, type TileDivider } from './columns'
 
@@ -18,8 +18,8 @@ const MOVE_FROM = 5
 const STEP = 24
 interface Dragged { id: string; over: string | null; side: Side }
 
-// The tiles of the open shelf (columns.ts has the rules): each with the same title bar, its handle. Dragged, it leaves a highlighted gap where it would
-// land and the others slide aside; the arrow keys on the title bar move it too. Its X puts it away. The strips between tiles resize them.
+// The tiles of the open shelf (columns.ts has the rules): each with a handle along its top (10px, a notch in its middle) and the same title bar under
+// it. Dragged by its handle, a tile leaves a highlighted gap where it would land and the others slide aside; the arrow keys on the handle move it too. Its X puts it away. The strips between tiles resize them.
 export default function ShelfTiles({ tiles, arrangement: stored, width, height, whole, onChange, onHide, onFocusTile, children }: {
   tiles: ShelfTile[]
   arrangement: Arrangement
@@ -58,12 +58,13 @@ export default function ShelfTiles({ tiles, arrangement: stored, width, height, 
   })
   useLayoutEffect(() => {
     if (!refocus.current) return
-    elementOf(refocus.current)?.querySelector<HTMLElement>('.bkTileHead')?.focus()
+    elementOf(refocus.current)?.querySelector<HTMLElement>('.bkHandle')?.focus()
     refocus.current = null
   })
 
   function beginMove(e: PointerEvent<HTMLElement>, id: string) {
-    if (e.button !== 0 || whole || (e.target as HTMLElement).closest('button, input, select, a')) return
+    if (e.button !== 0 || whole) return
+    e.preventDefault()
     let now: Dragged | null = null
     stop.current = followPointer(e, (dx, dy, ev) => {
       if (!now && Math.hypot(dx, dy) < MOVE_FROM) return
@@ -120,8 +121,11 @@ export default function ShelfTiles({ tiles, arrangement: stored, width, height, 
             key={t.id} data-shelf-tile={t.id} className={lifted ? 'bkTile bkTile--lifted' : 'bkTile'} aria-label={t.title}
             style={{ left: box.x, top: box.y, width: box.w, height: box.h }} onPointerDownCapture={used} onFocusCapture={used}
           >
-            <header className="bkTileHead" tabIndex={0} aria-label={`${t.title}: drag to move it, or use the arrow keys`} onPointerDown={e => beginMove(e, t.id)} onKeyDown={e => onHeadKey(e, t.id)}>
-              <GripIcon size={12} /><t.Icon size={14} />
+            <button type="button" className="bkHandle" aria-label={`Move ${t.title}: drag it, or use the arrow keys`} title="Drag to move" onPointerDown={e => beginMove(e, t.id)} onKeyDown={e => onHeadKey(e, t.id)}>
+              <i className="gtNotch" aria-hidden="true" />
+            </button>
+            <header className="bkTileHead">
+              <t.Icon size={14} />
               <h3>{t.title}</h3>
               {t.extras?.()}
               <button type="button" className="bkIcon" aria-label={`Hide ${t.title}`} title="Hide" onClick={() => onHide(t.id)}><CloseIcon size={16} /></button>

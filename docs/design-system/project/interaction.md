@@ -27,11 +27,11 @@ Learning is stacked levels, each Min, Mid or Max, with its tabs in its header ([
 
 ## Moving and resizing tiles
 
-Outside the Writer, tiles on a split grid (`TileArea`) are moved by their **title bar**, not their body, so what is typed in a tile is never dragged.
+Every tile and console on a grid (`TileArea`), every Writer tile and every closed project shelf is moved by its **handle**, the 10px strip along its top with a notch in its middle (black; a white overlay while hovered), not by its title bar or its body, so what is typed in a tile is never dragged.
 
 | gesture | result |
 |---|---|
-| drag a title bar onto a tile's middle cell | the two swap places, each area keeping its size |
+| drag a handle onto a tile's middle cell | the two swap places, each area keeping its size |
 | onto a tile's top, bottom, left or right middle cell | inserted above, below, left or right of it |
 | onto a tile's corner | a new row or column across the whole grid at the nearer outer edge (when the tile touches it; else the edge cell beside it) |
 | onto a divider | the tile is wedged in as a new side there |
@@ -40,7 +40,7 @@ Outside the Writer, tiles on a split grid (`TileArea`) are moved by their **titl
 | drag a tab icon into the grid | the tile is restored where it is dropped |
 | drag a divider | the two tiles it separates resize; nothing else moves |
 | arrow keys on a focused divider | resize it (Shift for bigger steps) |
-| arrow keys on a focused title bar | focus moves to the neighbouring tile |
+| arrow keys on a focused handle | focus moves to the neighbouring tile (on a Writer tile or a shelf: the tile or the shelf moves) |
 | Escape while dragging | the drag is cancelled |
 
 While a tile is dragged it follows the pointer at full opacity and the other tiles slide aside (0.16s) to open an accent-tinted gap with a dashed outline where it will land. There is no keyboard way to rearrange these tiles.

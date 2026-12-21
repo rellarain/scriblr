@@ -193,7 +193,7 @@ describe('the open shelf', () => {
 
   it('moves a tile by its title bar: a gap shows where it would land, and Escape takes it back', async () => {
     await openGlass()
-    const head = () => screen.getByLabelText(/^Plot: drag to move it/)
+    const head = () => screen.getByLabelText(/^Move Plot: drag it/)
     const plot = screen.getByRole('region', { name: 'Plot' }), outline = screen.getByRole('region', { name: 'Outline' })
     const from = { x: parseFloat(plot.style.left) + 60, y: 10 }
     const held = holdTile(head(), from)
@@ -208,18 +208,23 @@ describe('the open shelf', () => {
     again.drop()
     expect(parseFloat(plot.style.left)).toBe(0)
     expect(parseFloat(plot.style.top)).toBeGreaterThan(parseFloat(outline.style.height))
-    // A press on a button of the bar is not the start of a drag.
+    // A press on a button of the bar is not the start of a drag, nor is the title bar itself: only the handle above it is.
     fireEvent(screen.getByRole('button', { name: 'Hide Plot' }), pointerEvent('pointerdown', { clientX: 5, clientY: 5 }))
     expect(document.querySelector('.bkTile--lifted')).toBeNull()
+    const bar = holdTile(plot.querySelector<HTMLElement>('.bkTileHead')!, from)
+    bar.moveTo(parseFloat(outline.style.width) / 2, 40)
+    expect(document.querySelector('.bkTile--lifted')).toBeNull()
+    bar.drop()
+    expect(plot.querySelector('.bkHandle .gtNotch')).toBeTruthy()
   })
 
   it('moves a tile by the arrow keys on its title bar and keeps the focus on it', async () => {
     await openGlass()
-    const head = screen.getByLabelText(/^Plot: drag to move it/)
+    const head = screen.getByLabelText(/^Move Plot: drag it/)
     act(() => head.focus())
     fireEvent.keyDown(head, { key: 'ArrowLeft' })
     expect(tiles()).toEqual(['Outline', 'Plot', 'Draft'])
-    expect(document.activeElement).toBe(screen.getByLabelText(/^Plot: drag to move it/))
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Move Plot: drag it/))
   })
 
   it('resizes two columns by the keys on the strip between them', async () => {

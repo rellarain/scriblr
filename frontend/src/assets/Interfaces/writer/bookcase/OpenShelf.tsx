@@ -50,7 +50,7 @@ function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { o
   )
 }
 
-// The project that is open: its two bars, its title with search, Save and Close, and its tiles (each project's arrangement of them kept as it was left). The ones put away are the square buttons at
+// The project that is open: its title with search, Save and Close, under it its two bars, and its tiles (each project's arrangement of them kept as it was left). The ones put away are the square buttons at
 // its left.
 export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, onExercise, children }: {
   w: WriterWorkspace
@@ -133,7 +133,6 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     <DraftsProvider w={w}>
     <AssignProvider w={w}>
     <div className="bkOpen" data-level="project">
-      <Meters bars={live} projectHue={w.projectHue} onDraft={() => show('draft')} onPlot={() => show('plot')} />
       <div className="bkBar">
         <button type="button" className="bkBarName" title="Project settings" aria-label={`${title}: project settings`} onClick={() => show('settings')}>{title}</button>
         <span className="bkBarPen">{pen}</span>
@@ -142,6 +141,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
         <ShelfSave w={w} scope={SCOPE[last]} />
         <button type="button" className="bkIcon bkBarClose" aria-label="Close the project" title="Close the project" onClick={onClose}><CloseIcon size={18} /></button>
       </div>
+      {/* Under the title line: the draft's progress and the plot's plotlines. */}
+      <Meters bars={live} projectHue={w.projectHue} onDraft={() => show('draft')} onPlot={() => show('plot')} />
       {/* A part of the project's file that could not be read (it is kept beside the file): said once, above the tiles. */}
       {warned && <div className="bkWarn" role="alert"><p>{w.warnings.join(' ')}</p><button type="button" className="bkIcon" aria-label="Close this notice" title="Close" onClick={() => setWarned(false)}><CloseIcon size={14} /></button></div>}
       <div className="bkWork">

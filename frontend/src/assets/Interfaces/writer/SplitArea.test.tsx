@@ -25,7 +25,9 @@ const tiles = (ids = ['x', 'y', 'z']): SplitTile[] => ids.map((id, i) => ({
 }))
 const tile = (id: string) => document.querySelector<HTMLElement>(`[data-tile-id="${id}"]`)!
 const px = (el: HTMLElement, prop: 'left' | 'top' | 'width' | 'height') => parseFloat(el.style[prop])
-const handle = (id: string) => tile(id).querySelector<HTMLElement>('.wrTabTileTitle')!
+// A tile's handle, the strip along its top it is dragged by; its title bar under it.
+const handle = (id: string) => tile(id).querySelector<HTMLElement>('.gtHandle')!
+const titleBar = (id: string) => tile(id).querySelector<HTMLElement>('.wrTabTileTitle')!
 
 function Harness({ ids = ['x', 'y', 'z'], gridId = 'test', bar = false }: { ids?: string[]; gridId?: string; bar?: boolean }) {
   return <SplitArea gridId={gridId} tiles={tiles(ids)} bar={bar} />
@@ -49,11 +51,13 @@ describe('SplitArea', () => {
     expect(document.querySelector('[role="separator"]')).toBeNull()
   })
 
-  it('has a title bar on each tile (its icon and name) to drag it by, with no minimize button, and the body is its own', () => {
+  it('has a handle along each tile\u2019s top to drag it by and a title bar under it (its icon and name), with no minimize button, and the body is its own', () => {
     render(<Harness />)
     expect(screen.queryByRole('button', { name: /^Minimize/ })).toBeNull()
     for (const id of ['x', 'y', 'z']) {
-      expect(handle(id).textContent).toContain(id.toUpperCase())
+      expect(handle(id)).toHaveAccessibleName(`Move ${id.toUpperCase()}: drag it. The arrow keys go to the next tile`)
+      expect(handle(id).querySelector('.gtNotch')).toBeTruthy()
+      expect(titleBar(id).textContent).toContain(id.toUpperCase())
       expect(tile(id).querySelector('.wrTabTileBody')?.textContent).toContain(`${id} body`)
     }
   })
@@ -107,7 +111,7 @@ describe('SplitArea', () => {
     expect(input.value).toBe('hello')
   })
 
-  it('does not start a drag from a control in the title bar', () => {
+  it('does not start a drag from the title bar, nor a control in it', () => {
     render(<SplitArea gridId="ctrl" tiles={tiles(['x', 'y']).map(t => ({ ...t, maximizable: true }))} />)
     const before = px(tile('x'), 'left')
     const held = holdTile(screen.getByRole('button', { name: 'Maximize X' }), { x: 10, y: 10 })
@@ -115,6 +119,10 @@ describe('SplitArea', () => {
     held.drop()
     expect(px(tile('x'), 'left')).toBe(before)
     expect(document.querySelector('.gtGap')).toBeNull()
+    const again = holdTile(titleBar('x'), { x: 10, y: 10 })
+    again.moveTo(750, 300)
+    again.drop()
+    expect(px(tile('x'), 'left')).toBe(before)
   })
 
   it('slides the others aside to open a highlighted gap while a tile is dragged, and puts them back if it is let go (Escape)', () => {
@@ -197,7 +205,7 @@ describe('SplitArea', () => {
     expect(places()).toEqual(before)
   })
 
-  it('moves focus with the arrow keys between title bars, and no longer swaps tiles with Alt+arrows', async () => {
+  it('moves focus with the arrow keys between handles, and no longer swaps tiles with Alt+arrows', async () => {
     const user = userEvent.setup()
     render(<Harness ids={['x', 'y']} />)
     handle('x').focus()

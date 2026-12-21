@@ -9,19 +9,19 @@ Code: `writer/bookcase/`: `Bookcase.tsx` and `frame.ts` (where everything stands
 | Part | Where | What it is |
 |---|---|---|
 | **Schedule** `.bkCase` | left | Its sessions, checklists, goals, activity and settings: every project's with no project open; with one open, a column 258 wide with all of the same for that project, one part under the other. It can be hidden, and brought back by the calendar button in the rail. |
-| **Shelves** `.bkShelf` | right, stacked | A mini shelf for each project, in the writer's own order (dragged by its grip, or the up and down keys on it). The line between them and the Schedule is dragged, or moved with the left and right keys. |
+| **Shelves** `.bkShelf` | right, stacked | A mini shelf for each project, in the writer's own order (dragged by its handle along its top, or the up and down keys on it). The line between them and the Schedule is dragged, or moved with the left and right keys. |
 | **New project** `.bkNew` | under the shelves | A title, a template when there is one, **+ Project**. |
 | **Side rail** `.bkSide` | far right, always | **Close Writer** first (back to All Interfaces: the Writer has no title bar of the shell's), then **Help** and **Writer settings**. Each opens as one column (`.bkConsole`) beside the shelves. In a small window the Schedule steps aside for it. |
 
 **A mini shelf**, top to bottom: the draft's bar, the plot's bar (a segment for each plotline, in its colour, filling as its plotpoints are assigned), the title, then the series as dividers with their books' spines. Each part opens its own component at full size: a bar the Draft or the Plot, the title the project, a spine the book.
 
-**An open shelf** has the two bars across the top, then one line: the title (it opens Project settings), the pen name, search, Undo, Redo, Save and Close, on one line at every width (the pen name gives way first). Under it is the stage with the tiles. When a part of the project's file could not be read, a line in the alert colour says so over the stage until it is closed (`.bkWarn`). In a narrow window the tools go on a second line, so the title and Close always show.
+**An open shelf** has one line across the top: the title (it opens Project settings), the pen name, search, Undo, Redo, Save and Close, at every width (the pen name gives way first); **under it the two bars**, the draft's progress and the plot's plotlines (the user's word, 2026-12-20). Under it is the stage with the tiles. When a part of the project's file could not be read, a line in the alert colour says so over the stage until it is closed (`.bkWarn`). In a narrow window the tools go on a second line, so the title and Close always show.
 
 ## The tiles
 
 Five: **Project settings, Outline, Plot, Draft, Scratchpad**. They stand in columns; each is out on the stage or *hidden* (a square button in the left rail, `.bkRail`). A tile has **one size**: it has everything it has at any width, and lays itself out for the room it has.
 
-- Dragging a tile's head moves it beside, above or below another; the arrow keys do the same. Lines between columns and tiles are dragged, or moved with the arrow keys.
+- Each tile has a **handle** along its top (`.bkHandle`: 10px on the shelf's fill, a 32 by 4 notch in its middle, black, a white overlay while hovered), and its title bar under it. Dragging the handle moves the tile beside, above or below another; the arrow keys on it do the same. The title bar does not drag. Lines between columns and tiles are dragged, or moved with the arrow keys.
 - A column is never drawn narrower than 240 (`TILE_MIN`). A shelf with no room for that many columns puts the narrowest pair over one another.
 - A hidden tile comes back as a column beside the one last worked in.
 - Each project keeps its tiles as they were left: which are out and how wide each is. A new project starts with the Outline, the Draft and the Plot. There are no arrangements to choose from (taken out 2026-12-20).

@@ -15,7 +15,7 @@ Code: `components/tiles/TileArea.tsx` (with the level's look, `writer/SplitArea.
 
 ## Behaviour
 
-Drag a title bar. The tile under the pointer is cut into nine zones:
+Every tile has a **handle** along its top (10px high, the theme's title fill, with a **notch** in its middle: a 32 by 4 rounded bar, black, a white overlay while the handle is hovered or focused; `--handle-notch`, `--handle-notch-hover`), the one place it is dragged from (the user's word, 2026-12-20); its title bar under it does not drag. Drag a handle. The tile under the pointer is cut into nine zones:
 
 | zone | drop |
 |---|---|

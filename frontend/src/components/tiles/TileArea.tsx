@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { IconProps } from '../../assets/icons'
-import { CloseIcon, GearIcon, GripIcon, ExpandIcon, HelpIcon, ShrinkIcon } from '../../assets/icons'
+import { CloseIcon, GearIcon, ExpandIcon, HelpIcon, ShrinkIcon } from '../../assets/icons'
 import Divider from './Divider'
 import TileTabBar from './TileTabBar'
 import { GRID_GAP, isOneColumn, STACKED_TILE_H } from './tileShapes'
@@ -164,10 +164,10 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
   }
   useLayoutEffect(() => { placeLifted(session) })
 
-  // After a tile is moved, keep the focus on its title bar.
+  // After a tile is moved, keep the focus on its handle.
   useLayoutEffect(() => {
     if (!refocus.current) return
-    const el = stageRef.current?.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(refocus.current)}"] .gtTitle`)
+    const el = stageRef.current?.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(refocus.current)}"] .gtHandle`)
     refocus.current = null
     el?.focus()
   })
@@ -272,19 +272,20 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
     return () => { off(); cancelDrag.current?.() }
   }, [gridId])
 
-  function onTitleDown(e: PointerEvent<HTMLElement>, id: string) {
+  // A tile is moved by its handle, the strip along its top (the user's word, 2026-12-20): the title bar under it no longer drags.
+  function onHandleDown(e: PointerEvent<HTMLElement>, id: string) {
     if (e.button !== 0) return
-    if ((e.target as HTMLElement).closest('button, input, select, textarea, a, [data-no-drag]')) return
+    e.preventDefault()
     beginDrag(id, 'tile', e)
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const handle = e.target as HTMLElement
-    if (!handle.classList.contains('gtTitle')) return
+    if (!handle.classList.contains('gtHandle')) return
     const dir = ARROWS[e.key]
     if (!dir || e.altKey) return
     e.preventDefault()
-    const handles = Array.from(stageRef.current!.querySelectorAll<HTMLElement>('[data-tile-id]:not([hidden]) > .gtTitle'))
+    const handles = Array.from(stageRef.current!.querySelectorAll<HTMLElement>('[data-tile-id]:not([hidden]) > .gtHandle'))
     const boxes = handles.map(h => { const r = h.closest('[data-tile-id]')!.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })
     const to = handles[nextFocus(boxes, handles.indexOf(handle), dir)]
     if (to && to !== handle) to.focus()
@@ -327,9 +328,12 @@ export function TileArea({ gridId, tiles, label, defaultTree, onFocusTile, iconS
               style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, display: parked ? 'none' : undefined }}
               onPointerDownCapture={onFocusTile ? () => onFocusTile(t.id) : undefined} onFocusCapture={onFocusTile ? () => onFocusTile(t.id) : undefined}
             >
-              <h3 className="gtTitle wrTabTileTitle" tabIndex={0} title="Drag to move this tile" onPointerDown={e => onTitleDown(e, t.id)}>
+              <button type="button" className="gtHandle" aria-label={`Move ${t.title}: drag it. The arrow keys go to the next tile`} title="Drag to move" onPointerDown={e => onHandleDown(e, t.id)}>
+                <i className="gtNotch" aria-hidden="true" />
+              </button>
+              <h3 className="gtTitle wrTabTileTitle">
                 <span className="gtTitleMain wrTabTileTitleMain">
-                  <GripIcon size={sz ?? 13} />{t.Icon && <t.Icon size={sz ?? 14} />} {t.title}
+                  {t.Icon && <t.Icon size={sz ?? 14} />} {t.title}
                 </span>
                 {t.titleExtras && <span className="gtTitleExtras wrTabTileTitleExtras">{t.titleExtras}</span>}
                 <span className="gtTitleBtns">

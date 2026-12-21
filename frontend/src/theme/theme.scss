@@ -164,6 +164,10 @@ html[data-theme-pending] #root {
   --ov-sink-2: rgb(0 0 0 / calc(0.25 * var(--shade-k)));
   --ov-sink-3: rgb(0 0 0 / calc(0.35 * var(--shade-k)));
   --scrim: rgb(0 0 0 / 0.5);
+  // The notch of a tile's or a shelf's handle (the user's word, 2026-12-20): black, and a white overlay while the handle is hovered. A mark,
+  // not a ground, so black and white are allowed (noBlackOrWhite.test.ts).
+  --handle-notch: rgb(0 0 0);
+  --handle-notch-hover: rgb(255 255 255 / 0.85);
 
   // The Writer's paper follows the zone: a light sheet with dark text by day and
   // dawn, a dark sheet with light text at dusk and night. Its shades step toward

@@ -581,9 +581,10 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   existing tree and prunes removed ones; `computeGeometry` turns a tree plus a pixel rect into every visible tile's and
   divider's rect in one pass.
 - **`TileArea`** (`TileArea.tsx`; Learning imports it as `writer/SplitArea.tsx`) draws the tiles, their dividers and,
-  with `bar`, a tab bar. Every tile has the same **title bar**: a grip, the tile's icon, its name in capitals, the tile's
+  with `bar`, a tab bar. Every tile has the same **title bar**: the tile's icon, its name in capitals, the tile's
   own controls (`titleExtras`), then **Maximize** where a tile asks (`maximizable`). A tile has **no Minimize button**: its
-  icon in the area's rail turns it off and on. The title bar is the drag handle (a tile's body holds fields and text). A tile's colours are the `--gt-*` variables a console sets
+  icon in the area's rail turns it off and on. Above the title bar is the **handle** (`.gtHandle`, 10px, a notch in its middle,
+  black and a white overlay while hovered), the one place a tile is dragged from (a tile's body holds fields and text). A tile's colours are the `--gt-*` variables a console sets
   (`--gt-fill`, `--gt-title-fill`, `--gt-ink`, `--gt-accent`); otherwise the theme's.
 - **Dropping (`tileDrop.ts`)**: the tile under the pointer is cut into a 3x3 grid. The middle **swaps** the two tiles; the
   four edge cells put the tile **above, below, left or right** of it; a corner takes whichever of its two edges the
@@ -595,7 +596,7 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   at full opacity, and the tree the drop would make (`applyDrop`, pure) is laid out *while dragging*, so the other tiles
   **slide** (0.16s) to open a **dashed, accent-tinted gap** where it will land. Hit-testing uses the layout as it was when
   the drag began, so the sliding never moves the target out from under the pointer. Escape cancels. There is no keyboard
-  way to rearrange tiles; arrows move focus between title bars, and a divider is nudged with the arrow keys.
+  way to rearrange tiles; arrows move focus between handles, and a divider is nudged with the arrow keys.
 - **Two rails, console tabs and tile tabs** (`consoleTiles.tsx`): a panel or level has a rail of **console tabs** (one icon
   per console; **Settings and Help are always consoles, always last**, never tabs of a tile rail). A console that has tiles of
   its own has a rail of **tile tabs in its tile's title bar** (`TileArea`'s `barHost`, the slot `useRailSlots` hands out;

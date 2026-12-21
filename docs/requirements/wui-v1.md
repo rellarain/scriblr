@@ -286,6 +286,10 @@ The user's word, after the bookcase was turned on: "remove the max and min funct
 | **New characters, items and places** | One made outside the tree goes to the **first open spot**: the element's first category (the admin's first), then down its first subcategory and cluster that take plotlines. |
 | **Ones already placed** | One that sits straight on an admin's category or subcategory with the admin's lower levels under it stays there, and its row says so until it is dragged lower or kept there. |
 
+### Handles and the bars (2026-12-20)
+
+The user's word: "move the draft progress and plot distribution bars under the project title, save, and close button", and "consoles and tiles should have handles along the top of the container, and the handle should be 10px high with a handle notch in the center of the handle that is a white overlay when the handle is hovered, and black when the handle isn't being hovered over". A round of questions settled: the open shelf's title line is on top with the two bars under it; the **handle** goes on the Writer's tiles, on every console and tile of a grid (All Interfaces, the Reader, Learning, the Helper and Admin panels) and on each closed project shelf; only the handle drags (the title bar stays, without its grip); the notch is a 32 by 4 rounded bar, black everywhere (on the dark shelves too), a white overlay while hovered.
+
 ### The bookcase (the writer's level)
 
 | Part | Decision |

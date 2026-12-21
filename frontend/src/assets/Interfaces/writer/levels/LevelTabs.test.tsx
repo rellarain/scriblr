@@ -105,7 +105,7 @@ describe('useTabbedLevel', () => {
     const first = render(<Harness size="max" />)
     const tile = (name: string) => screen.getByRole('region', { name }) as HTMLElement
     const twoLeft = parseFloat(tile('Two').style.left)
-    dragTile(tile('One').querySelector<HTMLElement>('.wrTabTileTitle')!, { x: 10, y: 10 }, { x: twoLeft + parseFloat(tile('Two').style.width) / 2, y: 300 })
+    dragTile(tile('One').querySelector<HTMLElement>('.gtHandle')!, { x: 10, y: 10 }, { x: twoLeft + parseFloat(tile('Two').style.width) / 2, y: 300 })
     expect(parseFloat(tile('One').style.left)).toBe(twoLeft)
     expect(parseFloat(tile('Two').style.left)).toBe(0)
     const divider = document.querySelector('[role="separator"]') as HTMLElement

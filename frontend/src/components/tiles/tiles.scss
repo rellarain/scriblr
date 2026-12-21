@@ -45,10 +45,18 @@
   flex: 0 0 auto; margin: 0; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
   font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
   background: var(--gt-title-fill, color-mix(in srgb, var(--ink) 10%, var(--surface-raised)));
+}
+// The handle along a tile's top (the user's word, 2026-12-20): 10px high, the one place a tile is dragged from (the title bar under it no longer
+// is). Its notch, a 32 by 4 rounded bar in the middle, is black, and a white overlay while the handle is hovered (--handle-notch, theme.scss).
+.gtHandle {
+  flex: 0 0 10px; box-sizing: border-box; width: 100%; height: 10px; margin: 0; padding: 0; border: 0; display: grid; place-items: center;
+  background: var(--gt-title-fill, color-mix(in srgb, var(--ink) 10%, var(--surface-raised)));
   cursor: grab; user-select: none; touch-action: none;
   &:active { cursor: grabbing; }
   &:focus-visible { outline: 2px solid var(--gt-accent, var(--accent)); outline-offset: -2px; }
 }
+.gtNotch { display: block; width: 32px; height: 4px; border-radius: 2px; background: var(--handle-notch); pointer-events: none; }
+.gtHandle:hover .gtNotch, .gtHandle:focus-visible .gtNotch { background: var(--handle-notch-hover); }
 .gtTitleMain { display: inline-flex; align-items: center; gap: var(--space-3); flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
 .gtTitleExtras { display: contents; text-transform: none; letter-spacing: normal; font-weight: 400; }
 .gtTitleBtns { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
@@ -111,5 +119,5 @@
 // ... framed (the Admin consoles): the body round the tiles is the title bar's colour, so the console is one frame, and each tile in it is one colour,
 // its title bar as its body
 .gtBody--framed { background: var(--gt-title-fill, color-mix(in srgb, var(--ink) 10%, var(--surface-raised))); }
-.gtTile--even > .gtTitle { background: transparent; }
+.gtTile--even > :is(.gtTitle, .gtHandle) { background: transparent; }
 .gtRailSlot { margin-left: auto; display: inline-flex; align-items: center; min-width: 0; }
