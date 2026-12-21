@@ -144,4 +144,97 @@ div.sg {
     &:hover { background: var(--ov-lift-2); } b { display: flex; gap: var(--space-3, 6px); align-items: center; font-size: 12px; }
     &:disabled { cursor: default; background: transparent; outline: 1px dashed var(--hairline, var(--ov-lift-2)); } }
   .sgToast { position: absolute; z-index: 12; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); padding: var(--space-3, 6px) var(--space-6, 12px); font-weight: 600; max-width: 70%; }
-}
+
+  // ---- the timeline in focus (GS7): lanes and their phases, cards, milestones, the dotted estimate; the weeks and the lanes' names kept in view
+  .sgIb--sm { width: 22px; height: 22px; }
+  .sgTl { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .sgTlBar { display: flex; align-items: center; gap: var(--space-3, 6px); padding: 4px var(--space-4, 8px); background: var(--sg-head); flex: 0 0 auto; min-width: 0; overflow: hidden;
+    .sgHint { overflow: hidden; text-overflow: ellipsis; } }
+  .sgZoom { width: 110px; accent-color: var(--user-accent, var(--accent)); padding: 0; background: none; appearance: auto; -webkit-appearance: auto; }
+  .sgTlScroll { flex: 1 1 auto; min-height: 0; overflow: auto; position: relative; background: var(--sg-ground); scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  .sgTlIn { position: relative; }
+  .sgTlWk { position: absolute; background: var(--hairline, var(--ov-lift-1)); pointer-events: none; &--mo { background: var(--ov-lift-2); } }
+  .sgTlLane { position: absolute; border-bottom: 1px solid var(--hairline, var(--ov-lift-1)); pointer-events: none;
+    &--group { background: color-mix(in srgb, var(--c) 14%, var(--sg-ground)); }
+    &--sep { background: color-mix(in srgb, var(--ink) 3%, var(--sg-ground)); } }
+  &.sg--tall .sgTlLane { border-bottom: 0; border-right: 1px solid var(--hairline, var(--ov-lift-1)); }
+  .sgTlBar1 { position: absolute; background: color-mix(in srgb, var(--c) 45%, var(--sg-ground)); }
+  .sgTlToday { position: absolute; z-index: 4; background: var(--user-accent, var(--accent)); pointer-events: none; }
+  .sgTlAxis { position: absolute; z-index: 6; background: var(--sg-head); pointer-events: none; }
+  .sgTlHeadBand { position: absolute; z-index: 6; background: var(--sg-head); pointer-events: none; }
+  .sgTlTick { position: absolute; font-size: 10px; line-height: 13px; font-weight: 700; white-space: nowrap; &--mo { font-weight: 800; letter-spacing: 0.4px; }
+    &--now { color: var(--user-accent, var(--accent)); } }
+  .sgTlNow { position: absolute; z-index: 7; padding: 0 4px; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); font-size: 10px; line-height: 14px; font-weight: 800; pointer-events: none; }
+  .sgTlLab { position: absolute; z-index: 7; display: flex; align-items: center; gap: 4px; max-width: 360px; min-width: 0; padding: 1px 6px 1px 2px; background: var(--sg-head); font-size: 11px; font-weight: 700;
+    &--group { font-size: 12px; } .sgTag--done { background: var(--ov-lift-2); color: var(--ink); } }
+  &.sg--tall .sgTlLab--group { writing-mode: vertical-rl; max-height: 260px; padding: 2px 1px; }
+  .sgTlLabName { min-width: 0; font-weight: 700; &:hover { text-decoration: underline; } }
+  .sgPh { position: absolute; z-index: 1; background: color-mix(in srgb, var(--c) 30%, var(--sg-ground)); cursor: grab; touch-action: none;
+    &--sel { box-shadow: 0 0 0 2px var(--user-accent, var(--accent)); z-index: 2; }
+    &--round { background: color-mix(in srgb, var(--c) 18%, var(--sg-ground)); }
+    &--ghost { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, var(--sg-ground)) 0 6px, var(--sg-ground) 6px 12px); }
+    &--done { background: color-mix(in srgb, var(--c) 14%, var(--sg-ground)); } }
+  .sgPhHead { position: relative; height: 26px; display: flex; align-items: center; gap: 6px; padding-right: 8px; background: var(--c); color: white; font-size: 11px; white-space: nowrap; overflow: hidden;
+    b { font-weight: 800; } .sgClip { font-weight: 700; max-width: 220px; } }
+  .sgPh--round .sgPhHead, .sgPh--done .sgPhHead { background: color-mix(in srgb, var(--c) 70%, var(--sg-ground)); }
+  &.sg--tall .sgPhHead { flex-wrap: wrap; height: auto; min-height: 26px; }
+  .sgPhDl { font-size: 10px; font-weight: 600; flex: 0 0 auto; &--late { text-decoration: underline wavy; } }
+  .sgPhProg { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--sg-ground); }
+  .sgPhEnd { position: absolute; z-index: 3; cursor: ew-resize; }
+  &.sg--wide .sgPhEnd { top: 0; right: -4px; width: 8px; height: 100%; }
+  &.sg--tall .sgPhEnd { left: 0; bottom: -4px; height: 8px; width: 100%; cursor: ns-resize; }
+  .sgCard { position: absolute; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; background: var(--c); color: white; font-size: 10.5px; line-height: 13px; font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--sg-ground); cursor: grab; touch-action: none;
+    &--done .sgClip { text-decoration: line-through; } &--fresh { background: color-mix(in srgb, var(--c) 55%, var(--sg-ground)); cursor: default; }
+    &--open { box-shadow: 0 0 0 2px var(--user-accent, var(--accent)); z-index: 5; }
+    &--loose { background: color-mix(in srgb, var(--c) 80%, var(--sg-ground)); }
+    .sgCnt { margin-left: auto; font-size: 9.5px; font-weight: 700; white-space: nowrap; flex: 0 0 auto; } }
+  &.sg--tall .sgCard { align-items: flex-start; padding-top: 3px; }
+  &.sg--tall .sgCard--loose { writing-mode: vertical-rl; align-items: center; padding: 6px 0; }
+  .sgGoalBar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--sg-ground); }
+  .sgMs { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--sg-mark); color: var(--surface-base); font-size: 9.5px; line-height: 12px;
+    font-weight: 800; white-space: nowrap; overflow: hidden; cursor: grab; touch-action: none;
+    &--v { writing-mode: vertical-rl; transform: rotate(180deg); }
+    &--reached { background: color-mix(in srgb, var(--ink) 55%, var(--surface-base)); }
+    &--shared { z-index: 5; box-shadow: 0 0 0 2px var(--user-accent, var(--accent)); }
+    &--round { background: color-mix(in srgb, var(--ink) 45%, var(--surface-base)); cursor: default; } }
+  .sgKnob { width: 9px; height: 9px; border-radius: 50%; background: var(--surface-base); flex: 0 0 auto; cursor: crosshair; }
+  .sgEst { position: absolute; z-index: 1; border: 0 dotted var(--sg-mark); pointer-events: auto; &--late { border-color: var(--alert); } }
+  &.sg--wide .sgEst { border-top-width: 3px; } &.sg--tall .sgEst { border-left-width: 3px; }
+  .sgGhost { position: absolute; z-index: 9; padding: 3px 8px; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); font-size: 11px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+  .sgTag--chip { cursor: pointer; background: var(--sg-mark); color: var(--surface-base); }
+  .sgTag--done { background: var(--ov-lift-2); color: var(--ink); }
+  .sgTlFloat { right: 8px; top: 44px; width: 320px; }
+
+  // ---- the phase editor and the measured-goal builder
+  .sgPe { right: 8px; top: 44px; bottom: 8px; width: 380px; max-width: calc(100% - 16px); }
+  .sgGb { right: 24px; top: 60px; bottom: 16px; width: 400px; max-width: calc(100% - 32px); z-index: 9; }
+  .sgMsRowEd { display: flex; flex-direction: column; gap: 3px; padding: 4px 0; border-bottom: 1px solid var(--hairline, var(--ov-lift-1)); }
+  .sgGbRule { flex-wrap: wrap; select { max-width: 160px; } }
+  .sgTItem { text-align: left; width: 100%; }
+
+  // ---- the timeline as the banner (GS7): lanes as columns (rows across the top), bands, milestone strips, cards of 12px squares; all 4px round
+  .sgBn { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; position: relative; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+  .sgBnIn { position: relative; }
+  .sgBnLine { position: absolute; background: var(--hairline, var(--ov-lift-1)); }
+  .sgBnWeek { position: absolute; z-index: 2; font-size: 10px; line-height: 13px; font-weight: 700; white-space: nowrap; &--now { color: var(--user-accent, var(--accent)); } }
+  .sgBnBand { position: absolute; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--c) 28%, var(--sg-ground));
+    &--loose { background: color-mix(in srgb, var(--c) 12%, var(--sg-ground)); }
+    &--round { background: color-mix(in srgb, var(--c) 18%, var(--sg-ground)); }
+    &--ghost { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, var(--sg-ground)) 0 6px, var(--sg-ground) 6px 12px); } }
+  .sgBnId { position: absolute; left: 0; top: 0; right: 0; height: 13px; background: var(--c); color: white; font-size: 9px; line-height: 13px; font-weight: 800; text-align: center; white-space: nowrap; }
+  .sgBnBand--x .sgBnId { right: auto; bottom: 0; width: 13px; height: auto; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .sgBnMs { position: absolute; z-index: 3; background: var(--sg-mark); color: var(--surface-base); font-size: 9px; line-height: 12px; font-weight: 800; text-align: center; overflow: hidden; white-space: nowrap; border-radius: 2px;
+    &--v { writing-mode: vertical-rl; transform: rotate(180deg); } &--shared { box-shadow: 0 0 0 1px var(--user-accent, var(--accent)); }
+    &--reached { background: color-mix(in srgb, var(--ink) 55%, var(--surface-base)); } }
+  .sgBnCard { position: absolute; z-index: 2; display: grid; gap: 2px; padding: 2px; border-radius: 4px; background: color-mix(in srgb, var(--c) 50%, var(--surface-base)); }
+  .sgBnSq { display: block; width: 12px; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--c) 25%, var(--surface-base));
+    &--on { background: color-mix(in srgb, var(--c) 45%, var(--ink)); } }
+  .sgBnTask { position: absolute; z-index: 2; }
+  .sgBnMore { position: absolute; z-index: 3; font-size: 9px; line-height: 11px; font-weight: 800; }
+  .sgBnToday { position: absolute; z-index: 4; background: var(--user-accent, var(--accent)); pointer-events: none; }
+  .sgBnHeads { position: absolute; z-index: 5; background: var(--surface-side); }
+  .sgBnHead { position: absolute; display: block; padding: 0 3px; border-radius: 4px; background: var(--c); color: white; font-size: 9px; line-height: 16px; font-weight: 700; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    &--group { line-height: 15px; text-transform: uppercase; letter-spacing: 0.5px; background: color-mix(in srgb, var(--c) 70%, var(--sg-mark)); } }
+  .sgBn:not(.sgBn--down) .sgBnHead { display: flex; align-items: center; justify-content: center; white-space: normal; line-height: 11px; }}

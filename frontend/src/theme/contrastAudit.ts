@@ -38,6 +38,8 @@ const hsl = (h: number, s: number, l: number): HSL => ({ h, s, l })
 const PLEDGED_INK = 0.09
 /** The ink's share in its strong marks (schedule.scss, --sg-mark). */
 const MARK_INK = 0.8
+/** The banner's cards and squares (schedule.scss, .sgBnCard, .sgBnSq--on): a phase's colour's share in the surface, and in the ink. */
+const BANNER_MIX = { card: 50, todo: 45 }
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
 // ---------------------------------------------------------------- the pairs that depend on the palette
@@ -372,6 +374,19 @@ export function levelRatios(zone: ZoneKey, hue: number): Pair[] {
     keep({ id: 'bookcase/hot', group: 'Bookcase', label: 'A mark in the alert colour, lifted, on a shelf, the worst alert hue', kind: 'ui', ratio: hot })
     keep({ id: 'bookcase/hot-text', group: 'Bookcase', label: 'Text in the alert colour, lifted further, on a shelf, the worst alert hue', kind: 'text', ratio: hotText })
     keep({ id: 'bookcase/on-hot', group: 'Bookcase', label: 'The dark ink on a button in the lifted alert colour, the worst alert hue', kind: 'text', ratio: onHot })
+  }
+  // The global Schedule's banner (schedule/global/schedule.scss, .sgBn*): a card is a phase's colour (the level fill of its hue) at 50% in the base
+  // surface; a task on it still to do is that colour at 45% in the ink (emphasised: darker by day, lighter by night). A task done steps back toward the
+  // surface; it says so in the card's own words too.
+  {
+    const colors = resolvePalette({ theme: { h: DEFAULT_HUES.theme }, accent: { h: DEFAULT_HUES.accent }, alert: { h: DEFAULT_HUES.alert }, accent2: { h: DEFAULT_HUES.accent } }, zone)
+    const ink = rgbOf(zoneInk(look.mode, DEFAULT_HUES.theme))
+    const base = rgbOf(surfaceAt(colors.theme, 0))
+    for (const k of SAT_TIERS) {
+      const fill = rgbOf(fillHsl(hue, accent, k))
+      const card = mixRgb(fill, BANNER_MIX.card, base)
+      keep({ id: 'schedule/banner-todo', group: 'Schedule', label: "A task still to do (the phase's colour in the ink) on its card in the timeline's banner", kind: 'ui', ratio: ratioOfRgb(mixRgb(fill, BANNER_MIX.todo, ink), card) })
+    }
   }
   // The degree chip of a colour slider: white on the slider's colour for the hue, deepened as far as the white needs (bookColors.chipLight).
   const chip = hsl(hue, look.themeS, chipLight(hue, look.themeS, sliderLight(zone, look.themeL)))

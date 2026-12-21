@@ -6,7 +6,6 @@ import type { Item, Phase, SchedulePlan, WriterSchedule } from '../../api/schedu
 import { entriesOn, indexOccurrences, type DayEntry, type DayIndex } from '../../lib/schedule/day'
 import { measure, type GoalFacts } from '../../lib/schedule/goals'
 import { phaseWeekly } from '../../lib/schedule/pledge'
-import { maxDay } from '../../lib/schedule/dates'
 import { computeSpans, itemWindow, type PhaseSpan } from '../../lib/schedule/spans'
 
 export interface ProjectRef { id: string; title: string; hue: number }
@@ -112,35 +111,3 @@ export function buildBoard(input: BoardInput): Board {
 /** The minutes an entry took or will take: its time, else its item's expected time, else half an hour. */
 export const minutesOf = (e: { time: { start: number; end: number } | null; item: Item }): number =>
   e.time ? e.time.end - e.time.start : e.item.estimateMinutes ?? 30
-
-export interface Slot { key: string; title: string; hue: number; phases: BoardPhase[] }
-
-const lastDay = (p: BoardPhase) => p.span.rounds.reduce((d, r) => maxDay(d, r.end), p.span.end)
-
-/** A slot for each lane of each project with a phase in it, and for each stack of phases running side by side in a lane. Phases of one stack
- * that overlap all the same (a plan can say so) are drawn a row each, never over each other. */
-export function slotsOf(board: Board): Slot[] {
-  const out: Slot[] = []
-  for (const project of board.projects) {
-    const plan = board.plans[project.id]
-    if (!plan) continue
-    const lanes = [...plan.lanes].filter(l => !l.separate).sort((a, b) => a.order - b.order)
-    for (const lane of lanes) {
-      const mine = board.phases.filter(p => p.projectId === project.id && p.phase.laneId === lane.id)
-      const stacks = [...new Set(mine.map(p => p.phase.stack))].sort((a, b) => a - b)
-      for (const s of stacks) {
-        const rows: BoardPhase[][] = []
-        for (const p of mine.filter(q => q.phase.stack === s).sort((a, b) => (a.span.start < b.span.start ? -1 : a.span.start > b.span.start ? 1 : a.phase.order - b.phase.order))) {
-          const row = rows.find(r => lastDay(r[r.length - 1]) < p.span.start)
-          if (row) row.push(p)
-          else rows.push([p])
-        }
-        rows.forEach((phases, r) => out.push({
-          key: `${project.id}:${lane.id}:${s}:${r}`, title: s === stacks[0] && r === 0 ? (board.projects.length > 1 ? `${project.title}: ${lane.title}` : lane.title) : '',
-          hue: lane.hue ?? project.hue, phases,
-        }))
-      }
-    }
-  }
-  return out
-}

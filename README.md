@@ -73,7 +73,7 @@ frontend/
 │   ├── settings/ theme/          # the settings store (backend-backed, cached in localStorage) and the time-of-day theme engine
 │   ├── dictionary/               # the dictionary store, edited in AUI > Configuration > Dictionary
 │   ├── designSystem/             # the preview app that generates docs/design-system
-│   ├── schedule/global/          # the global Schedule's tile (GS6; in the Writer behind SCHEDULE_V2 until GS9): the board, the grids, the timeline, the creator
+│   ├── schedule/global/          # the global Schedule's tile (GS6, GS7; in the Writer behind SCHEDULE_V2 until GS9): the board, the grids, the creator, the timeline in focus (timelineLayout, planEdits) with the phase editor and the measured-goal builder (projectFacts), the banner
 │   ├── lib/                       # pure helpers (nodeKeys, ...) with unit tests
 │   │   ├── schedule/              # the global Schedule's engine (GS5): repeats, a day's items, phase spans and estimates, measured goals, expected times, the pledge
 │   └── test/                      # shared test setup and helpers (setup.ts, mockFetch.ts, makeWorkspace.ts, workspaceBackend.ts)

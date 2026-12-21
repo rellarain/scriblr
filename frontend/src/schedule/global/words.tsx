@@ -1,7 +1,7 @@
 // The Schedule's words and icons for its kinds and days (docs/design-system content voice: short labels, plain verbs).
 
 import type { ReactNode } from 'react'
-import type { ItemKind } from '../../api/scheduleApi'
+import type { Item, ItemKind, Phase } from '../../api/scheduleApi'
 import { addDays, weekdayOf } from '../../lib/schedule/dates'
 import { CheckboxIcon, ClockIcon, FlagIcon, GoalIcon, LayersIcon, ListIcon, RestoreIcon } from '../../assets/icons'
 
@@ -47,6 +47,24 @@ export function kindIcon(kind: ItemKind | 'phase' | 'milestone', size = 12): Rea
     case 'milestone': return <FlagIcon {...props} />
     default: return <CheckboxIcon {...props} />
   }
+}
+
+/** A phase's end in words: "Strict · 31 Jan", "Loose · 30 Apr, review 25 Apr", "Free · about 9 Mar", "Ends at DR01 · 16 Feb". */
+export function deadlineSays(phase: Phase, end: string): string {
+  if (phase.done) return `Done · ${shortDate(phase.done)}`
+  if (phase.shareEnd) return `Ends at ${phase.shareEnd} · ${shortDate(end)}`
+  const d = phase.deadline
+  if (d.kind === 'strict' && d.date) return `Strict · ${shortDate(d.date)}`
+  if (d.kind === 'loose' && d.date) return `Loose · ${shortDate(d.date)}${d.review ? `, review ${shortDate(d.review)}` : ''}`
+  return `Free · about ${shortDate(end)}`
+}
+
+/** What a card says of itself: a list's tasks done, a routine's repeat, an exercise's minutes. */
+export function cardCount(item: Item): string {
+  if (item.kind === 'process' || item.kind === 'checklist') return `${item.steps.filter(s => s.done).length}/${item.steps.length}`
+  if (item.kind === 'exercise') return `${item.exercise?.minutes ?? 10} min`
+  if (item.kind === 'task') return item.done ? 'done' : ''
+  return ''
 }
 
 /** Minutes as "1 h 20" or "40 min". */

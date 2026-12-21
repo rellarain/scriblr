@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyItem, emptyPhase, emptyPlan, emptyRepeat, type Item, type SchedulePlan, type WriterSchedule } from '../../api/scheduleApi'
-import { OWN, OWN_HUE, buildBoard, minutesOf, slotsOf } from './board'
+import { OWN, OWN_HUE, buildBoard, minutesOf } from './board'
 import { addItem, markTime, setDone, tickStep, tickTimeStep } from './edits'
 
 const TODAY = '2027-01-13' // a Wednesday
@@ -44,18 +44,6 @@ describe('the board', () => {
     expect(board.phases.map(p => [p.projectId, p.phase.id, p.hue])).toEqual([['a', 'DR', 150]])
     expect(board.spanOf('a', 'DR')?.start).toBe('2027-01-04')
     expect(board.spanOf('b', 'DR')).toBeNull()
-  })
-
-  it('draws each lane’s stacks a row each, and phases of one stack that overlap a row each too', () => {
-    const p = plans()
-    p.a.phases.push(
-      { ...emptyPhase('OU', 'Outlining'), laneId: 'main', start: '2026-12-01', deadline: { kind: 'loose', date: '2027-01-20', review: null } },
-      { ...emptyPhase('CT', 'Cut the adverbs'), laneId: 'main', stack: 1, start: '2027-01-05', deadline: { kind: 'loose', date: '2027-01-09', review: null } },
-    )
-    const board = buildBoard({ today: TODAY, projects: PROJECTS, plans: p, writer: writer() })
-    expect(slotsOf(board).map(s => [s.title, s.phases.map(x => x.phase.id)])).toEqual([
-      ['The Glass Orchard: The project', ['OU']], ['', ['DR']], ['', ['CT']],
-    ])
   })
 
   it('shows only the projects in its scope, and nothing of the writer’s own before they have loaded', () => {

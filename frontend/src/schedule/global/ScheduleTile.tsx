@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Item, LibraryEntry } from '../../api/scheduleApi'
 import { addDays, clock, weekStartOf, type WeekStart } from '../../lib/schedule/dates'
 import { nowAndNext } from '../../lib/schedule/day'
@@ -7,13 +7,15 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon,
 import { useStoredState } from '../../assets/Interfaces/writer/storage'
 import { fillColorCss } from '../../theme/bookColors'
 import { OWN, buildBoard, minutesOf, type BoardEntry, type ProjectRef } from './board'
+import BannerTimeline from './BannerTimeline'
 import Creator, { type CreatorAt } from './Creator'
 import DayGrid from './DayGrid'
 import { addItem, markTime, setDone, tickStep, tickTimeStep } from './edits'
+import FocusTimeline from './FocusTimeline'
 import ItemFloat from './ItemFloat'
 import Meter from './Meter'
 import MonthGrid from './MonthGrid'
-import TimelineBands from './TimelineBands'
+import { loadFacts, type ProjectFacts } from './projectFacts'
 import { useScheduleData } from './useScheduleData'
 import { DAYS_LONG, MONTHS_LONG, dayName, duration, weekLabel } from './words'
 import './schedule.scss'
@@ -79,7 +81,17 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
     return () => ro.disconnect()
   }, [])
 
-  const board = useMemo(() => buildBoard({ today, projects: scope, plans: data.plans, writer: data.writer }), [today, scope, data.plans, data.writer])
+  // What measured goals read: a project's facts, loaded once it has a goal or its phase or a goal is opened.
+  const [facts, setFacts] = useState<Record<string, ProjectFacts | undefined>>({})
+  const asked = useRef(new Set<string>())
+  const needFacts = useCallback((projectId: string) => {
+    if (asked.current.has(projectId) || projectId === OWN) return
+    asked.current.add(projectId)
+    loadFacts(projectId).then(f => setFacts(now => ({ ...now, [projectId]: f })), () => asked.current.delete(projectId))
+  }, [])
+  useEffect(() => { for (const [id, plan] of Object.entries(data.plans)) if (plan.items.some(i => i.kind === 'goal')) needFacts(id) }, [data.plans, needFacts])
+  const goalFacts = useMemo(() => Object.fromEntries(Object.entries(facts).filter(([, f]) => f).map(([id, f]) => [id, f!.facts])), [facts])
+  const board = useMemo(() => buildBoard({ today, projects: scope, plans: data.plans, writer: data.writer, facts: goalFacts }), [today, scope, data.plans, data.writer, goalFacts])
   const first = weekStartOf(anchor, weekStart, today)
   const days = view === 'day' ? [anchor] : Array.from({ length: 7 }, (_, k) => addDays(first, k))
   const thisWeek = weekStartOf(today, weekStart, today)
@@ -187,7 +199,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
             <button type="button" className="sgIb" aria-label={isSched ? 'Bring the timeline into focus' : 'Bring the schedule into focus'} title={isSched ? 'Bring the timeline into focus' : 'Bring the schedule into focus'} onClick={e => { e.stopPropagation(); setFocus(isSched ? 'timeline' : 'schedule') }}><ExpandIcon size={14} /></button>
           </div>
           {isSched
-            ? <TimelineBands board={board} down={wide} week={wide ? 84 : 96} label="The phases, week by week" />
+            ? <BannerTimeline board={board} down={wide} />
             : (
               <div className="sgTodayBnr">
                 {nn.now && <div className="sgNowCard" style={{ '--c': fillColorCss(nn.now.hue) } as CSSProperties}><span className="sgLab">Now</span><b>{nn.now.title}</b><span>{clock(nn.now.time!.start)}–{clock(nn.now.time!.end)} · {duration(nn.now.time!.end - now)} left</span></div>}
@@ -208,7 +220,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
           {data.status !== 'loading' && isSched && view === 'month' && (
             <MonthGrid anchor={anchor} board={board} onOpen={e => { setCreator(null); setFloat(null); setOpened({ key: e.key, day: e.day }) }} onDay={d => { setView('day'); setAnchor(d) }} />
           )}
-          {data.status !== 'loading' && !isSched && <TimelineBands board={board} down={tall} week={tall ? 96 : 140} label="The timeline" />}
+          {data.status !== 'loading' && !isSched && <FocusTimeline board={board} axis={tall ? 'y' : 'x'} data={data} today={today} showOwn={!open} facts={facts} needFacts={needFacts} say={setToast} />}
 
           {creator && data.writer && (
             <Creator at={creator.at} style={creator.style} projects={scope} plans={data.plans} library={data.writer.library} board={board} home={home} onMake={made} onClose={() => setCreator(null)} />
@@ -244,6 +256,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
                 <p className="sgHint">Drag across a stretch of time on the day or the week to make something there, or use the plus.</p>
                 <p className="sgHint">Open an item to tick its tasks, or to mark this time of it done or skipped.</p>
                 <p className="sgHint">The meter is your pledged time this week; the pledged hours stand out on the grid.</p>
+                <p className="sgHint">On the timeline, the plan is set up: open a phase to change it, drag it to move it and its end to change its deadline. Drag a milestone along to move it, or across onto a phase in another lane to share it; drag its dot onto a phase to make that phase start there. With a phase, milestone or card chosen, Alt and the arrows move it a day (a week with Shift).</p>
               </div>
             </section>
           )}

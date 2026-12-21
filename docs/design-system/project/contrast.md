@@ -283,6 +283,7 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | The lowest shade of an activity-grid day (the accent hue in OKLCH) on the console's tile, the worst hue | 3:1 | 3.4 (3.3) | 3.2 (3.1) | 3.2 (3.1) | 3.4 (3.2) |
 | A facet's line, dot, icon or bar on the console's tile, the worst facet hue | 3:1 | 5.0 (4.8) | 4.7 (4.6) | 4.7 (4.6) | 5.0 (4.7) |
 | White on a shift's block (the facet colour mixed into the card), the worst facet hue and state | 4.5:1 | 6.2 (6.1) | 6.1 (6.0) | 6.1 (6.0) | 6.2 (6.0) |
+| A task still to do (the phase's colour in the ink) on its card in the timeline's banner | 3:1 | 4.5 (4.4) | 4.8 (4.6) | 4.0 (3.8) | 4.2 (4.1) |
 
 ## Project outline
 
