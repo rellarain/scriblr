@@ -34,6 +34,7 @@ from .schema import (
     MAP_MAX_PER_PROJECT,
     MAP_MAX_PLACE_MAPS,
     MAP_MAX_SHAPES,
+    MAP_MAX_SIDE,
     SETTING_FILE_VERSION,
     MapBase,
     MapDoc,
@@ -41,6 +42,7 @@ from .schema import (
     MapShape,
     MapShapePoint,
     OutlineNode,
+    held_to,
     PlotNode,
     ProjectFile,
 )
@@ -82,10 +84,13 @@ def own_map(doc: Optional[MapDoc]) -> bool:
     return doc is not None and doc.floor is None and doc.versionOf is None
 
 
-def new_map(map_id: str, title: str, level: str, parent_id: Optional[str], order: int = 0) -> MapDoc:
-    """A new, empty map of a level, as the maps API makes one (metric, the level's size, scale and ground)."""
+def new_map(map_id: str, title: str, level: str, parent_id: Optional[str], order: int = 0, cap: Optional[int] = None) -> MapDoc:
+    """A new, empty map of a level, as the maps API makes one (metric, the level's size, scale and ground), no larger than `cap` squares a side (the map
+    it is inside, ST4)."""
     defaults = MAP_LEVEL_DEFAULTS[level]
     width, height = MAP_LEVEL_SIZES[level]
+    if cap is not None:
+        width, height = held_to(width, height, cap)
     cell, unit = defaults.metric
     return MapDoc(
         id=map_id, title=(title.strip() or "Untitled map")[:120], kind=defaults.kind, level=level, mapFormat=MAP_FORMAT, units="metric",
@@ -290,6 +295,7 @@ def sync_places(nodes: Iterable[PlotNode], maps: dict[str, MapDoc], new_id: NewI
     change; new maps are added to it. `new_id(prefix)` makes an id. Idempotent: a second call changes nothing."""
     nodes, nodes_changed = setting_to_places(nodes, {m.id: m.level for m in maps.values()})
     maps_changed: set[str] = set()
+    new_maps: set[str] = set()  # the maps this call makes: held to the map they are put inside
     nodes = list(nodes)
     index = {n.id: i for i, n in enumerate(nodes)}
 
@@ -309,6 +315,7 @@ def sync_places(nodes: Iterable[PlotNode], maps: dict[str, MapDoc], new_id: NewI
         doc = new_map(new_id("map"), title, level, parent_id)
         maps[doc.id] = doc
         maps_changed.add(doc.id)
+        new_maps.add(doc.id)
         return doc
 
     # A place's parent is a place, or none.
@@ -390,6 +397,9 @@ def sync_places(nodes: Iterable[PlotNode], maps: dict[str, MapDoc], new_id: NewI
         if not own_map(element_map) or claimed.get(element_map.id) != element.id:
             element_map = add_map(ELEMENT_MAP_TITLE, top_level, None)
             if element_map is not None:
+                # The element's map is the largest there is (ST4): every map of Setting is inside it.
+                element_map.width = element_map.height = MAP_MAX_SIDE
+                new_maps.discard(element_map.id)
                 claimed[element_map.id] = element.id
                 put(element, mapId=element_map.id)
         elif element_map.level != top_level or element_map.parentId is not None:
@@ -410,6 +420,8 @@ def sync_places(nodes: Iterable[PlotNode], maps: dict[str, MapDoc], new_id: NewI
         if doc.parentId != wanted:
             doc.parentId = wanted
             maps_changed.add(doc.id)
+        if doc.id in new_maps and wanted in maps:
+            doc.width, doc.height = held_to(doc.width, doc.height, max(maps[wanted].width, maps[wanted].height))
 
     # A place's outline: one shape on its parent's map; none anywhere else.
     for doc in maps.values():
@@ -491,7 +503,7 @@ def _named_places_to_maps(maps: dict[str, MapDoc], new_id: NewId) -> set[str]:
             if inside is None:
                 if len(maps) >= MAP_MAX_PER_PROJECT:
                     continue
-                child = new_map(new_id("map"), shape.name, _shape_level(shape, doc), doc.id)
+                child = new_map(new_id("map"), shape.name, _shape_level(shape, doc), doc.id, cap=max(doc.width, doc.height))
                 maps[child.id] = child
                 changed.add(child.id)
                 inside = child.id

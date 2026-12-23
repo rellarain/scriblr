@@ -87,6 +87,13 @@ export function createMockMaps(initial: MapDoc[] = []) {
       return fail(405, 'Method not allowed')
     }
     if (rest[0] === 'places' && rest[1] === 'all' && method === 'GET') return ok(places())
+    // Every map (not versions, nor floors) with the outlines of the places on it, as the server's list_outlines (ST4).
+    if (rest[0] === 'outlines' && rest[1] === 'all' && method === 'GET') {
+      return ok([...maps.values()].filter(m => !m.versionOf && !m.floor).sort((a, b) => (a.id < b.id ? -1 : 1)).map(m => ({
+        mapId: m.id, level: m.level, width: m.width, height: m.height,
+        outlines: m.shapes.filter(s => s.outlineOf && s.points.length > 0).map(s => ({ shapeId: s.id, mapId: s.outlineOf!, type: s.type, points: s.points })),
+      })))
+    }
     if (rest[1] === 'versions' && method === 'POST') {
       const source = maps.get(rest[0])
       if (!source) return fail(404, 'Map not found')
@@ -162,7 +169,8 @@ export function seedMaps(): MapDoc[] {
   world.pace = 25
   const stamp = (id: string, kind: string, x: number, y: number, size = 2, name = '', mapIds: string[] = []) => markerOf({ id, layerId: 'symbols', kind, x, y, size, color: null, name, mapIds })
   const placed = [
-    stamp('sym_a', 'city', 11.5, 8.5, 2.5, 'Port Veyra', ['map_town']), stamp('sym_b', 'castle', 7.5, 6.5), stamp('sym_g', 'harbour', 4.5, 9.5), stamp('sym_h', 'ship', 3.5, 13.5, 1.5),
+    // Port Veyra's marker is its place's outline (ST3: the map it opens is the place's).
+    { ...stamp('sym_a', 'city', 11.5, 8.5, 2.5, 'Port Veyra', ['map_town']), outlineOf: 'map_town' }, stamp('sym_b', 'castle', 7.5, 6.5), stamp('sym_g', 'harbour', 4.5, 9.5), stamp('sym_h', 'ship', 3.5, 13.5, 1.5),
   ]
   world.labels = [
     { id: 'lbl_c', layerId: 'labels', text: 'Sea of Glass', x: 4.5, y: 3.2, size: 1.3 },
@@ -200,6 +208,8 @@ export function seedMaps(): MapDoc[] {
     biomeArea('bio_square', [[10, 4], [16, 4], [16, 9], [10, 9]], 'paving', { name: 'Market Square' }),
     biomeArea('bio_park', ellipse(19.5, 11.5, 3, 2.4, 10), 'forest', { name: 'Lantern Park' }),
   ].map(s => ({ ...s, points: s.points.map(p => ({ ...p, smooth: s.id === 'bio_park' })) }))
+  // The Lantern Inn's outline on the town (its place's map is the inn's).
+  town.shapes.push({ ...shape('shp_inn', 'region', [pt(3, 3, false), pt(7, 3, false), pt(7, 6, false), pt(3, 6, false)], { name: 'The Lantern Inn', mapIds: ['map_inn'], opacity: 0.25 }), outlineOf: 'map_inn' })
   // A star system (galactic): a yellow star, two orbits with a planet on each (Veyra, the garden world the Known World is of, and a gas giant), a nebula
   // and a trade route.
   const system = newMap('map_system', { title: 'The Aster System', level: 'galactic', width: 32, height: 22 }, 1)

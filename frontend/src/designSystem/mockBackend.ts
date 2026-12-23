@@ -112,6 +112,10 @@ function plotNodes(moments: string[]): PlotNode[] {
     p('clu1', 'cluster', 'sub1', 0, { title: 'Cluster elit', hue: 170, body: lorem(0), keywords: ['elit', 'sed', 'do', 'eiusmod'] }),
     p('geo', 'category', null, 2, { title: 'Places', element: 'setting' }),
     p('place1', 'plotline', 'geo', 0, { title: 'The lorem quay', body: lorem(4) }),
+    // Setting's places (ST3), each with its map (mockMaps.ts): the Known World, Port Veyra on it, and the Lantern Inn in the town.
+    p('pl_world', 'place', null, 3, { title: 'The Known World', level: 'continental', mapId: 'map_world', body: lorem(2), keywords: ['glass', 'salt'] }),
+    p('pl_town', 'place', 'pl_world', 0, { title: 'Port Veyra', level: 'local', mapId: 'map_town', body: lorem(1), keywords: ['harbour'] }),
+    p('pl_inn', 'place', 'pl_town', 0, { title: 'The Lantern Inn', level: 'architectural', mapId: 'map_inn', body: lorem(0) }),
     p('line1', 'plotline', 'clu1', 0, { title: 'Plotline sit amet', body: lorem(3), customFieldDefs: [{ id: 'f1', name: 'Beats' }], keywords: ['amet', 'elit', 'tempor'], links: ['line2', 'sub1'] }),
     p('line2', 'plotline', 'cat2', 0, { title: 'Plotline consectetur', body: lorem(0), customFieldDefs: [{ id: 'f2', name: 'Beats' }], keywords: ['consectetur', 'adipiscing'], links: ['line1'] }),
     p('pp1', 'plotpoint', 'line1', 0, { title: 'Plotpoint lorem ipsum', body: lorem(0), fieldId: 'f1' }),

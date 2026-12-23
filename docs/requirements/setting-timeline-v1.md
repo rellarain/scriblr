@@ -81,7 +81,7 @@ A map's size is its squares a side. The writer picks the size within its level's
 
 ## The shape builder
 
-**No brushes, and no icons or stickers**: shapes, outlines and lines only. The builder is the **Designer's shape editor** (`admin/creator/`: its gestures, welded points and shared segments, symmetry, transform box and templates), **plus the map's own extras**: biomes, rough edges, and combine (merge, cut out).
+**No brushes, and no icons or stickers**: shapes, outlines and lines only. The builder is the **Designer's shape editor** (the old Designer's, `admin/characters/` before C0, restored for maps: see Before ST4; its gestures, welded points and shared segments, symmetry, transform box and templates), **plus the map's own extras**: biomes, rough edges, and combine (merge, cut out).
 
 | Feature | How it works |
 |---|---|
@@ -268,3 +268,29 @@ ST3 was built on a branch of its own beside the Schedule round's GS9 and GS10, t
 | **Hues** | A new place made in the tree starts at its level's hue (Project settings, Setting levels); one the upgrade or a map makes has none of its own: it shows its parent place's, a top place its level's. Saturation goes up a tier for each level of nesting (quiet, middle, loud). |
 | **Setting levels** | `ProjectSettings.settingLevels` (all ten until changed) and `settingLevelHues`. A level a place is at cannot be switched off. |
 | **Moved to later slices** | The Timeline element and the time systems moved into it, and spans: **ST9** (they need the selector). Whole-map versions into shape changes at moments: **ST10**. The 2,400 cap: **ST4** (today's editor draws every cell). Markers stay shapes as they are. |
+
+## Before ST4 (2026-12-23)
+
+The shape editor this page builds on (transform box, symmetry, welded points, shared segments, templates) was the **old Designer's**, removed with it in C0 (2026-12-04, commit `3e6db40`); today's `admin/creator/` is the character creator's simpler editor. The user's answers:
+
+| Question | Answer |
+|---|---|
+| **The shape tools** | **Restored for maps**: the old editor's shape maths (transform box, symmetry, templates, grid snapping, curves) back from history, fitted to map shapes, with its gestures; welds and shared segments come back for maps too. The Designer stays as it is. |
+| **Today's map tools** (routes, heights on shapes, markers, versions, doors and windows, journeys, Measure, layers) | **Kept until replaced**: each stays in the editable mode until the slice that replaces it lands; the ones that simply go, go with their replacement's slice. |
+| **Today's map sizes** | **Kept**: the level ranges set the size of a new map and what the size field offers; an existing map keeps its squares until the writer changes it. The cap by the map above still applies. |
+| **Right-click in the editable mode** | On a shape, its place's **drawer** (or making a place of it); on a point, **corner or curve**; a right-drag pans. In the scrollable mode a right-click always opens the drawer. |
+
+ST4 is built in two slices, back to back: **ST4a** the map and its pane (large maps drawn by what is on screen, the toggle, popups and pins, the drawer, the trail, going wide, the tree's rows, deeper places, places with scenes) and **ST4b** the editable mode (the restored shape tools on maps, editing only the map's own and its children's shapes, a drawn shape made a place from its drawer).
+
+## ST4a as built (2026-12-23)
+
+| Topic | As built |
+|---|---|
+| **Sizes** | `MAP_MAX_SIDE` is 2,400. Each level has a size for a new map and a range (`MAP_LEVEL_SIZES`, `MAP_LEVEL_RANGES` in `schema.py`; `mapLevels.ts`): dimensional to planetary 1,200 to 2,400, continental and national 800 to 1,200, regional and local 400 to 800, architectural and interior up to 400. The New map form offers three sizes from the range (`levelSizes`), each held to the map it goes inside, and its size fields stop at the range's top. The cells' default sizes were scaled down so a new map covers about the same ground as before. A generated map keeps its 32 to 128 squares; each is made larger so it covers its level's ground. |
+| **The cap** | A map is no larger than the map it is inside (its longer side): a new one is held to it (`held_to`), a place made in the tree gets a map held to its parent's, and a save that makes a map larger than that is refused (422). A map that was larger before keeps its size; its size fields allow its own size. |
+| **Drawn by what is on screen** | Shapes and area names off screen are skipped (`boundsOf`, `meets`, `visibleCells`), patterns are filled only over the canvas, and the heights are sampled at most about a million points (fewer than one a square on the largest maps), kept while only lines and regions move. A 2,400-square map with 400 biome shapes is drawn in about 100 ms the first time and a few ms after. |
+| **The pane** | A place's map and the Setting element's fill the node pane under **Map**: the level, size and scale, **go wide**, **details**, and **Scrollable or Editable**. Opening a place always opens it Scrollable. Editable is today's map editor until ST4b. |
+| **Scrollable** | The wheel zooms, a drag pans, the arrow keys pan, + and - zoom, 0 fits. Shapes that are not places are quiet. Pointing at a place shows its **popup** beside it (level, name, a picture of its map, description, keywords, up to four fields with their values, the items kept there at the end of the story, how many places are in it and what is set there, with the first three; Open its map, Details). **Pin** keeps a popup, stacked at the top left; a click on a place opens it and the tree follows; a right-click opens its **details drawer** (the same editor as the node pane), and on the map itself, the map's own. |
+| **Deeper places** | The places inside a place (their outlines on its own map) are drawn faint inside its outline, and fully while it is pointed at; until ST5 joins the two, a place's map is fitted and centred in its outline's bounds (`placeFrame`). |
+| **Places with scenes** | A place where an outline node is set (its `placeIds`), or a place inside it, is outlined solid and thicker; the others dashed. |
+| **The tree** | A place's row shows its outline drawn small, how many places are in it and how much is set there (counted up through the places it is in). The outlines come from `GET /api/projects/{id}/maps/outlines/all` (every map but versions and floors: its size, level and the outlines on it), read again when a map is saved. |

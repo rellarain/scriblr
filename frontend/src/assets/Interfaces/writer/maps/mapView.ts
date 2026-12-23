@@ -3,13 +3,17 @@
 
 export interface MapView { zoom: number; x: number; y: number }
 
-export const MIN_ZOOM = 1
+// A map of 2,400 cells a side fits a small pane (ST4): a cell can be a fraction of a pixel.
+export const MIN_ZOOM = 0.02
 export const MAX_ZOOM = 64
 export const clampZoom = (zoom: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
 
 // The view that shows the whole map, centred, with a small margin.
 export function fitView(mapW: number, mapH: number, viewW: number, viewH: number, margin = 16): MapView {
-  const zoom = clampZoom(Math.floor(Math.min((viewW - margin * 2) / mapW, (viewH - margin * 2) / mapH) * 100) / 100)
+  const raw = Math.min((viewW - margin * 2) / mapW, (viewH - margin * 2) / mapH)
+  // Rounded down to two figures (a whole number of pixels a cell when a cell is several, a fraction of one when it is less).
+  const digits = raw >= 1 ? 100 : 10 ** (2 - Math.floor(Math.log10(Math.max(raw, 1e-6))))
+  const zoom = clampZoom(Math.floor(raw * digits) / digits)
   return { zoom, x: Math.round((viewW - mapW * zoom) / 2), y: Math.round((viewH - mapH * zoom) / 2) }
 }
 

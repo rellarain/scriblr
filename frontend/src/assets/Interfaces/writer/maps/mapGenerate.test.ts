@@ -94,9 +94,9 @@ describe('generated maps (M6)', () => {
 
   it('makes the map at the level and size chosen, over saltwater, titled with its seed', () => {
     expect(generatedCreate(settings(), 'metric')).toEqual({
-      title: 'Generated map (harbour-0412)', level: 'regional', units: 'metric', width: 64, height: 48, cellSize: 2, unit: 'km', base: { biome: 'saltwater', height: -200 },
+      title: 'Generated map (harbour-0412)', level: 'regional', units: 'metric', width: 64, height: 48, cellSize: 1900, unit: 'm', base: { biome: 'saltwater', height: -200 },
     })
-    expect(generatedCreate(settings({ level: 'planetary', size: 'large' }), 'imperial')).toMatchObject({ width: 128, height: 96, cellSize: 60, unit: 'mi', base: { biome: 'saltwater', height: -9843 } })
+    expect(generatedCreate(settings({ level: 'planetary', size: 'large' }), 'imperial')).toMatchObject({ width: 128, height: 96, cellSize: 56, unit: 'mi', base: { biome: 'saltwater', height: -9843 } })
   })
 
   it('rolls a seed of a word and four digits, and reads a seed by its text', () => {

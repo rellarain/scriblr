@@ -730,7 +730,10 @@ export interface MapSummary {
   floor?: MapFloor | null
 }
 export interface MapCreate { title?: string; level?: MapLevel; units?: MapUnits; width?: number; height?: number; cellSize?: number; unit?: string; parentId?: string | null; base?: MapBase; floor?: MapFloor | null }
-export const MAP_MAX_SIDE = 512
+export const MAP_MAX_SIDE = 2400
+// A map at a glance (ST4, GET /maps/outlines/all): its size and level, and the outline of each place on it (the shape, and the map it opens).
+export interface PlaceOutline { shapeId: string; mapId: string; type: MapShapeType; points: MapShapePoint[] }
+export interface MapOutlines { mapId: string; level: MapLevel; width: number; height: number; outlines: PlaceOutline[] }
 
 // ---- the local account (UUI U1) ----
 // A plan opens interfaces and sets limits (backend account_store.py): Free, Reader, Writer or Both, with a Writer step (0 = Writer, 1 = Writer+ …:

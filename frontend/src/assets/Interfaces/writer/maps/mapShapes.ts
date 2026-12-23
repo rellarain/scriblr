@@ -140,6 +140,16 @@ export function shapeBounds(shape: Pick<MapShape, 'type' | 'points' | 'width'> &
   return { x0: x0 - half, y0: y0 - half, x1: x1 + half, y1: y1 + half }
 }
 
+// A shape's bounds, kept with the shape (a shape is never changed in place: an edit makes a new one), for drawing only what is on screen (ST4).
+const boundsKept = new WeakMap<object, Rect>()
+export function boundsOf(shape: MapShape): Rect {
+  let b = boundsKept.get(shape)
+  if (!b) { b = shapeBounds(shape); boundsKept.set(shape, b) }
+  return b
+}
+// Whether a shape's bounds meet a rectangle of the map (in cells).
+export const meets = (b: Rect, r: Rect): boolean => b.x1 >= r.x0 && b.x0 <= r.x1 && b.y1 >= r.y0 && b.y0 <= r.y1
+
 // Whether a point is on a shape: near its line (within half its width and `slack`), or, for a closed shape, inside it (not in a hole).
 export function hitShape(shape: MapShape, x: number, y: number, slack = 0.3): boolean {
   if (shape.points.length < MIN_POINTS[shape.type]) return false

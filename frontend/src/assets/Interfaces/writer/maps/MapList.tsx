@@ -7,15 +7,10 @@ import { CommitNumber, CommitText, Field } from './MapFields'
 import { importRows, mapFileName, parseMapFile, type Choice, type MapFile } from './mapFile'
 import { saveBlob } from './mapExport'
 import { MAP_TITLE_MAX, mapRows } from './mapModel'
-import { LEVELS, defaultsFor, levelDef } from './mapLevels'
+import { LEVELS, defaultsFor, heldTo, levelDef, levelSizes, sideCap } from './mapLevels'
 import { floorName } from './mapFloors'
 import { unitsOf } from './mapUnits'
 import type { Maps } from './useMaps'
-
-export const MAP_SIZES = [
-  { name: 'Small', width: 32, height: 24 }, { name: 'Medium', width: 64, height: 48 }, { name: 'Large', width: 128, height: 96 },
-  { name: 'Huge', width: 256, height: 192 }, { name: 'Largest', width: MAP_MAX_SIDE, height: MAP_MAX_SIDE },
-]
 
 // The list of maps (each with the maps inside it under it) and the form that makes a new one.
 export function MapList({ m, points = [] }: { m: Maps; points?: StoryPoint[] }) {
@@ -143,15 +138,26 @@ function NewMapForm({ m, maps, onDone }: { m: Maps; maps: MapSummary[]; onDone: 
   const [parent, setParent] = useState('')
   const [busy, setBusy] = useState(false)
 
+  // No map is larger than the map it is inside (ST4): the sizes offered and the size fields are held to its longer side.
+  const capOf = (parentId: string) => sideCap(maps.find(x => x.id === parentId), MAP_MAX_SIDE)
+  const cap = capOf(parent)
+  const sizes = levelSizes(level, cap)
+  const most = Math.min(cap, levelDef(level).range.max)
+
   // A new level or unit system fills the scale (and, for a new level, the size) from the level's defaults.
   function refill(nextLevel: MapLevel, nextUnits: MapUnits, size: boolean) {
     const d = defaultsFor(nextLevel, nextUnits === 'custom' ? 'metric' : nextUnits)
     setCell(d.cellSize)
     setUnit(nextUnits === 'custom' ? 'paces' : d.unit)
-    if (size) { setWidth(d.width); setHeight(d.height) }
+    if (size) { const held = heldTo(d.width, d.height, cap); setWidth(held.width); setHeight(held.height) }
   }
   function pickLevel(next: MapLevel) { setLevel(next); refill(next, units, true) }
   function pickUnits(next: MapUnits) { setUnits(next); refill(level, next, false) }
+  function pickParent(next: string) {
+    setParent(next)
+    const held = heldTo(width, height, capOf(next))
+    setWidth(held.width); setHeight(held.height)
+  }
   async function make() {
     setBusy(true)
     const base = defaultsFor(level, units === 'imperial' ? 'imperial' : 'metric').base
@@ -179,7 +185,7 @@ function NewMapForm({ m, maps, onDone }: { m: Maps; maps: MapSummary[]; onDone: 
       </Field>
       <Field label="Size">
         <div className="mapSizes" role="group" aria-label="Size presets">
-          {MAP_SIZES.map(s => (
+          {sizes.map(s => (
             <button
               key={s.name} type="button" className="mapChip" aria-pressed={width === s.width && height === s.height}
               title={`${s.width} × ${s.height} cells`} onClick={() => { setWidth(s.width); setHeight(s.height) }}
@@ -188,8 +194,8 @@ function NewMapForm({ m, maps, onDone }: { m: Maps; maps: MapSummary[]; onDone: 
         </div>
       </Field>
       <div className="mapRow">
-        <Field label="Width" short><CommitNumber label="Width in cells" value={width} min={1} max={MAP_MAX_SIDE} onCommit={setWidth} live /></Field>
-        <Field label="Height" short><CommitNumber label="Height in cells" value={height} min={1} max={MAP_MAX_SIDE} onCommit={setHeight} live /></Field>
+        <Field label="Width" short><CommitNumber label="Width in cells" value={width} min={1} max={most} onCommit={setWidth} live /></Field>
+        <Field label="Height" short><CommitNumber label="Height in cells" value={height} min={1} max={most} onCommit={setHeight} live /></Field>
       </div>
       <div className="mapRow">
         <Field label="One cell is" short><CommitNumber label="Size of one cell" value={cell} min={0.001} max={1_000_000} step="any" onCommit={setCell} live /></Field>
@@ -205,7 +211,7 @@ function NewMapForm({ m, maps, onDone }: { m: Maps; maps: MapSummary[]; onDone: 
       </div>
       {maps.length > 0 && (
         <Field label="Inside">
-          <select className="mapSelect" aria-label="Inside which map" value={parent} onChange={e => setParent(e.target.value)}>
+          <select className="mapSelect" aria-label="Inside which map" value={parent} onChange={e => pickParent(e.target.value)}>
             <option value="">No map (a top-level map)</option>
             {mapRows(maps).map(({ map, depth }) => <option key={map.id} value={map.id}>{'– '.repeat(depth)}{map.title}</option>)}
           </select>

@@ -2037,7 +2037,8 @@ class Planner(BaseModel):
 # Like every section, a bad value is cut or repaired, never refused, so one odd map cannot take the project's other maps down with it.
 # ---------------------------------------------------------------------------
 
-MAP_MAX_SIDE = 512
+# The most squares a side of a map (ST4; it was 512): the Setting element's own map is this size.
+MAP_MAX_SIDE = 2400
 MAP_MAX_TERRAINS = 64
 MAP_MAX_LAYERS = 30
 MAP_MAX_PER_PROJECT = 500
@@ -2076,20 +2077,39 @@ class _LevelDefaults(BaseModel):
 
 
 # What a new map of each level starts with (the frontend's mapLevels.ts holds the same table). Heights are in metres here; a map in imperial units keeps feet.
-# The size, in cells, a new map of each level is made at (the frontend's mapLevels.ts sizes).
+# The size, in cells, a new map of each level is made at (the frontend's mapLevels.ts sizes): the smallest of its level's range (ST4), held to the map it is
+# inside. A square of it is as large as the level's new maps covered the same ground before ST4 (a planetary map about 12,800 km across), until the
+# outline drawn for it says otherwise (ST5).
 MAP_LEVEL_SIZES: dict[str, tuple[int, int]] = {
-    "dimensional": (64, 48), "intergalactic": (64, 48), "galactic": (64, 48), "planetary": (128, 64), "continental": (64, 48),
-    "national": (64, 48), "regional": (64, 48), "local": (64, 48), "architectural": (32, 24), "interior": (32, 24),
+    "dimensional": (1200, 1200), "intergalactic": (1200, 1200), "galactic": (1200, 1200), "planetary": (1200, 600), "continental": (800, 600),
+    "national": (800, 600), "regional": (400, 300), "local": (400, 300), "architectural": (100, 75), "interior": (60, 45),
 }
+# The squares a side (the longer side) each level's map is offered (setting-timeline-v1.md, Grid sizes). A map made before keeps its size; no map is
+# made larger than the map it is inside.
+MAP_LEVEL_RANGES: dict[str, tuple[int, int]] = {
+    "dimensional": (1200, 2400), "intergalactic": (1200, 2400), "galactic": (1200, 2400), "planetary": (1200, 2400), "continental": (800, 1200),
+    "national": (800, 1200), "regional": (400, 800), "local": (400, 800), "architectural": (1, 400), "interior": (1, 400),
+}
+
+
+def held_to(width: int, height: int, cap: int) -> tuple[int, int]:
+    """A map's size held to a number of squares a side (its longer side at most `cap`, the shape kept)."""
+    longer = max(width, height)
+    if longer <= cap:
+        return width, height
+    k = cap / longer
+    return max(1, round(width * k)), max(1, round(height * k))
+
+
 MAP_LEVEL_DEFAULTS: dict[str, _LevelDefaults] = {
-    "dimensional": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(100, "ly"), imperial=(100, "ly")),
-    "intergalactic": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(1, "ly"), imperial=(1, "ly")),
-    "galactic": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(0.1, "AU"), imperial=(0.1, "AU")),
-    "planetary": _LevelDefaults(kind="world", base="saltwater", baseHeight=-3000, heightRange=8000, metric=(100, "km"), imperial=(60, "mi")),
-    "continental": _LevelDefaults(kind="world", base="saltwater", baseHeight=-200, heightRange=6000, metric=(25, "km"), imperial=(15, "mi")),
-    "national": _LevelDefaults(kind="world", base="plain", baseHeight=0, heightRange=4000, metric=(10, "km"), imperial=(6, "mi")),
-    "regional": _LevelDefaults(kind="world", base="plain", baseHeight=0, heightRange=2000, metric=(2, "km"), imperial=(1, "mi")),
-    "local": _LevelDefaults(kind="town", base="plain", baseHeight=0, heightRange=300, metric=(10, "m"), imperial=(30, "ft")),
+    "dimensional": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(5, "ly"), imperial=(5, "ly")),
+    "intergalactic": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(0.05, "ly"), imperial=(0.05, "ly")),
+    "galactic": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(0.005, "AU"), imperial=(0.005, "AU")),
+    "planetary": _LevelDefaults(kind="world", base="saltwater", baseHeight=-3000, heightRange=8000, metric=(10, "km"), imperial=(6, "mi")),
+    "continental": _LevelDefaults(kind="world", base="saltwater", baseHeight=-200, heightRange=6000, metric=(2, "km"), imperial=(1, "mi")),
+    "national": _LevelDefaults(kind="world", base="plain", baseHeight=0, heightRange=4000, metric=(0.8, "km"), imperial=(0.5, "mi")),
+    "regional": _LevelDefaults(kind="world", base="plain", baseHeight=0, heightRange=2000, metric=(300, "m"), imperial=(800, "ft")),
+    "local": _LevelDefaults(kind="town", base="plain", baseHeight=0, heightRange=300, metric=(2, "m"), imperial=(5, "ft")),
     "architectural": _LevelDefaults(kind="interior", base="outside", baseHeight=0, heightRange=0, metric=(1, "m"), imperial=(3, "ft")),
     "interior": _LevelDefaults(kind="interior", base="wood", baseHeight=0, heightRange=0, metric=(0.5, "m"), imperial=(1, "ft")),
 }

@@ -34,7 +34,16 @@ The node's colour on its head, with what it is in as chips over it, then everyth
 - **A plotpoint's card** (`PlotValueCard.tsx`, `.wrValueHead`): where it belongs in small capitals, its title and its description, its **square** at the right, and under them where it is assigned in words. Its grip moves it to another field. One that comes from a category is a reference: its title and description are locked, and the plotline adds a description of its own. It can be deleted only when it is assigned nowhere.
 - **Under it**: the nodes in it as chips in their own colours, and a button for each kind that can be added. An element's are its categories, with **+ Category** for one of the writer's own. A place's (and Setting's) are **Places in it**, with **+ Place** and a **Level** select of the levels in use below its own (Project settings, Setting levels).
 
-A character's or an item's plotline, and a place, has two parts: its own tools ([Characters](../Characters/README.md), [Items](../Items/README.md), [Maps](../Maps/README.md)) and its plotpoints (a place's head says its level: *Regional place*). The Setting element has **Map** beside **Element** once it has a place: the map its top places are outlined on. A place's fields are its own (*Place fields*), then those of the places above it (*From place*), then Setting's. One made outside the tree goes to the first open spot of its element: its first category, the admin's first, then down its first subcategory and cluster that take plotlines (`plotlineHome`, and `_home` in the backend).
+A character's or an item's plotline, and a place, has two parts: its own tools ([Characters](../Characters/README.md), [Items](../Items/README.md), [Maps](../Maps/README.md)) and its plotpoints (a place's head says its level: *Regional place*). The Setting element has **Map** beside **Element** once it has a place: the map its top places are outlined on.
+
+## A place's map (ST4a)
+
+A place's **Map** (and the Setting element's) **fills the node pane** (`PlaceMap.tsx`, `.bkMap`): a head (`.bkMapHead`) with the level, size and scale (*Continental · 800 × 600 squares of 2 km*), **Go wide** (expand and shrink icons, `aria-pressed`), **Details** (the info icon, `aria-pressed` while the drawer is open) and the **Scrollable | Editable** segment; then the map on the page's own ground (`.bkMapBody`, `--surface-base` and `--ink`). It **always opens Scrollable** ([Maps](../Maps/README.md), Reading a place's map); Editable is the Maps console.
+
+- **Popup** (`.bkPlacePop`, on `--bk-card` with white ink, as the node pane is): the place's level and name, a **pin** (the pin icon; a pinned one has an X to unpin), a picture of its map (236 × 110, the map fitted), its description (six lines at most), keywords, up to four fields with their values, *Kept here* and the items, how many places are in it and how much is set there, the first three things set there, then **Open its map** and **Details**. **Pinned** popups stack at the map's top left (`.bkMapPins`), 260px wide.
+- **Drawer** (`.bkMapDrawer`, `aside`): over the map's right side (380px at most), the node's level and name, a close X, and the same editor as the node pane. A right-click on a place opens its drawer; on the map itself, or the Details button, the map's own.
+- **Go wide**: the tree folds to a 40px strip (`.bkPane--strip`) with one button, the tree icon, to bring it back; it stays wide while places are opened, and goes back when a node without a map is.
+- **A place's row** in the tree shows, after its level, its **outline drawn small** (`.bkPThumb`: 16px, a light fill of the row's ink and its edge) and *2 places, 3 set here* (`.bkPGlance`; what is set in a place inside it counts too). A place's fields are its own (*Place fields*), then those of the places above it (*From place*), then Setting's. One made outside the tree goes to the first open spot of its element: its first category, the admin's first, then down its first subcategory and cluster that take plotlines (`plotlineHome`, and `_home` in the backend).
 
 ## The elements
 
@@ -53,3 +62,5 @@ A category, a subcategory and a cluster are the level fill of their hue at the t
 - Don't show a plotline that does not matter to the chosen chapter in colour: it is drawn without it.
 - Don't put a plotpoint on a book or an arc: it has no place in the text there.
 - Don't give a node a window: it is beside the tree, or under it when the tile is narrow.
+- Don't open a map in Editable: a place's map always opens to be read.
+- Don't make a shape that is not a place answer the pointer when the map is read: only places have popups.

@@ -74,7 +74,10 @@ describe('the height grid', () => {
     expect(g.w).toBe(80)
     expect(heightAt(g, 3, 3)).toBe(-200)
     expect(samplesPerCell(400, 400)).toBe(2)
-    expect(samplesPerCell(2000, 2000)).toBe(1)
+    expect(samplesPerCell(1000, 1000)).toBe(1)
+    // Larger: fewer samples than cells, about a million in all (ST4).
+    expect(samplesPerCell(2000, 2000)).toBe(0.5)
+    expect(samplesPerCell(2400, 2400) * 2400).toBeCloseTo(1000)
   })
 
   it('has no heights on a map of space or of a building', () => {
@@ -196,7 +199,9 @@ describe('the cache', () => {
     const g = heightsOf(d, INDEX)
     expect(heightsOf({ ...d }, INDEX)).toBe(g)
     expect(heightsOf({ ...d, base: { biome: 'plain', height: 10 } }, INDEX)).not.toBe(g)
-    expect(heightsOf({ ...d, shapes: [...d.shapes] }, INDEX)).not.toBe(g)
+    // Another array of the same land (a line or a region moved) keeps the heights; another land shape does not (ST4).
+    expect(heightsOf({ ...d, shapes: [...d.shapes] }, INDEX)).toBe(g)
+    expect(heightsOf({ ...d, shapes: [{ ...d.shapes[0], height: 300 }] }, INDEX)).not.toBe(g)
     let made = 0
     const make = () => { made += 1; return made }
     const d2 = land({ shapes: [] })

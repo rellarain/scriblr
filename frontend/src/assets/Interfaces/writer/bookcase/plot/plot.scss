@@ -27,6 +27,10 @@
   // (Each part keeps some height: a short tile scrolls as a whole.)
   @container (max-width: 560px) { .bkPlotParts { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(170px, 1fr) minmax(220px, 1.25fr); } }
   .bkPane { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; animation: bkIn 0.18s both; &--node { background: var(--bk-card); } }
+  // A map gone wide (ST4): the tree folded to a strip at the left, its button to bring it back.
+  .bkPlotParts--wide { grid-template-columns: 40px minmax(0, 1fr); }
+  @container (max-width: 560px) { .bkPlotParts--wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr); } }
+  .bkPane--strip { align-items: center; padding: 8px 4px; background: var(--bk-inner); }
 
   // ---------------------------------------------------------------- the tree
   .bkPTree { display: flex; flex-direction: column; gap: 6px; min-width: 0; .wrPresetPickerRoot { .wrSmallBtn.wrPlotNavAdd { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; color: inherit; background: var(--bk-wash); &:hover { background: var(--bk-lift); } } } }
@@ -57,6 +61,9 @@
   .bkPLevel { margin-left: 6px; font-size: var(--text-small); line-height: 18px; opacity: 0.85; white-space: nowrap; }
   .bkPCount { min-width: 24px; padding: 3px 4px; text-align: center; font-size: var(--text-small); line-height: 18px; font-variant-numeric: tabular-nums; }
   .bkPAdd { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
+  // A place at a glance (ST4): its outline drawn small, and the places in it and what is set there.
+  .bkPGlance { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: var(--text-small); line-height: 18px; opacity: 0.85; white-space: nowrap; vertical-align: middle; }
+  .bkPThumb { flex: 0 0 auto; path { fill: color-mix(in srgb, currentColor 22%, transparent); stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; } }
   @media (hover: none) { .bkPRow .bkPTool { opacity: 1; } }
 
   // ---------------------------------------------------------------- the assign square, its places, and what is dragged
@@ -130,4 +137,26 @@
     tbody td.bkQuiet { background: repeating-linear-gradient(135deg, var(--bk-inner) 0 6px, var(--bk-lift) 6px 12px); &::before { opacity: 0; } }
     .bkThreadSay { padding: 0 8px; font-size: var(--text-small); white-space: nowrap; }
   }
+
+  // ---------------------------------------------------------------- a place's map (ST4)
+  // It fills the node pane: the head (level and size, go wide, details, Scrollable or Editable), then the map, with the pinned popups at its top left and
+  // the details drawer over its right side.
+  .bkNode:has(> .bkMap) { flex: 1 1 auto; }
+  .bkMap { flex: 1 1 auto; min-height: 420px; display: flex; flex-direction: column; gap: 6px; }
+  .bkMapHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .bkMapBody { position: relative; flex: 1 1 auto; min-height: 380px; display: flex; color: var(--ink); background: var(--surface-base); .mapBox { flex: 1 1 auto; } > .bkNote { padding: 10px; } }
+  .bkMapPins { position: absolute; left: 8px; top: 8px; bottom: 56px; z-index: 2; display: flex; flex-direction: column; gap: 8px; overflow: auto; pointer-events: none; > * { pointer-events: auto; } }
+  .bkMapDrawer {
+    position: absolute; top: 0; right: 0; bottom: 0; z-index: 3; width: min(380px, 88%); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+    color: var(--on-accent); background: var(--bk-card); box-shadow: -8px 0 24px rgb(0 0 0 / calc(0.4 * var(--shade-k))); animation: bkIn 0.18s both;
+  }
+  .bkMapDrawerHead { display: flex; align-items: flex-start; gap: 6px; h4 { overflow-wrap: anywhere; } }
+  // A place's popup: on the shelf's card, like the node it opens.
+  .bkPlacePop { display: flex; flex-direction: column; gap: 6px; padding: 8px; color: var(--on-accent); background: var(--bk-card); box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.4 * var(--shade-k))); }
+  .bkPlacePopHead { display: flex; align-items: flex-start; gap: 6px; h5 { font-size: var(--text-ui); overflow-wrap: anywhere; } }
+  .bkPlacePopThumb { display: block; max-width: 100%; background: var(--surface-base); color: var(--ink); }
+  .bkPlacePopText { font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-small); line-height: 1.45; overflow-wrap: anywhere; max-height: 6.5em; overflow: hidden; }
+  .bkPlacePopFields { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-small); line-height: 16px; > div { display: flex; gap: 6px; } dt { font-weight: 700; } dd { margin: 0; overflow-wrap: anywhere; } }
+  .bkPlacePopKept { font-size: var(--text-small); line-height: 16px; overflow-wrap: anywhere; .bkLab { margin-right: 4px; } }
+  .bkPlacePopSet { margin: 0; padding-left: 16px; font-size: var(--text-small); line-height: 16px; }
 }

@@ -205,7 +205,7 @@ def test_a_place_without_a_map_gets_one_and_a_moved_place_takes_its_map_and_outl
     nodes = {n["id"]: n for n in client.put(f"/api/projects/{pid}/plot", json=plot).json()["nodes"]}
     maps = _maps(client, pid)
     c_map = nodes["c"]["mapId"]
-    assert (maps[c_map]["title"], maps[c_map]["level"], maps[c_map]["parentId"], maps[c_map]["width"]) == ("Corrow", "local", nodes["a"]["mapId"], 64)
+    assert (maps[c_map]["title"], maps[c_map]["level"], maps[c_map]["parentId"], maps[c_map]["width"]) == ("Corrow", "local", nodes["a"]["mapId"], 400)
     assert _outlines(maps)[c_map][0] == nodes["a"]["mapId"]
 
     nodes["c"]["parentId"] = "b"
@@ -302,3 +302,39 @@ def test_a_new_outline_takes_a_spot_no_other_outline_covers(client: TestClient) 
     boxes = [(min(p["x"] for p in s["points"]), min(p["y"] for p in s["points"]), max(p["x"] for p in s["points"]), max(p["y"] for p in s["points"])) for s in shapes]
     assert len(boxes) == 3
     assert all(a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1] for i, a in enumerate(boxes) for b in boxes[i + 1:])
+
+
+def test_a_map_is_no_larger_than_the_map_it_is_inside(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Sizes"}).json()["projectId"]
+    small = client.post(f"/api/projects/{pid}/maps", json={"title": "Kesh", "level": "continental", "width": 40, "height": 30}).json()
+    # Made inside it: held to its 40 squares, the shape kept.
+    town = client.post(f"/api/projects/{pid}/maps", json={"title": "Brenford", "level": "local", "width": 400, "height": 300, "parentId": small["id"]}).json()
+    assert (town["width"], town["height"]) == (40, 30)
+    # Made larger by a save: refused past the map above; a map that was larger before keeps its size.
+    doc = client.get(f"/api/projects/{pid}/maps/{town['id']}").json()
+    assert client.put(f"/api/projects/{pid}/maps/{town['id']}", json={**doc, "width": 60}).status_code == 422
+    assert client.put(f"/api/projects/{pid}/maps/{town['id']}", json={**doc, "width": 20}).status_code == 200
+    # A place made in the tree under a small place's map gets a map held to it; the Setting element's map is the largest there is.
+    plot = client.get(f"/api/projects/{pid}/plot").json()
+    plot["nodes"].append({"id": "inn", "kind": "place", "parentId": f"pm-{small['id']}", "order": 9, "title": "The inn", "level": "architectural"})
+    nodes = {n["id"]: n for n in client.put(f"/api/projects/{pid}/plot", json=plot).json()["nodes"]}
+    inn = client.get(f"/api/projects/{pid}/maps/{nodes['inn']['mapId']}").json()
+    assert max(inn["width"], inn["height"]) <= 40
+    element = client.get(f"/api/projects/{pid}/maps/{nodes['el-setting']['mapId']}").json()
+    assert (element["width"], element["height"]) == (2400, 2400)
+
+
+def test_the_outlines_of_every_map_at_a_glance(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Outlines"}).json()["projectId"]
+    kesh = client.post(f"/api/projects/{pid}/maps", json={"title": "Kesh", "level": "continental", "width": 80, "height": 60}).json()
+    vale = client.post(f"/api/projects/{pid}/maps", json={"title": "Tarrow Vale", "level": "regional", "parentId": kesh["id"]}).json()
+    client.post(f"/api/projects/{pid}/maps", json={"title": "Ground", "level": "architectural", "parentId": vale["id"], "floor": {"order": 0, "name": ""}})
+    client.get(f"/api/projects/{pid}/plot")
+    rows = {r["mapId"]: r for r in client.get(f"/api/projects/{pid}/maps/outlines/all").json()}
+    # Each map once (not its floors), with its size and level, and the outline of each place on it: the vale's on Kesh.
+    assert kesh["id"] in rows and vale["id"] in rows
+    assert all(r["level"] != "architectural" for r in rows.values())
+    assert (rows[kesh["id"]]["width"], rows[kesh["id"]]["level"]) == (80, "continental")
+    [outline] = rows[kesh["id"]]["outlines"]
+    assert outline["mapId"] == vale["id"] and outline["type"] == "region" and len(outline["points"]) >= 3
+    assert rows[vale["id"]]["outlines"] == []

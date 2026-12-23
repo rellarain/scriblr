@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listCharacters } from '../../../../api/charactersApi'
 import { createMap, createMapVersion, deleteMap, getMap, listMaps, putMap } from '../../../../api/mapsApi'
+import { refreshOutlines } from './placeOutlines'
 import { getProjectBiomes, putProjectBiomes } from '../../../../api/mapBiomesApi'
 import { MAP_MAX_PROJECT_BIOMES, type MapCreate, type MapDoc, type MapSummary } from '../../../../api/types'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
@@ -36,6 +37,8 @@ export function useMaps(projectId: string | null) {
       if (!projectId) return
       const saved = await putMap(projectId, doc)
       setMaps(list => list.map(m => (m.id === saved.id ? summaryOf(saved) : m)))
+      // The Setting tree's thumbnails and the places drawn inside places follow (ST4).
+      void refreshOutlines(projectId)
     },
   })
   const autosaveRef = useRef(autosave)

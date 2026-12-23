@@ -131,7 +131,7 @@ describe('the map\'s fields', () => {
     const d = draft(3, 2)
     expect(resize(d, 3, 2)).toBeNull()
     const big = resize(d, 9999, 0)!.draft
-    expect([big.width, big.height]).toEqual([512, 1])
+    expect([big.width, big.height]).toEqual([2400, 1])
   })
 })
 

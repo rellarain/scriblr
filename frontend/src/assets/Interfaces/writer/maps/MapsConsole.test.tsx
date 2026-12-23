@@ -63,10 +63,10 @@ describe('the Maps console', () => {
     await user.selectOptions(form.getByRole('combobox', { name: 'Level of the new map' }), 'local')
     await user.click(form.getByRole('button', { name: 'Small' }))
     await user.click(form.getByRole('button', { name: 'Make the map' }))
-    expect(await screen.findByRole('img', { name: 'Harbour, a map 32 by 24 cells' })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Harbour, a map 400 by 300 cells' })).toBeInTheDocument()
     expect(backend.of('POST')).toHaveLength(1)
     const sent = JSON.parse(backend.fetch.mock.calls.find(c => (c[1] as RequestInit | undefined)?.method === 'POST')![1].body as string)
-    expect(sent).toMatchObject({ title: 'Harbour', level: 'local', units: 'metric', width: 32, height: 24, cellSize: 10, unit: 'm', base: { biome: 'plain', height: 0 }, parentId: null })
+    expect(sent).toMatchObject({ title: 'Harbour', level: 'local', units: 'metric', width: 400, height: 300, cellSize: 2, unit: 'm', base: { biome: 'plain', height: 0 }, parentId: null })
     expect(screen.queryByRole('form', { name: 'New map' })).not.toBeInTheDocument()
   })
 
@@ -75,7 +75,7 @@ describe('the Maps console', () => {
     const backend = await open([])
     await user.click(await screen.findByRole('button', { name: 'New map' }))
     await user.type(screen.getByRole('textbox', { name: 'Title of the new map' }), 'Cellar{Enter}')
-    expect(await screen.findByRole('img', { name: 'Cellar, a map 128 by 64 cells' })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Cellar, a map 1200 by 600 cells' })).toBeInTheDocument()
     expect(backend.of('POST')).toHaveLength(1)
   })
 
@@ -753,10 +753,10 @@ describe('the Maps console', () => {
     await user.click(await screen.findByRole('button', { name: 'New map' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Level of the new map' }), 'regional')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Unit system of the new map' }), 'imperial')
-    expect(screen.getByRole('combobox', { name: 'Unit of a cell' })).toHaveValue('mi')
+    expect(screen.getByRole('combobox', { name: 'Unit of a cell' })).toHaveValue('ft')
     await user.click(screen.getByRole('button', { name: 'Make the map' }))
     await screen.findByRole('img', { name: /Untitled map/ })
-    expect([...backend.maps.values()][0]).toMatchObject({ level: 'regional', units: 'imperial', cellSize: 1, unit: 'mi', base: { biome: 'plain', height: 0 } })
+    expect([...backend.maps.values()][0]).toMatchObject({ level: 'regional', units: 'imperial', cellSize: 800, unit: 'ft', base: { biome: 'plain', height: 0 } })
   })
 
   // ---- lines and regions ----

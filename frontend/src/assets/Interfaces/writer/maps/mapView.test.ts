@@ -12,7 +12,10 @@ describe('the map view', () => {
 
   it('never zooms past its limits', () => {
     expect(fitView(1, 1, 2000, 2000).zoom).toBe(MAX_ZOOM)
-    expect(fitView(512, 512, 100, 100).zoom).toBe(MIN_ZOOM)
+    expect(fitView(512, 512, 100, 100).zoom).toBe(0.132)
+    // A map of 2,400 cells a side fits a small pane, a cell a fraction of a pixel (ST4).
+    expect(fitView(2400, 2400, 520, 520).zoom).toBe(0.203)
+    expect(fitView(100000, 100000, 100, 100).zoom).toBe(MIN_ZOOM)
     expect(zoomAt({ zoom: MAX_ZOOM, x: 0, y: 0 }, 2, 5, 5).zoom).toBe(MAX_ZOOM)
     expect(zoomAt({ zoom: MIN_ZOOM, x: 0, y: 0 }, 0.5, 5, 5).zoom).toBe(MIN_ZOOM)
   })

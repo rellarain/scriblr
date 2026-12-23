@@ -13,7 +13,7 @@ import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, list
 import { discardBiomeChanges, getBiomeCatalog, getProjectBiomes, getPublishedBiomes, publishBiomes, putBiomeDraft, putProjectBiomes, restoreBiomeVersion } from './mapBiomesApi'
 import { createItem, deleteItem, getItem, getItemKinds, listAllItems, listItems, putItem } from './itemsApi'
 import { getCharacterLibrary } from './characterLibraryApi'
-import { createMap, deleteMap, getMap, listMaps, listPlaces, putMap, createMapVersion } from './mapsApi'
+import { createMap, deleteMap, getMap, listMaps, listOutlines, listPlaces, putMap, createMapVersion } from './mapsApi'
 import { getOutline, putOutline } from './outlineApi'
 import { getPlot, putPlot } from './plotApi'
 import { createProject, deleteProject, getProject, getProjectsOverview, updateProject } from './projectsApi'
@@ -70,6 +70,7 @@ const CASES: Array<[string, () => Promise<unknown>, string, string, unknown?]> =
   ['getMap', () => getMap(ID, ID), 'GET', `/api/projects/${ESC}/maps/${ESC}`],
   ['putMap', () => putMap(ID, MAP), 'PUT', `/api/projects/${ESC}/maps/${ESC}`, MAP],
   ['listPlaces', () => listPlaces(ID), 'GET', `/api/projects/${ESC}/maps/places/all`],
+  ['listOutlines', () => listOutlines(ID), 'GET', `/api/projects/${ESC}/maps/outlines/all`],
   ['getProjectBiomes', () => getProjectBiomes(ID), 'GET', `/api/projects/${ESC}/map-biomes`],
   ['putProjectBiomes', () => putProjectBiomes(ID, []), 'PUT', `/api/projects/${ESC}/map-biomes`, { biomes: [] }],
   ['getBiomeCatalog', () => getBiomeCatalog(), 'GET', '/api/map-biomes'],

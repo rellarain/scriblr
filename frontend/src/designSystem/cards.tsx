@@ -611,6 +611,7 @@ const TILE_VIEWS: Record<string, Record<string, TileView>> = {
     tree: { arrangement: ONE('plot'), plot: 'line1', kv: { 'scriblr.writer.bookcase.plotView': 'tree' } },
     threads: { arrangement: ONE('plot'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.plotView': 'threads' } },
     narrow: { arrangement: NARROW('plot'), plot: 'line1', pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.plotView': 'tree' } },
+    place: { arrangement: ONE('plot'), plot: 'pl_world', kv: { 'scriblr.writer.bookcase.plotView': 'tree', 'scriblr.writer.bookcase.worldTab': 'tools' } },
   },
   outline: {
     rows: { arrangement: ONE('outline'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.outlineView': 'shelf' } },
@@ -644,7 +645,7 @@ const card = (id: string, rest: Omit<CardDef, 'id' | 'title' | 'group' | 'summar
 
 export const CARDS: CardDef[] = [
   card('bookcase', { views: viewsOf({ case: 'Bookcase', open: 'A project open' }), defaults: { view: 'case', zones: ['day'] }, render: ({ view }) => <PreviewBookcase key={view} open={view === 'open'} /> }),
-  card('plot-tile', { views: viewsOf({ tree: 'Tree', threads: 'Threads', narrow: 'Narrow' }), defaults: { view: 'tree', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.plot[view]} /> }),
+  card('plot-tile', { views: viewsOf({ tree: 'Tree', threads: 'Threads', narrow: 'Narrow', place: 'A place\u2019s map' }), defaults: { view: 'tree', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.plot[view]} /> }),
   card('outline-tile', { views: viewsOf({ rows: 'Rows', time: 'Timeline', narrow: 'Narrow' }), defaults: { view: 'rows', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.outline[view]} /> }),
   card('draft-page', { views: viewsOf({ write: 'Write', read: 'Read' }), defaults: { view: 'write', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.draft[view]} /> }),
   card('project-settings', { defaults: { zones: ['day'] }, render: () => <TileCard at={TILE_VIEWS.settings.page} /> }),

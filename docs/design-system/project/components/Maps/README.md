@@ -23,19 +23,28 @@ Code: `writer/maps/` (`MapsConsole.tsx`, `MapList.tsx`, `MapCanvas.tsx`, `MapSid
 
 ## Levels
 
-| Level | Holds | Drawn as | Base | Cell, metric / imperial | Height range |
-|---|---|---|---|---|---|
-| Intergalactic | star systems | space | space | 1 ly | none |
-| Galactic | one star system | space | space | 0.1 AU | none |
-| Planetary | continents | biomes | saltwater, −3,000 m | 100 km / 60 mi | ±8,000 m |
-| Continental | nations | biomes | saltwater, −200 m | 25 km / 15 mi | ±6,000 m |
-| National | states, provinces | biomes | plain, 0 | 10 km / 6 mi | ±4,000 m |
-| Regional | biomes, municipalities | biomes | plain, 0 | 2 km / 1 mi | ±2,000 m |
-| Local | buildings | biomes | plain, 0 | 10 m / 30 ft | ±300 m |
-| Architectural | floors, rooms | floor materials | outside | 1 m / 3 ft | none |
-| Interior | one room | floor materials | wood | 0.5 m / 1 ft | none |
+| Level | Holds | Drawn as | Base | Cell, metric / imperial | Height range | New map, squares (range) |
+|---|---|---|---|---|---|---|
+| Dimensional | galaxies | space | space | 5 ly | none | 1,200 × 1,200 (1,200 to 2,400) |
+| Intergalactic | star systems | space | space | 0.05 ly | none | 1,200 × 1,200 (1,200 to 2,400) |
+| Galactic | one star system | space | space | 0.005 AU | none | 1,200 × 1,200 (1,200 to 2,400) |
+| Planetary | continents | biomes | saltwater, −3,000 m | 10 km / 6 mi | ±8,000 m | 1,200 × 600 (1,200 to 2,400) |
+| Continental | nations | biomes | saltwater, −200 m | 2 km / 1 mi | ±6,000 m | 800 × 600 (800 to 1,200) |
+| National | states, provinces | biomes | plain, 0 | 0.8 km / 0.5 mi | ±4,000 m | 800 × 600 (800 to 1,200) |
+| Regional | biomes, municipalities | biomes | plain, 0 | 300 m / 800 ft | ±2,000 m | 400 × 300 (400 to 800) |
+| Local | buildings | biomes | plain, 0 | 2 m / 5 ft | ±300 m | 400 × 300 (400 to 800) |
+| Architectural | floors, rooms | floor materials | outside | 1 m / 3 ft | none | 100 × 75 (up to 400) |
+| Interior | one room | floor materials | wood | 0.5 m / 1 ft | none | 60 × 45 (up to 400) |
+
+**Sizes (ST4a)**: a map is up to **2,400 squares a side**, and no larger than the map it is inside (its longer side): a new one is held to it, and a save that would make a map larger is refused. The New map form offers three sizes from the level's range (Small, Medium, Large; `levelSizes`), held to the map it goes inside; maps made before keep their size. A generated map keeps its few squares, each made larger so it covers its level's ground.
 
 A place's map is the **next level down** by default; any lower level can be picked beside the folder-plus button. Maps from before levels were given one: world → planetary, town → local, interior → interior. (`mapLevels.ts`; the backend's `MAP_LEVEL_DEFAULTS` holds the same table, and a test keeps them equal.)
+
+## Reading a place's map (ST4a)
+
+A place's map, and the Setting element's, fill the Plot tile's node pane ([Plot tile](../PlotTile/README.md)) and **always open Scrollable**: the map read, not changed (`MapViewer.tsx`, `.mapViewer`). The wheel zooms at the pointer, a drag pans, the arrow keys pan, + and − zoom, 0 fits; the zoom buttons sit at the bottom right as in the editor. Only places answer the pointer: each place's outline is drawn over the map in its place colour, **solid and thicker** where something of the outline is set there (dashed elsewhere), and filled faintly while it is pointed at. The **places inside** a place are drawn faint (30%) inside its outline, fully while it is pointed at. Pointing at a place shows its **popup** beside it (`.mapPop`), a click opens the place, and a right-click opens its details in the drawer. **Editable** is this console, until ST4b brings the shape tools.
+
+Drawing is by what is on screen: shapes and names off screen are skipped, patterns fill only the canvas, and the heights are sampled at most about a million points, kept while only lines and regions move.
 
 ## The canvas
 

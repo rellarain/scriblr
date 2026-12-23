@@ -17,10 +17,13 @@ import NodeFlags, { type Flags } from '../NodeFlags'
 import { placesOf, type OutlineIndex } from './assigning'
 import { AssignSquare, placeName } from './assignTool'
 import { nodeLook } from './plotLook'
+import PlaceMap from './PlaceMap'
 
 const kindOf = (n: PlotNode): string => (n.kind === 'place' ? `${placeLevelName(n)} place` : n.kind === 'element' ? 'element' : n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
 // A node with a map shown beside it (ST3): a place, or the Setting element (once it has a place, it has a map: the one its top places are on).
-const hasMap = (n: PlotNode): boolean => n.kind === 'place' || (n.kind === 'element' && n.element === 'setting' && !!n.mapId)
+export const hasMap = (n: PlotNode): boolean => n.kind === 'place' || (n.kind === 'element' && n.element === 'setting' && !!n.mapId)
+// A node with tools of its own beside its plotpoints: a character's, an item's or a place's plotline, or the Setting element's map.
+const thingOf = (n: PlotNode): boolean => (takesLines(n) && !!(n.characterId ?? n.itemId ?? n.mapId)) || hasMap(n)
 // Where a plotpoint or a plotline is, in words.
 export function whereSay(ix: OutlineIndex, node: PlotNode): string {
   const places = placesOf(ix, node)
@@ -29,18 +32,21 @@ export function whereSay(ix: OutlineIndex, node: PlotNode): string {
 
 // A node of the plot: what it is in, its name with its assign square, then everything about it to change. A character's, an item's or a place's tools
 // are in it too, beside its plotpoints.
-export default function NodePane({ w, ix, node, ui, flags, onPick }: {
+export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false, onWide }: {
   w: WriterWorkspace
   ix: OutlineIndex
   node: PlotNode
   ui: PlotUi
   flags: Flags
   onPick: (id: string, fresh?: boolean) => void
+  // A map shown wide (the tree folded to a strip, ST4), and how to change it.
+  wide?: boolean
+  onWide?: (wide: boolean) => void
 }) {
   const byId = w.plotNodeById
   const [tab, setTab] = useStoredState<'tools' | 'beats'>('scriblr.writer.bookcase.worldTab', 'tools')
   const isLine = takesLines(node), isElement = node.kind === 'element'
-  const thing = (isLine && !!(node.characterId ?? node.itemId ?? node.mapId)) || hasMap(node)
+  const thing = thingOf(node)
   const label = nodeLabel(node)
   const top = node.kind === 'category' || (node.kind === 'place' && !node.parentId) ? node : plotTrail(node, byId)[0]
   const element = top && !isElement && elementOfCategory(top) !== 'custom' ? elementNodeOf(top, byId) : undefined
@@ -65,7 +71,9 @@ export default function NodePane({ w, ix, node, ui, flags, onPick }: {
           </div>
         </div>
       )}
-      {tools ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div>
+      {tools && hasMap(node) && node.mapId
+        ? <PlaceMap w={w} node={node} wide={wide} onWide={v => onWide?.(v)} onPick={onPick} renderEdit={n => <Edit key={n.id} w={w} ix={ix} node={n} ui={ui} thing={thingOf(n)} onPick={onPick} />} />
+        : tools ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div>
         : <div className="bkEdit"><Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} /></div>}
       {!tools && !isElement && <NodeFlags key={node.id} flags={flags} tree="plot" nodeId={node.id} label={label} />}
     </div>

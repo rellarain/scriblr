@@ -99,8 +99,12 @@ function strokeStyled(ctx: CanvasRenderingContext2D, style: MapLineStyle, colour
 // A pattern over the inside of a region (the region's own outline is the clip): lines or dots in the fill colour, spaced by the zoom.
 function drawPattern(ctx: CanvasRenderingContext2D, shape: MapShape, view: MapView, colour: string) {
   const b = shapeBounds({ ...shape, width: 0 })
-  const x0 = view.x + b.x0 * view.zoom, x1 = view.x + b.x1 * view.zoom, y0 = view.y + b.y0 * view.zoom, y1 = view.y + b.y1 * view.zoom
   const step = Math.max(5, view.zoom * 0.7)
+  // Only the part on the canvas (a large region close up would otherwise be filled far past the screen), kept on the pattern's own steps.
+  const sw = ctx.canvas?.width ?? Infinity, sh = ctx.canvas?.height ?? Infinity
+  const bx0 = view.x + b.x0 * view.zoom, by0 = view.y + b.y0 * view.zoom
+  const x0 = bx0 + Math.max(0, Math.floor((-step - bx0) / step)) * step, x1 = Math.min(view.x + b.x1 * view.zoom, sw + step)
+  const y0 = by0 + Math.max(0, Math.floor((-step - by0) / step)) * step, y1 = Math.min(view.y + b.y1 * view.zoom, sh + step)
   ctx.save()
   trace(ctx, shape, view)
   ctx.clip(fillRule(shape))

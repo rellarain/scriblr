@@ -1,0 +1,106 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { getMap, listOutlines } from '../../../../api/mapsApi'
+import type { MapDoc, MapOutlines, PlaceOutline } from '../../../../api/types'
+import { flatten, type Rect } from './mapShapes'
+
+// Every map of the open project at a glance (ST4): its size and level, and the outline of each place on it. Read once for the project, and again
+// whenever a map is saved (refreshOutlines): the Setting tree draws a place's outline beside its name, and a map draws the places inside its places faint.
+
+export interface OutlinesView {
+  // A map's row, by the map's id.
+  byMap: Map<string, MapOutlines>
+  // A place's outline on the map it is in, by the place's own map id.
+  ofPlace: Map<string, PlaceOutline>
+}
+
+const EMPTY: OutlinesView = { byMap: new Map(), ofPlace: new Map() }
+let projectId: string | null = null
+let view: OutlinesView = EMPTY
+let asked = 0
+const listeners = new Set<() => void>()
+const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
+const tell = () => listeners.forEach(fn => fn())
+
+export function outlinesView(got: MapOutlines[]): OutlinesView {
+  const rows = Array.isArray(got) ? got : []
+  const byMap = new Map(rows.map(r => [r.mapId, r]))
+  const ofPlace = new Map<string, PlaceOutline>()
+  for (const r of rows) for (const o of r.outlines) ofPlace.set(o.mapId, o)
+  return { byMap, ofPlace }
+}
+
+// Read the outlines of a project again (a map was saved, a place was made or moved). A later read wins over one still on its way.
+export async function refreshOutlines(id: string | null): Promise<void> {
+  if (!id) return
+  docs.clear()
+  const mine = ++asked
+  if (projectId !== id) { projectId = id; view = EMPTY; tell() }
+  try {
+    const rows = await listOutlines(id)
+    if (mine !== asked || projectId !== id) return
+    view = outlinesView(rows)
+    tell()
+  } catch {
+    // Nothing to draw: the tree and the map show no outlines until the next read.
+  }
+}
+
+// The project's outlines, read when another project is open or `key` changes (the places and their maps); several readers of one key read them once.
+let readFor = ''
+export function useOutlines(id: string | null, key = ''): OutlinesView {
+  const current = useSyncExternalStore(subscribe, () => view)
+  useEffect(() => {
+    const wanted = `${id ?? ''}\n${key}`
+    if (!id || (readFor === wanted && projectId === id)) return
+    readFor = wanted
+    void refreshOutlines(id)
+  }, [id, key])
+  return projectId === id ? current : EMPTY
+}
+
+export function __resetOutlinesForTests() {
+  projectId = null; view = EMPTY; asked = 0; readFor = ''
+  listeners.clear()
+  docs.clear()
+}
+
+// A map read whole for a popup's picture of it, kept until a map is saved (the outlines are read again then).
+const docs = new Map<string, Promise<MapDoc>>()
+export function cachedMap(id: string, mapId: string): Promise<MapDoc> {
+  const key = `${id}/${mapId}`
+  let doc = docs.get(key)
+  if (!doc) {
+    doc = getMap(id, mapId)
+    docs.set(key, doc)
+    doc.catch(() => docs.delete(key))
+  }
+  return doc
+}
+
+// An outline as a polyline in its own bounds, and those bounds.
+export function outlineRing(o: Pick<PlaceOutline, 'type' | 'points'>): { ring: Array<[number, number]>; box: Rect } {
+  const ring = flatten(o, 6).map(s => [s.x, s.y] as [number, number])
+  const xs = ring.map(p => p[0]), ys = ring.map(p => p[1])
+  return { ring, box: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } }
+}
+
+// An outline as an SVG path fitted (its shape kept, centred) in a box `size` across: the thumbnail of a place beside its name.
+export function thumbPath(o: Pick<PlaceOutline, 'type' | 'points'>, size: number, pad = 1.5): string {
+  const { ring, box } = outlineRing(o)
+  if (ring.length < 2) return ''
+  const w = Math.max(1e-6, box.x1 - box.x0), h = Math.max(1e-6, box.y1 - box.y0)
+  const k = (size - pad * 2) / Math.max(w, h)
+  const ox = (size - w * k) / 2, oy = (size - h * k) / 2
+  const at = ([x, y]: [number, number]) => `${round(ox + (x - box.x0) * k)} ${round(oy + (y - box.y0) * k)}`
+  return `M${ring.map(at).join('L')}${o.type === 'line' ? '' : 'Z'}`
+}
+const round = (n: number) => Math.round(n * 10) / 10
+
+// Where a place's own map sits inside its outline on the map it is in (until ST5 joins the two): the map's rectangle, its shape kept, fitted and centred
+// in the outline's bounds. A point (x, y) of the place's map is at (x0 + x * k, y0 + y * k) on the map it is in.
+export function placeFrame(o: Pick<PlaceOutline, 'type' | 'points'>, width: number, height: number): { x0: number; y0: number; k: number } {
+  const { box } = outlineRing(o)
+  const w = box.x1 - box.x0, h = box.y1 - box.y0
+  const k = Math.min(w / Math.max(1, width), h / Math.max(1, height))
+  return { x0: box.x0 + (w - width * k) / 2, y0: box.y0 + (h - height * k) / 2, k }
+}

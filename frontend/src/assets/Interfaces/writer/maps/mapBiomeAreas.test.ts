@@ -8,7 +8,7 @@ import {
 } from './mapBiomes'
 import { landHeight } from './mapHeights'
 import { HEIGHT_LIMIT, addBiomeShape, addLibraryShape, editPlace, editShape, hitItem, moveShapeOrder, placeOf, placesOf } from './mapItems'
-import { FEET_PER_METRE, LEVELS, MAP_LEVELS, defaultsFor, heightRangeOf, levelDef, levelsBelow, nextLevelDown } from './mapLevels'
+import { FEET_PER_METRE, LEVELS, MAP_LEVELS, defaultsFor, heightRangeOf, heldTo, levelDef, levelSizes, levelsBelow, nextLevelDown, sideCap } from './mapLevels'
 import { draftOf, toggleLayer, type MapDraft } from './mapModel'
 import { starterShapes } from './mapShapeSeed'
 import { UNITS, changeUnits, formatHeight, heightUnit, roundNice, unitsOf } from './mapUnits'
@@ -39,12 +39,31 @@ describe('the levels', () => {
   })
 
   it('give a new map its scale, base and size in either system', () => {
-    expect(defaultsFor('continental', 'metric')).toEqual({ cellSize: 25, unit: 'km', base: { biome: 'saltwater', height: -200 }, width: 64, height: 48 })
-    expect(defaultsFor('continental', 'imperial')).toMatchObject({ cellSize: 15, unit: 'mi', base: { biome: 'saltwater', height: Math.round(-200 * FEET_PER_METRE) } })
+    expect(defaultsFor('continental', 'metric')).toEqual({ cellSize: 2, unit: 'km', base: { biome: 'saltwater', height: -200 }, width: 800, height: 600 })
+    expect(defaultsFor('continental', 'imperial')).toMatchObject({ cellSize: 1, unit: 'mi', base: { biome: 'saltwater', height: Math.round(-200 * FEET_PER_METRE) } })
     expect(defaultsFor('interior', 'metric')).toMatchObject({ cellSize: 0.5, unit: 'm', base: { biome: 'wood', height: 0 } })
     expect(heightRangeOf('regional', 'metric')).toBe(2000)
     expect(heightRangeOf('regional', 'imperial')).toBeCloseTo(6561.7, 0)
     expect(heightRangeOf('galactic', 'metric')).toBe(0)
+  })
+
+  it('offer sizes from the level\'s range, held to the map they are inside (ST4)', () => {
+    expect(levelSizes('planetary')).toEqual([{ name: 'Small', width: 1200, height: 600 }, { name: 'Medium', width: 1800, height: 900 }, { name: 'Large', width: 2400, height: 1200 }])
+    expect(levelSizes('regional').map(s => s.width)).toEqual([400, 600, 800])
+    // Inside a 900-square map, the two larger sizes are held to 900 and offered once.
+    expect(levelSizes('planetary', 900)).toEqual([{ name: 'Small', width: 900, height: 450 }])
+    expect(heldTo(2400, 1200, 600)).toEqual({ width: 600, height: 300 })
+    expect(heldTo(40, 30, 600)).toEqual({ width: 40, height: 30 })
+    expect(sideCap({ width: 300, height: 500 }, 2400)).toBe(500)
+    expect(sideCap(null, 2400)).toBe(2400)
+  })
+
+  it('match the server\'s sizes and ranges (MAP_LEVEL_SIZES, MAP_LEVEL_RANGES in schema.py)', () => {
+    const text = schema()
+    for (const lv of LEVELS) {
+      expect(new RegExp(`MAP_LEVEL_SIZES[^}]*"${lv.id}": \\(${lv.size.width}, ${lv.size.height}\\)`).test(text), `${lv.id} size`).toBe(true)
+      expect(new RegExp(`MAP_LEVEL_RANGES[^}]*"${lv.id}": \\(${lv.range.min}, ${lv.range.max}\\)`).test(text), `${lv.id} range`).toBe(true)
+    }
   })
 
   it('match the server\'s level table (MAP_LEVEL_DEFAULTS in schema.py)', () => {

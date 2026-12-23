@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { MapDoc, OutlineNode, PlotNode } from '../../../../../api/types'
+import { accentColorCss } from '../../../../../theme/bookColors'
+import { CloseIcon, ExpandIcon, InfoIcon, PencilIcon, PinIcon, ScrollIcon, ShrinkIcon } from '../../../../icons'
+import { useBiomes } from '../../maps/mapBiomes'
+import { levelName } from '../../maps/mapLevels'
+import { drawMap } from '../../maps/mapRender'
+import { fitView } from '../../maps/mapView'
+import { MapViewer, type ViewerPlace } from '../../maps/MapViewer'
+import { cachedMap, outlineRing, placeFrame, useOutlines, type OutlinesView } from '../../maps/placeOutlines'
+import { ELEMENT_LABEL } from '../../plotElements'
+import { fieldGroups, isScrapField, textOf, valuesIn } from '../../plotFields'
+import { WorldConsole } from '../../plotParts'
+import { nodeLabel } from '../../plotTree'
+import { storyPoints } from '../../characters/story'
+import { itemsAtPlace } from '../../items/itemModel'
+import { useItemStore } from '../../items/itemStore'
+import { placeLevelName, settingPlaces, shownPlaceHue } from '../../settingLevels'
+import type { WriterWorkspace } from '../../useWriterWorkspace'
+import { glanceSay, placesIn, setHere } from './placeGlance'
+
+export type MapMode = 'scroll' | 'edit'
+
+// A place's map (or the Setting element's), filling the node pane (ST4). It always opens to be read (Scrollable): pointing at a place shows its popup,
+// which can be pinned; a click opens the place (the tree follows), a right-click opens its details in a drawer over the map. Editable mode is the map
+// editor (today's, until ST4b brings the shape tools). Go wide folds the tree to a strip.
+export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: {
+  w: WriterWorkspace
+  node: PlotNode
+  wide: boolean
+  onWide: (wide: boolean) => void
+  onPick: (id: string, fresh?: boolean) => void
+  // The node's details (NodePane's editor), for the drawer.
+  renderEdit: (node: PlotNode) => ReactNode
+}) {
+  const projectId = w.activeProjectId
+  const [mode, setMode] = useState<MapMode>('scroll')
+  const [drawer, setDrawer] = useState<string | null>(null)
+  const [pins, setPins] = useState<string[]>([])
+  const biomes = useBiomes(projectId).index
+  const byId = w.plotNodeById
+  const placesKey = settingPlaces(w.plotNodes).map(n => `${n.id}:${n.mapId ?? ''}:${n.parentId ?? ''}`).join(',')
+  const outlines = useOutlines(projectId, placesKey)
+  const [doc, setDoc] = useState<MapDoc | null>(null)
+  const [failed, setFailed] = useState(false)
+  // The map read when the pane opens and each time Editable mode is left (what was changed there is on it).
+  useEffect(() => {
+    if (mode !== 'scroll' || !projectId || !node.mapId) return
+    let live = true
+    setFailed(false)
+    cachedMap(projectId, node.mapId).then(d => { if (live) setDoc(d) }, () => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [projectId, node.mapId, mode, outlines])
+
+  const set = useMemo(() => setHere(w.outlineNodes, byId), [w.outlineNodes, byId])
+  const byMap = useMemo(() => new Map(settingPlaces(w.plotNodes).filter(n => n.mapId).map(n => [n.mapId!, n])), [w.plotNodes])
+  const places = useMemo<ViewerPlace[]>(() => (doc ? placesOn(doc, byMap, byId, set, outlines) : []), [doc, byMap, byId, set, outlines])
+  const placeById = useMemo(() => new Map(places.map(p => [p.id, p])), [places])
+  // The items kept at each place at the end of the story (an item's place is its outline on this map: "place:<map>/<shape>").
+  const { items } = useItemStore(projectId)
+  const points = useMemo(() => storyPoints(w.outlineNodes), [w.outlineNodes])
+  const kept = (p: ViewerPlace): string[] => (doc ? itemsAtPlace(items, points, `place:${doc.id}/${p.shape.id}`, null).map(h => h.item.name) : [])
+
+  const title = node.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(node)
+  const level = node.kind === 'place' ? placeLevelName(node) : doc ? levelName(doc.level) : ''
+  const shownDrawer = drawer ? byId.get(drawer) : undefined
+
+  if (!node.mapId) return null
+  const popup = (p: ViewerPlace, pinned: boolean) => (
+    <PlacePopup
+      w={w} place={byId.get(p.id)!} set={set.get(p.id) ?? []} kept={kept(p)} pinned={pinned}
+      onPin={() => setPins(prev => (prev.includes(p.id) ? prev.filter(x => x !== p.id) : [...prev, p.id]))}
+      onOpen={() => onPick(p.id)} onDetails={() => setDrawer(p.id)}
+    />
+  )
+  return (
+    <div className="bkMap">
+      <div className="bkMapHead">
+        <span className="bkGrow bkSoft">{level}{doc ? ` \u00b7 ${doc.width} \u00d7 ${doc.height} squares of ${doc.cellSize} ${doc.unit}` : ''}</span>
+        <button type="button" className="bkIcon" aria-pressed={wide} aria-label={wide ? 'Show the tree beside the map' : 'Go wide: fold the tree to a strip'} title={wide ? 'Show the tree' : 'Go wide'} onClick={() => onWide(!wide)}>
+          {wide ? <ShrinkIcon size={16} /> : <ExpandIcon size={16} />}
+        </button>
+        <button type="button" className="bkIcon" aria-pressed={drawer === node.id} aria-label={`Details of ${title}`} title="Details" onClick={() => setDrawer(drawer === node.id ? null : node.id)}><InfoIcon size={16} /></button>
+        <div className="bkSeg" role="group" aria-label="Read or change the map">
+          <button type="button" aria-pressed={mode === 'scroll'} onClick={() => setMode('scroll')}><ScrollIcon size={14} /> Scrollable</button>
+          <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setDrawer(null); setMode('edit') }}><PencilIcon size={14} /> Editable</button>
+        </div>
+      </div>
+      {mode === 'edit' ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div> : (
+        <div className="bkMapBody">
+          {failed ? <p className="bkNote" role="alert">The map could not be opened.</p>
+            : !doc ? <p className="bkNote">Opening the map…</p>
+            : (
+              <MapViewer
+                doc={doc} biomes={biomes} places={places}
+                popup={p => (pins.includes(p.id) ? null : popup(p, false))}
+                onOpen={id => onPick(id)} onMenu={id => setDrawer(id ?? node.id)}
+              />
+            )}
+          {pins.length > 0 && (
+            <div className="bkMapPins" role="group" aria-label="Pinned places">
+              {pins.map(id => placeById.get(id) && <div key={id} className="mapPop mapPop--pinned">{popup(placeById.get(id)!, true)}</div>)}
+            </div>
+          )}
+          {shownDrawer && (
+            <aside className="bkMapDrawer" aria-label={`Details of ${shownDrawer.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(shownDrawer)}`}>
+              <div className="bkMapDrawerHead">
+                <div className="bkGrow"><span className="bkLab">{shownDrawer.kind === 'place' ? `${placeLevelName(shownDrawer)} place` : 'Element'}</span><h4>{shownDrawer.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(shownDrawer)}</h4></div>
+                <button type="button" className="bkIcon" aria-label="Close the details" title="Close" onClick={() => setDrawer(null)}><CloseIcon size={16} /></button>
+              </div>
+              <div className="bkEdit">{renderEdit(shownDrawer)}</div>
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// The places on a map: each outline that opens a place's map, in the place's colour, with how much of the outline is set there and the places inside it
+// (their outlines on its own map, brought onto this one).
+export function placesOn(doc: MapDoc, byMap: Map<string, PlotNode>, byId: Map<string, PlotNode>, set: Map<string, OutlineNode[]>, outlines: OutlinesView): ViewerPlace[] {
+  const out: ViewerPlace[] = []
+  for (const shape of doc.shapes) {
+    const place = shape.outlineOf ? byMap.get(shape.outlineOf) : undefined
+    if (!place || shape.points.length < 2) continue
+    const own = outlines.byMap.get(shape.outlineOf!)
+    const inner: Array<Array<[number, number]>> = []
+    if (own && own.outlines.length > 0) {
+      const f = placeFrame(shape, own.width, own.height)
+      for (const o of own.outlines) inner.push(outlineRing(o).ring.map(([x, y]) => [f.x0 + x * f.k, f.y0 + y * f.k]))
+    }
+    out.push({ id: place.id, title: nodeLabel(place), shape, hue: accentColorCss(shownPlaceHue(place, byId)), scenes: set.get(place.id)?.length ?? 0, inner })
+  }
+  return out
+}
+
+// A place's popup: its level and name, a picture of its map, its description, keywords and values, the items kept there, where it is set, and buttons
+// to pin it, open it and open its details.
+function PlacePopup({ w, place, set, kept, pinned, onPin, onOpen, onDetails }: {
+  w: WriterWorkspace
+  place: PlotNode
+  set: OutlineNode[]
+  // The names of the items kept there.
+  kept: string[]
+  pinned: boolean
+  onPin: () => void
+  onOpen: () => void
+  onDetails: () => void
+}) {
+  const byId = w.plotNodeById
+  const label = nodeLabel(place)
+  const inside = placesIn(w.plotChildrenByParentId, place.id).length
+  const groups = fieldGroups(place, byId)
+  const values = Object.values(groups).flat()
+    .filter(f => !isScrapField(f.def))
+    .map(f => ({ name: f.def.name, said: valuesIn(w.plotNodes, place.id, f.def.id).map(v => textOf(v, byId).title.trim()).filter(Boolean) }))
+    .filter(f => f.said.length > 0)
+    .slice(0, 4)
+  return (
+    <div className="bkPlacePop" role="dialog" aria-label={label}>
+      <div className="bkPlacePopHead">
+        <div className="bkGrow"><span className="bkLab">{placeLevelName(place)} place</span><h5>{label}</h5></div>
+        <button type="button" className="bkIcon" aria-pressed={pinned} aria-label={pinned ? `Unpin ${label}` : `Pin ${label}`} title={pinned ? 'Unpin' : 'Pin'} onClick={onPin}>{pinned ? <CloseIcon size={14} /> : <PinIcon size={14} />}</button>
+      </div>
+      {place.mapId && w.activeProjectId && <MapThumb projectId={w.activeProjectId} mapId={place.mapId} label={label} />}
+      {place.body.trim() && <p className="bkPlacePopText">{place.body}</p>}
+      {place.keywords.length > 0 && <div className="bkChips">{place.keywords.map(k => <span key={k} className="bkChip">{k}</span>)}</div>}
+      {values.length > 0 && (
+        <dl className="bkPlacePopFields">{values.map(v => <div key={v.name}><dt>{v.name}</dt><dd>{v.said.join(', ')}</dd></div>)}</dl>
+      )}
+      <p className="bkSoft">{glanceSay(inside, set.length) || 'Nothing inside it or set here yet.'}</p>
+      {kept.length > 0 && <p className="bkPlacePopKept"><span className="bkLab">Kept here</span> {kept.slice(0, 4).join(', ')}{kept.length > 4 ? `, and ${kept.length - 4} more` : ''}</p>}
+      {set.length > 0 && <ul className="bkPlacePopSet">{set.slice(0, 3).map(n => <li key={n.id}>{n.title.trim() || `Untitled ${n.kind}`}</li>)}{set.length > 3 && <li>and {set.length - 3} more</li>}</ul>}
+      <div className="bkRow">
+        <button type="button" className="bkBtn" onClick={onOpen}>Open its map</button>
+        <button type="button" className="bkBtn" onClick={onDetails}><InfoIcon size={13} /> Details</button>
+      </div>
+    </div>
+  )
+}
+
+// A picture of a place's map, fitted in the popup.
+function MapThumb({ projectId, mapId, label }: { projectId: string; mapId: string; label: string }) {
+  const canvas = useRef<HTMLCanvasElement | null>(null)
+  const biomes = useBiomes(projectId).index
+  const [doc, setDoc] = useState<MapDoc | null>(null)
+  useEffect(() => {
+    let live = true
+    cachedMap(projectId, mapId).then(d => { if (live) setDoc(d) }, () => undefined)
+    return () => { live = false }
+  }, [projectId, mapId])
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d')
+    if (!doc || !ctx) return
+    const width = THUMB.width, height = THUMB.height, dpr = window.devicePixelRatio || 1
+    const ink = getComputedStyle(canvas.current!).color
+    drawMap(ctx, {
+      width, height, dpr, view: fitView(doc.width, doc.height, width, height, 4), draft: doc, biomes, showGrid: false, ink, selected: null, selectedNode: null,
+      pending: null, measure: null, legend: null,
+    })
+  }, [doc, biomes])
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+  return <canvas ref={canvas} className="bkPlacePopThumb" role="img" aria-label={`The map of ${label}`} width={THUMB.width * dpr} height={THUMB.height * dpr} style={{ width: THUMB.width, height: THUMB.height }} />
+}
+const THUMB = { width: 236, height: 110 }

@@ -87,6 +87,10 @@ describe('places as plotlines of Setting (SL5c)', () => {
   it('makes a place with + Place, and opens a place on its map with its plotpoints beside', async () => {
     render(<Editor start={places()} focused="geo" />)
     fireEvent.click(tile('Editor').getByRole('button', { name: /Place$/ }))
+    // A place's map opens to be read (ST4); Editable mode is the map editor.
+    const editable = await waitFor(() => tile('Editor').getByRole('button', { name: /Editable/ }))
+    expect(tile('Editor').getByRole('button', { name: /Scrollable/ })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(editable)
     await waitFor(() => expect(tile('Editor').getByText(/^the map of map-/)).toBeInTheDocument())
   })
 

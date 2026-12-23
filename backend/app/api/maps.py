@@ -24,7 +24,10 @@ from ..storage.schema import (
     MapKind,
     MapLayer,
     MapLevel,
+    MapShapePoint,
+    MapShapeType,
     MapUnits,
+    held_to,
     named_places,
     utcnow,
 )
@@ -100,6 +103,10 @@ def create_map(project_id: str, body: MapCreate, root: Path = Depends(get_storag
             raise HTTPException(status_code=422, detail=f"no map '{body.parentId}' to put this one in")
         siblings = [m for m in store.list_map_summaries(root, project_id) if m["parentId"] == body.parentId]
         level = body.level or LEVEL_OF_KIND[body.kind]
+        # No map is larger than the map it is inside (ST4): a new one is made to fit.
+        if body.parentId is not None:
+            parent = store.load_map(root, project_id, body.parentId)
+            body.width, body.height = held_to(body.width, body.height, max(parent.width, parent.height))
         doc = MapDoc(
             id=store.new_id("map"), title=body.title, kind=MAP_LEVEL_DEFAULTS[level].kind, level=level, mapFormat=MAP_FORMAT, units=body.units,
             parentId=body.parentId, order=max((m["order"] for m in siblings), default=-1) + 1,
@@ -152,6 +159,38 @@ def list_places(project_id: str, root: Path = Depends(get_storage_root)) -> list
     return sorted(out, key=lambda p: (p.path.lower(), p.key))
 
 
+class PlaceOutline(BaseModel):
+    """A place's outline on the map it is in (ST4): the shape, and the map it opens (the place's own)."""
+
+    shapeId: str
+    mapId: str
+    type: MapShapeType
+    points: list[MapShapePoint]
+
+
+class MapOutlines(BaseModel):
+    """A map at a glance (ST4): its size and level, and the outlines of the places on it."""
+
+    mapId: str
+    level: MapLevel
+    width: int
+    height: int
+    outlines: list[PlaceOutline]
+
+
+@router.get("/outlines/all", response_model=list[MapOutlines])
+def list_outlines(project_id: str, root: Path = Depends(get_storage_root)) -> list[MapOutlines]:
+    """Every map (not versions, nor floors) with the outlines of the places on it: the thumbnails of the Setting tree and the places inside places,
+    drawn faint on a map."""
+    out: list[MapOutlines] = []
+    for m in store.list_maps(root, project_id):
+        if m.versionOf or m.floor:
+            continue
+        outlines = [PlaceOutline(shapeId=s.id, mapId=s.outlineOf, type=s.type, points=s.points) for s in m.shapes if s.outlineOf and s.points]
+        out.append(MapOutlines(mapId=m.id, level=m.level, width=m.width, height=m.height, outlines=outlines))
+    return sorted(out, key=lambda o: o.mapId)
+
+
 @router.get("/{map_id}", response_model=MapDoc)
 def get_map(project_id: str, map_id: str, root: Path = Depends(get_storage_root)) -> MapDoc:
     return store.load_map(root, project_id, map_id)
@@ -200,6 +239,12 @@ def put_map(project_id: str, map_id: str, body: MapDoc, root: Path = Depends(get
             body.parentId = None
         if body.parentId is not None and (body.parentId not in parents or _is_inside(parents, body.parentId, map_id) or store.load_map(root, project_id, body.parentId).versionOf):
             raise HTTPException(status_code=422, detail="a map cannot be put inside itself or inside a map it holds")
+        # A map made larger cannot grow past the map it is inside (ST4; one that was larger before keeps its size).
+        if body.parentId is not None and (body.width, body.height) != (before.width, before.height):
+            above = store.load_map(root, project_id, body.parentId)
+            cap = max(above.width, above.height)
+            if max(body.width, body.height) > max(cap, max(before.width, before.height)):
+                raise HTTPException(status_code=422, detail=f"a map is no larger than the map it is inside ({cap} squares a side)")
         # A place opens maps that are there, and not this one.
         for item in [*body.symbols, *body.shapes]:
             item.mapIds = [m for m in item.mapIds if m in parents and m != map_id]

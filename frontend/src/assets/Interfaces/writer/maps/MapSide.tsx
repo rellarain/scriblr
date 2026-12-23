@@ -24,7 +24,7 @@ import { looksLikePlaceKey } from './placesStore'
 import type { ScenePlace } from './MapsConsole'
 import { LINE_PRESETS, LINE_STYLES, PATTERNS, REGION_PRESETS, SHAPE_WIDTH_RANGE, setAllSmooth, type Pen } from './mapShapes'
 import { biomeCounts, offeredBiomes, ownBiomeId, resolveBiome, saveOwnBiomes, type BiomesView } from './mapBiomes'
-import { LEVELS, defaultsFor, heightRangeOf, levelDef, levelsBelow, nextLevelDown } from './mapLevels'
+import { LEVELS, defaultsFor, heightRangeOf, levelDef, levelsBelow, nextLevelDown, sideCap } from './mapLevels'
 import { formatHeight, heightUnit, roundNice, unitsOf, type ConvertMode } from './mapUnits'
 import {
   LAYER_NAMES, MAP_TITLE_MAX, addLayer, moveLayer, removeLayer, renameLayer, resize, setScale, setTitle,
@@ -831,6 +831,8 @@ function MapFieldsPanel({ m, draft, points }: { m: Maps; draft: MapDraft; points
   const [asking, setAsking] = useState<MapUnits | null>(null)
   const units = draft.units ?? 'custom'
   const offeredUnits = unitsOf(units)
+  // No map grows larger than the map it is inside (ST4); one made larger before keeps its size.
+  const sideMost = Math.max(draft.width, draft.height, sideCap(m.maps.find(x => x.id === draft.parentId), MAP_MAX_SIDE))
   function chooseUnits(next: MapUnits) {
     if (next === units) return
     // Into custom, or out of it, nothing is converted: no question.
@@ -862,8 +864,8 @@ function MapFieldsPanel({ m, draft, points }: { m: Maps; draft: MapDraft; points
           </select>
         </Field>
         <div className="mapRow">
-          <Field label="Width" short><CommitNumber label="Width in cells" value={draft.width} min={1} max={MAP_MAX_SIDE} onCommit={w => m.apply(resize(draft, w, draft.height))} /></Field>
-          <Field label="Height" short><CommitNumber label="Height in cells" value={draft.height} min={1} max={MAP_MAX_SIDE} onCommit={h => m.apply(resize(draft, draft.width, h))} /></Field>
+          <Field label="Width" short><CommitNumber label="Width in cells" value={draft.width} min={1} max={sideMost} onCommit={w => m.apply(resize(draft, w, draft.height))} /></Field>
+          <Field label="Height" short><CommitNumber label="Height in cells" value={draft.height} min={1} max={sideMost} onCommit={h => m.apply(resize(draft, draft.width, h))} /></Field>
         </div>
         <Field label="Units">
           <select className="mapSelect" aria-label="Unit system of the map" value={asking ?? units} onChange={e => chooseUnits(e.target.value as MapUnits)}>

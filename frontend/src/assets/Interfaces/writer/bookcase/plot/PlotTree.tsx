@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
-import type { PlotElement, PlotNode, PlotNodeKind } from '../../../../../api/types'
+import type { PlaceOutline, PlotElement, PlotNode, PlotNodeKind } from '../../../../../api/types'
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, FlagIcon, GripIcon, LinkIcon, ListIcon, PinIcon, PlusIcon, SearchIcon, SortAzIcon, SwapIcon, type IconProps } from '../../../../icons'
 import { PlotLinkChips } from '../../PlotChipField'
 import { PresetPicker } from '../../PresetPicker'
@@ -9,12 +9,14 @@ import { isChoice } from '../../plotKinds'
 import { linksOf } from '../../plotLinks'
 import { mayAdd } from '../../plotParts'
 import { compareByTitle, nodeLabel, plotlinesUnder, shownKeywords } from '../../plotTree'
-import { isLine as takesLines, placeLevelName } from '../../settingLevels'
+import { thumbPath, useOutlines } from '../../maps/placeOutlines'
+import { isLine as takesLines, placeLevelName, settingPlaces } from '../../settingLevels'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { useRowDrag } from '../rowDrag'
 import { placesOf, relevantLines, type OutlineIndex } from './assigning'
 import { AssignSquare } from './assignTool'
+import { glanceSay, placesIn, setHere } from './placeGlance'
 import { nodeLook } from './plotLook'
 import { mayMoveTo } from './plotMove'
 
@@ -43,6 +45,9 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   onPoint: (lineId: string, pointId: string) => void
 }) {
   const [find, setFind] = useState('')
+  // A place's row at a glance (ST4): its outline on the map it is in, the places in it, and what is set there.
+  const outlines = useOutlines(w.activeProjectId, settingPlaces(w.plotNodes).map(n => `${n.id}:${n.mapId ?? ''}:${n.parentId ?? ''}`).join(','))
+  const setAt = useMemo(() => setHere(w.outlineNodes, w.plotNodeById), [w.outlineNodes, w.plotNodeById])
   const [folded, setFolded] = useStoredState<string[]>(`scriblr.writer.bookcase.plotFolds.${w.activeProjectId ?? ''}`, [])
   const [descs, setDescs] = useStoredState<boolean>('scriblr.writer.plotNavDescriptions', false)
   const [keys, setKeys] = useStoredState<boolean>('scriblr.writer.plotNavKeywords', false)
@@ -197,6 +202,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
         <div className="bkGrow">
           <button type="button" className="bkPName" aria-current={node.id === focused || undefined} title={isPoint ? valueHeader(node, byId).field : undefined} onClick={() => onPick(node.id)}>{label}</button>
           {node.kind === 'place' && <span className="bkPLevel">{placeLevelName(node)}</span>}
+          {node.kind === 'place' && <PlaceGlance node={node} outline={node.mapId ? outlines.ofPlace.get(node.mapId) : undefined} places={placesIn(children, node.id).length} set={setAt.get(node.id)?.length ?? 0} />}
           {flagged.has(node.id) && <span className="bkPFlag" role="img" aria-label="Has a revision flag" title="Has a revision flag"><FlagIcon size={12} /></span>}
           {descs && text.body.trim() !== '' && <p className="bkPSub">{text.body}</p>}
           {above(node) && (
@@ -289,5 +295,18 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
         {filtering && mine.length === 0 && elements.length === 0 && <p>Nothing matches.</p>}
       </div>
     </div>
+  )
+}
+
+// A place's outline, drawn small, and how many places are in it and what is set there.
+function PlaceGlance({ node, outline, places, set }: { node: PlotNode; outline: PlaceOutline | undefined; places: number; set: number }) {
+  const say = glanceSay(places, set)
+  const d = outline ? thumbPath(outline, 16) : ''
+  if (!d && !say) return null
+  return (
+    <span className="bkPGlance" title={say || undefined}>
+      {d && <svg className="bkPThumb" viewBox="0 0 16 16" width={16} height={16} role="img" aria-label={`The outline of ${nodeLabel(node)}`}><path d={d} /></svg>}
+      {say && <span>{say}</span>}
+    </span>
   )
 }

@@ -7,7 +7,7 @@ import { findItem, showsPoints, type ItemRef, type LegendEntry } from './mapItem
 import type { MapDraft } from './mapModel'
 import { resolveBiome, type BiomeIndex } from './mapBiomes'
 import { MAX_TINT, contoursOf, heightTint, keptWithHeights, mapHeightRange, shadePixels, type ContourSegment } from './mapHeights'
-import { flatten } from './mapShapes'
+import { boundsOf, flatten, meets, type Rect } from './mapShapes'
 import { hexToRgb, mapStyle, type MapThemeDef } from './mapThemes'
 import { GRID_MIN_ZOOM, type MapView } from './mapView'
 
@@ -131,7 +131,13 @@ function drawStarfield(ctx: CanvasRenderingContext2D, draft: MapDraft, view: Map
 
 // The land of a map: the base, then its biome shapes in their order, each in its biome's colour (a shape with no biome of its own changes only the height),
 // then the shading of the heights over it all, and the contour lines. In the Nations view the land is neutral and has no shading.
-export function drawLand(ctx: CanvasRenderingContext2D, draft: MapDraft, biomes: BiomeIndex, view: MapView, layerId: string, opts: { nations?: boolean; makeCanvas?: MakeCanvas; theme?: MapThemeDef } = {}) {
+// The part of a map that is on a canvas of a size, in cells (a little past it, so a stroke at the edge is drawn): what is outside it is not drawn (ST4).
+export function visibleCells(view: MapView, width: number, height: number): Rect {
+  const pad = 2 / Math.max(view.zoom, 1e-6)
+  return { x0: -view.x / view.zoom - pad, y0: -view.y / view.zoom - pad, x1: (width - view.x) / view.zoom + pad, y1: (height - view.y) / view.zoom + pad }
+}
+
+export function drawLand(ctx: CanvasRenderingContext2D, draft: MapDraft, biomes: BiomeIndex, view: MapView, layerId: string, opts: { nations?: boolean; makeCanvas?: MakeCanvas; theme?: MapThemeDef; visible?: Rect } = {}) {
   const w = draft.width * view.zoom, h = draft.height * view.zoom
   const colourOf = (id: string) => {
     const b = resolveBiome(biomes, id)
@@ -146,6 +152,7 @@ export function drawLand(ctx: CanvasRenderingContext2D, draft: MapDraft, biomes:
   if (space) drawStarfield(ctx, draft, view, opts.theme ?? mapStyle(draft.level))
   for (const s of draft.shapes) {
     if (s.type !== 'biome' || s.layerId !== layerId || !s.biome) continue
+    if (opts.visible && !meets(boundsOf(s), opts.visible)) continue
     const b = resolveBiome(biomes, s.biome)
     drawBiomeShape(ctx, s, view, colourOf(s.biome), 0, space && b.group === 'star' ? starGlow(b.color) : undefined)
   }
@@ -189,6 +196,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)
   const w = draft.width * view.zoom, h = draft.height * view.zoom
+  const visible = visibleCells(view, width, height)
 
   // The layers, bottom to top. A hidden biomes layer leaves a faint wash so the map's size still shows.
   ctx.save()
@@ -199,7 +207,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
   for (const layer of draft.layers) {
     if (layer.visible) shownLayers.add(layer.id)
     if (layer.kind === 'terrain') {
-      if (layer.visible) drawLand(ctx, draft, o.biomes, view, layer.id, { nations: o.nations, makeCanvas: o.makeCanvas, theme })
+      if (layer.visible) drawLand(ctx, draft, o.biomes, view, layer.id, { nations: o.nations, makeCanvas: o.makeCanvas, theme, visible })
       else {
         ctx.save()
         ctx.globalAlpha = 0.08
@@ -208,14 +216,14 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
         ctx.restore()
       }
     } else if ((layer.kind === 'shapes' || layer.kind === 'symbols') && layer.visible) {
-      for (const sh of draft.shapes) if (sh.layerId === layer.id && sh.type !== 'biome') drawShape(ctx, sh, view, theme, o.nations)
+      for (const sh of draft.shapes) if (sh.layerId === layer.id && sh.type !== 'biome' && meets(boundsOf(sh), visible)) drawShape(ctx, sh, view, theme, o.nations)
     } else if (layer.kind === 'labels' && layer.visible) {
       for (const l of draft.labels) if (l.layerId === layer.id) drawLabel(ctx, l, view, theme)
     }
   }
   // The names of the areas that are places, over everything on the map.
   for (const sh of draft.shapes) {
-    if (sh.type === 'line' || !sh.name || !shownLayers.has(sh.layerId)) continue
+    if (sh.type === 'line' || !sh.name || !shownLayers.has(sh.layerId) || !meets(boundsOf(sh), visible)) continue
     // A marker's name is under it (its picture stays clear); an area's at its middle.
     if (sh.style === 'halo') drawPlaceName(ctx, sh.name, sh, view, theme)
     else drawAreaName(ctx, sh.name, flatten(sh), view, theme)

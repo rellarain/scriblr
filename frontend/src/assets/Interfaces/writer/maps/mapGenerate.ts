@@ -250,15 +250,24 @@ const pointsOf = (ring: XY[], smooth: boolean) => ring.map(p => ({ x: round2(p.x
 
 // ---- the map ----
 
+// A number to two significant figures (1875 is 1900, 56.25 is 56).
+function twoFigures(n: number): number {
+  if (!(n > 0)) return n
+  const step = 10 ** (Math.floor(Math.log10(n)) - 1)
+  return Number((Math.round(n / step) * step).toPrecision(2))
+}
+
 // What a generated map is made with: the request that makes it (its level, size, units and a base of saltwater) and its title.
 export function generatedCreate(s: GenerateSettings, units: MapUnits): MapCreate {
   const size = GEN_SIZES.find(z => z.id === s.size) ?? GEN_SIZES[1]
   const d = defaultsFor(s.level, units === 'imperial' ? 'imperial' : 'metric')
   const def = levelDef(s.level)
   const depth = Math.min(def.baseHeight, -def.heightRange * 0.1)
+  // A generated map keeps its own few squares: each square is made larger, so it covers the ground a new map of its level covers (ST4).
+  const cell = twoFigures(d.cellSize * d.width / size.width)
   return {
     title: `Generated map (${s.seed.trim() || 'no seed'})`.slice(0, MAP_TITLE_MAX), level: s.level, units, width: size.width, height: size.height,
-    cellSize: d.cellSize, unit: units === 'custom' ? 'paces' : d.unit, base: { biome: SEA, height: Math.round(depth * (units === 'imperial' ? FEET_PER_METRE : 1)) },
+    cellSize: cell, unit: units === 'custom' ? 'paces' : d.unit, base: { biome: SEA, height: Math.round(depth * (units === 'imperial' ? FEET_PER_METRE : 1)) },
   }
 }
 

@@ -1,13 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
 import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
 import { pointerEvent } from '../../../../../test/tileDrag'
 import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
-import type { PlotNode } from '../../../../../api/types'
+import type { MapDoc, MapShape, PlotNode } from '../../../../../api/types'
+import { __resetOutlinesForTests } from '../../maps/placeOutlines'
+import { __resetItemsForTests } from '../../items/itemStore'
+import { newItem } from '../../../../../designSystem/mockItems'
 import { AssignProvider, dropClass, useAssigning } from './assignTool'
 import PlotTile from './PlotTile'
+import { fitView } from '../../maps/mapView'
 
 // The Plot tile on the real workspace, with two places of an outline beside it to drop on.
 
@@ -40,7 +44,7 @@ const rows = () => [...document.querySelectorAll<HTMLElement>('.bkPRow')].map(r 
 const point = (id: string) => w.plotNodeById.get(id)!
 const square = (title: string) => screen.getAllByRole('button', { name: new RegExp(`^${title}: assigned to`) })[0]
 
-beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests() })
+beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); __resetOutlinesForTests(); __resetItemsForTests() })
 
 describe('the tree', () => {
   it('has the writer\u2019s plots first and the elements under them, with how often each plotline and plotpoint is assigned', async () => {
@@ -208,5 +212,96 @@ describe('Threads', () => {
     expect(w.activeChapterId).toBe('c2')
     expect(w.focusedPlotNodeId).toBe('heist')
     expect(screen.getByLabelText('Search the plot')).toBeTruthy()
+  })
+})
+
+describe('a place\u2019s map (ST4)', () => {
+  const vale: MapShape = {
+    id: 'sh_vale', layerId: 'shapes', type: 'region', name: 'Tarrow Vale', mapIds: ['map_vale'], outlineOf: 'map_vale', width: 0.2,
+    points: [[2, 2], [12, 2], [12, 10], [2, 10]].map(([x, y]) => ({ x, y, smooth: false, hx: null, hy: null })),
+  } as MapShape
+  const doc = (id: string, title: string, level: MapDoc['level'], shapes: MapShape[] = []): MapDoc => ({
+    schemaVersion: 2, id, title, level, mapFormat: 3, base: { biome: 'plain', height: 0 }, units: 'metric', parentId: null, order: 0, width: 40, height: 30,
+    cellSize: 2, unit: 'km', pace: null, layers: [{ id: 'shapes', name: 'Regions and lines', kind: 'shapes', visible: true, locked: false }],
+    labels: [], shapes, scaleBar: true, compass: true, legend: false, updatedAt: 'x',
+  })
+  const MAPS: Record<string, MapDoc> = { map_kesh: doc('map_kesh', 'Kesh', 'continental', [vale]), map_vale: doc('map_vale', 'Tarrow Vale', 'regional') }
+  const PLACES = [
+    plotNode('kesh', 'place', null, 'Kesh', { level: 'continental', mapId: 'map_kesh', body: 'Salt flats and a harbour.' }),
+    plotNode('vale', 'place', 'kesh', 'Tarrow Vale', { level: 'regional', mapId: 'map_vale', keywords: ['mill'] }),
+  ]
+  async function openPlaces() {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const outline = OUTLINE.map(n => (n.id === 's1' ? { ...n, placeIds: ['vale'] } : n))
+    standInBackend({ p1: { index: projectIndex('p1', 'First'), outline, plot: [...PLOT, ...PLACES] } }, path => {
+      if (path === '/projects/p1/maps/outlines/all') return Object.values(MAPS).map(m => ({ mapId: m.id, level: m.level, width: m.width, height: m.height, outlines: m.shapes.map(sh => ({ shapeId: sh.id, mapId: sh.outlineOf, type: sh.type, points: sh.points })) }))
+      if (path === '/projects/p1/items/all') return [{ ...newItem('itm-mill', { name: 'The millstone' }, 0), holdings: [{ id: 'h1', holders: ['place:map_kesh/sh_vale'], at: '', note: '', amount: null }] }]
+      const one = /^\/projects\/p1\/maps\/(map_\w+)$/.exec(path)
+      return one ? MAPS[one[1]] : undefined
+    })
+    render(<Harness />)
+    await waitFor(() => expect(w.projects).toHaveLength(1))
+    await act(async () => { await w.openProject('p1') })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Kesh' }))
+    await screen.findByRole('img', { name: 'Kesh, a map 40 by 30 squares, with 1 place on it' })
+    return user
+  }
+  const pane = () => within(document.querySelector<HTMLElement>('.bkPane--node')!)
+
+  it('opens a place\u2019s map to be read, with its level and size, and the tree says what is in each place at a glance', async () => {
+    await openPlaces()
+    expect(pane().getByText('Continental \u00b7 40 \u00d7 30 squares of 2 km')).toBeTruthy()
+    expect(pane().getByRole('button', { name: /Scrollable/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(row('kesh')!).getByText('1 place, 1 set here')).toBeTruthy()
+    expect(within(row('vale')!).getByText('1 set here')).toBeTruthy()
+    expect(within(row('vale')!).getByRole('img', { name: 'The outline of Tarrow Vale' })).toBeTruthy()
+  })
+
+  it('goes wide, folding the tree to a strip, and brings it back', async () => {
+    const user = await openPlaces()
+    await user.click(pane().getByRole('button', { name: 'Go wide: fold the tree to a strip' }))
+    expect(screen.queryByLabelText('Search the plot')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show the tree' }))
+    expect(screen.getByLabelText('Search the plot')).toBeTruthy()
+  })
+
+  it('opens the map\u2019s details in a drawer over it, and closes it', async () => {
+    const user = await openPlaces()
+    await user.click(pane().getByRole('button', { name: 'Details of Kesh' }))
+    const drawer = screen.getByRole('complementary', { name: 'Details of Kesh' })
+    expect(within(drawer).getByDisplayValue('Salt flats and a harbour.')).toBeTruthy()
+    await user.click(within(drawer).getByRole('button', { name: 'Close the details' }))
+    expect(screen.queryByRole('complementary', { name: 'Details of Kesh' })).toBeNull()
+  })
+
+  it('opens a place pointed at on the map, the tree following', async () => {
+    await openPlaces()
+    const canvas = screen.getByRole('img', { name: /Kesh, a map/ })
+    // The viewer's fallback size is 800 by 520 in jsdom: the vale's outline, 2 to 12 squares across, is near the middle of the map's left half.
+    const view = fitView(40, 30, 800, 520)
+    const at = { clientX: view.x + 6 * view.zoom, clientY: view.y + 6 * view.zoom }
+    act(() => { fireEvent(canvas, pointerEvent('pointerdown', at)) })
+    act(() => { fireEvent(canvas, pointerEvent('pointerup', at)) })
+    expect(w.focusedPlotNodeId).toBe('vale')
+    await screen.findByRole('img', { name: 'Tarrow Vale, a map 40 by 30 squares' })
+  })
+
+  it('shows a place\u2019s popup with what is said of it, the items kept there and where it is set, and pins it', async () => {
+    const user = await openPlaces()
+    const canvas = screen.getByRole('img', { name: /Kesh, a map/ })
+    const view = fitView(40, 30, 800, 520)
+    act(() => { fireEvent(canvas, pointerEvent('pointermove', { clientX: view.x + 6 * view.zoom, clientY: view.y + 6 * view.zoom })) })
+    const pop = await screen.findByRole('dialog', { name: 'Tarrow Vale' })
+    expect(within(pop).getByText('Regional place')).toBeTruthy()
+    expect(within(pop).getByText('mill')).toBeTruthy()
+    await waitFor(() => expect(within(pop).getByText(/The millstone/)).toBeTruthy())
+    expect(within(pop).getByText('1 set here')).toBeTruthy()
+    expect(within(pop).getByText('The door')).toBeTruthy()
+    await user.click(within(pop).getByRole('button', { name: 'Pin Tarrow Vale' }))
+    const pinned = within(screen.getByRole('group', { name: 'Pinned places' }))
+    expect(pinned.getByRole('dialog', { name: 'Tarrow Vale' })).toBeTruthy()
+    await user.click(pinned.getByRole('button', { name: 'Unpin Tarrow Vale' }))
+    expect(screen.queryByRole('group', { name: 'Pinned places' })).toBeNull()
   })
 })

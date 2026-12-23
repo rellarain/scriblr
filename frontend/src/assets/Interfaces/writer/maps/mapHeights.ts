@@ -8,7 +8,8 @@ import { allRings, type XY } from './mapOutline'
 // unless it is lowered there: a biome of land (not water) drawn over a height below sea level comes up to sea level first, so an island drawn on the ocean
 // is an island, and a forest drawn over a mountain keeps the mountain's height. A shape with no biome of its own only changes the height.
 //
-// The heights are worked out on a grid of samples (up to four a cell, about a million at most), cached per draft, and give the shading (lighter higher,
+// The heights are worked out on a grid of samples (up to four a cell, about a million at most: a map larger than a thousand cells a side has fewer samples
+// than cells, ST4), cached per set of land shapes, and give the shading (lighter higher,
 // darker lower), the relief (light from the upper left), the contour lines and the readout under the pointer. All of it is pure, so it is tested in node.
 
 // The height of land under a shape at its full weight (a plateau with no slope): the rule the grid applies at each sample.
@@ -45,7 +46,8 @@ export function mapHeightRange(draft: Pick<MapDoc, 'level' | 'units' | 'heightRa
 }
 
 export interface HeightGrid {
-  // Samples across and down, samples a cell, and the heights row by row (sample (i, j) is at ((i + 0.5) / s, (j + 0.5) / s) in cells).
+  // Samples across and down, samples a cell (below 1 on a map of more than a million cells), and the heights row by row (sample (i, j) is at
+  // ((i + 0.5) / s, (j + 0.5) / s) in cells).
   w: number; h: number; s: number
   data: Float32Array
   min: number; max: number
@@ -54,8 +56,14 @@ export interface HeightGrid {
 export const MAX_SAMPLES = 1_000_000
 
 export function samplesPerCell(width: number, height: number): number {
-  return Math.max(1, Math.min(4, Math.floor(Math.sqrt(MAX_SAMPLES / Math.max(1, width * height)))))
+  const fit = Math.sqrt(MAX_SAMPLES / Math.max(1, width * height))
+  // A map of more cells than samples: a sample covers several cells (2400 a side: about 2.4 cells a sample).
+  if (fit < 1) return fit
+  return Math.max(1, Math.min(4, Math.floor(fit)))
 }
+
+// How many samples a map's grid has across and down.
+export const samplesAcross = (cells: number, s: number): number => Math.max(1, Math.round(cells * s))
 
 // The samples inside the rings of a shape (even-odd: a hole is out, another piece in), in the box of samples they cover.
 interface Mask { x0: number; y0: number; w: number; h: number; inside: Uint8Array }
@@ -117,7 +125,7 @@ function distances(m: Mask): { dist: Float32Array; max: number } {
 export function buildHeights(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'layers' | 'level' | 'units' | 'heightRange'>, biomes: BiomeIndex): HeightGrid | null {
   if (mapHeightRange(draft) <= 0) return null
   const s = samplesPerCell(draft.width, draft.height)
-  const W = draft.width * s, H = draft.height * s
+  const W = samplesAcross(draft.width, s), H = samplesAcross(draft.height, s)
   const data = new Float32Array(W * H).fill(draft.base.height)
   const land = new Set(draft.layers.filter(l => l.kind === 'terrain').map(l => l.id))
   for (const shape of draft.shapes) {
@@ -253,10 +261,18 @@ export function contourLines(grid: HeightGrid, step: number): ContourSegment[] {
   return out
 }
 
-// ---- the cache: one set of heights per draft (rebuilt when the land or the biomes change) ----
+// ---- the cache: one set of heights per set of land shapes (rebuilt when the land or the biomes change, not when a line or a region moves) ----
 
-interface Cached { key: string; biomes: BiomeIndex; grid: HeightGrid | null; contours?: ContourSegment[]; shade?: Map<string, unknown> }
+interface Cached { key: string; biomes: BiomeIndex; land: MapShape[]; grid: HeightGrid | null; contours?: ContourSegment[]; shade?: Map<string, unknown> }
 const cache = new WeakMap<MapShape[], Cached>()
+// The last few sets of heights by their land shapes: a draft with another array of shapes (a line dragged) and the same land finds its heights here.
+const recent: Cached[] = []
+const RECENT = 8
+const landOf = (draft: Pick<MapDoc, 'shapes' | 'layers'>): MapShape[] => {
+  const land = new Set(draft.layers.filter(l => l.kind === 'terrain').map(l => l.id))
+  return draft.shapes.filter(s => s.type === 'biome' && land.has(s.layerId))
+}
+const sameShapes = (a: MapShape[], b: MapShape[]) => a.length === b.length && a.every((s, i) => s === b[i])
 
 const keyOf = (d: Pick<MapDoc, 'width' | 'height' | 'base' | 'layers' | 'level' | 'units' | 'heightRange'>) =>
   `${d.width}x${d.height}|${d.base.biome}|${d.base.height}|${d.level}|${d.units}|${d.heightRange ?? ''}|${d.layers.filter(l => l.kind === 'terrain').map(l => l.id).join(',')}`
@@ -265,8 +281,13 @@ function cached(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'la
   const key = keyOf(draft)
   const hit = cache.get(draft.shapes)
   if (hit && hit.key === key && hit.biomes === biomes) return hit
-  const fresh: Cached = { key, biomes, grid: buildHeights(draft, biomes) }
+  const land = landOf(draft)
+  const same = recent.find(c => c.key === key && c.biomes === biomes && sameShapes(c.land, land))
+  if (same) { cache.set(draft.shapes, same); return same }
+  const fresh: Cached = { key, biomes, land, grid: buildHeights(draft, biomes) }
   cache.set(draft.shapes, fresh)
+  recent.unshift(fresh)
+  if (recent.length > RECENT) recent.pop()
   return fresh
 }
 
