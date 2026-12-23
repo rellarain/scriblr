@@ -12,6 +12,15 @@ export function requestOpen(request: OpenRequest): void {
   window.dispatchEvent(new Event(SCHEDULE_OPEN))
 }
 
+/** Said on the window when a timed exercise started from the Schedule has been kept: its time is marked done there. */
+export const SCHEDULE_MARK = 'scriblr:schedule-mark'
+export interface MarkRequest { projectId: string; itemId: string; due: string }
+export const requestMark = (mark: MarkRequest): void => { window.dispatchEvent(new CustomEvent<MarkRequest>(SCHEDULE_MARK, { detail: mark })) }
+
+/** Said on the window to bring the Schedule's timeline into focus (Project settings' plan, which is set up there; roadmap GS9). */
+export const SCHEDULE_TIMELINE = 'scriblr:schedule-timeline'
+export const requestTimeline = (): void => { window.dispatchEvent(new Event(SCHEDULE_TIMELINE)) }
+
 /** The request waiting, taken (so only one tile opens it). */
 export function takeOpen(): OpenRequest | null {
   const r = pending

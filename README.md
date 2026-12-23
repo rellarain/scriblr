@@ -73,7 +73,7 @@ frontend/
 │   ├── settings/ theme/          # the settings store (backend-backed, cached in localStorage) and the time-of-day theme engine
 │   ├── dictionary/               # the dictionary store, edited in AUI > Configuration > Dictionary
 │   ├── designSystem/             # the preview app that generates docs/design-system
-│   ├── schedule/global/          # the global Schedule's tile (GS6, GS7; in the Writer behind SCHEDULE_V2 until GS9): the board, the grids, the creator, the timeline in focus (timelineLayout, planEdits) with the phase editor and the measured-goal builder (projectFacts), the banner; Plan today, Wrap up and the Weekly review (Rituals), the top bar's reminder (ScheduleReminder; GS8)
+│   ├── schedule/global/          # the global Schedule's tile (GS6 to GS9; the Writer's since GS9, `SCHEDULE_V2` on unless VITE_SCHEDULE_V2=0): the board, the grids, the creator, the timeline in focus (timelineLayout, planEdits) with the phase editor and the measured-goal builder (projectFacts), the banner; Plan today, Wrap up and the Weekly review (Rituals), the top bar's reminder (ScheduleReminder; GS8)
 │   ├── lib/                       # pure helpers (nodeKeys, ...) with unit tests
 │   │   ├── schedule/              # the global Schedule's engine (GS5, GS8): repeats, a day's items, phase spans and estimates, measured goals, expected times, the pledge, tracking
 │   └── test/                      # shared test setup and helpers (setup.ts, mockFetch.ts, makeWorkspace.ts, workspaceBackend.ts)
@@ -404,7 +404,10 @@ which Portfolio calls when the course is complete).
   in minutes, and **occurrences** (done, started, skipped or moved). A bad entry is dropped on its own and what one part says of another is put right
   (`tidy`). The writer's **pledge**, **library** and **own items** are in `project-templates.json` (`WriterSchedule`). `storage/schedule_rules.py`
   brings the older planner in (B9's lists by what they hold, sessions to routines and tasks, passes to revision phases, word goals into phases,
-  phases that ran at the same time into stacks side by side); it runs when the Writer switches over (GS9, file version 13).
+  phases that ran at the same time into stacks side by side). Since GS9 (file version 13) it runs when a file older than 13 is read
+  (`upgrade_on_read`): the plan is brought in once, the file is written back as 13 and kept as it was in `project.json.v12.bak`, and what the planner
+  held to use again (session templates, lists to reuse, phase kinds) goes to the writer's library. A planner that held nothing leaves the file as it
+  is until its next save. The planner itself stays in the file, untouched.
 - **Scrap** — `ScrapRegistry`: any `moment` node removed from the outline
   that had existing draft content becomes a `ScrapEntry` (captures its
   last-known chapter/book ancestry) instead of silently vanishing; it can
@@ -787,8 +790,8 @@ mounted it; it remains in git history.
 
 - **`WUI.tsx`** (`writer/` subfolder) — the Writer: a **bookcase** of project shelves (`docs/requirements/wui-v1.md`, The Writer as a bookcase; code in
   `writer/bookcase/`, styles `bookcase.scss` and one sheet per part, classes `.bk*`). One screen: the Schedule at the left, a shelf for each project
-  stacked at the right, and at the far right a rail with **Help** and the **writer's settings** (`WriterSettings.tsx`: the pen name and the project
-  templates), each a one-column console beside the shelves. `frame.ts` works out where everything stands; a project opens by its shelf growing over the
+  stacked at the right, and at the far right a rail with **Help** and the **writer's settings** (`WriterSettings.tsx`: the pen name, the pledge and the library
+  (`WriterSchedule.tsx`), and the project templates), each a one-column console beside the shelves. `frame.ts` works out where everything stands; a project opens by its shelf growing over the
   bookcase while the others slide away. The workspace hook `useWriterWorkspace.ts` holds the projects, the open project's outline, plot and settings,
   their autosave and their Undo; what is chosen in the outline (`pickedId`) is kept per project.
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
@@ -797,10 +800,13 @@ mounted it; it remains in git history.
     `useArrangement.ts`), search, Save with Undo and Redo of what was last worked in (`ShelfSave.tsx`), Close, and the stage with five tiles
     (`ShelfTiles.tsx` over `columns.ts`): out or hidden (a button in the left rail). A tile has everything it has at any width (no mini or max): a column is at
     least 240 wide, and narrow, a tile's two parts go one under the other (container queries on `.bkTileBody`).
-  - **Schedule** (`schedule/`, over `usePlanDesk.ts`): the sessions of a week or a month, each plan's **checklists** (which take in what milestones,
-    processes and exercises were), routines, goals and the activity; with a project open, all of it for that project, in a column. Plans are shared by every
-    part that shows them (`writer/schedule/planStore.ts`). **Timed writing exercises** (`Exercise.tsx`): a clean page with the prompt, a countdown and a
-    word count; the text becomes a Scratchpad note.
+  - **Schedule**: the global Schedule's tile (`schedule/global/ScheduleTile.tsx`, below): every project's plan with none open, the open project's in a
+    column beside it. The **writer's settings** hold the **pledge** (hours a day, a week or a month, pledged times, each project's share) and the
+    **library** (processes and checklists, routines and exercises, eventual tasks, phases; kept from the Schedule with the library button on an opened
+    item or phase, renamed, taken out, or copied into a project's plan: `libraryEdits.ts`). Both copies of the data follow each other's saves
+    (`useScheduleData(…, follow)`). **Timed writing exercises** (`Exercise.tsx`): a clean page with the prompt, a countdown and a word count; the text
+    becomes a Scratchpad note, and one started from the Schedule is marked done there when it is kept. (The bookcase's old Schedule, `schedule/` over
+    `usePlanDesk.ts`, shows only with `VITE_SCHEDULE_V2=0`, until GS12.)
   - **Plot** (`plot/`): the tree (the writer's own categories first, then the six elements, each with the admin's categories and the writer's own, their
     subcategories, clusters and plotlines), the chosen node open to change beside it (under it when narrow), and **Threads**, the
     plotlines as rows across a book's chapters, with the quiet stretches marked. The **square** on a plotline or a plotpoint says how many places it is
@@ -824,7 +830,8 @@ mounted it; it remains in git history.
   - **Scratchpad** (`scratch/`): notes (`/notes`), the revisions still to do on the text, the plot and the outline, and the texts whose row was taken out
     of the outline; a note is made into a checklist item, an outline node, a plotpoint, text or a revision (`MakeInto.tsx`).
   - **Project settings** (`settings/`): one page: details, the outline's levels (`Levels.tsx` over `POST /outline/levels/{kind}/off`, which moves what is in
-    a level up), places to sort, the plan (phases, checklists, routines, goals, sessions), formatting, time systems, revision passes, analytics
+    a level up), places to sort, the plan (a pointer: the plan is set up on the Schedule's timeline, and **Show the plan** brings it into focus),
+    formatting, time systems, analytics
     (`writer/shelf/ShelfAnalytics.tsx`), history (`writer/history/HistoryTab.tsx`), export (`writer/draft/ExportTool.tsx`) and delete.
   - **Search** (`search/`, Ctrl+Shift+F): the plot, the outline, the text and the notes in one box.
   - **Held back** until readers are real (`V2_FEATURES` in `features.ts`): publishing a book or a chapter (`writer/outline/BookPublish.tsx`,

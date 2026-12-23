@@ -3,14 +3,26 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  getPlan, getWriterSchedule, putLibrary, putOwn, putPlan, putPledge, type LibraryEntry, type OwnPlan, type Pledge, type SchedulePlan, type WriterSchedule,
+  emptyPlan, getPlan, getWriterSchedule, putLibrary, putOwn, putPlan, putPledge, type LibraryEntry, type OwnPlan, type Pledge, type SchedulePlan, type WriterSchedule,
 } from '../../api/scheduleApi'
 import type { ProjectRef } from './board'
 
 export type Status = 'loading' | 'ready' | 'error'
 const SAVE_AFTER_MS = 600
-/** Said on the window when the Schedule has saved a change (what reads the plans elsewhere, such as the top bar's reminder, reads them again). */
+/** Said on the window when the Schedule has saved a change (what reads the plans elsewhere, such as the top bar's reminder, reads them again);
+ * `detail.from` names the copy of the data that saved it. */
 export const SCHEDULE_SAVED = 'scriblr:schedule-saved'
+export interface SavedDetail { from: string }
+
+// What came back is taken for a plan, or the writer's, only when it is one (an older backend, or a stand-in, answers otherwise).
+const asPlan = (p: unknown): SchedulePlan => {
+  const q = p as Partial<SchedulePlan> | null
+  return q && Array.isArray(q.phases) && Array.isArray(q.items) ? { ...emptyPlan(), ...q } as SchedulePlan : emptyPlan()
+}
+const asWriter = (w: unknown): WriterSchedule | null => {
+  const q = w as Partial<WriterSchedule> | null
+  return q && q.pledge && q.own && Array.isArray(q.own.items) && Array.isArray(q.library) ? q as WriterSchedule : null
+}
 
 export interface ScheduleData {
   status: Status
@@ -24,14 +36,46 @@ export interface ScheduleData {
   flush: () => void
 }
 
-/** `reload`: read everything again when it changes. */
-export function useScheduleData(projects: ProjectRef[], reload = 0): ScheduleData {
+let copies = 0
+
+/** `reload`: read everything again when it changes. `follow`: read it again, quietly, when another copy (the Writer's settings, or the
+ * Schedule's tile) has saved a change, keeping here what is still waiting to be saved. */
+export function useScheduleData(projects: Array<Pick<ProjectRef, 'id'>>, reload = 0, follow = false): ScheduleData {
   const ids = useMemo(() => projects.map(p => p.id).join('|'), [projects])
   const [status, setStatus] = useState<Status>('loading')
   const [plans, setPlans] = useState<Record<string, SchedulePlan>>({})
   const [writer, setWriter] = useState<WriterSchedule | null>(null)
   const waiting = useRef(new Map<string, () => Promise<unknown>>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [me] = useState(() => `copy${(copies += 1)}`)
+
+  useEffect(() => {
+    if (!follow) return undefined
+    let live = true
+    const again = (e: Event) => {
+      if ((e as CustomEvent<SavedDetail | undefined>).detail?.from === me) return
+      const list = ids ? ids.split('|') : []
+      Promise.all([getWriterSchedule(), ...list.map(id => getPlan(id).then(plan => [id, plan] as const))])
+        .then(([w, ...got]) => {
+          if (!live) return
+          const keep = waiting.current, fresh = asWriter(w)
+          if (fresh) {
+            setWriter(now => (now ? {
+              pledge: keep.has('writer:pledge') ? now.pledge : fresh.pledge,
+              library: keep.has('writer:library') ? now.library : fresh.library,
+              own: keep.has('writer:own') ? now.own : fresh.own,
+            } : fresh))
+          }
+          setPlans(now => {
+            const next = { ...now }
+            for (const [id, plan] of got as Array<readonly [string, unknown]>) if (!keep.has(`plan:${id}`)) next[id] = asPlan(plan)
+            return next
+          })
+        }, () => {})
+    }
+    window.addEventListener(SCHEDULE_SAVED, again)
+    return () => { live = false; window.removeEventListener(SCHEDULE_SAVED, again) }
+  }, [follow, ids, me])
 
   useEffect(() => {
     let live = true
@@ -40,8 +84,8 @@ export function useScheduleData(projects: ProjectRef[], reload = 0): ScheduleDat
     Promise.all([getWriterSchedule(), ...list.map(id => getPlan(id).then(plan => [id, plan] as const))])
       .then(([w, ...got]) => {
         if (!live) return
-        setWriter(w as WriterSchedule)
-        setPlans(Object.fromEntries(got as Array<readonly [string, SchedulePlan]>))
+        setWriter(asWriter(w))
+        setPlans(Object.fromEntries((got as Array<readonly [string, unknown]>).map(([id, plan]) => [id, asPlan(plan)])))
         setStatus('ready')
       })
       .catch(() => { if (live) setStatus('error') })
@@ -54,8 +98,8 @@ export function useScheduleData(projects: ProjectRef[], reload = 0): ScheduleDat
     const jobs = [...waiting.current.values()]
     waiting.current.clear()
     if (!jobs.length) return
-    void Promise.all(jobs.map(job => job())).then(() => window.dispatchEvent(new Event(SCHEDULE_SAVED)), () => setStatus('error'))
-  }, [])
+    void Promise.all(jobs.map(job => job())).then(() => window.dispatchEvent(new CustomEvent<SavedDetail>(SCHEDULE_SAVED, { detail: { from: me } })), () => setStatus('error'))
+  }, [me])
   const later = useCallback((key: string, job: () => Promise<unknown>) => {
     waiting.current.set(key, job)
     if (timer.current) clearTimeout(timer.current)

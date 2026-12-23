@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
+import ScheduleTile from '../schedule/global/ScheduleTile'
+import { requestTimeline } from '../schedule/global/openRequest'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import RUI from '../assets/Interfaces/RUI'
@@ -79,6 +81,21 @@ function PreviewBookcase({ open }: { open: boolean }) {
     void w.openProject(FIXTURE_PROJECT_ID, FIXTURE_IDS.chapter)
   })
   return <Bookcase w={w} />
+}
+
+// The global Schedule's tile (roadmap GS9), as it stands in the bookcase: wide with no project open (the schedule or the timeline in focus), or a
+// column beside the open project.
+const SCHEDULE_PROJECTS = [{ id: FIXTURE_PROJECT_ID, title: 'Lorem ipsum project', hue: 210 }]
+function GlobalScheduleCard({ view }: { view: string }) {
+  const column = view === 'column'
+  useEffect(() => { if (view === 'timeline') requestTimeline() }, [view])
+  return (
+    <div className="bk bkStill" style={{ position: 'relative', height: '100%' }}>
+      <section className="bkCase" style={{ left: 0, top: 0, width: column ? 360 : '100%', height: '100%' }} aria-label="Schedule">
+        <ScheduleTile projects={SCHEDULE_PROJECTS} open={column ? FIXTURE_PROJECT_ID : null} />
+      </section>
+    </div>
+  )
 }
 
 // One of the open shelf's tiles: the shelf of the real Writer in the arrangement given, on what the view is about.
@@ -631,6 +648,7 @@ export const CARDS: CardDef[] = [
   card('outline-tile', { views: viewsOf({ rows: 'Rows', time: 'Timeline', narrow: 'Narrow' }), defaults: { view: 'rows', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.outline[view]} /> }),
   card('draft-page', { views: viewsOf({ write: 'Write', read: 'Read' }), defaults: { view: 'write', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.draft[view]} /> }),
   card('project-settings', { defaults: { zones: ['day'] }, render: () => <TileCard at={TILE_VIEWS.settings.page} /> }),
+  card('schedule', { views: viewsOf({ week: 'Schedule', timeline: 'Timeline', column: 'Beside a project' }), defaults: { view: 'week', zones: ['day', 'night'] }, render: ({ view }) => <GlobalScheduleCard key={view} view={view} /> }),
   card('split-tiles', { frame: 'writer', render: () => <SplitGridCard /> }),
   card('plot-presets', { frame: 'plain', views: [{ id: 'admin', label: 'Admin page' }, { id: 'tree', label: 'Plot tile', frame: 'writer' }], defaults: { view: 'admin', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <PlotPresetsCard key={view} view={view} /> }),
   card('instructor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <InstructorCard /> }),

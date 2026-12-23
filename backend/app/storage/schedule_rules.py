@@ -58,6 +58,7 @@ from .schema import (
     ProjectFile,
     Recurrence,
     Shift,
+    SCHEDULE_FILE_VERSION,
 )
 
 EXERCISES_LIST = "list_exercises"
@@ -514,6 +515,20 @@ def upgrade_project(pf: ProjectFile, today: Optional[str] = None) -> list[Librar
     plan, library = plan_from(pf.planner, pf.schedule.days, titles, today)
     pf.plan = plan
     return library
+
+
+def upgrade_on_read(pf: ProjectFile, today: Optional[str] = None) -> bool:
+    """A project read from a file older than the global Schedule's (version 13) has its planner brought into its plan, once; what the planner held
+    to use again is put by for the writer's library. Marks the file to be written back (project.json.v12.bak is kept then), unless the planner
+    held nothing: such a file becomes version 13 at its next save."""
+    if pf.schemaVersion >= SCHEDULE_FILE_VERSION:
+        return False
+    library = upgrade_project(pf, today)
+    if not (pf.plan.phases or pf.plan.items or library):
+        return False
+    pf._story_upgraded = True
+    pf._plan_library = library
+    return True
 
 
 def own_items_from(planner: Planner, today: Optional[str] = None) -> tuple[OwnPlan, list[LibraryEntry]]:

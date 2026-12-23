@@ -172,6 +172,12 @@
   .bkSideClose { margin-bottom: 6px; }
   .bkConsole { position: absolute; z-index: 5; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-side); animation: bkIn 0.2s both; }
 
+  // ---------------------------------------------------------------- the writer's pledge and library (WriterSchedule.tsx; roadmap GS9)
+  .bkNarrow { width: 84px; flex: 0 0 auto; }
+  .bkWhenIn { width: 118px; flex: 0 0 auto; }
+  .bkSeg--days button { padding: 0 7px; }
+  .bkKeep { flex: 0 0 auto; white-space: nowrap; }
+
   .bkSaid { position: absolute; z-index: 9; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 14px; background: var(--user-accent); color: var(--user-on-accent); font-weight: 700; animation: bkIn 0.2s both; }
 
   // ---------------------------------------------------------------- a timed exercise, on the paper of the project's hue

@@ -29,7 +29,7 @@ describe('a timed writing exercise', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('0:30')
     await pass(31)
     expect(sent).toEqual([{ url: '/api/projects/glass/exercises', body: { prompt: 'A room', body: 'The chair was gone.', itemId: 'x1' } }])
-    expect(onClose).toHaveBeenCalledWith('Kept as a note in the Scratchpad.')
+    expect(onClose).toHaveBeenCalledWith('Kept as a note in the Scratchpad.', true)
     expect(planStore.get('glass')?.timelineStart).toBe('2026-01-01')
   })
 

@@ -1,5 +1,6 @@
 """The global Schedule's data (roadmap GS4): the plan's model and its repairs, its routes, the writer's pledge, library and own items, and the
 older planner brought into it (schedule_rules, turned on at GS9)."""
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ from app.storage import project_store as store
 from app.storage import project_templates as templates
 from app.storage import schedule_rules
 from app.storage.schedule_schema import LibraryEntry, Phase, PhaseRepeat, SchedulePlan, split_key
-from app.storage.schema import Planner
+from app.storage.schema import PROJECT_FILE_VERSION, Planner
 
 # ---------------------------------------------------------------- the model
 
@@ -262,6 +263,53 @@ def test_a_project_is_brought_in_once_and_its_own_plan_is_left_alone(client: Tes
     assert len(pf.plan.phases) == 5 and {e.title for e in library} >= {"Beat sheet", "Plot sprints", "Revision pass"}
     pf.plan.items = pf.plan.items[:1]
     assert schedule_rules.upgrade_project(pf) == [] and len(pf.plan.items) == 1  # a plan with something in it is not made again
+
+
+def test_a_version_12_project_is_brought_in_when_read_and_the_file_it_was_kept(client: TestClient, storage_root: Path) -> None:
+    pid = client.post("/api/projects", json={"title": "The Glass Orchard"}).json()["projectId"]
+    assert client.put(f"/api/projects/{pid}/planner", json=OLD).status_code == 200
+    path = store.project_dir_of(storage_root, pid) / "project.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["schemaVersion"] = 12
+    raw["plan"] = SchedulePlan().model_dump(mode="json")
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    old = path.read_text(encoding="utf-8")
+    store._cache_drop(storage_root, pid)
+    kept: list[LibraryEntry] = []
+    store.set_library_sink(kept.extend)
+    try:
+        plan = client.get(f"/api/projects/{pid}/plan").json()
+    finally:
+        store.set_library_sink(None)
+    assert [p["id"] for p in plan["phases"]] == ["PL", "DR", "RE", "BOO", "LE"]
+    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == PROJECT_FILE_VERSION == 13
+    assert path.with_name("project.json.v12.bak").read_text(encoding="utf-8") == old
+    assert {e.title for e in kept} >= {"Beat sheet", "Plot sprints", "Revision pass"}
+    assert client.get(f"/api/projects/{pid}/planner").json()["phases"]  # the planner itself is kept as it was
+    # Read again: nothing more is brought in.
+    store._cache_drop(storage_root, pid)
+    assert client.get(f"/api/projects/{pid}/plan").json() == plan
+
+
+def test_a_version_12_planner_with_only_templates_gives_them_to_the_library(client: TestClient, storage_root: Path) -> None:
+    pid = client.post("/api/projects", json={"title": "Salt Roads"}).json()["projectId"]
+    assert client.put(f"/api/projects/{pid}/planner", json={"phaseKinds": OLD["phaseKinds"]}).status_code == 200
+    path = store.project_dir_of(storage_root, pid) / "project.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["schemaVersion"] = 12
+    raw["plan"] = SchedulePlan().model_dump(mode="json")
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    store._cache_drop(storage_root, pid)
+    kept: list[LibraryEntry] = []
+    store.set_library_sink(kept.extend)
+    try:
+        plan = client.get(f"/api/projects/{pid}/plan").json()
+    finally:
+        store.set_library_sink(None)
+    assert plan["phases"] == [] and plan["items"] == []
+    assert [e.title for e in kept] == ["Revision pass"]
+    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == 13
+    assert path.with_name("project.json.v12.bak").exists()
 
 
 def test_the_writers_own_planner_becomes_their_own_items() -> None:

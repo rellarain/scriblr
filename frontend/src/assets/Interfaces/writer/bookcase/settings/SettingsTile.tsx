@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SCHEDULE_V2 } from '../../../../../features'
 import type { PlanItem } from '../../../../../lib/facets'
+import { requestTimeline } from '../../../../../schedule/global/openRequest'
+import { GanttIcon } from '../../../../icons'
 import ExportTool from '../../draft/ExportTool'
 import HistoryTab from '../../history/HistoryTab'
 import HueSlider from '../../HueSlider'
@@ -97,26 +100,28 @@ function DeleteProject({ w, onGone }: { w: WriterWorkspace; onGone: () => void }
   )
 }
 
-export default function SettingsTile({ w, onExercise, onGone }: {
-  w: WriterWorkspace
-  onExercise?: (item: PlanItem) => void
-  // The project is being deleted: its shelf closes.
-  onGone: () => void
-}) {
+// The plan is set up on the Schedule's timeline (docs/requirements/schedule-v1.md; roadmap GS9): here, where it is and a way to it.
+function PlanPointer() {
+  return (
+    <Section name="Plan">
+      <span className="bkSoft">The plan is set up on the Schedule&rsquo;s timeline: phases and their milestones, word goals and pace, measured goals, lanes and repeats. Open a phase there to change it. Your library and your pledge are in the Writer&rsquo;s settings.</span>
+      <div><button type="button" className="bkBtn" onClick={requestTimeline}><GanttIcon size={14} /> Show the plan</button></div>
+    </Section>
+  )
+}
+
+// The plan as it was before the global Schedule, while the switch is off (features.ts SCHEDULE_V2).
+function OldPlan({ w, onExercise }: { w: WriterWorkspace; onExercise?: (item: PlanItem) => void }) {
   const id = w.activeProjectId!, title = w.activeProject?.title ?? 'Project'
   const projects = useMemo(() => [{ id, title }], [id, title])
   const desk = usePlanDesk(projects, true)
-  const drafts = useDraftsHold(), { marks, flags } = useShelfMarks()
   const [made, setMade] = useState<string | null>(null)
   const owner = desk.owners[0]
   if (!owner) return null
   const hue = w.projectHue
   return (
-    <div className="bkSettings bkEdit">
+    <>
       {desk.error && <p role="alert" className="bkCard">{desk.error}</p>}
-      <Details w={w} />
-      <Levels w={w} />
-      <PlacesToSort w={w} />
       <Phases owner={owner} desk={desk} />
       <div className="bkSched2">
         <div className="bkStack">
@@ -126,9 +131,27 @@ export default function SettingsTile({ w, onExercise, onGone }: {
         <Goals desk={desk} />
       </div>
       <Section name="Schedule"><SessionCalendar desk={desk} hueOf={() => hue} /></Section>
+      <Passes w={w} owner={owner} desk={desk} />
+    </>
+  )
+}
+
+export default function SettingsTile({ w, onExercise, onGone }: {
+  w: WriterWorkspace
+  onExercise?: (item: PlanItem) => void
+  // The project is being deleted: its shelf closes.
+  onGone: () => void
+}) {
+  const drafts = useDraftsHold(), { marks, flags } = useShelfMarks()
+  if (!w.activeProjectId) return null
+  return (
+    <div className="bkSettings bkEdit">
+      <Details w={w} />
+      <Levels w={w} />
+      <PlacesToSort w={w} />
+      {SCHEDULE_V2 ? <PlanPointer /> : <OldPlan w={w} onExercise={onExercise} />}
       <Formatting w={w} />
       <Section name="Time systems"><TimeSystemEditor w={w} /></Section>
-      <Passes w={w} owner={owner} desk={desk} />
       <Section name="Analytics"><Later>{() => <Analytics w={w} />}</Later></Section>
       <Section name="History"><Later>{() => <HistoryTab w={w} onRestored={() => { void Promise.all([marks.reload(), flags.reload()]); for (const n of w.outlineNodes) if (n.kind === 'chapter' && drafts.current.status(n.id) === 'ready') drafts.current.reload(n.id) }} />}</Later></Section>
       <Exporting w={w} />

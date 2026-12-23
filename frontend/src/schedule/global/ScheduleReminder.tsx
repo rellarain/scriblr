@@ -46,7 +46,7 @@ export default function ScheduleReminder({ today: fixedToday, now: fixedNow }: P
   useEffect(() => {
     let live = true
     api.get<ProjectRow[]>('/projects').then(list => {
-      if (live) setProjects(list.filter(p => !p.courseId || p.shelved).map(p => ({ id: p.projectId, title: p.title, hue: OWN_HUE })))
+      if (live && Array.isArray(list)) setProjects(list.filter(p => p && p.projectId && (!p.courseId || p.shelved)).map(p => ({ id: p.projectId, title: p.title, hue: OWN_HUE })))
     }, () => {})
     return () => { live = false }
   }, [version])

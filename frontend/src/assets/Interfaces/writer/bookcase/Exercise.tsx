@@ -3,7 +3,11 @@ import { exerciseDone } from '../../../../api/templatesApi'
 import { CheckIcon, CloseIcon, PauseIcon, PlayIcon } from '../../../icons'
 import { planStore } from '../schedule/planStore'
 
-export interface ExerciseStart { projectId: string; itemId: string; prompt: string; minutes: number }
+export interface ExerciseStart {
+  projectId: string; itemId: string; prompt: string; minutes: number
+  /** Started from the global Schedule: the project its item is in (or the writer's own) and the day it was due, to mark it done there. */
+  mark?: { projectId: string; due: string }
+}
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 const wordsIn = (text: string) => text.match(/\S+/g)?.length ?? 0
@@ -14,8 +18,8 @@ export default function Exercise({ start, prompts, onClose }: {
   start: ExerciseStart
   // The other prompts there are (the writer's own and the project's).
   prompts: string[]
-  // What became of it, to be said.
-  onClose: (said: string) => void
+  // What became of it, to be said, and whether it was kept.
+  onClose: (said: string, kept?: boolean) => void
 }) {
   const [prompt, setPrompt] = useState(start.prompt)
   const [left, setLeft] = useState(start.minutes * 60)
@@ -36,7 +40,7 @@ export default function Exercise({ start, prompts, onClose }: {
       planStore.flush([start.projectId])
       const { planner } = await exerciseDone(start.projectId, { prompt, body: text.trim(), itemId: prompt === start.prompt ? start.itemId : null })
       planStore.load(start.projectId, planner)
-      onClose('Kept as a note in the Scratchpad.')
+      onClose('Kept as a note in the Scratchpad.', true)
     } catch (err) {
       ending.current = false
       setError(err instanceof Error && err.message ? err.message : 'It could not be kept. Your words are still here: try again.')

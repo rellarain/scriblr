@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { accountDisplayName, setAccountProfile, useAccount } from '../../../../account/accountStore'
 import { TEMPLATE_PARTS, type TemplatePart, type TemplateSummary } from '../../../../api/templatesApi'
-import { V2_FEATURES } from '../../../../features'
+import { SCHEDULE_V2, V2_FEATURES } from '../../../../features'
 import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from '../../../icons'
 import ReadersPanel from '../ReadersPanel'
 import type { TemplatesTool } from './useTemplates'
+import WriterSchedule from './WriterSchedule'
 
 const label = (id: TemplatePart) => TEMPLATE_PARTS.find(p => p.id === id)!.label
 
@@ -83,12 +84,14 @@ function NewTemplate({ tool, projects, start, onClose }: { tool: TemplatesTool; 
   )
 }
 
-// The writer's own settings, from the rail at the far right: the pen name and the templates a project can start from.
-export default function WriterSettings({ tool, projects, open }: { tool: TemplatesTool; projects: Projects; open: string | null }) {
+// The writer's own settings, from the rail at the far right: the pen name, the pledge and the library (the global Schedule's; roadmap GS9), and the
+// templates a project can start from.
+export default function WriterSettings({ tool, projects, open }: { tool: TemplatesTool; projects: Array<{ id: string; title: string }>; open: string | null }) {
   const [making, setMaking] = useState(false)
   return (
     <div className="bkScroll bkCaseBody">
       <PenName />
+      {SCHEDULE_V2 && <WriterSchedule projects={projects} open={open} />}
       <section className="bkCard" aria-label="Project templates">
         <h3 className="bkLab">Project templates</h3>
         {tool.list.length === 0 && !making && <p className="bkSoft">None yet. Save a project as one, and start the next from it: its plan, plot tree, outline shape, formatting and settings, without its story.</p>}

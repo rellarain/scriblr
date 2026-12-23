@@ -28,11 +28,14 @@ SCHEMA_VERSION = 2
 #     moments with titles only, a scene's typed place linked to the Setting plotline of its name, the cast and items of a scene as plotpoints, pins,
 #     footnotes and reactions as marks on the text, and milestones, processes and exercises as checklists (the file as it was is
 #     kept beside it, project.json.v11.bak).
-# 13 (written at GS9; until then files stay at 12): the global Schedule's plan (`plan`, schedule_schema.py): lanes, phases with milestones, repeats and
-#     shared ends, and items of seven kinds; the older `planner` is brought into it once (schedule_rules.py; project.json.v12.bak kept).
-PROJECT_FILE_VERSION = 12
+# 13: the global Schedule (2026-12-21, GS9): a project's plan (`plan`, schedule_schema.py): lanes, phases with milestones, repeats and shared ends,
+#     and items of seven kinds; the older `planner` is brought into it once when read (schedule_rules.py; the file as it was is kept beside it,
+#     project.json.v12.bak), and what it held to use again goes into the writer's library. The planner itself is kept, as it was.
+PROJECT_FILE_VERSION = 13
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
+# The version that brought the global Schedule's plan in (schedule_rules.py).
+SCHEDULE_FILE_VERSION = 13
 
 
 def utcnow() -> datetime:
@@ -4510,6 +4513,8 @@ class ProjectFile(BaseModel):
     _maps_upgraded: bool = PrivateAttr(default=False)
     # Set when reading the file brought its story to the bookcase's rules (bookcase_rules): the store writes it back once.
     _story_upgraded: bool = PrivateAttr(default=False)
+    # What the plan's upgrade put by for the writer's library (schedule_rules.upgrade_on_read), handed on when the file is written.
+    _plan_library: list[Any] = PrivateAttr(default_factory=list)
 
     @field_validator("mapBiomes", mode="before")
     @classmethod

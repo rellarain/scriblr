@@ -25,7 +25,8 @@ import { createMockNotifications } from './mockNotices'
 import { createMockLearning, emptyProgress } from './mockLearning'
 import { localSlot } from '../assets/Interfaces/learning/learningTime'
 import { mondayOf } from '../schedule/roleCalendar'
-import { facetsFixture, localDay, plannerFixture, ribbonFixture } from './scheduleFixtures'
+import { facetsFixture, localDay, planFixture, plannerFixture, ribbonFixture, writerScheduleFixture } from './scheduleFixtures'
+import { emptyPlan, type SchedulePlan, type WriterSchedule } from '../api/scheduleApi'
 import type { Planner } from '../lib/facets'
 
 // A pretend backend for the design system's previews: the real Writer (useWriterWorkspace and everything under it) talks to
@@ -263,6 +264,9 @@ export function createMockBackend() {
   const library = createMockItems(seedItems())
   // The Schedule console's planner, which its edits change in memory only.
   let planner: Planner = plannerFixture(localDay())
+  // The global Schedule's plans and the writer's pledge, library and own items (roadmap GS9), changed in memory only.
+  const plans = new Map<string, SchedulePlan>([[FIXTURE_PROJECT_ID, planFixture(localDay())]])
+  let writerSchedule: WriterSchedule = writerScheduleFixture(localDay(), FIXTURE_PROJECT_ID)
 
   function readerRoute(method: string, rest: string[], body: unknown): Response {
     const b = (body ?? {}) as { bookId?: string; credits?: number; extraCredits?: number }
@@ -299,6 +303,10 @@ export function createMockBackend() {
     // The notifications (UUI U4): a few of each kind, read and dismissed in place; the kinds turned on or off.
     if (parts[0] === 'notifications') { const answer = notices.route(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'project-templates') return json([{ id: 't1', name: 'Lorem in three acts', source: 'Lorem ipsum project', createdAt: NOW, parts: ['plan', 'plot', 'outline'] }])
+    if (parts[0] === 'writer-schedule') {
+      if (method === 'PUT' && (parts[1] === 'pledge' || parts[1] === 'library' || parts[1] === 'own')) writerSchedule = { ...writerSchedule, [parts[1]]: body }
+      return json(writerSchedule)
+    }
     if (parts[0] === 'user-settings') return json({ theme: previewTheme(), ui: DEFAULT_UI_SETTINGS, kv: {}, migratedFromLocal: true })
     if (parts[0] === 'resources') { const answer = channels.resources(method, parts.slice(1), body); return json(answer.body, answer.status) }
     if (parts[0] === 'channels') { const answer = channels.channels(); return json(answer.body, answer.status) }
@@ -392,6 +400,10 @@ export function createMockBackend() {
     if (rest[0] === 'characters') { const answer = cast.route(method, rest.slice(1), body); return answer.body === undefined ? new Response(null, { status: answer.status }) : json(answer.body, answer.status) }
     if (rest[0] === 'analytics') return json(analytics(project))
     if (rest[0] === 'activity' && rest[1] === 'facets') return json(facetsFixture(localDay(), FIXTURE_IDS.book))
+    if (rest[0] === 'plan') {
+      if (method === 'PUT') plans.set(parts[1], body as SchedulePlan)
+      return json(plans.get(parts[1]) ?? emptyPlan())
+    }
     if (rest[0] === 'planner') {
       if (method === 'PUT') planner = body as Planner
       return json(planner)

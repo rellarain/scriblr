@@ -3,7 +3,7 @@ import { repeatLong, repeats } from '../../lib/schedule/repeats'
 import { clock } from '../../lib/schedule/dates'
 import { activityGrid, doneGrid, rates, streak, type FacetTotals, type GridDay } from '../../lib/schedule/tracking'
 import { fillColorCss } from '../../theme/bookColors'
-import { CloseIcon } from '../../assets/icons'
+import { CloseIcon, LibraryIcon } from '../../assets/icons'
 import { useStoredState } from '../../assets/Interfaces/writer/storage'
 import { OWN, type Board, type BoardEntry } from './board'
 import { KIND, dayName, duration, kindIcon } from './words'
@@ -24,6 +24,10 @@ interface Props {
   /** The activity log's days for the item's project (every project for the writer's own); null until read. */
   daily: Record<string, FacetTotals> | null
   needActivity: () => void
+  /** A timed exercise started (the Writer opens its page). */
+  onStart?: () => void
+  /** The item kept in the writer's library. */
+  onKeep?: () => void
 }
 
 const LEVEL_SAYS = { pct: ['none', 'some', 'half or more', 'all'], act: ['no', 'a little', 'the usual', 'more than the usual'] }
@@ -31,7 +35,7 @@ const LEVEL_SAYS = { pct: ['none', 'some', 'half or more', 'all'], act: ['no', '
 // An item opened from the grid (docs/requirements/schedule-v1.md: clicking one floats it over what is beside it): where it is, how it repeats,
 // its tasks to tick, and this time of it done or skipped. A routine shows how it is kept (roadmap GS8): its streak, this week and this month, and
 // the last five weeks, each day's share of its tasks done or its activity against the usual.
-export default function ItemFloat({ entry, board, style, onStep, onDone, onSkip, onClose, weekFirst, daily, needActivity }: Props) {
+export default function ItemFloat({ entry, board, style, onStep, onDone, onSkip, onClose, weekFirst, daily, needActivity, onStart, onKeep }: Props) {
   const [heat, setHeat] = useStoredState<'pct' | 'act'>('scriblr.schedule.heat', 'pct')
   const { item } = entry
   const plan = entry.projectId === OWN ? null : board.plans[entry.projectId]
@@ -58,6 +62,7 @@ export default function ItemFloat({ entry, board, style, onStep, onDone, onSkip,
     <section className="sgFloat" style={{ ...style, '--c': fillColorCss(entry.hue) } as CSSProperties} aria-label={item.title}>
       <div className="sgFHead sgFHead--hued">
         {kindIcon(item.kind, 16)}<h3 className="sgGrow sgClip">{item.title}</h3>
+        {onKeep && <button type="button" className="sgIb" aria-label={`Keep ${item.title} in your library`} title="Keep it in your library, to copy into any project" onClick={onKeep}><LibraryIcon size={16} /></button>}
         <button type="button" className="sgIb" aria-label="Close" title="Close" onClick={onClose}><CloseIcon size={16} /></button>
       </div>
       <div className="sgFBody">
@@ -100,6 +105,7 @@ export default function ItemFloat({ entry, board, style, onStep, onDone, onSkip,
         )}
       </div>
       <div className="sgFFoot">
+        {onStart && entry.status !== 'done' && <button type="button" className="sgBtn sgBtn--main" onClick={onStart}>Start, {item.exercise?.minutes ?? 10} minutes</button>}
         {(again || item.kind === 'task' || item.kind === 'exercise') && entry.step === null && (
           <button type="button" className={done ? 'sgBtn' : 'sgBtn sgBtn--main'} onClick={() => onDone(!done)}>{done ? 'Not done' : 'Done'}</button>
         )}

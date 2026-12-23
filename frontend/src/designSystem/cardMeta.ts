@@ -21,6 +21,10 @@ export const CARD_META: CardMeta[] = [
     summary: 'One page for everything about a project: its title, colour and description, the levels its outline uses, its plan, how the draft looks, time systems, revision passes, analytics, history, export and delete.',
   },
   {
+    id: 'schedule', dir: 'Schedule', title: 'Schedule: the grid, the timeline and the banner', group: 'Writer', height: 720,
+    summary: 'The global Schedule: a day, a week or a month, with the pledged times brought forward, beside the timeline of lanes, phases, milestones and cards; one in focus and the other a narrow banner, the pledge meter between them; and, beside an open project, a column with the banner across its top.',
+  },
+  {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
     summary: 'The Learning interface (LUI): the Desk (Continue, To review and the Catalog), the open Course (its Home), its Module, the Lesson and the Article (its reading, exercises and practice) as stacked levels, each with its tabs, the deepest focused and the others in a side column; locks and what they need; checks drawn from their banks, with the score reasoning; the exam as the pre-test and the post-test, and the certificate; the course project, each practice checked on it (Met or Not yet) and Open in the Writer; the time learned, and the Desk’s Time this week against the study sessions; disputing an answer marked wrong; staff courses and recertifying them.',
   },

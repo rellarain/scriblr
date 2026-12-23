@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.storage import bookcase_rules, export_content, project_store as store
-from app.storage.schema import BOOKCASE_FILE_VERSION, OutlineNode, Planner, ProjectFile
+from app.storage.schema import PROJECT_FILE_VERSION, OutlineNode, Planner, ProjectFile
 from app.storage.word_goals import book_goal
 
 
@@ -104,7 +104,7 @@ def test_a_project_keeps_every_word_and_node_and_the_file_it_was(storage_root: P
             assert node.get(key, "").strip() in said
 
     stored = json.loads(path.read_text(encoding="utf-8"))
-    assert stored["schemaVersion"] == BOOKCASE_FILE_VERSION
+    assert stored["schemaVersion"] == PROJECT_FILE_VERSION
     assert path.with_name("project.json.v11.bak").read_text(encoding="utf-8") == old
 
     # Read again, and brought up again by hand: nothing more changes.
@@ -113,7 +113,7 @@ def test_a_project_keeps_every_word_and_node_and_the_file_it_was(storage_root: P
     assert again.model_dump(mode="json") == pf.model_dump(mode="json")
     again.schemaVersion = 11
     bookcase_rules.upgrade_project(again)
-    again.schemaVersion = BOOKCASE_FILE_VERSION
+    again.schemaVersion = PROJECT_FILE_VERSION
     assert again.model_dump(mode="json") == pf.model_dump(mode="json")
 
 
@@ -206,7 +206,7 @@ def test_the_project_takes_its_first_books_formatting_and_a_new_one_has_no_book(
     fmt = _read(storage_root, pid).index.settings.draftFormat
     assert fmt is not None and (fmt.fontSize, fmt.paragraphIndentSpaces) == (20, 4)
     new = _read(storage_root, store.create_project(storage_root, "New").projectId)
-    assert new.outline.nodes == [] and new.index.settings.outlineLevels == ["book", "chapter"] and new.schemaVersion == BOOKCASE_FILE_VERSION
+    assert new.outline.nodes == [] and new.index.settings.outlineLevels == ["book", "chapter"] and new.schemaVersion == PROJECT_FILE_VERSION
 
 
 def test_a_project_with_no_formatting_is_printed_as_its_page_looks(client: TestClient, storage_root: Path) -> None:

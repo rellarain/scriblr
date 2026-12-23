@@ -3,13 +3,14 @@ import type { Item, SchedulePlan } from '../../api/scheduleApi'
 import { addDays, daysBetween } from '../../lib/schedule/dates'
 import { repeatShort } from '../../lib/schedule/repeats'
 import {
-  ChevronDownIcon, ChevronRightIcon, CloseIcon, HistoryIcon, PlusIcon, TodayIcon, TrashIcon, ZoomInIcon, ZoomOutIcon,
+  ChevronDownIcon, ChevronRightIcon, CloseIcon, HistoryIcon, LibraryIcon, PlusIcon, TodayIcon, TrashIcon, ZoomInIcon, ZoomOutIcon,
 } from '../../assets/icons'
 import { useStoredState } from '../../assets/Interfaces/writer/storage'
 import { fillColorCss } from '../../theme/bookColors'
 import { OWN, type Board } from './board'
 import { setDone, tickStep } from './edits'
 import GoalBuilder from './GoalBuilder'
+import { itemEntry, phaseEntry } from './libraryEdits'
 import PhaseEditor from './PhaseEditor'
 import {
   addLane, addPhase, linkAfter, moveItemToPhase, moveMilestone, movePhase, placeItem, refused, setPhaseEnd, shareMilestone, type Edit,
@@ -101,7 +102,13 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
     if (done) say(done)
     return true
   }
-  const point = (ev: { clientX: number; clientY: number }) => {
+  const keepItem = (item: Item) => {
+    const entry = itemEntry(item, data.writer?.library ?? [])
+    if (!entry) { say(`${item.title} is in your library already.`); return }
+    data.setLibrary(l => [...l, entry])
+    say(`${item.title} is in your library, in the Writer's settings.`)
+  }
+  const point =(ev: { clientX: number; clientY: number }) => {
     const r = inner.current?.getBoundingClientRect()
     return r ? { x: ev.clientX - r.left, y: ev.clientY - r.top } : { x: 0, y: 0 }
   }
@@ -415,6 +422,10 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
           projectId={float.projectId} plan={planOf(float.projectId)!} phase={floatPhase} board={board} today={today} facts={facts[float.projectId]}
           onChange={(fn, done) => apply(float.projectId, fn, done)} onOpen={phaseId => setFloat({ kind: 'phase', projectId: float.projectId, phaseId })}
           onGoal={itemId => { needFacts(float.projectId); setGoal({ projectId: float.projectId, phaseId: floatPhase.id, itemId }) }} onClose={() => setFloat(null)} say={say}
+          onKeep={data.writer ? () => {
+            const entry = phaseEntry(planOf(float.projectId)!, floatPhase.id, data.writer?.library ?? [])
+            if (entry) { data.setLibrary(l => [...l, entry]); say(`${floatPhase.title || floatPhase.id} is in your library, under Phases, in the Writer's settings.`) }
+          } : undefined}
         />
       )}
       {float?.kind === 'card' && floatItem && (
@@ -422,6 +433,7 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
           onChange={fn => { if (float.projectId === OWN) data.setOwn(o => fn(o)); else data.setPlan(float.projectId, p => fn(p)) }}
           onPhase={() => { const ph = floatItem.phaseId; if (ph) setFloat({ kind: 'phase', projectId: float.projectId, phaseId: ph }) }}
           onGoal={() => { needFacts(float.projectId); setGoal({ projectId: float.projectId, phaseId: floatItem.phaseId, itemId: floatItem.id }) }}
+          onKeep={data.writer && floatItem.kind !== 'goal' ? () => keepItem(floatItem) : undefined}
           onClose={() => setFloat(null)} />
       )}
       {float?.kind === 'lane' && floatLane && (
@@ -443,15 +455,17 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
 type PlanFn = <T extends { items: Item[]; occurrences: SchedulePlan['occurrences'] }>(plan: T) => T
 
 // ---- a card opened on the timeline: its tasks to tick, and where it is
-function CardFloat({ item, projectId, board, today, onChange, onPhase, onGoal, onClose }: {
+function CardFloat({ item, projectId, board, today, onChange, onPhase, onGoal, onClose, onKeep }: {
   item: Item; projectId: string; board: Board; today: string
   onChange: (fn: PlanFn) => void
   onPhase: () => void; onGoal: () => void; onClose: () => void
+  onKeep?: () => void
 }) {
   const share = item.kind === 'goal' ? Math.round(board.goalShare(projectId, item) * 100) : null
   return (
     <section className="sgFloat sgTlFloat" style={hue(board.hueOfItem(projectId, item))} aria-label={item.title}>
       <div className="sgFHead sgFHead--hued">{kindIcon(item.kind, 16)}<h3 className="sgGrow sgClip">{item.title}</h3>
+        {onKeep && <button type="button" className="sgIb" aria-label={`Keep ${item.title} in your library`} title="Keep it in your library, to copy into any project" onClick={onKeep}><LibraryIcon size={16} /></button>}
         <button type="button" className="sgIb" aria-label="Close" title="Close" onClick={onClose}><CloseIcon size={16} /></button></div>
       <div className="sgFBody">
         <p className="sgHint">{[KIND[item.kind], item.phaseId ? `in ${item.phaseId}` : 'not in a phase', item.repeat && repeatShort(item.repeat)].filter(Boolean).join(' · ')}</p>

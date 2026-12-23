@@ -272,6 +272,12 @@ Three rounds of questions after the mockup was approved. What it settled, beside
 - Wrap up's **note for tomorrow** is kept as a task on tomorrow, any time, among the writer's own items ("Where to start: …"): the activity log has no notes to write to yet.
 - A routine's week and month count **what has come round**: a time still to come today counts once it is done, and a time skipped is not counted either way.
 
+**Settled while building** (GS9, 2026-12-23):
+- **Project settings** keeps one short *Plan* section: where the plan is set up, and **Show the plan**, which brings the timeline into focus and the Schedule back if it was hidden.
+- **The library's sections** in the Writer's settings: *Processes and checklists*, *Routines and exercises*, *Eventual tasks* and *Phases*. A **whole plan** is kept as a project template with its plan ticked (the templates already hold one), not as a fifth section.
+- Something is put in the library from the Schedule: the **library button** on an opened item, card or phase keeps it there, fresh, with no dates (a measured goal is not kept). An entry is copied into a project's plan from the Writer's settings: a phase after the last phase of the project's lane, with its milestones and items; anything else as an item not yet in a phase.
+- A planner that held nothing leaves an older file as it is until its next save; one that held only templates gives them to the library.
+
 **Settled while drawing the new pieces** (2026-12-21, approved with the mockup's new row):
 - **The banner:** each lane is a column in a wide tile (a row in a tall one) with its name, and at the writer level its project's, kept in view. A phase is a band with its id at its start; a process, checklist or routine is a card with its tasks as **12px squares** in it, a task on its own a square; a week too full for its cards shows **+n**; a lane on its own, with no phases, is one faint band the whole time.
 - **Sharing a milestone:** dragged **along** the timeline, a milestone moves; dragged **sideways** onto a phase in the next lane of the same project, it is shared. It is drawn once, across both lanes, and the phase that ends at it says *Ends at DR01* in its head. The phase's editor offers the same choice (*Ends at a milestone shared with another lane*). A milestone already reached, one in the same lane, or one that would make a loop cannot be shared.

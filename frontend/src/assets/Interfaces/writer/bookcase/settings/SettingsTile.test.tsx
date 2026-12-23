@@ -7,7 +7,8 @@ import { addDays } from '../../../../../lib/projection'
 import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
 import { draftBackend } from '../../../../../test/draftBackend'
 import { outlineNode, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
-import { __resetPlanStoreForTests, planStore } from '../../schedule/planStore'
+import { __resetPlanStoreForTests } from '../../schedule/planStore'
+import { SCHEDULE_TIMELINE } from '../../../../../schedule/global/openRequest'
 import { localToday } from '../../schedule/useSchedule'
 import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
 import { NO_BARS } from '../shelfBars'
@@ -59,8 +60,7 @@ async function open() {
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Harbor: project settings' }))
   await screen.findByRole('region', { name: 'Plan' })
-  await waitFor(() => expect(planStore.get('p1')?.phases).toHaveLength(1))
-  return { api, asked, plan: () => planStore.get('p1')!, server: draft.server, user }
+  return { api, asked, server: draft.server, user }
 }
 const part = (name: string) => within(screen.getByRole('region', { name }))
 
@@ -126,38 +126,16 @@ describe('Project settings', () => {
     expect([made.parentId, made.mapId, w.outlineNodes.find(n => n.id === 's1')!.placeIds]).toEqual(['places', 'map1', [made.id]])
   })
 
-  it('has the phases with what is done of each, and changes them', async () => {
-    const { user, plan } = await open()
+  it('points to the plan, which is set up on the Schedule\u2019s timeline, and has no plan of its own', async () => {
+    const { user } = await open()
     const p = part('Plan')
-    const phase = p.getByRole('button', { name: /Outlining/ })
-    expect(phase.textContent).toContain('1 of 2 done')
-    await user.click(phase)
-    await user.click(p.getByRole('button', { name: 'Done' }))
-    expect(plan().phases[0].status).toBe('done')
-    await user.click(p.getByRole('button', { name: 'Phase' }))
-    await user.type(p.getByLabelText('Name'), 'Drafting')
-    expect(plan().phases.map(x => [x.title, x.status, x.start])).toEqual([['Outlining', 'done', addDays(today, -5)], ['Drafting', 'planned', addDays(today, 5)]])
-    // Deleted, it leaves its checklist behind.
-    await user.click(p.getByRole('button', { name: /Outlining/ }))
-    await user.click(p.getByRole('button', { name: 'Delete the phase Outlining' }))
-    await user.click(p.getByRole('button', { name: 'Delete it, keep its items' }))
-    expect([plan().phases.map(x => x.title), plan().checklists!.map(l => l.phaseId), plan().items.length]).toEqual([['Drafting'], [null], 2])
-  })
-
-  it('makes routines and revision passes', async () => {
-    const { user, plan } = await open()
-    const routines = part('Routines')
-    await user.click(routines.getByRole('button', { name: 'Routine' }))
-    await user.type(routines.getByLabelText('What to do'), 'Write 500 words')
-    await user.click(routines.getByRole('radio', { name: 'Weekdays' }))
-    expect(plan().routines).toMatchObject([{ label: 'Write 500 words', recurrence: { kind: 'weekly', days: [0, 1, 2, 3, 4] } }])
-    const passes = part('Revision passes')
-    await user.click(passes.getByRole('button', { name: 'Pass' }))
-    await user.click(passes.getByRole('button', { name: 'Remove' }))
-    await user.click(passes.getByRole('button', { name: 'Goal' }))
-    expect(plan().passes).toMatchObject([{ name: 'Pass 1', kinds: ['remove'], goals: [{ kind: 'flags' }, { kind: 'read' }] }])
-    expect(passes.getByText('Book 1 \u00b7 Ch 1: The vault')).toBeTruthy()
-    expect(passes.getByText('Not read yet')).toBeTruthy()
+    expect(p.getByText(/The plan is set up on the Schedule.s timeline/)).toBeInTheDocument()
+    const asked = vi.fn()
+    window.addEventListener(SCHEDULE_TIMELINE, asked)
+    await user.click(p.getByRole('button', { name: 'Show the plan' }))
+    window.removeEventListener(SCHEDULE_TIMELINE, asked)
+    expect(asked).toHaveBeenCalledTimes(1)
+    for (const gone of ['Routines', 'Checklists', 'Goals', 'Schedule', 'Revision passes']) expect(screen.queryByRole('region', { name: gone })).toBeNull()
   })
 
   it('keeps how the text looks and what typing does', async () => {

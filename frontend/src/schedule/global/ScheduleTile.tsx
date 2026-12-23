@@ -18,8 +18,9 @@ import ItemFloat from './ItemFloat'
 import Meter from './Meter'
 import MonthGrid from './MonthGrid'
 import Rituals, { type Ritual } from './Rituals'
+import { itemEntry } from './libraryEdits'
 import { loadFacts, type ProjectFacts } from './projectFacts'
-import { SCHEDULE_OPEN, takeOpen } from './openRequest'
+import { SCHEDULE_MARK, SCHEDULE_OPEN, SCHEDULE_TIMELINE, takeOpen, type MarkRequest } from './openRequest'
 import { useScheduleData } from './useScheduleData'
 import { DAYS_LONG, MONTHS_LONG, dayName, duration, weekLabel } from './words'
 import './schedule.scss'
@@ -37,6 +38,8 @@ interface Props {
   onHide?: () => void
   /** Opens the pledge in Writer settings. */
   onPledge?: () => void
+  /** A timed exercise started: the project its note goes to, the item, and where to mark it done (its project, or the writer's own, and its day). */
+  onExercise?: (projectId: string, item: Item, mark: { projectId: string; due: string }) => void
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -53,9 +56,9 @@ const startOf = (v: string): WeekStart => (v === 'today' ? { kind: 'today' } : v
 // The global Schedule's tile (docs/requirements/schedule-v1.md, Schedule and timeline together; roadmap GS6). The schedule (a day, a week or a
 // month) and the timeline are both always here, one in focus; the other is a narrow banner that scrolls and, clicked, comes into focus. In a wide
 // tile the banner stands down the left, in a tall one across the top; the pledge meter stands between them.
-export default function ScheduleTile({ projects, open = null, today: fixedToday, now: fixedNow, onHide, onPledge }: Props) {
+export default function ScheduleTile({ projects, open = null, today: fixedToday, now: fixedNow, onHide, onPledge, onExercise }: Props) {
   const scope = useMemo(() => (open ? projects.filter(p => p.id === open) : projects), [projects, open])
-  const data = useScheduleData(scope)
+  const data = useScheduleData(scope, 0, true)
   const [clockAt, setClockAt] = useState(clockNow)
   useEffect(() => { const t = setInterval(() => setClockAt(clockNow()), 60_000); return () => clearInterval(t) }, [])
   const today = fixedToday ?? clockAt.today
@@ -84,8 +87,11 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
       setOpened({ key: r.key, day: r.day })
     }
     go()
+    // Project settings asks for the plan: the timeline comes into focus.
+    const plan = () => { setFocus('timeline'); setCreator(null); setFloat(null); setRitual(null); setOpened(null) }
     window.addEventListener(SCHEDULE_OPEN, go)
-    return () => window.removeEventListener(SCHEDULE_OPEN, go)
+    window.addEventListener(SCHEDULE_TIMELINE, plan)
+    return () => { window.removeEventListener(SCHEDULE_OPEN, go); window.removeEventListener(SCHEDULE_TIMELINE, plan) }
   }, [])
   const rootRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -117,7 +123,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   const needActivity = useCallback(() => {
     if (askedActivity.current) return
     askedActivity.current = true
-    Promise.all(scope.map(p => getFacetActivity(p.id).then(a => [p.id, a.daily] as const)))
+    Promise.all(scope.map(p => getFacetActivity(p.id).then(a => [p.id, (a as { daily?: Record<string, FacetTotals> } | null)?.daily ?? {}] as const)))
       .then(rows => setActivity(Object.fromEntries(rows)), () => { askedActivity.current = false })
   }, [scope])
   const allDaily = useMemo(() => (Object.keys(activity).length ? mergeDaily(Object.values(activity)) : null), [activity])
@@ -189,6 +195,20 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
     if (again) change(e.projectId, p => markTime(p, e.item.id, e.due, done ? 'done' : null, today, done ? e.item.steps.map(s => s.id) : []))
     else change(e.projectId, p => setDone(p, e.item.id, done ? (e.day > today ? e.day : today) : null))
   }
+  // A timed exercise kept: this time of it done.
+  const markRef = useRef<(m: MarkRequest) => void>(() => {})
+  markRef.current = (m: MarkRequest) => {
+    const items = m.projectId === OWN ? data.writer?.own.items : data.plans[m.projectId]?.items
+    const item = items?.find(i => i.id === m.itemId)
+    if (!item) return
+    const again = !!item.repeat && (item.repeat.type === 'regular' || item.repeat.type === 'irregular')
+    change(m.projectId, p => (again ? markTime(p, item.id, m.due, 'done', today) : setDone(p, item.id, today)))
+  }
+  useEffect(() => {
+    const mark = (e: Event) => markRef.current((e as CustomEvent<MarkRequest>).detail)
+    window.addEventListener(SCHEDULE_MARK, mark)
+    return () => window.removeEventListener(SCHEDULE_MARK, mark)
+  }, [])
   const onSkip = (e: BoardEntry, skip: boolean) => change(e.projectId, p => markTime(p, e.item.id, e.due, skip ? 'skipped' : null, today))
 
   const todays = board.entriesOn(today).filter(e => e.status !== 'skipped')
@@ -266,7 +286,17 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
           )}
           {entry && (
             <ItemFloat entry={entry} board={board} style={{ right: 8, top: 8, width: 340 }} onStep={k => onStep(entry, k)} onDone={d => onDone(entry, d)} onSkip={s => onSkip(entry, s)} onClose={() => setOpened(null)}
-              weekFirst={thisWeek} daily={entry.projectId === OWN ? allDaily : activity[entry.projectId] ?? null} needActivity={needActivity} />
+              weekFirst={thisWeek} daily={entry.projectId === OWN ? allDaily : activity[entry.projectId] ?? null} needActivity={needActivity}
+              onStart={onExercise && entry.item.kind === 'exercise' && (entry.projectId !== OWN || open || scope[0]) ? () => {
+                onExercise(entry.projectId === OWN ? open ?? scope[0].id : entry.projectId, entry.item, { projectId: entry.projectId, due: entry.due })
+                setOpened(null)
+              } : undefined}
+              onKeep={entry.item.kind !== 'goal' ? () => {
+                const kept = itemEntry(entry.item, data.writer?.library ?? [])
+                if (!kept) { setToast(`${entry.item.title} is in your library already.`); return }
+                data.setLibrary(l => [...l, kept])
+                setToast(`${entry.item.title} is in your library, in the Writer's settings.`)
+              } : undefined} />
           )}
           {ritual && (
             <Rituals ritual={ritual} board={board} data={data} today={today} now={now} weekFirst={thisWeek} meter={meter} daily={allDaily} say={setToast} onClose={() => setRitual(null)} />

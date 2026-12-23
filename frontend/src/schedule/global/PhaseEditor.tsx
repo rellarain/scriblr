@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { milestoneKey, type Aim, type Phase, type PhaseRepeat, type SchedulePlan } from '../../api/scheduleApi'
 import { addDays, daysBetween } from '../../lib/schedule/dates'
 import { PRESET_LABELS } from '../../lib/schedule/goals'
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, CopyIcon, GoalIcon, LockIcon, PlusIcon, TrashIcon } from '../../assets/icons'
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, CopyIcon, GoalIcon, LibraryIcon, LockIcon, PlusIcon, TrashIcon } from '../../assets/icons'
 import HueSlider from '../../assets/Interfaces/writer/HueSlider'
 import { fillColorCss } from '../../theme/bookColors'
 import type { Board } from './board'
@@ -27,6 +27,8 @@ interface Props {
   onGoal: (itemId: string | null) => void
   onClose: () => void
   say: (text: string) => void
+  /** The phase kept in the writer's library, with its milestones and items. */
+  onKeep?: () => void
 }
 
 type Starts = 'open' | 'day' | 'after'
@@ -36,7 +38,7 @@ const UNTIL = [['revisions', 'No revisions left open'], ['revised', 'Every chapt
 // when it starts (open, on a day, or after milestones) and ends (strict, loose with a review, free, or at a milestone shared with another lane);
 // its estimate, word goal and weekly aims; its milestones and their conditions; how it repeats; its items and measured goals; its place in its lane,
 // a copy, and taking it out.
-export default function PhaseEditor({ projectId, plan, phase, board, today, facts, onChange, onOpen, onGoal, onClose, say }: Props) {
+export default function PhaseEditor({ projectId, plan, phase, board, today, facts, onChange, onOpen, onGoal, onClose, say, onKeep }: Props) {
   const span = board.spanOf(projectId, phase.id)
   const project = board.projects.find(p => p.id === projectId)
   const projectHue = project?.hue ?? 210
@@ -232,6 +234,7 @@ export default function PhaseEditor({ projectId, plan, phase, board, today, fact
           onChange(pl => { const c = copyPhase(pl, phase.id, span, today); if ('refused' in c) return c; made = c.phase.id; return c.plan })
           if (made) { say(`Copied ${phase.id} as ${made}, after its last round, its deadline free.`); onOpen(made) }
         }}><CopyIcon size={14} />Copy</button>
+        {onKeep && <button type="button" className="sgIb" aria-label={`Keep ${phase.id} in your library`} title="Keep it in your library, with its milestones and items, to copy into any project" onClick={onKeep}><LibraryIcon size={16} /></button>}
         <button type="button" className="sgBtn" onClick={() => set(p => ({ ...p, done: p.done ? null : today, milestones: p.milestones.map((m, k) => (k === p.milestones.length - 1 ? { ...m, reached: p.done ? null : m.reached ?? today } : m)) }), phase.done ? `${phase.id} is under way again.` : `${phase.id} is done.`)}>
           {phase.done ? 'Not done' : 'Done'}
         </button>

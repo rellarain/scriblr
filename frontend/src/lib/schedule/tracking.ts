@@ -114,7 +114,7 @@ export function activityGrid(daily: Record<string, FacetTotals>, today: string, 
 export function mergeDaily(all: Array<Record<string, FacetTotals>>): Record<string, FacetTotals> {
   const out: Record<string, FacetTotals> = {}
   for (const daily of all) {
-    for (const [day, t] of Object.entries(daily)) {
+    for (const [day, t] of Object.entries(daily ?? {})) {
       const was = out[day]
       out[day] = was ? { outline: was.outline + t.outline, plot: was.plot + t.plot, draft: was.draft + t.draft, revision: was.revision + t.revision, project: was.project + t.project }
         : { outline: t.outline, plot: t.plot, draft: t.draft, revision: t.revision, project: t.project }

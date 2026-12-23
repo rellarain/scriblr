@@ -13,7 +13,7 @@ from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from . import bookcase_rules, map_trace, settings_log, tree_pack
+from . import bookcase_rules, map_trace, schedule_rules, settings_log, tree_pack
 from .ids import InvalidIdError, check_id
 from .schedule_schema import SchedulePlan
 from .schema import (
@@ -519,6 +519,23 @@ def _write_project_file(root: Path, project_id: str, pf: ProjectFile) -> None:
     if path.exists():
         shutil.copyfile(path, path.with_name(path.name + ".bak"))
     _atomic_write_json(project_dir, path, data)
+    # What the plan's upgrade put by for the writer's library goes there now that the upgraded file is written.
+    if pf._plan_library:
+        entries, pf._plan_library = pf._plan_library, []
+        if _library_sink is not None:
+            try:
+                _library_sink(entries)
+            except OSError:
+                pass
+
+
+# Where a project's upgrade sends what goes into the writer's library (set by the app: project_templates.add_to_library on the app-data folder).
+_library_sink: Optional[Callable[[list], None]] = None
+
+
+def set_library_sink(sink: Optional[Callable[[list], None]]) -> None:
+    global _library_sink
+    _library_sink = sink
 
 
 # ---------------------------------------------------------------------------
@@ -656,6 +673,9 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
             pf._unreadable[key] = (raw.get(key), placeholder)
     # A project from before the Writer was a bookcase is brought to it (once: the caller writes the result back).
     bookcase_rules.upgrade_project(pf)
+    # A project from before the global Schedule has its planner brought into its plan (once: likewise).
+    if pf._unreadable.get("planner") is None and pf._unreadable.get("plan") is None:
+        schedule_rules.upgrade_on_read(pf)
     return pf, errors
 
 

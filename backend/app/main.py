@@ -59,9 +59,11 @@ from .storage.ids import InvalidIdError
 from .storage.backup import ensure_pre_migration_backup
 from .storage.paths import get_app_data_root, get_projects_root
 from .storage.schema import PROJECT_FILE_VERSION
+from .storage import project_templates
 from .storage.project_templates import TemplateNotFoundError
 from .storage.pdf_export import OutlineNodeNotFoundError
 from .storage.project_store import (
+    set_library_sink,
     InvalidRestoreParentError,
     CharacterNotFoundError,
     ItemNotFoundError,
@@ -96,6 +98,8 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
     serve for the packaged desktop app. Left unset for dev/test, where the
     frontend is served separately by the Vite dev server."""
     app = FastAPI(title="Scriblr", lifespan=_lifespan)
+    # What a project's upgrade to the global Schedule puts by to use again goes into the writer's library (project-templates.json).
+    set_library_sink(lambda entries: project_templates.add_to_library(get_app_data_root(), entries))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
