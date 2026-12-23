@@ -83,6 +83,8 @@
 // The map read (MapViewer, ST4): a place's popup beside it, and the probe that reads the theme's colours for the canvas.
 .mapPop { position: absolute; z-index: 2; &--pinned { position: static; width: 260px; } }
 .mapProbe { display: none; }
+// ST6: what a door pointed at joins, beside it.
+.mapDoorTip { position: absolute; z-index: 2; max-width: 260px; margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-small); color: var(--ink); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); pointer-events: none; }
 .mapZoom { position: absolute; right: var(--space-3); bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
 .mapZoomLevel { min-width: 44px; text-align: center; font-size: var(--text-small); color: var(--ink-muted); }
 .mapStatus { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
@@ -109,6 +111,7 @@
 .mapEnvNote { margin: 0; padding: var(--space-2) var(--space-3); background: var(--ov-sink-1); box-shadow: inset 3px 0 0 var(--accent); font-size: var(--text-small); color: var(--ink); }
 .mapLockedValue { font-size: var(--text-field); color: var(--ink); }
 .mapFields { display: flex; flex-direction: column; gap: var(--space-3); }
+.mapOpening { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--hairline); }
 
 // ---- generate a map (M6): a dialog over the console, the settings beside a preview ----
 .mapPage button.mapPrimary, .mapPrimary { background: var(--accent); color: var(--on-accent); opacity: 1; &:hover:not(:disabled) { background: var(--accent-hover); } }

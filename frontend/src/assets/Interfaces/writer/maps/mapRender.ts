@@ -1,8 +1,9 @@
 import { drawAreaName, drawItemCounts, drawMeasure, drawLabel, drawOverlays, drawPlaceName, drawSelection, type MeasureState } from './mapDrawItems'
-import { drawBiomeShape, drawPending, drawShape, drawShapeEditor, drawTransformBox, starGlow, type PendingShape } from './mapDrawShapes'
+import { drawBelowSurface, drawBiomeShape, drawGhost, drawPending, drawShape, drawShapeEditor, drawTransformBox, starGlow, type PendingShape } from './mapDrawShapes'
 import { levelDef } from './mapLevels'
 import { drawJourneys, type JourneyView } from './mapDrawJourneys'
-import type { MapShape } from '../../../../api/types'
+import type { MapOpening, MapOpeningState, MapShape } from '../../../../api/types'
+import { drawWalls, inWallsPass, sceneOf } from './mapDrawWalls'
 import { findItem, showsPoints, type ItemRef, type LegendEntry } from './mapItems'
 import type { MapDraft } from './mapModel'
 import { resolveBiome, type BiomeIndex } from './mapBiomes'
@@ -69,6 +70,11 @@ export interface RenderOptions {
   // What a place's map takes from the map it is inside (ST5): the ground under it, lines, neighbours faded round it, and its outline (drawn as its
   // edge unless `outlineEdge` is false: it is being edited as a shape).
   inherited?: Inherited | null
+  // ST6: how each door, window or arch is at the point of the story shown (none: as it is from the start).
+  openingState?: (o: MapOpening) => MapOpeningState
+  // ST6: on the map below a map, the map above's shapes as a faint guide; on a map with a map below it, that map's tunnels, caves and entrances.
+  ghost?: MapShape[] | null
+  below?: MapShape[] | null
   outlineEdge?: boolean
 }
 
@@ -282,7 +288,18 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
   ctx.rect(view.x, view.y, w, h)
   ctx.clip()
   const shownLayers = new Set<string>()
+  // ST6: the walls (rooms, thick wall shapes, a building's wall lines) are drawn together, over the land and the shapes, under the labels.
+  const visibleIds = new Set(draft.layers.filter(l => l.visible).map(l => l.id))
+  const underground = !!draft.floor && draft.floor.order < 0
+  const walls = draft.shapes.filter(s => visibleIds.has(s.layerId) && inWallsPass(s, theme) && meets(boundsOf(s), visible))
+  let wallsDrawn = walls.length === 0
+  const wallsNow = () => {
+    if (wallsDrawn) return
+    wallsDrawn = true
+    drawWalls(ctx, walls, view, theme, sceneOf(draft.shapes.filter(s => visibleIds.has(s.layerId)), o.openingState))
+  }
   for (const layer of draft.layers) {
+    if (layer.kind === 'labels') wallsNow()
     if (layer.visible) shownLayers.add(layer.id)
     if (layer.kind === 'terrain') {
       if (layer.visible) drawLand(ctx, land, o.biomes, view, layer.id, { nations: o.nations, makeCanvas: o.makeCanvas, theme, visible })
@@ -294,12 +311,22 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
         ctx.restore()
       }
       if (inh) drawTaken(ctx, inh, o, theme, visible)
+      if (o.ghost?.length) drawGhost(ctx, o.ghost.filter(s => meets(boundsOf(s), visible)), view, theme)
+      if (o.below?.length) drawBelowSurface(ctx, o.below.filter(s => meets(boundsOf(s), visible)), view, theme)
     } else if ((layer.kind === 'shapes' || layer.kind === 'symbols') && layer.visible) {
-      for (const sh of draft.shapes) if (sh.layerId === layer.id && sh.type !== 'biome' && !isUp(sh.id) && meets(boundsOf(sh), visible)) drawShape(ctx, sh, view, theme, o.nations)
+      const here = draft.shapes.filter(sh => sh.layerId === layer.id && sh.type !== 'biome' && !isUp(sh.id) && !inWallsPass(sh, theme) && meets(boundsOf(sh), visible))
+      // ST6: on the map below a map the deeper tunnels are drawn first, so one that crosses over another is seen on top; on the surface, a road or a river
+      // under the land is drawn dashed and faint.
+      if (underground) here.sort((a, b) => (b.depth ?? 0) - (a.depth ?? 0))
+      for (const sh of here) {
+        if (!underground && (sh.depth ?? 0) > 0) drawBelowSurface(ctx, [sh], view, theme)
+        else drawShape(ctx, sh, view, theme, o.nations)
+      }
     } else if (layer.kind === 'labels' && layer.visible) {
       for (const l of draft.labels) if (l.layerId === layer.id) drawLabel(ctx, l, view, theme)
     }
   }
+  wallsNow()
   // The names of the areas that are places, over everything on the map.
   for (const sh of draft.shapes) {
     if (sh.type === 'line' || !sh.name || !shownLayers.has(sh.layerId) || !meets(boundsOf(sh), visible)) continue

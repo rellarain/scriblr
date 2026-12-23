@@ -147,6 +147,9 @@
   .bkMapBody { position: relative; flex: 1 1 auto; min-height: 380px; display: flex; color: var(--ink); background: var(--surface-base); .mapBox { flex: 1 1 auto; } > .bkNote { padding: 10px; } }
   .bkMapBody--edit > .bkWorldTools { flex: 1 1 auto; min-width: 0; }
   .bkMapPins { position: absolute; left: 8px; top: 8px; bottom: 56px; z-index: 2; display: flex; flex-direction: column; gap: 8px; overflow: auto; pointer-events: none; > * { pointer-events: auto; } }
+  .bkMapPins--low { top: 48px; }
+  // ST6: a building's floors (or the surface and the underground of a map of land), at the map's top left.
+  .bkMapFloors { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px; }
   .bkMapDrawer {
     position: absolute; top: 0; right: 0; bottom: 0; z-index: 3; width: min(380px, 88%); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px;
     color: var(--on-accent); background: var(--bk-card); box-shadow: -8px 0 24px rgb(0 0 0 / calc(0.4 * var(--shade-k))); animation: bkIn 0.18s both;

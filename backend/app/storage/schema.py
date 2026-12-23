@@ -2480,15 +2480,67 @@ MAP_MAX_HEIGHT_RANGE = 100000.0
 _SHAPE_MIN_POINTS = {"line": 2, "region": 3, "biome": 3, "orbit": 0}
 MAP_MAX_ORBIT_TURN = 180.0
 # Doors, windows and arches in a wall (a line drawn as a wall), and the floors of a building.
-MapOpeningKind = Literal["door", "window", "arch"]
+MapOpeningKind = Literal["door", "window", "arch", "gate", "secret"]
+MAP_OPENING_KINDS = ("door", "window", "arch", "gate", "secret")
 MAP_MAX_OPENINGS = 64
 MAP_OPENING_WIDTH = (0.25, 8.0)
 MAP_FLOOR_RANGE = (-3, 20)
+# How an opening is (ST6): open, closed, locked, or bricked up (the wall goes on over it).
+MapOpeningState = Literal["open", "closed", "locked", "bricked"]
+MAP_OPENING_STATES = ("open", "closed", "locked", "bricked")
+MAP_MAX_OPENING_CHANGES = 50
+# What a wall is built of (ST6; the admin's own wall kinds come in ST11), its height (in the map's height unit) and a room's wall thickness (cells).
+MAP_WALL_MATERIALS = ("stone", "brick", "timber", "plaster", "iron")
+MAP_WALL_HEIGHT = (0.0, 1000.0)
+MAP_WALL_THICKNESS = (0.05, 4.0)
+
+
+class MapOpeningChange(BaseModel):
+    """An opening's state from a point of the story on (ST6; `at` is an outline chapter or scene, as a place's changes are; Timeline moments in ST10)."""
+
+    id: str = Field(min_length=1, max_length=40)
+    at: str = Field(min_length=1, max_length=80)
+    state: MapOpeningState = "closed"
+
+    @field_validator("at", mode="before")
+    @classmethod
+    def _at(cls, value: Any) -> Any:
+        return value.strip()[:80] if isinstance(value, str) else value
+
+    @field_validator("state", mode="before")
+    @classmethod
+    def _state(cls, value: Any) -> Any:
+        return value if value in MAP_OPENING_STATES else "closed"
+
+
+class MapWall(BaseModel):
+    """The walls of a room (a closed shape whose edges are walls, ST6), of a wall line, or a thick wall shape: what they are built of, how high, and for a
+    room how thick (a wall line's thickness is its width)."""
+
+    material: str = "stone"
+    height: float = 3.0
+    thickness: float = 0.25
+
+    @field_validator("material", mode="before")
+    @classmethod
+    def _material(cls, value: Any) -> Any:
+        return value if value in MAP_WALL_MATERIALS else "stone"
+
+    @field_validator("height", mode="before")
+    @classmethod
+    def _height(cls, value: Any) -> Any:
+        return _finite(value, 3.0, *MAP_WALL_HEIGHT)
+
+    @field_validator("thickness", mode="before")
+    @classmethod
+    def _thickness(cls, value: Any) -> Any:
+        return _finite(value, 0.25, *MAP_WALL_THICKNESS)
 
 
 class MapOpening(BaseModel):
-    """A door, a window or an arch in a wall: on piece `seg` of the wall's line (from point `seg` to the next), at `t` along it (0-1, its middle), `width`
-    cells wide. A door swings to one side of the wall or, `flip`, the other."""
+    """A door, a window, an arch, a gate or a secret door in a wall (a wall line, or a room's edge, ST6): on piece `seg` of the shape (from point `seg`
+    to the next), at `t` along it (0-1, its middle), `width` cells wide. A door swings to one side of the wall or, `flip`, the other. ST6: its `state`
+    from the start of the story and its `changes` from points of the story on, and the map it opens (`mapId`: a cellar, another building)."""
 
     id: str = Field(min_length=1, max_length=40)
     seg: int = 0
@@ -2496,6 +2548,45 @@ class MapOpening(BaseModel):
     width: float = 1.0
     kind: MapOpeningKind = "door"
     flip: bool = False
+    state: MapOpeningState = "closed"
+    changes: list[MapOpeningChange] = Field(default_factory=list)
+    mapId: Optional[str] = Field(default=None, max_length=80)
+
+    @field_validator("state", mode="before")
+    @classmethod
+    def _opening_state(cls, value: Any) -> Any:
+        return value if value in MAP_OPENING_STATES else "closed"
+
+    @field_validator("changes", mode="before")
+    @classmethod
+    def _changes(cls, value: Any) -> Any:
+        out: list[MapOpeningChange] = []
+        seen: set[str] = set()
+        for item in _valid_items(value, MapOpeningChange):
+            if item.id not in seen:
+                seen.add(item.id)
+                out.append(item)
+            if len(out) >= MAP_MAX_OPENING_CHANGES:
+                break
+        return out
+
+    @field_validator("mapId", mode="before")
+    @classmethod
+    def _map_id(cls, value: Any) -> Any:
+        return value if isinstance(value, str) and 0 < len(value) <= 80 else None
+
+    @model_serializer(mode="wrap")
+    def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
+        """An opening as it was before ST6 is written as before (no state, changes nor map when it has none of them)."""
+        data = handler(self)
+        if isinstance(data, dict):
+            if data.get("state") == "closed":
+                data.pop("state", None)
+            if not data.get("changes"):
+                data.pop("changes", None)
+            if data.get("mapId") is None:
+                data.pop("mapId", None)
+        return data
 
     @field_validator("seg", mode="before")
     @classmethod
@@ -2515,7 +2606,7 @@ class MapOpening(BaseModel):
     @field_validator("kind", mode="before")
     @classmethod
     def _kind(cls, value: Any) -> Any:
-        return value if value in ("door", "window", "arch") else "door"
+        return value if value in MAP_OPENING_KINDS else "door"
 
     @field_validator("flip", mode="before")
     @classmethod
@@ -2783,8 +2874,13 @@ class MapShape(BaseModel):
     # An orbit's path (orbits only), and, for a planet or a moon, the orbit it goes round on and where on it (none = not on one).
     ellipse: Optional[MapEllipse] = None
     orbit: Optional[MapOrbitRef] = None
-    # A wall's doors, windows and arches (lines only), each on one piece of it.
+    # A wall's doors, windows and arches, each on one piece of it: on a line, or (ST6) on a room's edge.
     openings: list[MapOpening] = Field(default_factory=list)
+    # ST6: a room's walls (a closed shape whose edges are walls), a wall line's material and height, or a thick wall shape's (a closed shape drawn as wall).
+    wall: Optional[MapWall] = None
+    # ST6: how far below the surface it lies, in the map's height unit (0 = on it): a tunnel or a cave on the map below a map, or a road or a river
+    # drawn under the land; tunnels at different depths can cross.
+    depth: float = 0.0
     # Its changes over the story (M3), each from a point of the story; a change that does not read is dropped.
     history: list[MapPlaceChange] = Field(default_factory=list)
     # A line that is a route (M4); none for any other shape.
@@ -2821,7 +2917,7 @@ class MapShape(BaseModel):
                 break
         return out
 
-    @field_validator("ellipse", "orbit", mode="before")
+    @field_validator("ellipse", "orbit", "wall", mode="before")
     @classmethod
     def _optional_part(cls, value: Any) -> Any:
         return value if isinstance(value, (dict, BaseModel)) else None
@@ -2867,6 +2963,11 @@ class MapShape(BaseModel):
     @classmethod
     def _height(cls, value: Any) -> Any:
         return _finite(value, 0.0, -100000.0, 100000.0)
+
+    @field_validator("depth", mode="before")
+    @classmethod
+    def _depth(cls, value: Any) -> Any:
+        return _finite(value, 0.0, 0.0, 100000.0)
 
     @field_validator("profile", mode="before")
     @classmethod
@@ -2918,8 +3019,16 @@ class MapShape(BaseModel):
             self.orbit = None
             # An opening is on a piece of the line that is there.
             self.openings = [o for o in self.openings if o.seg < len(self.points) - 1]
+            # Only a wall line has a wall's material and height.
+            if self.style != "wall":
+                self.wall = None
+        elif self.type in ("region", "biome") and self.wall is not None:
+            # A room's openings are on its edges (the last piece closes it); a thick wall shape has none.
+            self.openings = [o for o in self.openings if o.seg < len(self.points)] if self.style != "wall" else []
         else:
             self.openings = []
+        if self.type == "orbit":
+            self.wall, self.depth = None, 0.0
         return self
 
     @field_validator("points", mode="before")

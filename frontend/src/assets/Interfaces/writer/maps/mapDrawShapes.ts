@@ -1,6 +1,8 @@
 import type { MapLineStyle, MapShape, MapShapeType } from '../../../../api/types'
 import { bezierAt, isClosed, makeShape, outVector, segmentsOf, shapeBounds, type Pen } from './mapShapes'
 import { gapsOf } from './mapOpenings'
+import { wallColour } from './mapWalls'
+import { wayOf, type MapWay } from './mapWays'
 import { allRings, drawnFromRings, ringsOf } from './mapOutline'
 import type { MapThemeDef } from './mapThemes'
 import type { MapView } from './mapView'
@@ -215,7 +217,8 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: MapShape, view: 
   if (shape.type === 'orbit' ? !shape.ellipse : shape.points.length < 2) return
   if (shape.style === 'halo') { drawMarker(ctx, shape, view, theme); return }
   const w = Math.max(1, shape.width * view.zoom)
-  const colour = shape.color ?? theme.ink
+  // A wall line built of something (ST6) is drawn in its material.
+  const colour = shape.style === 'wall' && shape.wall ? wallColour(shape.wall) : shape.color ?? theme.ink
   const again = () => trace(ctx, shape, view)
   ctx.save()
   if (isClosed(shape) && shape.points.length >= 3 && shape.political && nations) {
@@ -244,6 +247,73 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: MapShape, view: 
   }
   trace(ctx, shape, view)
   strokeStyled(ctx, shape.style, colour, w, theme, again)
+  const way = wayOf(shape)
+  if (way) drawWaySign(ctx, shape, view, theme, way)
+  ctx.restore()
+}
+
+// What a way between maps is (ST6), over its fill: stairs their treads across the flight and an arrow up it, a hatch a cross, an entrance an arrow down
+// into it.
+function drawWaySign(ctx: CanvasRenderingContext2D, shape: MapShape, view: MapView, theme: MapThemeDef, way: MapWay) {
+  const b = shapeBounds({ ...shape, width: 0 })
+  const x0 = view.x + b.x0 * view.zoom, y0 = view.y + b.y0 * view.zoom, x1 = view.x + b.x1 * view.zoom, y1 = view.y + b.y1 * view.zoom
+  const w = x1 - x0, h = y1 - y0
+  if (Math.min(w, h) < 6) return
+  ctx.save()
+  ctx.setLineDash([])
+  ctx.lineCap = 'round'
+  ctx.lineWidth = 1
+  ctx.strokeStyle = way === 'entrance' ? theme.halo : theme.ink
+  ctx.beginPath()
+  if (way === 'stairs') {
+    // Treads across the longer side, a third of a cell apart; the arrow runs up the flight (to the top or the left end).
+    const along = h >= w
+    const len = along ? h : w
+    const step = Math.max(4, view.zoom / 3)
+    for (let d = step; d < len - 1; d += step) {
+      if (along) { ctx.moveTo(x0, y0 + d); ctx.lineTo(x1, y0 + d) } else { ctx.moveTo(x0 + d, y0); ctx.lineTo(x0 + d, y1) }
+    }
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.lineWidth = 1.5
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, head = Math.min(w, h) * 0.3
+    if (along) { ctx.moveTo(mx, y1 - 2); ctx.lineTo(mx, y0 + 2); ctx.moveTo(mx - head, y0 + 2 + head); ctx.lineTo(mx, y0 + 2); ctx.lineTo(mx + head, y0 + 2 + head) }
+    else { ctx.moveTo(x1 - 2, my); ctx.lineTo(x0 + 2, my); ctx.moveTo(x0 + 2 + head, my - head); ctx.lineTo(x0 + 2, my); ctx.lineTo(x0 + 2 + head, my + head) }
+  } else if (way === 'hatch') {
+    const i = Math.min(w, h) * 0.18
+    ctx.moveTo(x0 + i, y0 + i); ctx.lineTo(x1 - i, y1 - i)
+    ctx.moveTo(x1 - i, y0 + i); ctx.lineTo(x0 + i, y1 - i)
+  } else {
+    const mx = (x0 + x1) / 2, top = y0 + h * 0.4, bottom = y1 - h * 0.15, head = Math.min(w, h) * 0.18
+    ctx.lineWidth = 1.5
+    ctx.moveTo(mx, top); ctx.lineTo(mx, bottom)
+    ctx.moveTo(mx - head, bottom - head); ctx.lineTo(mx, bottom); ctx.lineTo(mx + head, bottom - head)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
+// ST6: what lies below the surface. On a map of land, a shape with a depth (a road or a river under the land) and, from the map below it, its tunnels and
+// caves are drawn dashed and faint; its entrances, which are on the surface, are drawn as they are.
+export function drawBelowSurface(ctx: CanvasRenderingContext2D, shapes: MapShape[], view: MapView, theme: MapThemeDef) {
+  for (const s of shapes) {
+    if (s.type === 'orbit' || s.type === 'biome') continue
+    if (wayOf(s) === 'entrance') { drawShape(ctx, s, view, theme); continue }
+    ctx.save()
+    ctx.globalAlpha = 0.55
+    drawShape(ctx, { ...s, style: s.style === 'wall' ? 'wall' : 'dashed', opacity: s.opacity * 0.5, openings: [] }, view, theme)
+    ctx.restore()
+  }
+}
+
+// ST6: on the map below a map (its underground, or a building's basement), the map above as a faint guide: its outlines and lines.
+export function drawGhost(ctx: CanvasRenderingContext2D, shapes: MapShape[], view: MapView, theme: MapThemeDef) {
+  ctx.save()
+  ctx.globalAlpha = 0.3
+  for (const s of shapes) {
+    if (s.type === 'orbit' || s.points.length < 2) continue
+    drawShape(ctx, s.type === 'line' ? s : { ...s, type: 'region', fill: null, opacity: 0, style: s.style === 'wall' ? 'wall' : 'solid', color: null, width: Math.min(s.width, 0.1), political: null }, view, theme)
+  }
   ctx.restore()
 }
 

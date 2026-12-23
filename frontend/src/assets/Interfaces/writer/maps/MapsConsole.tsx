@@ -18,7 +18,7 @@ import type { MapOpeningKind } from '../../../../api/types'
 import { addStop, journeysOf, whereAt } from './mapJourneys'
 import type { JourneyView } from './mapDrawJourneys'
 import { MapSide } from './MapSide'
-import { addLabel, addLibraryShape, addOpening, addOrbit, addRefinedLine, addShape, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
+import { addLabel, addLibraryShape, addOpening, addOrbit, addRefinedLine, addShape, addWay, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
 import { environmentLocked, layerLocked, mapPath, metaEdit, type MapDraft } from './mapModel'
 import { builtAt, draftAt, draftFromAt, shapeFromAt } from './mapHistory'
 import { StoryBar } from './StoryBar'
@@ -39,9 +39,11 @@ import { useMaps } from './useMaps'
 import { countsAtPlaces } from '../items/itemModel'
 import { useItemStore } from '../items/itemStore'
 import { makePlaceOfShape } from '../../../../api/mapsApi'
-import type { MapLevel, MapShape } from '../../../../api/types'
+import type { MapLevel, MapOpening, MapShape } from '../../../../api/types'
+import { isRoom, openingStateAt } from './mapWalls'
+import { WAY_SIZE, defaultWayTarget, wayPoints, type MapWay } from './mapWays'
 import { useStoredState } from '../storage'
-import { refreshOutlines, useInherited } from './placeOutlines'
+import { refreshOutlines, useInherited, useStackShapes } from './placeOutlines'
 import { MakePlaceMenu, RefineMenu, ShapeBar } from './ShapeBar'
 import { isUp, outlineOnParent, toChild, withGround } from './mapInherit'
 import { apply as applyMat } from './mapTransform'
@@ -164,6 +166,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // ST5: what this map takes from the map above (when it is a place's map, pinned on it): its ground, lines, neighbours and outline. The outline is kept on
   // the map above and locked here until unlocked (`outlineOpen`); `outlineEdit` is it as it is being reshaped, until the map above is read again.
   const inherited = useInherited(projectId, draft)
+  // ST6: the map above as a faint guide on the map below it, and the tunnels of the map below on a map of land.
+  const stack = useStackShapes(projectId, draft, m.status === 'ready' ? m.maps : null)
   const [outlineOpen, setOutlineOpen] = useState(false)
   const [outlineEdit, setOutlineEdit] = useState<MapShape | null>(null)
   const [refining, setRefining] = useState<{ lineId: string; left: number; top: number } | null>(null)
@@ -195,6 +199,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     return { x0, y0, x1, y1 }
   }, [inherited, draft?.frame, aboveMap])
   const dragBase = useRef<MapDraft | null>(null)
+  // ST6: each door, window or arch as it is at the point of the story shown.
+  const openingState = useMemo(() => (at ? (o: MapOpening) => openingStateAt(o, points, at) : undefined), [at, points])
   useEffect(() => { dragBase.current = null }, [m.openId, at])
 
   // The first map opens by itself.
@@ -313,7 +319,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   }
 
   // What the Place a shape tool places: the chosen source, or a circle to begin with (a biome area on a map of land, else a region).
-  const biomesLevel = draft ? levelDef(draft.level).drawn === 'biomes' : false
+  // Templates make biome areas on land and, ST6, floor areas on a building's plan (a floor of an indoor material is a room); regions in space.
+  const biomesLevel = draft ? levelDef(draft.level).drawn !== 'space' : false
   const source: ShapeSource = shapeSource ?? { kind: 'template', template: 'circle', sides: 6, makeAs: biomesLevel && !envLocked ? 'biome' : 'region' }
   // Choosing a biome or a kind of region makes the templates make that, and picks the Place a shape tool (the template chosen stays).
   const makeTemplates = (makeAs: 'biome' | 'region') => {
@@ -327,11 +334,25 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // The shape a source makes in a box (none when it cannot be made), without putting it on the map: for the preview, and what is placed.
   function sourceShape(box: Rect | null, at: [number, number]): { lib?: ReturnType<typeof fitInBox>; points?: ReturnType<typeof templatePoints> } {
     if (source.kind === 'library') return { lib: box ? fitInBox(source.shape, box) : ownBox(source.shape, at[0], at[1]) }
+    if (source.kind === 'way') return { points: wayPoints(source.way, box ?? wayBox(source.way, at)) }
     return { points: templatePoints(source.template, box ?? clickBox(at[0], at[1]), { sides: source.sides, seed: newSeed() }) }
+  }
+  // ST6: a way placed with a click is its own size, centred on the click (stairs two by three cells).
+  const wayBox = (way: MapWay, at: [number, number]): Rect => {
+    const [w, h] = WAY_SIZE[way]
+    return { x0: Math.round(at[0] - w / 2), y0: Math.round(at[1] - h / 2), x1: Math.round(at[0] - w / 2) + w, y1: Math.round(at[1] - h / 2) + h }
   }
   function placeShape(box: Rect | null, at: [number, number]): boolean {
     if (!draft) return false
     setBlocked(false)
+    if (source.kind === 'way') {
+      // Stairs lead to the floor above, a hatch to the floor below, an entrance to the map below or back up (ST6).
+      const way = addWay(draft, source.way, box ?? wayBox(source.way, at), defaultWayTarget(m.maps, draft.id, source.way), newChangeId)
+      if (!way || !m.apply(builtHere(way))) { setBlocked(!way); return false }
+      setPicked({ kind: 'shape', id: way.id })
+      setFresh(null)
+      return true
+    }
     const made = sourceShape(box, at)
     const r = source.kind === 'library'
       ? addLibraryShape(draft, source.shape, made.lib!, draft.units)
@@ -345,6 +366,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     if (!draft) return null
     const made = sourceShape(box, [0, 0])
     if (source.kind === 'library') return shapeFromLibrary(source.shape, made.lib!, 'preview', '', draft.units)
+    if (source.kind === 'way') return { id: 'preview', layerId: '', type: 'region' as const, points: made.points!, style: 'solid' as const, color: null, width: 0.08, fill: null, opacity: 0.5, pattern: 'solid' as const, kind: `way:${source.way}` }
     const pts = templatePoints(source.template, box, { sides: source.sides, seed: 1 })
     return makeAs === 'biome'
       ? { id: 'preview', layerId: '', type: 'biome' as const, points: pts, style: 'solid' as const, color: null, width: 0.25, fill: null, opacity: 1, pattern: 'solid' as const, biome: chosenBiome }
@@ -355,7 +377,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   function placeOpening(x: number, y: number) {
     if (!draft) return
     const r = addOpening(draft, x, y, openingKind, openingWidth)
-    if (!r) { setOpeningNote('Click on a wall (a line drawn as a wall) to put a door, a window or an arch in it.'); return }
+    if (!r) { setOpeningNote('Click on a wall (a line drawn as a wall, or the edge of a room) to put a door, a window, an arch or a gate in it.'); return }
     setOpeningNote(null)
     if (m.apply(r.change)) { setPicked({ kind: 'shape', id: r.wallId }); setFresh(null) }
   }
@@ -494,7 +516,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const shapeKind = (id: string) => {
     const sh = draft?.shapes.find(s => s.id === id)
     if (sh && isMarker(sh)) return sh.kind ? markerName(sh.kind) : 'Marker'
-    return ({ region: 'Region', line: 'Line', biome: 'Biome area', orbit: 'Orbit' } as const)[sh?.type ?? 'line']
+    const plan = draft ? levelDef(draft.level).drawn === 'materials' : false
+    return ({ region: 'Region', line: 'Line', biome: plan ? (sh && isRoom(sh) ? 'Room' : 'Floor area') : 'Biome area', orbit: 'Orbit' } as const)[sh?.type ?? 'line']
   }
   const statusText = hover
     ? `Cell ${hover[0] + 1}, ${hover[1] + 1}${under ? ` · ${under.name}${under.height !== null ? `, ${formatHeight(under.height, draft?.units)}` : ''}` : ''}`
@@ -616,6 +639,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                 inherited={inhShown} outlineEdge={!outlineShape}
                 taken={inhShown ? [...inhShown.lines, ...inhShown.siblings.map(x => x.shape), ...(inhShown.outline && !outlineShape ? [inhShown.outline] : [])] : undefined}
                 free={outlineShape && aboveBox ? { id: outlineShape.id, box: aboveBox } : null}
+                openingState={openingState} ghost={stack.ghost} below={stack.below}
               />
               <p className="mapStatus" aria-live="off">{tool === 'measure' && measured !== null ? `${measured} · click to add a point, Backspace takes one back, Esc clears` : `${statusText} · ${formatDistance(draft.width * draft.cellSize, draft.unit)} wide${tool === 'measure' ? ' · click to start measuring' : hint}`}</p>
             </div>

@@ -6,6 +6,9 @@ import { drawMap } from './mapRender'
 import type { Inherited } from './mapInherit'
 import { boundsOf, flatten, hitShape, meets } from './mapShapes'
 import { fitView, panBy, zoomAt, type MapView } from './mapView'
+import { OPENING_KINDS } from './mapOpenings'
+import { OPENING_STATES, joinsWords, placedOpenings, roomsBeside, type PlacedOpening } from './mapWalls'
+import { WAYS, wayOf } from './mapWays'
 import './maps.scss'
 
 // A place on the map being read (ST4): its outline here, its colour, whether a scene is set there, and the outlines of the places inside it (in this
@@ -28,7 +31,7 @@ const POPUP_W = 260
 
 // The map read, not changed (Scrollable mode, ST4): the wheel zooms, a drag pans, pointing at a place shows its popup beside it, a click opens it and a
 // right-click opens its details (on the map itself, the map's own). Shapes that are not places are quiet.
-export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null }: {
+export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null, onOpenMap, mapTitle, ghost = null, below = null }: {
   doc: MapDoc
   biomes: BiomeIndex
   places: ViewerPlace[]
@@ -39,6 +42,12 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   onOpen: (id: string) => void
   // A right-click: on a place, its id; on the map, null.
   onMenu: (id: string | null) => void
+  // ST6: a door, a gate or a stair that opens another map was clicked; and what a map is called.
+  onOpenMap?: (mapId: string) => void
+  mapTitle?: (mapId: string) => string
+  // ST6: the map above as a faint guide (on the map below it), and the tunnels of the map below (on a map of land).
+  ghost?: MapShape[] | null
+  below?: MapShape[] | null
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const canvas = useRef<HTMLCanvasElement | null>(null)
@@ -46,6 +55,9 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [view, setView] = useState<MapView>({ zoom: 1, x: 16, y: 16 })
   const [hover, setHover] = useState<string | null>(null)
+  // ST6: the door, window or arch pointed at (it says what rooms it joins), or the stairs, hatch or entrance (where they lead).
+  const [door, setDoor] = useState<PlacedOpening | null>(null)
+  const [way, setWay] = useState<MapShape | null>(null)
   const [dragging, setDragging] = useState(false)
   const viewRef = useRef(view)
   viewRef.current = view
@@ -85,16 +97,36 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     return byArea.find(p => hitShape(p.shape, x, y, 4 / v.zoom)) ?? null
   }
 
+  // ST6: the doors, windows and arches of the map, found before the places (they are small, and in their walls).
+  const openings = useMemo(() => placedOpenings(doc.shapes), [doc.shapes])
+  const openingAt = (px: number, py: number): PlacedOpening | null => {
+    const v = viewRef.current
+    const x = (px - v.x) / v.zoom, y = (py - v.y) / v.zoom
+    let best: PlacedOpening | null = null, bestD = Infinity
+    for (const o of openings) {
+      const d = Math.hypot(x - o.x, y - o.y)
+      if (d <= Math.max(o.opening.width / 2, o.thickness / 2) + 4 / v.zoom && d < bestD) { best = o; bestD = d }
+    }
+    return best
+  }
+  // ST6: stairs, hatches and entrances, found after doors and before places.
+  const ways = useMemo(() => [...doc.shapes, ...(below ?? []).filter(s => wayOf(s) === 'entrance')].filter(s => wayOf(s)), [doc.shapes, below])
+  const wayAt = (px: number, py: number): MapShape | null => {
+    const v = viewRef.current
+    const x = (px - v.x) / v.zoom, y = (py - v.y) / v.zoom
+    return ways.find(s => hitShape(s, x, y, 2 / v.zoom)) ?? null
+  }
+
   // Draw: the map as it is, then each place's outline in its colour (stronger where a scene is set), the places inside it faint.
   const frame = useRef(0)
-  const latest = useRef({ doc, biomes, places, hover, size, inherited })
-  latest.current = { doc, biomes, places, hover, size, inherited }
+  const latest = useRef({ doc, biomes, places, hover, size, inherited, ghost, below })
+  latest.current = { doc, biomes, places, hover, size, inherited, ghost, below }
   const draw = useCallback(() => {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
       const el = canvas.current
-      const { doc, biomes, places, hover, size, inherited } = latest.current
+      const { doc, biomes, places, hover, size, inherited, ghost, below } = latest.current
       const ctx = el?.getContext('2d')
       if (!el || !ctx || !size) return
       const dpr = window.devicePixelRatio || 1
@@ -102,7 +134,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
       drawMap(ctx, {
         width: size.width, height: size.height, dpr, view: v, draft: doc, biomes, showGrid: false, ink, selected: null, selectedNode: null,
-        pending: null, measure: null, legend: null, inherited,
+        pending: null, measure: null, legend: null, inherited, ghost, below,
       })
       // A place's colour is CSS of the theme (its variables), read as the page draws it.
       const colours = new Map<string, string>()
@@ -139,7 +171,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       ctx.restore()
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited])
+  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited, ghost, below])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   useEffect(() => {
@@ -177,7 +209,11 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       return
     }
     window.clearTimeout(leaving.current)
-    setHover(placeAt(px, py)?.id ?? null)
+    const d = openingAt(px, py)
+    setDoor(prev => (prev?.opening.id === d?.opening.id && prev?.shapeId === d?.shapeId ? prev : d))
+    const w = d ? null : wayAt(px, py)
+    setWay(w)
+    setHover(d || w ? null : placeAt(px, py)?.id ?? null)
   }
   function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = press.current
@@ -185,12 +221,18 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     setDragging(false)
     if (!p || p.moved) return
     const { px, py } = local(e)
+    const d = openingAt(px, py)
+    if (d?.opening.mapId && onOpenMap) { onOpenMap(d.opening.mapId); return }
+    const w = d ? null : wayAt(px, py)
+    if (w?.mapIds?.length && onOpenMap) { onOpenMap(w.mapIds[0]); return }
     const hit = placeAt(px, py)
     if (hit) onOpen(hit.id)
   }
   // The popup stays while the pointer goes over to it (to pin it).
   function onPointerLeave() {
     if (press.current) return
+    setDoor(null)
+    setWay(null)
     leaving.current = window.setTimeout(() => setHover(null), 250)
   }
   function onContextMenu(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -226,6 +268,18 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     at = { left, top: Math.max(8, Math.min(y0, size.height - 240)) }
   }
 
+  // ST6: what the door pointed at is: its kind, the rooms it joins, how it is, and the map it opens.
+  const doorSays = door ? [
+    `${OPENING_KINDS.find(k => k.id === door.opening.kind)?.name ?? 'Opening'} between ${joinsWords(roomsBeside(doc.shapes, door))}`,
+    (door.opening.state ?? 'closed') !== 'closed' ? OPENING_STATES.find(x => x.id === door.opening.state)?.name.toLowerCase() : null,
+    door.opening.mapId ? `opens ${mapTitle?.(door.opening.mapId) ?? 'another map'}` : null,
+  ].filter(Boolean).join(', ') : ''
+  const wayName = way ? WAYS.find(x => x.id === wayOf(way))?.name ?? 'Way' : ''
+  const waySays = way ? (way.mapIds?.length ? `${wayName} to ${mapTitle?.(way.mapIds[0]) ?? 'another map'}` : `${wayName}, leading nowhere yet`) : ''
+  const wayBox = way ? boundsOf(way) : null
+  const doorAt = door ? { left: Math.max(8, view.x + door.x * view.zoom + 12), top: Math.max(8, view.y + door.y * view.zoom + 12) }
+    : wayBox ? { left: Math.max(8, view.x + wayBox.x1 * view.zoom + 8), top: Math.max(8, view.y + wayBox.y0 * view.zoom) } : null
+
   // The places on it, and those beside it (ST5: on the map above, round this one).
   const onIt = places.filter(p => !p.neighbour).length
   return (
@@ -235,11 +289,12 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
         aria-label={`${doc.title}, a map ${doc.width} by ${doc.height} squares${onIt ? `, with ${onIt} place${onIt === 1 ? '' : 's'} on it` : ''}${places.length > onIt ? `, ${places.length - onIt} beside it` : ''}`}
         width={size ? Math.round(size.width * (window.devicePixelRatio || 1)) : undefined}
         height={size ? Math.round(size.height * (window.devicePixelRatio || 1)) : undefined}
-        style={{ width: size?.width, height: size?.height, cursor: dragging ? 'grabbing' : hover ? 'pointer' : 'grab' }}
+        style={{ width: size?.width, height: size?.height, cursor: dragging ? 'grabbing' : hover || door?.opening.mapId || way?.mapIds?.length ? 'pointer' : 'grab' }}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { press.current = null; setDragging(false) }}
         onPointerLeave={onPointerLeave} onContextMenu={onContextMenu} onKeyDown={onKeyDown}
       />
       <span ref={probe} className="mapProbe" aria-hidden="true" />
+      {(door || way) && doorAt && <p className="mapDoorTip" role="status" style={doorAt}>{door ? doorSays : waySays}</p>}
       {shown && at && (
         <div
           className="mapPop" style={{ left: at.left, top: at.top, width: POPUP_W }}

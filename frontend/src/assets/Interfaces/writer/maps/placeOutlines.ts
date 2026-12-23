@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { getMap, listOutlines } from '../../../../api/mapsApi'
-import type { MapDoc, MapOutlines, PlaceOutline } from '../../../../api/types'
+import { getMap, listMaps, listOutlines } from '../../../../api/mapsApi'
+import type { MapDoc, MapOutlines, MapShape, MapSummary, PlaceOutline } from '../../../../api/types'
+import { hasUnderground } from './mapFloors'
 import { inheritFrom, type Inherited } from './mapInherit'
 import { flatten, type Rect } from './mapShapes'
 
@@ -34,6 +35,7 @@ export function outlinesView(got: MapOutlines[]): OutlinesView {
 export async function refreshOutlines(id: string | null): Promise<void> {
   if (!id) return
   docs.clear()
+  lists.clear()
   const mine = ++asked
   if (projectId !== id) { projectId = id; view = EMPTY; tell() }
   try {
@@ -63,6 +65,7 @@ export function __resetOutlinesForTests() {
   projectId = null; view = EMPTY; asked = 0; readFor = ''
   listeners.clear()
   docs.clear()
+  lists.clear()
 }
 
 // A map read whole for a popup's picture of it, kept until a map is saved (the outlines are read again then).
@@ -127,4 +130,46 @@ export function useInherited(projectId: string | null, doc: MapDoc | null): Inhe
   // (`key` stands for the parts of the map that matter, read through `latest`.)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => (parent && latest.current && parent.id === latest.current.parentId ? inheritFrom(parent, latest.current) : null), [parent, key])
+}
+
+// ST6: the project's maps, floors and the maps below maps among them (the Plot's place map switches floors with it), read again when a map is saved.
+const lists = new Map<string, Promise<MapSummary[]>>()
+export function cachedList(id: string): Promise<MapSummary[]> {
+  let list = lists.get(id)
+  if (!list) {
+    list = listMaps(id).then(rows => (Array.isArray(rows) ? rows : []))
+    lists.set(id, list)
+    list.catch(() => lists.delete(id))
+  }
+  return list
+}
+export function useMapList(projectId: string | null): MapSummary[] | null {
+  const outlines = useOutlines(projectId)
+  const [list, setList] = useState<MapSummary[] | null>(null)
+  useEffect(() => {
+    if (!projectId) { setList(null); return }
+    let live = true
+    cachedList(projectId).then(rows => { if (live) setList(rows) }, () => { if (live) setList(null) })
+    return () => { live = false }
+  }, [projectId, outlines])
+  return list
+}
+
+// ST6: what a map shows of the maps over and under it. On the map below a map (its underground, or a building's basement), the map above as a faint
+// guide (`ghost`); on a map of land with a map below it, that map's tunnels, caves and entrances (`below`).
+export function useStackShapes(projectId: string | null, doc: Pick<MapDoc, 'id' | 'level' | 'parentId' | 'floor'> | null, maps: MapSummary[] | null): { ghost: MapShape[] | null; below: MapShape[] | null } {
+  const outlines = useOutlines(projectId)
+  const aboveId = doc?.floor && doc.floor.order < 0 ? doc.parentId : null
+  const belowId = doc && !doc.floor && hasUnderground(doc.level) ? maps?.find(m => m.parentId === doc.id && m.floor && m.floor.order < 0 && !m.versionOf)?.id ?? null : null
+  const [got, setGot] = useState<{ ghost: MapShape[] | null; below: MapShape[] | null }>({ ghost: null, below: null })
+  useEffect(() => {
+    if (!projectId || (!aboveId && !belowId)) { setGot(g => (g.ghost || g.below ? { ghost: null, below: null } : g)); return }
+    let live = true
+    Promise.all([aboveId ? cachedMap(projectId, aboveId) : null, belowId ? cachedMap(projectId, belowId) : null]).then(
+      ([a, b]) => { if (live) setGot({ ghost: a?.shapes ?? null, below: b?.shapes ?? null }) },
+      () => { if (live) setGot({ ghost: null, below: null }) },
+    )
+    return () => { live = false }
+  }, [projectId, aboveId, belowId, outlines])
+  return got
 }

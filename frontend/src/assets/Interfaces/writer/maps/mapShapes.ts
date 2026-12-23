@@ -206,7 +206,7 @@ export function insertPoint(shape: MapShape, seg: number, t: number): MapShape |
 export function removePoint(shape: MapShape, i: number): MapShape | null {
   if (!shape.points[i] || shape.points.length <= MIN_POINTS[shape.type]) return null
   const next = withPoints(shape, shape.points.filter((_, n) => n !== i))
-  return shape.openings ? { ...next, openings: openingsAfterRemove(shape.openings, i, shape.points.length - 1) } : next
+  return shape.openings ? { ...next, openings: openingsAfterRemove(shape.openings, i, isClosed(shape) ? shape.points.length : shape.points.length - 1, isClosed(shape)) } : next
 }
 
 // (`x0`, `y0`: the near edges of what it is held to, when that is not the map: a place's outline, held to the map above, ST5.)
@@ -294,6 +294,8 @@ export const REGION_PRESETS: PenPreset[] = [
   { id: 'water', name: 'Water', pen: regionPen('#4a86b8', 0.45, 'solid', '#2f6593'), drawn: BUILT },
   { id: 'forest', name: 'Forest', pen: regionPen('#4f8a4a', 0.4, 'dots', '#2f5f2c'), drawn: LAND },
   { id: 'danger', name: 'Danger', pen: regionPen('#b5342a', 0.28, 'cross', '#7e211a', 'dashed'), drawn: [...BUILT, 'space'] },
+  // ST6: a thick wall shape (curved castle walls, ruins): a closed shape drawn as wall, filled with its material.
+  { id: 'thick-wall', name: 'Thick wall', pen: regionPen('#8c867d', 1, 'solid', null, 'wall', 0.1), drawn: BUILT },
   { id: 'nebula', name: 'Nebula', pen: { ...regionPen('#9a5fd0', 0.45, 'glow', '#b48ce0', 'dotted', 0.06), smooth: true }, drawn: SPACE },
   { id: 'space-territory', name: 'Territory', pen: regionPen('#4fb3a9', 0.4, 'glow', '#7fd6cc', 'dashed', 0.08), drawn: SPACE },
 ]

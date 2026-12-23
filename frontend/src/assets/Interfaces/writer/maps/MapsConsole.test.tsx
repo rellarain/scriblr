@@ -660,6 +660,58 @@ describe('the Maps console', () => {
     expect(w.openings![0].t).toBeCloseTo(0.32, 2)
   })
 
+  it('makes a floor of wood a walled room, builds its walls of timber, and puts a locked gate in its edge that opens a cellar (ST6)', async () => {
+    const user = userEvent.setup()
+    const cellar = newMap('map_cellar', { title: 'Cellar', level: 'architectural', width: 8, height: 6 }, 1)
+    const backend = await open([newMap('map_inn', { title: 'Inn', level: 'architectural', width: 8, height: 6 }, 0), cellar])
+    const canvas = await screen.findByRole('img', { name: /^Inn,/ })
+    await user.click(within(within(screen.getByRole('region', { name: 'Shapes' })).getByRole('group', { name: 'Templates' })).getByRole('button', { name: 'Rectangle' }))
+    await user.click(within(screen.getByRole('region', { name: 'Biomes' })).getByRole('button', { name: 'Place with Wood' }))
+    pointer(canvas, 'pointerdown', at(1, 1))
+    pointer(canvas, 'pointermove', at(5, 4))
+    pointer(canvas, 'pointerup', at(5, 4))
+    const walls = within(await screen.findByRole('group', { name: 'Walls' }))
+    expect(walls.getByRole('button', { name: 'Walls' })).toHaveAttribute('aria-pressed', 'true')
+    await user.selectOptions(walls.getByRole('combobox', { name: 'What the walls are built of' }), 'timber')
+    // The door tool on the room's right edge.
+    await user.click(within(screen.getByRole('region', { name: 'Doors and windows' })).getByRole('button', { name: 'Gate' }))
+    click(canvas, 5.05, 2.5)
+    const gate = within(await screen.findByRole('group', { name: 'Gate 1' }))
+    expect(gate.getByText(/Between the outside and a room|Between a room and the outside/)).toBeInTheDocument()
+    await user.selectOptions(gate.getByRole('combobox', { name: 'State of Gate 1' }), 'locked')
+    await user.selectOptions(gate.getByRole('combobox', { name: 'Map Gate 1 opens' }), 'map_cellar')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const [room] = lastPut(backend).shapes
+    expect(room).toMatchObject({ type: 'biome', biome: 'wood', wall: { material: 'timber', height: 3, thickness: 0.25 } })
+    expect(room.openings).toEqual([expect.objectContaining({ kind: 'gate', seg: 1, state: 'locked', mapId: 'map_cellar' })])
+  })
+
+  it('adds the map below a map of land, its underground, where an entrance leads back up to the surface (ST6)', async () => {
+    const user = userEvent.setup()
+    const backend = await open([world()])
+    await screen.findByRole('img', { name: /^Known World,/ })
+    const bar = () => within(screen.getByRole('group', { name: 'Surface and underground of Known World' }))
+    expect(bar().getByRole('button', { name: 'Surface' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(bar().getByRole('button', { name: 'Add the underground' }))
+    await waitFor(() => expect(backend.of('POST')).toHaveLength(1))
+    const sent = JSON.parse(backend.fetch.mock.calls.find(c => (c[1] as RequestInit | undefined)?.method === 'POST')![1].body as string)
+    expect(sent).toMatchObject({ title: 'Known World: Underground', level: 'planetary', parentId: 'map_a', width: 8, height: 6, floor: { order: -1, name: '' }, base: { biome: 'rocky' } })
+    const canvas = await screen.findByRole('img', { name: /^Known World: Underground,/ })
+    expect(bar().getByRole('button', { name: 'Underground' })).toHaveAttribute('aria-pressed', 'true')
+    // One underground a map: no second one is offered.
+    expect(bar().queryByRole('button', { name: 'Add the underground' })).not.toBeInTheDocument()
+    await user.click(within(screen.getByRole('group', { name: 'Ways to other maps' })).getByRole('button', { name: 'Entrance' }))
+    click(canvas, 3, 3)
+    expect(await screen.findByRole('combobox', { name: 'Where the entrance leads' })).toHaveValue('map_a')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend).length).toBeGreaterThanOrEqual(1))
+    const [entrance] = lastPut(backend).shapes
+    expect(entrance).toMatchObject({ type: 'region', kind: 'way:entrance', mapIds: ['map_a'] })
+    // Placed with a click, two cells square round the middle of the cell clicked.
+    expect(entrance.points.map(q => [q.x, q.y])).toEqual([[3, 5], [3, 3.9], [4, 3], [5, 3.9], [5, 5]])
+  })
+
   it('says there is nowhere to put a marker when its layer is hidden or locked, and puts nothing', async () => {
     const user = userEvent.setup()
     await open()

@@ -636,8 +636,12 @@ export interface MapShape {
   // An orbit's path (orbits only); for a planet or a moon, the orbit it goes round on and where on it.
   ellipse?: MapEllipse | null
   orbit?: MapOrbitRef | null
-  // A wall's doors, windows and arches (lines only), each on one piece of it.
+  // A wall's doors, windows and arches, each on one piece of it: on a line, or (ST6) on a room's edge.
   openings?: MapOpening[]
+  // ST6: a room's walls (a closed shape whose edges are walls), a wall line's material and height, or a thick wall shape's (a closed shape in the wall style).
+  wall?: MapWall | null
+  // ST6: how far below the surface it lies (the map's height unit; 0 = on it): a tunnel or a cave on the map below, or a road or a river under the land.
+  depth?: number
   // Its changes over the story (M3): built, changed (a new shape from then on), ruined or gone, each from a point of the story.
   history?: MapPlaceChange[]
   // Drawn faded and broken: a ruined place on the map shown at a point (that view's only; never saved).
@@ -656,8 +660,18 @@ export type MapPlaceState = 'built' | 'changed' | 'ruined' | 'gone'
 export interface MapPlaceChange { id: string; at: string; state: MapPlaceState; note: string; points: MapShapePoint[] }
 // A door, a window or an arch in a wall: on piece `seg` (from point `seg` to the next), its middle `t` along it (0-1), `width` cells wide; a door swings to
 // one side of the wall or (`flip`) the other.
-export type MapOpeningKind = 'door' | 'window' | 'arch'
-export interface MapOpening { id: string; seg: number; t: number; width: number; kind: MapOpeningKind; flip: boolean }
+// ST6: also a gate or a secret door, on a room's edge too; its state from the start of the story and its changes from points of the story on (Timeline
+// moments in ST10), and the map it opens (a cellar, another building).
+export type MapOpeningKind = 'door' | 'window' | 'arch' | 'gate' | 'secret'
+export type MapOpeningState = 'open' | 'closed' | 'locked' | 'bricked'
+export interface MapOpeningChange { id: string; at: string; state: MapOpeningState }
+export interface MapOpening {
+  id: string; seg: number; t: number; width: number; kind: MapOpeningKind; flip: boolean
+  state?: MapOpeningState; changes?: MapOpeningChange[]; mapId?: string | null
+}
+// What a wall is built of (ST6), how high (in the map's height unit), and a room's wall thickness in cells (a wall line's is its width).
+export type MapWallMaterial = 'stone' | 'brick' | 'timber' | 'plaster' | 'iron'
+export interface MapWall { material: MapWallMaterial; height: number; thickness: number }
 // A floor of a building (a map inside an architectural map): its place among the floors (-3 to 20; 0 = the ground floor) and its own name ('' = from its place).
 export interface MapFloor { order: number; name: string }
 // The path of an orbit: its centre and two radii in cells, turned `turn` degrees clockwise (-180 to 180) about the centre.

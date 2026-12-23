@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PlusIcon } from '../../../icons'
-import { buildingOf, floorName, floorsOf, nextFloorOrder } from './mapFloors'
+import { buildingOf, floorName, floorsOf, hasUnderground, nextFloorOrder } from './mapFloors'
 import type { MapDraft } from './mapModel'
 import type { Maps } from './useMaps'
 
@@ -13,16 +13,18 @@ export function FloorBar({ m, draft }: { m: Maps; draft: MapDraft }) {
   const building = buildingOf(maps, draft.id)
   if (!building) return null
   const floors = floorsOf(maps, building.id)
-  const next = nextFloorOrder(floors)
+  // ST6: a map of land has at most one map below it, its underground; a building has its floors.
+  const land = hasUnderground(building.level)
+  const next = land ? (floors.length === 0 ? -1 : null) : nextFloorOrder(floors)
 
   async function addFloor() {
     if (next === null || !building) return
     setBusy(true)
     try {
-      const name = floorName({ order: next, name: '' })
+      const name = floorName({ order: next, name: '' }, land)
       await m.create({
-        title: `${building.title}: ${name}`, level: 'architectural', units: draft.units, width: draft.width, height: draft.height,
-        cellSize: draft.cellSize, unit: draft.unit, base: draft.base, parentId: building.id, floor: { order: next, name: '' },
+        title: `${building.title}: ${name}`, level: land ? building.level : 'architectural', units: draft.units, width: draft.width, height: draft.height,
+        cellSize: draft.cellSize, unit: draft.unit, base: land ? { biome: 'rocky', height: draft.base.height } : draft.base, parentId: building.id, floor: { order: next, name: '' },
       })
     } finally {
       setBusy(false)
@@ -30,16 +32,19 @@ export function FloorBar({ m, draft }: { m: Maps; draft: MapDraft }) {
   }
 
   return (
-    <div className="mapVersions" role="group" aria-label={`Floors of ${building.title}`}>
-      <button type="button" className="mapChip" aria-pressed={building.id === draft.id} title={`${building.title}: the building`} onClick={() => { void m.open(building.id) }}>{building.title}</button>
+    <div className="mapVersions" role="group" aria-label={land ? `Surface and underground of ${building.title}` : `Floors of ${building.title}`}>
+      <button type="button" className="mapChip" aria-pressed={building.id === draft.id} title={land ? `${building.title}: the surface` : `${building.title}: the building`} onClick={() => { void m.open(building.id) }}>{land ? 'Surface' : building.title}</button>
       {floors.map(f => (
-        <button key={f.id} type="button" className="mapChip" aria-pressed={f.id === draft.id} title={f.title} onClick={() => { void m.open(f.id) }}>{floorName(f.floor)}</button>
+        <button key={f.id} type="button" className="mapChip" aria-pressed={f.id === draft.id} title={f.title} onClick={() => { void m.open(f.id) }}>{floorName(f.floor, land)}</button>
       ))}
-      <button
-        type="button" className="mapIconBtn" aria-label="Add a floor" disabled={busy || next === null}
-        title={next === null ? 'A building has at most 24 floors' : `Add ${floorName({ order: next, name: '' }).toLowerCase()}: a map inside the building, the same size and scale`}
-        onClick={() => { void addFloor() }}
-      ><PlusIcon size={16} /></button>
+      {(!land || next !== null) && (
+        <button
+          type="button" className="mapIconBtn" aria-label={land ? 'Add the underground' : 'Add a floor'} disabled={busy || next === null}
+          title={land ? 'Add the map below this one: its underground, the same size and scale, for tunnels and caves'
+            : next === null ? 'A building has at most 24 floors' : `Add ${floorName({ order: next, name: '' }).toLowerCase()}: a map inside the building, the same size and scale`}
+          onClick={() => { void addFloor() }}
+        ><PlusIcon size={16} /></button>
+      )}
     </div>
   )
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MapShape } from '../../../../api/types'
+import type { MapOpening, MapOpeningState, MapShape } from '../../../../api/types'
 import { FitIcon, ZoomInIcon, ZoomOutIcon } from '../../../icons'
 import { findItem, hitItem, legendEntries, movedItem, placeOf as placeOfItem, settled, showsPoints, snapPoint, withShape, type ItemRef } from './mapItems'
 import { isBody, makeOrbit, middleOf } from './mapOrbits'
-import { isWall } from './mapOpenings'
+import { isRoom, isWall } from './mapOpenings'
+import { wayOf } from './mapWays'
 import { levelDef } from './mapLevels'
 import type { MapDraft } from './mapModel'
 import type { JourneyView } from './mapDrawJourneys'
@@ -89,6 +90,11 @@ export interface MapCanvasProps {
   taken?: MapShape[]
   // A shape held to another box than the map (ST5: a place's outline, unlocked, is held to the map above, which reaches past this map).
   free?: { id: string; box: Rect } | null
+  // ST6: how each door, window or arch is at the point of the story shown; the map above as a faint guide (on the map below it) and the tunnels of the
+  // map below (on a map of land).
+  openingState?: (o: MapOpening) => MapOpeningState
+  ghost?: MapShape[] | null
+  below?: MapShape[] | null
 }
 
 const FALLBACK_SIZE = { width: 800, height: 520 }
@@ -222,13 +228,13 @@ export default function MapCanvas(p: MapCanvasProps) {
           : null,
         legend: d.draft.legend ? legendEntries(d.draft, d.biomes, d.nations) : null, nations: d.nations,
         transformBox: d.tool === 'select' && !d.picking && !d.welding,
-        inherited: d.inherited, outlineEdge: d.outlineEdge,
+        inherited: d.inherited, outlineEdge: d.outlineEdge, openingState: d.openingState, ghost: d.ghost, below: d.below,
         preview: d.tool === 'shape' && placingRef.current && d.previewShape ? d.previewShape(boxFrom(placingRef.current.from, placingRef.current.to, placingRef.current.square), placingRef.current.square)
           : d.tool === 'orbit' && placingRef.current ? orbitPreview(placingRef.current.from, placingRef.current.to) : null,
       })
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, p.picking, p.welding, p.inherited, p.outlineEdge, hover, node, pending, cursor, measure, measureCursor, placing])
+  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, p.picking, p.welding, p.inherited, p.outlineEdge, p.openingState, p.ghost, p.below, hover, node, pending, cursor, measure, measureCursor, placing])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   // The wheel zooms at the pointer (a listener of its own: React's wheel handler cannot stop the page scrolling).
@@ -544,7 +550,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       let next: MapShape
       let index: number | null = null
       if (d.kind === 'node') {
-        const [sx, sy] = shapePoint(fx, fy, e.altKey, building && isWall(shape), d.id)
+        const [sx, sy] = shapePoint(fx, fy, e.altKey, building && (isWall(shape) || isRoom(shape)), d.id)
         next = movePoint(shape, d.i, sx, sy)
         index = d.i
       } else if (d.kind === 'handle') {
@@ -554,7 +560,7 @@ export default function MapCanvas(p: MapCanvasProps) {
         next = setHandle(shape, d.i, d.sign === 1 ? fx : 2 * pt.x - fx, d.sign === 1 ? fy : 2 * pt.y - fy)
       } else {
         // A wall of a building moves by whole cells (it stays on the cell edges); anything else by half cells.
-        const snap = (n: number) => (e.altKey || p.snap === false ? n : building && isWall(shape) ? Math.round(n) : Math.round(n * 2) / 2)
+        const snap = (n: number) => (e.altKey || p.snap === false ? n : building && (isWall(shape) || isRoom(shape)) ? Math.round(n) : Math.round(n * 2) / 2)
         // A planet keeps to its orbit, or is caught by one it is dropped near (space maps).
         const held = boxFor(d.id)
         next = settled(d.before, translateShape(shape, snap(fx - d.fx), snap(fy - d.fy), held.x1, held.y1, held.x0, held.y0))
@@ -645,6 +651,9 @@ export default function MapCanvas(p: MapCanvasProps) {
       }
     }
     const here = hitItem(draft, fx, fy)
+    // ST6: stairs, a hatch or an entrance open the map they lead to.
+    const way = here?.kind === 'shape' ? draft.shapes.find(s => s.id === here.id) : undefined
+    if (way && wayOf(way) && way.mapIds?.length) { p.onOpenPlace(way.mapIds[0]); return }
     const place = here ? placeOfItem(draft, here) : null
     if (place && place.name && place.mapIds.length > 0) p.onOpenPlace(place.mapIds[0])
   }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   MAP_MAX_HEIGHT_RANGE, MAP_MAX_PROJECT_BIOMES, MAP_MAX_SIDE, MAP_MAX_SLOPE, type MapBiome, type MapHeightMode, type MapLevel, type MapPolitical, type MapProfile, type MapUnits, type OutlineNode, type PlotNode, type MapSummary, type MapLayerKind,
-  type MapLineStyle, type MapOpeningKind, type MapPattern, type MapPlaceState, type MapShape, type MapShapeType,
+  type MapLineStyle, type MapOpeningKind, type MapOpeningState, type MapPattern, type MapPlaceState, type MapShape, type MapShapeType, type MapWall, type MapWallMaterial,
 } from '../../../../api/types'
 import { storyPoints } from '../characters/story'
 import { MAP_MAX_CHANGES, PLACE_STATES, addChange, changeText, changesInOrder, editChange, plainChange, removeChange, thereFromStart } from './mapHistory'
@@ -13,8 +13,10 @@ import {
   moveShapeOrder, placeKey, type AreaLook, placeOf, removeItem, replaceShape, resizeShape, shapeWidth, type ItemRef,
 } from './mapItems'
 import { ORBIT_RADIUS, ORBIT_TURN } from './mapOrbits'
-import { OPENING_KINDS, OPENING_WIDTH, editOpening, isWall, withoutOpening } from './mapOpenings'
-import { FLOOR_NAME_MAX, FLOOR_RANGE, floorName } from './mapFloors'
+import { OPENING_KINDS, OPENING_WIDTH, editOpening, holdsOpenings, isRoom, isWall, withoutOpening } from './mapOpenings'
+import { WAYS, wayOf } from './mapWays'
+import { OPENING_STATES, WALL_HEIGHT, WALL_MATERIALS, WALL_THICKNESS, defaultWall, isThickWall, joinsWords, openingStateAt, placedOpenings, roomsBeside, setStateFrom, wallColour } from './mapWalls'
+import { FLOOR_NAME_MAX, FLOOR_RANGE, floorName, hasUnderground } from './mapFloors'
 import { ShapeTools, ShapesPanel, type ShapeSource } from './ShapesPanel'
 import { RoutesPanel } from './RoutesPanel'
 import { TRAVEL_MODES, speedsOf } from './mapRoutes'
@@ -118,7 +120,7 @@ export function MapSide(p: MapSideProps) {
   const tools = { projectId, projectTitle: p.projectTitle, combining: p.combining, onCombine: p.onCombine }
   return (
     <aside className="mapSide" aria-label="Map details">
-      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} />}
+      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} points={p.points} />}
       <OldLocations m={m} draft={draft} scenes={scenes} onSetLocation={onSetLocation} />
       <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} locked={p.envLocked} groundFromAbove={p.groundFromAbove ?? null} />
       <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} envLocked={p.envLocked} regions={<RegionKinds pen={p.regionPen} onPen={p.onRegionPen} onPreset={p.onRegionPreset} level={draft.level} />} />
@@ -468,24 +470,125 @@ function ExportPanel({ draft, biomes }: { draft: MapDraft; biomes: BiomesView })
   )
 }
 
-// The doors, windows and arches of a chosen wall: each one's kind, width, where it is along its piece of the wall, the side a door swings to, and a delete.
-function WallOpenings({ shape, onChange }: { shape: MapShape; onChange: (next: MapShape) => void }) {
+// ST6: the walls of a chosen room (a closed shape whose edges are walls: switched off, it is a floor), or what a wall line or a thick wall shape is built
+// of: the material, a room's thickness, and the height.
+function WallFields({ shape, units, onChange }: { shape: MapShape; units: MapDraft['units']; onChange: (next: MapShape) => void }) {
+  const roomy = shape.type !== 'line' && !isThickWall(shape)
+  const unit = heightUnit(units)
+  if (roomy && !shape.wall) {
+    return (
+      <div className="mapRow" role="group" aria-label="Walls">
+        <button type="button" className="mapChip" aria-pressed={false} title="Give it walls: its edges become walls, and it is a room" onClick={() => onChange({ ...shape, wall: defaultWall(units) })}>Walls</button>
+        <span className="mapHint">A floor without walls (grounds, a yard).</span>
+      </div>
+    )
+  }
+  const w: MapWall = shape.wall ?? defaultWall(units)
+  const set = (patch: Partial<MapWall>) => onChange({ ...shape, wall: { ...w, ...patch } })
+  return (
+    <div className="mapFields" role="group" aria-label="Walls">
+      {roomy && (
+        <div className="mapRow">
+          <button type="button" className="mapChip" aria-pressed title="Take its walls away: it is a floor again, and its doors and windows go" onClick={() => onChange({ ...shape, wall: null, openings: [] })}>Walls</button>
+          {isRoom(shape) && <span className="mapHint">A room: its edges are its walls, shared with a room beside it.</span>}
+        </div>
+      )}
+      <Field label="Built of">
+        <span className="mapRow">
+          <span className="mapSwatch" style={{ background: wallColour(w) }} aria-hidden="true" />
+          <select className="mapSelect" aria-label="What the walls are built of" value={w.material} onChange={e => set({ material: e.target.value as MapWallMaterial })}>
+            {WALL_MATERIALS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </span>
+      </Field>
+      {roomy && (
+        <Field label="Thick (cells)" short>
+          <CommitNumber label="Thickness of the walls, in cells" value={w.thickness} min={WALL_THICKNESS.min} max={WALL_THICKNESS.max} step={0.05} onCommit={thickness => set({ thickness })} />
+        </Field>
+      )}
+      <Field label={`High (${unit})`} short>
+        <CommitNumber label={`Height of the walls in ${unit === 'm' ? 'metres' : 'feet'}`} value={w.height} min={WALL_HEIGHT.min} max={WALL_HEIGHT.max} step={unit === 'm' ? 0.5 : 1} onCommit={height => set({ height })} />
+      </Field>
+    </div>
+  )
+}
+
+// ST6: where stairs, a hatch or an entrance lead: another map of the project (a floor of the building, the map below or above, another building).
+function WayFields({ shape, draft, maps, onChange }: { shape: MapShape; draft: MapDraft; maps: MapSummary[]; onChange: (next: MapShape) => void }) {
+  const way = wayOf(shape)!
+  const target = shape.mapIds?.[0] ?? ''
+  const land = levelDef(draft.level).drawn === 'biomes'
+  const others = maps.filter(x => x.id !== draft.id && !x.versionOf)
+  return (
+    <div className="mapFields" role="group" aria-label="Where it leads">
+      <Field label="Leads to">
+        <select className="mapSelect" aria-label={`Where the ${WAYS.find(w => w.id === way)!.name.toLowerCase()} lead${way === 'stairs' ? '' : 's'}`} value={target} onChange={e => onChange({ ...shape, mapIds: e.target.value ? [e.target.value] : [] })}>
+          <option value="">Nowhere yet</option>
+          {target && !others.some(x => x.id === target) && <option value={target}>A map no longer there</option>}
+          {others.map(x => <option key={x.id} value={x.id}>{x.floor ? `${x.title} (${floorName(x.floor, land || x.level !== 'architectural')})` : x.title}</option>)}
+        </select>
+      </Field>
+      <p className="mapHint">{target ? 'Double-click it to open where it leads; on the map read, a click opens it.' : way === 'entrance' ? 'Add the map below this one (above the map) to lead it there.' : 'Add the floor it leads to (above the map), then choose it here.'}</p>
+    </div>
+  )
+}
+
+// ST6: how far below the surface a line or a region lies (0: on it). On the surface it is drawn dashed under the land; on the map below, deeper tunnels
+// pass under shallower ones.
+function DepthField({ shape, units, below, onChange }: { shape: MapShape; units: MapDraft['units']; below: boolean; onChange: (next: MapShape) => void }) {
+  const unit = heightUnit(units)
+  return (
+    <Field label={`Depth (${unit})`} short>
+      <CommitNumber label={`How far below the surface it lies, in ${unit === 'm' ? 'metres' : 'feet'}`} value={shape.depth ?? 0} min={0} max={100000} step={unit === 'm' ? 5 : 10} onCommit={depth => onChange({ ...shape, depth })} />
+      <span className="mapHint">{below ? 'Deeper tunnels pass under shallower ones.' : '0: on the surface. Deeper, it is drawn dashed under the land.'}</span>
+    </Field>
+  )
+}
+
+const newOpeningChangeId = () => `oc_${Math.random().toString(36).slice(2, 8)}`
+
+// The doors, windows, arches, gates and secret doors of a chosen wall or room: each one's kind, width, where it is along its piece of the wall, the side
+// a door swings to and a delete; ST6: its state (from the start, or from the point of the story shown on), the map it opens, and the rooms it joins.
+function WallOpenings({ shape, draft, maps, points, at, onChange }: { shape: MapShape; draft: MapDraft; maps: MapSummary[]; points: StoryPoint[]; at: string; onChange: (next: MapShape) => void }) {
   const openings = shape.openings ?? []
-  if (openings.length === 0) return <p className="mapHint">No door or window yet: use the door tool and click on the wall.</p>
+  if (openings.length === 0) return <p className="mapHint">No door or window yet: use the door tool and click on {isRoom(shape) ? 'an edge of the room' : 'the wall'}.</p>
+  const placed = placedOpenings([shape])
+  const others = maps.filter(x => x.id !== draft.id && !x.versionOf)
   return (
     <div className="mapFields" role="group" aria-label="Doors and windows of the wall">
       {openings.map((o, i) => {
         const label = `${OPENING_KINDS.find(k => k.id === o.kind)?.name ?? 'Opening'} ${i + 1}`
         const set = (patch: Parameters<typeof editOpening>[2]) => { const next = editOpening(shape, o.id, patch); if (next) onChange(next) }
+        const p = placed.find(x => x.opening.id === o.id)
+        const state = openingStateAt(o, points, at)
+        const setState = (next: MapOpeningState) => { const n = setStateFrom(o, points, at, next, newOpeningChangeId); set({ state: n.state ?? 'closed', changes: n.changes ?? [] }) }
+        const swings = o.kind === 'door' || o.kind === 'gate' || o.kind === 'secret'
         return (
-          <div key={o.id} className="mapRow" role="group" aria-label={label}>
-            <select className="mapSelect" aria-label={`Kind of ${label}`} value={o.kind} onChange={e => set({ kind: e.target.value as MapOpeningKind })}>
-              {OPENING_KINDS.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-            </select>
-            <CommitNumber label={`Width of ${label}, in cells`} value={o.width} min={OPENING_WIDTH.min} max={OPENING_WIDTH.max} step={0.25} onCommit={width => set({ width })} />
-            <CommitNumber label={`Where ${label} is along its piece of the wall, in percent`} value={Math.round(o.t * 100)} min={0} max={100} step={5} onCommit={pc => set({ t: pc / 100 })} />
-            {o.kind === 'door' && <button type="button" className="mapChip" aria-pressed={o.flip} title="Swing the door to the other side of the wall" onClick={() => set({ flip: !o.flip })}>Other side</button>}
-            <button type="button" className="mapIconBtn" aria-label={`Take ${label} away`} title={`Take ${label.toLowerCase()} away`} onClick={() => onChange(withoutOpening(shape, o.id))}><TrashIcon size={16} /></button>
+          <div key={o.id} className="mapOpening" role="group" aria-label={label}>
+            <div className="mapRow">
+              <select className="mapSelect" aria-label={`Kind of ${label}`} value={o.kind} onChange={e => set({ kind: e.target.value as MapOpeningKind })}>
+                {OPENING_KINDS.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+              </select>
+              <CommitNumber label={`Width of ${label}, in cells`} value={o.width} min={OPENING_WIDTH.min} max={OPENING_WIDTH.max} step={0.25} onCommit={width => set({ width })} />
+              <CommitNumber label={`Where ${label} is along its piece of the wall, in percent`} value={Math.round(o.t * 100)} min={0} max={100} step={5} onCommit={pc => set({ t: pc / 100 })} />
+              {swings && <button type="button" className="mapChip" aria-pressed={o.flip} title="Swing it to the other side of the wall" onClick={() => set({ flip: !o.flip })}>Other side</button>}
+              <button type="button" className="mapIconBtn" aria-label={`Take ${label} away`} title={`Take ${label.toLowerCase()} away`} onClick={() => onChange(withoutOpening(shape, o.id))}><TrashIcon size={16} /></button>
+            </div>
+            <div className="mapRow">
+              <select
+                className="mapSelect" aria-label={at ? `State of ${label} from this point of the story` : `State of ${label}`} value={state}
+                title={at ? 'How it is from the point of the story shown on' : 'How it is from the start of the story (show the map at a point to change it from there)'}
+                onChange={e => setState(e.target.value as MapOpeningState)}
+              >
+                {OPENING_STATES.map(x => <option key={x.id} value={x.id} title={x.title}>{x.name}</option>)}
+              </select>
+              <select className="mapSelect" aria-label={`Map ${label} opens`} value={o.mapId ?? ''} onChange={e => set({ mapId: e.target.value || null })}>
+                <option value="">Opens no map</option>
+                {o.mapId && !others.some(x => x.id === o.mapId) && <option value={o.mapId}>A map no longer there</option>}
+                {others.map(x => <option key={x.id} value={x.id}>Opens {x.floor ? `${x.title} (${floorName(x.floor)})` : x.title}</option>)}
+              </select>
+            </div>
+            {p && <p className="mapHint">Between {joinsWords(roomsBeside(draft.shapes, p))}.{(o.changes?.length ?? 0) > 0 ? ` Changes ${o.changes!.length === 1 ? 'once' : `${o.changes!.length} times`} over the story.` : ''}</p>}
           </div>
         )
       })}
@@ -497,7 +600,7 @@ type ToolProps = { projectId: string; projectTitle: string; combining: CombineAc
 
 // What is chosen on the map: a biome area (its biome and height), a marker (its width and colour), a label (its text and height) or a line or region (how it
 // is drawn), with its rough edge, combining it with another and saving it to My shapes, and a delete. An area or a marker can be named, which makes it a place.
-function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools, at }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps; at: string }) {
+function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools, at, points }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps; at: string; points: StoryPoint[] }) {
   const item = findItem(draft, selected)
   if (!item) return null
   const remove = () => { m.apply(removeItem(draft, selected)); onDeleted() }
@@ -518,6 +621,20 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
         <button type="button" className="mapChip" title="Take it off the orbit, where it is" onClick={() => m.apply(leaveOrbit(draft, sh.id))}>Leave the orbit</button>
       </div>
     ) : null
+    // ST6: a room's walls, a wall line's or a thick wall's material and height; and the doors and windows a wall holds.
+    const building = levelDef(draft.level).drawn === 'materials'
+    const walls = (building && sh.type !== 'orbit' && sh.type !== 'line') || isWall(sh) || isThickWall(sh) || !!sh.wall
+      ? <WallFields shape={sh} units={draft.units} onChange={next => m.apply(replaceShape(draft, next))} />
+      : null
+    const openings = holdsOpenings(sh)
+      ? <WallOpenings shape={sh} draft={draft} maps={m.maps} points={points} at={at} onChange={next => m.apply(replaceShape(draft, next))} />
+      : null
+    // ST6: where stairs, a hatch or an entrance lead; how far below the surface a line or a region lies (land, and the map below a map of land).
+    const way = wayOf(sh)
+    const leads = way ? <WayFields shape={sh} draft={draft} maps={m.maps} onChange={next => m.apply(replaceShape(draft, next))} /> : null
+    const depth = !way && levelDef(draft.level).drawn === 'biomes' && (sh.type === 'line' || sh.type === 'region')
+      ? <DepthField shape={sh} units={draft.units} below={!!draft.floor && draft.floor.order < 0} onChange={next => m.apply(replaceShape(draft, next))} />
+      : null
     const curves = (
       <div className="mapSizes" role="group" aria-label="Curves">
         <button type="button" className="mapChip" onClick={() => m.apply(replaceShape(draft, setAllSmooth(sh, true)))}>Curve all points</button>
@@ -560,10 +677,10 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
       // On a space map a biome area is a planet or a star: its biome is its kind, and it has no height.
       const space = levelDef(draft.level).drawn === 'space'
       return (
-        <section className="mapPanel" aria-label="Chosen biome area">
+        <section className="mapPanel" aria-label={building ? (isRoom(sh) ? 'Chosen room' : 'Chosen floor area') : 'Chosen biome area'}>
           <header className="mapPanelHead">
             <h3 className="mapPanelTitle">{sh.name || (current ? current.name : 'Height only')}</h3>
-            <button type="button" className="mapIconBtn" aria-label="Delete the biome area" title="Delete (Delete key)" onClick={remove}><TrashIcon size={16} /></button>
+            <button type="button" className="mapIconBtn" aria-label={building ? (isRoom(sh) ? 'Delete the room' : 'Delete the floor area') : 'Delete the biome area'} title="Delete (Delete key)" onClick={remove}><TrashIcon size={16} /></button>
           </header>
           <div className="mapFields">
             <Field label={space ? 'Kind' : 'Biome'}>
@@ -590,6 +707,8 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
               </>
             )}
           </div>
+          {walls}
+          {openings}
           {onOrbit}
           {order}
           {curves}
@@ -630,17 +749,20 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
     return (
       <section className="mapPanel" aria-label={`Chosen ${kind}`}>
         <header className="mapPanelHead">
-          <h3 className="mapPanelTitle">{sh.type === 'region' ? (sh.name || 'Region') : 'Line'}</h3>
+          <h3 className="mapPanelTitle">{way ? WAYS.find(w => w.id === way)!.name : sh.type === 'region' ? (sh.name || 'Region') : 'Line'}</h3>
           <button type="button" className="mapIconBtn" aria-label={`Delete the ${kind}`} title="Delete (Delete key)" onClick={remove}><TrashIcon size={16} /></button>
         </header>
         <ShapeFields type={sh.type} value={sh} onChange={patch => m.apply(editShape(draft, sh.id, patch))} />
-        {isWall(sh) && <WallOpenings shape={sh} onChange={next => m.apply(replaceShape(draft, next))} />}
-        {sh.type === 'region' && <PoliticalField value={sh.political ?? null} onChange={political => m.apply(editShape(draft, sh.id, { political }))} />}
+        {leads}
+        {walls}
+        {openings}
+        {depth}
+        {sh.type === 'region' && !way && <PoliticalField value={sh.political ?? null} onChange={political => m.apply(editShape(draft, sh.id, { political }))} />}
         {onOrbit}
         {order}
         {curves}
         {shapeTools}
-        {sh.type === 'region' && place}
+        {sh.type === 'region' && !way && place}
         <p className="mapHint">Drag the shape, a point (square) or a handle (circle). Double-click a point to curve or straighten it, the line to put a point in. With a point chosen, Delete takes it away.</p>
       </section>
     )
@@ -716,6 +838,7 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook
         )}
       </div>
       )}
+      {levelDef(draft.level).drawn === 'materials' && <p className="mapHint">A floor of wood, stone, tile, marble or carpet is a room: it comes walled. Grass, dirt, paving and the outside are its grounds.</p>}
       <ul className="mapTerrains">
         {offered.map(b => (
           <li key={b.id}>
@@ -854,7 +977,12 @@ function MapFieldsPanel({ m, draft, points }: { m: Maps; draft: MapDraft; points
       <header className="mapPanelHead"><h3 className="mapPanelTitle">Map</h3></header>
       <div className="mapFields">
         <Field label="Title"><CommitText label="Map title" value={draft.title} max={MAP_TITLE_MAX} onCommit={title => m.apply(setTitle(draft, title))} /></Field>
-        {draft.floor && (
+        {draft.floor && hasUnderground(draft.level) && (
+          <Field label={`Name (empty: ${floorName({ order: draft.floor.order, name: '' }, true)})`}>
+            <CommitText label="Name of the floor" value={draft.floor.name} max={FLOOR_NAME_MAX} onCommit={name => m.apply(setFloor(draft, { name }))} />
+          </Field>
+        )}
+        {draft.floor && !hasUnderground(draft.level) && (
           <div className="mapRow" role="group" aria-label="Floor">
             <Field label="Floor" short>
               <CommitNumber label="Place of the floor (0 is the ground floor, below it the basements)" value={draft.floor.order} min={FLOOR_RANGE.min} max={FLOOR_RANGE.max} step={1} onCommit={order => m.apply(setFloor(draft, { order }))} />

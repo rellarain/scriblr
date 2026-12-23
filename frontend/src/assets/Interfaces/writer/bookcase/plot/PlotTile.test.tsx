@@ -225,7 +225,13 @@ describe('a place\u2019s map (ST4)', () => {
     cellSize: 2, unit: 'km', pace: null, layers: [{ id: 'shapes', name: 'Regions and lines', kind: 'shapes', visible: true, locked: false }],
     labels: [], shapes, scaleBar: true, compass: true, legend: false, updatedAt: 'x',
   })
-  const MAPS: Record<string, MapDoc> = { map_kesh: doc('map_kesh', 'Kesh', 'continental', [vale]), map_vale: doc('map_vale', 'Tarrow Vale', 'regional') }
+  // ST6: Kesh has a map below it, its underground, with a tunnel and an entrance back up.
+  const tunnel = { ...vale, id: 'sh_tunnel', type: 'line', name: '', mapIds: [], outlineOf: null, depth: 30 } as MapShape
+  const upward = { ...vale, id: 'sh_up', name: '', outlineOf: null, kind: 'way:entrance', mapIds: ['map_kesh'], points: vale.points.map(p => ({ ...p, x: p.x + 20 })) } as MapShape
+  const MAPS: Record<string, MapDoc> = {
+    map_kesh: doc('map_kesh', 'Kesh', 'continental', [vale]), map_vale: doc('map_vale', 'Tarrow Vale', 'regional'),
+    map_under: { ...doc('map_under', 'Kesh: Underground', 'continental', [tunnel, upward]), parentId: 'map_kesh', floor: { order: -1, name: '' } },
+  }
   const PLACES = [
     plotNode('kesh', 'place', null, 'Kesh', { level: 'continental', mapId: 'map_kesh', body: 'Salt flats and a harbour.' }),
     plotNode('vale', 'place', 'kesh', 'Tarrow Vale', { level: 'regional', mapId: 'map_vale', keywords: ['mill'] }),
@@ -234,7 +240,8 @@ describe('a place\u2019s map (ST4)', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const outline = OUTLINE.map(n => (n.id === 's1' ? { ...n, placeIds: ['vale'] } : n))
     standInBackend({ p1: { index: projectIndex('p1', 'First'), outline, plot: [...PLOT, ...PLACES] } }, path => {
-      if (path === '/projects/p1/maps/outlines/all') return Object.values(MAPS).map(m => ({ mapId: m.id, level: m.level, width: m.width, height: m.height, outlines: m.shapes.map(sh => ({ shapeId: sh.id, mapId: sh.outlineOf, type: sh.type, points: sh.points })) }))
+      if (path === '/projects/p1/maps') return Object.values(MAPS).map(m => ({ id: m.id, title: m.title, level: m.level, parentId: m.parentId, order: 0, width: m.width, height: m.height, updatedAt: 'x', floor: m.floor ?? null, versionOf: null }))
+      if (path === '/projects/p1/maps/outlines/all') return Object.values(MAPS).filter(m => !m.floor).map(m => ({ mapId: m.id, level: m.level, width: m.width, height: m.height, outlines: m.shapes.map(sh => ({ shapeId: sh.id, mapId: sh.outlineOf, type: sh.type, points: sh.points })) }))
       if (path === '/projects/p1/items/all') return [{ ...newItem('itm-mill', { name: 'The millstone' }, 0), holdings: [{ id: 'h1', holders: ['place:map_kesh/sh_vale'], at: '', note: '', amount: null }] }]
       const one = /^\/projects\/p1\/maps\/(map_\w+)$/.exec(path)
       return one ? MAPS[one[1]] : undefined
@@ -256,6 +263,23 @@ describe('a place\u2019s map (ST4)', () => {
     expect(within(row('kesh')!).getByText('1 place, 1 set here')).toBeTruthy()
     expect(within(row('vale')!).getByText('1 set here')).toBeTruthy()
     expect(within(row('vale')!).getByRole('img', { name: 'The outline of Tarrow Vale' })).toBeTruthy()
+  })
+
+  it('switches to the map below a place\u2019s map at the top left, and an entrance there leads back up to the surface (ST6)', async () => {
+    const user = await openPlaces()
+    const floors = within(await pane().findByRole('group', { name: 'Surface and underground' }))
+    expect(floors.getByRole('button', { name: 'Surface' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(floors.getByRole('button', { name: 'Underground' }))
+    const canvas = await screen.findByRole('img', { name: 'Kesh: Underground, a map 40 by 30 squares' })
+    // The entrance, 22 to 32 squares across: a click on it goes back up.
+    const view = fitView(40, 30, 800, 520)
+    const at = { clientX: view.x + 26 * view.zoom, clientY: view.y + 6 * view.zoom }
+    act(() => { fireEvent(canvas, pointerEvent('pointermove', at)) })
+    expect(screen.getByRole('status')).toHaveTextContent('Entrance to the surface')
+    act(() => { fireEvent(canvas, pointerEvent('pointerdown', at)) })
+    act(() => { fireEvent(canvas, pointerEvent('pointerup', at)) })
+    expect(await screen.findByRole('img', { name: 'Kesh, a map 40 by 30 squares, with 1 place on it' })).toBeTruthy()
+    expect(floors.getByRole('button', { name: 'Surface' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('goes wide, folding the tree to a strip, and brings it back', async () => {

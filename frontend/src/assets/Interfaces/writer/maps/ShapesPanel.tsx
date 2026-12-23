@@ -10,11 +10,14 @@ import { LAND_LEVELS, BUILDING_LEVELS, SPACE_LEVELS } from './mapShapeSeed'
 import { deleteMine, saveMyShape, useShapeLibrary } from './mapShapeStore'
 import { COUNTED, POLYGON_SIDES, TEMPLATES, type MapTemplate } from './mapTemplates'
 import type { MapDraft } from './mapModel'
+import { WAYS, waysOn, type MapWay } from './mapWays'
 
 // What the Place a shape tool places: a template (made as a biome area or a region) or a shape of a library.
 export type ShapeSource =
   | { kind: 'template'; template: MapTemplate; sides: number; makeAs: 'biome' | 'region' }
   | { kind: 'library'; shape: MapLibraryShape }
+  // ST6: stairs, a hatch or an entrance, leading to another map.
+  | { kind: 'way'; way: MapWay }
 
 // A small picture of a library shape (its rings in its own proportions), in the ink.
 export function ShapeThumb({ shape, size = 28 }: { shape: Pick<MapLibraryShape, 'type' | 'points' | 'holes' | 'w' | 'h'>; size?: number }) {
@@ -38,7 +41,10 @@ export function ShapeThumb({ shape, size = 28 }: { shape: Pick<MapLibraryShape, 
 // a shape tool. There are no pens for areas (M1): a region or a biome area is placed, then reshaped by its points.
 export function ShapesPanel({ draft, source, onSource, regions, envLocked = false }: { draft: MapDraft; source: ShapeSource | null; onSource: (s: ShapeSource) => void; regions?: ReactNode; envLocked?: boolean }) {
   const lib = useShapeLibrary()
-  const biomesLevel = levelDef(draft.level).drawn === 'biomes'
+  // Templates make biome areas on land and floor areas on a building's plan (ST6); regions in space.
+  const biomesLevel = levelDef(draft.level).drawn !== 'space'
+  const plan = levelDef(draft.level).drawn === 'materials'
+  const ways = waysOn(draft.level)
   const [makeAs, setMakeAs] = useState<'biome' | 'region'>(biomesLevel ? 'biome' : 'region')
   const [sides, setSides] = useState(6)
   // What the templates make: as the template chosen says (choosing a biome or a kind of region sets it), else as chosen here.
@@ -64,7 +70,7 @@ export function ShapesPanel({ draft, source, onSource, regions, envLocked = fals
               key={k} type="button" className="mapChip" aria-pressed={asNow === k} disabled={k === 'biome' && envLocked}
               title={k === 'biome' && envLocked ? 'The environment is locked: unlock it in Layers to place land or water' : undefined}
               onClick={() => { setMakeAs(k); if (source?.kind === 'template') onSource({ ...source, makeAs: k }) }}
-            >{k === 'biome' ? 'Biome areas' : 'Regions'}</button>
+            >{k === 'biome' ? (plan ? 'Floor areas' : 'Biome areas') : 'Regions'}</button>
           ))}
         </div>
       )}
@@ -73,6 +79,13 @@ export function ShapesPanel({ draft, source, onSource, regions, envLocked = fals
           <button key={t.id} type="button" className="mapChip" aria-pressed={source?.kind === 'template' && source.template === t.id} title={t.title} onClick={() => pickTemplate(t.id)}>{t.name}</button>
         ))}
       </div>
+      {ways.length > 0 && (
+        <div className="mapSizes" role="group" aria-label="Ways to other maps">
+          {WAYS.filter(w => ways.includes(w.id)).map(w => (
+            <button key={w.id} type="button" className="mapChip" aria-pressed={source?.kind === 'way' && source.way === w.id} title={w.title} onClick={() => onSource({ kind: 'way', way: w.id })}>{w.name}</button>
+          ))}
+        </div>
+      )}
       {asNow === 'region' && regions}
       {source?.kind === 'template' && COUNTED.includes(source.template) && (
         <Field label={source.template === 'star' ? 'Points' : 'Sides'} short>

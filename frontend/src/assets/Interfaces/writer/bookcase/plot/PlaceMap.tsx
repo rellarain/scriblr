@@ -7,7 +7,8 @@ import { levelName } from '../../maps/mapLevels'
 import { drawMap } from '../../maps/mapRender'
 import { fitView } from '../../maps/mapView'
 import { MapViewer, type ViewerPlace } from '../../maps/MapViewer'
-import { cachedMap, outlineRing, placeFrame, useInherited, useOutlines, type OutlinesView } from '../../maps/placeOutlines'
+import { cachedMap, outlineRing, placeFrame, useInherited, useMapList, useOutlines, useStackShapes, type OutlinesView } from '../../maps/placeOutlines'
+import { floorName, floorsOf, hasUnderground } from '../../maps/mapFloors'
 import { ELEMENT_LABEL } from '../../plotElements'
 import { fieldGroups, isScrapField, textOf, valuesIn } from '../../plotFields'
 import { WorldConsole } from '../../plotParts'
@@ -56,17 +57,34 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
 
   const set = useMemo(() => setHere(w.outlineNodes, byId), [w.outlineNodes, byId])
   const byMap = useMemo(() => new Map(settingPlaces(w.plotNodes).filter(n => n.mapId).map(n => [n.mapId!, n])), [w.plotNodes])
+  // ST6: a building's floors and a map of land's underground, switched at the top left (the place's own map first, then the floors lowest first).
+  const list = useMapList(projectId)
+  const [floorId, setFloorId] = useState<string | null>(null)
+  const [floorDoc, setFloorDoc] = useState<MapDoc | null>(null)
+  useEffect(() => { setFloorId(null) }, [node.mapId])
+  const own = list?.find(r => r.id === node.mapId) ?? null
+  const land = own ? hasUnderground(own.level) : false
+  const floors = useMemo(() => (list && node.mapId ? floorsOf(list, node.mapId) : []), [list, node.mapId])
+  const floor = floorId ? floors.find(f => f.id === floorId) ?? null : null
+  useEffect(() => {
+    if (!projectId || !floor) { setFloorDoc(null); return }
+    let live = true
+    cachedMap(projectId, floor.id).then(d => { if (live) setFloorDoc(d) }, () => { if (live) setFloorDoc(null) })
+    return () => { live = false }
+  }, [projectId, floor, outlines])
+  const shown = floor ? (floorDoc?.id === floor.id ? floorDoc : null) : doc
+  const stack = useStackShapes(projectId, shown, list)
   // What the map takes from the map it is inside (ST5): the places beside it are on it too, faint outside its outline.
-  const inherited = useInherited(projectId, doc)
+  const inherited = useInherited(projectId, floor ? null : doc)
   const places = useMemo<ViewerPlace[]>(() => {
-    if (!doc) return []
+    if (!doc || floor) return []
     const here = placesOn(doc, byMap, byId, set, outlines)
     const beside = (inherited?.siblings ?? []).flatMap(sib => {
       const place = byMap.get(sib.mapId)
       return place ? [{ id: place.id, title: nodeLabel(place), shape: sib.shape, hue: accentColorCss(shownPlaceHue(place, byId)), scenes: set.get(place.id)?.length ?? 0, inner: [], neighbour: true }] : []
     })
     return [...here, ...beside]
-  }, [doc, byMap, byId, set, outlines, inherited])
+  }, [doc, floor, byMap, byId, set, outlines, inherited])
   const placeById = useMemo(() => new Map(places.map(p => [p.id, p])), [places])
   // The items kept at each place at the end of the story (an item's place is its outline on this map: "place:<map>/<shape>").
   const { items } = useItemStore(projectId)
@@ -77,6 +95,24 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
   const level = node.kind === 'place' ? placeLevelName(node) : doc ? levelName(doc.level) : ''
   const shownDrawer = !drawer ? undefined : drawer.place ? byId.get(drawer.place) : drawer.map === node.mapId ? node : byMap.get(drawer.map ?? '')
   const openDrawer = (place: string | null) => setDrawer(place ? { place } : null)
+
+  // ST6: a door, stairs, a hatch or an entrance opens the map it leads to: another place's, a floor of this one, or (a floor of another place) that place.
+  const openMap = (mapId: string) => {
+    const place = byMap.get(mapId)
+    if (place && mapId !== node.mapId) { onPick(place.id); return }
+    if (mapId === node.mapId) { setFloorId(null); return }
+    if (floors.some(f => f.id === mapId)) { setFloorId(mapId); return }
+    const row = list?.find(r => r.id === mapId)
+    const owner = row?.parentId ? byMap.get(row.parentId) : undefined
+    if (owner) onPick(owner.id)
+  }
+  const mapTitle = (mapId: string) => {
+    if (mapId === node.mapId) return land ? 'the surface' : title
+    const f = floors.find(x => x.id === mapId)
+    if (f) return floorName(f.floor, land).replace(/^Underground$/, 'the underground')
+    const place = byMap.get(mapId)
+    return place ? nodeLabel(place) : list?.find(r => r.id === mapId)?.title ?? 'another map'
+  }
 
   if (!node.mapId) return null
   const popup = (p: ViewerPlace, pinned: boolean) => (
@@ -102,16 +138,23 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
       <div className={`bkMapBody${mode === 'edit' ? ' bkMapBody--edit' : ''}`}>
           {mode === 'edit' ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} onPlaceDetails={map => setDrawer({ map })} /></div>
           : failed ? <p className="bkNote" role="alert">The map could not be opened.</p>
-            : !doc ? <p className="bkNote">Opening the map…</p>
+            : !shown ? <p className="bkNote">Opening the map…</p>
             : (
               <MapViewer
-                doc={doc} biomes={biomes} places={places} inherited={inherited}
+                doc={shown} biomes={biomes} places={places} inherited={inherited} ghost={stack.ghost} below={stack.below}
                 popup={p => (pins.includes(p.id) ? null : popup(p, false))}
                 onOpen={id => onPick(id)} onMenu={id => openDrawer(id ?? node.id)}
+                onOpenMap={openMap} mapTitle={mapTitle}
               />
             )}
+          {mode === 'scroll' && floors.length > 0 && (
+            <div className="bkSeg bkMapFloors" role="group" aria-label={land ? 'Surface and underground' : 'Floors'}>
+              <button type="button" aria-pressed={!floor} onClick={() => setFloorId(null)}>{land ? 'Surface' : title}</button>
+              {floors.map(f => <button key={f.id} type="button" aria-pressed={floor?.id === f.id} onClick={() => setFloorId(f.id)}>{floorName(f.floor, land)}</button>)}
+            </div>
+          )}
           {mode === 'scroll' && pins.length > 0 && (
-            <div className="bkMapPins" role="group" aria-label="Pinned places">
+            <div className={`bkMapPins${floors.length > 0 ? ' bkMapPins--low' : ''}`} role="group" aria-label="Pinned places">
               {pins.map(id => placeById.get(id) && <div key={id} className="mapPop mapPop--pinned">{popup(placeById.get(id)!, true)}</div>)}
             </div>
           )}

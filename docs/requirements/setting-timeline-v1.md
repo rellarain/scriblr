@@ -331,3 +331,31 @@ ST4 is built in two slices, back to back: **ST4a** the map and its pane (large m
 | **Round the map** | Past the place's own squares, the canvas shows the map above as it goes on: its ground, regions and lines, faded. Inside the map but outside the outline, the land is faded and the regions round it drawn faint. The **places beside it** (other places' outlines on the map above) are among them: in Scrollable they can be pointed at (their popup) and opened like the places on it, and the map's name says how many are beside it; a right-click in Editable opens their details. |
 | **The outline** | Drawn dashed, whole (past the map's own squares too). Locked: a right-click on it opens the place's own details. The **lock** in the context bar unlocks it: it becomes a shape on the canvas, chosen, that the box, its points and pieces, Flip, Turn and Symmetry reshape (not Merge, Cut out nor Weld), held to the map above rather than to the place's map. Each change is saved on the map above at once, as an undo step there (`useMaps.editOther`), and read back. Not at a point of the story, nor on a version. |
 | **File** | No new file version: `frame` and `refines` are optional, and `canyon` and `bridge` are new values of a line's style. |
+
+## Before ST6 (2026-12-23)
+
+| Question | Answer |
+|---|---|
+| **Rooms and walls** | **Every room walled**: a room's edges are its walls (thickness, material and height set on the room); where two rooms share an edge it is one wall, drawn once. Wall lines and thick wall shapes stay for the rest. |
+| **Door states before the Timeline** | **Points of the story**: a door's state from a chapter or a scene on, like today's map over the story; moved onto Timeline moments in ST10. |
+| **The underground** | **A map below, like a floor**: each map of land can have a map below it, switched like a building's floors; entrances link the two. |
+| **Stairs and hatches** | **Shapes on the floor**: stair and hatch templates placed on a floor, each opening another map: by default the floor above (stairs) or below (a hatch). |
+
+ST6 was built in two slices, back to back: **ST6a** walls, rooms and openings, and **ST6b** floors, stairs and the underground.
+
+## ST6 as built (2026-12-23)
+
+| Topic | As built |
+|---|---|
+| **Rooms** | A closed shape with walls (`MapShape.wall`: `material` stone, brick, timber, plaster or iron; `height` in the map's height unit; `thickness` in cells) is a room: its edges are its walls. On a building's plan a floor area of an indoor material (not grass, dirt, paving or the outside) comes walled when it is placed; the **Walls** switch in its panel takes them away or gives them back. The templates now make floor areas on a building's plan (they made regions there before). Rooms' points snap to the cell corners, like walls. |
+| **Walls drawn** | Rooms, thick wall shapes and a building's wall lines are drawn together, over the land and the shapes and under the labels (`mapDrawWalls.ts`): thick wall shapes filled with their material and edged in the ink, then every wall twice, an ink edge and then its material inside it, so two rooms sharing an edge, and walls meeting, read as one wall. A wall line built of something is drawn in its material, on any map. |
+| **Thick wall shapes** | A closed shape in the wall style (the **Thick wall** kind of region), filled with its material: curved castle walls, ruins. |
+| **Openings** | A door, window, arch, **gate** (two leaves) or **secret door** (the wall goes on over it, with a dotted line, unless it is open) can sit on a wall line or on a room's edge (`MapOpening`, on piece `seg` of the shape, the last piece closing a room). The door tool finds the nearest wall line or room edge. A door in a wall two rooms share cuts both (`wallGaps`). |
+| **States over the story** | An opening has a state from the start (`state`: closed, open, locked, bricked up) and changes from points of the story on (`changes`: `{id, at, state}`), shown by the map at a point of the story. Closed: the leaf across the gap; open: swung back with its arc; locked: with a lock at its middle; bricked up: the wall goes on, cross-hatched. |
+| **What a door joins** | A door names the rooms on its two sides (the side it swings to first; a named floor area such as a yard counts; none is the outside): in its panel (*Between Hall and Kitchen*) and, pointed at in Scrollable, beside it (*Gate between Yard and Great hall, locked*). |
+| **Doors that open a map** | An opening can open another map (`mapId`: a cellar, another building); a click on it in Scrollable opens that map. |
+| **Stairs, hatches, entrances** | **Ways to other maps** in the Shapes panel: stairs and a hatch on a building's plan, an entrance on land and in buildings. Each is a region of the kind `way:stairs`, `way:hatch` or `way:entrance` that leads to another map (`mapIds[0]`, **Leads to** in its panel): stairs to the floor above, a hatch to the floor below (a building's plan counts as its ground floor), an entrance down to the map below or back up to the surface. Drawn with their treads and an arrow up, a cross, or an arrow down; a double-click (Editable) or a click (Scrollable) opens where they lead. |
+| **The underground** | A map of land can have one map below it: a floor of it at -1, the same size and scale, on rocky ground (**Add the underground** in the bar above the map, which switches **Surface** and **Underground**). It is no place of its own. On it, the surface is drawn faintly as a guide; on the surface, its tunnels and caves are drawn dashed and faint, and its entrances as they are. A building's basements show its plan faintly the same way. |
+| **Depth** | A line or a region on land, or on the map below, has a `depth` (in the map's height unit; 0 = on the surface): on the surface, one with a depth (a road or a river under the land) is drawn dashed and faint; on the map below, deeper ones are drawn first, so tunnels at different depths cross. |
+| **Floors in Scrollable** | A place's map that has floors (a building) or a map below it (land) shows them at its top left, the place's own map first; stairs, hatches, entrances and doors that lead to one of them switch to it. |
+| **File** | No new file version: `wall`, `depth`, and an opening's `state`, `changes` and `mapId` are optional (an opening from before ST6 is written as before). |

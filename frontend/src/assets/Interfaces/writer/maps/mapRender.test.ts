@@ -438,7 +438,9 @@ describe('drawing a building', () => {
     drawMap(inside.ctx, base(building(wall())))
     const town = recorder()
     drawMap(town.ctx, base({ ...building(wall()), level: 'local' }))
-    expect(inside.count('stroke')).toBe(town.count('stroke') - 1)
+    // ST6: an edge in the ink, then the bar inside it (a town wall: its bar and its crenels).
+    expect(inside.count('stroke')).toBe(2)
+    expect(town.count('stroke')).toBe(2)
     expect(inside.sets).toEqual(expect.arrayContaining([['lineJoin', 'miter']]))
     expect(inside.calls.some(([n, a]) => n === 'setLineDash' && (a[0] as number[]).length === 2)).toBe(false)
   })
@@ -452,6 +454,102 @@ describe('drawing a building', () => {
     drawMap(flipped.ctx, base(building(wall([{ id: 'o1', seg: 0, t: 0.5, width: 1.2, kind: 'door', flip: true }]))))
     const other = flipped.calls.filter(([n]) => n === 'arc')
     expect(other[0][1][5]).not.toBe(arcs[0][1][5]) // swings the other way
+  })
+
+  // ST6: rooms whose edges are walls, in their material; door states; thick wall shapes.
+  const room = (id: string, x0: number, x1: number, openings: MapShape['openings'] = []): MapShape => ({
+    id, layerId: 'terrain', type: 'biome', biome: 'wood', points: [corner(x0, 2), corner(x1, 2), corner(x1, 8), corner(x0, 8)],
+    style: 'solid', color: null, width: 0.25, fill: null, opacity: 1, pattern: 'solid', wall: { material: 'brick', height: 3, thickness: 0.3 }, openings,
+  })
+  const strokes = (r: ReturnType<typeof recorder>) => r.sets.filter(([n]) => n === 'strokeStyle').map(([, v]) => v)
+
+  it('draws a room\u2019s edges as walls in its material, each wall edged in the ink, and two rooms sharing a wall as one', () => {
+    const r = recorder()
+    drawMap(r.ctx, base(building(room('bio_a', 2, 8), room('bio_b', 8, 14))))
+    expect(strokes(r)).toEqual(expect.arrayContaining(['#9a4b35']))
+    // A closed wall without a gap is one ring: two rooms, two edges and two fills.
+    expect(r.count('closePath')).toBeGreaterThanOrEqual(4)
+    expect(r.count('stroke')).toBe(4)
+  })
+
+  it('draws a door by its state: closed or open with its arc, locked with a lock, bricked up as more wall, hatched', () => {
+    const at = (state: 'closed' | 'open' | 'locked' | 'bricked') => {
+      const r = recorder()
+      drawMap(r.ctx, base(building(room('bio_a', 2, 8, [{ id: 'o1', seg: 1, t: 0.5, width: 1, kind: 'door', flip: false, state }]))))
+      return r
+    }
+    expect(at('closed').count('arc')).toBe(1)
+    expect(at('open').count('arc')).toBe(1)
+    expect(at('locked').count('fillRect')).toBeGreaterThan(at('closed').count('fillRect'))
+    const bricked = at('bricked')
+    expect(bricked.count('arc')).toBe(0)
+    expect(bricked.count('closePath')).toBeGreaterThanOrEqual(1) // the wall goes on round, unbroken
+    // Shown at a point of the story, a door takes its state there.
+    const later = recorder()
+    drawMap(later.ctx, base(building(room('bio_a', 2, 8, [{ id: 'o1', seg: 1, t: 0.5, width: 1, kind: 'door', flip: false }])), { openingState: () => 'bricked' }))
+    expect(later.count('arc')).toBe(0)
+  })
+
+  it('draws a gate as two leaves, and a thick wall shape filled with its material', () => {
+    const r = recorder()
+    drawMap(r.ctx, base(building(room('bio_a', 2, 8, [{ id: 'o1', seg: 1, t: 0.5, width: 2, kind: 'gate', flip: false }]))))
+    expect(r.count('arc')).toBe(2)
+    const keep = recorder()
+    const thick: MapShape = { id: 'shp_k', layerId: 'shapes', type: 'region', points: [corner(2, 2), corner(6, 2), corner(6, 4)], style: 'wall', color: null, width: 0.1, fill: null, opacity: 1, pattern: 'solid', wall: { material: 'iron', height: 5, thickness: 0.25 } }
+    drawMap(keep.ctx, base(building(thick)))
+    expect(keep.fills).toContain('#4f555c')
+  })
+})
+
+describe('what lies below the surface (ST6)', () => {
+  const corner = (x: number, y: number) => ({ x, y, smooth: false, hx: null, hy: null })
+  const road = (over: Partial<MapShape> = {}): MapShape => ({
+    id: 'shp_r', layerId: 'shapes', type: 'line', points: [corner(2, 2), corner(14, 2)], style: 'road', color: '#6b4a2b', width: 0.3, fill: null, opacity: 1, pattern: 'solid', ...over,
+  })
+  const land = (...shapes: MapShape[]): MapDraft => {
+    const d = draftOf(doc())
+    d.layers = [d.layers[0], { id: 'shapes', name: 'Regions and lines', kind: 'shapes', visible: true, locked: false }, ...d.layers.slice(1)]
+    d.shapes = shapes
+    return d
+  }
+  const dashes = (r: ReturnType<typeof recorder>) => r.calls.filter(([n, a]) => n === 'setLineDash' && (a[0] as number[]).length > 0).length
+
+  it('draws a road under the land dashed and faint, and on the map below as it is', () => {
+    const on = recorder()
+    drawMap(on.ctx, base(land(road())))
+    const under = recorder()
+    drawMap(under.ctx, base(land(road({ depth: 40 }))))
+    expect(dashes(under)).toBeGreaterThan(dashes(on))
+    expect(under.sets).toEqual(expect.arrayContaining([['globalAlpha', 0.55]]))
+    const below = recorder()
+    drawMap(below.ctx, base({ ...land(road({ depth: 40 })), floor: { order: -1, name: '' } }))
+    expect(dashes(below)).toBe(dashes(on))
+  })
+
+  it('draws the tunnels of the map below on a map of land, and the map above faintly on the map below', () => {
+    const tunnel = road({ id: 'shp_t', style: 'solid', color: '#5a5048' })
+    const entrance: MapShape = { ...road({ id: 'shp_e' }), type: 'region', style: 'solid', points: [corner(4, 4), corner(6, 4), corner(6, 6), corner(4, 6)], fill: '#2b2622', kind: 'way:entrance', mapIds: ['map_under'] }
+    const plain = recorder()
+    drawMap(plain.ctx, base(land()))
+    const r = recorder()
+    drawMap(r.ctx, base(land(), { below: [tunnel, entrance] }))
+    expect(dashes(r)).toBeGreaterThan(dashes(plain))
+    expect(r.fills).toContain('#2b2622')
+    const g = recorder()
+    drawMap(g.ctx, base({ ...land(), floor: { order: -1, name: '' } }, { ghost: [road()] }))
+    expect(g.sets).toEqual(expect.arrayContaining([['globalAlpha', 0.3]]))
+  })
+
+  it('draws stairs with treads and an arrow, a hatch with a cross', () => {
+    const way = (kind: string): MapShape => ({ ...road({ id: 'shp_w' }), type: 'region', style: 'solid', points: [corner(2, 2), corner(4, 2), corner(4, 5), corner(2, 5)], fill: '#b9ad98', kind })
+    const plainBox = recorder()
+    drawMap(plainBox.ctx, base(land(way('land:island'))))
+    const stairs = recorder()
+    drawMap(stairs.ctx, base(land(way('way:stairs'))))
+    expect(stairs.count('lineTo')).toBeGreaterThan(plainBox.count('lineTo') + 6)
+    const hatch = recorder()
+    drawMap(hatch.ctx, base(land(way('way:hatch'))))
+    expect(hatch.count('lineTo')).toBe(plainBox.count('lineTo') + 2)
   })
 })
 

@@ -9,7 +9,9 @@ import { newSeed } from './mapOutline'
 import { shapeFromLibrary } from './mapLibrary'
 import { markerName, starterShapes } from './mapShapeSeed'
 import { catchBodies, followOrbit, letGo, makeOrbit, settleBody, withEllipse } from './mapOrbits'
-import { isWall, withOpening } from './mapOpenings'
+import { holdsOpenings, withOpening } from './mapOpenings'
+import { OUTDOOR_FLOORS, defaultWall, wallThickness } from './mapWalls'
+import { WAY_FILL, wayPoints, type MapWay } from './mapWays'
 import { levelDef } from './mapLevels'
 import { refineLine } from './mapInherit'
 
@@ -118,7 +120,9 @@ export function addTemplateShape(
   if (type === 'biome') {
     const r = addBiomeShape(draft, held_.map(p => [p.x, p.y] as [number, number]), opts.biome ?? null, false, makeId, opts.look ?? {})
     if (!r) return null
-    return { change: change(draft, { shapes: r.change.draft.shapes.map(s => (s.id === r.id ? settled(draft, { ...s, points: held_ }) : s)) }), id: r.id }
+    // ST6: on a building's plan a floor of an indoor material is a room, and comes walled (grass, dirt, paving and the outside are its grounds).
+    const room = levelDef(draft.level).drawn === 'materials' && !!opts.biome && !OUTDOOR_FLOORS.has(opts.biome)
+    return { change: change(draft, { shapes: r.change.draft.shapes.map(s => (s.id === r.id ? settled(draft, { ...s, points: held_, ...(room ? { wall: defaultWall(draft.units) } : {}) }) : s)) }), id: r.id }
   }
   const r = addShape(draft, 'region', held_.map(p => [p.x, p.y] as [number, number]), opts.pen ?? { style: 'solid', color: null, width: 0.15, smooth: false, fill: null, opacity: 0.35, pattern: 'solid' }, makeId)
   if (!r) return null
@@ -165,9 +169,15 @@ export function leaveOrbit(draft: MapDraft, id: string): Change {
 export function addOpening(
   draft: MapDraft, x: number, y: number, kind: MapOpening['kind'], width: number, makeId: MakeId = randomId,
 ): { change: NonNullable<Change>; wallId: string; id: string } | null {
-  const hit = hitItem(draft, x, y)
-  const wall = hit?.kind === 'shape' ? draft.shapes.find(s => s.id === hit.id) : undefined
-  if (!wall || !isWall(wall)) return null
+  // The wall nearest the click: a wall line, or a room's edge (ST6), within its thickness and half a cell.
+  let wall: MapShape | undefined, best = Infinity
+  const open = new Set(draft.layers.filter(l => l.visible && !l.locked).map(l => l.id))
+  for (const s of draft.shapes) {
+    if (!holdsOpenings(s) || !open.has(s.layerId)) continue
+    const near = nearestOnShape(s, x, y)
+    if (near && near.dist <= wallThickness(s) / 2 + 0.5 && near.dist < best) { best = near.dist; wall = s }
+  }
+  if (!wall) return null
   const id = freshId('opn', new Set((wall.openings ?? []).map(o => o.id)), makeId)
   const next = withOpening(wall, x, y, kind, width, id)
   if (!next) return null
@@ -205,6 +215,18 @@ export function addRefinedLine(draft: MapDraft, taken: MapShape, makeId: MakeId 
   const line = refineLine(taken, id, draft.width, draft.height)
   if (!line) return null
   return { change: change(draft, { shapes: [...draft.shapes, { ...line, layerId }] }), id }
+}
+
+// ST6: a way placed in a box: a region on the top shown, unlocked layer of shapes, of its kind, leading to `target`.
+export function addWay(draft: MapDraft, way: MapWay, box: Rect, target: string | null, makeId: MakeId): { change: NonNullable<Change>; id: string } | null {
+  const layerId = layerFor(draft, { type: 'region', style: 'solid' })
+  if (!layerId) return null
+  const id = freshId('shp', placeIds(draft), makeId)
+  const shape: MapShape = {
+    id, layerId, type: 'region', points: wayPoints(way, box), style: 'solid', color: null, width: 0.08, fill: WAY_FILL[way], opacity: 1, pattern: 'solid',
+    kind: `way:${way}`, name: '', mapIds: target ? [target] : [],
+  }
+  return { change: change(draft, { shapes: [...draft.shapes, shape] }), id }
 }
 
 // What a new biome area does to the height (the defaults of the Biomes panel): keeps it, or sets, raises or lowers it, spread by a profile; and how rough

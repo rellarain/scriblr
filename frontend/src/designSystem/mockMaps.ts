@@ -277,15 +277,18 @@ export function seedMaps(): MapDoc[] {
   inn.shapes = [room('bio_innplot', '', [[2, 2], [14, 2], [14, 10], [2, 10]], 'wood'), wall('shp_innwalls', [[2, 2], [14, 2], [14, 10], [2, 10], [2, 2]])]
   const ground = newMap('map_inn_0', { title: 'The Lantern Inn: Ground floor', level: 'architectural', width: 16, height: 12, parentId: 'map_inn' }, 0)
   ground.floor = { order: 0, name: '' }
+  // ST6: the common room and the kitchen are walled rooms sharing the wall between them, with a door in it; the outer wall (stone) has the front door and
+  // the windows, which cut the rooms' walls along it too.
   ground.shapes = [
-    room('bio_common', 'Common room', [[2, 2], [10, 2], [10, 10], [2, 10]], 'wood'),
-    room('bio_kitchen', 'Kitchen', [[10, 2], [14, 2], [14, 10], [10, 10]], 'tile'),
-    wall('shp_outer', [[2, 2], [14, 2], [14, 10], [2, 10], [2, 2]], [
+    { ...room('bio_common', 'Common room', [[2, 2], [10, 2], [10, 10], [2, 10]], 'wood'), wall: { material: 'timber', height: 3, thickness: 0.2 },
+      openings: [{ id: 'opn_kitchen', seg: 1, t: 0.5, width: 1.2, kind: 'door', flip: false, state: 'open' }] },
+    { ...room('bio_kitchen', 'Kitchen', [[10, 2], [14, 2], [14, 10], [10, 10]], 'tile'), wall: { material: 'plaster', height: 3, thickness: 0.2 } },
+    { ...wall('shp_outer', [[2, 2], [14, 2], [14, 10], [2, 10], [2, 2]], [
       { id: 'opn_door', seg: 2, t: 0.75, width: 1.2, kind: 'door', flip: true },
       { id: 'opn_w1', seg: 0, t: 0.25, width: 1.5, kind: 'window', flip: false },
       { id: 'opn_w2', seg: 0, t: 0.6, width: 1.5, kind: 'window', flip: false },
-    ]),
-    wall('shp_inner', [[10, 2], [10, 10]], [{ id: 'opn_arch', seg: 0, t: 0.5, width: 1.5, kind: 'arch', flip: false }]),
+      { id: 'opn_back', seg: 1, t: 0.7, width: 1.2, kind: 'gate', flip: false, state: 'locked' },
+    ]), wall: { material: 'stone', height: 4, thickness: 0.25 } },
   ]
   const upper = newMap('map_inn_1', { title: 'The Lantern Inn: Floor 1', level: 'architectural', width: 16, height: 12, parentId: 'map_inn' }, 1)
   upper.floor = { order: 1, name: 'Guest rooms' }

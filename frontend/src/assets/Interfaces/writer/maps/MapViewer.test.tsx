@@ -83,6 +83,24 @@ describe('the map read (ST4)', () => {
     expect(onOpen).toHaveBeenCalledWith('fens')
   })
 
+  it('names the rooms a door joins while it is pointed at, and opens the map it leads to (ST6)', () => {
+    const corner = (x: number, y: number) => ({ x, y, smooth: false, hx: null, hy: null })
+    const room = (id: string, name: string, x0: number, x1: number, openings: MapShape['openings'] = []): MapShape => ({
+      id, layerId: 'terrain', type: 'biome', biome: 'wood', name, points: [corner(x0, 4), corner(x1, 4), corner(x1, 12), corner(x0, 12)], style: 'solid', color: null,
+      width: 0.25, fill: null, opacity: 1, pattern: 'solid', wall: { material: 'stone', height: 3, thickness: 0.3 }, openings,
+    })
+    const hall = room('bio_hall', 'Hall', 4, 12, [{ id: 'o1', seg: 1, t: 0.5, width: 2, kind: 'door', flip: false, state: 'locked', mapId: 'map_cellar' }])
+    const onOpenMap = vi.fn(), onOpen = vi.fn()
+    render(<MapViewer doc={doc({ shapes: [hall, room('bio_k', 'Kitchen', 12, 20)] })} biomes={new Map()} places={[]} onOpen={onOpen} onMenu={vi.fn()} onOpenMap={onOpenMap} mapTitle={() => 'the Cellar'} />)
+    send('pointermove', 12, 8)
+    expect(screen.getByRole('status')).toHaveTextContent('Door between Hall and Kitchen, locked, opens the Cellar')
+    send('pointerdown', 12, 8)
+    send('pointerup', 12, 8)
+    expect(onOpenMap).toHaveBeenCalledWith('map_cellar')
+    send('pointermove', 30, 25)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('zooms and fits from its buttons', () => {
     show([])
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))

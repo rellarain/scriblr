@@ -36,12 +36,14 @@ describe('the floors of a building', () => {
     expect(floorName({ order: 1, name: ' Guest rooms ' })).toBe('Guest rooms')
   })
 
-  it('belong to the building they are inside, and a building to itself; other maps to none', () => {
+  it('belong to the building they are inside, and a building to itself; a map of land to itself (ST6: its underground below it); other maps to none', () => {
     expect(buildingOf(maps, 'f1')!.id).toBe('inn')
     expect(buildingOf(maps, 'inn')!.id).toBe('inn')
     expect(buildingOf(maps, 'room')).toBeNull()
-    expect(buildingOf(maps, 'town')).toBeNull()
+    expect(buildingOf(maps, 'town')!.id).toBe('town')
     expect(buildingOf(maps, 'gone')).toBeNull()
+    expect(floorName({ order: -1, name: '' }, true)).toBe('Underground')
+    expect(floorName({ order: -1, name: '' })).toBe('Basement 1')
   })
 
   it('are listed lowest first, and a new one goes above the highest (the ground floor when there is none)', () => {
