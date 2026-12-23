@@ -2493,6 +2493,20 @@ MAP_MAX_OPENING_CHANGES = 50
 MAP_WALL_MATERIALS = ("stone", "brick", "timber", "plaster", "iron")
 MAP_WALL_HEIGHT = (0.0, 1000.0)
 MAP_WALL_THICKNESS = (0.05, 4.0)
+# ST7: how fast a river runs along a stretch of it (still water to falls), its widths at its source and its mouth (cells), and its speed (km/h).
+MapRiverPace = Literal["still", "slow", "steady", "fast", "rapids", "falls"]
+MAP_RIVER_PACES = ("still", "slow", "steady", "fast", "rapids", "falls")
+MAP_RIVER_WIDTH = (0.01, 60.0)
+MAP_RIVER_SPEED = (0.0, 200.0)
+MAP_MAX_RIVER_STRETCHES = 30
+# ST7: a lake's water level (in the map's height unit).
+MAP_LAKE_LEVEL = (-100000.0, 100000.0)
+# ST7: what a road is laid with, and what is at a crossing of a river (a bridge unless changed).
+MapRoadSurface = Literal["paved", "cobbled", "gravel", "dirt", "trail"]
+MAP_ROAD_SURFACES = ("paved", "cobbled", "gravel", "dirt", "trail")
+MapCrossingKind = Literal["bridge", "ford", "ferry", "none"]
+MAP_CROSSING_KINDS = ("bridge", "ford", "ferry", "none")
+MAP_MAX_ROAD_CROSSINGS = 100
 
 
 class MapOpeningChange(BaseModel):
@@ -2535,6 +2549,161 @@ class MapWall(BaseModel):
     @classmethod
     def _thickness(cls, value: Any) -> Any:
         return _finite(value, 0.25, *MAP_WALL_THICKNESS)
+
+
+class MapRiverStretch(BaseModel):
+    """A stretch of a river (ST7): from `start` to `end` along it (fractions of its length from its source, 0-1; a waterfall can be a single point),
+    how fast it runs there, and its speed in km/h (none = not given)."""
+
+    id: str = Field(min_length=1, max_length=40)
+    start: float = 0.0
+    end: float = 1.0
+    pace: MapRiverPace = "steady"
+    speed: Optional[float] = None
+
+    @field_validator("start", "end", mode="before")
+    @classmethod
+    def _along(cls, value: Any) -> Any:
+        return _finite(value, 0.0, 0.0, 1.0)
+
+    @field_validator("pace", mode="before")
+    @classmethod
+    def _pace(cls, value: Any) -> Any:
+        return value if value in MAP_RIVER_PACES else "steady"
+
+    @field_validator("speed", mode="before")
+    @classmethod
+    def _speed(cls, value: Any) -> Any:
+        return None if value is None else _finite(value, 0.0, *MAP_RIVER_SPEED)
+
+    @model_validator(mode="after")
+    def _in_order(self) -> "MapRiverStretch":
+        if self.end < self.start:
+            self.start, self.end = self.end, self.start
+        return self
+
+    @model_serializer(mode="wrap")
+    def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and data.get("speed") is None:
+            data.pop("speed", None)
+        return data
+
+
+class MapRiver(BaseModel):
+    """A line that is a river (ST7): it flows from its first point (its source) to its last (its mouth), as wide as `source` there and `mouth` at the
+    end (cells), drawn as a tapering line or, `ribbon`, a ribbon with banks; and its stretches, each running at its own pace."""
+
+    source: float = 0.15
+    mouth: float = 0.35
+    ribbon: bool = False
+    stretches: list[MapRiverStretch] = Field(default_factory=list)
+
+    @field_validator("source", "mouth", mode="before")
+    @classmethod
+    def _width(cls, value: Any) -> Any:
+        return _finite(value, 0.25, *MAP_RIVER_WIDTH)
+
+    @field_validator("ribbon", mode="before")
+    @classmethod
+    def _ribbon(cls, value: Any) -> Any:
+        return value if isinstance(value, bool) else False
+
+    @field_validator("stretches", mode="before")
+    @classmethod
+    def _stretches(cls, value: Any) -> Any:
+        out: list[MapRiverStretch] = []
+        seen: set[str] = set()
+        for item in _valid_items(value, MapRiverStretch):
+            if item.id not in seen:
+                seen.add(item.id)
+                out.append(item)
+            if len(out) >= MAP_MAX_RIVER_STRETCHES:
+                break
+        return sorted(out, key=lambda s: (s.start, s.end))
+
+    @model_serializer(mode="wrap")
+    def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict):
+            if not data.get("ribbon"):
+                data.pop("ribbon", None)
+            if not data.get("stretches"):
+                data.pop("stretches", None)
+        return data
+
+
+class MapLake(BaseModel):
+    """A water shape that fills a hollow of the land (ST7): its water `level` (in the map's height unit), and the point it was filled from (cells), so
+    a new level fills the same hollow again."""
+
+    level: float = 0.0
+    x: float = 0.0
+    y: float = 0.0
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _level(cls, value: Any) -> Any:
+        return _finite(value, 0.0, *MAP_LAKE_LEVEL)
+
+    @field_validator("x", "y", mode="before")
+    @classmethod
+    def _point(cls, value: Any) -> Any:
+        return _finite(value, 0.0, -1.0, 100000.0)
+
+
+class MapRoadCrossing(BaseModel):
+    """What is at a road's `n`th crossing (along the road, from its first point) of the river `river` (a shape's id; `up:` and the id for a river this
+    map takes from the map above), when it is not a bridge (ST7)."""
+
+    river: str = Field(min_length=1, max_length=80)
+    n: int = 0
+    kind: MapCrossingKind = "bridge"
+
+    @field_validator("n", mode="before")
+    @classmethod
+    def _n(cls, value: Any) -> Any:
+        return int(round(_finite(value, 0.0, 0.0, 999.0)))
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _kind(cls, value: Any) -> Any:
+        return value if value in MAP_CROSSING_KINDS else "bridge"
+
+
+class MapRoad(BaseModel):
+    """A line that is a road or a trail (ST7): what it is laid with, and what is at its crossings of rivers that are not bridges."""
+
+    surface: MapRoadSurface = "paved"
+    crossings: list[MapRoadCrossing] = Field(default_factory=list)
+
+    @field_validator("surface", mode="before")
+    @classmethod
+    def _surface(cls, value: Any) -> Any:
+        return value if value in MAP_ROAD_SURFACES else "paved"
+
+    @field_validator("crossings", mode="before")
+    @classmethod
+    def _crossings(cls, value: Any) -> Any:
+        out: list[MapRoadCrossing] = []
+        seen: set[tuple[str, int]] = set()
+        for item in _valid_items(value, MapRoadCrossing):
+            key = (item.river, item.n)
+            # A bridge is what a crossing is when nothing is said of it.
+            if key in seen or item.kind == "bridge":
+                continue
+            seen.add(key)
+            out.append(item)
+            if len(out) >= MAP_MAX_ROAD_CROSSINGS:
+                break
+        return out
+
+    @model_serializer(mode="wrap")
+    def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and not data.get("crossings"):
+            data.pop("crossings", None)
+        return data
 
 
 class MapOpening(BaseModel):
@@ -2881,6 +3050,10 @@ class MapShape(BaseModel):
     # ST6: how far below the surface it lies, in the map's height unit (0 = on it): a tunnel or a cave on the map below a map, or a road or a river
     # drawn under the land; tunnels at different depths can cross.
     depth: float = 0.0
+    # ST7: a line that is a river (its widths, how it is drawn, its stretches), or a road (its surface, its crossings); a water shape that fills a hollow.
+    river: Optional[MapRiver] = None
+    road: Optional[MapRoad] = None
+    lake: Optional[MapLake] = None
     # Its changes over the story (M3), each from a point of the story; a change that does not read is dropped.
     history: list[MapPlaceChange] = Field(default_factory=list)
     # A line that is a route (M4); none for any other shape.
@@ -2917,7 +3090,7 @@ class MapShape(BaseModel):
                 break
         return out
 
-    @field_validator("ellipse", "orbit", "wall", mode="before")
+    @field_validator("ellipse", "orbit", "wall", "river", "road", "lake", mode="before")
     @classmethod
     def _optional_part(cls, value: Any) -> Any:
         return value if isinstance(value, (dict, BaseModel)) else None
@@ -3001,7 +3174,15 @@ class MapShape(BaseModel):
     @model_validator(mode="after")
     def _by_type(self) -> "MapShape":
         if self.type == "line":
-            self.name, self.mapIds = "", []
+            # A line's name (a river's, a road's) is drawn along it (ST7); no map opens from a line.
+            self.mapIds = []
+        if self.type != "line" or self.route is not None:
+            self.river, self.road = None, None
+        elif self.river is not None:
+            # A line is a river or a road, not both.
+            self.road = None
+        if self.type not in ("region", "biome"):
+            self.lake = None
         if self.type != "biome":
             self.biome, self.heightMode, self.height, self.profile, self.slope = None, "none", 0.0, "plateau", 0.0
         if self.type != "region":

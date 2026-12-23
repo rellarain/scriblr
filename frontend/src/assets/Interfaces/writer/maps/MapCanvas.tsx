@@ -21,9 +21,10 @@ import { moveStop, stopNear } from './mapJourneys'
 
 // Only a line is drawn point by point (M1): a biome area or a region is a shape placed with the Place a shape tool and reshaped by its points.
 // The Plan a route tool (M4) draws a line too, from one place to another.
-export type MapTool = 'select' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'route' | 'measure' | 'hand' | 'journey'
+export type MapTool = 'select' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'route' | 'measure' | 'hand' | 'journey' | 'river' | 'lake'
 type DrawTool = 'line'
-const drawsShape = (tool: MapTool): boolean => tool === 'line' || tool === 'route'
+// The tools that draw a line point by point (ST7: the River tool too, when a river is drawn by hand rather than run downhill).
+const drawsShape = (tool: MapTool, riverByHand = false): boolean => tool === 'line' || tool === 'route' || (tool === 'river' && riverByHand)
 
 export interface MapCanvasProps {
   draft: MapDraft
@@ -95,6 +96,11 @@ export interface MapCanvasProps {
   openingState?: (o: MapOpening) => MapOpeningState
   ghost?: MapShape[] | null
   below?: MapShape[] | null
+  // ST7: the River tool draws point by point (no heights, or Runs downhill off); else a click of the River or Lake tool hands over the point (cells).
+  riverByHand?: boolean
+  onWaterClick?: (tool: 'river' | 'lake', x: number, y: number) => void
+  // The Water view: arrows along the rivers, the lakes' levels.
+  water?: boolean
 }
 
 const FALLBACK_SIZE = { width: 800, height: 520 }
@@ -218,7 +224,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       const ctx = el.getContext('2d')
       if (!ctx) return
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
-      const pendingType = drawsShape(d.tool) ? 'line' as const : null
+      const pendingType = drawsShape(d.tool, d.riverByHand) ? 'line' as const : null
       drawMap(ctx, {
         width: size.width, height: size.height, dpr: window.devicePixelRatio || 1, view: viewRef.current, draft: d.draft, biomes: d.biomes,
         showGrid: d.showGrid, ink, selected: d.selected, selectedNode: nodeRef.current, journeys: d.journeys, itemCounts: d.itemCounts,
@@ -228,13 +234,13 @@ export default function MapCanvas(p: MapCanvasProps) {
           : null,
         legend: d.draft.legend ? legendEntries(d.draft, d.biomes, d.nations) : null, nations: d.nations,
         transformBox: d.tool === 'select' && !d.picking && !d.welding,
-        inherited: d.inherited, outlineEdge: d.outlineEdge, openingState: d.openingState, ghost: d.ghost, below: d.below,
+        inherited: d.inherited, outlineEdge: d.outlineEdge, openingState: d.openingState, ghost: d.ghost, below: d.below, water: d.water,
         preview: d.tool === 'shape' && placingRef.current && d.previewShape ? d.previewShape(boxFrom(placingRef.current.from, placingRef.current.to, placingRef.current.square), placingRef.current.square)
           : d.tool === 'orbit' && placingRef.current ? orbitPreview(placingRef.current.from, placingRef.current.to) : null,
       })
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, p.picking, p.welding, p.inherited, p.outlineEdge, p.openingState, p.ghost, p.below, hover, node, pending, cursor, measure, measureCursor, placing])
+  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, p.picking, p.welding, p.inherited, p.outlineEdge, p.openingState, p.ghost, p.below, p.water, p.riverByHand, hover, node, pending, cursor, measure, measureCursor, placing])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   // The wheel zooms at the pointer (a listener of its own: React's wheel handler cannot stop the page scrolling).
@@ -458,7 +464,12 @@ export default function MapCanvas(p: MapCanvasProps) {
       p.onPlaceOpening?.(fx, fy)
       return
     }
-    if (drawsShape(p.tool)) {
+    // ST7: a river's source, run downhill from there; a hollow, filled with a lake.
+    if (p.tool === 'lake' || (p.tool === 'river' && !p.riverByHand)) {
+      if (cell) p.onWaterClick?.(p.tool, fx, fy)
+      return
+    }
+    if (drawsShape(p.tool, p.riverByHand)) {
       if (!cell) return
       const at = shapePoint(fx, fy, e.altKey, drawingWall())
       const last = pending[pending.length - 1]
@@ -576,7 +587,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       const [fx, fy] = placeOf(px, py)
       setMeasureCursor(snapPoint(fx, fy, e.altKey))
     }
-    if (drawsShape(p.tool) && pending.length > 0) {
+    if (drawsShape(p.tool, p.riverByHand) && pending.length > 0) {
       const [fx, fy] = placeOf(px, py)
       setCursor(shapePoint(fx, fy, e.altKey, drawingWall()))
     }
@@ -635,7 +646,7 @@ export default function MapCanvas(p: MapCanvasProps) {
   // Double-click: finishes a shape being drawn; with the Select tool, on a point of the chosen shape it curves or straightens it, on its outline it puts a
   // point in, and anywhere else on a place that opens maps (a named symbol or area) it opens the first of them.
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
-    if (drawsShape(p.tool)) { finishDrawing(); return }
+    if (drawsShape(p.tool, p.riverByHand)) { finishDrawing(); return }
     if (p.tool !== 'select') return
     const { px, py } = point(e)
     const [fx, fy] = placeOf(px, py)
@@ -667,7 +678,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); setMeasure(list => list.slice(0, -1)) }
       return
     }
-    if (drawsShape(p.tool)) {
+    if (drawsShape(p.tool, p.riverByHand)) {
       if (e.key === 'Enter') { e.preventDefault(); finishDrawing() }
       else if (e.key === 'Escape') { setPending([]); setCursor(null) }
       else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); setPending(list => list.slice(0, -1)) }

@@ -3,6 +3,10 @@ import { bezierAt, isClosed, makeShape, outVector, segmentsOf, shapeBounds, type
 import { gapsOf } from './mapOpenings'
 import { wallColour } from './mapWalls'
 import { wayOf, type MapWay } from './mapWays'
+import { isRiver } from './mapRivers'
+import { SURFACE_LOOK, isRoad, roadOf } from './mapRoads'
+import type { MapRoadSurface } from '../../../../api/types'
+import { drawRivers } from './mapDrawWater'
 import { allRings, drawnFromRings, ringsOf } from './mapOutline'
 import type { MapThemeDef } from './mapThemes'
 import type { MapView } from './mapView'
@@ -41,7 +45,7 @@ function trace(ctx: CanvasRenderingContext2D, shape: MapShape, view: MapView) {
 export const fillRule = (shape: Pick<MapShape, 'type' | 'holes'>): CanvasFillRule => (isClosed(shape) && (shape.holes?.length ?? 0) > 0 ? 'evenodd' : 'nonzero')
 
 // The path that is traced now, stroked in a style. `w` is the width in pixels of the line itself (a road and a wall are drawn wider round it).
-function strokeStyled(ctx: CanvasRenderingContext2D, style: MapLineStyle, colour: string, w: number, theme: MapThemeDef, again: () => void) {
+function strokeStyled(ctx: CanvasRenderingContext2D, style: MapLineStyle, colour: string, w: number, theme: MapThemeDef, again: () => void, surface: MapRoadSurface = 'paved') {
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
   ctx.setLineDash([])
@@ -58,15 +62,25 @@ function strokeStyled(ctx: CanvasRenderingContext2D, style: MapLineStyle, colour
       ctx.setLineDash([0.1, w * 2.4])
       ctx.stroke()
       break
-    case 'road':
-      // Two edges with the road between them.
+    case 'road': {
+      // Two edges with the road between them, laid with its surface (ST7: cobbles and gravel marked along it).
+      const look = SURFACE_LOOK[surface === 'trail' ? 'paved' : surface]
       ctx.lineWidth = w * 2.4
       ctx.stroke()
       again()
       ctx.lineWidth = w * 1.2
-      ctx.strokeStyle = theme.plate
+      ctx.strokeStyle = look.fill ?? theme.plate
       ctx.stroke()
+      if (look.dash && look.mark && w >= 1.5) {
+        again()
+        ctx.lineCap = 'butt'
+        ctx.lineWidth = w * 0.7
+        ctx.strokeStyle = look.mark
+        ctx.setLineDash(look.dash.map(d => d * Math.max(1, w * 0.6)))
+        ctx.stroke()
+      }
       break
+    }
     case 'wall':
       ctx.lineCap = 'butt'
       if (theme.plainWalls) {
@@ -216,6 +230,8 @@ export function nationFill(shape: Pick<MapShape, 'id' | 'fill' | 'color'>): stri
 export function drawShape(ctx: CanvasRenderingContext2D, shape: MapShape, view: MapView, theme: MapThemeDef, nations = false) {
   if (shape.type === 'orbit' ? !shape.ellipse : shape.points.length < 2) return
   if (shape.style === 'halo') { drawMarker(ctx, shape, view, theme); return }
+  // ST7: a river is a band widening to its mouth (on a map, rivers are drawn together: `drawRivers`).
+  if (isRiver(shape) && (shape.openings?.length ?? 0) === 0) { drawRivers(ctx, [shape], [shape], view); return }
   const w = Math.max(1, shape.width * view.zoom)
   // A wall line built of something (ST6) is drawn in its material.
   const colour = shape.style === 'wall' && shape.wall ? wallColour(shape.wall) : shape.color ?? theme.ink
@@ -246,7 +262,7 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: MapShape, view: 
     return
   }
   trace(ctx, shape, view)
-  strokeStyled(ctx, shape.style, colour, w, theme, again)
+  strokeStyled(ctx, shape.style, colour, w, theme, again, isRoad(shape) ? roadOf(shape).surface : 'paved')
   const way = wayOf(shape)
   if (way) drawWaySign(ctx, shape, view, theme, way)
   ctx.restore()

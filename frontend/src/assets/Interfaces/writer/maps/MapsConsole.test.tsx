@@ -712,6 +712,99 @@ describe('the Maps console', () => {
     expect(entrance.points.map(q => [q.x, q.y])).toEqual([[3, 5], [3, 3.9], [4, 3], [5, 3.9], [5, 5]])
   })
 
+  // ST7: the land of the world map raised into a hill (lifted out of the sea), and a hollow in a flat plain.
+  const corner = (x: number, y: number) => ({ x, y, smooth: false, hx: null, hy: null })
+  const rect = (x0: number, y0: number, x1: number, y1: number) => [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)]
+  const area = (id: string, points: MapShape['points'], over: Partial<MapShape>): MapShape => ({
+    id, layerId: 'terrain', type: 'biome', points, style: 'solid', color: null, width: 0.25, fill: null, opacity: 1, pattern: 'solid', biome: null, heightMode: 'none', height: 0, name: '', mapIds: [], ...over,
+  })
+  const hill = () => world({ shapes: [area('bio_hill', rect(0, 0, 6, 6), { biome: 'grassland', heightMode: 'raise', height: 2000, profile: 'hill' })] })
+  const hollow = () => world({ shapes: [
+    area('bio_plain', rect(0, 0, 8, 6), { biome: 'grassland', heightMode: 'set', height: 1000 }),
+    area('bio_bowl', rect(2.5, 1.5, 5.5, 4.5), { heightMode: 'lower', height: 400, profile: 'hill' }),
+  ] })
+
+  it('runs a river downhill from the source clicked, as a river that widens to its mouth (ST7)', async () => {
+    const user = userEvent.setup()
+    const backend = await open([hill()])
+    const canvas = await screen.findByRole('img', { name: /Known World/ })
+    await user.click(screen.getByRole('button', { name: 'Draw a river from its source' }))
+    expect(within(screen.getByRole('region', { name: 'Water' })).getByRole('checkbox', { name: 'Runs downhill' })).toBeChecked()
+    click(canvas, 2.6, 2.6)
+    expect(await screen.findByRole('region', { name: 'Chosen river' })).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const rivers = lastPut(backend).shapes.filter(s => s.type === 'line')
+    expect(rivers.length).toBeGreaterThanOrEqual(1)
+    expect(rivers[0]).toMatchObject({ layerId: 'shapes', style: 'solid', color: '#3b6ea5' })
+    expect(rivers[0].river!.source).toBeLessThan(rivers[0].river!.mouth)
+    expect([rivers[0].points[0].x, rivers[0].points[0].y]).toEqual([2.6, 2.6])
+    expect(rivers[0].points.every(q => q.smooth)).toBe(true)
+  })
+
+  it('says so when a river is begun in the water (ST7)', async () => {
+    const user = userEvent.setup()
+    await open([hill()])
+    const canvas = await screen.findByRole('img', { name: /Known World/ })
+    await user.click(screen.getByRole('button', { name: 'Draw a river from its source' }))
+    click(canvas, 7.5, 3)
+    expect(await screen.findByText(/That is in the water already/)).toBeInTheDocument()
+  })
+
+  it('fills a hollow with a lake to its brim, and fills it again to a level set (ST7)', async () => {
+    const user = userEvent.setup()
+    const backend = await open([hollow()])
+    const canvas = await screen.findByRole('img', { name: /Known World/ })
+    await user.click(screen.getByRole('button', { name: 'Fill a hollow with a lake' }))
+    click(canvas, 4, 3)
+    const level = await screen.findByRole('spinbutton', { name: 'Level of the water, in metres' })
+    expect(Number((level as HTMLInputElement).value)).toBeGreaterThan(990)
+    fireEvent.change(level, { target: { value: '800' } })
+    fireEvent.blur(level)
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const lake = lastPut(backend).shapes.find(s => s.lake)!
+    expect(lake).toMatchObject({ type: 'biome', biome: 'freshwater', layerId: 'terrain', heightMode: 'none', lake: { level: 800 } })
+    // Lower, it is smaller than the bowl it fills.
+    expect(box(lake).w).toBeLessThan(3)
+  })
+
+  it('joins a road drawn onto another road at a junction (ST7)', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    const canvas = await screen.findByRole('img', { name: /Known World/ })
+    await draw(user, canvas, 'Road', [[1, 1], [6, 1]])
+    await draw(user, canvas, 'Road', [[3, 4], [3, 1.05]])
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const [a, b] = lastPut(backend).shapes
+    expect(a.points).toHaveLength(3)
+    expect(a.points[1]).toMatchObject({ x: 3, y: 1 })
+    expect(a.points[1].weld).toBeTruthy()
+    expect(b.points[1].weld).toBe(a.points[1].weld)
+    expect(a.road).toEqual({ surface: 'paved' })
+  })
+
+  it('makes a road\u2019s crossing of a river a ford, and switches the Water view (ST7)', async () => {
+    const user = userEvent.setup()
+    const line = (id: string, points: MapShape['points'], over: Partial<MapShape>): MapShape => ({ id, layerId: 'shapes', type: 'line', points, style: 'solid', color: null, width: 0.3, fill: null, opacity: 1, pattern: 'solid', name: '', mapIds: [], ...over })
+    const map = world({ shapes: [
+      line('shp_rv', [corner(0.5, 3), corner(7.5, 3)], { color: '#3b6ea5', width: 0.6, name: 'The Tarrow', river: { source: 0.3, mouth: 0.6 } }),
+      line('shp_rd', [corner(5, 0.5), corner(5, 5.5)], { style: 'road', color: '#6b4a2b', name: 'Moor track', road: { surface: 'dirt' } }),
+    ] })
+    const backend = await open([map])
+    const canvas = await screen.findByRole('img', { name: /Known World/ })
+    click(canvas, 5, 1.2)
+    const road = within(await screen.findByRole('region', { name: 'Chosen road' }))
+    expect(road.getByRole('combobox', { name: 'What the road is laid with' })).toHaveValue('dirt')
+    await user.selectOptions(road.getByRole('combobox', { name: 'What is at the crossing of The Tarrow' }), 'ford')
+    await user.click(screen.getByRole('button', { name: 'Water view' }))
+    expect(screen.getByRole('button', { name: 'Water view' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).shapes.find(s => s.id === 'shp_rd')!.road).toEqual({ surface: 'dirt', crossings: [{ river: 'shp_rv', n: 0, kind: 'ford' }] })
+  })
+
   it('says there is nowhere to put a marker when its layer is hidden or locked, and puts nothing', async () => {
     const user = userEvent.setup()
     await open()
@@ -836,11 +929,12 @@ describe('the Maps console', () => {
     const canvas = await screen.findByRole('img', { name: /Known World/ })
     await draw(user, canvas, 'River', [[1.1, 1.1], [4.1, 1.2], [6.95, 3.05]])
     expect(screen.getByRole('button', { name: 'Draw a line' })).toHaveAttribute('aria-pressed', 'true')
-    expect(await screen.findByRole('region', { name: 'Chosen line' })).toBeInTheDocument()
+    // ST7: it is a river, narrow at its source and wider at its mouth.
+    expect(await screen.findByRole('region', { name: 'Chosen river' })).toBeInTheDocument()
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
     const [line] = shapes(backend)
-    expect(line).toMatchObject({ type: 'line', style: 'solid', color: '#3b6ea5', layerId: 'shapes', fill: null })
+    expect(line).toMatchObject({ type: 'line', style: 'solid', color: '#3b6ea5', layerId: 'shapes', fill: null, river: { source: 0.12, mouth: 0.4 }, width: 0.4 })
     expect(line.points.map(p => [p.x, p.y, p.smooth])).toEqual([[1, 1, true], [4, 1, true], [7, 3, true]])
   })
 
@@ -1050,7 +1144,8 @@ describe('the Maps console', () => {
 
   it('changes the style, colour and width of the chosen line, and the fill and pattern of a chosen region', async () => {
     const { user, backend } = await withLine('Border')
-    const panel = () => within(screen.getByRole('region', { name: 'Chosen line' }))
+    // (ST7: in the road style it is a road, chosen as one.)
+    const panel = () => within(screen.getByRole('region', { name: /^Chosen (line|road)$/ }))
     await user.selectOptions(panel().getByRole('combobox', { name: 'Line style' }), 'road')
     fireEvent.change(panel().getByLabelText('Colour of the line'), { target: { value: '#aa0000' } })
     fireEvent.blur(panel().getByLabelText('Colour of the line'))

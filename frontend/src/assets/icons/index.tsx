@@ -1239,3 +1239,27 @@ export function MoveToIcon(props: IconProps) {
     <path d="M20 4v16" />
   </IconBase>
 }
+
+// A river winding between its banks, widening as it goes: draw a river from its source (ST7).
+export function RiverIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M5 3c3 3-2 6 1 9s6 3 6 9" />
+    <path d="M10 3c2 3-1 5 2 8s8 3 8 10" />
+  </IconBase>
+}
+
+// A pool of water with a ripple on it: fill a hollow of the land with a lake (ST7).
+export function LakeIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M4 13c0-4 4-7 8.5-6.5S20 9.5 20 13s-3.5 6-8 6-8-2-8-6z" />
+    <path d="M9 12.5c1-.8 2-.8 3 0s2 .8 3 0" />
+  </IconBase>
+}
+
+// A drop of water: the Water view, where rivers show the way they flow and lakes their level (ST7).
+export function WaterIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M12 3c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z" />
+    <path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.5" />
+  </IconBase>
+}

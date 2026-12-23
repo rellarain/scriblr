@@ -141,7 +141,7 @@ def test_odd_values_are_repaired_not_refused(client: TestClient) -> None:
     assert saved["shapes"] == [] and saved["cells"] == []
 
 
-def test_a_biome_shape_with_odd_values_is_repaired_and_a_line_has_no_biome_or_name(client: TestClient) -> None:
+def test_a_biome_shape_with_odd_values_is_repaired_and_a_line_has_no_biome_nor_maps(client: TestClient) -> None:
     pid = _project(client)
     doc = _new(client, pid, width=6, height=4)
     doc["shapes"] = [
@@ -151,7 +151,8 @@ def test_a_biome_shape_with_odd_values_is_repaired_and_a_line_has_no_biome_or_na
     ]
     saved = client.put(f"/api/projects/{pid}/maps/{doc['id']}", json=doc).json()
     assert [(s["id"], s["biome"], s["heightMode"], s["height"]) for s in saved["shapes"]] == [("b1", None, "none", 0.0), ("l1", None, "none", 0.0)]
-    assert (saved["shapes"][1]["name"], saved["shapes"][1]["mapIds"]) == ("", [])
+    # ST7: a line keeps its name (a river's or a road's, drawn along it); no map opens from it.
+    assert (saved["shapes"][1]["name"], saved["shapes"][1]["mapIds"]) == ("Road", [])
 
 
 def test_a_shape_with_the_id_of_a_symbol_is_given_another(client: TestClient) -> None:

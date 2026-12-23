@@ -230,8 +230,13 @@ export function seedMaps(): MapDoc[] {
     shape('shp_holds', 'region', [pt(13.2, 3.6, false), pt(17, 3, true), pt(21.5, 2.4, true), pt(24.8, 4.6, true), pt(23.5, 8, true), pt(19.5, 13.4, true), pt(15, 15, true), pt(11.6, 14.6, false), pt(13.8, 8.6, false)],
       { name: 'The Spine Holds', political: 'nation', color: '#7a3b2e', fill: '#7fa8d9', opacity: 0.6, width: 0.14 }),
     shape('shp_a', 'region', [pt(14, 11.5, false), pt(17.5, 10.5, false), pt(19, 13.5, false), pt(15.5, 15, false)], { fill: '#4f8a4a', opacity: 0.4, pattern: 'dots', color: '#2f5f2c', width: 0.15 }),
-    shape('shp_b', 'line', [pt(22, 5), pt(19.5, 7.5), pt(17, 8), pt(14, 7.5), pt(11.5, 9.5), pt(9, 9)], { color: '#3b6ea5', width: 0.35 }),
-    shape('shp_c', 'line', [pt(11.5, 8.5), pt(13, 10), pt(15, 10.5), pt(17.5, 9)], { style: 'road', color: '#6b4a2b', width: 0.3 }),
+    // ST7: the Silverrun, from the Spine to Mirror Lake, widening as it goes, with a waterfall, rapids below it and a slow stretch to the lake; the King's
+    // Road crosses it on a bridge.
+    shape('shp_b', 'line', [pt(22, 5), pt(19.5, 7.5), pt(17, 8), pt(14, 7.5), pt(11.5, 9.5), pt(9, 9)], {
+      color: '#3b6ea5', width: 0.45, name: 'The Silverrun',
+      river: { source: 0.12, mouth: 0.45, stretches: [{ id: 'st_falls', start: 0.16, end: 0.16, pace: 'falls' }, { id: 'st_rapids', start: 0.2, end: 0.38, pace: 'rapids', speed: 14 }, { id: 'st_slow', start: 0.72, end: 1, pace: 'slow', speed: 3 }] },
+    }),
+    shape('shp_c', 'line', [pt(11.5, 8.5), pt(13, 10), pt(15, 10.5), pt(17.5, 9)], { style: 'road', color: '#6b4a2b', width: 0.3, name: 'The King\u2019s Road', road: { surface: 'paved' } }),
     shape('shp_d', 'line', [pt(3, 2, false), pt(8, 4.5, false), pt(6.5, 8, false)], { style: 'dashed', width: 0.16 }),
     // Port Veyra's outline (ST3: a place's outline is a shape on the map above; ST5: its map is pinned in it, and takes the land, the river and the road).
     { ...shape('shp_town', 'region', [pt(10.2, 7.4, false), pt(12.9, 7.1, false), pt(13.5, 8.6, false), pt(12.8, 9.9, false), pt(10.6, 9.8, false), pt(9.9, 8.6, false)],

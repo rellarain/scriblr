@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   MAP_MAX_HEIGHT_RANGE, MAP_MAX_PROJECT_BIOMES, MAP_MAX_SIDE, MAP_MAX_SLOPE, type MapBiome, type MapHeightMode, type MapLevel, type MapPolitical, type MapProfile, type MapUnits, type OutlineNode, type PlotNode, type MapSummary, type MapLayerKind,
-  type MapLineStyle, type MapOpeningKind, type MapOpeningState, type MapPattern, type MapPlaceState, type MapShape, type MapShapeType, type MapWall, type MapWallMaterial,
+  type MapLineStyle, type MapOpeningKind, type MapOpeningState, type MapPattern, type MapPlaceState, type MapRoadSurface, type MapShape, type MapShapeType, type MapWall, type MapWallMaterial,
 } from '../../../../api/types'
 import { storyPoints } from '../characters/story'
 import { MAP_MAX_CHANGES, PLACE_STATES, addChange, changeText, changesInOrder, editChange, plainChange, removeChange, thereFromStart } from './mapHistory'
@@ -39,6 +39,9 @@ import { JourneysPanel, type JourneyState } from './JourneysPanel'
 import type { StoryPoint } from '../characters/story'
 import { WorldLinks } from '../links/WorldLinks'
 import { PlaceItems } from '../items/PlaceItems'
+import { LakeFields, LineName, RiverFields, RoadFields, WaterPanel, type WaterTools } from './WaterFields'
+import { isRiver } from './mapRivers'
+import { SURFACES, isRoad, roadOf } from './mapRoads'
 
 // What a pen and a drawn shape have in common: how they are drawn.
 type ShapeLook = Pick<MapShape, 'style' | 'color' | 'width' | 'fill' | 'opacity' | 'pattern'>
@@ -111,6 +114,10 @@ export interface MapSideProps {
   // The scenes of the project, and how to give one another location (for the places and the old-locations tool).
   scenes: ScenePlace[]
   onSetLocation?: (sceneId: string, location: string) => void
+  // ST7: the River and Lake tools and what new rivers and lakes are made with (maps of land only), and the rivers taken from the map above (a road
+  // crosses them too).
+  water?: WaterTools | null
+  takenRivers?: MapShape[]
 }
 
 // The right-hand side of the Maps console: what is chosen on the map, the biomes to draw with, the shapes to place, the layers, and the map's own fields.
@@ -120,11 +127,12 @@ export function MapSide(p: MapSideProps) {
   const tools = { projectId, projectTitle: p.projectTitle, combining: p.combining, onCombine: p.onCombine }
   return (
     <aside className="mapSide" aria-label="Map details">
-      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} points={p.points} />}
+      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} points={p.points} water={p.water ?? null} takenRivers={p.takenRivers ?? []} />}
       <OldLocations m={m} draft={draft} scenes={scenes} onSetLocation={onSetLocation} />
       <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} locked={p.envLocked} groundFromAbove={p.groundFromAbove ?? null} />
       <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} envLocked={p.envLocked} regions={<RegionKinds pen={p.regionPen} onPen={p.onRegionPen} onPreset={p.onRegionPreset} level={draft.level} />} />
       <LinesPanel pen={pen} onPen={onPen} onPreset={onPreset} level={draft.level} />
+      {p.water && <WaterPanel t={p.water} />}
       {levelDef(draft.level).drawn === 'materials' && <OpeningsPanel value={p.opening} onChange={p.onOpening} />}
       <LayerPanel m={m} draft={draft} />
       <RoutesPanel m={m} draft={draft} points={points} at={journey.atPoint} cast={cast} onPick={p.onPick} />
@@ -209,6 +217,13 @@ function LinesPanel({ pen, onPen, onPreset, level }: { pen: Pen; onPen: (patch: 
         {LINE_PRESETS.filter(pr => pr.drawn.includes(drawn)).map(pr => <button key={pr.id} type="button" className="mapChip" title={`Draw a ${pr.name.toLowerCase()}`} onClick={() => onPreset(pr.pen)}>{pr.name}</button>)}
       </div>
       <h4 className="mapSubTitle">New lines</h4>
+      {pen.road && (
+        <Field label="Surface">
+          <select className="mapSelect" aria-label="What new roads are laid with" value={pen.road.surface} onChange={e => { const surface = e.target.value as MapRoadSurface; onPen({ road: { surface }, style: surface === 'trail' ? 'dotted' : 'road' }) }}>
+            {SURFACES.map(s => <option key={s.id} value={s.id} title={s.title}>{s.name}</option>)}
+          </select>
+        </Field>
+      )}
       <ShapeFields type="line" value={pen} onChange={onPen} />
       <label className="mapCheck"><input type="checkbox" checked={pen.smooth} onChange={e => onPen({ smooth: e.target.checked })} />Curve the points</label>
       <p className="mapHint">Click to add points; double-click or Enter finishes, Escape cancels. Points snap to grid corners and cell centres; Alt: no snapping.</p>
@@ -600,7 +615,7 @@ type ToolProps = { projectId: string; projectTitle: string; combining: CombineAc
 
 // What is chosen on the map: a biome area (its biome and height), a marker (its width and colour), a label (its text and height) or a line or region (how it
 // is drawn), with its rough edge, combining it with another and saving it to My shapes, and a delete. An area or a marker can be named, which makes it a place.
-function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools, at, points }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps; at: string; points: StoryPoint[] }) {
+function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools, at, points, water, takenRivers }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps; at: string; points: StoryPoint[]; water: WaterTools | null; takenRivers: MapShape[] }) {
   const item = findItem(draft, selected)
   if (!item) return null
   const remove = () => { m.apply(removeItem(draft, selected)); onDeleted() }
@@ -677,10 +692,10 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
       // On a space map a biome area is a planet or a star: its biome is its kind, and it has no height.
       const space = levelDef(draft.level).drawn === 'space'
       return (
-        <section className="mapPanel" aria-label={building ? (isRoom(sh) ? 'Chosen room' : 'Chosen floor area') : 'Chosen biome area'}>
+        <section className="mapPanel" aria-label={building ? (isRoom(sh) ? 'Chosen room' : 'Chosen floor area') : sh.lake ? 'Chosen lake' : 'Chosen biome area'}>
           <header className="mapPanelHead">
-            <h3 className="mapPanelTitle">{sh.name || (current ? current.name : 'Height only')}</h3>
-            <button type="button" className="mapIconBtn" aria-label={building ? (isRoom(sh) ? 'Delete the room' : 'Delete the floor area') : 'Delete the biome area'} title="Delete (Delete key)" onClick={remove}><TrashIcon size={16} /></button>
+            <h3 className="mapPanelTitle">{sh.name || (sh.lake ? 'Lake' : current ? current.name : 'Height only')}</h3>
+            <button type="button" className="mapIconBtn" aria-label={building ? (isRoom(sh) ? 'Delete the room' : 'Delete the floor area') : sh.lake ? 'Delete the lake' : 'Delete the biome area'} title="Delete (Delete key)" onClick={remove}><TrashIcon size={16} /></button>
           </header>
           <div className="mapFields">
             <Field label={space ? 'Kind' : 'Biome'}>
@@ -707,6 +722,7 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
               </>
             )}
           </div>
+          {sh.lake && water && <LakeFields shape={sh} draft={draft} onChange={next => m.apply(replaceShape(draft, next))} refill={water.refill} />}
           {walls}
           {openings}
           {onOrbit}
@@ -745,14 +761,24 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
         </section>
       )
     }
-    const kind = sh.type === 'region' ? 'region' : 'line'
+    // ST7: a river (its widths, stretches and joins), and the name of any line, written along it.
+    const river = sh.type === 'line' && isRiver(sh)
+    const kind = sh.type === 'region' ? 'region' : river ? 'river' : isRoad(sh) ? 'road' : 'line'
+    const isWater = (s: MapShape) => !!s.lake || (s.type === 'biome' && !!s.biome && resolveBiome(biomes.index, s.biome).group === 'water')
+    const set = (next: MapShape) => m.apply(replaceShape(draft, next))
     return (
       <section className="mapPanel" aria-label={`Chosen ${kind}`}>
         <header className="mapPanelHead">
-          <h3 className="mapPanelTitle">{way ? WAYS.find(w => w.id === way)!.name : sh.type === 'region' ? (sh.name || 'Region') : 'Line'}</h3>
+          <h3 className="mapPanelTitle">{way ? WAYS.find(w => w.id === way)!.name : sh.type === 'region' ? (sh.name || 'Region') : sh.name || (river ? 'River' : isRoad(sh) ? (roadOf(sh).surface === 'trail' ? 'Trail' : 'Road') : 'Line')}</h3>
           <button type="button" className="mapIconBtn" aria-label={`Delete the ${kind}`} title="Delete (Delete key)" onClick={remove}><TrashIcon size={16} /></button>
         </header>
-        <ShapeFields type={sh.type} value={sh} onChange={patch => m.apply(editShape(draft, sh.id, patch))} />
+        {river ? <RiverFields shape={sh} draft={draft} onChange={set} isWater={isWater} /> : (
+          <>
+            {sh.type === 'line' && isRoad(sh) && <RoadFields shape={sh} draft={draft} rivers={[...draft.shapes.filter(s => isRiver(s)), ...takenRivers]} onChange={set} />}
+            {sh.type === 'line' && !isRoad(sh) && <LineName shape={sh} onChange={set} />}
+            <ShapeFields type={sh.type} value={sh} onChange={patch => m.apply(editShape(draft, sh.id, patch))} />
+          </>
+        )}
         {leads}
         {walls}
         {openings}
@@ -763,6 +789,7 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
         {curves}
         {shapeTools}
         {sh.type === 'region' && !way && place}
+        {sh.type === 'line' && <PlaceHistory m={m} draft={draft} shapeId={sh.id} outline={outline ?? []} at={at} />}
         <p className="mapHint">Drag the shape, a point (square) or a handle (circle). Double-click a point to curve or straighten it, the line to put a point in. With a point chosen, Delete takes it away.</p>
       </section>
     )

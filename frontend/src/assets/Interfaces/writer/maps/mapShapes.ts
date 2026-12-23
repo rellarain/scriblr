@@ -1,4 +1,4 @@
-import type { MapLineStyle, MapPattern, MapPolitical, MapShape, MapShapePoint, MapShapeType } from '../../../../api/types'
+import type { MapLineStyle, MapPattern, MapPolitical, MapRiver, MapRoad, MapShape, MapShapePoint, MapShapeType } from '../../../../api/types'
 import { allRings, distanceToEdge, insideShape, newSeed, ringsOf } from './mapOutline'
 import { openingsAfterInsert, openingsAfterRemove } from './mapOpenings'
 
@@ -260,9 +260,14 @@ export interface Pen {
   political?: MapPolitical | null
   // How rough the edge of a new region is (0-100).
   rough?: number
+  // ST7: a new line is a river (its widths at its source and mouth) or a road (its surface).
+  river?: MapRiver | null
+  road?: MapRoad | null
 }
 
-const linePen = (style: MapLineStyle, color: string | null, width: number, smooth: boolean): Pen => ({ style, color, width, smooth, fill: null, opacity: 0.35, pattern: 'solid' })
+const linePen = (style: MapLineStyle, color: string | null, width: number, smooth: boolean, extra: Pick<Pen, 'river' | 'road'> = {}): Pen => ({ style, color, width, smooth, fill: null, opacity: 0.35, pattern: 'solid', ...extra })
+// ST7: a new river is narrow at its source and wider at its mouth.
+export const NEW_RIVER: MapRiver = { source: 0.12, mouth: 0.4 }
 const regionPen = (fill: string, opacity: number, pattern: MapPattern, color: string | null, style: MapLineStyle = 'solid', width = 0.15): Pen => ({ style, color, width, smooth: false, fill, opacity, pattern })
 
 // The kinds of line and region the pen offers, by how the level is drawn (`drawn`): rivers and roads on land, routes in space, walls in buildings too.
@@ -272,9 +277,9 @@ const BUILT: PenPreset['drawn'] = ['biomes', 'materials']
 const SPACE: PenPreset['drawn'] = ['space']
 
 export const LINE_PRESETS: PenPreset[] = [
-  { id: 'river', name: 'River', pen: linePen('solid', '#3b6ea5', 0.35, true), drawn: LAND },
-  { id: 'road', name: 'Road', pen: linePen('road', '#6b4a2b', 0.3, true), drawn: LAND },
-  { id: 'trail', name: 'Trail', pen: linePen('dotted', '#6b4a2b', 0.18, true), drawn: BUILT },
+  { id: 'river', name: 'River', pen: linePen('solid', '#3b6ea5', 0.4, true, { river: NEW_RIVER }), drawn: LAND },
+  { id: 'road', name: 'Road', pen: linePen('road', '#6b4a2b', 0.3, true, { road: { surface: 'paved' } }), drawn: LAND },
+  { id: 'trail', name: 'Trail', pen: linePen('dotted', '#6b4a2b', 0.18, true, { road: { surface: 'trail' } }), drawn: BUILT },
   { id: 'border', name: 'Border', pen: linePen('dashed', null, 0.16, false), drawn: [...BUILT, 'space'] },
   { id: 'wall', name: 'Wall', pen: linePen('wall', null, 0.22, false), drawn: BUILT },
   { id: 'fence', name: 'Fence', pen: linePen('fence', '#6b4a2b', 0.14, false), drawn: BUILT },
@@ -309,6 +314,9 @@ export function makeShape(id: string, layerId: string, type: MapShapeType, point
     points: points.map(([x, y]) => ({ x, y, smooth: pen.smooth, hx: null, hy: null })),
     ...(type === 'region' && pen.political ? { political: pen.political } : {}),
     ...(pen.rough && pen.rough > 0 ? { rough: Math.round(pen.rough), seed: newSeed() } : {}),
+    // ST7: a river's widths (its line as wide as its mouth or source, whichever is wider), a road's surface.
+    ...(type === 'line' && pen.river ? { river: { ...pen.river }, width: Math.max(pen.river.source, pen.river.mouth) } : {}),
+    ...(type === 'line' && pen.road && !pen.river ? { road: { ...pen.road } } : {}),
   }
 }
 

@@ -7,11 +7,16 @@ import { drawWalls, inWallsPass, sceneOf } from './mapDrawWalls'
 import { findItem, showsPoints, type ItemRef, type LegendEntry } from './mapItems'
 import type { MapDraft } from './mapModel'
 import { resolveBiome, type BiomeIndex } from './mapBiomes'
-import { MAX_TINT, contoursOf, heightTint, keptWithHeights, mapHeightRange, shadePixels, type ContourSegment } from './mapHeights'
+import { MAX_TINT, contoursOf, heightTint, keptWithHeights, lakeMasks, mapHeightRange, shadePixels, type ContourSegment } from './mapHeights'
 import { boundsOf, flatten, meets, type Rect } from './mapShapes'
 import { hexToRgb, mapStyle, type MapThemeDef } from './mapThemes'
 import { GRID_MIN_ZOOM, type MapView } from './mapView'
 import { isUp, withGround, type Inherited } from './mapInherit'
+import { isRiver } from './mapRivers'
+import { drawLineName, drawRivers } from './mapDrawWater'
+import { drawCrossings } from './mapDrawRoads'
+import { crossingsOf, isRoad } from './mapRoads'
+import { formatHeight } from './mapUnits'
 
 // Drawing a map on a canvas: the land (the base biome, then the biome shapes in their order, each in its biome's colour; then the shading of the heights
 // over it, lighter where it is higher and darker where it is lower, with relief and contour lines when the map has them on), then the layers above it in
@@ -75,6 +80,8 @@ export interface RenderOptions {
   // ST6: on the map below a map, the map above's shapes as a faint guide; on a map with a map below it, that map's tunnels, caves and entrances.
   ghost?: MapShape[] | null
   below?: MapShape[] | null
+  // ST7: the Water view: arrows along the rivers the way they flow, and the lakes' levels by their names.
+  water?: boolean
   outlineEdge?: boolean
 }
 
@@ -153,7 +160,7 @@ function shadeImage(draft: MapDraft, biomes: BiomeIndex, makeCanvas: MakeCanvas)
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return null
     const img = ctx.createImageData(grid.w, grid.h)
-    img.data.set(shadePixels(grid, mapHeightRange(draft), relief))
+    img.data.set(shadePixels(grid, mapHeightRange(draft), relief, lakeMasks(draft, grid)))
     ctx.putImageData(img, 0, 0)
     return canvas
   })
@@ -298,8 +305,20 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
     wallsDrawn = true
     drawWalls(ctx, walls, view, theme, sceneOf(draft.shapes.filter(s => visibleIds.has(s.layerId)), o.openingState))
   }
+  // ST7: where the roads cross the rivers (the map's own rivers and those taken from above), over both, under the walls and the labels.
+  let crossingsDrawn = false
+  const crossingsNow = () => {
+    if (crossingsDrawn) return
+    crossingsDrawn = true
+    if (underground) return
+    const shownShapes = draft.shapes.filter(s => visibleIds.has(s.layerId) && !isUp(s.id) && (s.depth ?? 0) <= 0)
+    const roads = shownShapes.filter(s => isRoad(s) && meets(boundsOf(s), visible))
+    if (roads.length === 0) return
+    const rivers = [...shownShapes.filter(s => isRiver(s)), ...(inh?.lines.filter(s => isRiver(s)) ?? [])]
+    drawCrossings(ctx, crossingsOf(roads, rivers, draft.shapes), view, theme)
+  }
   for (const layer of draft.layers) {
-    if (layer.kind === 'labels') wallsNow()
+    if (layer.kind === 'labels') { crossingsNow(); wallsNow() }
     if (layer.visible) shownLayers.add(layer.id)
     if (layer.kind === 'terrain') {
       if (layer.visible) drawLand(ctx, land, o.biomes, view, layer.id, { nations: o.nations, makeCanvas: o.makeCanvas, theme, visible })
@@ -318,21 +337,37 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
       // ST6: on the map below a map the deeper tunnels are drawn first, so one that crosses over another is seen on top; on the surface, a road or a river
       // under the land is drawn dashed and faint.
       if (underground) here.sort((a, b) => (b.depth ?? 0) - (a.depth ?? 0))
+      // ST7: the rivers of the layer together, where the first of them is (so one joining another meets it without a bank across the water).
+      const sunk = (sh: MapShape) => !underground && (sh.depth ?? 0) > 0
+      const rivers = here.filter(sh => isRiver(sh) && (sh.openings?.length ?? 0) === 0 && !sunk(sh))
+      let riversDrawn = false
       for (const sh of here) {
-        if (!underground && (sh.depth ?? 0) > 0) drawBelowSurface(ctx, [sh], view, theme)
-        else drawShape(ctx, sh, view, theme, o.nations)
+        if (sunk(sh)) drawBelowSurface(ctx, [sh], view, theme)
+        else if (rivers.includes(sh)) {
+          if (!riversDrawn) drawRivers(ctx, rivers, draft.shapes, view, { water: o.water })
+          riversDrawn = true
+        } else drawShape(ctx, sh, view, theme, o.nations)
       }
     } else if (layer.kind === 'labels' && layer.visible) {
       for (const l of draft.labels) if (l.layerId === layer.id) drawLabel(ctx, l, view, theme)
     }
   }
+  crossingsNow()
   wallsNow()
-  // The names of the areas that are places, over everything on the map.
+  // The names of the areas that are places, over everything on the map; ST7: a line's name along it (a river's, a road's), and in the Water view a
+  // lake's level by its name.
+  // (Beside the line as it is drawn: a road is drawn between two edges, wider than its line.)
+  const lineName = (sh: MapShape) => drawLineName(ctx, sh.name ?? '', sh, view, theme, { river: isRiver(sh), width: sh.width * view.zoom * (isRoad(sh) && sh.style === 'road' ? 2.4 : 1) })
+  for (const sh of inh?.lines ?? []) if (sh.name && meets(boundsOf(sh), visible)) lineName(sh)
   for (const sh of draft.shapes) {
-    if (sh.type === 'line' || !sh.name || !shownLayers.has(sh.layerId) || !meets(boundsOf(sh), visible)) continue
+    if (!shownLayers.has(sh.layerId) || !meets(boundsOf(sh), visible)) continue
+    if (sh.type === 'line') { if (sh.name && !isUp(sh.id)) lineName(sh); continue }
+    const level = o.water && sh.lake ? `water at ${formatHeight(sh.lake.level, draft.units)}` : ''
+    if (!sh.name && !level) continue
+    const text = sh.name && level ? `${sh.name} · ${level}` : sh.name || `${level.charAt(0).toUpperCase()}${level.slice(1)}`
     // A marker's name is under it (its picture stays clear); an area's at its middle.
-    if (sh.style === 'halo') drawPlaceName(ctx, sh.name, sh, view, theme)
-    else drawAreaName(ctx, sh.name, flatten(sh), view, theme)
+    if (sh.style === 'halo') drawPlaceName(ctx, text, sh, view, theme)
+    else drawAreaName(ctx, text, flatten(sh), view, theme)
   }
   ctx.restore()
   // The outline from above, as the map's edge or, unlocked, as a shape on the canvas: past the map's own squares too.

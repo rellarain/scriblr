@@ -101,6 +101,25 @@ describe('the map read (ST4)', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('says what a river is and its pace where it is pointed at, and what is at a road\u2019s crossing of it (ST7)', () => {
+    const pt = (x: number, y: number) => ({ x, y, smooth: false, hx: null, hy: null })
+    const river: MapShape = {
+      id: 'shp_rv', layerId: 'shapes', type: 'line', points: [pt(2, 15), pt(38, 15)], style: 'solid', color: '#3b6ea5', width: 1, fill: null, opacity: 1, pattern: 'solid',
+      name: 'The Tarrow', river: { source: 0.6, mouth: 1, stretches: [{ id: 'a', start: 0, end: 0.5, pace: 'slow', speed: 2 }] },
+    }
+    const road: MapShape = {
+      id: 'shp_rd', layerId: 'shapes', type: 'line', points: [pt(30, 5), pt(30, 25)], style: 'road', color: '#6b4a2b', width: 0.3, fill: null, opacity: 1, pattern: 'solid',
+      name: 'Moor track', road: { surface: 'dirt', crossings: [{ river: 'shp_rv', n: 0, kind: 'ford' }] },
+    }
+    render(<MapViewer doc={doc({ shapes: [river, road] })} biomes={new Map()} places={[]} onOpen={vi.fn()} onMenu={vi.fn()} />)
+    send('pointermove', 10, 15)
+    expect(screen.getByRole('status')).toHaveTextContent('The Tarrow, slow here, 2 km/h')
+    send('pointermove', 30, 15)
+    expect(screen.getByRole('status')).toHaveTextContent('Ford over The Tarrow, on Moor track')
+    send('pointermove', 10, 25)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('zooms and fits from its buttons', () => {
     show([])
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))

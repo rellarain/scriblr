@@ -642,6 +642,11 @@ export interface MapShape {
   wall?: MapWall | null
   // ST6: how far below the surface it lies (the map's height unit; 0 = on it): a tunnel or a cave on the map below, or a road or a river under the land.
   depth?: number
+  // ST7: a line that is a river (its widths, how it is drawn, its stretches) or a road (its surface, what is at its crossings); a water shape that fills a
+  // hollow of the land to a level.
+  river?: MapRiver | null
+  road?: MapRoad | null
+  lake?: MapLake | null
   // Its changes over the story (M3): built, changed (a new shape from then on), ruined or gone, each from a point of the story.
   history?: MapPlaceChange[]
   // Drawn faded and broken: a ruined place on the map shown at a point (that view's only; never saved).
@@ -672,6 +677,18 @@ export interface MapOpening {
 // What a wall is built of (ST6), how high (in the map's height unit), and a room's wall thickness in cells (a wall line's is its width).
 export type MapWallMaterial = 'stone' | 'brick' | 'timber' | 'plaster' | 'iron'
 export interface MapWall { material: MapWallMaterial; height: number; thickness: number }
+// ST7: a river flows from its first point (its source) to its last (its mouth), `source` and `mouth` cells wide there, drawn as a tapering line or a
+// ribbon with banks; each stretch (from `start` to `end`, fractions of its length from the source) runs at a pace, with its speed in km/h if given.
+export type MapRiverPace = 'still' | 'slow' | 'steady' | 'fast' | 'rapids' | 'falls'
+export interface MapRiverStretch { id: string; start: number; end: number; pace: MapRiverPace; speed?: number | null }
+export interface MapRiver { source: number; mouth: number; ribbon?: boolean; stretches?: MapRiverStretch[] }
+// ST7: a lake that fills a hollow: its water level (the map's height unit) and the point it was filled from (cells).
+export interface MapLake { level: number; x: number; y: number }
+// ST7: a road's surface, and what is at its `n`th crossing of a river (counted along the road) when it is not a bridge.
+export type MapRoadSurface = 'paved' | 'cobbled' | 'gravel' | 'dirt' | 'trail'
+export type MapCrossingKind = 'bridge' | 'ford' | 'ferry' | 'none'
+export interface MapRoadCrossing { river: string; n: number; kind: MapCrossingKind }
+export interface MapRoad { surface: MapRoadSurface; crossings?: MapRoadCrossing[] }
 // A floor of a building (a map inside an architectural map): its place among the floors (-3 to 20; 0 = the ground floor) and its own name ('' = from its place).
 export interface MapFloor { order: number; name: string }
 // The path of an orbit: its centre and two radii in cells, turned `turn` degrees clockwise (-180 to 180) about the centre.

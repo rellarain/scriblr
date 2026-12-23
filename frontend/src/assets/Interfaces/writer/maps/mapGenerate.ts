@@ -114,7 +114,7 @@ interface XY { x: number; y: number }
 
 // ---- the grid of samples ----
 
-interface Grid {
+export interface Grid {
   W: number; H: number
   // Samples a cell, and samples across and down; sample (i, j) is at ((i + 0.5) / k, (j + 0.5) / k) in cells.
   k: number; gw: number; gh: number
@@ -150,7 +150,7 @@ function piecesOf(g: Grid, inside: (i: number) => boolean): { label: Int32Array;
 
 // The outlines where a field crosses 0 (inside is above 0), traced by marching squares over the samples in a box (anything outside the box is out; at the
 // edge of the map the outline runs along the edge). Each ring is in cells; rings do not cross.
-function traceRings(g: Grid, value: (s: number) => number, box: { i0: number; j0: number; i1: number; j1: number }): XY[][] {
+export function traceRings(g: Grid, value: (s: number) => number, box: { i0: number; j0: number; i1: number; j1: number }): XY[][] {
   const at = (i: number, j: number): number => {
     const ci = Math.min(g.gw - 1, Math.max(0, i)), cj = Math.min(g.gh - 1, Math.max(0, j))
     const inBox = ci >= box.i0 && ci <= box.i1 && cj >= box.j0 && cj <= box.j1
@@ -206,7 +206,7 @@ function traceRings(g: Grid, value: (s: number) => number, box: { i0: number; j0
   return rings
 }
 
-const ringArea = (r: XY[]) => { let a = 0; for (let i = 0; i < r.length; i += 1) { const p = r[i], q = r[(i + 1) % r.length]; a += p.x * q.y - q.x * p.y } return a / 2 }
+export const ringArea = (r: XY[]) => { let a = 0; for (let i = 0; i < r.length; i += 1) { const p = r[i], q = r[(i + 1) % r.length]; a += p.x * q.y - q.x * p.y } return a / 2 }
 
 // Douglas-Peucker on an open polyline.
 function simplifyOpen(pts: XY[], tol: number): XY[] {
@@ -236,7 +236,7 @@ function simplifyClosed(ring: XY[], tol: number): XY[] {
   return [...a.slice(0, -1), ...b.slice(0, -1)]
 }
 // Simplified until it has at most `max` points (the tolerance grows as needed).
-function fitRing(ring: XY[], tol: number, max: number, closed = true): XY[] {
+export function fitRing(ring: XY[], tol: number, max: number, closed = true): XY[] {
   let t = tol
   let out = closed ? simplifyClosed(ring, t) : simplifyOpen(ring, t)
   while (out.length > max) { t *= 1.5; out = closed ? simplifyClosed(ring, t) : simplifyOpen(ring, t) }

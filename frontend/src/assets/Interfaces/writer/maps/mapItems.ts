@@ -14,6 +14,9 @@ import { OUTDOOR_FLOORS, defaultWall, wallThickness } from './mapWalls'
 import { WAY_FILL, wayPoints, type MapWay } from './mapWays'
 import { levelDef } from './mapLevels'
 import { refineLine } from './mapInherit'
+import { isRiver, joinEnd } from './mapRivers'
+import { fitRing } from './mapGenerate'
+import type { Basin, Downhill } from './mapWater'
 
 // The things on a map: biome shapes (the land, on the biomes layer), labels (text) and shapes (lines, regions and markers, mapShapes.ts), each on a layer
 // of its kind (markers, the castles and trees and doors placed from the Markers library, on a markers layer above the regions). All pure: placing, moving,
@@ -227,6 +230,82 @@ export function addWay(draft: MapDraft, way: MapWay, box: Rect, target: string |
     kind: `way:${way}`, name: '', mapIds: target ? [target] : [],
   }
   return { change: change(draft, { shapes: [...draft.shapes, shape] }), id }
+}
+
+// ---- water (ST7) ----
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+const ringPoints = (ring: Array<{ x: number; y: number }>, draft: Pick<MapDraft, 'width' | 'height'>, smooth: boolean): MapShapePoint[] =>
+  ring.map(p => ({ x: r2(clamp(p.x, 0, draft.width)), y: r2(clamp(p.y, 0, draft.height)), smooth, hx: null, hy: null }))
+
+// A lake as a water area of the land: its outline (its islands and other pieces as more rings), in the water biome, keeping the ground under it (so it is
+// shaded deeper where the land is lower), with its level and the point it was filled from.
+function lakeShape(draft: MapDraft, id: string, layerId: string, basin: Basin, biome: string): MapShape {
+  const [outer, ...rest] = basin.rings
+  return {
+    id, layerId, type: 'biome', style: 'solid', color: null, width: 0.25, fill: null, opacity: 1, pattern: 'solid', biome, heightMode: 'none', height: 0,
+    name: '', mapIds: [], points: ringPoints(outer, draft, true), holes: rest.slice(0, 64).map(r => ringPoints(r, draft, true)),
+    lake: { level: Math.round(basin.level * 10) / 10, x: r2(basin.x), y: r2(basin.y) },
+  }
+}
+
+// A lake made with the Lake tool, on the biomes layer. None when that layer is hidden or locked, or the map holds as many areas as it can.
+export function addLake(draft: MapDraft, basin: Basin, biome: string, makeId: MakeId = randomId): { change: NonNullable<Change>; id: string } | null {
+  const layer = biomeLayer(draft)
+  if (!layer || basin.rings.length === 0 || draft.shapes.filter(s => s.type === 'biome').length >= MAX_BIOME_SHAPES) return null
+  const id = freshId('bio', placeIds(draft), makeId)
+  return { change: change(draft, { shapes: [...draft.shapes, lakeShape(draft, id, layer.id, basin, biome)] }), id }
+}
+
+// A lake filled again (to a new level): its outline and level from the new basin, the rest of it (its name, its links) kept.
+export function refilledLake(draft: MapDraft, lake: MapShape, basin: Basin): MapShape {
+  const made = lakeShape(draft, lake.id, lake.layerId, basin, lake.biome ?? 'freshwater')
+  return { ...lake, points: made.points, holes: made.holes, lake: made.lake }
+}
+
+// A river run downhill: each piece of it a river line with curved points (its widths those of the whole course at that piece), each lake it filled a water
+// area of the land, all in one step; a piece that ran into another river joins it there. `tolerance`: how far (cells) the line may stray from the samples
+// it ran over. None when there is no layer for the lines.
+export function addDownhill(
+  draft: MapDraft, run: Downhill, pen: Pen, lakeBiome: string, tolerance: number, makeId: MakeId = randomId,
+): { change: NonNullable<Change>; ids: string[]; lakeIds: string[] } | null {
+  const lineLayer = layerFor(draft, { type: 'line', style: pen.style })
+  if (!lineLayer || run.courses.length === 0 || full(draft, { type: 'line', style: pen.style })) return null
+  const river = pen.river ?? { source: pen.width * 0.3, mouth: pen.width }
+  const taken = placeIds(draft)
+  const lengths = run.courses.map(c => { let s = 0; for (let i = 1; i < c.points.length; i += 1) s += Math.hypot(c.points[i].x - c.points[i - 1].x, c.points[i].y - c.points[i - 1].y); return s })
+  const total = lengths.reduce((a, b) => a + b, 0) || 1
+  const widthAt = (f: number) => Math.round((river.source + (river.mouth - river.source) * f) * 1000) / 1000
+  const shapes: MapShape[] = [...draft.shapes]
+  const ids: string[] = [], lakeIds: string[] = []
+  let gone = 0
+  run.courses.forEach((c, n) => {
+    const simple = fitRing(c.points, Math.max(0.2, tolerance), MAX_POINTS - 20, false)
+    if (simple.length < 2) { gone += lengths[n]; return }
+    const id = freshId('shp', taken, makeId)
+    taken.add(id)
+    const f0 = gone / total, f1 = (gone + lengths[n]) / total
+    gone += lengths[n]
+    const line = makeShape(id, lineLayer, 'line', simple.map(p => held(draft, r2(p.x), r2(p.y))), { ...pen, smooth: true, river: { ...river, source: widthAt(f0), mouth: widthAt(f1) } })
+    shapes.push(line)
+    ids.push(id)
+  })
+  const layer = biomeLayer(draft)
+  if (layer) {
+    for (const basin of run.lakes) {
+      if (shapes.filter(s => s.type === 'biome').length >= MAX_BIOME_SHAPES) break
+      const id = freshId('bio', taken, makeId)
+      taken.add(id)
+      shapes.push(lakeShape(draft, id, layer.id, basin, lakeBiome))
+      lakeIds.push(id)
+    }
+  }
+  if (ids.length === 0) return null
+  let next: MapDraft = { ...draft, shapes }
+  // The last piece, run into another river, joins it (welded there; the river widens below).
+  const last = run.courses[run.courses.length - 1]
+  if (last?.end === 'river') next = joinEnd(next, ids[ids.length - 1], 'last', s => isRiver(s) && !ids.includes(s.id), Math.max(0.6, tolerance * 2)) ?? next
+  return { change: change(draft, { shapes: next.shapes }), ids, lakeIds }
 }
 
 // What a new biome area does to the height (the defaults of the Biomes panel): keeps it, or sets, raises or lowers it, spread by a profile; and how rough

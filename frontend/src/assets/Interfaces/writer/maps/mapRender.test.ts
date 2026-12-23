@@ -568,3 +568,104 @@ describe('the items kept at places', () => {
     expect(hidden.texts()).not.toContain('3')
   })
 })
+
+describe('water and roads (ST7)', () => {
+  const corner = (x: number, y: number, extra: object = {}) => ({ x, y, smooth: false, hx: null, hy: null, ...extra })
+  const land = (...shapes: MapShape[]): MapDraft => {
+    const d = draftOf(doc())
+    d.layers = [d.layers[0], { id: 'shapes', name: 'Regions and lines', kind: 'shapes', visible: true, locked: false }, ...d.layers.slice(1)]
+    d.shapes = shapes
+    return d
+  }
+  const river = (over: Partial<MapShape> = {}): MapShape => ({
+    id: 'shp_rv', layerId: 'shapes', type: 'line', points: [corner(1, 5), corner(19, 5)], style: 'solid', color: '#3b6ea5', width: 0.6, fill: null, opacity: 1, pattern: 'solid',
+    river: { source: 0.1, mouth: 0.6 }, ...over,
+  })
+  const road = (over: Partial<MapShape> = {}): MapShape => ({
+    id: 'shp_rd', layerId: 'shapes', type: 'line', points: [corner(10, 1), corner(10, 9)], style: 'road', color: '#6b4a2b', width: 0.3, fill: null, opacity: 1, pattern: 'solid', ...over,
+  })
+  const widths = (r: ReturnType<typeof recorder>, colour: string) => {
+    // Every lineWidth set while the stroke was the river's colour, in order.
+    const out: number[] = []
+    let current = ''
+    for (const [name, value] of r.sets) {
+      if (name === 'strokeStyle') current = String(value)
+      if (name === 'lineWidth' && current === colour) out.push(value as number)
+    }
+    return out
+  }
+
+  it('draws a river widening from its source to its mouth, with banks when it is a ribbon', () => {
+    const r = recorder()
+    drawMap(r.ctx, base(land(river())))
+    const w = widths(r, '#3b6ea5')
+    expect(w.length).toBeGreaterThan(3)
+    expect(w[0]).toBeLessThan(w[w.length - 1])
+    // 0.1 cells at its source and 0.6 at its mouth, 30 pixels a cell.
+    expect(w[0]).toBeLessThan(5)
+    expect(w[w.length - 1]).toBeGreaterThan(15)
+    const ribbon = recorder()
+    drawMap(ribbon.ctx, base(land(river({ river: { source: 0.1, mouth: 0.6, ribbon: true } }))))
+    expect(ribbon.count('stroke')).toBeGreaterThan(r.count('stroke'))
+  })
+
+  it('draws arrows the way it flows only in the Water view, and its rapids and falls always', () => {
+    const quiet = recorder()
+    drawMap(quiet.ctx, base(land(river())))
+    const water = recorder()
+    drawMap(water.ctx, base(land(river()), { water: true }))
+    expect(water.count('stroke')).toBeGreaterThan(quiet.count('stroke'))
+    const marked = recorder()
+    drawMap(marked.ctx, base(land(river({ river: { source: 0.4, mouth: 0.6, stretches: [{ id: 'a', start: 0.2, end: 0.5, pace: 'rapids' }, { id: 'b', start: 0.8, end: 0.8, pace: 'falls' }] } }))))
+    expect(marked.count('quadraticCurveTo')).toBeGreaterThan(3)
+    expect(marked.sets).toEqual(expect.arrayContaining([['strokeStyle', '#ffffff']]))
+  })
+
+  it('draws a bridge where a road crosses a river, and the water over it at a ford or where there is nothing', () => {
+    const plain = recorder()
+    drawMap(plain.ctx, base(land(river(), road({ points: [corner(1, 1), corner(1, 3)] }))))
+    expect(plain.fills).not.toContain('#b9b0a2')
+    const bridge = recorder()
+    drawMap(bridge.ctx, base(land(river(), road())))
+    expect(bridge.fills).toContain('#b9b0a2')
+    const ford = recorder()
+    drawMap(ford.ctx, base(land(river(), road({ road: { surface: 'dirt', crossings: [{ river: 'shp_rv', n: 0, kind: 'ford' }] } }))))
+    expect(ford.fills).not.toContain('#b9b0a2')
+    expect(ford.fills).toContain('#3b6ea5')
+    const none = recorder()
+    drawMap(none.ctx, base(land(river(), road({ road: { surface: 'paved', crossings: [{ river: 'shp_rv', n: 0, kind: 'none' }] } }))))
+    expect(none.fills).toContain('#3b6ea5')
+  })
+
+  it('lays a road with its surface between its edges', () => {
+    const paved = recorder()
+    drawMap(paved.ctx, base(land(road())))
+    const dirt = recorder()
+    drawMap(dirt.ctx, base(land(road({ road: { surface: 'dirt' } }))))
+    expect(dirt.sets).toEqual(expect.arrayContaining([['strokeStyle', '#c49a62']]))
+    expect(paved.sets).not.toEqual(expect.arrayContaining([['strokeStyle', '#c49a62']]))
+  })
+
+  it('writes a line\u2019s name along it, letter by letter', () => {
+    const r = recorder()
+    drawMap(r.ctx, base(land(river({ name: 'Tarrow' }))))
+    expect(r.texts().join('')).toContain('Tarrow')
+    expect(r.count('rotate')).toBeGreaterThanOrEqual(6)
+  })
+
+  it('names a lake with its level in the Water view, and shades its water by depth', () => {
+    const lake: MapShape = { ...makeBiomeShape('bio_l', 'terrain', [[4, 2], [16, 2], [16, 8], [4, 8]], 'freshwater', false), name: 'The Mere', lake: { level: 92, x: 10, y: 5 } }
+    const d = { ...land(lake), heightRange: 1000 }
+    const quiet = recorder()
+    const shade = shadeCanvas()
+    drawMap(quiet.ctx, base(d, { makeCanvas: shade.make }))
+    expect(quiet.texts()).toContain('The Mere')
+    const water = recorder()
+    drawMap(water.ctx, base(d, { water: true, makeCanvas: shade.make }))
+    expect(water.texts()).toContain('The Mere · water at 92 m')
+    // The water is flat and darker (black, about a third strong at this depth): no relief on it.
+    const [red, alpha] = shade.at(10, 5)
+    expect(red).toBe(0)
+    expect(alpha).toBeGreaterThan(100)
+  })
+})

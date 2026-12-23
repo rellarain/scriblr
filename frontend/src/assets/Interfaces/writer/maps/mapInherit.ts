@@ -1,6 +1,6 @@
 import type { MapBase, MapDoc, MapShape, MapShapePoint } from '../../../../api/types'
 import { FEET_PER_METRE, levelDef } from './mapLevels'
-import { hexToRgb } from './mapThemes'
+import { cutRiver, isRiver, riverPath, scaleRiver } from './mapRivers'
 import { apply, transformShape, type Mat } from './mapTransform'
 
 // What a place's map takes from the map it is inside (ST5; setting-timeline-v1.md, Links and outlines, and Before ST5). Live: worked out again from
@@ -39,20 +39,12 @@ export function drawnAlike(parent: MapDoc['level'], child: MapDoc['level']): boo
   return a === b || (b === 'materials' && a === 'biomes')
 }
 
-// The lines a place's map takes: rivers (solid lines of a blue), roads and trails, borders (not routes), canyons and bridges.
-export function takesLine(s: Pick<MapShape, 'type' | 'style' | 'color' | 'route'>): boolean {
+// The lines a place's map takes: rivers (ST7: a river line, or a solid line of a blue drawn before), roads and trails, borders (not routes), canyons
+// and bridges.
+export function takesLine(s: Pick<MapShape, 'type' | 'style' | 'color' | 'route' | 'river' | 'road'>): boolean {
   if (s.type !== 'line' || s.route) return false
-  if (s.style === 'road' || s.style === 'dotted' || s.style === 'dashed' || s.style === 'canyon' || s.style === 'bridge') return true
-  return s.style === 'solid' && !!s.color && isBlue(s.color)
-}
-function isBlue(hex: string): boolean {
-  const rgb = hexToRgb(hex)
-  if (!rgb) return false
-  const [r, g, b] = rgb.map(v => v / 255)
-  const max = Math.max(r, g, b), min = Math.min(r, g, b)
-  if (max - min < 0.12 || max !== b) return false
-  const hue = 60 * ((r - g) / (max - min) + 4)
-  return hue >= 180 && hue <= 260
+  if (s.road || s.style === 'road' || s.style === 'dotted' || s.style === 'dashed' || s.style === 'canyon' || s.style === 'bridge') return true
+  return isRiver(s)
 }
 
 // From the map above's squares into this map's.
@@ -71,6 +63,9 @@ function brought(s: MapShape, m: Mat, k: number, layerId: string, heightK: numbe
   return {
     ...t, id: `${UP}${s.id}`, layerId, width: Math.round((s.width / k) * 1e4) / 1e4,
     ...(s.type === 'biome' ? { slope: (s.slope ?? 0) / k, height: (s.height ?? 0) * heightK } : {}),
+    // ST7: a river's widths in this map's squares; a lake's level in this map's height unit, and the point it was filled from here.
+    ...(s.river ? { river: scaleRiver(s.river, k) } : {}),
+    ...(s.lake ? { lake: { level: s.lake.level * heightK, x: apply(m, s.lake.x, s.lake.y)[0], y: apply(m, s.lake.x, s.lake.y)[1] } } : {}),
     // What is taken is not welded, symmetric nor anyone's outline here.
     points: t.points.map(p => (p.weld ? { ...p, weld: null } : p)), mirror: null, outlineOf: null,
   }
@@ -140,7 +135,20 @@ export function refineLine(taken: MapShape, id: string, width: number, height: n
     ...pts.slice(first + 1, last + 1).map(p => ({ ...p, ...hold(p.x, p.y), weld: null })),
     cutEnd(pts[last + 1], along(last, t1), t1 < 1),
   ]
-  return { ...taken, id, refines: upId(taken.id), points: piece, width: Math.min(4, Math.max(0.05, Math.round(taken.width * 100) / 100)) }
+  const line: MapShape = { ...taken, id, refines: upId(taken.id), points: piece, width: Math.min(4, Math.max(0.05, Math.round(taken.width * 100) / 100)) }
+  // ST7: a river keeps its widths and stretches on the piece drawn here (where the piece begins and ends along the river from above).
+  if (!taken.river) return line
+  const path = riverPath(taken), L = path.length || 1
+  const fractionAt = (k: number, t: number) => {
+    const a = pts[k], b = pts[k + 1]
+    const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
+    let best = 0, bd = Infinity
+    for (const q of path.pts) { const dd = Math.hypot(q.x - x, q.y - y); if (dd < bd) { bd = dd; best = q.d } }
+    return best / L
+  }
+  const river = cutRiver(taken.river, fractionAt(first, t0), fractionAt(last, t1))
+  const held = (n: number) => Math.min(60, Math.max(0.01, Math.round(n * 1000) / 1000))
+  return { ...line, river: { ...river, source: held(river.source), mouth: held(river.mouth) }, width: held(Math.max(river.source, river.mouth)) }
 }
 // The part of a segment inside the map (Liang-Barsky): from and to, as fractions along it; none when it misses the map.
 function clipSegment(a: { x: number; y: number }, b: { x: number; y: number }, width: number, height: number): [number, number] | null {

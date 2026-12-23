@@ -9,6 +9,8 @@ import { fitView, panBy, zoomAt, type MapView } from './mapView'
 import { OPENING_KINDS } from './mapOpenings'
 import { OPENING_STATES, joinsWords, placedOpenings, roomsBeside, type PlacedOpening } from './mapWalls'
 import { WAYS, wayOf } from './mapWays'
+import { PACE_NAMES, isRiver, nearRiver, paceAt, riverOf, speedShown } from './mapRivers'
+import { CROSSING_NAMES, crossingsOf, isRoad, type Crossing } from './mapRoads'
 import './maps.scss'
 
 // A place on the map being read (ST4): its outline here, its colour, whether a scene is set there, and the outlines of the places inside it (in this
@@ -31,7 +33,7 @@ const POPUP_W = 260
 
 // The map read, not changed (Scrollable mode, ST4): the wheel zooms, a drag pans, pointing at a place shows its popup beside it, a click opens it and a
 // right-click opens its details (on the map itself, the map's own). Shapes that are not places are quiet.
-export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null, onOpenMap, mapTitle, ghost = null, below = null }: {
+export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null, onOpenMap, mapTitle, ghost = null, below = null, water = false }: {
   doc: MapDoc
   biomes: BiomeIndex
   places: ViewerPlace[]
@@ -48,6 +50,8 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   // ST6: the map above as a faint guide (on the map below it), and the tunnels of the map below (on a map of land).
   ghost?: MapShape[] | null
   below?: MapShape[] | null
+  // ST7: the Water view (arrows along the rivers, the lakes' levels).
+  water?: boolean
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const canvas = useRef<HTMLCanvasElement | null>(null)
@@ -58,6 +62,9 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   // ST6: the door, window or arch pointed at (it says what rooms it joins), or the stairs, hatch or entrance (where they lead).
   const [door, setDoor] = useState<PlacedOpening | null>(null)
   const [way, setWay] = useState<MapShape | null>(null)
+  // ST7: the river pointed at, and where along it: its name and its pace there.
+  const [river, setRiver] = useState<{ shape: MapShape; f: number; x: number; y: number } | null>(null)
+  const [crossing, setCrossing] = useState<Crossing | null>(null)
   const [dragging, setDragging] = useState(false)
   const viewRef = useRef(view)
   viewRef.current = view
@@ -117,16 +124,37 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     return ways.find(s => hitShape(s, x, y, 2 / v.zoom)) ?? null
   }
 
+  // ST7: the rivers (its own and those it takes from above), found after ways and before places, where the pointer is on the water.
+  const rivers = useMemo(() => [...doc.shapes.filter(s => isRiver(s)), ...(inherited?.lines.filter(s => isRiver(s)) ?? [])], [doc.shapes, inherited])
+  const riverAt = (px: number, py: number): { shape: MapShape; f: number; x: number; y: number } | null => {
+    const v = viewRef.current
+    const x = (px - v.x) / v.zoom, y = (py - v.y) / v.zoom
+    let best: { shape: MapShape; f: number; x: number; y: number; dist: number } | null = null
+    for (const s of rivers) {
+      const n = nearRiver(s, x, y)
+      if (n && n.dist <= Math.max(riverOf(s).source, riverOf(s).mouth) / 2 + 3 / v.zoom && (!best || n.dist < best.dist)) best = { shape: s, f: n.f, x, y, dist: n.dist }
+    }
+    return best
+  }
+
+  // ST7: where the roads cross the rivers, found before the rivers themselves.
+  const crossings = useMemo(() => crossingsOf(doc.shapes.filter(s => isRoad(s)), rivers, doc.shapes), [doc.shapes, rivers])
+  const crossingAt = (px: number, py: number): Crossing | null => {
+    const v = viewRef.current
+    const x = (px - v.x) / v.zoom, y = (py - v.y) / v.zoom
+    return crossings.find(c => Math.hypot(x - c.x, y - c.y) <= Math.max(c.width / 2, c.road.width) + 4 / v.zoom) ?? null
+  }
+
   // Draw: the map as it is, then each place's outline in its colour (stronger where a scene is set), the places inside it faint.
   const frame = useRef(0)
-  const latest = useRef({ doc, biomes, places, hover, size, inherited, ghost, below })
-  latest.current = { doc, biomes, places, hover, size, inherited, ghost, below }
+  const latest = useRef({ doc, biomes, places, hover, size, inherited, ghost, below, water })
+  latest.current = { doc, biomes, places, hover, size, inherited, ghost, below, water }
   const draw = useCallback(() => {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
       const el = canvas.current
-      const { doc, biomes, places, hover, size, inherited, ghost, below } = latest.current
+      const { doc, biomes, places, hover, size, inherited, ghost, below, water } = latest.current
       const ctx = el?.getContext('2d')
       if (!el || !ctx || !size) return
       const dpr = window.devicePixelRatio || 1
@@ -134,7 +162,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
       drawMap(ctx, {
         width: size.width, height: size.height, dpr, view: v, draft: doc, biomes, showGrid: false, ink, selected: null, selectedNode: null,
-        pending: null, measure: null, legend: null, inherited, ghost, below,
+        pending: null, measure: null, legend: null, inherited, ghost, below, water,
       })
       // A place's colour is CSS of the theme (its variables), read as the page draws it.
       const colours = new Map<string, string>()
@@ -171,7 +199,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       ctx.restore()
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited, ghost, below])
+  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited, ghost, below, water])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   useEffect(() => {
@@ -213,6 +241,10 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     setDoor(prev => (prev?.opening.id === d?.opening.id && prev?.shapeId === d?.shapeId ? prev : d))
     const w = d ? null : wayAt(px, py)
     setWay(w)
+    const c = d || w ? null : crossingAt(px, py)
+    setCrossing(prev => (prev && c && prev.road.id === c.road.id && prev.river.id === c.river.id && prev.n === c.n ? prev : c))
+    const r = d || w || c ? null : riverAt(px, py)
+    setRiver(prev => (prev?.shape.id === r?.shape.id && prev && r && Math.abs(prev.f - r.f) < 0.02 ? prev : r))
     setHover(d || w ? null : placeAt(px, py)?.id ?? null)
   }
   function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -233,6 +265,8 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     if (press.current) return
     setDoor(null)
     setWay(null)
+    setRiver(null)
+    setCrossing(null)
     leaving.current = window.setTimeout(() => setHover(null), 250)
   }
   function onContextMenu(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -277,6 +311,19 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   const wayName = way ? WAYS.find(x => x.id === wayOf(way))?.name ?? 'Way' : ''
   const waySays = way ? (way.mapIds?.length ? `${wayName} to ${mapTitle?.(way.mapIds[0]) ?? 'another map'}` : `${wayName}, leading nowhere yet`) : ''
   const wayBox = way ? boundsOf(way) : null
+  // ST7: what the river pointed at is: its name, and its pace and speed there.
+  const stretch = river ? paceAt(riverOf(river.shape), river.f) : null
+  const riverSays = river ? [
+    river.shape.name || 'A river',
+    stretch ? `${PACE_NAMES[stretch.pace].toLowerCase()} here` : null,
+    stretch?.speed ? `${speedShown(stretch.speed, doc.units === 'imperial')} ${doc.units === 'imperial' ? 'mph' : 'km/h'}` : null,
+  ].filter(Boolean).join(', ') : ''
+  // ST7: what is at the crossing pointed at, of which river, on which road.
+  const crossingSays = crossing
+    ? `${crossing.kind === 'none' ? 'No crossing' : CROSSING_NAMES[crossing.kind]} over ${crossing.river.name || 'a river'}${crossing.road.name ? `, on ${crossing.road.name}` : ''}`
+    : ''
+  const crossingAtPx = crossing && !door && !way ? { left: Math.max(8, view.x + crossing.x * view.zoom + 12), top: Math.max(8, view.y + crossing.y * view.zoom + 12) } : null
+  const riverAtPx = river && !door && !way ? { left: Math.max(8, view.x + river.x * view.zoom + 12), top: Math.max(8, view.y + river.y * view.zoom + 12) } : null
   const doorAt = door ? { left: Math.max(8, view.x + door.x * view.zoom + 12), top: Math.max(8, view.y + door.y * view.zoom + 12) }
     : wayBox ? { left: Math.max(8, view.x + wayBox.x1 * view.zoom + 8), top: Math.max(8, view.y + wayBox.y0 * view.zoom) } : null
 
@@ -295,6 +342,8 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       />
       <span ref={probe} className="mapProbe" aria-hidden="true" />
       {(door || way) && doorAt && <p className="mapDoorTip" role="status" style={doorAt}>{door ? doorSays : waySays}</p>}
+      {!hover && crossingAtPx && <p className="mapDoorTip" role="status" style={crossingAtPx}>{crossingSays}</p>}
+      {!hover && !crossing && riverAtPx && <p className="mapDoorTip" role="status" style={riverAtPx}>{riverSays}</p>}
       {shown && at && (
         <div
           className="mapPop" style={{ left: at.left, top: at.top, width: POPUP_W }}

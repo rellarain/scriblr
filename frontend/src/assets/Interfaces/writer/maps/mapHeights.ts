@@ -66,8 +66,8 @@ export function samplesPerCell(width: number, height: number): number {
 export const samplesAcross = (cells: number, s: number): number => Math.max(1, Math.round(cells * s))
 
 // The samples inside the rings of a shape (even-odd: a hole is out, another piece in), in the box of samples they cover.
-interface Mask { x0: number; y0: number; w: number; h: number; inside: Uint8Array }
-function maskOf(rings: XY[][], s: number, gw: number, gh: number): Mask | null {
+export interface Mask { x0: number; y0: number; w: number; h: number; inside: Uint8Array }
+export function maskOf(rings: XY[][], s: number, gw: number, gh: number): Mask | null {
   const shown = rings.filter(r => r.length >= 3)
   if (shown.length === 0) return null
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
@@ -165,6 +165,38 @@ export function heightAt(grid: HeightGrid, x: number, y: number): number {
 
 // ---- shading ----
 
+// ST7: a lake that fills a hollow, as the samples it covers and its water level.
+export interface LakeMask { mask: Mask; level: number }
+export function lakeMasks(draft: Pick<MapDoc, 'shapes' | 'layers'>, grid: HeightGrid): LakeMask[] {
+  const land = new Set(draft.layers.filter(l => l.kind === 'terrain').map(l => l.id))
+  const out: LakeMask[] = []
+  for (const s of draft.shapes) {
+    if (!s.lake || s.type !== 'biome' || !land.has(s.layerId)) continue
+    const mask = maskOf(allRings(s), grid.s, grid.w, grid.h)
+    if (mask) out.push({ mask, level: s.lake.level })
+  }
+  return out
+}
+// How dark the water of a lake is drawn at each sample (none: no lake there, -1): from a little at its shore to most where it is deepest.
+export const LAKE_SHADE = { shore: 0.06, deep: 0.5 }
+function lakeDepths(grid: HeightGrid, lakes: LakeMask[]): Float32Array | null {
+  if (lakes.length === 0) return null
+  const out = new Float32Array(grid.w * grid.h).fill(-1)
+  for (const { mask: m, level } of lakes) {
+    let deepest = 0
+    for (let j = 0; j < m.h; j += 1) for (let i = 0; i < m.w; i += 1) if (m.inside[j * m.w + i]) deepest = Math.max(deepest, level - grid.data[(m.y0 + j) * grid.w + m.x0 + i])
+    for (let j = 0; j < m.h; j += 1) {
+      for (let i = 0; i < m.w; i += 1) {
+        if (!m.inside[j * m.w + i]) continue
+        const k = (m.y0 + j) * grid.w + m.x0 + i
+        const d = deepest > 0 ? Math.max(0, level - grid.data[k]) / deepest : 0
+        out[k] = LAKE_SHADE.shore + (LAKE_SHADE.deep - LAKE_SHADE.shore) * d
+      }
+    }
+  }
+  return out
+}
+
 // How much lighter (> 0) or darker (< 0) a height makes the land: up to MAX_TINT at the height range.
 export const MAX_TINT = 0.55
 // How strong the relief is: a rise of the whole height range over this many cells faces the light at 45 degrees.
@@ -178,13 +210,21 @@ export function heightTint(height: number, range: number): number {
 
 // The shading over the land, one RGBA pixel a sample: white where it is higher than sea level, black where lower, as strong as the height (and, with
 // relief, lighter on slopes that face the upper left and darker on those that face away).
-export function shadePixels(grid: HeightGrid, range: number, relief: boolean): Uint8ClampedArray {
+export function shadePixels(grid: HeightGrid, range: number, relief: boolean, lakes: LakeMask[] = []): Uint8ClampedArray {
   const out = new Uint8ClampedArray(grid.w * grid.h * 4)
   const { w, h, s, data } = grid
   const scale = range > 0 ? (RELIEF_CELLS / range) * (s / 2) : 0
+  const depth = lakeDepths(grid, lakes)
   for (let j = 0; j < h; j += 1) {
     for (let i = 0; i < w; i += 1) {
       const k = j * w + i
+      // ST7: a lake's water is flat, darker where it is deeper.
+      if (depth && depth[k] >= 0) {
+        const p = k * 4
+        out[p] = 0; out[p + 1] = 0; out[p + 2] = 0
+        out[p + 3] = Math.round(depth[k] * 255)
+        continue
+      }
       let v = heightTint(data[k], range)
       if (relief && scale > 0) {
         const gx = (data[j * w + Math.min(w - 1, i + 1)] - data[j * w + Math.max(0, i - 1)]) * scale
