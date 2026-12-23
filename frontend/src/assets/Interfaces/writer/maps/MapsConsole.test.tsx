@@ -693,7 +693,7 @@ describe('the Maps console', () => {
     await open()
     await screen.findByRole('img', { name: /Known World/ })
     const panel = () => within(screen.getByRole('region', { name: 'Shapes' }))
-    expect(within(panel().getByRole('group', { name: 'Templates' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Circle', 'Ellipse', 'Rectangle', 'Polygon', 'Blob', 'Ridge'])
+    expect(within(panel().getByRole('group', { name: 'Templates' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Circle', 'Ellipse', 'Rectangle', 'Polygon', 'Blob', 'Ridge', 'Diamond', 'Triangle', 'Trapezoid', 'Star', 'Heart', 'Teardrop', 'Leaf', 'Crescent', 'Arc'])
     const kinds = within(panel().getByRole('group', { name: 'Kinds of shape' }))
     // A planetary map: land forms and markers, no space objects or building parts.
     expect(kinds.getAllByRole('button').map(b => b.textContent)).toEqual(['Land forms', 'Markers'])

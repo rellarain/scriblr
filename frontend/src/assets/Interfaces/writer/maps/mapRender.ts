@@ -1,5 +1,5 @@
 import { drawAreaName, drawItemCounts, drawMeasure, drawLabel, drawOverlays, drawPlaceName, drawSelection, type MeasureState } from './mapDrawItems'
-import { drawBiomeShape, drawPending, drawShape, drawShapeEditor, starGlow, type PendingShape } from './mapDrawShapes'
+import { drawBiomeShape, drawPending, drawShape, drawShapeEditor, drawTransformBox, starGlow, type PendingShape } from './mapDrawShapes'
 import { levelDef } from './mapLevels'
 import { drawJourneys, type JourneyView } from './mapDrawJourneys'
 import type { MapShape } from '../../../../api/types'
@@ -63,6 +63,8 @@ export interface RenderOptions {
   preview?: MapShape | null
   // Where the shading image is drawn (the page's own canvas when not given).
   makeCanvas?: MakeCanvas
+  // The chosen shape's box with its handles to resize and turn it (ST4b; the Select tool).
+  transformBox?: boolean
 }
 
 // The image of the shading of a draft's heights (cached with the heights): one pixel a sample, drawn stretched over the map, smoothed.
@@ -282,6 +284,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
     const item = findItem(draft, o.selected)
     if (item) {
       drawSelection(ctx, item, o.selected, view, theme)
+      if (o.selected.kind === 'shape' && o.transformBox) drawTransformBox(ctx, item as MapShape, view, theme)
       if (o.selected.kind === 'shape' && showsPoints(item as MapShape, view.zoom)) drawShapeEditor(ctx, item as MapShape, view, theme, o.selectedNode)
     }
   }

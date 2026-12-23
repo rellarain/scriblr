@@ -46,6 +46,18 @@ A place's map, and the Setting element's, fill the Plot tile's node pane ([Plot 
 
 Drawing is by what is on screen: shapes and names off screen are skipped, patterns fill only the canvas, and the heights are sampled at most about a million points, kept while only lines and regions move.
 
+## The shape tools (ST4b)
+
+The old Designer's shape editor, restored for maps (`mapTransform.ts`, `mapSymmetry.ts`, `mapWelds.ts`, `ShapeBar.tsx`):
+
+- **Context bar** (`.mapCtx`, a `toolbar` "Shape tools", over the map on `--surface-raised` with a hairline; groups split by `.mapCtxSep`): **Snap to grid** (the grid-snap icon, `aria-pressed`, kept for the writer), then for the chosen shape **Flip across**, **Flip down**, **Turn left / right 15°** (the turn icon, mirrored for left: `.mapIconBtn--back`), **Merge…** and **Cut out…** chips (`aria-pressed` while picking), **Symmetry across** and **Symmetry down** (the align icons, `aria-pressed`), and with a point chosen **Weld this point to another** (the link icon, `aria-pressed` while picking) and an **Unweld** chip; with no point chosen, *Choose a point to weld it.*
+- **The box** (Select tool): the chosen shape's bounds, dashed in the ink 10 px outside it, with eight 7 px square handles in the halo colour edged in the ink, and a 5 px round handle on a stalk 26 px above the top side. Handles resize (Shift keeps proportions, Ctrl from the middle, whole squares with Snap to grid); the round one turns (Shift: 15° steps).
+- **Pieces of an outline**: pressing a closed shape's outline between two points drags that piece.
+- **Symmetry**: the line drawn dashed (6/4) across the shape while it is chosen; editing either side makes the other again.
+- **Welds**: a welded point has a 7.5 px ring round its square; welded points move together, and a run of them is a piece two shapes share.
+- **Right button**: on a point, corner or curve; on a place's outline, its details; on another closed shape, the **Make a place of it** menu (`.mapMenu`: 240 px on `--surface-raised`, a name field, a level select of the levels below the map's, ✓ and ✕); a right drag pans.
+- **Templates**: the six of M3 and the old Designer's diamond, triangle, trapezoid, star (Points, like a polygon's Sides), heart, teardrop, leaf, crescent and arc.
+
 ## The canvas
 
 The **base** fills the map in its biome's colour; then the **biome areas** of the biomes layer, in their order (later on top), each a filled outline with crisp edges at any zoom; then the layers above in their order; the grid shows once a cell is 6 pixels or more. **Height** is shading: a biome's colour is how it looks at sea level, and a higher area is drawn **lighter** (a white wash), a lower one **darker** (a black wash), at most 55% at the map's height range (the level's, table above). The height an area gives the land: *Sets* is its own height; *Raises* and *Lowers* add or take away from what is under it; *Keeps* is what is under it. **Land never sits under the sea**: a land biome over the sea base starts from sea level, so an island is at 0 and a forest on a mountain keeps the mountain's height (green, but lighter). An area with no biome only changes the height of what is under it (a hill under a forest).

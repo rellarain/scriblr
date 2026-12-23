@@ -9,7 +9,10 @@ import type { MapDraft } from './mapModel'
 import type { JourneyView } from './mapDrawJourneys'
 import { drawMap } from './mapRender'
 import { resolveBiome, type BiomeIndex } from './mapBiomes'
-import { MIN_POINTS, insertPoint, movePoint, nearestOnShape, outVector, removePoint, setHandle, snapVertex, toggleSmooth, translateShape, type Pen, type Rect } from './mapShapes'
+import { MIN_POINTS, insertPoint, isClosed, movePoint, moveSegment, nearestOnShape, outVector, removePoint, setHandle, snapVertex, toggleSmooth, translateShape, type Pen, type Rect } from './mapShapes'
+import { keptSymmetric } from './mapSymmetry'
+import { BOX_HANDLES, BOX_PAD_PX, TURN_PX, boxOf, handleAt, heldToMap, resizeFrom, turnFrom, turnHandleAt, type BoxHandle } from './mapTransform'
+import { followWelds, type PointRef } from './mapWelds'
 import { boxFrom } from './mapTemplates'
 import { cellAt, fitView, measureText, panBy, pathLength, zoomAt, type MapView } from './mapView'
 import { moveStop, stopNear } from './mapJourneys'
@@ -69,6 +72,15 @@ export interface MapCanvasProps {
   onAddStop?: (x: number, y: number) => boolean
   // The Nations view: the land neutral and the political areas filled in their own colours.
   nations?: boolean
+  // Points go to the grid (corners and cell middles; whole cells for a resize) unless Alt is held; off, where they are put (ST4b, Snap to grid).
+  snap?: boolean
+  // Welding (ST4b): the next click near a point of any shape hands that point over (null: Esc).
+  welding?: boolean
+  onWeld?: (to: PointRef | null) => void
+  // The chosen point of the chosen shape, told whenever it changes (null: none).
+  onNode?: (i: number | null) => void
+  // A right-click, not a drag, on a shape (its id) or on the map (null), at a place on the page (ST4b).
+  onShapeMenu?: (shapeId: string | null, at: { clientX: number; clientY: number }) => void
 }
 
 const FALLBACK_SIZE = { width: 800, height: 520 }
@@ -88,6 +100,11 @@ type Drag =
   | { kind: 'handle'; id: string; i: number; sign: 1 | -1; before: MapDraft; current: MapDraft }
   | { kind: 'stop'; journeyId: string; stopId: string; before: MapDraft; current: MapDraft }
   | { kind: 'box'; from: [number, number] }
+  // ST4b: the chosen shape's box (a handle to resize, the one above to turn), a piece of its outline, and the right button (a click or, moved, a pan).
+  | { kind: 'resize'; id: string; h: BoxHandle; s0: MapShape; b0: Rect; off: [number, number]; before: MapDraft; current: MapDraft }
+  | { kind: 'turn'; id: string; s0: MapShape; b0: Rect; start: [number, number]; before: MapDraft; current: MapDraft }
+  | { kind: 'segment'; id: string; seg: number; fx: number; fy: number; before: MapDraft; current: MapDraft }
+  | { kind: 'right'; x: number; y: number; cx: number; cy: number; moved: boolean }
   | null
 
 const clampTo = (draft: Pick<MapDraft, 'width' | 'height'>, x: number, y: number): [number, number] => [Math.min(draft.width, Math.max(0, x)), Math.min(draft.height, Math.max(0, y))]
@@ -107,6 +124,10 @@ export default function MapCanvas(p: MapCanvasProps) {
   const [hover, setHover] = useState<[number, number] | null>(null)
   // The chosen point of the chosen shape, and the line or region that is being drawn (its clicked points and where the pointer is).
   const [node, setNode] = useState<number | null>(null)
+  // The console is told which point is chosen (to weld it, ST4b).
+  const onNodeRef = useRef(p.onNode)
+  onNodeRef.current = p.onNode
+  useEffect(() => { onNodeRef.current?.(node) }, [node])
   const [pending, setPending] = useState<Array<[number, number]>>([])
   const [cursor, setCursor] = useState<[number, number] | null>(null)
   // The Measure tool's path, and where the pointer is on it.
@@ -191,12 +212,13 @@ export default function MapCanvas(p: MapCanvasProps) {
           ? { type: pendingType, points: pendingRef.current.points, cursor: pendingRef.current.cursor, pen: d.pen, color: resolveBiome(d.biomes, d.biome).color }
           : null,
         legend: d.draft.legend ? legendEntries(d.draft, d.biomes, d.nations) : null, nations: d.nations,
+        transformBox: d.tool === 'select' && !d.picking && !d.welding,
         preview: d.tool === 'shape' && placingRef.current && d.previewShape ? d.previewShape(boxFrom(placingRef.current.from, placingRef.current.to, placingRef.current.square), placingRef.current.square)
           : d.tool === 'orbit' && placingRef.current ? orbitPreview(placingRef.current.from, placingRef.current.to) : null,
       })
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, hover, node, pending, cursor, measure, measureCursor, placing])
+  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, p.picking, p.welding, hover, node, pending, cursor, measure, measureCursor, placing])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   // The wheel zooms at the pointer (a listener of its own: React's wheel handler cannot stop the page scrolling).
@@ -224,7 +246,7 @@ export default function MapCanvas(p: MapCanvasProps) {
   // Alt is held, and held to the map.
   const building = levelDef(draft.level).drawn === 'materials'
   const shapePoint = (fx: number, fy: number, free: boolean, corners = false): [number, number] => {
-    const [x, y] = free ? [fx, fy] : corners ? [Math.round(fx), Math.round(fy)] : snapVertex(fx, fy)
+    const [x, y] = free || p.snap === false ? [fx, fy] : corners ? [Math.round(fx), Math.round(fy)] : snapVertex(fx, fy)
     return clampTo(draft, x, y)
   }
   const drawingWall = () => building && p.tool === 'line' && p.pen.style === 'wall'
@@ -254,6 +276,54 @@ export default function MapCanvas(p: MapCanvasProps) {
     return null
   }
 
+  // The handle of the chosen shape's box under a canvas point (ST4b): one of the eight to resize it, or the one above to turn it.
+  function boxGrab(shape: MapShape, px: number, py: number): BoxHandle | 'turn' | null {
+    if (shape.type === 'orbit') return null
+    const b = boxOf(shape)
+    if (!b) return null
+    const pad = BOX_PAD_PX / view.zoom
+    const [tx, ty] = screenOf(...turnHandleAt(b, pad + TURN_PX / view.zoom))
+    if (Math.hypot(px - tx, py - ty) <= GRAB_PX) return 'turn'
+    for (const h of BOX_HANDLES) {
+      const [hx, hy] = screenOf(...handleAt(b, h, pad))
+      if (Math.abs(px - hx) <= GRAB_PX - 2 && Math.abs(py - hy) <= GRAB_PX - 2) return h
+    }
+    return null
+  }
+
+  // The nearest point of any shape to a canvas point, within reach (welding, ST4b).
+  function pointNear(px: number, py: number): PointRef | null {
+    let best: PointRef | null = null, dist = GRAB_PX + 1
+    for (const s of draft.shapes) {
+      if (s.type === 'orbit') continue
+      s.points.forEach((q, i) => {
+        const [sx, sy] = screenOf(q.x, q.y)
+        const d = Math.hypot(px - sx, py - sy)
+        if (d < dist) { dist = d; best = { id: s.id, i } }
+      })
+    }
+    return best
+  }
+
+  // A shape edited in one step (a point put in, taken away, curved or moved by a key): a symmetric shape's other side is made again, and the points welded
+  // to it follow (ST4b). The new index of `index` comes back.
+  function changeShape(shape: MapShape, index: number | null): number | null {
+    const kept = shape.mirror ? keptSymmetric(shape, index) : { shape, index }
+    if (!shape.mirror && !kept.shape.points.some(q => q.weld)) p.onChangeShape(kept.shape)
+    else p.onCommitMove(draft, followWelds(withShape(draft, kept.shape), kept.shape.id))
+    return kept.index
+  }
+  // A draft with a shape changed by a drag: kept symmetric from the point dragged, its welds followed.
+  function dragged(before: MapDraft, next: MapShape, index: number | null): MapDraft {
+    let shape = next
+    if (shape.mirror && index !== null) {
+      const kept = keptSymmetric(shape, index)
+      shape = kept.shape
+      if (kept.index !== null && kept.index !== index) setNode(kept.index)
+    }
+    return followWelds(withShape(before, shape), shape.id)
+  }
+
   function finishDrawing() {
     const type: DrawTool = 'line'
     const points = pending
@@ -265,7 +335,14 @@ export default function MapCanvas(p: MapCanvasProps) {
     if (!size) return
     e.currentTarget.focus()
     const { px, py } = point(e)
-    const panning = p.tool === 'hand' || e.button === 1 || e.button === 2
+    // The right button: a click opens what is under it (a shape's place, a point's corner or curve), a drag pans (ST4b).
+    if (e.button === 2) {
+      drag.current = { kind: 'right', x: px, y: py, cx: e.clientX, cy: e.clientY, moved: false }
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+      e.preventDefault()
+      return
+    }
+    const panning = p.tool === 'hand' || e.button === 1
     if (panning) {
       drag.current = { kind: 'pan', x: px, y: py }
       e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -277,6 +354,8 @@ export default function MapCanvas(p: MapCanvasProps) {
     const [fx, fy] = placeOf(px, py)
     // Picking a shape for something: a click hands over what is under it, and does nothing else.
     if (p.picking) { p.onPick?.(hitItem(draft, fx, fy)); return }
+    // Welding: a click near a point hands that point over.
+    if (p.welding) { const near = pointNear(px, py); if (near) p.onWeld?.(near); return }
     if (p.tool === 'orbit') {
       if (!cell) return
       // Pressed on a body (a star): the orbit goes round its middle; else round the nearest cell middle or corner (Alt: where it is).
@@ -311,6 +390,29 @@ export default function MapCanvas(p: MapCanvasProps) {
         drag.current = { kind: 'handle', id: shape.id, i: grab.i, sign: grab.sign, before: draft, current: draft }
         e.currentTarget.setPointerCapture?.(e.pointerId)
         return
+      }
+      // The chosen shape's box: a handle resizes it, the one above turns it (ST4b).
+      const boxed = shape ? boxGrab(shape, px, py) : null
+      const b0 = shape ? boxOf(shape) : null
+      if (shape && boxed && b0) {
+        if (boxed === 'turn') drag.current = { kind: 'turn', id: shape.id, s0: shape, b0, start: [fx, fy], before: draft, current: draft }
+        else {
+          // The pointer is taken as if it pressed the side itself (the handle sits a little outside it), so the side does not jump.
+          const [hx, hy] = handleAt(b0, boxed)
+          drag.current = { kind: 'resize', id: shape.id, h: boxed, s0: shape, b0, off: [fx - hx, fy - hy], before: draft, current: draft }
+        }
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        return
+      }
+      // A piece of a closed shape's outline (not a point) is dragged on its own: both its ends move (ST4b, the old Designer's segment drags).
+      if (shape && isClosed(shape) && shape.type !== 'orbit' && showsPoints(shape, view.zoom)) {
+        const near = nearestOnShape(shape, fx, fy)
+        if (near && near.dist * view.zoom <= GRAB_PX - 3) {
+          setNode(null)
+          drag.current = { kind: 'segment', id: shape.id, seg: near.seg, fx, fy, before: draft, current: draft }
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+          return
+        }
       }
       const hit = hitItem(draft, fx, fy)
       p.onSelect(hit)
@@ -370,6 +472,33 @@ export default function MapCanvas(p: MapCanvasProps) {
     if (!size) return
     const { px, py } = point(e)
     const d = drag.current
+    if (d?.kind === 'right') {
+      if (!d.moved && Math.hypot(px - d.x, py - d.y) < 4) return
+      d.moved = true
+      byHand.current = true
+      setView(v => panBy(v, px - d.x, py - d.y, draft.width, draft.height, size.width, size.height))
+      d.x = px; d.y = py
+      return
+    }
+    if (d?.kind === 'resize' || d?.kind === 'turn') {
+      const [fx, fy] = placeOf(px, py)
+      const next = d.kind === 'resize'
+        ? resizeFrom(d.s0, d.b0, d.h, fx - d.off[0], fy - d.off[1], { keep: e.shiftKey, fromMiddle: e.ctrlKey || e.metaKey, snap: p.snap !== false && !e.altKey })
+        : turnFrom(d.s0, d.b0, d.start, fx, fy, e.shiftKey).shape
+      d.current = followWelds(withShape(d.before, heldToMap(next, draft.width, draft.height)), d.id)
+      p.onPreview(d.current)
+      return
+    }
+    if (d?.kind === 'segment') {
+      const shape = d.before.shapes.find(s => s.id === d.id)
+      if (!shape) return
+      const [fx, fy] = placeOf(px, py)
+      const snap = (n: number) => (e.altKey || p.snap === false ? n : Math.round(n * 2) / 2)
+      const seg = moveSegment(shape, d.seg, snap(fx - d.fx), snap(fy - d.fy), draft.width, draft.height)
+      d.current = dragged(d.before, seg, shape.points.length ? (d.seg + 1) % shape.points.length : null)
+      p.onPreview(d.current)
+      return
+    }
     if (d?.kind === 'pan') {
       byHand.current = true
       setView(v => panBy(v, px - d.x, py - d.y, draft.width, draft.height, size.width, size.height))
@@ -400,20 +529,23 @@ export default function MapCanvas(p: MapCanvasProps) {
       if (!shape) return
       const [fx, fy] = placeOf(px, py)
       let next: MapShape
+      let index: number | null = null
       if (d.kind === 'node') {
         const [sx, sy] = shapePoint(fx, fy, e.altKey, building && isWall(shape))
         next = movePoint(shape, d.i, sx, sy)
+        index = d.i
       } else if (d.kind === 'handle') {
+        index = d.i
         const pt = shape.points[d.i]
         // Dragging the far end of a handle is dragging the near end from the other side.
         next = setHandle(shape, d.i, d.sign === 1 ? fx : 2 * pt.x - fx, d.sign === 1 ? fy : 2 * pt.y - fy)
       } else {
         // A wall of a building moves by whole cells (it stays on the cell edges); anything else by half cells.
-        const snap = (n: number) => (e.altKey ? n : building && isWall(shape) ? Math.round(n) : Math.round(n * 2) / 2)
+        const snap = (n: number) => (e.altKey || p.snap === false ? n : building && isWall(shape) ? Math.round(n) : Math.round(n * 2) / 2)
         // A planet keeps to its orbit, or is caught by one it is dropped near (space maps).
         next = settled(d.before, translateShape(shape, snap(fx - d.fx), snap(fy - d.fy), draft.width, draft.height))
       }
-      d.current = withShape(d.before, next)
+      d.current = dragged(d.before, next, index)
       p.onPreview(d.current)
       return
     }
@@ -434,6 +566,10 @@ export default function MapCanvas(p: MapCanvasProps) {
     const d = drag.current
     drag.current = null
     e.currentTarget.releasePointerCapture?.(e.pointerId)
+    if (d?.kind === 'right') {
+      if (!d.moved && e.type !== 'pointercancel') rightClick(d.x, d.y, d.cx, d.cy)
+      return
+    }
     if (d?.kind === 'box') {
       const b = placingRef.current
       setPlacing(null)
@@ -455,6 +591,18 @@ export default function MapCanvas(p: MapCanvasProps) {
     if (d && d.kind !== 'pan' && d.current !== d.before) p.onCommitMove(d.before, d.current)
   }
 
+  // A right-click (ST4b): on a point of the chosen shape, it is made a corner or a curve; on a shape, or on the map, what is there is opened (the console
+  // says what: a place's details, or making a place of a drawn shape).
+  function rightClick(px: number, py: number, clientX: number, clientY: number) {
+    const shape = chosenShape()
+    const grab = shape ? grabbed(shape, px, py) : null
+    if (shape && grab?.kind === 'node') { const i = changeShape(toggleSmooth(shape, grab.i), grab.i); setNode(i); return }
+    const [fx, fy] = placeOf(px, py)
+    const hit = hitItem(draft, fx, fy)
+    if (hit?.kind === 'shape') p.onSelect(hit)
+    p.onShapeMenu?.(hit?.kind === 'shape' ? hit.id : null, { clientX, clientY })
+  }
+
   function leave() {
     if (drag.current) return
     setHover(null)
@@ -471,11 +619,11 @@ export default function MapCanvas(p: MapCanvasProps) {
     const shape = chosenShape()
     if (shape) {
       const grab = grabbed(shape, px, py)
-      if (grab?.kind === 'node') { p.onChangeShape(toggleSmooth(shape, grab.i)); setNode(grab.i); return }
+      if (grab?.kind === 'node') { setNode(changeShape(toggleSmooth(shape, grab.i), grab.i)); return }
       const near = showsPoints(shape, view.zoom) ? nearestOnShape(shape, fx, fy) : null
       if (near && near.dist * view.zoom <= GRAB_PX + (shape.type === 'line' ? (shape.width * view.zoom) / 2 : 0)) {
         const more = insertPoint(shape, near.seg, near.t)
-        if (more) { p.onChangeShape(more); setNode(near.seg + 1) }
+        if (more) setNode(changeShape(more, near.seg + 1))
         return
       }
     }
@@ -486,6 +634,7 @@ export default function MapCanvas(p: MapCanvasProps) {
 
   function onKeyDown(e: React.KeyboardEvent<HTMLCanvasElement>) {
     if (p.picking && e.key === 'Escape') { p.onPick?.(null); return }
+    if (p.welding && e.key === 'Escape') { p.onWeld?.(null); return }
     if ((p.tool === 'shape' || p.tool === 'orbit') && e.key === 'Escape' && placing) { drag.current = null; setPlacing(null); return }
     if (p.tool === 'measure') {
       if (e.key === 'Escape') { setMeasure([]); setMeasureCursor(null) }
@@ -506,7 +655,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       // With a point chosen, it is the point that goes (the shape keeps its fewest); otherwise the whole thing.
       if (shape && node !== null) {
         const less = removePoint(shape, node)
-        if (less) { p.onChangeShape(less); setNode(null) }
+        if (less) { changeShape(less, Math.max(0, node - 1)); setNode(null) }
         return
       }
       p.onDelete()
@@ -522,9 +671,9 @@ export default function MapCanvas(p: MapCanvasProps) {
       if (node !== null) {
         const pt = shape.points[node]
         const [nx, ny] = clampTo(draft, pt.x + move[0], pt.y + move[1])
-        p.onCommitMove(draft, withShape(draft, movePoint(shape, node, nx, ny)))
+        setNode(changeShape(movePoint(shape, node, nx, ny), node))
       } else {
-        p.onCommitMove(draft, withShape(draft, settled(draft, translateShape(shape, move[0], move[1], draft.width, draft.height))))
+        p.onCommitMove(draft, followWelds(withShape(draft, settled(draft, translateShape(shape, move[0], move[1], draft.width, draft.height))), shape.id))
       }
       return
     }
@@ -540,7 +689,7 @@ export default function MapCanvas(p: MapCanvasProps) {
     if (size) setView(v => zoomAt(v, factor, size.width / 2, size.height / 2))
   }
 
-  const cursorStyle = p.picking ? 'copy' : p.tool === 'hand' ? (drag.current?.kind === 'pan' ? 'grabbing' : 'grab') : p.tool === 'select' ? 'default' : 'crosshair'
+  const cursorStyle = p.welding ? 'crosshair' : p.picking ? 'copy' : p.tool === 'hand' ? (drag.current?.kind === 'pan' ? 'grabbing' : 'grab') : p.tool === 'select' ? 'default' : 'crosshair'
 
   return (
     <div className="mapBox" ref={box}>

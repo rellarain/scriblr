@@ -82,7 +82,7 @@ export function AdminFields({ node, label }: { node: PlotNode; label: string }) 
 
 // The console of one character, item or place, in its plotline's editor (SL5a to SL5c); a place's map, or the Setting element's (ST3). What the map editor
 // changes about the maps (a map made in one, renamed, at another level) comes back to the places at once (the backend keeps them in step).
-export function WorldConsole({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
+export function WorldConsole({ w, node, onPlaceDetails }: { w: WriterWorkspace; node: PlotNode; onPlaceDetails?: (mapId: string) => void }) {
   const projectId = w.activeProjectId
   const open = (id: string) => { const line = w.plotNodes.find(n => n.characterId === id); if (line) w.focusPlotNode(line.id) }
   const openScene = (id: string) => { const ch = nearestOfKind(w.outlineNodes, id, 'chapter'); if (ch) w.openChapter(ch.id) }
@@ -101,7 +101,7 @@ export function WorldConsole({ w, node }: { w: WriterWorkspace; node: PlotNode }
       <MapsConsole
         key={node.mapId} projectId={projectId} mapId={node.mapId} projectTitle={w.activeProject?.title ?? ''} scenes={scenesOf(w.outlineNodes)}
         onSetLocation={(sceneId, location) => w.updateOutlineNode(sceneId, { location })} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} outline={w.outlineNodes} onOpenScene={openScene}
-        onMapsChanged={w.syncPlaces}
+        onMapsChanged={w.syncPlaces} onPlaceDetails={onPlaceDetails} onPlaceMade={w.adoptPlace}
       />
     )
   }

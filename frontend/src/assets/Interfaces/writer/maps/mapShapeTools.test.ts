@@ -112,8 +112,11 @@ describe('holes', () => {
 
 describe('templates', () => {
   const box = { x0: 2, y0: 2, x1: 10, y1: 6 }
-  it('are the six of the plan, and each fills its box with a closed outline of finite points', () => {
-    expect(TEMPLATES.map(t => t.id)).toEqual(['circle', 'ellipse', 'rectangle', 'polygon', 'blob', 'ridge'])
+  it('are the six of the plan and the old Designer\u2019s nine (ST4b), and each fills its box with a closed outline of finite points', () => {
+    expect(TEMPLATES.map(t => t.id)).toEqual(['circle', 'ellipse', 'rectangle', 'polygon', 'blob', 'ridge', 'diamond', 'triangle', 'trapezoid', 'star', 'heart', 'teardrop', 'leaf', 'crescent', 'arc'])
+    // A star has twice as many points as it has tips: corners, out and in.
+    expect(templatePoints('star', box, { sides: 5 })).toHaveLength(10)
+    expect(templatePoints('diamond', box).every(p => !p.smooth)).toBe(true)
     for (const t of TEMPLATES) {
       const pts = templatePoints(t.id, box, { seed: 3 })
       expect(pts.length).toBeGreaterThanOrEqual(3)

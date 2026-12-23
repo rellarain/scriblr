@@ -4,6 +4,7 @@ import { gapsOf } from './mapOpenings'
 import { allRings, drawnFromRings, ringsOf } from './mapOutline'
 import type { MapThemeDef } from './mapThemes'
 import type { MapView } from './mapView'
+import { BOX_HANDLES, BOX_PAD_PX, TURN_PX, boxOf, handleAt, turnHandleAt } from './mapTransform'
 
 // Drawing lines and regions: the curve of a shape traced on the canvas (straight pieces and cubic curves), a line in one of six styles, a region's fill with a
 // pattern over it, the points and handles of the chosen shape, and the shape that is being drawn.
@@ -319,6 +320,22 @@ export function drawShapeEditor(ctx: CanvasRenderingContext2D, shape: MapShape, 
   const closed = isClosed(shape)
   const sx = (x: number) => view.x + x * view.zoom, sy = (y: number) => view.y + y * view.zoom
   ctx.save()
+  // Its line of symmetry (ST4b), dashed, across its box and a little past it.
+  if (shape.mirror) {
+    const b = boxOf(shape)
+    if (b) {
+      const a = (shape.mirror.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a)
+      const reach = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2 + 1
+      ctx.strokeStyle = theme.ink
+      ctx.lineWidth = 1
+      ctx.setLineDash([6, 4])
+      ctx.beginPath()
+      ctx.moveTo(sx(shape.mirror.x - dx * reach), sy(shape.mirror.y - dy * reach))
+      ctx.lineTo(sx(shape.mirror.x + dx * reach), sy(shape.mirror.y + dy * reach))
+      ctx.stroke()
+      ctx.setLineDash([])
+    }
+  }
   shape.points.forEach((p, i) => {
     if (!p.smooth) return
     const [vx, vy] = outVector(shape.points, i, closed)
@@ -342,7 +359,42 @@ export function drawShapeEditor(ctx: CanvasRenderingContext2D, shape: MapShape, 
     ctx.lineWidth = 1.5
     ctx.fillRect(x - 4, y - 4, 8, 8)
     ctx.strokeRect(x - 4, y - 4, 8, 8)
+    // A welded point (ST4b): a ring round it.
+    if (p.weld) {
+      ctx.beginPath()
+      ctx.arc(x, y, 7.5, 0, Math.PI * 2)
+      ctx.stroke()
+    }
   })
+  ctx.restore()
+}
+
+// The chosen shape's box (ST4b): dashed, a little outside the shape, with a handle at each corner and side to resize it and one above to turn it.
+export function drawTransformBox(ctx: CanvasRenderingContext2D, shape: MapShape, view: MapView, theme: MapThemeDef) {
+  const b = shape.type === 'orbit' ? null : boxOf(shape)
+  if (!b) return
+  const pad = BOX_PAD_PX / view.zoom
+  const sx = (x: number) => view.x + x * view.zoom, sy = (y: number) => view.y + y * view.zoom
+  ctx.save()
+  ctx.strokeStyle = theme.ink
+  ctx.lineWidth = 1
+  ctx.setLineDash([4, 3])
+  ctx.strokeRect(sx(b.x0 - pad), sy(b.y0 - pad), (b.x1 - b.x0 + 2 * pad) * view.zoom, (b.y1 - b.y0 + 2 * pad) * view.zoom)
+  ctx.setLineDash([])
+  const [tx, ty] = turnHandleAt(b, pad + TURN_PX / view.zoom)
+  ctx.beginPath()
+  ctx.moveTo(sx(tx), sy(b.y0 - pad)); ctx.lineTo(sx(tx), sy(ty))
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(sx(tx), sy(ty), 5, 0, Math.PI * 2)
+  ctx.fillStyle = theme.halo
+  ctx.fill(); ctx.stroke()
+  for (const h of BOX_HANDLES) {
+    const [hx, hy] = handleAt(b, h, pad)
+    ctx.fillStyle = theme.halo
+    ctx.fillRect(sx(hx) - 3.5, sy(hy) - 3.5, 7, 7)
+    ctx.strokeRect(sx(hx) - 3.5, sy(hy) - 3.5, 7, 7)
+  }
   ctx.restore()
 }
 

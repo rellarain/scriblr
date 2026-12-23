@@ -588,7 +588,10 @@ export interface MapPlace { key: string; mapId: string; placeId: string; name: s
 export interface MapLabel { id: string; layerId: string; text: string; x: number; y: number; size: number }
 // A point of a line or of a region's outline, in cells. A smooth point is a curve through it; (hx, hy) is its handle, where the curve leaves it relative to
 // the point (it arrives on the other side), or null for the handle the neighbouring points make.
-export interface MapShapePoint { x: number; y: number; smooth: boolean; hx: number | null; hy: number | null }
+// `weld` (ST4b): the points of any shapes that share it are one point, moved together; a run of them is a piece two shapes share.
+export interface MapShapePoint { x: number; y: number; smooth: boolean; hx: number | null; hy: number | null; weld?: string | null }
+// A shape's line of symmetry (ST4b): through (x, y), in cells, at `angle` degrees (0 runs across, 90 down; kept 0 up to 180).
+export interface MapMirror { x: number; y: number; angle: number }
 // An orbit is the path a planet or a moon goes round on (its `ellipse`; no points), on a space map.
 export type MapShapeType = 'line' | 'region' | 'biome' | 'orbit'
 // `halo` draws no line: a ring in the map's halo colour round the shape, so a marker reads over any land.
@@ -621,6 +624,8 @@ export interface MapShape {
   outlineOf?: string | null
   // More rings of a closed shape, filled with its outline by the even-odd rule: a ring inside is a hole, a ring apart is another piece.
   holes?: MapShapePoint[][]
+  // Its line of symmetry (ST4b; none = not symmetric): each side is the mirror image of the other.
+  mirror?: MapMirror | null
   // How rough its edge is drawn (0-100: a seeded wobble of the outline, the same for the fill, the heights and picking), and the seed.
   rough?: number; seed?: number
   // The library shape it was placed from ("marker:castle", "land:island" ...), so the legend can name markers.

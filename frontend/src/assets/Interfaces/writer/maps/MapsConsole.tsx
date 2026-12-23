@@ -38,6 +38,13 @@ import { formatDistance } from './mapView'
 import { useMaps } from './useMaps'
 import { countsAtPlaces } from '../items/itemModel'
 import { useItemStore } from '../items/itemStore'
+import { makePlaceOfShape } from '../../../../api/mapsApi'
+import type { MapLevel, MapShape } from '../../../../api/types'
+import { useStoredState } from '../storage'
+import { refreshOutlines } from './placeOutlines'
+import { MakePlaceMenu, ShapeBar } from './ShapeBar'
+import { followWelds, unweldPoint, weldPoints, type PointRef } from './mapWelds'
+import { withShape } from './mapItems'
 import './maps.scss'
 
 // The tools: no pens for areas (M1). A biome area or a region is placed as a shape and reshaped by its points; only a line (a river, a road, a wall) is drawn
@@ -78,7 +85,7 @@ function keepView(mapId: string, mode: MapViewMode) {
 // `placeIds`: the places of Setting it is set at (ST3), read by a place's outline on its parent's map.
 export interface ScenePlace { id: string; title: string; location: string; placeIds?: string[] }
 
-export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene, mapId, onMapsChanged }: {
+export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene, mapId, onMapsChanged, onPlaceDetails, onPlaceMade }: {
   projectId: string
   // That one place's map (and the maps inside it), without the list of maps: the Plot's editor of a place's plotline (SL5c).
   mapId?: string
@@ -95,6 +102,10 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   onSetLocation?: (sceneId: string, location: string) => void
   // The maps of their own (not floors, nor versions) changed: one made, renamed, set at another level or moved (ST3: each is a place, kept in step by the backend).
   onMapsChanged?: () => void
+  // A right-click on a place's outline (or, with none under it, on the map): that place's details, by its map's id (ST4b; the Plot's place map).
+  onPlaceDetails?: (mapId: string) => void
+  // A drawn shape made a place by the server: the place as the plot now holds it (ST4b).
+  onPlaceMade?: (place: PlotNode) => void
 }) {
   const m = useMaps(projectId)
   const ownMaps = m.status === 'ready' ? m.maps.filter(s => !s.floor && !s.versionOf).map(s => `${s.id}|${s.title}|${s.level}|${s.parentId ?? ''}`).sort().join('\n') : null
@@ -140,6 +151,13 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const [blocked, setBlocked] = useState(false)
   // The Generate a map dialog (M6) is open.
   const [generating, setGenerating] = useState(false)
+  // ST4b: points snap to the grid (kept for the writer), the chosen point of the chosen shape, welding it, and the right-click menu that makes a place.
+  const [snap, setSnap] = useStoredState<boolean>('scriblr.writer.maps.snap', true)
+  const [node, setNode] = useState<number | null>(null)
+  const [welding, setWelding] = useState(false)
+  const [menu, setMenu] = useState<{ shapeId: string; left: number; top: number } | null>(null)
+  const [making, setMaking] = useState<{ busy: boolean; problem: string }>({ busy: false, problem: '' })
+  const stage = useRef<HTMLDivElement | null>(null)
   const { draft } = m
   // The map at the point of the story chosen (M3): each place as it is then. The canvas shows it; what is changed on it goes back on the map as it is kept
   // (a place's new shape to its change at that point). `dragBase` is the map as it was when a drag began.
@@ -155,6 +173,12 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     // Only when the list has loaded (opening is not repeated after a map is closed by deleting it).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [m.status])
+  // Another shape chosen (or another map): welding stops, and the menu goes unless it is for the shape now chosen (a right-click chooses it too).
+  const pickedKey = picked ? `${picked.kind}:${picked.id}` : ''
+  useEffect(() => {
+    setWelding(false)
+    setMenu(old => (old && pickedKey === `shape:${old.shapeId}` ? old : null))
+  }, [m.openId, pickedKey])
   useEffect(() => { setBlocked(false); setPicked(null); setFresh(null); setMeasured(null); setJourney(j => ({ ...j, journeyId: null })); setViewMode(m.openId ? readView(m.openId) : 'biomes'); setCombining(null); setCombineNote(null); setTool(t => (t === 'orbit' || t === 'opening' ? 'select' : t)); setOpeningNote(null) }, [m.openId])
   // A link from another console asked for a place: its map opens, and the place (a symbol or an area) is chosen on it.
   const wanted = useRef<{ mapId: string; placeId: string } | null>(null)
@@ -312,6 +336,55 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   }
 
   // A shape picked on the map to combine the chosen one with: merged into it, cut out of it, or the line it is split along.
+  // A change of the whole draft as one undo step (on a map at a point of the story, what changed goes to its changes there).
+  function commit(before: MapDraft, after: MapDraft) {
+    if (!at) { m.commitMove(before, after); return }
+    const base = dragBase.current ?? before
+    dragBase.current = null
+    m.commitMove(base, draftFromAt(base, after, points, at, newChangeId))
+  }
+  // The context bar changed the chosen shape: the points welded to it follow.
+  function changeChosen(next: MapShape) {
+    if (draft) commit(draft, followWelds(withShape(draft, next), next.id))
+  }
+  // Welding: the chosen point to the point picked on the map (null: Esc).
+  function weldTo(to: PointRef | null) {
+    setWelding(false)
+    if (!to || !draft || selected?.kind !== 'shape' || node === null || to.id === selected.id) return
+    commit(draft, weldPoints(draft, { id: selected.id, i: node }, to))
+  }
+  function unweld() {
+    if (draft && selected?.kind === 'shape' && node !== null) commit(draft, unweldPoint(draft, { id: selected.id, i: node }))
+  }
+  // A right-click (ST4b): on a place's outline, its details; on another closed shape, making a place of it; on a line or the map, the map's own details.
+  function shapeMenu(shapeId: string | null, at: { clientX: number; clientY: number }) {
+    if (!draft) return
+    const shape = shapeId ? draft.shapes.find(s => s.id === shapeId) : undefined
+    if (shape?.outlineOf) { onPlaceDetails?.(shape.outlineOf); return }
+    if (shape && (shape.type === 'region' || shape.type === 'biome') && !draft.versionOf && !draft.floor) {
+      const r = stage.current?.getBoundingClientRect()
+      setMaking({ busy: false, problem: '' })
+      setMenu({ shapeId: shape.id, left: Math.max(0, at.clientX - (r?.left ?? 0)), top: Math.max(0, at.clientY - (r?.top ?? 0)) })
+      return
+    }
+    onPlaceDetails?.(draft.id)
+  }
+  async function makePlace(title: string, level: MapLevel) {
+    if (!draft || !menu) return
+    setMaking({ busy: true, problem: '' })
+    try {
+      await m.saveNow()
+      const made = await makePlaceOfShape(projectId, draft.id, menu.shapeId, { title: title.trim() || undefined, level })
+      setMenu(null)
+      onPlaceMade?.(made.place)
+      await m.reread(draft.id)
+      void refreshOutlines(projectId)
+      onPlaceDetails?.(made.mapId)
+    } catch (err) {
+      setMaking({ busy: false, problem: err instanceof Error && err.message ? err.message : 'The place could not be made.' })
+    }
+  }
+
   function pickToCombine(ref: ItemRef | null) {
     if (!draft || !combineNow) return
     if (!ref) { setCombining(null); return }
@@ -400,7 +473,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
         {!mapId && <MapList m={m} points={points} />}
         {draft ? (
           <>
-            <div className="mapStage">
+            <div className="mapStage" ref={stage}>
               {path.length > 1 && (
                 <nav className="mapPath" aria-label="Where this map is">
                   <button type="button" className="mapIconBtn" aria-label={`Up to ${path[path.length - 2].title}`} title={`Up to ${path[path.length - 2].title}`} onClick={() => { void m.open(path[path.length - 2].id) }}><ChevronLeftIcon size={16} /></button>
@@ -414,6 +487,18 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
               <VersionBar m={m} draft={draft} points={points} />
               <StoryBar draft={draft} points={points} at={at} onAt={pointId => setJourney(j => ({ ...j, atPoint: pointId }))} />
               <FloorBar m={m} draft={draft} />
+              <ShapeBar
+                shape={selected?.kind === 'shape' ? draft.shapes.find(s => s.id === selected.id) ?? null : null} node={node}
+                snap={snap} onSnap={setSnap} welding={welding} onWelding={setWelding} onUnweld={unweld}
+                combining={combineNow?.action ?? null} onCombine={action => { setCombineNote(null); setCombining(action && selected?.kind === 'shape' ? { action, id: selected.id } : null) }}
+                onChange={changeChosen}
+              />
+              {menu && draft.shapes.some(s => s.id === menu.shapeId) && (
+                <MakePlaceMenu
+                  key={menu.shapeId} shape={draft.shapes.find(s => s.id === menu.shapeId)!} mapLevel={draft.level} at={{ left: menu.left, top: menu.top }}
+                  busy={making.busy} problem={making.problem} onMake={(title, level) => { void makePlace(title, level) }} onCancel={() => setMenu(null)}
+                />
+              )}
               <MapCanvas
                 draft={shown ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={tool === 'route' ? ROUTE_PEN : linePen} selected={selected} onSelect={setPicked}
                 onPlace={place} onPlaceShape={(box, at) => placeShape(box, at)} previewShape={box => previewShape(box)} onPlaceOrbit={placeOrbit} onPlaceOpening={placeOpening}
@@ -424,12 +509,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                   const base = (dragBase.current ??= draft)
                   m.preview(draftFromAt(base, next, points, at, newChangeId))
                 }}
-                onCommitMove={(before, after) => {
-                  if (!at) { m.commitMove(before, after); return }
-                  const base = dragBase.current ?? draft
-                  dragBase.current = null
-                  m.commitMove(base, draftFromAt(base, after, points, at, newChangeId))
-                }}
+                onCommitMove={commit}
                 onChangeShape={shape => {
                   const base = draft.shapes.find(s => s.id === shape.id)
                   m.apply(replaceShape(draft, base && at ? shapeFromAt(base, shape, points, at) : shape))
@@ -438,6 +518,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                 onOpenPlace={id => { void m.open(id) }} onMeasure={setMeasured}
                 onHover={(cell, at) => { setHover(cell); setHoverAt(at ?? null) }} onBlocked={() => setBlocked(true)}
                 journeys={journeyView} onAddStop={addJourneyStop} nations={nationsShown} itemCounts={itemCounts}
+                snap={snap} welding={welding} onWeld={weldTo} onNode={setNode} onShapeMenu={shapeMenu}
               />
               <p className="mapStatus" aria-live="off">{tool === 'measure' && measured !== null ? `${measured} · click to add a point, Backspace takes one back, Esc clears` : `${statusText} · ${formatDistance(draft.width * draft.cellSize, draft.unit)} wide${tool === 'measure' ? ' · click to start measuring' : hint}`}</p>
             </div>

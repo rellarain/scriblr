@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..deps import get_app_data_storage_root, get_storage_root
-from ..storage import account_store, map_markers, map_trace
+from ..storage import account_store, map_markers, map_trace, plot_elements, setting_places
 from ..storage import project_store as store
 from ..storage.schema import (
     LEVEL_OF_KIND,
@@ -14,6 +14,7 @@ from ..storage.schema import (
     MAP_FORMAT,
     MAP_LEVEL_DEFAULTS,
     MAP_MAX_PER_PROJECT,
+    MAP_MAX_PLACE_MAPS,
     MAP_MAX_SIDE,
     MAP_MAX_VERSIONS,
     METRES_PER_FOOT,
@@ -27,6 +28,7 @@ from ..storage.schema import (
     MapShapePoint,
     MapShapeType,
     MapUnits,
+    PlotNode,
     held_to,
     named_places,
     utcnow,
@@ -189,6 +191,61 @@ def list_outlines(project_id: str, root: Path = Depends(get_storage_root)) -> li
         outlines = [PlaceOutline(shapeId=s.id, mapId=s.outlineOf, type=s.type, points=s.points) for s in m.shapes if s.outlineOf and s.points]
         out.append(MapOutlines(mapId=m.id, level=m.level, width=m.width, height=m.height, outlines=outlines))
     return sorted(out, key=lambda o: o.mapId)
+
+
+class ShapePlace(BaseModel):
+    """What a drawn shape is made as a place with (ST4b): a name (none: the shape's, else "New place") and a level (none: the next one down)."""
+
+    title: str = Field(default="", max_length=80)
+    level: Optional[MapLevel] = None
+
+
+class MadePlace(BaseModel):
+    placeId: str
+    mapId: str
+    # The place as the plot holds it now, for the Writer to take in without reading the whole plot again.
+    place: PlotNode
+
+
+@router.post("/{map_id}/shapes/{shape_id}/place", response_model=MadePlace, status_code=201)
+def make_place(
+    project_id: str, map_id: str, shape_id: str, body: ShapePlace,
+    root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root),
+) -> MadePlace:
+    """A shape drawn on a map made a place (ST4b): a map for it inside this one (no larger than it), the shape its outline, and the place in the
+    Setting tree under this map's place (setting_places keeps them in step). 404 for an unknown shape; 422 for a line, a shape that is a place's
+    outline already, or a map that is a floor or a version."""
+    with store.transaction(root, project_id):
+        account_store.check_add_to_project(app_root, root, project_id, "maps")
+        holder = store.load_map(root, project_id, map_id)
+        shape = next((s for s in holder.shapes if s.id == shape_id), None)
+        if shape is None:
+            raise HTTPException(status_code=404, detail=f"no shape '{shape_id}' on this map")
+        if shape.type not in ("region", "biome"):
+            raise HTTPException(status_code=422, detail="only a closed shape can be a place")
+        if shape.outlineOf:
+            raise HTTPException(status_code=422, detail="this shape is a place's outline already")
+        if holder.versionOf or holder.floor:
+            raise HTTPException(status_code=422, detail="a place is made on a map of its own")
+        if len(store.map_parents(root, project_id)) >= MAP_MAX_PER_PROJECT:
+            raise HTTPException(status_code=422, detail=f"a project holds at most {MAP_MAX_PER_PROJECT} maps")
+        title = (body.title.strip() or shape.name.strip() or "New place")[:80]
+        level = body.level or setting_places.level_below(holder.level)
+        siblings = [m for m in store.list_map_summaries(root, project_id) if m["parentId"] == holder.id]
+        doc = setting_places.new_map(
+            store.new_id("map"), title, level, holder.id, order=max((m["order"] for m in siblings), default=-1) + 1, cap=max(holder.width, holder.height),
+        )
+        store.save_map(root, project_id, doc)
+        shape.name = title
+        shape.mapIds = [doc.id, *(i for i in shape.mapIds if i != doc.id)][:MAP_MAX_PLACE_MAPS]
+        shape.outlineOf = doc.id
+        store.save_map(root, project_id, holder)
+    # The place is made by the plot's sync (a map of its own has a place, under the place of the map it is inside).
+    plot = plot_elements.synced_plot(root, app_root, project_id)
+    place = next((n for n in plot.nodes if n.kind == "place" and n.mapId == doc.id), None)
+    if place is None:
+        raise HTTPException(status_code=409, detail="the place could not be made")
+    return MadePlace(placeId=place.id, mapId=doc.id, place=place)
 
 
 @router.get("/{map_id}", response_model=MapDoc)

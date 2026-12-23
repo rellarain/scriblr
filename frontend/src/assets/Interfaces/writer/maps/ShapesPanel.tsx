@@ -8,7 +8,7 @@ import { levelDef } from './mapLevels'
 import { flatten } from './mapShapes'
 import { LAND_LEVELS, BUILDING_LEVELS, SPACE_LEVELS } from './mapShapeSeed'
 import { deleteMine, saveMyShape, useShapeLibrary } from './mapShapeStore'
-import { POLYGON_SIDES, TEMPLATES, type MapTemplate } from './mapTemplates'
+import { COUNTED, POLYGON_SIDES, TEMPLATES, type MapTemplate } from './mapTemplates'
 import type { MapDraft } from './mapModel'
 
 // What the Place a shape tool places: a template (made as a biome area or a region) or a shape of a library.
@@ -74,9 +74,9 @@ export function ShapesPanel({ draft, source, onSource, regions, envLocked = fals
         ))}
       </div>
       {asNow === 'region' && regions}
-      {source?.kind === 'template' && source.template === 'polygon' && (
-        <Field label="Sides" short>
-          <CommitNumber label="Sides of the polygon" value={sides} min={POLYGON_SIDES.min} max={POLYGON_SIDES.max} step={1} onCommit={n => { setSides(n); onSource({ ...source, sides: n }) }} />
+      {source?.kind === 'template' && COUNTED.includes(source.template) && (
+        <Field label={source.template === 'star' ? 'Points' : 'Sides'} short>
+          <CommitNumber label={source.template === 'star' ? 'Points of the star' : 'Sides of the polygon'} value={sides} min={POLYGON_SIDES.min} max={POLYGON_SIDES.max} step={1} onCommit={n => { setSides(n); onSource({ ...source, sides: n }) }} />
         </Field>
       )}
       {categories.length > 0 && (

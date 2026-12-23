@@ -4,7 +4,9 @@ import type { Rect } from './mapShapes'
 // Template shapes: a circle, an ellipse, a rectangle, a polygon of 3 to 12 sides, a blob (seeded: the same seed, the same blob) and a ridge (a long, narrow
 // outline with a jagged crest, for a mountain range), each made to fill a box on the map, then edited point by point like any shape.
 
-export type MapTemplate = 'circle' | 'ellipse' | 'rectangle' | 'polygon' | 'blob' | 'ridge'
+// ST4b brought back the old Designer's other templates that a map's points can make (a point is a corner or a curve): a diamond, a triangle, a trapezoid,
+// a star, a heart, a teardrop, a leaf, a crescent and an arc.
+export type MapTemplate = 'circle' | 'ellipse' | 'rectangle' | 'polygon' | 'blob' | 'ridge' | 'diamond' | 'triangle' | 'trapezoid' | 'star' | 'heart' | 'teardrop' | 'leaf' | 'crescent' | 'arc'
 export const TEMPLATES: Array<{ id: MapTemplate; name: string; title: string }> = [
   { id: 'circle', name: 'Circle', title: 'A circle in the box (as wide as its shorter side)' },
   { id: 'ellipse', name: 'Ellipse', title: 'An ellipse that fills the box' },
@@ -12,7 +14,29 @@ export const TEMPLATES: Array<{ id: MapTemplate; name: string; title: string }> 
   { id: 'polygon', name: 'Polygon', title: 'A polygon with as many sides as chosen, in the box' },
   { id: 'blob', name: 'Blob', title: 'A rounded blob, a little different each time' },
   { id: 'ridge', name: 'Ridge', title: 'A long, narrow shape with a jagged crest, along the longer side of the box' },
+  { id: 'diamond', name: 'Diamond', title: 'A diamond: a corner at the middle of each side of the box' },
+  { id: 'triangle', name: 'Triangle', title: 'A triangle: its top at the middle of the box\u2019s top, its base along the bottom' },
+  { id: 'trapezoid', name: 'Trapezoid', title: 'A trapezoid: a narrower top over the box\u2019s bottom' },
+  { id: 'star', name: 'Star', title: 'A star with as many points as chosen, in the box' },
+  { id: 'heart', name: 'Heart', title: 'A heart that fills the box' },
+  { id: 'teardrop', name: 'Teardrop', title: 'A teardrop, its point at the top' },
+  { id: 'leaf', name: 'Leaf', title: 'A leaf, pointed at the top and the bottom' },
+  { id: 'crescent', name: 'Crescent', title: 'A crescent, open to the right' },
+  { id: 'arc', name: 'Arc', title: 'An arch-shaped band' },
 ]
+// The templates whose number of sides (or points) is chosen.
+export const COUNTED: MapTemplate[] = ['polygon', 'star']
+// The restored templates as points in a -1..1 square (a corner where `true`, else a curve), stretched to the box.
+const RAW: Partial<Record<MapTemplate, Array<[number, number, boolean?]>>> = {
+  diamond: [[0, -1, true], [1, 0, true], [0, 1, true], [-1, 0, true]],
+  triangle: [[0, -1, true], [1, 1, true], [-1, 1, true]],
+  trapezoid: [[-0.55, -1, true], [0.55, -1, true], [1, 1, true], [-1, 1, true]],
+  heart: [[0, -0.45, true], [0.5, -0.95], [1, -0.4], [0, 1, true], [-1, -0.4], [-0.5, -0.95]],
+  teardrop: [[0, -1, true], [0.8, 0.3], [0, 1], [-0.8, 0.3]],
+  leaf: [[0, -1, true], [0.7, 0], [0, 1, true], [-0.7, 0]],
+  crescent: [[0.3, -1, true], [-0.9, 0], [0.3, 1, true], [-0.2, 0]],
+  arc: [[-1, 0.6, true], [-0.7, -0.5], [0, -0.95], [0.7, -0.5], [1, 0.6, true], [0.6, 0.55], [0, 0.1], [-0.6, 0.55]],
+}
 export const POLYGON_SIDES = { min: 3, max: 12 } as const
 
 const corner = (x: number, y: number): MapShapePoint => ({ x, y, smooth: false, hx: null, hy: null })
@@ -35,7 +59,13 @@ export function templatePoints(template: MapTemplate, box: Rect, opts: { sides?:
   const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2
   const round = (n: number) => Math.round(n * 1000) / 1000
   const at = (rx: number, ry: number, a: number, make: typeof curve) => make(round(cx + rx * Math.sin(a)), round(cy - ry * Math.cos(a)))
+  const raw = RAW[template]
+  if (raw) return raw.map(([u, v, sharp]) => (sharp ? corner : curve)(round(cx + (u * w) / 2), round(cy + (v * h) / 2)))
   switch (template) {
+    case 'star': {
+      const n = Math.round(Math.min(POLYGON_SIDES.max, Math.max(POLYGON_SIDES.min, opts.sides ?? 5)))
+      return Array.from({ length: n * 2 }, (_, i) => { const k = i % 2 === 0 ? 1 : 0.45; return at((w / 2) * k, (h / 2) * k, (i / (n * 2)) * Math.PI * 2, corner) })
+    }
     case 'rectangle':
       return [corner(box.x0, box.y0), corner(box.x1, box.y0), corner(box.x1, box.y1), corner(box.x0, box.y1)]
     case 'circle': {
@@ -74,6 +104,8 @@ export function templatePoints(template: MapTemplate, box: Rect, opts: { sides?:
       }
       return [...top, ...foot.reverse()]
     }
+    default:
+      return []
   }
 }
 

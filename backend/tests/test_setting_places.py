@@ -338,3 +338,51 @@ def test_the_outlines_of_every_map_at_a_glance(client: TestClient) -> None:
     [outline] = rows[kesh["id"]]["outlines"]
     assert outline["mapId"] == vale["id"] and outline["type"] == "region" and len(outline["points"]) >= 3
     assert rows[vale["id"]]["outlines"] == []
+
+
+def test_a_drawn_shape_is_made_a_place(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Drawn"}).json()["projectId"]
+    kesh = client.post(f"/api/projects/{pid}/maps", json={"title": "Kesh", "level": "continental", "width": 80, "height": 60}).json()
+    doc = client.get(f"/api/projects/{pid}/maps/{kesh['id']}").json()
+    doc["shapes"] = [
+        _region("sh_marsh", "", points=[{"x": 10, "y": 10}, {"x": 30, "y": 10}, {"x": 30, "y": 25}, {"x": 10, "y": 25}]),
+        {"id": "sh_road", "layerId": "shapes", "type": "line", "points": [{"x": 1, "y": 1}, {"x": 9, "y": 9}]},
+    ]
+    assert client.put(f"/api/projects/{pid}/maps/{kesh['id']}", json=doc).status_code == 200
+    made = client.post(f"/api/projects/{pid}/maps/{kesh['id']}/shapes/sh_marsh/place", json={"title": "The Fen"})
+    assert made.status_code == 201, made.text
+    place_id, map_id = made.json()["placeId"], made.json()["mapId"]
+    # The place comes back as the plot holds it, for the Writer to take in.
+    assert made.json()["place"]["id"] == place_id and made.json()["place"]["mapId"] == map_id
+    # The place is in the tree under Kesh's place, at the level below, with a map inside Kesh no larger than it; the shape is its outline.
+    nodes = {n["id"]: n for n in client.get(f"/api/projects/{pid}/plot").json()["nodes"]}
+    kesh_place = next(n for n in nodes.values() if n.get("mapId") == kesh["id"])
+    assert nodes[place_id]["parentId"] == kesh_place["id"]
+    assert (nodes[place_id]["title"], nodes[place_id]["level"]) == ("The Fen", "national")
+    child = client.get(f"/api/projects/{pid}/maps/{map_id}").json()
+    assert child["parentId"] == kesh["id"] and max(child["width"], child["height"]) <= 80
+    shapes = {s["id"]: s for s in client.get(f"/api/projects/{pid}/maps/{kesh['id']}").json()["shapes"]}
+    assert shapes["sh_marsh"]["outlineOf"] == map_id and shapes["sh_marsh"]["name"] == "The Fen"
+    assert sum(1 for s in shapes.values() if s.get("outlineOf") == map_id) == 1
+    # Twice, a line, an unknown shape: refused.
+    assert client.post(f"/api/projects/{pid}/maps/{kesh['id']}/shapes/sh_marsh/place", json={}).status_code == 422
+    assert client.post(f"/api/projects/{pid}/maps/{kesh['id']}/shapes/sh_road/place", json={}).status_code == 422
+    assert client.post(f"/api/projects/{pid}/maps/{kesh['id']}/shapes/sh_none/place", json={}).status_code == 404
+
+
+def test_welds_and_mirrors_are_kept_and_repaired(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Welds"}).json()["projectId"]
+    m = client.post(f"/api/projects/{pid}/maps", json={"title": "Kesh", "level": "continental", "width": 40, "height": 30}).json()
+    doc = client.get(f"/api/projects/{pid}/maps/{m['id']}").json()
+    a = _region("sh_a", "", points=[{"x": 2, "y": 2}, {"x": 9, "y": 2, "weld": "w1"}, {"x": 9, "y": 8, "weld": "w2"}, {"x": 2, "y": 8, "weld": "w9"}])
+    b = _region("sh_b", "", points=[{"x": 9, "y": 2, "weld": "w1"}, {"x": 15, "y": 2}, {"x": 15, "y": 8}, {"x": 9, "y": 8, "weld": "w2"}],
+                mirror={"x": 99, "y": 5, "angle": 270})
+    doc["shapes"] = [a, b]
+    saved = client.put(f"/api/projects/{pid}/maps/{m['id']}", json=doc).json()
+    shapes = {s["id"]: s for s in saved["shapes"]}
+    # A weld two points hold is kept; one only one point holds is let go (and an unwelded point has no `weld` at all).
+    assert [p.get("weld") for p in shapes["sh_a"]["points"]] == [None, "w1", "w2", None]
+    assert "weld" not in shapes["sh_a"]["points"][0]
+    # The line of symmetry is held to the map, its angle kept 0 up to 180.
+    assert shapes["sh_b"]["mirror"] == {"x": 40.0, "y": 5.0, "angle": 90.0}
+    assert shapes["sh_a"]["mirror"] is None

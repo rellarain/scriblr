@@ -993,6 +993,16 @@ export function useWriterWorkspace() {
     setPlotNodes(next)
   }
 
+  // A place the server made (a shape drawn on a map made a place, ST4b), taken into the plot as it is there: nothing to undo or save (the server's plot
+  // has it already; the next save sends it back the same).
+  function adoptPlace(node: PlotNode) {
+    const prev = plotNodesRef.current
+    if (prev.some(n => n.id === node.id)) return
+    const next = [...prev, node]
+    plotNodesRef.current = next
+    setPlotNodes(next)
+  }
+
   // Add a plot preset (see plotPreset.ts): its category, subcategories and clusters are made together as one step, so one Undo takes them all back.
   // Returns the new category's id.
   function addPlotPreset(preset: PresetContent): string {
@@ -1352,7 +1362,7 @@ export function useWriterWorkspace() {
 
     plotNodes, plotStatus, plotError,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
-    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, syncPlaces, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
+    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, syncPlaces, adoptPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,

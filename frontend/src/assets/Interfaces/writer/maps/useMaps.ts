@@ -96,6 +96,14 @@ export function useMaps(projectId: string | null) {
     }
   }, [projectId, show])
 
+  // A map read again from the server after the server changed it (a shape made a place, ST4b), with the list: its undo steps go with the old draft.
+  const reread = useCallback(async (id: string) => {
+    await autosaveRef.current.flush()
+    sessions.current.delete(id)
+    await load()
+    await open(id)
+  }, [load, open])
+
   // A new map. It is opened, unless `open` is false (a map made for a place of the map that is open, which stays open). `fill` gives it what it is made
   // with (a generated map's shapes, M6), saved with it straight away; when that cannot be saved, the new map is taken away again.
   const create = useCallback(async (body: MapCreate, open = true, fill?: (doc: MapDoc) => MapDoc): Promise<string | null> => {
@@ -262,12 +270,12 @@ export function useMaps(projectId: string | null) {
 
   return useMemo(() => ({
     status, loadError, reload: load, maps, openId, draft, rev, notice,
-    open, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo,
+    open, reread, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo,
     canUndo, canRedo,
     saveStatus: combineSaveStatus(autosave),
     saveCountdown: combineCountdown(autosave),
     saveNow: autosave.flush,
-  }), [status, loadError, load, maps, openId, draft, rev, notice, open, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo, canUndo, canRedo, autosave])
+  }), [status, loadError, load, maps, openId, draft, rev, notice, open, reread, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo, canUndo, canRedo, autosave])
 }
 
 export type Maps = ReturnType<typeof useMaps>

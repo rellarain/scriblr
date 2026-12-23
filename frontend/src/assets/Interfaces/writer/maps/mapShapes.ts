@@ -223,7 +223,25 @@ export function translateShape(shape: MapShape, dx: number, dy: number, width: n
   }
   const mx = Math.min(width - b.x1, Math.max(-b.x0, dx)), my = Math.min(height - b.y1, Math.max(-b.y0, dy))
   const move = (p: MapShapePoint) => ({ ...p, x: p.x + mx, y: p.y + my })
-  return { ...withPoints(shape, shape.points.map(move)), ...(shape.holes ? { holes: shape.holes.map(h => h.map(move)) } : {}) }
+  return {
+    ...withPoints(shape, shape.points.map(move)), ...(shape.holes ? { holes: shape.holes.map(h => h.map(move)) } : {}),
+    // Its line of symmetry goes with it (ST4b).
+    ...(shape.mirror ? { mirror: { ...shape.mirror, x: shape.mirror.x + mx, y: shape.mirror.y + my } } : {}),
+  }
+}
+
+// A piece of the outline dragged (ST4b, the old Designer's segment drags): both its ends move by (dx, dy), held to the map; its curve goes with them.
+export function moveSegment(shape: MapShape, seg: number, dx: number, dy: number, width: number, height: number): MapShape {
+  const s = segmentsOf(shape)[seg]
+  if (!s) return shape
+  const ends = new Set([s.from, s.to])
+  let mx = dx, my = dy
+  for (const i of ends) {
+    const p = shape.points[i]
+    mx = Math.min(width - p.x, Math.max(-p.x, mx))
+    my = Math.min(height - p.y, Math.max(-p.y, my))
+  }
+  return withPoints(shape, shape.points.map((p, i) => (ends.has(i) ? { ...p, x: p.x + mx, y: p.y + my } : p)))
 }
 
 // ---- what a new shape is drawn with ----

@@ -35,7 +35,9 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
 }) {
   const projectId = w.activeProjectId
   const [mode, setMode] = useState<MapMode>('scroll')
-  const [drawer, setDrawer] = useState<string | null>(null)
+  // The place whose details are open in the drawer: by its id, or by its map's (a right-click in Editable, or a place just made there, which is in the
+  // tree once the plot has been saved).
+  const [drawer, setDrawer] = useState<{ place?: string; map?: string } | null>(null)
   const [pins, setPins] = useState<string[]>([])
   const biomes = useBiomes(projectId).index
   const byId = w.plotNodeById
@@ -63,14 +65,15 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
 
   const title = node.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(node)
   const level = node.kind === 'place' ? placeLevelName(node) : doc ? levelName(doc.level) : ''
-  const shownDrawer = drawer ? byId.get(drawer) : undefined
+  const shownDrawer = !drawer ? undefined : drawer.place ? byId.get(drawer.place) : drawer.map === node.mapId ? node : byMap.get(drawer.map ?? '')
+  const openDrawer = (place: string | null) => setDrawer(place ? { place } : null)
 
   if (!node.mapId) return null
   const popup = (p: ViewerPlace, pinned: boolean) => (
     <PlacePopup
       w={w} place={byId.get(p.id)!} set={set.get(p.id) ?? []} kept={kept(p)} pinned={pinned}
       onPin={() => setPins(prev => (prev.includes(p.id) ? prev.filter(x => x !== p.id) : [...prev, p.id]))}
-      onOpen={() => onPick(p.id)} onDetails={() => setDrawer(p.id)}
+      onOpen={() => onPick(p.id)} onDetails={() => openDrawer(p.id)}
     />
   )
   return (
@@ -80,24 +83,24 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
         <button type="button" className="bkIcon" aria-pressed={wide} aria-label={wide ? 'Show the tree beside the map' : 'Go wide: fold the tree to a strip'} title={wide ? 'Show the tree' : 'Go wide'} onClick={() => onWide(!wide)}>
           {wide ? <ShrinkIcon size={16} /> : <ExpandIcon size={16} />}
         </button>
-        <button type="button" className="bkIcon" aria-pressed={drawer === node.id} aria-label={`Details of ${title}`} title="Details" onClick={() => setDrawer(drawer === node.id ? null : node.id)}><InfoIcon size={16} /></button>
+        <button type="button" className="bkIcon" aria-pressed={shownDrawer?.id === node.id} aria-label={`Details of ${title}`} title="Details" onClick={() => openDrawer(shownDrawer?.id === node.id ? null : node.id)}><InfoIcon size={16} /></button>
         <div className="bkSeg" role="group" aria-label="Read or change the map">
           <button type="button" aria-pressed={mode === 'scroll'} onClick={() => setMode('scroll')}><ScrollIcon size={14} /> Scrollable</button>
           <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setDrawer(null); setMode('edit') }}><PencilIcon size={14} /> Editable</button>
         </div>
       </div>
-      {mode === 'edit' ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div> : (
-        <div className="bkMapBody">
-          {failed ? <p className="bkNote" role="alert">The map could not be opened.</p>
+      <div className={`bkMapBody${mode === 'edit' ? ' bkMapBody--edit' : ''}`}>
+          {mode === 'edit' ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} onPlaceDetails={map => setDrawer({ map })} /></div>
+          : failed ? <p className="bkNote" role="alert">The map could not be opened.</p>
             : !doc ? <p className="bkNote">Opening the map…</p>
             : (
               <MapViewer
                 doc={doc} biomes={biomes} places={places}
                 popup={p => (pins.includes(p.id) ? null : popup(p, false))}
-                onOpen={id => onPick(id)} onMenu={id => setDrawer(id ?? node.id)}
+                onOpen={id => onPick(id)} onMenu={id => openDrawer(id ?? node.id)}
               />
             )}
-          {pins.length > 0 && (
+          {mode === 'scroll' && pins.length > 0 && (
             <div className="bkMapPins" role="group" aria-label="Pinned places">
               {pins.map(id => placeById.get(id) && <div key={id} className="mapPop mapPop--pinned">{popup(placeById.get(id)!, true)}</div>)}
             </div>
@@ -111,8 +114,7 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
               <div className="bkEdit">{renderEdit(shownDrawer)}</div>
             </aside>
           )}
-        </div>
-      )}
+      </div>
     </div>
   )
 }

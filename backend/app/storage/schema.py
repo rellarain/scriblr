@@ -5,7 +5,7 @@ import colorsys
 import math
 import re
 
-from pydantic import BaseModel, BeforeValidator, Field, PrivateAttr, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, PrivateAttr, SerializerFunctionWrapHandler, field_validator, model_serializer, model_validator
 
 from .character_library_schema import CreatorLook, creator_look_or_none
 from .schedule_schema import SchedulePlan
@@ -2586,11 +2586,18 @@ class MapShapePoint(BaseModel):
     smooth: bool = False
     hx: Optional[float] = None
     hy: Optional[float] = None
+    # A weld (ST4b): the points of any shapes that share this id are one point, moved together; a run of them is a piece two shapes share.
+    weld: Optional[str] = Field(default=None, max_length=40)
 
     @field_validator("x", "y", mode="before")
     @classmethod
     def _coordinate(cls, value: Any) -> Any:
         return _finite(value, 0.0, -1.0, 100000.0)
+
+    @field_validator("weld", mode="before")
+    @classmethod
+    def _weld(cls, value: Any) -> Any:
+        return value.strip()[:40] or None if isinstance(value, str) else None
 
     @field_validator("smooth", mode="before")
     @classmethod
@@ -2607,6 +2614,33 @@ class MapShapePoint(BaseModel):
         if self.hx is None or self.hy is None:
             self.hx = self.hy = None
         return self
+
+    @model_serializer(mode="wrap")
+    def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
+        """A point that is not welded is written as before welds (no `weld`): maps hold many points."""
+        data = handler(self)
+        if isinstance(data, dict) and data.get("weld") is None:
+            data.pop("weld", None)
+        return data
+
+
+class MapMirror(BaseModel):
+    """A shape's line of symmetry (ST4b): through (x, y), in cells, at `angle` degrees (0 runs across, 90 down; kept 0 up to 180). An edit of one side is
+    made on the other too."""
+
+    x: float = 0.0
+    y: float = 0.0
+    angle: float = 90.0
+
+    @field_validator("x", "y", mode="before")
+    @classmethod
+    def _place(cls, value: Any) -> Any:
+        return _finite(value, 0.0, -1.0, 100000.0)
+
+    @field_validator("angle", mode="before")
+    @classmethod
+    def _angle(cls, value: Any) -> Any:
+        return round(_finite(value, 90.0, -100000.0, 100000.0) % 180.0, 3)
 
 
 MAP_MAX_CHANGES = 50
@@ -2715,6 +2749,8 @@ class MapShape(BaseModel):
     outlineOf: Optional[str] = Field(default=None, max_length=80)
     # More rings of a closed shape, filled with its outline by the even-odd rule: a ring inside is a hole, a ring apart another piece.
     holes: list[list[MapShapePoint]] = Field(default_factory=list)
+    # Its line of symmetry (ST4b; none = not symmetric): each side is the mirror image of the other.
+    mirror: Optional[MapMirror] = None
     # How rough its edge is drawn (0-100: a seeded wobble of the outline), and the seed.
     rough: int = 0
     seed: int = 0
@@ -2849,7 +2885,7 @@ class MapShape(BaseModel):
             self.holes = []
         if self.type == "orbit":
             self.name, self.mapIds, self.points, self.holes, self.fill, self.pattern, self.rough = "", [], [], [], None, "solid", 0
-            self.orbit = None
+            self.orbit, self.mirror = None, None
         else:
             self.ellipse = None
         if self.type == "line":
@@ -3271,6 +3307,19 @@ class MapDoc(BaseModel):
         for shape in out:
             if shape.orbit is not None and shape.orbit.id not in orbits:
                 shape.orbit = None
+            if shape.mirror is not None:
+                shape.mirror.x = min(float(self.width), max(0.0, shape.mirror.x))
+                shape.mirror.y = min(float(self.height), max(0.0, shape.mirror.y))
+        # A weld (ST4b) joins two points at least: one only one point holds is let go.
+        welds: dict[str, int] = {}
+        for shape in out:
+            for p in shape.points:
+                if p.weld:
+                    welds[p.weld] = welds.get(p.weld, 0) + 1
+        for shape in out:
+            for p in shape.points:
+                if p.weld and welds[p.weld] < 2:
+                    p.weld = None
         return out
 
     def _kept(self, items: list[Any], kind: str, limit: int) -> list[Any]:

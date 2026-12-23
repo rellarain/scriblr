@@ -87,6 +87,21 @@ export function createMockMaps(initial: MapDoc[] = []) {
       return fail(405, 'Method not allowed')
     }
     if (rest[0] === 'places' && rest[1] === 'all' && method === 'GET') return ok(places())
+    // A drawn shape made a place (ST4b), as the server's make_place: a map for it inside this one, the shape its outline; the place is `pm-<map>`.
+    if (rest.length === 4 && rest[1] === 'shapes' && rest[3] === 'place' && method === 'POST') {
+      const holder = maps.get(rest[0])
+      const shape = holder?.shapes.find(s => s.id === rest[2])
+      if (!holder || !shape) return fail(404, 'No such shape.')
+      if (shape.type !== 'region' && shape.type !== 'biome') return fail(422, 'only a closed shape can be a place')
+      if (shape.outlineOf) return fail(422, "this shape is a place's outline already")
+      const b = (body ?? {}) as { title?: string; level?: MapLevel }
+      const title = (b.title?.trim() || shape.name?.trim() || 'New place').slice(0, 80)
+      const doc = newMap(`map_mock${next++}`, { title, level: b.level ?? 'local', parentId: holder.id, width: Math.min(holder.width, 40), height: Math.min(holder.height, 30) }, 0)
+      maps.set(doc.id, doc)
+      maps.set(holder.id, { ...holder, shapes: holder.shapes.map(s => (s.id === shape.id ? { ...s, name: title, mapIds: [doc.id, ...(s.mapIds ?? [])], outlineOf: doc.id } : s)) })
+      const place = { id: `pm-${doc.id}`, kind: 'place', parentId: null, order: 0, title, body: '', level: doc.level, mapId: doc.id, keywords: [], customFieldDefs: [], customFieldValues: {}, flag: null, fieldId: null, refId: null, placements: [], sourceFieldId: null }
+      return ok({ placeId: place.id, mapId: doc.id, place }, 201)
+    }
     // Every map (not versions, nor floors) with the outlines of the places on it, as the server's list_outlines (ST4).
     if (rest[0] === 'outlines' && rest[1] === 'all' && method === 'GET') {
       return ok([...maps.values()].filter(m => !m.versionOf && !m.floor).sort((a, b) => (a.id < b.id ? -1 : 1)).map(m => ({
