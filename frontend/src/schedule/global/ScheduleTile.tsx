@@ -72,7 +72,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
     ...loaded,
     plans: { ...loaded.plans, ...extra.plans },
     setPlan: (id, change) => {
-      if (!roleOf(id)) { loaded.setPlan(id, change); return }
+      if (!roleOf(id) && !(id in extra.plans)) { loaded.setPlan(id, change); return }
       const why = extra.setPlan(id, change)
       if (why) setToast(why)
     },
@@ -186,7 +186,9 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
     if (left + w > box.width - 8) left = Math.max(8, x - box.left - w - 10)
     return { left, top: 8, width: w, maxHeight: 'calc(100% - 16px)' }
   }
-  const makeAt = (day: string, from: number, to: number, at: { x: number; y: number }) => { setOpened(null); setFloat(null); setCreator({ at: { day, from, to }, style: placeFloat(at.x, at.y) }) }
+  // Where nothing can be made (the Office's plan, which is changed on its own pages), the creator does not open.
+  const canMake = !extra || !extra.onlyRoles || extra.refs.some(r => extra.makeIn(r.id))
+  const makeAt = (day: string, from: number, to: number, at: { x: number; y: number }) => { if (!canMake) return; setOpened(null); setFloat(null); setCreator({ at: { day, from, to }, style: placeFloat(at.x, at.y) }) }
   const makeNew = () => {
     const at = now < hours.to - 60 && view !== 'month' ? Math.ceil(now / 15) * 15 : 540
     setOpened(null); setFloat(null)
@@ -264,7 +266,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
         {([['plan', 'Plan today', SunriseIcon], ['wrap', 'Wrap up the day', MoonIcon], ['review', 'Weekly review', ClipboardIcon]] as const).map(([k, label, Icon]) => (
           <button key={k} type="button" className="sgIb" aria-label={label} title={label} aria-pressed={ritual === k} onClick={() => { setRitual(ritual === k ? null : k); setCreator(null); setOpened(null); setFloat(null) }}><Icon size={16} /></button>
         ))}
-        <button type="button" className="sgIb" aria-label="Make something" title="Make something (or drag across time on the grid)" onClick={makeNew}><PlusIcon size={16} /></button>
+        {canMake && <button type="button" className="sgIb" aria-label="Make something" title="Make something (or drag across time on the grid)" onClick={makeNew}><PlusIcon size={16} /></button>}
         <button type="button" className="sgIb" aria-label="The Schedule's settings" title="The Schedule's settings" aria-pressed={float === 'settings'} onClick={() => setFloat(float === 'settings' ? null : 'settings')}><GearIcon size={16} /></button>
         <button type="button" className="sgIb" aria-label="Help" title="Help" aria-pressed={float === 'help'} onClick={() => setFloat(float === 'help' ? null : 'help')}><HelpIcon size={16} /></button>
         {onHide && <button type="button" className="sgIb" aria-label="Hide the Schedule" title="Hide the Schedule" onClick={onHide}><CloseIcon size={16} /></button>}
@@ -298,7 +300,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
           {data.status !== 'loading' && isSched && view === 'month' && (
             <MonthGrid anchor={anchor} board={board} onOpen={e => { setCreator(null); setFloat(null); setOpened({ key: e.key, day: e.day }) }} onDay={d => { setView('day'); setAnchor(d) }} />
           )}
-          {data.status !== 'loading' && !isSched && <FocusTimeline board={board} axis={tall ? 'y' : 'x'} data={data} today={today} showOwn={!open && !extra?.onlyRoles} facts={facts} needFacts={needFacts} say={setToast} />}
+          {data.status !== 'loading' && !isSched && <FocusTimeline board={board} axis={tall ? 'y' : 'x'} data={data} today={today} showOwn={!open && !extra?.onlyRoles} actionsFor={extra?.actions} facts={facts} needFacts={needFacts} say={setToast} />}
 
           {creator && data.writer && (
             <Creator at={creator.at} style={creator.style} projects={extra ? all.filter(p => extra.makeIn(p.id)) : scope} plans={data.plans} library={data.writer.library} board={board} home={home} own={!extra?.onlyRoles} onMake={made} onClose={() => setCreator(null)} />
@@ -310,7 +312,8 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
                 onExercise(entry.projectId === OWN ? open ?? scope[0].id : entry.projectId, entry.item, { projectId: entry.projectId, due: entry.due })
                 setOpened(null)
               } : undefined}
-              onKeep={entry.item.kind !== 'goal' ? () => {
+              actions={extra?.actions?.(entry.projectId, entry.item)}
+              onKeep={entry.item.kind !== 'goal' && !extra?.actions?.(entry.projectId, entry.item) ? () => {
                 const kept = itemEntry(entry.item, data.writer?.library ?? [])
                 if (!kept) { setToast(`${entry.item.title} is in your library already.`); return }
                 data.setLibrary(l => [...l, kept])

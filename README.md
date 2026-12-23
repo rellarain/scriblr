@@ -73,7 +73,7 @@ frontend/
 │   ├── settings/ theme/          # the settings store (backend-backed, cached in localStorage) and the time-of-day theme engine
 │   ├── dictionary/               # the dictionary store, edited in AUI > Configuration > Dictionary
 │   ├── designSystem/             # the preview app that generates docs/design-system
-│   ├── schedule/global/          # the global Schedule's tile (GS6 to GS9; the Writer's since GS9, `SCHEDULE_V2` on unless VITE_SCHEDULE_V2=0): the board, the grids, the creator, the timeline in focus (timelineLayout, planEdits) with the phase editor and the measured-goal builder (projectFacts), the banner; Plan today, Wrap up and the Weekly review (Rituals), the top bar's reminder (ScheduleReminder; GS8)
+│   ├── schedule/global/          # the global Schedule's tile (GS6 to GS12; every interface's since GS12, when the older calendars went): the board, the grids, the creator, the timeline in focus (timelineLayout, planEdits) with the phase editor and the measured-goal builder (projectFacts), the banner; Plan today, Wrap up and the Weekly review (Rituals), the top bar's reminder (ScheduleReminder; GS8)
 │   ├── lib/                       # pure helpers (nodeKeys, ...) with unit tests
 │   │   ├── schedule/              # the global Schedule's engine (GS5, GS8): repeats, a day's items, phase spans and estimates, measured goals, expected times, the pledge, tracking
 │   └── test/                      # shared test setup and helpers (setup.ts, mockFetch.ts, makeWorkspace.ts, workspaceBackend.ts)
@@ -387,7 +387,7 @@ which Portfolio calls when the course is complete).
   **milestones** along them (`Milestone`: the sections of a phase, each a
   deliverable (`result`) reached by finishing the work placed in it, which is
   an item's or routine's `milestoneId` and a process's or exercise's
-  `milestoneIds`; tickable by hand too; shown in Project settings, `bookcase/settings/Plan.tsx`),
+  `milestoneIds`; tickable by hand too; brought into the global Schedule's plan when a file older than 13 is read),
   **processes** (`Process`: step groups done in order or in any order, several
   phases and facets, required milestones, and links to other processes that
   come before, after or go with it) and **exercises** (`Exercise`: a prompt, a
@@ -665,8 +665,7 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
 - **The shell** (`App.tsx`, `shell/`; the shell round, `docs/requirements/shell-v1.md`): the **UUI bar** (`ShellBar.tsx`: the
   account card, which opens UUI in the drawer; the Clock, `theme/SkyToggle.tsx` with its schedule toggle;
   and the **Schedule strip**, `ScheduleStrip.tsx`: since GS10 the global Schedule's **Now and next** across every role
-  (`schedule/global/useEverySchedule.ts`), and the reminder left of the Clock covering the roles too; with `VITE_SCHEDULE_V2=0`, today's
-  scheduled blocks by role from `schedule/roleEntries.ts`, which also keeps the old schedule reminders running, `todayActivity.ts`), then a row of the side interfaces (`sides.ts`: each on the side the
+  (`schedule/global/useEverySchedule.ts`), and the reminder left of the Clock covering the roles too), then a row of the side interfaces (`sides.ts`: each on the side the
   user picked, `ui.huiSide` and `ui.auiSide`, AUI outermost when both share a side; a rail with its panel toward the page) and
   the centre: **All Interfaces** (`InterfaceTiles.tsx`: the Reader, the Welcome over Learning, the Writer, each a tile of the
   global `TileArea`, dragged, resized and kept per user, filling the height and scrolling inside itself, its body the minimized
@@ -676,7 +675,10 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   `ShellDrawer.tsx`, UUI or the Schedule, one at a time. The Schedule drawer and UUI's Schedule console are the global Schedule's tile with
   a lane for each role (`schedule/global/RoleScheduleTile.tsx`; GS10): writing is the projects' plans and the writer's own items; reading,
   learning and admin are the user's own blocks (`calendar.json`, made with the creator, a time of one done kept in its `done`), worked into
-  plans and back by `rolePlans.ts`; helper time and what falls due are shown, not changed. The Reader's Nook and Learning's Desk have the same
+  plans and back by `rolePlans.ts`; next week's helper time is set on the grid within the Office's allotment (this week is fixed), and what
+  falls due is shown, not changed. The Office's Project Plan has the same tile as its Timeline page (`OfficeSchedule.tsx`, `officePlan.ts`;
+  GS12): procedures as phases, a lane per assignee, SLAs as expected times and deadlines, who has a card and its status on it, Claim and
+  Done on an opened card, and everyone's helper shifts. The Reader's Nook and Learning's Desk have the same
   tile with their one role (GS11): Learning's courses enrolled in are phases (modules as milestones, a module's lessons a checklist) and the
   books being read a *Reading now* phase with the reader's pace; both are read, not changed, there. The account's old planner
   (`scriblr.writer.planner.account`) is taken into the writer's own items once, when the writer's schedule is first read.
@@ -812,8 +814,9 @@ mounted it; it remains in git history.
     **library** (processes and checklists, routines and exercises, eventual tasks, phases; kept from the Schedule with the library button on an opened
     item or phase, renamed, taken out, or copied into a project's plan: `libraryEdits.ts`). Both copies of the data follow each other's saves
     (`useScheduleData(…, follow)`). **Timed writing exercises** (`Exercise.tsx`): a clean page with the prompt, a countdown and a word count; the text
-    becomes a Scratchpad note, and one started from the Schedule is marked done there when it is kept. (The bookcase's old Schedule, `schedule/` over
-    `usePlanDesk.ts`, shows only with `VITE_SCHEDULE_V2=0`, until GS12.)
+    becomes a Scratchpad note, and one started from the Schedule is marked done there when it is kept. The bookcase's cards and fields are styled in
+    `cards.scss` (it was the old Schedule's sheet). A Scratchpad note made into a task goes into the project's plan, on its own or into one of its
+    checklists or processes (`scratch/MakeInto.tsx`).
   - **Plot** (`plot/`): the tree (the writer's own categories first, then the six elements, each with the admin's categories and the writer's own, their
     subcategories, clusters and plotlines), the chosen node open to change beside it (under it when narrow), and **Threads**, the
     plotlines as rows across a book's chapters, with the quiet stretches marked. The **square** on a plotline or a plotpoint says how many places it is

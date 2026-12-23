@@ -8,7 +8,6 @@ import { getStaffChats, loadStaffChats, startChat, takeChat } from '../../../sup
 import { feedbackBackend } from '../../../test/feedbackBackend'
 import QueueSection from './QueueSection'
 import SettingsSection from './SettingsSection'
-import RoleSchedule from '../../../schedule/RoleSchedule'
 
 // The pretend store gives everyone with helper hours except Noor a block around now (designSystem/mockSupport.ts). Ari is a helper:
 // tier 2 on the Writer's consoles (promoted on the interface). Dana is an admin: channel support of Writer > Draft (tier 3), no hours.
@@ -69,11 +68,4 @@ describe('Helper > Settings and Schedule', () => {
     expect(screen.getByText('Your helper time is in the Schedule: the calendar on the Clock, in the UUI bar.')).toBeInTheDocument()
   })
 
-  it('says so when no helper hours are allotted, and offers no helper shift', async () => {
-    __resetStaffForTests('adm-dana')
-    await act(async () => { await loadStaff() })
-    render(<RoleSchedule roles={['helper']} label="Helper time" />)
-    expect(await screen.findByText('No helper hours are allotted to you.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Helper shift (next week)' })).toBeNull()
-  })
 })

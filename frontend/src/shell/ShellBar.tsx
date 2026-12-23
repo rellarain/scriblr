@@ -1,5 +1,4 @@
 import HeaderUserCard from '../HeaderUserCard'
-import { SCHEDULE_V2 } from '../features'
 import ScheduleReminder from '../schedule/global/ScheduleReminder'
 import SkyToggle from '../theme/SkyToggle'
 import ScheduleStrip from './ScheduleStrip'
@@ -22,7 +21,7 @@ function ShellBar({ currentUser, drawer, onDrawer }: {
           <HeaderUserCard user={currentUser} open={drawer === 'user'} onToggle={() => onDrawer('user')} />
         </div>
         <div className="shellBarRight">
-          {SCHEDULE_V2 && <ScheduleReminder onSchedule={() => { if (drawer !== 'schedule') onDrawer('schedule') }} />}
+          <ScheduleReminder onSchedule={() => { if (drawer !== 'schedule') onDrawer('schedule') }} />
           <SkyToggle scheduleOpen={drawer === 'schedule'} onSchedule={() => onDrawer('schedule')} />
         </div>
       </div>

@@ -60,18 +60,8 @@ span.plTreeFold { cursor: default; }
 .plBoardItem { cursor: grab; &--dragging { opacity: 0.4; } }
 
 // The Timeline.
-.plTimeline { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.plTimeRow { display: grid; grid-template-columns: minmax(100px, 200px) minmax(0, 1fr); gap: 8px; align-items: center; }
-.plTimeLabel { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plTimeTrack { position: relative; height: 24px; background: var(--ov-sink-1); }
-.plTimeScale .plTimeTrack { display: flex; justify-content: space-between; align-items: center; height: auto; padding: 0 4px; background: none; font-size: 11px; color: var(--ink-muted); }
-.plBar {
-  position: absolute; height: 20px; min-width: 4px; padding: 0 4px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font-size: 11px; line-height: 18px; background: var(--ov-sink-3); color: var(--ink);
-  &--inProgress { background: var(--accent); color: var(--on-accent); }
-  &--done { background: var(--tone-yes, var(--accent2)); color: var(--tone-yes-ink, var(--on-accent2)); }
-}
-.plToday { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--alert); z-index: 1; }
+// The Timeline page is the global Schedule (OfficeSchedule, GS12): the tile at the page's height.
+.plPage--schedule { overflow: hidden; > .sgRoles { flex: 1 1 auto; min-height: 520px; } }
 
 // The SLA clock on assigned work (late: the alert colour).
 .plSla { font-size: 11.5px; color: var(--ink-muted); &--late { color: var(--ink); font-weight: 700; padding: 0 4px; background: color-mix(in srgb, var(--alert) 26%, transparent); } }

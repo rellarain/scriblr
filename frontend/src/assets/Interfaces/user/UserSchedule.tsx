@@ -1,6 +1,4 @@
 import { useAccount } from '../../../account/accountStore'
-import { SCHEDULE_V2 } from '../../../features'
-import RoleSchedule from '../../../schedule/RoleSchedule'
 import RoleScheduleTile from '../../../schedule/global/RoleScheduleTile'
 import { ROLES, type RoleKey } from '../../../schedule/roleCalendar'
 
@@ -14,5 +12,5 @@ export function rolesOf(roles: string[] | null): RoleKey[] {
 export default function UserSchedule() {
   const { account } = useAccount()
   const roles = rolesOf(account?.roles ?? null)
-  return SCHEDULE_V2 ? <RoleScheduleTile roles={roles} /> : <RoleSchedule roles={roles} label="Your schedule, every role" />
+  return <RoleScheduleTile roles={roles} />
 }

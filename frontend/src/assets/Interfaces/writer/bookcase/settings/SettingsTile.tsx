@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { SCHEDULE_V2 } from '../../../../../features'
-import type { PlanItem } from '../../../../../lib/facets'
 import { requestTimeline } from '../../../../../schedule/global/openRequest'
 import { GanttIcon } from '../../../../icons'
 import ExportTool from '../../draft/ExportTool'
@@ -17,15 +15,9 @@ import { PLAIN_FORMAT, pageFormat } from '../draft/pageFormat'
 import { useOutlineDesk } from '../outline/useOutlineDesk'
 import { chaptersOf } from '../plot/assigning'
 import { useAssigning } from '../plot/assignTool'
-import { ListAdder, OwnerLists } from '../schedule/Checklists'
-import Goals from '../schedule/Goals'
-import SessionCalendar from '../schedule/SessionCalendar'
-import { usePlanDesk } from '../schedule/usePlanDesk'
 import Levels from './Levels'
 import { Later, Section } from './parts'
-import Passes from './Passes'
 import PlacesToSort from './PlacesToSort'
-import { Phases, Routines } from './Plan'
 import './settings.scss'
 
 // The Project settings tile (docs/requirements/wui-v1.md, The Writer as a bookcase): everything about the project on one page, the same at every width (its
@@ -110,35 +102,8 @@ function PlanPointer() {
   )
 }
 
-// The plan as it was before the global Schedule, while the switch is off (features.ts SCHEDULE_V2).
-function OldPlan({ w, onExercise }: { w: WriterWorkspace; onExercise?: (item: PlanItem) => void }) {
-  const id = w.activeProjectId!, title = w.activeProject?.title ?? 'Project'
-  const projects = useMemo(() => [{ id, title }], [id, title])
-  const desk = usePlanDesk(projects, true)
-  const [made, setMade] = useState<string | null>(null)
-  const owner = desk.owners[0]
-  if (!owner) return null
-  const hue = w.projectHue
-  return (
-    <>
-      {desk.error && <p role="alert" className="bkCard">{desk.error}</p>}
-      <Phases owner={owner} desk={desk} />
-      <div className="bkSched2">
-        <div className="bkStack">
-          <Section name="Checklists"><OwnerLists owner={owner} desk={desk} hue={null} named={false} made={made} onStart={onExercise && ((_, item) => onExercise(item))} /><ListAdder owners={desk.owners} onAdded={setMade} /></Section>
-          <Routines owner={owner} desk={desk} />
-        </div>
-        <Goals desk={desk} />
-      </div>
-      <Section name="Schedule"><SessionCalendar desk={desk} hueOf={() => hue} /></Section>
-      <Passes w={w} owner={owner} desk={desk} />
-    </>
-  )
-}
-
-export default function SettingsTile({ w, onExercise, onGone }: {
+export default function SettingsTile({ w, onGone }: {
   w: WriterWorkspace
-  onExercise?: (item: PlanItem) => void
   // The project is being deleted: its shelf closes.
   onGone: () => void
 }) {
@@ -149,7 +114,7 @@ export default function SettingsTile({ w, onExercise, onGone }: {
       <Details w={w} />
       <Levels w={w} />
       <PlacesToSort w={w} />
-      {SCHEDULE_V2 ? <PlanPointer /> : <OldPlan w={w} onExercise={onExercise} />}
+      <PlanPointer />
       <Formatting w={w} />
       <Section name="Time systems"><TimeSystemEditor w={w} /></Section>
       <Section name="Analytics"><Later>{() => <Analytics w={w} />}</Later></Section>

@@ -2,7 +2,7 @@
 
 The Writer is one screen: a **bookcase** holding a shelf for each project. Nothing is a page of its own. A project opens by its shelf growing until it fills the bookcase, and closes by shrinking back among the others.
 
-Code: `writer/bookcase/`: `Bookcase.tsx` and `frame.ts` (where everything stands), `MiniShelf.tsx`, `OpenShelf.tsx`, `ShelfTiles.tsx` with `columns.ts` (the tiles), `arrangements.ts` (the tiles a new project starts with), `Meters.tsx`, `WriterSettings.tsx` with `WriterSchedule.tsx` (the pledge and the library), `bookcase.scss`; the Schedule is the global one (`schedule/global/`, its own [page](../Schedule/README.md)); classes `.bk*`, always inside `.wr .bk`.
+Code: `writer/bookcase/`: `Bookcase.tsx` and `frame.ts` (where everything stands), `MiniShelf.tsx`, `OpenShelf.tsx`, `ShelfTiles.tsx` with `columns.ts` (the tiles), `arrangements.ts` (the tiles a new project starts with), `Meters.tsx`, `WriterSettings.tsx` with `WriterSchedule.tsx` (the pledge and the library), `bookcase.scss` and `cards.scss` (cards, fields, rows); the Schedule is the global one (`schedule/global/`, its own [page](../Schedule/README.md)); classes `.bk*`, always inside `.wr .bk`.
 
 ## Anatomy
 

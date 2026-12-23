@@ -2,7 +2,7 @@
 
 Everything about a project on one page, in its tile: Details, Outline levels, Places to sort (only while there are any), Plan, Draft formatting, Time systems, Analytics, History, Export, Delete. The same at every width: side-by-side sections go one under the other when it is narrow.
 
-Code: `writer/bookcase/settings/`: `SettingsTile.tsx` (the page), `Levels.tsx`, `PlacesToSort.tsx`, `parts.tsx`, `settings.scss`. (`Plan.tsx` and `Passes.tsx` are the plan as it was, shown only while the global Schedule is switched off.)
+Code: `writer/bookcase/settings/`: `SettingsTile.tsx` (the page), `Levels.tsx`, `PlacesToSort.tsx`, `parts.tsx`, `settings.scss`.
 
 ## Anatomy
 

@@ -12,6 +12,7 @@ import { setDone, tickStep } from './edits'
 import GoalBuilder from './GoalBuilder'
 import { itemEntry, phaseEntry } from './libraryEdits'
 import { roleOf } from './rolePlans'
+import type { ExtraPlans, ItemAction } from './useEverySchedule'
 import PhaseEditor from './PhaseEditor'
 import {
   addLane, addPhase, linkAfter, moveItemToPhase, moveMilestone, movePhase, placeItem, refused, setPhaseEnd, shareMilestone, type Edit,
@@ -31,7 +32,12 @@ interface Props {
   facts: Record<string, ProjectFacts | undefined>
   needFacts: (projectId: string) => void
   say: (text: string) => void
+  /** What an opened card offers when it is changed elsewhere (the Office's Claim and Done). */
+  actionsFor?: ExtraPlans['actions']
 }
+
+// A plan worked out from elsewhere (a role's, the Office's): its lanes are not renamed or added to here.
+const fixedPlan = (projectId: string) => !!roleOf(projectId) || projectId.startsWith('office:')
 
 const ZOOM_MIN = 42
 const ZOOM_MAX = 280
@@ -47,7 +53,7 @@ type Float =
 // The timeline in focus (docs/requirements/schedule-v1.md, The timeline; roadmap GS7): lanes and their phases, the cards in them, milestone strips
 // (shared across lanes), the dotted estimate; dragged to move and resize phases, move items, move milestones along or share them across, and link a
 // phase to start at a milestone. The plan is set up here, in the phase editor that opens from a phase.
-export default function FocusTimeline({ board, axis, data, today, showOwn, facts, needFacts, say }: Props) {
+export default function FocusTimeline({ board, axis, data, today, showOwn, facts, needFacts, say, actionsFor }: Props) {
   const x = axis === 'x'
   const [perWeek, setPerWeek] = useStoredState<number>('scriblr.schedule.zoom', 140)
   const [folded, setFolded] = useStoredState<Record<string, boolean>>('scriblr.schedule.folded', {})
@@ -401,15 +407,15 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
                     {shut ? <ChevronRightIcon size={14} /> : <ChevronDownIcon size={14} />}
                   </button>
                   <i className="sgDot" /><b className="sgClip">{l.title}</b>
-                  {!shut && l.projectId !== OWN && !roleOf(l.projectId) && <button type="button" className="sgIb sgIb--sm" aria-label={`Add a lane to ${l.title}`} title={`Add a lane to ${l.title}`} onClick={() => newLane(l.projectId)}><PlusIcon size={14} /></button>}
+                  {!shut && l.projectId !== OWN && !fixedPlan(l.projectId) && <button type="button" className="sgIb sgIb--sm" aria-label={`Add a lane to ${l.title}`} title={`Add a lane to ${l.title}`} onClick={() => newLane(l.projectId)}><PlusIcon size={14} /></button>}
                 </div>
               )
             }
             return (
               <div key={`lab:${l.key}`} className="sgTlLab" style={{ ...pos, ...hue(l.hue) }}>
                 <i className="sgDot" />
-                {lane && !roleOf(l.projectId) ? <button type="button" className="sgTlLabName sgClip" onClick={() => setFloat({ kind: 'lane', projectId: l.projectId, laneId: lane.id })} title={`${l.title}: rename it, or set it on its own`}>{l.title}</button> : <b className="sgClip">{l.title}</b>}
-                {lane && !lane.separate && <button type="button" className="sgIb sgIb--sm" aria-label={`Add a phase to ${l.title}`} title={`Add a phase to ${l.title}`} onClick={() => newPhase(l.projectId, lane.id)}><PlusIcon size={14} /></button>}
+                {lane && !fixedPlan(l.projectId) ? <button type="button" className="sgTlLabName sgClip" onClick={() => setFloat({ kind: 'lane', projectId: l.projectId, laneId: lane.id })} title={`${l.title}: rename it, or set it on its own`}>{l.title}</button> : <b className="sgClip">{l.title}</b>}
+                {lane && !lane.separate && !fixedPlan(l.projectId) && <button type="button" className="sgIb sgIb--sm" aria-label={`Add a phase to ${l.title}`} title={`Add a phase to ${l.title}`} onClick={() => newPhase(l.projectId, lane.id)}><PlusIcon size={14} /></button>}
                 {l.done.map(d => <button key={d.phaseId} type="button" className="sgTag sgTag--done" onClick={() => setPast(true)} title={`${d.phaseId} ${d.title}, done ${shortDate(d.done)}: show the past`}>{d.phaseId} ✓</button>)}
               </div>
             )
@@ -434,7 +440,8 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
           onChange={fn => { if (float.projectId === OWN) data.setOwn(o => fn(o)); else data.setPlan(float.projectId, p => fn(p)) }}
           onPhase={() => { const ph = floatItem.phaseId; if (ph) setFloat({ kind: 'phase', projectId: float.projectId, phaseId: ph }) }}
           onGoal={() => { needFacts(float.projectId); setGoal({ projectId: float.projectId, phaseId: floatItem.phaseId, itemId: floatItem.id }) }}
-          onKeep={data.writer && floatItem.kind !== 'goal' ? () => keepItem(floatItem) : undefined}
+          onKeep={data.writer && floatItem.kind !== 'goal' && !actionsFor?.(float.projectId, floatItem) ? () => keepItem(floatItem) : undefined}
+          actions={actionsFor?.(float.projectId, floatItem)}
           onClose={() => setFloat(null)} />
       )}
       {float?.kind === 'lane' && floatLane && (
@@ -456,11 +463,12 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
 type PlanFn = <T extends { items: Item[]; occurrences: SchedulePlan['occurrences'] }>(plan: T) => T
 
 // ---- a card opened on the timeline: its tasks to tick, and where it is
-function CardFloat({ item, projectId, board, today, onChange, onPhase, onGoal, onClose, onKeep }: {
+function CardFloat({ item, projectId, board, today, onChange, onPhase, onGoal, onClose, onKeep, actions }: {
   item: Item; projectId: string; board: Board; today: string
   onChange: (fn: PlanFn) => void
   onPhase: () => void; onGoal: () => void; onClose: () => void
   onKeep?: () => void
+  actions?: ItemAction[]
 }) {
   const share = item.kind === 'goal' ? Math.round(board.goalShare(projectId, item) * 100) : null
   return (
@@ -471,6 +479,7 @@ function CardFloat({ item, projectId, board, today, onChange, onPhase, onGoal, o
       <div className="sgFBody">
         <p className="sgHint">{[KIND[item.kind], item.phaseId ? `in ${item.phaseId}` : 'not in a phase', item.repeat && repeatShort(item.repeat)].filter(Boolean).join(' · ')}</p>
         {item.kind === 'exercise' && item.exercise && <p className="sgSerif">{item.exercise.prompt}</p>}
+        {actions && actions.length > 0 && <div className="sgWrap">{actions.map(a => <button key={a.label} type="button" className={a.main ? 'sgBtn sgBtn--main' : 'sgBtn'} onClick={a.run}>{a.label}</button>)}</div>}
         {share !== null && <p>{share}% there <button type="button" className="sgBtn" onClick={onGoal}>Change what it counts</button></p>}
         {item.steps.length > 0 && (
           <div className="sgSec"><span className="sgLab">{item.kind === 'process' ? 'Its tasks, in order' : item.kind === 'checklist' ? 'Its tasks, together' : 'Each time'}</span>

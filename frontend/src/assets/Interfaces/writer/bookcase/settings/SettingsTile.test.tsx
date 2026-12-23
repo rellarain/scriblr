@@ -13,7 +13,6 @@ import { localToday } from '../../schedule/useSchedule'
 import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
 import { NO_BARS } from '../shelfBars'
 import OpenShelf from '../OpenShelf'
-import { __resetDayTicksForTests } from '../schedule/usePlanDesk'
 
 // The Project settings tile in the open shelf, on the real workspace.
 const today = localToday()
@@ -64,7 +63,7 @@ async function open() {
 }
 const part = (name: string) => within(screen.getByRole('region', { name }))
 
-beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); __resetPlanStoreForTests(); __resetDayTicksForTests(); closed.mockClear() })
+beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); __resetPlanStoreForTests(); closed.mockClear() })
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('Project settings', () => {

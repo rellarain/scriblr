@@ -4,15 +4,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api/client'
 import { PROJECTS_CHANGED } from '../../api/projectsApi'
-import type { SchedulePlan } from '../../api/scheduleApi'
+import type { Item, SchedulePlan } from '../../api/scheduleApi'
 import { loadLearning, useLearning } from '../../assets/Interfaces/learning/learningStore'
 import { courseProgress } from '../../assets/Interfaces/learning/learningContent'
 import { getKv } from '../../settings/settingsStore'
+import { saveSchedule } from '../../support/supportStores'
 import { saveBlocks } from '../calendarStore'
 import { helperEntries, planEntries, readingDues, type Entry, type RoleKey } from '../roleCalendar'
 import { useRoleSources } from '../useRoleSources'
 import { OWN_HUE, buildBoard, type ProjectRef } from './board'
-import { blocksFrom, coursePhases, hasOwnBlocks, readingPhase, roleId, roleOf, rolePlan, roleRef, type RolePhases } from './rolePlans'
+import { blocksFrom, coursePhases, hasOwnBlocks, helperBlocksFrom, readingPhase, roleId, roleOf, rolePlan, roleRef, type RolePhases } from './rolePlans'
 import { SCHEDULE_SAVED, useScheduleData } from './useScheduleData'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -37,6 +38,9 @@ export function useProjectRefs(version = 0, enabled = true): ProjectRef[] {
   return projects
 }
 
+/** A button an opened item offers in place of Done and Skip, where the item is changed elsewhere (the Office's Claim and Done). */
+export interface ItemAction { label: string; run: () => void; main?: boolean }
+
 /** What the roles other than writing add to the Schedule: each a project of its own (`role:reading` …) with its plan. */
 export interface ExtraPlans {
   refs: ProjectRef[]
@@ -47,9 +51,10 @@ export interface ExtraPlans {
   makeIn: (id: string) => boolean
   /** Only roles, no writing: the writer's own items and the pledge are not shown (the Reader's and Learning's Schedule). */
   onlyRoles: boolean
+  /** What an opened item offers in place of Done and Skip, when it is changed elsewhere. */
+  actions?: (projectId: string, item: Item) => ItemAction[] | undefined
 }
 
-const HELPER_SAYS = 'Helper time is set in the Helper\u2019s settings, within the Office\u2019s allotment.'
 const PHASES_SAY = 'A course\u2019s dates come from Learning, and the books being read from the Reader: they are not changed here.'
 const READER_GOALS = { pagesPerDay: 20, minutesPerDay: 30 }
 
@@ -93,14 +98,21 @@ export function useRolePlans(roles: RoleKey[]): ExtraPlans {
     const role = roleOf(id)
     const before = plans[id]
     if (!role || !before) return null
-    if (!hasOwnBlocks(role)) return role === 'helper' ? HELPER_SAYS : null
     const after = change(before)
     if (after === before) return null
+    if (role === 'helper') {
+      if (!me) return null
+      const got = helperBlocksFrom(before, after, me.nextWeek, me.allotment)
+      if ('refused' in got) return got.refused
+      if (JSON.stringify(got.blocks) !== JSON.stringify(me.nextWeek.blocks)) void saveSchedule(got.blocks)
+      return null
+    }
+    if (!hasOwnBlocks(role)) return null
     if (JSON.stringify(after.phases) !== JSON.stringify(before.phases)) return PHASES_SAY
     void saveBlocks(blocksFrom(role, calendar.blocks, before, after, () => `blk-${Math.random().toString(36).slice(2, 10)}`, localToday()))
     return null
-  }, [plans, calendar.blocks])
-  const makeIn = useCallback((id: string) => { const r = roleOf(id); return !r || hasOwnBlocks(r) }, [])
+  }, [plans, calendar.blocks, me])
+  const makeIn = useCallback((id: string) => { const r = roleOf(id); return !r || hasOwnBlocks(r) || (r === 'helper' && (me?.allotment ?? 0) > 0) }, [me])
   const onlyRoles = !roles.includes('writing')
   return useMemo(() => ({ refs, plans, setPlan, makeIn, onlyRoles }), [refs, plans, setPlan, makeIn, onlyRoles])
 }

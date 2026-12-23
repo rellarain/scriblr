@@ -6,6 +6,7 @@ import { fillColorCss } from '../../theme/bookColors'
 import { CloseIcon, LibraryIcon } from '../../assets/icons'
 import { useStoredState } from '../../assets/Interfaces/writer/storage'
 import { OWN, type Board, type BoardEntry } from './board'
+import type { ItemAction } from './useEverySchedule'
 import { KIND, dayName, duration, kindIcon } from './words'
 
 interface Props {
@@ -28,6 +29,8 @@ interface Props {
   onStart?: () => void
   /** The item kept in the writer's library. */
   onKeep?: () => void
+  /** What it offers in place of Done and Skip, when it is changed elsewhere (the Office's Claim and Done). */
+  actions?: ItemAction[]
 }
 
 const LEVEL_SAYS = { pct: ['none', 'some', 'half or more', 'all'], act: ['no', 'a little', 'the usual', 'more than the usual'] }
@@ -35,7 +38,7 @@ const LEVEL_SAYS = { pct: ['none', 'some', 'half or more', 'all'], act: ['no', '
 // An item opened from the grid (docs/requirements/schedule-v1.md: clicking one floats it over what is beside it): where it is, how it repeats,
 // its tasks to tick, and this time of it done or skipped. A routine shows how it is kept (roadmap GS8): its streak, this week and this month, and
 // the last five weeks, each day's share of its tasks done or its activity against the usual.
-export default function ItemFloat({ entry, board, style, onStep, onDone, onSkip, onClose, weekFirst, daily, needActivity, onStart, onKeep }: Props) {
+export default function ItemFloat({ entry, board, style, onStep, onDone, onSkip, onClose, weekFirst, daily, needActivity, onStart, onKeep, actions }: Props) {
   const [heat, setHeat] = useStoredState<'pct' | 'act'>('scriblr.schedule.heat', 'pct')
   const { item } = entry
   const plan = entry.projectId === OWN ? null : board.plans[entry.projectId]
@@ -106,10 +109,11 @@ export default function ItemFloat({ entry, board, style, onStep, onDone, onSkip,
       </div>
       <div className="sgFFoot">
         {onStart && entry.status !== 'done' && <button type="button" className="sgBtn sgBtn--main" onClick={onStart}>Start, {item.exercise?.minutes ?? 10} minutes</button>}
-        {(again || item.kind === 'task' || item.kind === 'exercise') && entry.step === null && (
+        {actions?.map(a => <button key={a.label} type="button" className={a.main ? 'sgBtn sgBtn--main' : 'sgBtn'} onClick={a.run}>{a.label}</button>)}
+        {!actions && (again || item.kind === 'task' || item.kind === 'exercise') && entry.step === null && (
           <button type="button" className={done ? 'sgBtn' : 'sgBtn sgBtn--main'} onClick={() => onDone(!done)}>{done ? 'Not done' : 'Done'}</button>
         )}
-        {again && entry.step === null && !done && <button type="button" className="sgBtn" onClick={() => onSkip(entry.status !== 'skipped')}>{entry.status === 'skipped' ? 'Not skipped' : 'Skip this time'}</button>}
+        {!actions && again && entry.step === null && !done && <button type="button" className="sgBtn" onClick={() => onSkip(entry.status !== 'skipped')}>{entry.status === 'skipped' ? 'Not skipped' : 'Skip this time'}</button>}
         <span className="sgGrow" />
       </div>
     </section>

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CatalogBook } from '../../api/reader'
-import RoleSchedule from '../../schedule/RoleSchedule'
 import RoleScheduleTile from '../../schedule/global/RoleScheduleTile'
-import { SCHEDULE_V2 } from '../../features'
 import { BackIcon, BarChartIcon, BellIcon, CalendarIcon, BodyIcon, BookFaceIcon, CardIcon, CatalogIcon, CoverIcon, FaceIcon, FeedIcon, FlagIcon, FootnoteIcon, FrontIcon, GoalIcon, HeartIcon, HelpIcon, HistoryIcon, HomeIcon, JournalIcon, LibraryIcon, MapIcon, NoteIcon, PagesIcon, PlotIcon, RevisionIcon, ShelfIcon, ShelvesIcon, SlidersIcon, StackIcon, TeamIcon, TicketIcon, TreeIcon } from '../icons'
 import { fillColorCss } from '../../theme/bookColors'
 import { useThemeState } from '../../theme/useTheme'
@@ -167,7 +165,7 @@ function NookPage({ loc, ctx, color, right }: PageProps) {
     { id: 'analytics', label: 'Analytics', Icon: BarChartIcon, render: size => <AnalyticsConsole ctx={ctx} size={size} /> },
     { id: 'feed', label: 'Feed', Icon: FeedIcon, render: size => <FeedConsole ctx={ctx} size={size} /> },
     // Schedule (UUI U5): reading sessions, book club meetings and when borrowed books are due, on the Schedule console every interface shares.
-    { id: 'schedule', label: 'Schedule', Icon: CalendarIcon, render: () => (SCHEDULE_V2 ? <RoleScheduleTile roles={['reading']} label="Reading" /> : <RoleSchedule roles={['reading']} label="Reading" />) },
+    { id: 'schedule', label: 'Schedule', Icon: CalendarIcon, render: () => <RoleScheduleTile roles={['reading']} label="Reading" /> },
     helpConsole(HELP_TARGETS.readerNook),
   ]
   return <ReaderPanel gridId="reader.nook" title="Nook" Icon={HomeIcon} color={color} consoles={consoles} states={states} onStates={onStates} right={right} />

@@ -16,13 +16,14 @@ import { beginPointerDrag, zoneRef } from '../../../../lib/pointerDrag'
 import { planApi } from '../../../../plan/planApi'
 import {
   HOLDS, KIND_LABEL, PRIORITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, TOP_KINDS, boardColumns, childrenOf, movedBefore, myWork, nextStatus,
-  openCounts, progressOf, slaLeft, timeline,
+  openCounts, progressOf, slaLeft,
 } from '../../../../plan/planLogic'
 import type { Assignee, ItemPatch, PlanItem, PlanKind, PlanStatus, PlanView } from '../../../../plan/planTypes'
 import { useRoster } from '../../../../staff/rosterStore'
 import type { StaffView } from '../../../../staff/staffTypes'
 import { changePlan, clearPlanError, loadPlan, usePlan } from '../../../../plan/projectPlanStore'
 import { ReorderList } from './ReorderList'
+import OfficeSchedule from '../../../../schedule/global/OfficeSchedule'
 import './plan.scss'
 
 // Admin > Project Plan, four pages over one plan (plan/projectPlanStore.ts): **Plan** (the channel list, and for the node chosen its
@@ -400,39 +401,13 @@ export const OutboxPage = () => <WorkPage label="Outbox" lists={['cameUp', 'mine
 export const ClaimPage = () => <WorkPage label="To claim" lists={['open']} />
 export const DonePage = () => <WorkPage label="Done" lists={['done']} />
 
+// The Project Plan on the global Schedule (roadmap GS12): procedures as phases, a lane per assignee, SLAs as expected times, who has a card and
+// its status on it, everyone's helper shifts; Claim and Done on an opened card.
 export function TimelinePage() {
-  const { index } = useChannels()
   return (
-    <Frame label="Timeline">
-      {view => {
-        const t = timeline(view.items, localDay())
-        if (!t) return <p className="fbMuted">No item has a date yet.</p>
-        return (
-          <div className="plTimeline" role="table" aria-label="Timeline">
-            <div className="plTimeRow plTimeScale" role="row">
-              <span className="plTimeLabel" role="columnheader" />
-              <div className="plTimeTrack" role="columnheader"><span>{t.from}</span><span>{t.to}</span></div>
-            </div>
-            {t.rows.map(row => (
-              <div key={row.nodeId} className="plTimeRow" role="row">
-                <span className="plTimeLabel" role="rowheader">{labelOf(index, row.nodeId)}</span>
-                <div className="plTimeTrack" role="cell" style={{ height: `${row.lanes * 22 + 2}px` }}>
-                  {t.todayAt !== null && <span className="plToday" style={{ left: `${t.todayAt}%` }} title="Today" />}
-                  {row.bars.map(b => (
-                    <span
-                      key={b.item.id} className={`plBar plBar--${b.item.status}`} style={{ left: `${b.left}%`, width: `${b.width}%`, top: `${b.lane * 22 + 2}px` }}
-                      title={`${b.item.title}: ${b.item.start ?? b.item.due} to ${b.item.due ?? b.item.start} (${STATUS_LABEL[b.item.status]})`}
-                    >
-                      {b.item.title}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      }}
-    </Frame>
+    <div className="plPage plPage--schedule fbScope" aria-label="Timeline">
+      <OfficeSchedule />
+    </div>
   )
 }
 

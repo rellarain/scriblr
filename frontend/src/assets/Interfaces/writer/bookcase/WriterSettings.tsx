@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { accountDisplayName, setAccountProfile, useAccount } from '../../../../account/accountStore'
 import { TEMPLATE_PARTS, type TemplatePart, type TemplateSummary } from '../../../../api/templatesApi'
-import { SCHEDULE_V2, V2_FEATURES } from '../../../../features'
+import { V2_FEATURES } from '../../../../features'
 import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from '../../../icons'
 import ReadersPanel from '../ReadersPanel'
 import type { TemplatesTool } from './useTemplates'
@@ -91,7 +91,7 @@ export default function WriterSettings({ tool, projects, open }: { tool: Templat
   return (
     <div className="bkScroll bkCaseBody">
       <PenName />
-      {SCHEDULE_V2 && <WriterSchedule projects={projects} open={open} />}
+      <WriterSchedule projects={projects} open={open} />
       <section className="bkCard" aria-label="Project templates">
         <h3 className="bkLab">Project templates</h3>
         {tool.list.length === 0 && !making && <p className="bkSoft">None yet. Save a project as one, and start the next from it: its plan, plot tree, outline shape, formatting and settings, without its story.</p>}

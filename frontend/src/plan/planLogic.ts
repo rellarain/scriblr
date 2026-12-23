@@ -92,38 +92,3 @@ const toMs = (d: string) => Date.parse(`${d}T00:00:00Z`)
 export const addDays = (d: string, n: number) => new Date(toMs(d) + n * DAY).toISOString().slice(0, 10)
 export const daysBetween = (a: string, b: string) => Math.round((toMs(b) - toMs(a)) / DAY)
 
-// `lane`: bars that overlap in time go on lanes of their own, one under the other.
-export interface TimelineBar { item: PlanItem; left: number; width: number; lane: number }
-export interface TimelineRow { nodeId: string; bars: TimelineBar[]; lanes: number }
-
-// Dated items (a start, a due date or both; one date makes a one-day bar) as bars by node, on a scale from the earliest date to
-// the latest (and today, when given), in percent of its width.
-export function timeline(items: PlanItem[], today?: string): { from: string; to: string; days: number; rows: TimelineRow[]; todayAt: number | null } | null {
-  const dated = items.filter(i => i.start || i.due)
-  if (dated.length === 0) return null
-  const spans = dated.map(i => {
-    const a = i.start ?? i.due!, b = i.due ?? i.start!
-    return { item: i, a, b: b < a ? a : b }
-  })
-  let from = spans.reduce((m, s) => (s.a < m ? s.a : m), spans[0].a)
-  let to = spans.reduce((m, s) => (s.b > m ? s.b : m), spans[0].b)
-  if (today) { if (today < from) from = today; if (today > to) to = today }
-  const days = daysBetween(from, to) + 1
-  const pct = (n: number) => (n / days) * 100
-  const rows = new Map<string, TimelineBar[]>()
-  const laneEnds = new Map<string, string[]>()
-  for (const s of spans.sort((x, y) => x.a.localeCompare(y.a) || y.b.localeCompare(x.b))) {
-    const ends = laneEnds.get(s.item.nodeId) ?? []
-    let lane = ends.findIndex(end => end < s.a)
-    if (lane < 0) lane = ends.length
-    ends[lane] = s.b
-    laneEnds.set(s.item.nodeId, ends)
-    const bar = { item: s.item, left: pct(daysBetween(from, s.a)), width: pct(daysBetween(s.a, s.b) + 1), lane }
-    rows.set(s.item.nodeId, [...(rows.get(s.item.nodeId) ?? []), bar])
-  }
-  return {
-    from, to, days,
-    rows: [...rows.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([nodeId, bars]) => ({ nodeId, bars, lanes: Math.max(...bars.map(b => b.lane)) + 1 })),
-    todayAt: today && today >= from && today <= to ? pct(daysBetween(from, today) + 0.5) : null,
-  }
-}

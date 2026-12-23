@@ -1,5 +1,5 @@
-// The bookcase's Schedule (schedule/): the week's or month's sessions, the checklists, the goals and the activity, on the theme's surfaces. Its cards, fields and
-// rows are the bookcase's own (a shelf's are on its fill: bookcase.scss sets --bk-card and the rest).
+// The bookcase's cards, fields, rows and lists (the old Schedule's sheet until GS12, kept for what the Writer's settings, Project settings and
+// the tiles still use): on the theme's surfaces, or on a shelf's fill (bookcase.scss sets --bk-card and the rest).
 
 .wr .bk {
   --bk-card: var(--surface-base);

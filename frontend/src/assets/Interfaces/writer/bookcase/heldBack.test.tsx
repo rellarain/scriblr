@@ -13,7 +13,7 @@ import WriterSettings from './WriterSettings'
 
 // Publishing, held back for WUI v2 (features.ts), comes back where it belongs when the switch is on: the readers in the writer's settings, and Publish in a
 // book's and a chapter's form in the Outline.
-vi.mock('../../../../features', () => ({ V2_FEATURES: true, SCHEDULE_V2: true }))
+vi.mock('../../../../features', () => ({ V2_FEATURES: true }))
 
 beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests() })
 

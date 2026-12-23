@@ -100,11 +100,13 @@ describe('Project Plan > My work, Board and Timeline', () => {
     expect(backend.calls.some(c => c.startsWith('PATCH /project-plan/items/'))).toBe(true)
   })
 
-  it('draws dated items on the Timeline by part of the app', async () => {
+  it('puts the plan on the Schedule as its Timeline: a card for each item, with Claim on it (GS12)', async () => {
     await seed()
     render(<TimelinePage />)
-    const row = await screen.findByRole('row', { name: /Writer > Draft/ })
-    expect(within(row).getByTitle(/New task: 2026-11-20 to 2026-11-20/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Bring the timeline into focus' }))
+    fireEvent.keyDown(await screen.findByRole('button', { name: /New task \u00b7 to do/ }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Claim' }))
+    await waitFor(() => expect(items()[0]?.claimedBy).toBeTruthy())
   })
 
   it('acts as the owner, who holds every role (universal access)', async () => {

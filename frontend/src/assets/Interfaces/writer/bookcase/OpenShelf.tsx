@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { PlanItem } from '../../../../lib/facets'
 import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, SearchIcon } from '../../../icons'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
 import type { ShelfTileId } from './arrangements'
@@ -52,7 +51,7 @@ function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { o
 
 // The project that is open: its title with search, Save and Close, under it its two bars, and its tiles (each project's arrangement of them kept as it was left). The ones put away are the square buttons at
 // its left.
-export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, onExercise, children }: {
+export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, children }: {
   w: WriterWorkspace
   width: number
   height: number
@@ -61,8 +60,6 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   onClose: () => void
   // Only the Draft's page is to be seen: what is around the shelf steps aside.
   onQuiet: (on: boolean) => void
-  // A timed exercise of the project's, started from its settings.
-  onExercise?: (item: PlanItem) => void
   // What lies over the tiles (a timed exercise).
   children?: ReactNode
 }) {
@@ -121,7 +118,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   }
 
   const tiles: ShelfTile<ShelfTileId>[] = [
-    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onExercise={onExercise} onGone={onClose} /> },
+    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} /> },
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => <PlotTile w={shelf} /> },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} /> },

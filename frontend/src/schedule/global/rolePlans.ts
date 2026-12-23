@@ -13,6 +13,7 @@ import { addDays, weekdayOf } from '../../lib/schedule/dates'
 import { ROLE_HUES } from '../../theme/zoneLooks'
 import { KINDS_OF, ROLE_LABEL, SLOTS_A_DAY, type BlockKind, type CalendarRole, type Entry, type RoleBlock, type RoleKey } from '../roleCalendar'
 import type { ProjectRef } from './board'
+import type { ScheduleBlock, ScheduleWeek } from '../../support/supportTypes'
 
 export const ROLE_PREFIX = 'role:'
 export const roleId = (role: RoleKey): string => `${ROLE_PREFIX}${role}`
@@ -246,3 +247,39 @@ function newBlock(role: CalendarRole, n: Item, id: string, today: string): RoleB
   }
 }
 
+
+/** Next week's helper time after a change on the Schedule (roadmap GS12, support weeks on the grid): a time moved or made longer or shorter, a
+ * day taken out, or a new one made on a free day of next week, in whole hours; this week is fixed, and next week holds no more than the Office
+ * allots. The blocks, or the reason in words. */
+export function helperBlocksFrom(before: SchedulePlan, after: SchedulePlan, next: ScheduleWeek, allotment: number | null): { blocks: ScheduleBlock[] } | { refused: string } {
+  const was = new Map(before.items.map(i => [i.id, i]))
+  const now = new Map(after.items.map(i => [i.id, i]))
+  const end = addDays(next.start, 6)
+  const inNext = (d: string | null) => !!d && d >= next.start && d <= end
+  const span = (t: { start: number; end: number }) => ({ start: Math.max(0, Math.min(23, Math.floor(t.start / 60))), hours: Math.max(1, Math.round((t.end - t.start) / 60)) })
+  let blocks: ScheduleBlock[] = next.blocks.map(b => ({ ...b }))
+  for (const [id, p] of was) {
+    if (!id.startsWith('helper:')) continue
+    const n = now.get(id)
+    if (n && JSON.stringify([n.date, n.time]) === JSON.stringify([p.date, p.time])) continue
+    if (id.startsWith('helper:this:')) return { refused: 'This week\u2019s helper time is fixed; next week\u2019s is set here, within the Office\u2019s allotment.' }
+    const day = Number(id.split(':')[2])
+    blocks = blocks.filter(b => b.day !== day)
+    if (!n) continue
+    if (!inNext(n.date)) return { refused: 'Helper time is set for next week, from Monday to Sunday.' }
+    const to = Math.round((Date.parse(`${n.date}T12:00:00Z`) - Date.parse(`${next.start}T12:00:00Z`)) / 86_400_000)
+    if (blocks.some(b => b.day === to)) return { refused: 'That day already has helper time.' }
+    blocks.push({ day: to, ...span(n.time ?? { start: 540, end: 780 }) })
+  }
+  for (const [id, n] of now) {
+    if (was.has(id)) continue
+    if (!inNext(n.date)) return { refused: 'Helper time is set for next week, from Monday to Sunday.' }
+    const day = Math.round((Date.parse(`${n.date}T12:00:00Z`) - Date.parse(`${next.start}T12:00:00Z`)) / 86_400_000)
+    if (blocks.some(b => b.day === day)) return { refused: 'That day already has helper time.' }
+    blocks.push({ day, ...span(n.time ?? { start: 540, end: 780 }) })
+  }
+  const total = blocks.reduce((t, b) => t + b.hours, 0)
+  if (total > (allotment ?? 0)) return { refused: allotment ? `Next week holds ${allotment} helper hours, the Office\u2019s allotment.` : 'No helper hours are allotted to you.' }
+  blocks = blocks.map(b => ({ ...b, hours: Math.min(b.hours, 24 - b.start) })).sort((a, b) => a.day - b.day)
+  return { blocks }
+}

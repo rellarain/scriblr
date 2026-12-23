@@ -25,7 +25,7 @@ Each item has a title, a status (To do, Claimed, In progress, Done), a priority 
   - **Done**: what I finished.
   
   Each card shows its kind, part of the app, priority, due date and who has it. Its buttons are Claim, Start (`PlayIcon`), Finish (`CheckIcon`) and Let go.
-- **Timeline**: dated items as bars, one row per part of the app, from the earliest date to the latest, with a line for today. A single date makes a one-day bar. A bar's colour gives its status.
+- **Timeline**: the global [Schedule](../Schedule/README.md) (GS12): each procedure a phase (its parts its milestones, reached as each is done; its SLA its deadline and expected time), a lane per assignee and one for what no one has, the rest as cards that say who has them (initials) and their status, and everyone's helper shifts on the grid. An opened card offers **Claim** and **Done** where the staff member may; everything else is changed on the Plan and Board pages.
 - **Board**: four columns, one per status (tasks and routines only). Drag a card into another column, or use its back and on buttons.
 
 ## Who may do what

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardColumns, childrenOf, movedBefore, myWork, nextStatus, openCounts, progressOf, slaLeft, timeline } from './planLogic'
+import { boardColumns, childrenOf, movedBefore, myWork, nextStatus, openCounts, progressOf, slaLeft } from './planLogic'
 import type { PlanItem } from './planTypes'
 
 const item = (id: string, over: Partial<PlanItem> = {}): PlanItem => ({
@@ -56,26 +56,5 @@ describe('planLogic', () => {
     expect(Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v.map(i => i.id)]))).toEqual({ todo: ['a'], claimed: [], inProgress: ['b'], done: ['c'] })
     expect(nextStatus('todo')).toBe('claimed')
     expect(nextStatus('done')).toBe('done')
-  })
-
-  it('lays dated items out as bars by node, a single date as one day', () => {
-    const t = timeline([
-      item('a', { start: '2026-11-01', due: '2026-11-10' }),
-      item('b', { nodeId: 'reader', due: '2026-11-20' }),
-      item('undated'),
-    ], '2026-11-05')!
-    expect([t.from, t.to, t.days]).toEqual(['2026-11-01', '2026-11-20', 20])
-    expect(t.rows.map(r => r.nodeId)).toEqual(['reader', 'writer/draft'])
-    expect(t.rows[1].bars[0]).toMatchObject({ left: 0, width: 50 })
-    expect(t.rows[0].bars[0]).toMatchObject({ left: 95, width: 5 })
-    expect(t.todayAt).toBeCloseTo(22.5)
-    expect(t.rows.map(r => r.lanes)).toEqual([1, 1])
-    expect(timeline([item('x')])).toBeNull()
-    // Overlapping bars take lanes of their own; one that starts after another ends shares its lane.
-    const lanes = timeline([
-      item('long', { start: '2026-11-01', due: '2026-11-30' }), item('in', { start: '2026-11-05', due: '2026-11-08' }), item('after', { start: '2026-11-10', due: '2026-11-12' }),
-    ])!
-    expect(Object.fromEntries(lanes.rows[0].bars.map(b => [b.item.id, b.lane]))).toEqual({ long: 0, in: 1, after: 1 })
-    expect(lanes.rows[0].lanes).toBe(2)
   })
 })

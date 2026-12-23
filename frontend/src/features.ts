@@ -9,8 +9,3 @@
 //
 // A test of something held back turns it on with `vi.mock('<path>/features', () => ({ V2_FEATURES: true }))`.
 export const V2_FEATURES = false
-
-// The global Schedule (docs/requirements/schedule-v1.md; roadmap GS6 to GS12): on in the Writer and the top bar since the switch (GS9). The
-// older Schedule stays for the interfaces not yet switched (GS10 to GS12, which takes it out); a dev server with VITE_SCHEDULE_V2=0 shows it
-// in the Writer again.
-export const SCHEDULE_V2 = import.meta.env.VITE_SCHEDULE_V2 !== '0'

@@ -7,9 +7,6 @@ import { fillColorCss } from '../../../../theme/bookColors'
 import { CalendarIcon, CloseIcon, GearIcon, HelpIcon, PlusIcon } from '../../../icons'
 import { exercisePrompts } from './exercisePrompts'
 import Exercise, { type ExerciseStart } from './Exercise'
-import type { PlanItem } from '../../../../lib/facets'
-import Schedule from './schedule/Schedule'
-import { SCHEDULE_V2 } from '../../../../features'
 import ScheduleTile from '../../../../schedule/global/ScheduleTile'
 import { SCHEDULE_TIMELINE, requestMark } from '../../../../schedule/global/openRequest'
 import type { Item as ScheduleItem } from '../../../../api/scheduleApi'
@@ -27,6 +24,7 @@ import MiniShelf, { type ShelfOpening } from './MiniShelf'
 import OpenShelf from './OpenShelf'
 import { NO_BARS } from './shelfBars'
 import { rememberTile } from './useArrangement'
+import './cards.scss'
 import './bookcase.scss'
 
 type Side = 'help' | 'settings'
@@ -118,7 +116,6 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
 
   // ---- a timed exercise: the project it is for opens, and it lies over the tiles
   const [exercise, setExercise] = useState<ExerciseStart | null>(null)
-  const startExercise = (projectId: string, item: PlanItem) => { setExercise({ projectId, itemId: item.id, prompt: item.notes.trim() || item.label, minutes: item.estimateMinutes ?? 10 }); if (open !== projectId) openProject(projectId, {}) }
   // One started from the global Schedule: its note goes to `projectId`'s Scratchpad; once kept, its time is marked done in the Schedule.
   const startScheduled = (projectId: string, item: ScheduleItem, mark: { projectId: string; due: string }) => {
     setExercise({ projectId, itemId: item.id, prompt: item.exercise?.prompt.trim() || item.title, minutes: item.exercise?.minutes ?? 10, mark })
@@ -132,7 +129,6 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   const toggleCase = () => { if (frame.aside) { setHideCase(false); setSide(null) } else setHideCase(!hideCase) }
   // Project settings asks for the plan, which is on the Schedule's timeline: the Schedule comes back, past any console.
   useEffect(() => {
-    if (!SCHEDULE_V2) return undefined
     const show = () => { setHideCase(false); setSide(null) }
     window.addEventListener(SCHEDULE_TIMELINE, show)
     return () => window.removeEventListener(SCHEDULE_TIMELINE, show)
@@ -148,12 +144,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
     <div ref={rootRef} className={still ? 'bk bkStill' : 'bk'} data-open={open ?? undefined}>
       <section className={frame.scheduleHidden ? 'bkCase bkCase--hidden' : 'bkCase'} style={at(frame.schedule)} aria-label="Schedule" data-level="dash">
         <div className="bkShelfIn" style={{ width: frame.schedule.w, height: frame.schedule.h }}>
-          {SCHEDULE_V2
-            ? <ScheduleTile projects={projects} open={open} onHide={open && !frame.scheduleHidden ? toggleCase : undefined} onPledge={() => setSide('settings')} onExercise={startScheduled} />
-            : <Schedule
-                projects={projects} open={open} savedAt={w.savedAt} onHide={open && !frame.scheduleHidden ? toggleCase : undefined}
-                onExercise={startExercise}
-              />}
+          <ScheduleTile projects={projects} open={open} onHide={open && !frame.scheduleHidden ? toggleCase : undefined} onPledge={() => setSide('settings')} onExercise={startScheduled} />
         </div>
       </section>
 
@@ -177,7 +168,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
               {/* Laid out at the size it is going to, so what is in it does not reflow while the shelf moves. */}
               <div key={isOpen ? 'open' : 'mini'} className="bkShelfIn" style={{ width: box.w, height: box.h }}>
                 {ready ? (
-                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} onQuiet={setQuiet} onExercise={item => startExercise(id, item)} onClose={() => { setExercise(null); setQuiet(false); w.backToShelves() }}>
+                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} onQuiet={setQuiet} onClose={() => { setExercise(null); setQuiet(false); w.backToShelves() }}>
                     {exercise?.projectId === id && (
                       <Exercise key={exercise.itemId} start={exercise} prompts={exercisePrompts(planStore.get(id)?.items ?? [], w.plotNodes, w.outlineNodes)} onClose={(text, kept) => { if (kept && exercise.mark) requestMark({ projectId: exercise.mark.projectId, itemId: exercise.itemId, due: exercise.mark.due }); setExercise(null); setSaid(text); w.refreshBars() }} />
                     )}
