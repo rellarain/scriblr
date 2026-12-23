@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { getMap, listOutlines } from '../../../../api/mapsApi'
 import type { MapDoc, MapOutlines, PlaceOutline } from '../../../../api/types'
+import { inheritFrom, type Inherited } from './mapInherit'
 import { flatten, type Rect } from './mapShapes'
 
 // Every map of the open project at a glance (ST4): its size and level, and the outline of each place on it. Read once for the project, and again
@@ -103,4 +104,27 @@ export function placeFrame(o: Pick<PlaceOutline, 'type' | 'points'>, width: numb
   const w = box.x1 - box.x0, h = box.y1 - box.y0
   const k = Math.min(w / Math.max(1, width), h / Math.max(1, height))
   return { x0: box.x0 + (w - width * k) / 2, y0: box.y0 + (h - height * k) / 2, k }
+}
+
+// What a place's map takes from the map it is inside (ST5), read live: the map above is read again whenever a map is saved. Worked out again only when
+// what it depends on changes (not at every edit of the map's own shapes, so its heights are not worked out again for nothing).
+export function useInherited(projectId: string | null, doc: MapDoc | null): Inherited | null {
+  const parentId = doc?.parentId ?? null
+  const outlines = useOutlines(projectId)
+  const [parent, setParent] = useState<MapDoc | null>(null)
+  useEffect(() => {
+    if (!projectId || !parentId) { setParent(null); return }
+    let live = true
+    cachedMap(projectId, parentId).then(d => { if (live) setParent(d) }, () => { if (live) setParent(null) })
+    return () => { live = false }
+  }, [projectId, parentId, outlines])
+  const key = doc ? [
+    doc.id, doc.parentId, JSON.stringify(doc.frame ?? null), doc.level, doc.units, doc.layers.map(l => `${l.id}:${l.kind}`).join(','),
+    doc.shapes.flatMap(s => (s.refines ? [s.refines] : [])).sort().join(','),
+  ].join('|') : ''
+  const latest = useRef(doc)
+  latest.current = doc
+  // (`key` stands for the parts of the map that matter, read through `latest`.)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => (parent && latest.current && parent.id === latest.current.parentId ? inheritFrom(parent, latest.current) : null), [parent, key])
 }

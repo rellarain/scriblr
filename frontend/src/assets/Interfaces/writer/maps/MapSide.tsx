@@ -78,6 +78,8 @@ export interface MapSideProps {
   onBiome: (id: string) => void
   // Whether the environment (the biomes layer and the Base) is locked (M2).
   envLocked: boolean
+  // ST5: the map above's name when this is a place's map that takes its ground from it (its Base is not used then).
+  groundFromAbove?: string | null
   // What a new biome area does to the height.
   areaLook: AreaLook
   onAreaLook: (patch: AreaLook) => void
@@ -118,7 +120,7 @@ export function MapSide(p: MapSideProps) {
     <aside className="mapSide" aria-label="Map details">
       {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} />}
       <OldLocations m={m} draft={draft} scenes={scenes} onSetLocation={onSetLocation} />
-      <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} locked={p.envLocked} />
+      <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} locked={p.envLocked} groundFromAbove={p.groundFromAbove ?? null} />
       <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} envLocked={p.envLocked} regions={<RegionKinds pen={p.regionPen} onPen={p.onRegionPen} onPreset={p.onRegionPreset} level={draft.level} />} />
       <LinesPanel pen={pen} onPen={onPen} onPreset={onPreset} level={draft.level} />
       {levelDef(draft.level).drawn === 'materials' && <OpeningsPanel value={p.opening} onChange={p.onOpening} />}
@@ -660,7 +662,7 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
 // The biomes: what lies under everything (the base, a biome and its height), the biomes the map's level offers (choosing one draws a biome area in it),
 // and the project's own biomes (added here, renamed and recoloured; one a map still uses is kept, no longer offered, when it is removed). The admin's
 // biomes and their colours are set in Configuration > Maps.
-function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook, locked }: { projectId: string; m: Maps; draft: MapDraft; biomes: BiomesView; biome: string; onBiome: (id: string) => void; look: AreaLook; onLook: (patch: AreaLook) => void; locked: boolean }) {
+function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook, locked, groundFromAbove }: { projectId: string; m: Maps; draft: MapDraft; biomes: BiomesView; biome: string; onBiome: (id: string) => void; look: AreaLook; onLook: (patch: AreaLook) => void; locked: boolean; groundFromAbove: string | null }) {
   const offered = offeredBiomes(biomes.index, draft.level)
   const counts = useMemo(() => biomeCounts(draft), [draft])
   const own = biomes.own.filter(b => !b.retired)
@@ -690,6 +692,9 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook
         <h3 className="mapPanelTitle">{levelDef(draft.level).drawn === 'materials' ? 'Floors' : 'Biomes'}</h3>
         <button type="button" className="mapIconBtn" aria-label="Add a biome of this project" title="Add a biome of this project" disabled={biomes.own.length >= MAP_MAX_PROJECT_BIOMES} onClick={() => { void add() }}><PlusIcon size={16} /></button>
       </header>
+      {groundFromAbove ? (
+        <p className="mapHint" role="note">The ground is taken from {groundFromAbove}: its land, heights and biome areas lie under this map's own. Biome areas drawn here go on top.</p>
+      ) : (
       <div className="mapFields">
         <Field label="Base">
           <span className="mapRow">
@@ -710,6 +715,7 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook
           </Field>
         )}
       </div>
+      )}
       <ul className="mapTerrains">
         {offered.map(b => (
           <li key={b.id}>

@@ -16,7 +16,7 @@ export const MAX_POINTS = 500
 export const SHAPE_WIDTH_RANGE = { min: 0.05, max: 4 } as const
 export const LINE_STYLES: Array<{ id: MapLineStyle; name: string }> = [
   { id: 'solid', name: 'Solid' }, { id: 'dashed', name: 'Dashed' }, { id: 'dotted', name: 'Dotted' }, { id: 'road', name: 'Double road' }, { id: 'wall', name: 'Wall' }, { id: 'fence', name: 'Fence' },
-  { id: 'halo', name: 'Halo (a marker)' },
+  { id: 'halo', name: 'Halo (a marker)' }, { id: 'canyon', name: 'Canyon' }, { id: 'bridge', name: 'Bridge' },
 ]
 export const PATTERNS: Array<{ id: MapPattern; name: string }> = [
   { id: 'solid', name: 'Solid' }, { id: 'hatch', name: 'Hatched' }, { id: 'cross', name: 'Cross-hatched' }, { id: 'dots', name: 'Dotted' }, { id: 'glow', name: 'Glow' },
@@ -209,7 +209,8 @@ export function removePoint(shape: MapShape, i: number): MapShape | null {
   return shape.openings ? { ...next, openings: openingsAfterRemove(shape.openings, i, shape.points.length - 1) } : next
 }
 
-export function translateShape(shape: MapShape, dx: number, dy: number, width: number, height: number): MapShape {
+// (`x0`, `y0`: the near edges of what it is held to, when that is not the map: a place's outline, held to the map above, ST5.)
+export function translateShape(shape: MapShape, dx: number, dy: number, width: number, height: number, x0 = 0, y0 = 0): MapShape {
   // An orbit moves its centre (held to the map).
   if (shape.type === 'orbit') {
     const e = shape.ellipse
@@ -221,7 +222,7 @@ export function translateShape(shape: MapShape, dx: number, dy: number, width: n
     const r = shapeBounds({ type: ring === shape.points ? shape.type : 'region', points: ring, width: 0 })
     b.x0 = Math.min(b.x0, r.x0); b.y0 = Math.min(b.y0, r.y0); b.x1 = Math.max(b.x1, r.x1); b.y1 = Math.max(b.y1, r.y1)
   }
-  const mx = Math.min(width - b.x1, Math.max(-b.x0, dx)), my = Math.min(height - b.y1, Math.max(-b.y0, dy))
+  const mx = Math.min(width - b.x1, Math.max(x0 - b.x0, dx)), my = Math.min(height - b.y1, Math.max(y0 - b.y0, dy))
   const move = (p: MapShapePoint) => ({ ...p, x: p.x + mx, y: p.y + my })
   return {
     ...withPoints(shape, shape.points.map(move)), ...(shape.holes ? { holes: shape.holes.map(h => h.map(move)) } : {}),
@@ -231,15 +232,15 @@ export function translateShape(shape: MapShape, dx: number, dy: number, width: n
 }
 
 // A piece of the outline dragged (ST4b, the old Designer's segment drags): both its ends move by (dx, dy), held to the map; its curve goes with them.
-export function moveSegment(shape: MapShape, seg: number, dx: number, dy: number, width: number, height: number): MapShape {
+export function moveSegment(shape: MapShape, seg: number, dx: number, dy: number, width: number, height: number, x0 = 0, y0 = 0): MapShape {
   const s = segmentsOf(shape)[seg]
   if (!s) return shape
   const ends = new Set([s.from, s.to])
   let mx = dx, my = dy
   for (const i of ends) {
     const p = shape.points[i]
-    mx = Math.min(width - p.x, Math.max(-p.x, mx))
-    my = Math.min(height - p.y, Math.max(-p.y, my))
+    mx = Math.min(width - p.x, Math.max(x0 - p.x, mx))
+    my = Math.min(height - p.y, Math.max(y0 - p.y, my))
   }
   return withPoints(shape, shape.points.map((p, i) => (ends.has(i) ? { ...p, x: p.x + mx, y: p.y + my } : p)))
 }
@@ -277,6 +278,9 @@ export const LINE_PRESETS: PenPreset[] = [
   { id: 'border', name: 'Border', pen: linePen('dashed', null, 0.16, false), drawn: [...BUILT, 'space'] },
   { id: 'wall', name: 'Wall', pen: linePen('wall', null, 0.22, false), drawn: BUILT },
   { id: 'fence', name: 'Fence', pen: linePen('fence', '#6b4a2b', 0.14, false), drawn: BUILT },
+  // ST5: a gorge cut into the land, and a bridge over water or a gorge.
+  { id: 'canyon', name: 'Canyon', pen: linePen('canyon', '#a5583a', 0.6, true), drawn: LAND },
+  { id: 'bridge', name: 'Bridge', pen: linePen('bridge', '#7a5a3a', 0.3, false), drawn: BUILT },
   { id: 'route', name: 'Route', pen: linePen('dashed', '#9fc4ff', 0.08, true), drawn: SPACE },
 ]
 // A political area: a border in its style (a nation's the strongest), and the colour it is filled with in the Nations view.

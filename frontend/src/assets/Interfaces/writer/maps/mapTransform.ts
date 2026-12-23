@@ -88,8 +88,12 @@ export function transformShape(shape: MapShape, m: Mat): MapShape {
 
 // Every point held to the map (a shape turned or resized past the edge is squashed against it there, as the server keeps it).
 export function heldToMap(shape: MapShape, width: number, height: number): MapShape {
+  return heldToBox(shape, { x0: 0, y0: 0, x1: width, y1: height })
+}
+// Held to a box (ST5: a place's outline on its own map is held to the map above, not to its own map).
+export function heldToBox(shape: MapShape, box: Rect): MapShape {
   const hold = (p: MapShapePoint): MapShapePoint => {
-    const x = Math.min(width, Math.max(0, p.x)), y = Math.min(height, Math.max(0, p.y))
+    const x = Math.min(box.x1, Math.max(box.x0, p.x)), y = Math.min(box.y1, Math.max(box.y0, p.y))
     return x === p.x && y === p.y ? p : { ...p, x, y }
   }
   return { ...shape, points: shape.points.map(hold), ...(shape.holes?.length ? { holes: shape.holes.map(r => r.map(hold)) } : {}) }

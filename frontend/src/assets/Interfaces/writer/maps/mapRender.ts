@@ -10,6 +10,7 @@ import { MAX_TINT, contoursOf, heightTint, keptWithHeights, mapHeightRange, shad
 import { boundsOf, flatten, meets, type Rect } from './mapShapes'
 import { hexToRgb, mapStyle, type MapThemeDef } from './mapThemes'
 import { GRID_MIN_ZOOM, type MapView } from './mapView'
+import { isUp, withGround, type Inherited } from './mapInherit'
 
 // Drawing a map on a canvas: the land (the base biome, then the biome shapes in their order, each in its biome's colour; then the shading of the heights
 // over it, lighter where it is higher and darker where it is lower, with relief and contour lines when the map has them on), then the layers above it in
@@ -65,6 +66,77 @@ export interface RenderOptions {
   makeCanvas?: MakeCanvas
   // The chosen shape's box with its handles to resize and turn it (ST4b; the Select tool).
   transformBox?: boolean
+  // What a place's map takes from the map it is inside (ST5): the ground under it, lines, neighbours faded round it, and its outline (drawn as its
+  // edge unless `outlineEdge` is false: it is being edited as a shape).
+  inherited?: Inherited | null
+  outlineEdge?: boolean
+}
+
+// What is round a place's map is faded toward the map's plate colour, this much.
+export const FADE = 0.55
+// A shape's outline on the canvas, traced (not stroked).
+function traceRing(ctx: CanvasRenderingContext2D, shape: MapShape, view: MapView) {
+  flatten(shape).forEach((p, i) => { const x = view.x + p.x * view.zoom, y = view.y + p.y * view.zoom; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y) })
+  ctx.closePath()
+}
+
+// The world round a place's map (ST5): beyond its own squares, the ground, lines and regions of the map above, faded.
+function drawAround(ctx: CanvasRenderingContext2D, inh: Inherited, o: RenderOptions, theme: MapThemeDef) {
+  const { view, width, height } = o
+  const around = { x0: -view.x / view.zoom, y0: -view.y / view.zoom, x1: (width - view.x) / view.zoom, y1: (height - view.y) / view.zoom }
+  ctx.save()
+  ctx.fillStyle = resolveBiome(o.biomes, inh.base.biome).color
+  ctx.fillRect(0, 0, width, height)
+  for (const s of inh.ground) if (s.biome && meets(boundsOf(s), around)) drawBiomeShape(ctx, s, view, resolveBiome(o.biomes, s.biome).color)
+  for (const s of [...inh.neighbours, ...inh.lines, ...inh.refined]) if (meets(boundsOf(s), around)) drawShape(ctx, s, view, theme)
+  ctx.globalAlpha = FADE
+  ctx.fillStyle = theme.plate
+  ctx.fillRect(0, 0, width, height)
+  ctx.restore()
+}
+
+// Over a place's own ground (ST5): outside its outline the land is faded and the regions round it are drawn faded; the lines it takes are drawn at
+// full strength inside the outline, faded outside it; then its outline as its edge.
+function drawTaken(ctx: CanvasRenderingContext2D, inh: Inherited, o: RenderOptions, theme: MapThemeDef, visible: Rect) {
+  const { view, width, height } = o
+  const lines = inh.lines.filter(s => meets(boundsOf(s), visible))
+  const near = inh.neighbours.filter(s => meets(boundsOf(s), visible))
+  const outline = inh.outline
+  if (!outline) {
+    ctx.save(); ctx.globalAlpha = 1 - FADE
+    for (const s of near) drawShape(ctx, s, view, theme)
+    ctx.restore()
+    for (const s of lines) drawShape(ctx, s, view, theme)
+    return
+  }
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, 0, width, height)
+  traceRing(ctx, outline, view)
+  ctx.clip('evenodd')
+  ctx.globalAlpha = FADE
+  ctx.fillStyle = theme.plate
+  ctx.fillRect(0, 0, width, height)
+  ctx.globalAlpha = 1 - FADE
+  for (const s of [...near, ...lines]) drawShape(ctx, s, view, theme)
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath()
+  traceRing(ctx, outline, view)
+  ctx.clip()
+  for (const s of lines) drawShape(ctx, s, view, theme)
+  ctx.restore()
+}
+// A place's outline as the edge of its map (ST5), drawn whole: it is the map above's, and can reach past this map's own squares.
+function drawOutlineEdge(ctx: CanvasRenderingContext2D, outline: MapShape, view: MapView, theme: MapThemeDef) {
+  ctx.save()
+  ctx.beginPath()
+  traceRing(ctx, outline, view)
+  ctx.strokeStyle = theme.ink
+  ctx.lineWidth = 2
+  ctx.setLineDash([8, 4])
+  ctx.stroke()
+  ctx.restore()
 }
 
 // The image of the shading of a draft's heights (cached with the heights): one pixel a sample, drawn stretched over the map, smoothed.
@@ -199,6 +271,10 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
   ctx.clearRect(0, 0, width, height)
   const w = draft.width * view.zoom, h = draft.height * view.zoom
   const visible = visibleCells(view, width, height)
+  // A place's map takes the ground from above (ST5): its own biome areas over the base and biome areas of the map it is inside.
+  const inh = o.inherited ?? null
+  const land = withGround(draft, inh)
+  if (inh) drawAround(ctx, inh, o, theme)
 
   // The layers, bottom to top. A hidden biomes layer leaves a faint wash so the map's size still shows.
   ctx.save()
@@ -209,7 +285,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
   for (const layer of draft.layers) {
     if (layer.visible) shownLayers.add(layer.id)
     if (layer.kind === 'terrain') {
-      if (layer.visible) drawLand(ctx, draft, o.biomes, view, layer.id, { nations: o.nations, makeCanvas: o.makeCanvas, theme, visible })
+      if (layer.visible) drawLand(ctx, land, o.biomes, view, layer.id, { nations: o.nations, makeCanvas: o.makeCanvas, theme, visible })
       else {
         ctx.save()
         ctx.globalAlpha = 0.08
@@ -217,8 +293,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
         ctx.fillRect(view.x, view.y, w, h)
         ctx.restore()
       }
+      if (inh) drawTaken(ctx, inh, o, theme, visible)
     } else if ((layer.kind === 'shapes' || layer.kind === 'symbols') && layer.visible) {
-      for (const sh of draft.shapes) if (sh.layerId === layer.id && sh.type !== 'biome' && meets(boundsOf(sh), visible)) drawShape(ctx, sh, view, theme, o.nations)
+      for (const sh of draft.shapes) if (sh.layerId === layer.id && sh.type !== 'biome' && !isUp(sh.id) && meets(boundsOf(sh), visible)) drawShape(ctx, sh, view, theme, o.nations)
     } else if (layer.kind === 'labels' && layer.visible) {
       for (const l of draft.labels) if (l.layerId === layer.id) drawLabel(ctx, l, view, theme)
     }
@@ -231,6 +308,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
     else drawAreaName(ctx, sh.name, flatten(sh), view, theme)
   }
   ctx.restore()
+  // The outline from above, as the map's edge or, unlocked, as a shape on the canvas: past the map's own squares too.
+  if (inh?.outline && o.outlineEdge !== false) drawOutlineEdge(ctx, inh.outline, view, theme)
+  for (const sh of draft.shapes) if (isUp(sh.id)) drawShape(ctx, sh, view, theme)
   if (o.itemCounts && o.itemCounts.size > 0) {
     ctx.save()
     ctx.beginPath()

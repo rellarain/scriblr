@@ -2462,8 +2462,9 @@ MAP_MAX_ROUGH = 100
 # An orbit is the path a planet or a moon goes round on (an ellipse, `ellipse`; no points), on a space map.
 MapShapeType = Literal["line", "region", "biome", "orbit"]
 # `halo` draws no line: a ring in the map's halo colour round the shape, so a marker reads over any land.
-MapLineStyle = Literal["solid", "dashed", "dotted", "road", "wall", "fence", "halo"]
-MAP_LINE_STYLES = ("solid", "dashed", "dotted", "road", "wall", "fence", "halo")
+# `canyon` and `bridge` (ST5): a gorge cut into the land, and a bridge over water or a gorge.
+MapLineStyle = Literal["solid", "dashed", "dotted", "road", "wall", "fence", "halo", "canyon", "bridge"]
+MAP_LINE_STYLES = ("solid", "dashed", "dotted", "road", "wall", "fence", "halo", "canyon", "bridge")
 # `glow` is a soft light inside the region's edge (a nebula, a territory of space).
 MapPattern = Literal["solid", "hatch", "cross", "dots", "glow"]
 MapHeightMode = Literal["none", "raise", "lower", "set"]
@@ -2624,6 +2625,27 @@ class MapShapePoint(BaseModel):
         return data
 
 
+class MapFrame(BaseModel):
+    """Where a place's map sits on the map it is inside (ST5): its square (0, 0) is at (x, y) there, and one of its squares is `scale` squares
+    there. Pinned when the place's map gets its outline (fitted into the outline's bounds), so reshaping the outline later moves its edge, not what is
+    drawn inside; `parent` is the map it was pinned on (another parent: pinned again)."""
+
+    parent: str = Field(min_length=1, max_length=80)
+    x: float = 0.0
+    y: float = 0.0
+    scale: float = 1.0
+
+    @field_validator("x", "y", mode="before")
+    @classmethod
+    def _place(cls, value: Any) -> Any:
+        return _finite(value, 0.0, -100000.0, 100000.0)
+
+    @field_validator("scale", mode="before")
+    @classmethod
+    def _scale(cls, value: Any) -> Any:
+        return _finite(value, 1.0, 1e-6, 100000.0)
+
+
 class MapMirror(BaseModel):
     """A shape's line of symmetry (ST4b): through (x, y), in cells, at `angle` degrees (0 runs across, 90 down; kept 0 up to 180). An edit of one side is
     made on the other too."""
@@ -2751,6 +2773,8 @@ class MapShape(BaseModel):
     holes: list[list[MapShapePoint]] = Field(default_factory=list)
     # Its line of symmetry (ST4b; none = not symmetric): each side is the mirror image of the other.
     mirror: Optional[MapMirror] = None
+    # A line drawn on a place's map that refines one it takes from the map above (ST5: that line's id there), which is then not drawn here.
+    refines: Optional[str] = Field(default=None, max_length=80)
     # How rough its edge is drawn (0-100: a seeded wobble of the outline), and the seed.
     rough: int = 0
     seed: int = 0
@@ -2888,6 +2912,8 @@ class MapShape(BaseModel):
             self.orbit, self.mirror = None, None
         else:
             self.ellipse = None
+        if self.type != "line":
+            self.refines = None
         if self.type == "line":
             self.orbit = None
             # An opening is on a piece of the line that is there.
@@ -3066,6 +3092,8 @@ class MapDoc(BaseModel):
     legacyGrid: Optional[list[int]] = None
     # The map this one is inside (a place on the parent opens this map), and its place among its siblings.
     parentId: Optional[str] = None
+    # Where a place's map sits on the map it is inside (ST5; setting_places.py pins it).
+    frame: Optional[MapFrame] = None
     order: int = 0
     width: int = Field(default=32, ge=1, le=MAP_MAX_SIDE)
     height: int = Field(default=24, ge=1, le=MAP_MAX_SIDE)

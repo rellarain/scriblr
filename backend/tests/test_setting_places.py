@@ -386,3 +386,45 @@ def test_welds_and_mirrors_are_kept_and_repaired(client: TestClient) -> None:
     # The line of symmetry is held to the map, its angle kept 0 up to 180.
     assert shapes["sh_b"]["mirror"] == {"x": 40.0, "y": 5.0, "angle": 90.0}
     assert shapes["sh_a"]["mirror"] is None
+
+
+def test_a_place_map_is_pinned_where_its_outline_is(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Frames"}).json()["projectId"]
+    kesh = client.post(f"/api/projects/{pid}/maps", json={"title": "Kesh", "level": "continental", "width": 80, "height": 60}).json()
+    doc = client.get(f"/api/projects/{pid}/maps/{kesh['id']}").json()
+    doc["shapes"] = [_region("sh_fen", "", points=[{"x": 10, "y": 10}, {"x": 30, "y": 10}, {"x": 30, "y": 20}, {"x": 10, "y": 20}])]
+    client.put(f"/api/projects/{pid}/maps/{kesh['id']}", json=doc)
+    made = client.post(f"/api/projects/{pid}/maps/{kesh['id']}/shapes/sh_fen/place", json={"title": "The Fen", "level": "local"}).json()
+    child = client.get(f"/api/projects/{pid}/maps/{made['mapId']}").json()
+    # A 40 by 30 map (held to Kesh: 80 is its longer side; the local size 400 by 300 held to 80 is 80 by 60) fitted into the 20 by 10 outline, centred.
+    frame = child["frame"]
+    assert frame["parent"] == kesh["id"]
+    k = min(20 / child["width"], 10 / child["height"])
+    assert frame["scale"] == round(k, 6)
+    assert frame["x"] == round(10 + (20 - child["width"] * k) / 2, 4) and frame["y"] == round(10 + (10 - child["height"] * k) / 2, 4)
+    # Reshaping the outline does not move it; a save of the place's map does not either.
+    kdoc = client.get(f"/api/projects/{pid}/maps/{kesh['id']}").json()
+    for s in kdoc["shapes"]:
+        if s["id"] == "sh_fen":
+            s["points"][1]["x"] = 40
+    client.put(f"/api/projects/{pid}/maps/{kesh['id']}", json=kdoc)
+    client.get(f"/api/projects/{pid}/plot")
+    assert client.put(f"/api/projects/{pid}/maps/{made['mapId']}", json={**child, "frame": None}).json()["frame"] == frame
+    assert client.get(f"/api/projects/{pid}/maps/{made['mapId']}").json()["frame"] == frame
+    rows = {r["mapId"]: r for r in client.get(f"/api/projects/{pid}/maps/outlines/all").json()}
+    assert rows[made["mapId"]]["frame"] == frame
+
+
+def test_canyons_bridges_and_refined_lines(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Lines"}).json()["projectId"]
+    m = client.post(f"/api/projects/{pid}/maps", json={"title": "Vale", "level": "regional", "width": 40, "height": 30}).json()
+    doc = client.get(f"/api/projects/{pid}/maps/{m['id']}").json()
+    line = {"layerId": "shapes", "type": "line", "points": [{"x": 1, "y": 1}, {"x": 9, "y": 9}]}
+    doc["shapes"] = [
+        {**line, "id": "sh_gorge", "style": "canyon"}, {**line, "id": "sh_span", "style": "bridge", "refines": "sh_up_river"},
+        _region("sh_area", "", refines="sh_x"),
+    ]
+    shapes = {s["id"]: s for s in client.put(f"/api/projects/{pid}/maps/{m['id']}", json=doc).json()["shapes"]}
+    assert (shapes["sh_gorge"]["style"], shapes["sh_span"]["style"], shapes["sh_span"]["refines"]) == ("canyon", "bridge", "sh_up_river")
+    # Only a line refines one from above.
+    assert shapes["sh_area"]["refines"] is None

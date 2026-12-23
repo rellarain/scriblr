@@ -22,6 +22,7 @@ from ..storage.schema import (
     MapBiome,
     MapDoc,
     MapFloor,
+    MapFrame,
     MapKind,
     MapLayer,
     MapLevel,
@@ -177,6 +178,8 @@ class MapOutlines(BaseModel):
     level: MapLevel
     width: int
     height: int
+    # Where it sits on the map it is inside (ST5), if it is a place's map.
+    frame: Optional[MapFrame] = None
     outlines: list[PlaceOutline]
 
 
@@ -189,7 +192,7 @@ def list_outlines(project_id: str, root: Path = Depends(get_storage_root)) -> li
         if m.versionOf or m.floor:
             continue
         outlines = [PlaceOutline(shapeId=s.id, mapId=s.outlineOf, type=s.type, points=s.points) for s in m.shapes if s.outlineOf and s.points]
-        out.append(MapOutlines(mapId=m.id, level=m.level, width=m.width, height=m.height, outlines=outlines))
+        out.append(MapOutlines(mapId=m.id, level=m.level, width=m.width, height=m.height, frame=m.frame, outlines=outlines))
     return sorted(out, key=lambda o: o.mapId)
 
 
@@ -287,6 +290,8 @@ def put_map(project_id: str, map_id: str, body: MapDoc, root: Path = Depends(get
             placed = set()
         if map_id in placed:
             body.parentId = before.parentId
+        # Where a place's map sits on its parent is pinned by the places (ST5), not by a save.
+        body.frame = before.frame
         outlines = {s.id: s for s in before.shapes if s.outlineOf}
         for shape in body.shapes:
             shape.outlineOf = outlines[shape.id].outlineOf if shape.id in outlines else None

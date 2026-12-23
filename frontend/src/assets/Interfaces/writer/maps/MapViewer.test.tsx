@@ -73,6 +73,16 @@ describe('the map read (ST4)', () => {
     expect(onMenu).toHaveBeenLastCalledWith(null)
   })
 
+  it('shows the places beside it (ST5), past its edge, and opens them', () => {
+    const { onOpen } = show([place('vale', square('vale', 2, 2, 12, 10)), { ...place('fens', square('fens', 40, 4, 52, 20)), neighbour: true }])
+    expect(canvas()).toHaveAccessibleName('Kesh, a map 40 by 30 squares, with 1 place on it, 1 beside it')
+    send('pointermove', 44, 10)
+    expect(screen.getByText('About fens')).toBeInTheDocument()
+    send('pointerdown', 44, 10)
+    send('pointerup', 44, 10)
+    expect(onOpen).toHaveBeenCalledWith('fens')
+  })
+
   it('zooms and fits from its buttons', () => {
     show([])
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))

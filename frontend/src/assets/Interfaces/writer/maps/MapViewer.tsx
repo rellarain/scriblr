@@ -3,6 +3,7 @@ import type { MapDoc, MapShape } from '../../../../api/types'
 import { FitIcon, ZoomInIcon, ZoomOutIcon } from '../../../icons'
 import type { BiomeIndex } from './mapBiomes'
 import { drawMap } from './mapRender'
+import type { Inherited } from './mapInherit'
 import { boundsOf, flatten, hitShape, meets } from './mapShapes'
 import { fitView, panBy, zoomAt, type MapView } from './mapView'
 import './maps.scss'
@@ -16,6 +17,8 @@ export interface ViewerPlace {
   hue: string
   scenes: number
   inner: Array<Array<[number, number]>>
+  // A place beside this one, on the map above (ST5): drawn faint outside the outline, opened like the places in it.
+  neighbour?: boolean
 }
 
 const FALLBACK_SIZE = { width: 800, height: 520 }
@@ -25,10 +28,12 @@ const POPUP_W = 260
 
 // The map read, not changed (Scrollable mode, ST4): the wheel zooms, a drag pans, pointing at a place shows its popup beside it, a click opens it and a
 // right-click opens its details (on the map itself, the map's own). Shapes that are not places are quiet.
-export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu }: {
+export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null }: {
   doc: MapDoc
   biomes: BiomeIndex
   places: ViewerPlace[]
+  // What the map takes from the map it is inside (ST5).
+  inherited?: Inherited | null
   // What a place's popup says (none: no popup).
   popup?: (place: ViewerPlace) => ReactNode
   onOpen: (id: string) => void
@@ -82,14 +87,14 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu }: {
 
   // Draw: the map as it is, then each place's outline in its colour (stronger where a scene is set), the places inside it faint.
   const frame = useRef(0)
-  const latest = useRef({ doc, biomes, places, hover, size })
-  latest.current = { doc, biomes, places, hover, size }
+  const latest = useRef({ doc, biomes, places, hover, size, inherited })
+  latest.current = { doc, biomes, places, hover, size, inherited }
   const draw = useCallback(() => {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
       const el = canvas.current
-      const { doc, biomes, places, hover, size } = latest.current
+      const { doc, biomes, places, hover, size, inherited } = latest.current
       const ctx = el?.getContext('2d')
       if (!el || !ctx || !size) return
       const dpr = window.devicePixelRatio || 1
@@ -97,7 +102,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu }: {
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
       drawMap(ctx, {
         width: size.width, height: size.height, dpr, view: v, draft: doc, biomes, showGrid: false, ink, selected: null, selectedNode: null,
-        pending: null, measure: null, legend: null,
+        pending: null, measure: null, legend: null, inherited,
       })
       // A place's colour is CSS of the theme (its variables), read as the page draws it.
       const colours = new Map<string, string>()
@@ -121,7 +126,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu }: {
         trace(ctx, ring, p.shape.type !== 'line')
         const hue = colourOf(p.hue)
         if (on) { ctx.globalAlpha = 0.14; ctx.fillStyle = hue; ctx.fill() }
-        ctx.globalAlpha = 1
+        ctx.globalAlpha = p.neighbour && !on ? 0.5 : 1
         ctx.strokeStyle = hue
         ctx.lineWidth = (p.scenes > 0 ? 2.5 : 1.25) + (on ? 1 : 0)
         ctx.setLineDash(p.scenes > 0 ? [] : [6, 4])
@@ -134,7 +139,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu }: {
       ctx.restore()
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover])
+  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   useEffect(() => {
@@ -221,11 +226,13 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu }: {
     at = { left, top: Math.max(8, Math.min(y0, size.height - 240)) }
   }
 
+  // The places on it, and those beside it (ST5: on the map above, round this one).
+  const onIt = places.filter(p => !p.neighbour).length
   return (
     <div className="mapBox mapViewer" ref={box}>
       <canvas
         ref={canvas} className="mapCanvas" role="img" tabIndex={0}
-        aria-label={`${doc.title}, a map ${doc.width} by ${doc.height} squares${places.length ? `, with ${places.length} place${places.length === 1 ? '' : 's'} on it` : ''}`}
+        aria-label={`${doc.title}, a map ${doc.width} by ${doc.height} squares${onIt ? `, with ${onIt} place${onIt === 1 ? '' : 's'} on it` : ''}${places.length > onIt ? `, ${places.length - onIt} beside it` : ''}`}
         width={size ? Math.round(size.width * (window.devicePixelRatio || 1)) : undefined}
         height={size ? Math.round(size.height * (window.devicePixelRatio || 1)) : undefined}
         style={{ width: size?.width, height: size?.height, cursor: dragging ? 'grabbing' : hover ? 'pointer' : 'grab' }}

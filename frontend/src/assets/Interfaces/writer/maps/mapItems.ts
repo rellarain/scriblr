@@ -11,6 +11,7 @@ import { markerName, starterShapes } from './mapShapeSeed'
 import { catchBodies, followOrbit, letGo, makeOrbit, settleBody, withEllipse } from './mapOrbits'
 import { isWall, withOpening } from './mapOpenings'
 import { levelDef } from './mapLevels'
+import { refineLine } from './mapInherit'
 
 // The things on a map: biome shapes (the land, on the biomes layer), labels (text) and shapes (lines, regions and markers, mapShapes.ts), each on a layer
 // of its kind (markers, the castles and trees and doors placed from the Markers library, on a markers layer above the regions). All pure: placing, moving,
@@ -193,6 +194,17 @@ export function addShape(draft: MapDraft, type: MapShapeType, points: Array<[num
   const held_ = points.map(([x, y]) => held(draft, x, y))
   const id = freshId('shp', placeIds(draft), makeId)
   return { change: change(draft, { shapes: [...draft.shapes, makeShape(id, layerId, type, held_, pen)] }), id }
+}
+
+// A line taken from the map above drawn again as this map's own (ST5): its piece inside the map, on the layer a line of its kind goes on, refining the one
+// from above (which is no longer drawn here). None when it does not cross the map or there is no layer for it.
+export function addRefinedLine(draft: MapDraft, taken: MapShape, makeId: MakeId = randomId): { change: NonNullable<Change>; id: string } | null {
+  const layerId = layerFor(draft, { type: 'line', style: taken.style })
+  if (!layerId || full(draft, { type: 'line', style: taken.style })) return null
+  const id = freshId('shp', placeIds(draft), makeId)
+  const line = refineLine(taken, id, draft.width, draft.height)
+  if (!line) return null
+  return { change: change(draft, { shapes: [...draft.shapes, { ...line, layerId }] }), id }
 }
 
 // What a new biome area does to the height (the defaults of the Biomes panel): keeps it, or sets, raises or lowers it, spread by a profile; and how rough

@@ -90,6 +90,31 @@ function strokeStyled(ctx: CanvasRenderingContext2D, style: MapLineStyle, colour
       ctx.setLineDash([Math.max(1, w * 0.45), w * 2.6])
       ctx.stroke()
       break
+    case 'canyon':
+      // A gorge (ST5): its rims in its colour, its floor in shadow down the middle.
+      ctx.lineWidth = w * 1.8
+      ctx.stroke()
+      again()
+      ctx.lineWidth = w * 0.8
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)'
+      ctx.stroke()
+      break
+    case 'bridge':
+      // A bridge (ST5): a deck with a rail on each side, square at its ends.
+      ctx.lineCap = 'butt'
+      ctx.lineJoin = 'miter'
+      ctx.lineWidth = w * 2.2
+      ctx.stroke()
+      again()
+      ctx.lineWidth = w * 1.4
+      ctx.strokeStyle = theme.plate
+      ctx.stroke()
+      again()
+      ctx.lineWidth = w * 1.4
+      ctx.strokeStyle = colour
+      ctx.setLineDash([Math.max(1, w * 0.25), w * 0.6])
+      ctx.stroke()
+      break
     default:
       ctx.lineWidth = w
       ctx.stroke()

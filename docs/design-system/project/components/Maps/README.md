@@ -58,6 +58,17 @@ The old Designer's shape editor, restored for maps (`mapTransform.ts`, `mapSymme
 - **Right button**: on a point, corner or curve; on a place's outline, its details; on another closed shape, the **Make a place of it** menu (`.mapMenu`: 240 px on `--surface-raised`, a name field, a level select of the levels below the map's, ✓ and ✕); a right drag pans.
 - **Templates**: the six of M3 and the old Designer's diamond, triangle, trapezoid, star (Points, like a polygon's Sides), heart, teardrop, leaf, crescent and arc.
 
+## What a place's map takes (ST5)
+
+A place's map is pinned in its outline on the map above, and takes from it, live, when the two are drawn alike (land from land, space from space, a building's grounds from the land) (`mapInherit.ts`, `useInherited`):
+
+- **The ground**: the map above's base and biome areas under the place's own, at its scale, with their heights. The Biomes panel shows a note in place of the Base (*The ground is taken from Kesh: …*, `.mapHint`).
+- **Lines**: rivers, roads, trails, borders, canyons and bridges, at full strength inside the outline and faded (45%) outside it.
+- **Round it**: past the place's own squares the canvas shows the map above going on, its ground, regions and lines under a wash of the plate colour at 55%; inside the map but outside the outline the land takes the same wash. The places beside it are drawn there in their place colours, at half strength until pointed at, and open like the places on the map (their count is in the map's name: *, 1 beside it*).
+- **The outline**: dashed in the ink (8/4, 2 px), drawn whole, past the map's own squares. The context bar has a **lock** (the lock and unlock icons, `aria-pressed` while unlocked; disabled at a point of the story). Unlocked, the outline is the chosen shape: its box, points and pieces, Flip, Turn and Symmetry reshape it, held to the map above; Merge, Cut out and Weld are not offered, and the bar says *The outline of this place: kept on Kesh.* Each change is saved on the map above at once.
+- **Refine**: a right-click on a line from above opens a small menu at the pointer (`.mapMenu`, *A line from Kesh*): **Refine it here** (the path icon) makes its piece inside the map the place's own line, chosen; **Details of Kesh** (the info icon); ✕.
+- **Canyon** and **Bridge** are line styles and pens: a canyon is its colour as wide rims (1.8 × its width) with a dark cut along the middle (black at 45%, 0.8 ×); a bridge is a deck (2.2 ×) in its colour, a plate-coloured road (1.4 ×) and planks dashed across it.
+
 ## The canvas
 
 The **base** fills the map in its biome's colour; then the **biome areas** of the biomes layer, in their order (later on top), each a filled outline with crisp edges at any zoom; then the layers above in their order; the grid shows once a cell is 6 pixels or more. **Height** is shading: a biome's colour is how it looks at sea level, and a higher area is drawn **lighter** (a white wash), a lower one **darker** (a black wash), at most 55% at the map's height range (the level's, table above). The height an area gives the land: *Sets* is its own height; *Raises* and *Lowers* add or take away from what is under it; *Keeps* is what is under it. **Land never sits under the sea**: a land biome over the sea base starts from sea level, so an island is at 0 and a forest on a mountain keeps the mountain's height (green, but lighter). An area with no biome only changes the height of what is under it (a hill under a forest).
@@ -191,3 +202,5 @@ Surfaces `surface-side`, `surface-raised`, `ov-sink-1`, `ov-sink-2`, `hairline`;
 - Don't make a button text-only: the tools are icons with a label and a title.
 - Don't generate over a map that is open: Generate makes a new map, so nothing drawn is lost.
 - Don't draw with the pointer events of the page: the canvas owns them (touch-action none).
+- Don't copy the land of the map above onto a place's map: it is taken, live, and the place's own biome areas go on top.
+- Don't move a place's map when its outline is reshaped: it stays where it was pinned, and the map above never shows its squares.

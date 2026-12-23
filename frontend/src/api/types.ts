@@ -595,7 +595,8 @@ export interface MapMirror { x: number; y: number; angle: number }
 // An orbit is the path a planet or a moon goes round on (its `ellipse`; no points), on a space map.
 export type MapShapeType = 'line' | 'region' | 'biome' | 'orbit'
 // `halo` draws no line: a ring in the map's halo colour round the shape, so a marker reads over any land.
-export type MapLineStyle = 'solid' | 'dashed' | 'dotted' | 'road' | 'wall' | 'fence' | 'halo'
+// `canyon` and `bridge` (ST5): a gorge cut into the land, and a bridge over water or a gorge.
+export type MapLineStyle = 'solid' | 'dashed' | 'dotted' | 'road' | 'wall' | 'fence' | 'halo' | 'canyon' | 'bridge'
 // `glow`: a soft light inside the edge (a nebula, a territory of space).
 export type MapPattern = 'solid' | 'hatch' | 'cross' | 'dots' | 'glow'
 export type MapHeightMode = 'none' | 'raise' | 'lower' | 'set'
@@ -626,6 +627,8 @@ export interface MapShape {
   holes?: MapShapePoint[][]
   // Its line of symmetry (ST4b; none = not symmetric): each side is the mirror image of the other.
   mirror?: MapMirror | null
+  // A line that refines one this map takes from the map above (ST5: its id there), which is then not drawn here.
+  refines?: string | null
   // How rough its edge is drawn (0-100: a seeded wobble of the outline, the same for the fill, the heights and picking), and the seed.
   rough?: number; seed?: number
   // The library shape it was placed from ("marker:castle", "land:island" ...), so the legend can name markers.
@@ -676,6 +679,9 @@ export const MAP_MAX_LIBRARY_SHAPES = 300
 // One of a writer's own shapes, kept in the app for every project, with the project it came from.
 export interface MyMapShape extends MapLibraryShape { projectId: string; projectTitle: string; savedAt: string }
 export const MAP_MAX_MY_SHAPES = 300
+// Where a place's map sits on the map it is inside (ST5): its square (0, 0) is at (x, y) there, and one of its squares is `scale` squares there.
+// Pinned when the place gets its outline (fitted into the outline's bounds); `parent` is the map it was pinned on.
+export interface MapFrame { parent: string; x: number; y: number; scale: number }
 export interface MapDoc {
   schemaVersion: number
   id: string
@@ -686,6 +692,8 @@ export interface MapDoc {
   base: MapBase
   units: MapUnits
   parentId: string | null
+  // Where it sits on the map it is inside, if it is a place's map (ST5; kept by the server).
+  frame?: MapFrame | null
   order: number
   width: number
   height: number
@@ -738,7 +746,7 @@ export interface MapCreate { title?: string; level?: MapLevel; units?: MapUnits;
 export const MAP_MAX_SIDE = 2400
 // A map at a glance (ST4, GET /maps/outlines/all): its size and level, and the outline of each place on it (the shape, and the map it opens).
 export interface PlaceOutline { shapeId: string; mapId: string; type: MapShapeType; points: MapShapePoint[] }
-export interface MapOutlines { mapId: string; level: MapLevel; width: number; height: number; outlines: PlaceOutline[] }
+export interface MapOutlines { mapId: string; level: MapLevel; width: number; height: number; frame?: MapFrame | null; outlines: PlaceOutline[] }
 
 // ---- the local account (UUI U1) ----
 // A plan opens interfaces and sets limits (backend account_store.py): Free, Reader, Writer or Both, with a Writer step (0 = Writer, 1 = Writer+ …:

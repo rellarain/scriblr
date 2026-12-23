@@ -18,7 +18,7 @@ import type { MapOpeningKind } from '../../../../api/types'
 import { addStop, journeysOf, whereAt } from './mapJourneys'
 import type { JourneyView } from './mapDrawJourneys'
 import { MapSide } from './MapSide'
-import { addLabel, addLibraryShape, addOpening, addOrbit, addShape, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
+import { addLabel, addLibraryShape, addOpening, addOrbit, addRefinedLine, addShape, addTemplateShape, combineShapes, findItem, isMarker, isSpace, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
 import { environmentLocked, layerLocked, mapPath, metaEdit, type MapDraft } from './mapModel'
 import { builtAt, draftAt, draftFromAt, shapeFromAt } from './mapHistory'
 import { StoryBar } from './StoryBar'
@@ -41,8 +41,10 @@ import { useItemStore } from '../items/itemStore'
 import { makePlaceOfShape } from '../../../../api/mapsApi'
 import type { MapLevel, MapShape } from '../../../../api/types'
 import { useStoredState } from '../storage'
-import { refreshOutlines } from './placeOutlines'
-import { MakePlaceMenu, ShapeBar } from './ShapeBar'
+import { refreshOutlines, useInherited } from './placeOutlines'
+import { MakePlaceMenu, RefineMenu, ShapeBar } from './ShapeBar'
+import { isUp, outlineOnParent, toChild, withGround } from './mapInherit'
+import { apply as applyMat } from './mapTransform'
 import { followWelds, unweldPoint, weldPoints, type PointRef } from './mapWelds'
 import { withShape } from './mapItems'
 import './maps.scss'
@@ -159,10 +161,39 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const [making, setMaking] = useState<{ busy: boolean; problem: string }>({ busy: false, problem: '' })
   const stage = useRef<HTMLDivElement | null>(null)
   const { draft } = m
+  // ST5: what this map takes from the map above (when it is a place's map, pinned on it): its ground, lines, neighbours and outline. The outline is kept on
+  // the map above and locked here until unlocked (`outlineOpen`); `outlineEdit` is it as it is being reshaped, until the map above is read again.
+  const inherited = useInherited(projectId, draft)
+  const [outlineOpen, setOutlineOpen] = useState(false)
+  const [outlineEdit, setOutlineEdit] = useState<MapShape | null>(null)
+  const [refining, setRefining] = useState<{ lineId: string; left: number; top: number } | null>(null)
+  useEffect(() => { setOutlineEdit(null) }, [inherited])
   // The map at the point of the story chosen (M3): each place as it is then. The canvas shows it; what is changed on it goes back on the map as it is kept
   // (a place's new shape to its change at that point). `dragBase` is the map as it was when a drag began.
   const at = journey.atPoint
   const shown = useMemo(() => (draft ? draftAt(draft, points, at) : null), [draft, points, at])
+  // The outline unlocked (not on a map at a point of the story): a shape of the canvas, under the map's own, held to the map above.
+  const aboveMap = inherited ? m.maps.find(x => x.id === inherited.parentId) : undefined
+  const aboveTitle = aboveMap?.title || 'the map above'
+  const outlineOn = Boolean(inherited?.outline && outlineOpen && !at)
+  const outlineShape = useMemo<MapShape | null>(() => {
+    const o = outlineOn ? outlineEdit ?? inherited?.outline ?? null : null
+    // Its line only (a region is filled as much as its opacity), dashed, without its name.
+    return o ? { ...o, type: o.type === 'line' ? 'line' : 'region', fill: null, opacity: 0, style: 'dashed', color: null, width: 0.3, pattern: 'solid', biome: null, political: null, name: '' } : null
+  }, [outlineOn, outlineEdit, inherited])
+  // What is drawn as taken: with the outline as it is being reshaped.
+  const inhShown = useMemo(() => (inherited && outlineEdit ? { ...inherited, outline: outlineEdit } : inherited), [inherited, outlineEdit])
+  const canvasDraft = useMemo(() => {
+    const base = shown ?? draft
+    return base && outlineShape ? { ...base, shapes: [outlineShape, ...base.shapes] } : base
+  }, [shown, draft, outlineShape])
+  // What the outline is held to: the map above, in this map's squares.
+  const aboveBox = useMemo(() => {
+    if (!inherited || !draft?.frame || !aboveMap) return null
+    const m0 = toChild(draft.frame)
+    const [x0, y0] = applyMat(m0, 0, 0), [x1, y1] = applyMat(m0, aboveMap.width, aboveMap.height)
+    return { x0, y0, x1, y1 }
+  }, [inherited, draft?.frame, aboveMap])
   const dragBase = useRef<MapDraft | null>(null)
   useEffect(() => { dragBase.current = null }, [m.openId, at])
 
@@ -179,6 +210,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     setWelding(false)
     setMenu(old => (old && pickedKey === `shape:${old.shapeId}` ? old : null))
   }, [m.openId, pickedKey])
+  useEffect(() => { setOutlineOpen(false); setRefining(null) }, [m.openId])
   useEffect(() => { setBlocked(false); setPicked(null); setFresh(null); setMeasured(null); setJourney(j => ({ ...j, journeyId: null })); setViewMode(m.openId ? readView(m.openId) : 'biomes'); setCombining(null); setCombineNote(null); setTool(t => (t === 'orbit' || t === 'opening' ? 'select' : t)); setOpeningNote(null) }, [m.openId])
   // A link from another console asked for a place: its map opens, and the place (a symbol or an area) is chosen on it.
   const wanted = useRef<{ mapId: string; placeId: string } | null>(null)
@@ -201,8 +233,11 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const offered = draft ? offeredBiomes(biomes.index, draft.level) : []
   const chosenBiome = offered.some(b => b.id === biome) ? biome : offered[0]?.id ?? biome
   // (An item on a layer that was locked is let go: a locked layer cannot be changed.)
-  const chosenItem = draft && picked ? findItem(draft, picked) : undefined
-  const selected = draft && picked && chosenItem && !layerLocked(draft, chosenItem.layerId) ? picked : null
+  const chosenItem = canvasDraft && picked ? findItem(canvasDraft, picked) : undefined
+  const selected = canvasDraft && picked && chosenItem && (isUp(picked.id) || !layerLocked(canvasDraft, chosenItem.layerId)) ? picked : null
+  // The chosen shape is the place's outline (kept on the map above): the side panel has nothing of it.
+  const outlineChosen = selected?.kind === 'shape' && isUp(selected.id)
+  const ownSelected = outlineChosen ? null : selected
   // The environment locked (M2): templates make regions on the layer of shapes, and the biomes and the Base stay as they are.
   const envLocked = draft ? environmentLocked(draft) : false
   // Combining stops when the shape it was for is no longer the chosen one.
@@ -237,9 +272,10 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const nationsShown = Boolean(draft && POLITICAL_LEVELS.includes(draft.level) && viewMode === 'nations')
   const under = (() => {
     if (!hoverAt || !draft) return null
-    let id = draft.base.biome
-    for (const s of draft.shapes) if (s.type === 'biome' && s.biome && hitShape(s, hoverAt[0], hoverAt[1], 0)) id = s.biome
-    const grid = heightsOf(draft, biomes.index)
+    const land = withGround(draft, inherited)
+    let id = land.base.biome
+    for (const s of land.shapes) if (s.type === 'biome' && s.biome && hitShape(s, hoverAt[0], hoverAt[1], 0)) id = s.biome
+    const grid = heightsOf(land, biomes.index)
     return { name: resolveBiome(biomes.index, id).name, height: grid ? heightAt(grid, hoverAt[0], hoverAt[1]) : null }
   })()
 
@@ -345,12 +381,27 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   }
   // The context bar changed the chosen shape: the points welded to it follow.
   function changeChosen(next: MapShape) {
+    if (isUp(next.id)) { void keepOutline(next); return }
     if (draft) commit(draft, followWelds(withShape(draft, next), next.id))
   }
+  // The outline reshaped here: shown at once, and saved on the map above (one undo step there). Read again from it when that is saved.
+  async function keepOutline(edited: MapShape) {
+    if (!inherited?.outline || !inherited.outlineId || !draft?.frame) return
+    const frame = draft.frame, outlineId = inherited.outlineId
+    setOutlineEdit(edited)
+    const saved = await m.editOther(inherited.parentId, doc => ({
+      ...doc, shapes: doc.shapes.map(s => (s.id === outlineId ? outlineOnParent(edited, s, frame) : s)),
+    }))
+    if (!saved) setOutlineEdit(null)
+  }
+  // A change of the canvas (a drag shown as it goes, or one step): the outline's part goes to the map above, the rest to this map.
+  const outlineOf = (d: MapDraft) => d.shapes.find(s => isUp(s.id)) ?? null
+  const withoutOutline = (d: MapDraft): MapDraft => (outlineOf(d) ? { ...d, shapes: d.shapes.filter(s => !isUp(s.id)) } : d)
+  const sameShapes = (a: MapDraft, b: MapDraft) => a.shapes.length === b.shapes.length && a.shapes.every((s, i) => s === b.shapes[i])
   // Welding: the chosen point to the point picked on the map (null: Esc).
   function weldTo(to: PointRef | null) {
     setWelding(false)
-    if (!to || !draft || selected?.kind !== 'shape' || node === null || to.id === selected.id) return
+    if (!to || !draft || selected?.kind !== 'shape' || node === null || to.id === selected.id || isUp(to.id) || isUp(selected.id)) return
     commit(draft, weldPoints(draft, { id: selected.id, i: node }, to))
   }
   function unweld() {
@@ -359,12 +410,22 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // A right-click (ST4b): on a place's outline, its details; on another closed shape, making a place of it; on a line or the map, the map's own details.
   function shapeMenu(shapeId: string | null, at: { clientX: number; clientY: number }) {
     if (!draft) return
+    const r0 = stage.current?.getBoundingClientRect()
+    const near = { left: Math.max(0, at.clientX - (r0?.left ?? 0)), top: Math.max(0, at.clientY - (r0?.top ?? 0)) }
+    // What is taken from the map above (ST5): its outline (this place's details), a place beside it (that one's), or a line (refined here, or the map above).
+    if (shapeId && isUp(shapeId)) {
+      const sib = inherited?.siblings.find(x => x.shape.id === shapeId)
+      if (sib) { onPlaceDetails?.(sib.mapId); return }
+      if (inherited?.lines.some(l => l.id === shapeId)) { setMenu(null); setRefining({ lineId: shapeId, ...near }); return }
+      onPlaceDetails?.(draft.id)
+      return
+    }
     const shape = shapeId ? draft.shapes.find(s => s.id === shapeId) : undefined
     if (shape?.outlineOf) { onPlaceDetails?.(shape.outlineOf); return }
     if (shape && (shape.type === 'region' || shape.type === 'biome') && !draft.versionOf && !draft.floor) {
-      const r = stage.current?.getBoundingClientRect()
       setMaking({ busy: false, problem: '' })
-      setMenu({ shapeId: shape.id, left: Math.max(0, at.clientX - (r?.left ?? 0)), top: Math.max(0, at.clientY - (r?.top ?? 0)) })
+      setRefining(null)
+      setMenu({ shapeId: shape.id, ...near })
       return
     }
     onPlaceDetails?.(draft.id)
@@ -385,6 +446,16 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     }
   }
 
+  // A line from above made this map's own (its piece inside it), which is chosen.
+  function refine(lineId: string) {
+    setRefining(null)
+    const taken = inherited?.lines.find(l => l.id === lineId)
+    if (!draft || !taken) return
+    const r = addRefinedLine(draft, taken)
+    if (!r) { setBlocked(true); return }
+    if (m.apply(builtHere(r))) { setPicked({ kind: 'shape', id: r.id }); setFresh(null) }
+  }
+
   function pickToCombine(ref: ItemRef | null) {
     if (!draft || !combineNow) return
     if (!ref) { setCombining(null); return }
@@ -402,7 +473,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   }
 
   function removeChosen() {
-    if (!draft || !selected) return
+    if (!draft || !selected || outlineChosen) return
     m.apply(removeItem(draft, selected))
     setPicked(null)
   }
@@ -428,7 +499,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const statusText = hover
     ? `Cell ${hover[0] + 1}, ${hover[1] + 1}${under ? ` · ${under.name}${under.height !== null ? `, ${formatHeight(under.height, draft?.units)}` : ''}` : ''}`
     : selected && draft
-      ? (selected.kind === 'shape' ? `${shapeKind(selected.id)} chosen` : 'Label chosen')
+      ? (outlineChosen ? `The outline of this place, kept on ${aboveTitle}` : selected.kind === 'shape' ? `${shapeKind(selected.id)} chosen` : 'Label chosen')
       : `${draft?.width ?? 0} × ${draft?.height ?? 0} cells`
 
   return (
@@ -488,7 +559,13 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
               <StoryBar draft={draft} points={points} at={at} onAt={pointId => setJourney(j => ({ ...j, atPoint: pointId }))} />
               <FloorBar m={m} draft={draft} />
               <ShapeBar
-                shape={selected?.kind === 'shape' ? draft.shapes.find(s => s.id === selected.id) ?? null : null} node={node}
+                shape={selected?.kind === 'shape' ? (canvasDraft ?? draft).shapes.find(s => s.id === selected.id) ?? null : null} node={node}
+                limited={outlineChosen}
+                outline={inherited?.outline ? {
+                  locked: !outlineOn, above: aboveTitle,
+                  disabled: at ? 'The outline is reshaped on the map as it is kept, not at a point of the story' : draft.versionOf ? 'A version of a map keeps the outline of the map it is a version of' : undefined,
+                  onLock: locked => { setOutlineOpen(!locked); setPicked(locked ? null : { kind: 'shape', id: inherited.outline!.id }); setNode(null) },
+                } : null}
                 snap={snap} onSnap={setSnap} welding={welding} onWelding={setWelding} onUnweld={unweld}
                 combining={combineNow?.action ?? null} onCombine={action => { setCombineNote(null); setCombining(action && selected?.kind === 'shape' ? { action, id: selected.id } : null) }}
                 onChange={changeChosen}
@@ -499,18 +576,35 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                   busy={making.busy} problem={making.problem} onMake={(title, level) => { void makePlace(title, level) }} onCancel={() => setMenu(null)}
                 />
               )}
+              {refining && inherited?.lines.some(l => l.id === refining.lineId) && (
+                <RefineMenu
+                  key={refining.lineId} name={inherited.lines.find(l => l.id === refining.lineId)?.name ?? ''} above={aboveTitle} at={{ left: refining.left, top: refining.top }}
+                  onRefine={() => refine(refining.lineId)} onAbove={() => { setRefining(null); onPlaceDetails?.(inherited.parentId) }} onCancel={() => setRefining(null)}
+                />
+              )}
               <MapCanvas
-                draft={shown ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={tool === 'route' ? ROUTE_PEN : linePen} selected={selected} onSelect={setPicked}
+                draft={canvasDraft ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={tool === 'route' ? ROUTE_PEN : linePen} selected={selected} onSelect={setPicked}
                 onPlace={place} onPlaceShape={(box, at) => placeShape(box, at)} previewShape={box => previewShape(box)} onPlaceOrbit={placeOrbit} onPlaceOpening={placeOpening}
                 picking={combineNow !== null} onPick={pickToCombine}
                 onFinishShape={finishShape}
-                onPreview={next => {
+                onPreview={whole => {
+                  const o = outlineOf(whole)
+                  if (o) setOutlineEdit(o)
+                  const next = withoutOutline(whole)
+                  if (o && sameShapes(next, draft)) return
                   if (!at) { m.preview(next); return }
                   const base = (dragBase.current ??= draft)
                   m.preview(draftFromAt(base, next, points, at, newChangeId))
                 }}
-                onCommitMove={commit}
+                onCommitMove={(before, after) => {
+                  const o = outlineOf(after)
+                  if (o && o !== outlineOf(before)) void keepOutline(o)
+                  const b = withoutOutline(before), a = withoutOutline(after)
+                  if (o && sameShapes(a, b) && a.labels === b.labels) return
+                  commit(b, a)
+                }}
                 onChangeShape={shape => {
+                  if (isUp(shape.id)) { void keepOutline(shape); return }
                   const base = draft.shapes.find(s => s.id === shape.id)
                   m.apply(replaceShape(draft, base && at ? shapeFromAt(base, shape, points, at) : shape))
                 }}
@@ -519,6 +613,9 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                 onHover={(cell, at) => { setHover(cell); setHoverAt(at ?? null) }} onBlocked={() => setBlocked(true)}
                 journeys={journeyView} onAddStop={addJourneyStop} nations={nationsShown} itemCounts={itemCounts}
                 snap={snap} welding={welding} onWeld={weldTo} onNode={setNode} onShapeMenu={shapeMenu}
+                inherited={inhShown} outlineEdge={!outlineShape}
+                taken={inhShown ? [...inhShown.lines, ...inhShown.siblings.map(x => x.shape), ...(inhShown.outline && !outlineShape ? [inhShown.outline] : [])] : undefined}
+                free={outlineShape && aboveBox ? { id: outlineShape.id, box: aboveBox } : null}
               />
               <p className="mapStatus" aria-live="off">{tool === 'measure' && measured !== null ? `${measured} · click to add a point, Backspace takes one back, Esc clears` : `${statusText} · ${formatDistance(draft.width * draft.cellSize, draft.unit)} wide${tool === 'measure' ? ' · click to start measuring' : hint}`}</p>
             </div>
@@ -532,7 +629,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
               opening={{ kind: openingKind, width: openingWidth }} onOpening={next => { if (next.kind) setOpeningKind(next.kind); if (next.width !== undefined) setOpeningWidth(next.width); setTool('opening') }}
               pen={linePen} onPen={patch => setLinePen(old => ({ ...old, ...patch }))} onPreset={next => { setLinePen(next); setTool('line') }}
               regionPen={regionPen} onRegionPen={patch => setRegionPen(old => ({ ...old, ...patch }))} onRegionPreset={next => { setRegionPen(next); makeTemplates('region') }}
-              selected={selected} fresh={selected !== null && fresh === selected.id} onDeleted={() => setPicked(null)} onPick={ref => { setPicked(ref); setFresh(null) }}
+              selected={ownSelected} fresh={ownSelected !== null && fresh === ownSelected.id}
+              groundFromAbove={inherited ? aboveTitle : null} onDeleted={() => setPicked(null)} onPick={ref => { setPicked(ref); setFresh(null) }}
               scenes={scenes} onSetLocation={onSetLocation}
               points={points} cast={cast} journey={journey} onJourney={patch => setJourney(j => ({ ...j, ...patch }))} onJourneyTool={() => setTool('journey')}
             />

@@ -1,4 +1,4 @@
-import type { MapBase, MapCreate, MapDoc, MapKind, MapLevel, MapPlace, MapShape, MapSummary, MapSymbol, MapUnits } from '../api/types'
+import type { MapBase, MapCreate, MapDoc, MapFrame, MapKind, MapLevel, MapPlace, MapShape, MapSummary, MapSymbol, MapUnits } from '../api/types'
 import { MAP_MAX_SIDE } from '../api/types'
 import { defaultsFor } from '../assets/Interfaces/writer/maps/mapLevels'
 import { shapeFromLibrary } from '../assets/Interfaces/writer/maps/mapLibrary'
@@ -54,9 +54,28 @@ export function newMap(id: string, body: MapCreate, order: number): MapDoc {
 const namedShapes = (m: MapDoc) => m.shapes.filter(s => s.type !== 'line' && s.name)
 const placeKind = (s: MapShape) => (s.kind?.startsWith('marker:') ? s.kind.slice('marker:'.length) : 'area')
 
+// Where a place's map sits on the map above (ST5), as the server's fit_frame: fitted in its outline's bounds, centred.
+export function fitFrame(holder: Pick<MapDoc, 'id'>, outline: Pick<MapShape, 'points'>, child: Pick<MapDoc, 'width' | 'height'>): MapFrame {
+  const xs = outline.points.map(p => p.x), ys = outline.points.map(p => p.y)
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
+  const scale = Math.max(1e-6, Math.min(w / Math.max(1, child.width), h / Math.max(1, child.height)))
+  const r = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d
+  return { parent: holder.id, x: r(x0 + (w - child.width * scale) / 2, 4), y: r(y0 + (h - child.height * scale) / 2, 4), scale: r(scale, 6) }
+}
+
 export function createMockMaps(initial: MapDoc[] = []) {
   const maps = new Map<string, MapDoc>(initial.map(m => [m.id, m]))
   let next = initial.length + 1
+  // A place's map is pinned where its outline is on the map above when it has no frame there yet (the server does it whenever the plot is read).
+  function pinned(m: MapDoc | undefined): MapDoc | undefined {
+    if (!m?.parentId || (m.frame && m.frame.parent === m.parentId)) return m
+    const holder = maps.get(m.parentId)
+    const outline = holder?.shapes.find(s => s.outlineOf === m.id && s.points.length > 0)
+    if (!holder || !outline) return m
+    const doc = { ...m, frame: fitFrame(holder, outline, m) }
+    maps.set(m.id, doc)
+    return doc
+  }
 
   // The places of every map, as the server lists them (the maps a map is inside, outermost first, then the place).
   function places(): MapPlace[] {
@@ -97,6 +116,7 @@ export function createMockMaps(initial: MapDoc[] = []) {
       const b = (body ?? {}) as { title?: string; level?: MapLevel }
       const title = (b.title?.trim() || shape.name?.trim() || 'New place').slice(0, 80)
       const doc = newMap(`map_mock${next++}`, { title, level: b.level ?? 'local', parentId: holder.id, width: Math.min(holder.width, 40), height: Math.min(holder.height, 30) }, 0)
+      doc.frame = fitFrame(holder, shape, doc)
       maps.set(doc.id, doc)
       maps.set(holder.id, { ...holder, shapes: holder.shapes.map(s => (s.id === shape.id ? { ...s, name: title, mapIds: [doc.id, ...(s.mapIds ?? [])], outlineOf: doc.id } : s)) })
       const place = { id: `pm-${doc.id}`, kind: 'place', parentId: null, order: 0, title, body: '', level: doc.level, mapId: doc.id, keywords: [], customFieldDefs: [], customFieldValues: {}, flag: null, fieldId: null, refId: null, placements: [], sourceFieldId: null }
@@ -104,8 +124,8 @@ export function createMockMaps(initial: MapDoc[] = []) {
     }
     // Every map (not versions, nor floors) with the outlines of the places on it, as the server's list_outlines (ST4).
     if (rest[0] === 'outlines' && rest[1] === 'all' && method === 'GET') {
-      return ok([...maps.values()].filter(m => !m.versionOf && !m.floor).sort((a, b) => (a.id < b.id ? -1 : 1)).map(m => ({
-        mapId: m.id, level: m.level, width: m.width, height: m.height,
+      return ok([...maps.values()].filter(m => !m.versionOf && !m.floor).map(m => pinned(m)!).sort((a, b) => (a.id < b.id ? -1 : 1)).map(m => ({
+        mapId: m.id, level: m.level, width: m.width, height: m.height, frame: m.frame ?? null,
         outlines: m.shapes.filter(s => s.outlineOf && s.points.length > 0).map(s => ({ shapeId: s.id, mapId: s.outlineOf!, type: s.type, points: s.points })),
       })))
     }
@@ -121,7 +141,7 @@ export function createMockMaps(initial: MapDoc[] = []) {
       return ok(doc, 201)
     }
     const id = rest[0]
-    const found = maps.get(id)
+    const found = pinned(maps.get(id))
     if (method === 'GET') return found ? ok(found) : fail(404, 'Map not found')
     if (method === 'PUT') {
       if (!found) return fail(404, 'Map not found')
@@ -138,7 +158,8 @@ export function createMockMaps(initial: MapDoc[] = []) {
       const legacy = old
         ? { kind: b.kind, theme: b.theme, terrains: b.terrains, cells: b.cells, legacyGrid: [b.width, b.height], base: b.base ?? defaultsFor(level, b.units === 'imperial' ? 'imperial' : 'metric').base, units: b.units ?? 'custom' as MapUnits }
         : { kind: found.kind, theme: found.theme, terrains: found.terrains, cells: found.cells, legacyGrid: found.legacyGrid }
-      const saved: MapDoc = { ...b, ...legacy, level, mapFormat: 3, shapes, title: b.title.trim() || 'Untitled map', updatedAt: AT }
+      // Where a place's map is pinned is the server's to keep (ST5).
+      const saved: MapDoc = { ...b, ...legacy, level, mapFormat: 3, shapes, title: b.title.trim() || 'Untitled map', updatedAt: AT, frame: found.frame ?? undefined }
       delete saved.symbols
       maps.set(id, saved)
       return ok(saved)
@@ -184,8 +205,8 @@ export function seedMaps(): MapDoc[] {
   world.pace = 25
   const stamp = (id: string, kind: string, x: number, y: number, size = 2, name = '', mapIds: string[] = []) => markerOf({ id, layerId: 'symbols', kind, x, y, size, color: null, name, mapIds })
   const placed = [
-    // Port Veyra's marker is its place's outline (ST3: the map it opens is the place's).
-    { ...stamp('sym_a', 'city', 11.5, 8.5, 2.5, 'Port Veyra', ['map_town']), outlineOf: 'map_town' }, stamp('sym_b', 'castle', 7.5, 6.5), stamp('sym_g', 'harbour', 4.5, 9.5), stamp('sym_h', 'ship', 3.5, 13.5, 1.5),
+    // Port Veyra's marker, unnamed (its outline, a region round it below, carries the name).
+    stamp('sym_a', 'city', 11.5, 8.5, 2.5), stamp('sym_b', 'castle', 7.5, 6.5), stamp('sym_g', 'harbour', 4.5, 9.5), stamp('sym_h', 'ship', 3.5, 13.5, 1.5),
   ]
   world.labels = [
     { id: 'lbl_c', layerId: 'labels', text: 'Sea of Glass', x: 4.5, y: 3.2, size: 1.3 },
@@ -212,6 +233,9 @@ export function seedMaps(): MapDoc[] {
     shape('shp_b', 'line', [pt(22, 5), pt(19.5, 7.5), pt(17, 8), pt(14, 7.5), pt(11.5, 9.5), pt(9, 9)], { color: '#3b6ea5', width: 0.35 }),
     shape('shp_c', 'line', [pt(11.5, 8.5), pt(13, 10), pt(15, 10.5), pt(17.5, 9)], { style: 'road', color: '#6b4a2b', width: 0.3 }),
     shape('shp_d', 'line', [pt(3, 2, false), pt(8, 4.5, false), pt(6.5, 8, false)], { style: 'dashed', width: 0.16 }),
+    // Port Veyra's outline (ST3: a place's outline is a shape on the map above; ST5: its map is pinned in it, and takes the land, the river and the road).
+    { ...shape('shp_town', 'region', [pt(10.2, 7.4, false), pt(12.9, 7.1, false), pt(13.5, 8.6, false), pt(12.8, 9.9, false), pt(10.6, 9.8, false), pt(9.9, 8.6, false)],
+      { name: 'Port Veyra', mapIds: ['map_town'], color: '#6b4a2b', fill: '#e8d9b0', opacity: 0.3, width: 0.08 }), outlineOf: 'map_town' },
     // The markers: a city, a castle, a harbour and a ship.
     ...placed,
   ]

@@ -218,6 +218,29 @@ export function useMaps(projectId: string | null) {
     }
   }, [projectId, openId, show])
 
+  // Another map than the open one changed and saved straight away (ST5: a place's outline reshaped on the place's own map is kept on the map above). Its
+  // change is an undo step there, so going up to it and pressing Undo takes it back. The changed map, or null when it could not be saved.
+  const editOther = useCallback(async (id: string, edit: (doc: MapDoc) => MapDoc): Promise<MapDoc | null> => {
+    if (!projectId || id === openId) return null
+    setNotice(undefined)
+    try {
+      const kept = sessions.current.get(id)
+      const before = kept ? kept.draft : draftOf(await getMap(projectId, id))
+      const saved = await putMap(projectId, edit(docOf(before)))
+      const after = draftOf(saved)
+      const session = kept ?? { draft: before, history: new MapHistory() }
+      session.history.push(metaEdit(before, after))
+      session.draft = after
+      sessions.current.set(id, session)
+      setMaps(list => list.map(m => (m.id === saved.id ? summaryOf(saved) : m)))
+      void refreshOutlines(projectId)
+      return saved
+    } catch (err) {
+      setNotice(message(err, 'The map above could not be saved.'))
+      return null
+    }
+  }, [projectId, openId])
+
   // Keep the draft as it is now and save it (after the wait, or at the Save button).
   const touched = useCallback((next: MapDraft) => {
     const session = current.current
@@ -270,12 +293,12 @@ export function useMaps(projectId: string | null) {
 
   return useMemo(() => ({
     status, loadError, reload: load, maps, openId, draft, rev, notice,
-    open, reread, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo,
+    open, reread, editOther, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo,
     canUndo, canRedo,
     saveStatus: combineSaveStatus(autosave),
     saveCountdown: combineCountdown(autosave),
     saveNow: autosave.flush,
-  }), [status, loadError, load, maps, openId, draft, rev, notice, open, reread, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo, canUndo, canRedo, autosave])
+  }), [status, loadError, load, maps, openId, draft, rev, notice, open, reread, editOther, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo, canUndo, canRedo, autosave])
 }
 
 export type Maps = ReturnType<typeof useMaps>

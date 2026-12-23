@@ -38,6 +38,7 @@ from .schema import (
     SETTING_FILE_VERSION,
     MapBase,
     MapDoc,
+    MapFrame,
     MapLayer,
     MapShape,
     MapShapePoint,
@@ -275,6 +276,16 @@ def _outline_rectangle(doc: MapDoc, child: MapDoc, name: str) -> Optional[MapSha
     )
 
 
+def fit_frame(holder: MapDoc, outline: MapShape, child: MapDoc) -> MapFrame:
+    """Where a place's map is pinned on the map it is inside (ST5): its squares fitted into the bounds of its outline there, centred, its shape kept."""
+    xs = [p.x for p in outline.points] or [0.0]
+    ys = [p.y for p in outline.points] or [0.0]
+    x0, y0 = min(xs), min(ys)
+    w, h = max(max(xs) - x0, 1e-3), max(max(ys) - y0, 1e-3)
+    k = min(w / max(1, child.width), h / max(1, child.height))
+    return MapFrame(parent=holder.id, x=round(x0 + (w - child.width * k) / 2, 4), y=round(y0 + (h - child.height * k) / 2, 4), scale=round(k, 6))
+
+
 def _ordered(places: list[PlotNode], by_id: dict[str, PlotNode]) -> list[PlotNode]:
     """Places parents first."""
     depth: dict[str, int] = {}
@@ -455,6 +466,10 @@ def sync_places(nodes: Iterable[PlotNode], maps: dict[str, MapDoc], new_id: NewI
         if child_id not in shape.mapIds:
             shape.mapIds = [child_id, *shape.mapIds][:MAP_MAX_PLACE_MAPS]
             maps_changed.add(holder.id)
+        # Its map is pinned where its outline is (ST5), once on each map it is inside.
+        if child.frame is None or child.frame.parent != holder.id:
+            child.frame = fit_frame(holder, shape, child)
+            maps_changed.add(child.id)
 
     return PlaceSync(nodes, maps_changed, nodes_changed)
 

@@ -7,7 +7,7 @@ import { levelName } from '../../maps/mapLevels'
 import { drawMap } from '../../maps/mapRender'
 import { fitView } from '../../maps/mapView'
 import { MapViewer, type ViewerPlace } from '../../maps/MapViewer'
-import { cachedMap, outlineRing, placeFrame, useOutlines, type OutlinesView } from '../../maps/placeOutlines'
+import { cachedMap, outlineRing, placeFrame, useInherited, useOutlines, type OutlinesView } from '../../maps/placeOutlines'
 import { ELEMENT_LABEL } from '../../plotElements'
 import { fieldGroups, isScrapField, textOf, valuesIn } from '../../plotFields'
 import { WorldConsole } from '../../plotParts'
@@ -56,7 +56,17 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
 
   const set = useMemo(() => setHere(w.outlineNodes, byId), [w.outlineNodes, byId])
   const byMap = useMemo(() => new Map(settingPlaces(w.plotNodes).filter(n => n.mapId).map(n => [n.mapId!, n])), [w.plotNodes])
-  const places = useMemo<ViewerPlace[]>(() => (doc ? placesOn(doc, byMap, byId, set, outlines) : []), [doc, byMap, byId, set, outlines])
+  // What the map takes from the map it is inside (ST5): the places beside it are on it too, faint outside its outline.
+  const inherited = useInherited(projectId, doc)
+  const places = useMemo<ViewerPlace[]>(() => {
+    if (!doc) return []
+    const here = placesOn(doc, byMap, byId, set, outlines)
+    const beside = (inherited?.siblings ?? []).flatMap(sib => {
+      const place = byMap.get(sib.mapId)
+      return place ? [{ id: place.id, title: nodeLabel(place), shape: sib.shape, hue: accentColorCss(shownPlaceHue(place, byId)), scenes: set.get(place.id)?.length ?? 0, inner: [], neighbour: true }] : []
+    })
+    return [...here, ...beside]
+  }, [doc, byMap, byId, set, outlines, inherited])
   const placeById = useMemo(() => new Map(places.map(p => [p.id, p])), [places])
   // The items kept at each place at the end of the story (an item's place is its outline on this map: "place:<map>/<shape>").
   const { items } = useItemStore(projectId)
@@ -95,7 +105,7 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
             : !doc ? <p className="bkNote">Opening the map…</p>
             : (
               <MapViewer
-                doc={doc} biomes={biomes} places={places}
+                doc={doc} biomes={biomes} places={places} inherited={inherited}
                 popup={p => (pins.includes(p.id) ? null : popup(p, false))}
                 onOpen={id => onPick(id)} onMenu={id => openDrawer(id ?? node.id)}
               />
@@ -129,7 +139,8 @@ export function placesOn(doc: MapDoc, byMap: Map<string, PlotNode>, byId: Map<st
     const own = outlines.byMap.get(shape.outlineOf!)
     const inner: Array<Array<[number, number]>> = []
     if (own && own.outlines.length > 0) {
-      const f = placeFrame(shape, own.width, own.height)
+      // Where its map is pinned (ST5), else fitted into its outline.
+      const f = own.frame ? { x0: own.frame.x, y0: own.frame.y, k: own.frame.scale } : placeFrame(shape, own.width, own.height)
       for (const o of own.outlines) inner.push(outlineRing(o).ring.map(([x, y]) => [f.x0 + x * f.k, f.y0 + y * f.k]))
     }
     out.push({ id: place.id, title: nodeLabel(place), shape, hue: accentColorCss(shownPlaceHue(place, byId)), scenes: set.get(place.id)?.length ?? 0, inner })
