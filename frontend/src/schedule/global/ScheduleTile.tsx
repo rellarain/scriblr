@@ -133,7 +133,9 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   }, [])
   useEffect(() => { for (const [id, plan] of Object.entries(data.plans)) if (plan.items.some(i => i.kind === 'goal')) needFacts(id) }, [data.plans, needFacts])
   const goalFacts = useMemo(() => Object.fromEntries(Object.entries(facts).filter(([, f]) => f).map(([id, f]) => [id, f!.facts])), [facts])
-  const board = useMemo(() => buildBoard({ today, projects: all, plans: data.plans, writer: data.writer, facts: goalFacts }), [today, all, data.plans, data.writer, goalFacts])
+  // Where only roles are shown (the Reader's and Learning's Schedule), the writer's own items are not.
+  const writer = useMemo(() => (extra?.onlyRoles && data.writer ? { ...data.writer, own: { items: [], occurrences: [] } } : data.writer), [extra?.onlyRoles, data.writer])
+  const board = useMemo(() => buildBoard({ today, projects: all, plans: data.plans, writer, facts: goalFacts }), [today, all, data.plans, writer, goalFacts])
   // The activity log's days, read once something asks for them (an opened routine's activity, Wrap up, the review).
   const [activity, setActivity] = useState<Record<string, Record<string, FacetTotals>>>({})
   const askedActivity = useRef(false)
@@ -155,7 +157,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
     return by
   }, [board, thisWeek, today])
   const pledge = data.writer?.pledge ?? null
-  const meter = pledge ? meterOf(pledge, used) : null
+  const meter = pledge && !extra?.onlyRoles ? meterOf(pledge, used) : null
 
   // The weekly review comes by itself on the day the week starts, once.
   useEffect(() => {
@@ -175,7 +177,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   const [prevLabel, nextLabel] = view === 'week' ? ['The week before', 'The week after'] : view === 'day' ? ['The day before', 'The day after'] : ['The month before', 'The month after']
 
   // ---- making and changing
-  const home = open ?? scope[0]?.id ?? OWN
+  const home = open ?? scope[0]?.id ?? (extra?.onlyRoles ? extra.refs.find(r => extra.makeIn(r.id))?.id : undefined) ?? OWN
   const placeFloat = (x: number, y: number): CSSProperties => {
     const box = bodyRef.current?.getBoundingClientRect()
     if (!box) return { left: 8, top: 8 }
@@ -296,10 +298,10 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
           {data.status !== 'loading' && isSched && view === 'month' && (
             <MonthGrid anchor={anchor} board={board} onOpen={e => { setCreator(null); setFloat(null); setOpened({ key: e.key, day: e.day }) }} onDay={d => { setView('day'); setAnchor(d) }} />
           )}
-          {data.status !== 'loading' && !isSched && <FocusTimeline board={board} axis={tall ? 'y' : 'x'} data={data} today={today} showOwn={!open} facts={facts} needFacts={needFacts} say={setToast} />}
+          {data.status !== 'loading' && !isSched && <FocusTimeline board={board} axis={tall ? 'y' : 'x'} data={data} today={today} showOwn={!open && !extra?.onlyRoles} facts={facts} needFacts={needFacts} say={setToast} />}
 
           {creator && data.writer && (
-            <Creator at={creator.at} style={creator.style} projects={extra ? all.filter(p => extra.makeIn(p.id)) : scope} plans={data.plans} library={data.writer.library} board={board} home={home} onMake={made} onClose={() => setCreator(null)} />
+            <Creator at={creator.at} style={creator.style} projects={extra ? all.filter(p => extra.makeIn(p.id)) : scope} plans={data.plans} library={data.writer.library} board={board} home={home} own={!extra?.onlyRoles} onMake={made} onClose={() => setCreator(null)} />
           )}
           {entry && (
             <ItemFloat entry={entry} board={board} style={{ right: 8, top: 8, width: 340 }} onStep={k => onStep(entry, k)} onDone={d => onDone(entry, d)} onSkip={s => onSkip(entry, s)} onClose={() => setOpened(null)}

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { emptyItem, type SchedulePlan } from '../../api/scheduleApi'
 import { buildBoard } from './board'
 import type { Entry, RoleBlock } from '../roleCalendar'
-import { blocksFrom, repeatOf, recurrenceOf, roleId, roleOf, rolePlan, roleRef } from './rolePlans'
+import { blocksFrom, coursePhases, readingPhase, repeatOf, recurrenceOf, roleId, roleOf, rolePlan, roleRef } from './rolePlans'
+import type { Holding } from '../../api/reader'
+import type { TrainingContent, TrainingProgress } from '../../api/types'
 
 const TODAY = '2027-01-13' // a Wednesday
 const block = (over: Partial<RoleBlock>): RoleBlock => ({
@@ -92,5 +94,38 @@ describe('the roles on the global Schedule', () => {
     expect(repeatOf({ kind: 'interval', every: 3, unit: 'day', days: [], rangeMax: null, anchor: '2027-01-04', until: null }, '2027-01-04')).toMatchObject({ type: 'irregular', every: 3, unit: 'day' })
     expect(recurrenceOf(repeatOf(weekly([1, 3]), '2027-01-05'), '2027-01-05')).toMatchObject({ kind: 'weekly', days: [1, 3], anchor: '2027-01-05' })
     expect(recurrenceOf(null, '2027-01-05')).toBeNull()
+  })
+})
+
+const lesson = (id: string) => ({ id, title: `Lesson ${id}`, articles: [] })
+const CONTENT = {
+  curricula: [],
+  courses: [
+    { id: 'scenes', title: 'Scene goals', description: 'Why a scene', hue: 140, requires: [], waitHours: 0, covers: {}, projects: [], exams: [],
+      modules: [{ id: 'm1', title: 'Wants', lessons: [lesson('l1'), lesson('l2')] }, { id: 'm2', title: 'Turns', lessons: [lesson('l3')] }] },
+    { id: 'other', title: 'Not enrolled', description: '', hue: null, requires: [], waitHours: 0, covers: {}, projects: [], exams: [], modules: [] },
+  ],
+} as unknown as TrainingContent
+const PROGRESS = { enrolled: { scenes: '2027-01-04T09:00:00Z' }, completed: { l1: '2027-01-06T10:00:00Z', l2: '2027-01-08T10:00:00Z', m1: '2027-01-08T10:00:00Z' } } as unknown as TrainingProgress
+
+describe('courses and books as phases (GS11)', () => {
+  it('makes a course a phase from its enrolment, its modules milestones and its lessons a checklist each', () => {
+    const { phases, items } = coursePhases(CONTENT, PROGRESS, TODAY, () => 20)
+    expect(phases.map(p => [p.id, p.title, p.start, p.done, p.deadline.kind, p.deadline.date])).toEqual([['SG', 'Scene goals', '2027-01-04', null, 'loose', '2027-01-20']])
+    expect(phases[0].milestones.map(m => [m.n, m.title, m.reached])).toEqual([[1, 'Wants', '2027-01-08'], [2, 'Turns', null]])
+    expect(items.map(i => [i.id, i.kind, i.phaseId, i.done, i.steps.map(st => st.done)])).toEqual([
+      ['course:scenes:m1', 'checklist', 'SG', '2027-01-08', [true, true]], ['course:scenes:m2', 'checklist', 'SG', null, [false]],
+    ])
+    const plan = rolePlan('learning', [], [], { phases, items })
+    expect(plan.phases[0].laneId).toBe('learning')
+    expect(plan.items.every(i => i.laneId === 'learning')).toBe(true)
+  })
+
+  it('makes the books being read a reading plan, with the pace in its description', () => {
+    const holding = (id: string, over: Partial<Holding>): Holding => ({ id, bookId: id, kind: 'owned', status: 'active', startedAt: '2027-01-02T00:00:00Z', dueAt: null, endedAt: null, credits: 0, opened: true, openedAt: '2027-01-03T00:00:00Z', lentTo: null, lentUntil: null, ...over })
+    const got = readingPhase([holding('salt', {}), holding('glass', { kind: 'borrowed', dueAt: '2027-02-01T00:00:00Z', openedAt: '2027-01-05T00:00:00Z' }), holding('shut', { opened: false })], id => id.toUpperCase(), { pagesPerDay: 20, minutesPerDay: 30 }, TODAY)
+    expect(got.phases).toMatchObject([{ id: 'RN', title: 'Reading now', start: '2027-01-03', description: 'Your pace: 20 pages or 30 minutes a day.', deadline: { kind: 'loose', date: '2027-02-01' } }])
+    expect(got.items.map(i => [i.id, i.title, i.notes])).toEqual([['book:salt', 'SALT', 'Yours'], ['book:glass', 'GLASS', 'Borrowed, due back 2027-02-01']])
+    expect(readingPhase([], id => id, { pagesPerDay: 20 }, TODAY)).toEqual({ phases: [], items: [] })
   })
 })

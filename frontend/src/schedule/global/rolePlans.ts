@@ -4,7 +4,10 @@
 // Project Plan item's start and due days). The helper weeks and what falls due are read here, not changed. A change made on the Schedule to a role's
 // plan goes back to its blocks (`blocksFrom`). Pure.
 
-import { emptyItem, emptyPlan, emptyRepeat, type Item, type Occurrence, type Repeat, type SchedulePlan } from '../../api/scheduleApi'
+import { emptyItem, emptyPhase, emptyPlan, emptyRepeat, type Item, type Milestone, type Occurrence, type Phase, type Repeat, type SchedulePlan } from '../../api/scheduleApi'
+import type { Holding } from '../../api/reader'
+import type { TrainingContent, TrainingProgress } from '../../api/types'
+import { recertBy } from '../../assets/Interfaces/learning/learningPlan'
 import type { Recurrence } from '../../lib/facets'
 import { addDays, weekdayOf } from '../../lib/schedule/dates'
 import { ROLE_HUES } from '../../theme/zoneLooks'
@@ -16,7 +19,7 @@ export const roleId = (role: RoleKey): string => `${ROLE_PREFIX}${role}`
 export const roleOf = (id: string): RoleKey | null => (id.startsWith(ROLE_PREFIX) ? (id.slice(ROLE_PREFIX.length) as RoleKey) : null)
 export const roleRef = (role: RoleKey): ProjectRef => ({ id: roleId(role), title: ROLE_LABEL[role], hue: ROLE_HUES[role] })
 /** What is only read here (helper time, what falls due): its id starts so. */
-export const readOnlyItem = (id: string): boolean => id.startsWith('due:') || id.startsWith('helper:')
+export const readOnlyItem = (id: string): boolean => id.startsWith('due:') || id.startsWith('helper:') || id.startsWith('course:') || id.startsWith('book:')
 const OWN_KINDS: CalendarRole[] = ['reading', 'learning', 'admin']
 export const hasOwnBlocks = (role: RoleKey): role is CalendarRole => (OWN_KINDS as RoleKey[]).includes(role)
 const DEFAULT_KIND: Record<CalendarRole, BlockKind> = { reading: 'session', learning: 'study', admin: 'block' }
@@ -82,16 +85,89 @@ function entryItem(e: Entry): Item {
   }
 }
 
-/** A role's plan: one lane, the role's own blocks (a repeating block a routine, a one-off a task, a deadline a task for the whole day), and what
- * is only read (helper time, what falls due) as tasks. */
-export function rolePlan(role: RoleKey, blocks: RoleBlock[], read: Entry[] = []): SchedulePlan {
+/** What a role's plan holds besides its blocks and entries: phases worked out elsewhere (Learning's courses, the Reader's books), with their items. */
+export interface RolePhases { phases: Phase[]; items: Item[] }
+const NO_PHASES: RolePhases = { phases: [], items: [] }
+
+/** A role's plan: one lane, the role's own blocks (a repeating block a routine, a one-off a task, a deadline a task for the whole day), what
+ * is only read (helper time, what falls due) as tasks, and its phases (read only too). */
+export function rolePlan(role: RoleKey, blocks: RoleBlock[], read: Entry[] = [], phased: RolePhases = NO_PHASES): SchedulePlan {
   const mine = blocks.filter(b => b.role === role)
   return {
     ...emptyPlan(),
     lanes: [{ id: role, title: ROLE_LABEL[role], hue: ROLE_HUES[role], separate: true, order: 0 }],
-    items: [...mine.map(blockItem), ...read.filter(e => e.role === role).map(entryItem)],
+    phases: phased.phases.map(p => ({ ...p, laneId: role })),
+    items: [...mine.map(blockItem), ...read.filter(e => e.role === role).map(entryItem), ...phased.items.map(i => ({ ...i, laneId: role }))],
     occurrences: mine.flatMap(blockOccurrences),
   }
+}
+
+const dayOf = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null)
+const phaseIdFor = (title: string, taken: Set<string>) => {
+  const letters = (title.match(/[A-Za-z]+/g) ?? ['C']).map(w => w[0].toUpperCase()).join('').slice(0, 2) || 'C'
+  let id = letters.length > 1 ? letters : `${letters}O`
+  for (let k = 0; taken.has(id); k += 1) id = `${letters[0]}${String.fromCharCode(65 + (k % 26))}${k >= 26 ? String.fromCharCode(65 + Math.floor(k / 26) - 1) : ''}`.slice(0, 3)
+  taken.add(id)
+  return id
+}
+
+/** Learning's courses as phases (docs/requirements/schedule-v1.md, Reading and learning; roadmap GS11): each course enrolled in, from the day
+ * it was, its modules as milestones (reached when each is complete) and each module a checklist of its lessons. A course not yet complete ends,
+ * by estimate, after half an hour of study a day for what is left (a staff course by the day it is to be recertified, when that is sooner). */
+export function coursePhases(content: TrainingContent, progress: TrainingProgress, today: string, minutesLeft: (courseId: string) => number = () => 0): RolePhases {
+  const taken = new Set<string>()
+  const phases: Phase[] = []
+  const items: Item[] = []
+  const completed = progress.completed ?? {}
+  for (const course of content.courses ?? []) {
+    const enrolled = dayOf(progress.enrolled?.[course.id])
+    if (!enrolled) continue
+    const id = phaseIdFor(course.title, taken)
+    const done = dayOf(completed[course.id])
+    const milestones: Milestone[] = (course.modules.length ? course.modules : [{ id: course.id, title: 'Complete' }]).map((m, k) => ({
+      n: k + 1, title: m.title || `Module ${k + 1}`, at: null, date: null, locked: false, reached: dayOf(completed[m.id]), conditions: [],
+    }))
+    const recert = recertBy(course, progress)
+    const left = Math.max(7, Math.ceil(minutesLeft(course.id) / 30))
+    let end = addDays(today < enrolled ? enrolled : today, left)
+    const by = recert ? recert.toISOString().slice(0, 10) : null
+    if (by && by < end && by >= today) end = by
+    phases.push({
+      ...emptyPhase(id, course.title), description: course.description, hue: course.hue, start: enrolled, done,
+      deadline: done ? { kind: 'free', date: null, review: null } : by && end === by ? { kind: 'strict', date: by, review: null } : { kind: 'loose', date: end, review: null },
+      milestones,
+    })
+    course.modules.forEach((m, k) => {
+      if (!m.lessons.length) return
+      items.push({
+        ...emptyItem(`course:${course.id}:${m.id}`, 'checklist', m.title || `Module ${k + 1}`), phaseId: id, at: [k / Math.max(1, course.modules.length), (k + 1) / Math.max(1, course.modules.length)],
+        done: dayOf(completed[m.id]),
+        steps: m.lessons.map(l => ({ id: l.id, text: l.title, done: l.id in completed, doneOn: dayOf(completed[l.id]), date: null, time: null, estimateMinutes: null })),
+      })
+    })
+  }
+  return { phases, items }
+}
+
+/** The Reader's books being read as a reading plan (roadmap GS11): one phase, *Reading now*, from the first of them to the day the last borrowed
+ * one is due back (else a month on), each book a task in it, and the pace, the reader's goal of pages or minutes a day, said in its description. */
+export function readingPhase(holdings: Holding[], titleOf: (bookId: string) => string, goal: { pagesPerDay: number; minutesPerDay?: number }, today: string): RolePhases {
+  const reading = holdings.filter(h => h.status === 'active' && h.opened)
+  if (!reading.length) return NO_PHASES
+  const start = reading.map(h => dayOf(h.openedAt ?? h.startedAt)!).sort()[0]
+  const dues = reading.map(h => dayOf(h.dueAt)).filter((d): d is string => !!d).sort()
+  const end = dues[dues.length - 1] ?? addDays(today, 30)
+  const pace = [goal.pagesPerDay ? `${goal.pagesPerDay} pages` : '', goal.minutesPerDay ? `${goal.minutesPerDay} minutes` : ''].filter(Boolean).join(' or ')
+  const phase: Phase = {
+    ...emptyPhase('RN', 'Reading now'), start, description: pace ? `Your pace: ${pace} a day.` : '',
+    deadline: dues.length ? { kind: 'loose', date: end, review: null } : { kind: 'free', date: null, review: null },
+    milestones: [{ n: 1, title: 'Read', at: null, date: null, locked: false, reached: null, conditions: [] }],
+  }
+  const items = reading.map((h, k) => ({
+    ...emptyItem(`book:${h.id}`, 'task', titleOf(h.bookId)), phaseId: 'RN', at: [k / reading.length, (k + 1) / reading.length] as [number, number],
+    notes: h.dueAt ? `Borrowed, due back ${dayOf(h.dueAt)}` : 'Yours',
+  }))
+  return { phases: [phase], items }
 }
 
 const occKey = (o: Occurrence) => `${o.status}|${o.movedTo ?? ''}|${o.time ? `${o.time.start}-${o.time.end}` : ''}`

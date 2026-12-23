@@ -676,7 +676,9 @@ last row, like Claude Code's own resizable panes). The shared system is `fronten
   `ShellDrawer.tsx`, UUI or the Schedule, one at a time. The Schedule drawer and UUI's Schedule console are the global Schedule's tile with
   a lane for each role (`schedule/global/RoleScheduleTile.tsx`; GS10): writing is the projects' plans and the writer's own items; reading,
   learning and admin are the user's own blocks (`calendar.json`, made with the creator, a time of one done kept in its `done`), worked into
-  plans and back by `rolePlans.ts`; helper time and what falls due are shown, not changed. The account's old planner
+  plans and back by `rolePlans.ts`; helper time and what falls due are shown, not changed. The Reader's Nook and Learning's Desk have the same
+  tile with their one role (GS11): Learning's courses enrolled in are phases (modules as milestones, a module's lessons a checklist) and the
+  books being read a *Reading now* phase with the reader's pace; both are read, not changed, there. The account's old planner
   (`scriblr.writer.planner.account`) is taken into the writer's own items once, when the writer's schedule is first read.
 
 ### One pointer drag for lists (`frontend/src/lib/pointerDrag.ts`)

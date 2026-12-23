@@ -5,11 +5,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api/client'
 import { PROJECTS_CHANGED } from '../../api/projectsApi'
 import type { SchedulePlan } from '../../api/scheduleApi'
+import { loadLearning, useLearning } from '../../assets/Interfaces/learning/learningStore'
+import { courseProgress } from '../../assets/Interfaces/learning/learningContent'
+import { getKv } from '../../settings/settingsStore'
 import { saveBlocks } from '../calendarStore'
 import { helperEntries, planEntries, readingDues, type Entry, type RoleKey } from '../roleCalendar'
 import { useRoleSources } from '../useRoleSources'
 import { OWN_HUE, buildBoard, type ProjectRef } from './board'
-import { blocksFrom, hasOwnBlocks, roleId, roleOf, rolePlan, roleRef } from './rolePlans'
+import { blocksFrom, coursePhases, hasOwnBlocks, readingPhase, roleId, roleOf, rolePlan, roleRef, type RolePhases } from './rolePlans'
 import { SCHEDULE_SAVED, useScheduleData } from './useScheduleData'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -42,9 +45,13 @@ export interface ExtraPlans {
   setPlan: (id: string, change: (plan: SchedulePlan) => SchedulePlan) => string | null
   /** The refs something new can be made in (the helper's time is set in the Helper's settings). */
   makeIn: (id: string) => boolean
+  /** Only roles, no writing: the writer's own items and the pledge are not shown (the Reader's and Learning's Schedule). */
+  onlyRoles: boolean
 }
 
 const HELPER_SAYS = 'Helper time is set in the Helper\u2019s settings, within the Office\u2019s allotment.'
+const PHASES_SAY = 'A course\u2019s dates come from Learning, and the books being read from the Reader: they are not changed here.'
+const READER_GOALS = { pagesPerDay: 20, minutesPerDay: 30 }
 
 export function useRolePlans(roles: RoleKey[]): ExtraPlans {
   const others = useMemo(() => roles.filter(r => r !== 'writing'), [roles])
@@ -59,7 +66,28 @@ export function useRolePlans(roles: RoleKey[]): ExtraPlans {
     if (others.includes('admin') && plan.view?.items) out.push(...planEntries(plan.view.items, plan.view.me, from, to))
     return out
   }, [others, me, reader, plan, today])
-  const plans = useMemo(() => Object.fromEntries(others.map(r => [roleId(r), rolePlan(r, calendar.blocks, read)])), [others, calendar.blocks, read])
+  // Learning's courses and the Reader's books being read, as phases (GS11).
+  const learning = useLearning()
+  const wantsLearning = others.includes('learning')
+  useEffect(() => { if (wantsLearning) void loadLearning() }, [wantsLearning])
+  const phased = useMemo<Partial<Record<RoleKey, RolePhases>>>(() => {
+    const out: Partial<Record<RoleKey, RolePhases>> = {}
+    const t = learning.training
+    if (wantsLearning && t && Array.isArray(t.content?.courses) && t.progress) {
+      out.learning = coursePhases(t.content, t.progress, today, id => {
+        const c = t.content.courses.find(x => x.id === id)
+        if (!c) return 0
+        const p = courseProgress(c, t.progress)
+        return (p.lessons - p.lessonsDone) * 20
+      })
+    }
+    if (others.includes('reading') && reader.reader?.holdings) {
+      const goals = { ...READER_GOALS, ...(getKv<{ pagesPerDay: number; minutesPerDay?: number }>('scriblr.reader.goals') ?? {}) }
+      out.reading = readingPhase(reader.reader.holdings, id => reader.bookById(id)?.title ?? 'A book', goals, today)
+    }
+    return out
+  }, [learning.training, wantsLearning, others, reader, today])
+  const plans = useMemo(() => Object.fromEntries(others.map(r => [roleId(r), rolePlan(r, calendar.blocks, read, phased[r])])), [others, calendar.blocks, read, phased])
   const refs = useMemo(() => others.map(roleRef), [others])
   const setPlan = useCallback((id: string, change: (p: SchedulePlan) => SchedulePlan): string | null => {
     const role = roleOf(id)
@@ -68,11 +96,13 @@ export function useRolePlans(roles: RoleKey[]): ExtraPlans {
     if (!hasOwnBlocks(role)) return role === 'helper' ? HELPER_SAYS : null
     const after = change(before)
     if (after === before) return null
+    if (JSON.stringify(after.phases) !== JSON.stringify(before.phases)) return PHASES_SAY
     void saveBlocks(blocksFrom(role, calendar.blocks, before, after, () => `blk-${Math.random().toString(36).slice(2, 10)}`, localToday()))
     return null
   }, [plans, calendar.blocks])
   const makeIn = useCallback((id: string) => { const r = roleOf(id); return !r || hasOwnBlocks(r) }, [])
-  return useMemo(() => ({ refs, plans, setPlan, makeIn }), [refs, plans, setPlan, makeIn])
+  const onlyRoles = !roles.includes('writing')
+  return useMemo(() => ({ refs, plans, setPlan, makeIn, onlyRoles }), [refs, plans, setPlan, makeIn, onlyRoles])
 }
 
 /** Every project's plan, the writer's own items and the roles, on one board for `today`; read again when the Schedule saves or the projects change. */

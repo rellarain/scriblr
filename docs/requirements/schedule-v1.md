@@ -285,6 +285,11 @@ Three rounds of questions after the mockup was approved. What it settled, beside
 - **The strip** is a 22px line under the bar: *Now* and what is on, until when; *Next* and what comes next today, at what time and how soon; across every role.
 - **The account's old planner** goes into the writer's own items once, when the writer's schedule is first read; the planner itself is kept.
 
+**Settled while building** (GS11, 2026-12-23):
+- **The Reader's and Learning's Schedule** are the same tile with their one role's lane; the writer's own items and the pledge are not shown there.
+- **A course is a phase** worked out from Learning: from the day of enrolment; its modules are its milestones, reached as each is complete; each module is a checklist of its lessons. An unfinished course ends by estimate, at half an hour of study a day for the lessons left (twenty minutes each), or by the day a staff course is to be recertified when that is sooner. It is read, not changed, on the Schedule.
+- **The reading plan is a phase** worked out from the Reader: *Reading now*, the books opened and not finished as its items, from the first opened to the last one due back (a month on when none is borrowed), with the reader's goal of pages or minutes a day as its pace. Reading plans of the reader's own making are not built yet.
+
 **Settled while drawing the new pieces** (2026-12-21, approved with the mockup's new row):
 - **The banner:** each lane is a column in a wide tile (a row in a tall one) with its name, and at the writer level its project's, kept in view. A phase is a band with its id at its start; a process, checklist or routine is a card with its tasks as **12px squares** in it, a task on its own a square; a week too full for its cards shows **+n**; a lane on its own, with no phases, is one faint band the whole time.
 - **Sharing a milestone:** dragged **along** the timeline, a milestone moves; dragged **sideways** onto a phase in the next lane of the same project, it is shared. It is drawn once, across both lanes, and the phase that ends at it says *Ends at DR01* in its head. The phase's editor offers the same choice (*Ends at a milestone shared with another lane*). A milestone already reached, one in the same lane, or one that would make a loop cannot be shared.

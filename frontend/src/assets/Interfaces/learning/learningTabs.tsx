@@ -5,6 +5,8 @@ import {
 import type { TrainingArticle, TrainingCourse, TrainingLesson, TrainingModule } from '../../../api/types'
 import ThemeSettingsPanel from '../../../theme/ThemeSettingsPanel'
 import RoleSchedule from '../../../schedule/RoleSchedule'
+import RoleScheduleTile from '../../../schedule/global/RoleScheduleTile'
+import { SCHEDULE_V2 } from '../../../features'
 import HelpTile from '../../../components/help/HelpTile'
 import Markup from '../../../components/markup/Markup'
 import { HELP_TARGETS } from '../../../channels/helpTargets'
@@ -148,7 +150,7 @@ export function deskTabs(t: LearningState): LevelTab[] {
       ),
     },
     // Schedule (UUI U5): study sessions and deadlines, on the Schedule console every interface shares.
-    { id: 'schedule', label: 'Schedule', Icon: CalendarIcon, render: () => <RoleSchedule roles={['learning']} label="Learning" /> },
+    { id: 'schedule', label: 'Schedule', Icon: CalendarIcon, render: () => (SCHEDULE_V2 ? <RoleScheduleTile roles={['learning']} label="Learning" /> : <RoleSchedule roles={['learning']} label="Learning" />) },
     { id: 'settings', label: 'Settings', Icon: GearIcon, band: 'settings', surface: true, render: () => <ThemeSettingsPanel /> },
     { id: 'help', label: 'Help', Icon: HelpIcon, band: 'help', render: () => <HelpTile target={HELP_TARGETS.learningDesk} fallback={DESK_HELP} /> },
   ]

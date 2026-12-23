@@ -18,6 +18,8 @@ interface Props {
   board: Board
   /** Where a new item belongs at first: the open project, else the first. */
   home: string
+  /** The writer's own items can be chosen (not where only roles are shown). */
+  own?: boolean
   onMake: (target: string, item: Item, keep: LibraryEntry | null) => void
   onClose: () => void
 }
@@ -40,7 +42,7 @@ const toMinutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 
 // The creator (docs/requirements/schedule-v1.md, Making things): opened by dragging across time, or the + in the tile's head. The kind first, then
 // its form: a template from the library, its title and time, how it repeats, and where it belongs (a project and its phase, or a lane with no
 // phase; or the writer's own).
-export default function Creator({ at, style, projects, plans, library, board, home, onMake, onClose }: Props) {
+export default function Creator({ at, style, projects, plans, library, board, home, own = true, onMake, onClose }: Props) {
   const [kind, setKind] = useState<ItemKind | null>(null)
   const [tpl, setTpl] = useState('')
   const [title, setTitle] = useState('')
@@ -218,7 +220,7 @@ export default function Creator({ at, style, projects, plans, library, board, ho
           <div className="sgFld"><span>Belongs to</span>
             <div className="sgWrap">
               {projects.map(p => <button key={p.id} type="button" className="sgBtn" aria-pressed={owner === p.id} onClick={() => { setOwner(p.id); setPhaseId(running(p.id)) }}>{p.title}</button>)}
-              <button type="button" className="sgBtn" aria-pressed={owner === OWN} onClick={() => { setOwner(OWN); setPhaseId(null) }}>Yours, every project</button>
+              {own && <button type="button" className="sgBtn" aria-pressed={owner === OWN} onClick={() => { setOwner(OWN); setPhaseId(null) }}>Yours, every project</button>}
             </div>
           </div>
           {owner !== OWN && !roleOf(owner) && <div className="sgFld"><span>Phase</span>
