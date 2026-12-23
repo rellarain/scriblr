@@ -11,7 +11,7 @@ import { templatePoints } from './mapTemplates'
 export const SEED_VERSION = 3
 
 export const LAND_LEVELS: MapLevel[] = ['planetary', 'continental', 'national', 'regional', 'local']
-export const SPACE_LEVELS: MapLevel[] = ['intergalactic', 'galactic']
+export const SPACE_LEVELS: MapLevel[] = ['dimensional', 'intergalactic', 'galactic']
 export const BUILDING_LEVELS: MapLevel[] = ['local', 'architectural', 'interior']
 
 interface XY { x: number; y: number }

@@ -7,7 +7,7 @@ from ..models import CreateProjectRequest, ProjectOverview, ProjectShelf, Projec
 from ..storage import account_store, book_progress, facet_activity, plot_elements, project_templates
 from ..storage import project_store as store
 from ..storage import settings_log
-from ..storage.schema import ProjectIndex, SettingsLogEntry, drop_dangling_links, utcnow
+from ..storage.schema import ProjectIndex, ProjectSettings, SettingsLogEntry, drop_dangling_links, utcnow
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -127,6 +127,10 @@ def update_project(
             index.settings.smartTyping = body.smartTyping
         if body.spelling is not None:
             index.settings.spelling = body.spelling
+        if body.settingLevels is not None:
+            index.settings.settingLevels = ProjectSettings(settingLevels=body.settingLevels).settingLevels
+        if body.settingLevelHues is not None:
+            index.settings.settingLevelHues = ProjectSettings(settingLevelHues=body.settingLevelHues).settingLevelHues
         after = {
             "timeSystems": [t.model_dump(mode="json") for t in index.settings.timeSystems],
             "themeHue": index.settings.themeHue,

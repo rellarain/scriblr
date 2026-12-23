@@ -1,8 +1,10 @@
 # Project settings
 
-Everything about a project on one page, in its tile: Details, Outline levels, Places to sort (only while there are any), Plan, Draft formatting, Time systems, Analytics, History, Export, Delete. The same at every width: side-by-side sections go one under the other when it is narrow.
+Everything about a project on one page, in its tile: Details, Outline levels, Setting levels, Plan, Draft formatting, Time systems, Analytics, History, Export, Delete. The same at every width: side-by-side sections go one under the other when it is narrow.
 
-Code: `writer/bookcase/settings/`: `SettingsTile.tsx` (the page), `Levels.tsx`, `PlacesToSort.tsx`, `parts.tsx`, `settings.scss`.
+Code: `writer/bookcase/settings/`: `SettingsTile.tsx` (the page), `Levels.tsx`, `SettingLevels.tsx`, `parts.tsx`, `settings.scss`.
+
+**Setting levels** (ST3): the ten levels of the Setting element, dimensional down to interior, each a switch (a level a place is at is locked on: `LockIcon`), its name, how many places are at it (or what it holds), and a **swatch** of the colour a new place of it starts with (`.bkSwatch`, the level fill at the quietest tier), which opens a hue slider with Inherit (the level's usual hue). Places to sort is gone: the upgrade to file version 14 links every name to a place. (`Plan.tsx` and `Passes.tsx` are the plan as it was, shown only while the global Schedule is switched off.)
 
 ## Anatomy
 

@@ -22,7 +22,7 @@ const OUTLINE = [
   outlineNode('b1', 'book', null, 'Low Water'), outlineNode('c1', 'chapter', 'b1', 'The vault'), on(outlineNode('s1', 'scene', 'c1', 'The door'), { location: 'The old pier' }), on(outlineNode('s2', 'scene', 'c1', 'The way down', 1), { location: 'The old pier' }), free('f1', 's1'), free('f2', 's2'),
 ]
 const JOINED = [outlineNode('b1', 'book', null, 'Low Water'), on(outlineNode('c1', 'chapter', 'b1', 'The vault'), { synopsis: 'Scenes: The door, The way down.' }), free('whole', 'c1')]
-const PLOT = [on(plotNode('places', 'category', null, 'Places', { element: 'setting' }) as never, {}) as never, plotNode('yard', 'plotline', 'places', 'The yard')]
+const PLOT = [plotNode('yard', 'place', null, 'The yard', { element: 'setting', level: 'local', mapId: 'm-yard' })]
 const PLAN: Planner = {
   ...emptyPlanner(), phases: [newPhase('ph', 'Outlining', { start: addDays(today, -5), end: addDays(today, 5), status: 'active' })], checklists: [newChecklist('l1', 'Chapters', { phaseId: 'ph' })],
   items: [newTask('i1', 'The north canal', today, { listId: 'l1', dueDate: addDays(today, 2) }), newTask('i2', 'The tides', today, { listId: 'l1', doneOn: today })],
@@ -111,18 +111,19 @@ describe('Project settings', () => {
     expect(part('Outline levels').getByRole('switch', { name: 'Acts: switch off' })).toBeTruthy()
   })
 
-  it('sorts the places that were typed: linked to one, made into one, or let go', async () => {
+  it('has the Setting levels: a level a place is at stays on, another switches off, and each has the colour a new place starts with', async () => {
     const { user } = await open()
-    const places = part('Places to sort')
-    expect(places.getByText(/scene 1: The door and 1 more/)).toBeTruthy()
-    await user.selectOptions(places.getByLabelText('Link The old pier to a place'), 'The yard')
-    expect(w.outlineNodes.filter(n => n.kind === 'scene').map(n => [n.location, n.placeIds])).toEqual([['', ['yard']], ['', ['yard']]])
+    // (Places to sort is gone: the upgrade to file version 14 links every typed name to a place, ST3.)
     expect(screen.queryByRole('region', { name: 'Places to sort' })).toBeNull()
-    act(() => w.updateOutlineNode('s1', { location: 'Customs house', placeIds: [] }))
-    await user.click(part('Places to sort').getByRole('button', { name: 'Make it a place' }))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Places to sort' })).toBeNull())
-    const made = w.plotNodes.find(n => n.title === 'Customs house')!
-    expect([made.parentId, made.mapId, w.outlineNodes.find(n => n.id === 's1')!.placeIds]).toEqual(['places', 'map1', [made.id]])
+    const levels = part('Setting levels')
+    expect(levels.getByText('1 place')).toBeTruthy()
+    expect(levels.getByTitle('A place is at this level')).toBeTruthy()
+    expect(levels.queryByRole('switch', { name: /^Local/ })).toBeNull()
+    await user.click(levels.getByRole('switch', { name: 'Dimensional: switch off' }))
+    await waitFor(() => expect(w.activeProject?.settings.settingLevels).toEqual(['intergalactic', 'galactic', 'planetary', 'continental', 'national', 'regional', 'local', 'architectural', 'interior']))
+    expect(levels.getByRole('switch', { name: 'Dimensional: switch on' })).toHaveAttribute('aria-checked', 'false')
+    await user.click(levels.getByRole('button', { name: 'Local colour' }))
+    expect(levels.getByRole('button', { name: 'Local colour' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('points to the plan, which is set up on the Schedule\u2019s timeline, and has no plan of its own', async () => {

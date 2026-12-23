@@ -51,6 +51,9 @@ class UpdateProjectRequest(BaseModel):
     draftFormat: Optional[PreviewFormat] = None
     smartTyping: Optional[bool] = None
     spelling: Optional[bool] = None
+    # The Setting element's levels in use and their hues (ST3), read as ProjectSettings reads them.
+    settingLevels: Optional[list[str]] = None
+    settingLevelHues: Optional[dict[str, int]] = None
 
     @field_validator("hueRange")
     @classmethod

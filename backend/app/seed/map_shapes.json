@@ -1067,6 +1067,7 @@
    "name": "Star",
    "category": "space",
    "levels": [
+    "dimensional",
     "intergalactic",
     "galactic"
    ],
@@ -1679,6 +1680,7 @@
    "name": "Comet",
    "category": "space",
    "levels": [
+    "dimensional",
     "intergalactic",
     "galactic"
    ],
@@ -1837,6 +1839,7 @@
    "name": "Ring",
    "category": "space",
    "levels": [
+    "dimensional",
     "intergalactic",
     "galactic"
    ],
@@ -2007,6 +2010,7 @@
    "name": "Asteroid belt",
    "category": "space",
    "levels": [
+    "dimensional",
     "intergalactic",
     "galactic"
    ],
@@ -2205,6 +2209,7 @@
    "name": "Nebula",
    "category": "space",
    "levels": [
+    "dimensional",
     "intergalactic",
     "galactic"
    ],
@@ -8883,6 +8888,89 @@
      }
     ],
     "holes": []
+   },
+   {
+    "style": "solid",
+    "color": null,
+    "width": 0.05,
+    "fill": null,
+    "opacity": 1,
+    "pattern": "solid",
+    "biome": "star_yellow",
+    "heightMode": "none",
+    "height": 0,
+    "profile": "plateau",
+    "slope": 0,
+    "rough": 0,
+    "id": "space:star",
+    "name": "Star",
+    "category": "space",
+    "levels": [
+     "intergalactic",
+     "galactic"
+    ],
+    "type": "biome",
+    "w": 2,
+    "h": 2,
+    "points": [
+     {
+      "x": 0.5,
+      "y": 0,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.8536,
+      "y": 0.1464,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 1,
+      "y": 0.5,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.8536,
+      "y": 0.8536,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.5,
+      "y": 1,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.1464,
+      "y": 0.8536,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0,
+      "y": 0.5,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.1464,
+      "y": 0.1464,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     }
+    ],
+    "holes": []
    }
   ],
   "space:planet": [
@@ -9060,6 +9148,539 @@
      }
     ],
     "holes": []
+   },
+   {
+    "style": "dotted",
+    "color": "#b48ce0",
+    "width": 0.06,
+    "fill": "#9a5fd0",
+    "opacity": 0.4,
+    "pattern": "glow",
+    "biome": null,
+    "heightMode": "none",
+    "height": 0,
+    "profile": "plateau",
+    "slope": 0,
+    "rough": 60,
+    "id": "space:nebula",
+    "name": "Nebula",
+    "category": "space",
+    "levels": [
+     "intergalactic",
+     "galactic"
+    ],
+    "type": "region",
+    "w": 14,
+    "h": 10,
+    "points": [
+     {
+      "x": 0.486,
+      "y": 0.14,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.76,
+      "y": 0.215,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.852,
+      "y": 0.394,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.898,
+      "y": 0.795,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.636,
+      "y": 0.9,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.389,
+      "y": 0.982,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.118,
+      "y": 0.712,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.138,
+      "y": 0.406,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.205,
+      "y": 0.134,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     }
+    ],
+    "holes": []
+   }
+  ],
+  "space:comet": [
+   {
+    "style": "halo",
+    "color": null,
+    "width": 0.05,
+    "fill": "#cfe8ff",
+    "opacity": 0.9,
+    "pattern": "solid",
+    "biome": null,
+    "heightMode": "none",
+    "height": 0,
+    "profile": "plateau",
+    "slope": 0,
+    "rough": 0,
+    "id": "space:comet",
+    "name": "Comet",
+    "category": "space",
+    "levels": [
+     "intergalactic",
+     "galactic"
+    ],
+    "type": "region",
+    "w": 3,
+    "h": 1,
+    "points": [
+     {
+      "x": 1,
+      "y": 0.5,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.84,
+      "y": 0.92,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.66,
+      "y": 0.62,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0,
+      "y": 0.5,
+      "smooth": false,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.66,
+      "y": 0.38,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.84,
+      "y": 0.08,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     }
+    ],
+    "holes": []
+   }
+  ],
+  "space:ring": [
+   {
+    "style": "halo",
+    "color": null,
+    "width": 0.05,
+    "fill": "#c9b48a",
+    "opacity": 0.85,
+    "pattern": "solid",
+    "biome": null,
+    "heightMode": "none",
+    "height": 0,
+    "profile": "plateau",
+    "slope": 0,
+    "rough": 0,
+    "id": "space:ring",
+    "name": "Ring",
+    "category": "space",
+    "levels": [
+     "intergalactic",
+     "galactic"
+    ],
+    "type": "region",
+    "w": 6,
+    "h": 2,
+    "points": [
+     {
+      "x": 0.5,
+      "y": 0,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.7939,
+      "y": 0.0955,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.9755,
+      "y": 0.3455,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.9755,
+      "y": 0.6545,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.7939,
+      "y": 0.9045,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.5,
+      "y": 1,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.2061,
+      "y": 0.9045,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.0245,
+      "y": 0.6545,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.0245,
+      "y": 0.3455,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.2061,
+      "y": 0.0955,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     }
+    ],
+    "holes": [
+     [
+      {
+       "x": 0.5,
+       "y": 0.2,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.7116,
+       "y": 0.2573,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.8424,
+       "y": 0.4073,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.8424,
+       "y": 0.5927,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.7116,
+       "y": 0.7427,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.5,
+       "y": 0.8,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.2884,
+       "y": 0.7427,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.1576,
+       "y": 0.5927,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.1576,
+       "y": 0.4073,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.2884,
+       "y": 0.2573,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      }
+     ]
+    ]
+   }
+  ],
+  "space:asteroid-belt": [
+   {
+    "style": "dotted",
+    "color": "#8a8273",
+    "width": 0.08,
+    "fill": "#8a8273",
+    "opacity": 0.35,
+    "pattern": "dots",
+    "biome": null,
+    "heightMode": "none",
+    "height": 0,
+    "profile": "plateau",
+    "slope": 0,
+    "rough": 30,
+    "id": "space:asteroid-belt",
+    "name": "Asteroid belt",
+    "category": "space",
+    "levels": [
+     "intergalactic",
+     "galactic"
+    ],
+    "type": "region",
+    "w": 20,
+    "h": 20,
+    "points": [
+     {
+      "x": 0.5,
+      "y": 0,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.75,
+      "y": 0.067,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.933,
+      "y": 0.25,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 1,
+      "y": 0.5,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.933,
+      "y": 0.75,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.75,
+      "y": 0.933,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.5,
+      "y": 1,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.25,
+      "y": 0.933,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.067,
+      "y": 0.75,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0,
+      "y": 0.5,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.067,
+      "y": 0.25,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     },
+     {
+      "x": 0.25,
+      "y": 0.067,
+      "smooth": true,
+      "hx": null,
+      "hy": null
+     }
+    ],
+    "holes": [
+     [
+      {
+       "x": 0.5,
+       "y": 0.08,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.71,
+       "y": 0.1363,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.8637,
+       "y": 0.29,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.92,
+       "y": 0.5,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.8637,
+       "y": 0.71,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.71,
+       "y": 0.8637,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.5,
+       "y": 0.92,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.29,
+       "y": 0.8637,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.1363,
+       "y": 0.71,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.08,
+       "y": 0.5,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.1363,
+       "y": 0.29,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      },
+      {
+       "x": 0.29,
+       "y": 0.1363,
+       "smooth": true,
+       "hx": null,
+       "hy": null
+      }
+     ]
+    ]
    }
   ]
  }

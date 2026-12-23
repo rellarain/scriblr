@@ -112,7 +112,8 @@ def _subjects(pf: ProjectFile) -> None:
     nodes, _ = sync_element_nodes(pf.plot.nodes)
     nodes, _ = sync_characters(nodes, list(pf.characters.values()))
     nodes, _ = sync_subjects(nodes, "itemId", [(i.id, i.name) for i in pf.items.values()])
-    nodes, _ = sync_subjects(nodes, "mapId", [(m.id, m.title) for m in pf.maps.values() if m.parentId is None and m.versionOf is None])
+    if not any(n.kind == "place" for n in nodes):  # a plot with places is past ST3: setting_places keeps them, with their maps
+        nodes, _ = sync_subjects(nodes, "mapId", [(m.id, m.title) for m in pf.maps.values() if m.parentId is None and m.versionOf is None])
     pf.plot.nodes = nodes
 
 

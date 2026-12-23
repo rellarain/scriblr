@@ -49,6 +49,7 @@ backend/
 │       ├── bookcase_rules.py            # the upgrade to project file version 12 (the Writer as a bookcase), run once on an older file
 │       ├── schedule_schema.py           # the global Schedule's plan (ProjectFile.plan) and the writer's pledge, library and own items (GS4)
 │       ├── schedule_rules.py            # the older planner brought into the plan (written at GS4, run from GS9 for file version 13)
+│       ├── setting_places.py            # Setting as a tree of places (ST3): every place with a map and an outline, kept in step; the upgrade to file version 14
 │       ├── word_goals.py                # a chapter's estimate from its book's goal (the same rules as frontend lib/wordGoals.ts)
 │       ├── outline_levels.py            # an outline level switched off: what is in it goes up, its text with it
 │       ├── draft_arrange.py             # texts cut, joined and moved between moments, with the marks and flags on them
@@ -184,6 +185,12 @@ which Portfolio calls when the course is complete).
     linked to it, sentence pins and footnotes become marks, hand-set cast and items become plotpoints ("Appears here"), plotpoints go to a chapter's
     lowest used level, milestones, processes and exercises become checklists, and no draft text is moved or changed; the first write of an older file
     keeps it once as `project.json.v<N>.bak`).
+  - File version **14** (ST3, 2026-12-23; `docs/requirements/setting-timeline-v1.md`): the Setting element is a tree of **places** (`PlotNode` kind
+    `place`, at a map `level`, with a map of its own, `mapId`; a parent any larger place). `storage/setting_places.py` runs once on an older file
+    (Setting's groups and plotlines become places, maps inside maps and the named places on them become places under their map's, the names in
+    Places to sort are linked) and on every plot read and save (`plot_elements.synced_plot`): every place has a map, every map of its own a place,
+    a place's map is inside its parent's (the Setting element's own map, one level above its top places, for a top one), and a place's outline is a
+    shape on its parent's map (`MapShape.outlineOf`), which a map save keeps. The project's `settingLevels` and `settingLevelHues` are its levels in use.
     A file from a *newer* build is read but never written over
     (`NewerSchemaError` → HTTP 409); an older one is brought up to date on its
     next write.

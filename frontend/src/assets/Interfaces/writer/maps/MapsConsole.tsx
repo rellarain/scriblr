@@ -75,9 +75,10 @@ function keepView(mapId: string, mode: MapViewMode) {
 // level, units, the scale bar, compass and legend). Edits
 // save the way the Writer's do: the Save button, and autosave when the user has turned it on.
 // A scene of the project, for the places: its location is the key of a place (or old text, from before there were places).
-export interface ScenePlace { id: string; title: string; location: string }
+// `placeIds`: the places of Setting it is set at (ST3), read by a place's outline on its parent's map.
+export interface ScenePlace { id: string; title: string; location: string; placeIds?: string[] }
 
-export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene, mapId }: {
+export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene, mapId, onMapsChanged }: {
   projectId: string
   // That one place's map (and the maps inside it), without the list of maps: the Plot's editor of a place's plotline (SL5c).
   mapId?: string
@@ -92,8 +93,17 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   onOpenScene?: (nodeId: string) => void
   // Give a scene another location (a place key, or '' for none): what the old-locations tool changes.
   onSetLocation?: (sceneId: string, location: string) => void
+  // The maps of their own (not floors, nor versions) changed: one made, renamed, set at another level or moved (ST3: each is a place, kept in step by the backend).
+  onMapsChanged?: () => void
 }) {
   const m = useMaps(projectId)
+  const ownMaps = m.status === 'ready' ? m.maps.filter(s => !s.floor && !s.versionOf).map(s => `${s.id}|${s.title}|${s.level}|${s.parentId ?? ''}`).sort().join('\n') : null
+  const seenMaps = useRef<string | null>(null)
+  useEffect(() => {
+    if (ownMaps === null) return
+    if (seenMaps.current !== null && seenMaps.current !== ownMaps) onMapsChanged?.()
+    seenMaps.current = ownMaps
+  }, [ownMaps, onMapsChanged])
   const biomes = useBiomes(projectId)
   const points = useMemo(() => storyPoints(outline), [outline])
   const { cast } = useCast(projectId)

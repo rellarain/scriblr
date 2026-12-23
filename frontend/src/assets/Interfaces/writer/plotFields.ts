@@ -5,6 +5,7 @@ import { isChoice, repairChoices } from './plotKinds'
 import { isPlaced, placementsOf, repairPlacements } from './plotPlacement'
 import { orderAssignedPlotpoints } from './plotTree'
 import { elementNodeOf } from './plotElements'
+import { isLine } from './settingLevels'
 
 // Fields and their values. A field (a PlotCustomFieldDef) is defined on an
 // element, a category, a subcategory, a cluster or a plotline; each value in it is a plotpoint.
@@ -32,7 +33,8 @@ export const SCRAP_FIELD_NAME = 'Scrap'
 export type MakeId = (prefix: string) => string
 export const randomId: MakeId = prefix => `${prefix}-${Math.random().toString(36).slice(2, 9)}`
 
-export type FieldScope = 'plotline' | 'cluster' | 'subcategory' | 'category' | 'element'
+// A place's fields (ST3) are 'plotline' in its own editor (they are its own) and 'place' to the places under it, which inherit them.
+export type FieldScope = 'plotline' | 'place' | 'cluster' | 'subcategory' | 'category' | 'element'
 export interface FieldInfo { def: PlotCustomFieldDef; owner: PlotNode; scope: FieldScope }
 
 const byId = (nodes: PlotNode[]) => new Map(nodes.map(n => [n.id, n]))
@@ -57,23 +59,26 @@ export const clampFieldName = (s: string) => s.trim().slice(0, FIELD_NAME_MAX)
 
 // ---- reading ----
 
-// `node` and its ancestors, nearest first: a category's is its element's node (PE1).
+// `node` and its ancestors, nearest first: a category's is its element's node (PE1), and so is a top place's (ST3). (Places nest deeper than
+// categories: the guard allows a place ten levels down.)
 export function chainOf(node: PlotNode, index: Map<string, PlotNode>): PlotNode[] {
   const out: PlotNode[] = []
-  for (let current: PlotNode | undefined = node, guard = 0; current && guard < 9; guard += 1) {
+  for (let current: PlotNode | undefined = node, guard = 0; current && guard < 16; guard += 1) {
     out.push(current)
-    current = current.parentId ? index.get(current.parentId) : current.kind === 'category' ? elementNodeOf(current, index) : undefined
+    current = current.parentId ? index.get(current.parentId) : current.kind === 'category' || current.kind === 'place' ? elementNodeOf(current, index) : undefined
   }
   return out
 }
 
 const scopeOf = (n: PlotNode): FieldScope | null => (n.kind === 'plotpoint' ? null : n.kind)
+// The scope of a field as `holder` shows it: a place's own fields are its own ('plotline'), its places' above are 'place'.
+const scopeIn = (owner: PlotNode, holder: PlotNode): FieldScope | null => (owner === holder && holder.kind === 'place' ? 'plotline' : scopeOf(owner))
 
 // The fields a plotline shows, grouped by where they are defined (Scrap is the plotline's last).
 export function fieldGroups(plotline: PlotNode, index: Map<string, PlotNode>): Record<FieldScope, FieldInfo[]> {
-  const groups: Record<FieldScope, FieldInfo[]> = { plotline: [], cluster: [], subcategory: [], category: [], element: [] }
+  const groups: Record<FieldScope, FieldInfo[]> = { plotline: [], place: [], cluster: [], subcategory: [], category: [], element: [] }
   for (const owner of chainOf(plotline, index)) {
-    const scope = scopeOf(owner)
+    const scope = scopeIn(owner, plotline)
     if (scope) groups[scope].push(...owner.customFieldDefs.map(def => ({ def, owner, scope })))
   }
   groups.plotline.sort((a, b) => Number(isScrapField(a.def)) - Number(isScrapField(b.def)))
@@ -134,9 +139,9 @@ export interface ScopeLayout {
 }
 export function scopeLayouts(plotline: PlotNode, index: Map<string, PlotNode>): Record<FieldScope, ScopeLayout> {
   const empty = (): ScopeLayout => ({ owners: [], loose: [], sets: [], scrap: null })
-  const out: Record<FieldScope, ScopeLayout> = { plotline: empty(), cluster: empty(), subcategory: empty(), category: empty(), element: empty() }
+  const out: Record<FieldScope, ScopeLayout> = { plotline: empty(), place: empty(), cluster: empty(), subcategory: empty(), category: empty(), element: empty() }
   for (const owner of chainOf(plotline, index)) {
-    const scope = scopeOf(owner)
+    const scope = scopeIn(owner, plotline)
     if (!scope) continue
     const layout = fieldLayout(owner)
     const info = (def: PlotCustomFieldDef): FieldInfo => ({ def, owner, scope })
@@ -144,7 +149,7 @@ export function scopeLayouts(plotline: PlotNode, index: Map<string, PlotNode>): 
     if (owner.customFieldDefs.length > 0 || setsOf(owner).length > 0) bucket.owners.push(owner)
     bucket.loose.push(...layout.loose.map(info))
     bucket.sets.push(...layout.sets.map(s => ({ set: s.set, owner, fields: s.fields.map(info) })))
-    if (layout.scrap) bucket.scrap = info(layout.scrap)
+    if (layout.scrap && owner === plotline) bucket.scrap = info(layout.scrap)
   }
   return out
 }
@@ -355,7 +360,7 @@ export function updateValue(nodes: PlotNode[], id: string, patch: { title?: stri
 export function canMoveValue(point: PlotNode, toFieldId: string, index: Map<string, PlotNode>, outlineById: Map<string, OutlineNode>): boolean {
   if (point.kind !== 'plotpoint' || point.refId || point.optionId || isPlaced(point, outlineById)) return false
   const plotline = point.parentId ? index.get(point.parentId) : undefined
-  if (plotline?.kind !== 'plotline') return false
+  if (!plotline || !isLine(plotline)) return false
   const target = plotline.customFieldDefs.find(d => d.id === toFieldId)
   if (!target || isChoice(target)) return false
   const from = point.fieldId ? fieldSeenFrom(plotline, point.fieldId, index) : undefined
@@ -409,7 +414,7 @@ export function deleteValue(nodes: PlotNode[], id: string, outlineById: Map<stri
   if (!value || value.kind !== 'plotpoint' || value.refId) return nodes
   const holder = value.parentId ? nodes.find(n => n.id === value.parentId) : undefined
   if (!holder) return nodes
-  if (holder.kind === 'plotline') return isPlaced(value, outlineById) ? nodes : nodes.filter(n => n.id !== id)
+  if (holder.kind === 'plotline' || holder.kind === 'place') return isPlaced(value, outlineById) ? nodes : nodes.filter(n => n.id !== id)
 
   const fieldName = holder.customFieldDefs.find(d => d.id === value.fieldId)?.name ?? DEFAULT_FIELD_NAME
   let next = nodes
@@ -428,7 +433,8 @@ export function deleteField(nodes: PlotNode[], ownerId: string, fieldId: string,
   if (!owner || !def || isScrapField(def)) return nodes
   let next = nodes
 
-  if (owner.kind === 'plotline') {
+  if (isLine(owner)) {
+    // A plotline's (or a place's) own values: the placed ones move to its Scrap field, the rest go.
     for (const v of valuesIn(nodes, ownerId, fieldId)) {
       if (isPlaced(v, outlineById)) {
         const scrap = scrapFieldOf(next, ownerId)
@@ -438,10 +444,12 @@ export function deleteField(nodes: PlotNode[], ownerId: string, fieldId: string,
   } else {
     // The originals (with their references)...
     for (const v of valuesIn(nodes, ownerId, fieldId)) next = deleteValue(next, v.id, outlineById, makeId)
-    // ...and what plotlines added to the field themselves.
+  }
+  if (owner.kind !== 'plotline') {
+    // ...and what the plotlines (or places) under it added to the field themselves.
     for (const own of next.filter(n => n.kind === 'plotpoint' && n.fieldId === fieldId && !n.refId && n.parentId !== ownerId)) {
       const parent = own.parentId ? next.find(n => n.id === own.parentId) : undefined
-      if (parent?.kind !== 'plotline') continue
+      if (!parent || !isLine(parent)) continue
       if (isPlaced(own, outlineById)) {
         const field = plotlineFieldNamed(next, parent.id, def.name, makeId)
         next = field.nodes.map(n => (n.id === own.id ? plain({ ...n, fieldId: field.id }) : n))
@@ -460,8 +468,9 @@ export function deleteField(nodes: PlotNode[], ownerId: string, fieldId: string,
 export function syncReferences(nodes: PlotNode[], outlineById: Map<string, OutlineNode> = new Map(), makeId: MakeId = randomId): PlotNode[] {
   let next = nodes
   const index = byId(nodes)
-  for (const plotline of nodes.filter(n => n.kind === 'plotline')) {
+  for (const plotline of nodes.filter(isLine)) {
     const wanted = new Map<string, { original: PlotNode; fieldId: string }>()
+    // A place (ST3) takes the fields of the places above it, never their values: what a place holds is about it (a city's beats are not its districts').
     const above = chainOf(plotline, index).slice(1).filter(n => n.kind === 'element' || n.kind === 'category' || n.kind === 'subcategory' || n.kind === 'cluster')
     // A node holds values of its own fields and of the fields it inherits (a subcategory's of its category's, a cluster's of its subcategory's and its category's).
     above.forEach((owner, at) => {
@@ -508,7 +517,7 @@ export function migratePlot(nodes: PlotNode[], outlineNodes: OutlineNode[], make
   }))
 
   // Old single values, mirrored (or not yet) as a plotpoint with sourceFieldId.
-  for (const plotline of nodes.filter(n => n.kind === 'plotline')) {
+  for (const plotline of nodes.filter(isLine)) {
     const values = Object.entries(plotline.customFieldValues ?? {}).filter(([, text]) => text.trim() !== '')
     for (const [fieldId, text] of values) {
       const mirror = next.find(n => n.kind === 'plotpoint' && n.parentId === plotline.id && n.sourceFieldId === fieldId)
@@ -522,7 +531,7 @@ export function migratePlot(nodes: PlotNode[], outlineNodes: OutlineNode[], make
     const placed = isPlaced(point, outlineById)
     const patch: Partial<PlotNode> = {}
     const parent = point.parentId ? index.get(point.parentId) ?? next.find(n => n.id === point.parentId) : undefined
-    if (!point.fieldId && parent?.kind === 'plotline') {
+    if (!point.fieldId && parent && isLine(parent)) {
       const field = plotlineFieldNamed(next, parent.id, DEFAULT_FIELD_NAME, makeId)
       next = field.nodes
       patch.fieldId = field.id

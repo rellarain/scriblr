@@ -30,8 +30,8 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const schema = () => readFileSync(path.resolve(here, '../../../../../../backend/app/storage/schema.py'), 'utf-8')
 
 describe('the levels', () => {
-  it('are the nine levels, largest first, and the next one down is a place\'s map by default', () => {
-    expect(MAP_LEVELS).toEqual(['intergalactic', 'galactic', 'planetary', 'continental', 'national', 'regional', 'local', 'architectural', 'interior'])
+  it('are the ten levels, largest first, and the next one down is a place\'s map by default', () => {
+    expect(MAP_LEVELS).toEqual(['dimensional', 'intergalactic', 'galactic', 'planetary', 'continental', 'national', 'regional', 'local', 'architectural', 'interior'])
     expect(nextLevelDown('planetary')).toBe('continental')
     expect(levelsBelow('local')).toEqual(['architectural', 'interior'])
     expect(nextLevelDown('interior')).toBe('interior')

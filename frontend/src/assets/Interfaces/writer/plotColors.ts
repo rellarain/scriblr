@@ -1,5 +1,6 @@
 import type { PlotNode } from '../../../api/types'
 import { SAT_LOUD, SAT_MIDDLE, SAT_QUIET, accentColorCss, fillColorCss, themeColorCss } from '../../../theme/bookColors'
+import { placeChain, shownPlaceHue } from './settingLevels'
 
 // Colour coding for the plot tree. A category has a hue drawn in the theme's
 // colour; a subcategory and a cluster have a hue drawn in the accent's colour, a subcategory kept within 60 degrees of its category's and a
@@ -37,8 +38,31 @@ export interface PlotColors {
 
 export const STRIPE_PX = 4
 
+// A place (ST3) and its plotpoints: the place's hue (its own, its parent's, or its level's) as the surface, louder deeper down (a top place at the
+// quietest tier, its places in the middle, deeper ones the loudest), with a stripe for each place above it and its own (the last three).
+const TIERS = [SAT_QUIET, SAT_MIDDLE, SAT_LOUD]
+function placeColors(chain: PlotNode[], byId: Map<string, PlotNode>): PlotColors {
+  const tierOf = (i: number) => TIERS[Math.min(i, TIERS.length - 1)]
+  const own = chain.length - 1
+  const hue = shownPlaceHue(chain[own], byId)
+  const stripes = chain.map((p, i) => accentColorCss(shownPlaceHue(p, byId), tierOf(i))).slice(-3)
+  return {
+    category: themeColorCss(hue, tierOf(own)),
+    categoryFill: fillColorCss(hue, tierOf(own)),
+    subcategory: null, subcategoryFill: null, cluster: null, clusterFill: null,
+    edge: stripes.map(c => `linear-gradient(${c}, ${c})`).join(', '),
+    edgeSize: stripes.map(() => `${STRIPE_PX}px 100%`).join(', '),
+    edgePos: stripes.map((_, i) => `${i * STRIPE_PX}px 0`).join(', '),
+    edgeWidth: `${stripes.length * STRIPE_PX}px`,
+  }
+}
+
 // `projectHue` is what a category with no hue of its own shows (it inherits the project's); without it, the app theme's.
 export function plotColors(node: PlotNode, byId: Map<string, PlotNode>, projectHue?: number): PlotColors {
+  if (node.kind === 'place' || node.kind === 'plotpoint') {
+    const chain = placeChain(node, byId)
+    if (chain.length > 0) return placeColors(chain, byId)
+  }
   const inherited: number | string = projectHue ?? APP_HUE
   let category: PlotNode | undefined
   let subcategory: PlotNode | undefined
@@ -74,6 +98,8 @@ export function plotColors(node: PlotNode, byId: Map<string, PlotNode>, projectH
 // The hue a node shows as the origin of a link (PlotChipField.tsx): its own for a category, subcategory or cluster, its category's for a plotline or plotpoint,
 // inherited as plotColors inherits it. A link chip wears it at the category's quiet saturation whatever the node's kind, so only the hue tells links apart.
 export function linkHueOf(node: PlotNode, byId: Map<string, PlotNode>, projectHue?: number): number | string {
+  const places = node.kind === 'place' || node.kind === 'plotpoint' ? placeChain(node, byId) : []
+  if (places.length > 0) return shownPlaceHue(places[places.length - 1], byId)
   const chain: PlotNode[] = []
   for (let current: PlotNode | undefined = node, guard = 0; current && guard < 8; guard += 1) {
     chain.push(current)

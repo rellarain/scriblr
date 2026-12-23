@@ -113,7 +113,7 @@ def test_a_project_keeps_every_word_and_node_and_the_file_it_was(storage_root: P
     assert again.model_dump(mode="json") == pf.model_dump(mode="json")
     again.schemaVersion = 11
     bookcase_rules.upgrade_project(again)
-    again.schemaVersion = PROJECT_FILE_VERSION
+    again.schemaVersion = pf.schemaVersion
     assert again.model_dump(mode="json") == pf.model_dump(mode="json")
 
 
@@ -134,7 +134,9 @@ def test_scenes_and_moments_have_titles_only_and_places_are_linked(storage_root:
     assert nodes["act"].synopsis.startswith("Slates: She counts them twice.\n\nThe stair: It is long.")
     assert nodes["ch1"].synopsis == "The ferry comes in."
     assert (nodes["s1"].placeIds, nodes["s1"].location) == (["wharf"], "")
-    assert (nodes["s2"].placeIds, nodes["s2"].location) == ([], "Nowhere in particular")
+    # A name no place has becomes a place of its own (Setting as a tree of places, ST3: Places to sort goes).
+    place = next(n for n in _read(storage_root, pid).plot.nodes if n.id in nodes["s2"].placeIds)
+    assert (place.kind, place.title, place.parentId, nodes["s2"].location) == ("place", "Nowhere in particular", None, "")
 
 
 def test_placements_are_on_chapters_and_lowest_levels_and_pins_are_marks(storage_root: Path) -> None:

@@ -21,6 +21,7 @@ export interface LevelDef {
 }
 
 export const LEVELS: LevelDef[] = [
+  { id: 'dimensional', name: 'Dimensional', holds: 'A dimension or universe and its galaxies', drawn: 'space', base: 'space', baseHeight: 0, heightRange: 0, metric: { cell: 100, unit: 'ly' }, imperial: { cell: 100, unit: 'ly' }, size: { width: 64, height: 48 } },
   { id: 'intergalactic', name: 'Intergalactic', holds: 'Several star systems', drawn: 'space', base: 'space', baseHeight: 0, heightRange: 0, metric: { cell: 1, unit: 'ly' }, imperial: { cell: 1, unit: 'ly' }, size: { width: 64, height: 48 } },
   { id: 'galactic', name: 'Galactic', holds: 'One star system and its planets', drawn: 'space', base: 'space', baseHeight: 0, heightRange: 0, metric: { cell: 0.1, unit: 'AU' }, imperial: { cell: 0.1, unit: 'AU' }, size: { width: 64, height: 48 } },
   { id: 'planetary', name: 'Planetary', holds: 'One planet and its continents', drawn: 'biomes', base: 'saltwater', baseHeight: -3000, heightRange: 8000, metric: { cell: 100, unit: 'km' }, imperial: { cell: 60, unit: 'mi' }, size: { width: 128, height: 64 } },
@@ -37,8 +38,8 @@ export const MAP_LEVELS: MapLevel[] = LEVELS.map(l => l.id)
 // The levels whose maps have a Nations view (borders of nations, states and municipalities filled in their own colours).
 export const POLITICAL_LEVELS: MapLevel[] = ['planetary', 'continental', 'national', 'regional']
 
-export const levelDef = (id: MapLevel | undefined): LevelDef => LEVELS.find(l => l.id === id) ?? LEVELS[2]
-export const levelName = (id: MapLevel | undefined): string => levelDef(id).name
+export const levelDef = (id: MapLevel | null | undefined): LevelDef => LEVELS.find(l => l.id === id) ?? (LEVELS.find(l => l.id === 'planetary') as LevelDef)
+export const levelName = (id: MapLevel | null | undefined): string => levelDef(id).name
 
 // The levels below a level (a place's map can be any of them), and the next one down (what it is by default). The last level has none below it.
 export function levelsBelow(id: MapLevel): MapLevel[] {
@@ -54,7 +55,7 @@ export const GROUP_LEVELS: Record<MapBiomeGroup, MapLevel[]> = {
   land: ['planetary', 'continental', 'national', 'regional', 'local'],
   water: ['planetary', 'continental', 'national', 'regional', 'local'],
   material: ['architectural', 'interior'],
-  space: ['intergalactic', 'galactic'],
+  space: ['dimensional', 'intergalactic', 'galactic'],
   planet: ['galactic'],
   star: ['intergalactic', 'galactic'],
 }

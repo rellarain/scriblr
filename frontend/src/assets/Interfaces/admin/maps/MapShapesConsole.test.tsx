@@ -46,7 +46,7 @@ describe('the default shapes, pure', () => {
   it('offers a shape that names no level on every level, and turning one off starts from all of them', () => {
     const every = { levels: [] as MapLibraryShape['levels'] }
     const off = toggleLevel(every, 'galactic')
-    expect(off).toHaveLength(8)
+    expect(off).toHaveLength(9)
     expect(off).not.toContain('galactic')
     expect(toggleLevel({ levels: off }, 'galactic')).toEqual([])
     expect(toggleLevel({ levels: ['local'] }, 'regional')).toEqual(['regional', 'local'])

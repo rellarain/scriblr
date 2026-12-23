@@ -17,7 +17,7 @@ import { chaptersOf } from '../plot/assigning'
 import { useAssigning } from '../plot/assignTool'
 import Levels from './Levels'
 import { Later, Section } from './parts'
-import PlacesToSort from './PlacesToSort'
+import SettingLevels from './SettingLevels'
 import './settings.scss'
 
 // The Project settings tile (docs/requirements/wui-v1.md, The Writer as a bookcase): everything about the project on one page, the same at every width (its
@@ -113,7 +113,7 @@ export default function SettingsTile({ w, onGone }: {
     <div className="bkSettings bkEdit">
       <Details w={w} />
       <Levels w={w} />
-      <PlacesToSort w={w} />
+      <SettingLevels w={w} />
       <PlanPointer />
       <Formatting w={w} />
       <Section name="Time systems"><TimeSystemEditor w={w} /></Section>

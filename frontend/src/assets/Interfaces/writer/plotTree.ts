@@ -5,19 +5,20 @@ import { compareTimeValues, hasTime, systemForBook, type TimeValue } from './tim
 // Helpers for the plot tree (categories > subcategories > clusters > plotlines >
 // plotpoints) and the rules around where plotpoints are placed.
 
-// The grouping nodes above a node (category, subcategory, cluster: whichever it sits under), outermost first.
+// The grouping nodes above a node (category, subcategory, cluster: whichever it sits under; the places above a place, ST3), outermost first.
 export function plotTrail(node: PlotNode, byId: Map<string, PlotNode>): PlotNode[] {
   const out: PlotNode[] = []
-  for (let current = node.parentId ? byId.get(node.parentId) : undefined, guard = 0; current && guard < 8; guard += 1) {
-    if (current.kind === 'category' || current.kind === 'subcategory' || current.kind === 'cluster') out.unshift(current)
+  for (let current = node.parentId ? byId.get(node.parentId) : undefined, guard = 0; current && guard < 16; guard += 1) {
+    if (current.kind === 'category' || current.kind === 'subcategory' || current.kind === 'cluster' || current.kind === 'place') out.unshift(current)
     current = current.parentId ? byId.get(current.parentId) : undefined
   }
   return out
 }
 
-// Every plotline beneath a category, subcategory or cluster (or the plotline itself).
+// Every plotline beneath a category, subcategory or cluster (or the plotline itself; a place and the places in it).
 export function plotlinesUnder(node: PlotNode, childrenByParent: Map<string | null, PlotNode[]>): PlotNode[] {
   if (node.kind === 'plotline') return [node]
+  if (node.kind === 'place') return [node, ...(childrenByParent.get(node.id) ?? []).flatMap(child => plotlinesUnder(child, childrenByParent))]
   if (node.kind === 'plotpoint') return []
   return (childrenByParent.get(node.id) ?? []).flatMap(child => plotlinesUnder(child, childrenByParent))
 }

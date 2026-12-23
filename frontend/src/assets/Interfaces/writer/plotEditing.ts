@@ -85,7 +85,7 @@ export function usePlotKeys(w: WriterWorkspace, node: PlotNode | undefined, ui: 
   //   Shift+Enter  a child: category > subcategory > cluster > plotline > a value in its first field,
   //                a field > a value in it, a value has none
   //   Ctrl+Enter   a value > a new field after its field, a field > a new sibling of the node
-  const holderOf = (fieldId: string) => (node?.kind === 'plotline' ? node : fields.get(fieldId)?.owner)
+  const holderOf = (fieldId: string) => (node?.kind === 'plotline' || node?.kind === 'place' ? node : fields.get(fieldId)?.owner)
   const siblingValues = (id: string) => {
     const v = w.plotNodeById.get(id)
     if (!v?.parentId || !v.fieldId) return [id]
@@ -129,7 +129,7 @@ export function usePlotKeys(w: WriterWorkspace, node: PlotNode | undefined, ui: 
       if (n.locked || n.kind === 'element') return null
       const parentNode = n.parentId ? w.plotNodeById.get(n.parentId) : undefined
       if (parentNode && !mayAdd(parentNode, n.kind)) return null
-      const made = w.addPlotNode(n.parentId, n.kind, undefined, id)
+      const made = w.addPlotNode(n.parentId, n.kind, undefined, id, n.kind === 'place' ? n.level ?? undefined : undefined)
       created.current.set(made, n.kind)
       return made
     },
@@ -150,6 +150,12 @@ export function usePlotKeys(w: WriterWorkspace, node: PlotNode | undefined, ui: 
         if (!fieldId) return null
         ui.setOpen(fieldId, true)
         return w.addPlotValue(n.id, fieldId)
+      }
+      // A place's child is a place a level down (ST3); Setting's is a top place.
+      if (n.kind === 'place' || (n.kind === 'element' && elementOfCategory(n) === 'setting')) {
+        const made = w.addPlotNode(n.kind === 'place' ? n.id : null, 'place')
+        created.current.set(made, 'place')
+        return made
       }
       if (n.kind === 'element') {
         if (elementOfCategory(n) !== 'custom') return null
@@ -184,7 +190,7 @@ export function usePlotKeys(w: WriterWorkspace, node: PlotNode | undefined, ui: 
       if (!n) return null
       if (n.kind === 'plotpoint') {
         const info = n.fieldId ? fields.get(n.fieldId) : undefined
-        const ownerId = info && (info.owner.id === node?.id || info.owner.kind === 'plotline') ? info.owner.id : node?.id
+        const ownerId = info && (info.owner.id === node?.id || info.owner.kind === 'plotline' || info.owner.kind === 'place') ? info.owner.id : node?.id
         if (!ownerId) return null
         const made = w.addPlotField(ownerId, '', info?.owner.id === ownerId ? n.fieldId ?? undefined : undefined)
         if (made) ui.setOpen(made, true)

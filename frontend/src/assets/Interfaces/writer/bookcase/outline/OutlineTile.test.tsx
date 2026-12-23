@@ -20,7 +20,9 @@ const OUTLINE = [
 const PLOT = [
   plotNode('main', 'category', null, 'Main plots'), plotNode('heist', 'plotline', 'main', 'The vault job', { customFieldDefs: [{ id: 'f1', name: 'Beats' }] }),
   plotNode('p1', 'plotpoint', 'heist', 'The rope is cut', { fieldId: 'f1', placements: [placing('s1', 'front')] }),
-  plotNode('where', 'category', null, 'Places', { element: 'setting', order: 1 }), plotNode('vault', 'plotline', 'where', 'The glassworks'), plotNode('canal', 'plotline', 'where', 'The canal', { order: 1 }),
+  // Setting's places (ST3): a place in a place.
+  plotNode('where', 'place', null, 'Lowmoor', { element: 'setting', level: 'regional', order: 1 }), plotNode('vault', 'place', 'where', 'The glassworks', { element: 'setting', level: 'architectural' }),
+  plotNode('canal', 'place', 'where', 'The canal', { element: 'setting', level: 'local', order: 1 }),
 ]
 let w: WriterWorkspace
 const opened = vi.fn()

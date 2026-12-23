@@ -94,7 +94,9 @@ export interface OutlineTree {
 }
 
 // An element (the plot elements as a level, PE1) is a node of its own at the top: one for each of the seven in every project (writer/plotElements.ts).
-export type PlotNodeKind = 'element' | 'category' | 'subcategory' | 'cluster' | 'plotline' | 'plotpoint'
+// A place (ST3, setting-timeline-v1.md) is a node of the Setting element: Setting is a tree of places, each at a map level with a map of its own
+// (writer/settingLevels.ts).
+export type PlotNodeKind = 'element' | 'category' | 'subcategory' | 'cluster' | 'plotline' | 'place' | 'plotpoint'
 // The element a category belongs to (the Shelf level's Plot elements, SL3: writer/plotElements.ts): the six the admin sets up, and Custom.
 export type PlotElement = 'character' | 'items' | 'setting' | 'style' | 'conflict' | 'theme' | 'custom'
 // What a writer may add under the admin's locked node (SL4): plotlines, and clusters when the admin allows them.
@@ -168,8 +170,11 @@ export interface PlotNode {
   characterId?: string | null
   // Plotline only: the item it is (SL5b), in the Items element, titled with the item's name.
   itemId?: string | null
-  // Plotline only: the map it is (SL5c), a place in the Setting element, titled with the map's title (a map of its own: not one inside another).
+  // Place (ST3): its map (the backend keeps one for every place; the place's name and level follow it while the old map editor is in use).
+  // The Setting element's node: the element's map, the one its top places are on.
   mapId?: string | null
+  // Place only: the map level it is at.
+  level?: MapLevel | null
 }
 export type Awareness = 'front' | 'back' | 'mid' | 'off'
 // One place a plotpoint is put in the outline: a chapter, or an act, a scene or a moment where that is its lowest level in use. A plotpoint can have many (at most one to a target), each standing alone. `awareness` is set only on a moment.
@@ -258,6 +263,9 @@ export interface ProjectSettings {
   draftFormat?: PreviewFormat | null
   smartTyping?: boolean
   spelling?: boolean
+  // The Setting element's levels in use (ST3: the levels a new place is offered at) and the hue each starts a new place with (none: the default).
+  settingLevels?: MapLevel[]
+  settingLevelHues?: Partial<Record<MapLevel, number>>
 }
 
 export interface ProjectIndex {
@@ -552,7 +560,7 @@ export interface BookExtras {
 // ---- Maps (the setting) ----
 export type MapKind = 'world' | 'town' | 'interior'
 // What a map holds, from the largest to the smallest (a star system holds planets, a nation its states ...).
-export type MapLevel = 'intergalactic' | 'galactic' | 'planetary' | 'continental' | 'national' | 'regional' | 'local' | 'architectural' | 'interior'
+export type MapLevel = 'dimensional' | 'intergalactic' | 'galactic' | 'planetary' | 'continental' | 'national' | 'regional' | 'local' | 'architectural' | 'interior'
 // Metric and imperial convert into each other; custom (paces, leagues, cells ...) keeps its unit as written.
 export type MapUnits = 'metric' | 'imperial' | 'custom'
 export type MapLayerKind = 'terrain' | 'shapes' | 'symbols' | 'labels' | 'notes'
@@ -609,6 +617,8 @@ export interface MapShape {
   // A region that is a nation, a state or province, or a municipality (null or absent = an ordinary region).
   political?: MapPolitical | null
   name?: string; mapIds?: string[]
+  // The map whose outline this shape is (ST3): a place's outline is a shape on its parent's map.
+  outlineOf?: string | null
   // More rings of a closed shape, filled with its outline by the even-odd rule: a ring inside is a hole, a ring apart is another piece.
   holes?: MapShapePoint[][]
   // How rough its edge is drawn (0-100: a seeded wobble of the outline, the same for the fill, the heights and picking), and the seed.

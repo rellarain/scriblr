@@ -176,12 +176,20 @@ def test_every_item_is_a_plotline_of_items(client: TestClient) -> None:
 def test_every_map_of_its_own_is_a_place_of_setting(client: TestClient) -> None:
     pid = client.post("/api/projects", json={"title": "Places"}).json()["projectId"]
     orchard = client.post(f"/api/projects/{pid}/maps", json={"title": "The Glass Orchard"}).json()
-    inside = client.post(f"/api/projects/{pid}/maps", json={"title": "The east greenhouse", "parentId": orchard["id"]}).json()
+    inside = client.post(f"/api/projects/{pid}/maps", json={"title": "The east greenhouse", "parentId": orchard["id"], "level": "local"}).json()
     nodes = _plot(client, pid)
-    assert (nodes["sys-setting"]["element"], nodes["sys-setting"]["title"]) == ("setting", "Places")
-    places = [n for n in nodes.values() if n.get("mapId")]
-    assert [(n["mapId"], n["title"], n["parentId"]) for n in places] == [(orchard["id"], "The Glass Orchard", "sys-setting")]
-    assert inside["id"] not in {n["mapId"] for n in places}  # a map inside another is opened from it
+    # Setting is a tree of places (ST3): no "Places" category; a map inside another is a place inside the other's.
+    assert "sys-setting" not in nodes
+    places = sorted((n for n in nodes.values() if n["kind"] == "place"), key=lambda n: n["title"])
+    top = f"pm-{orchard['id']}"
+    assert [(n["id"], n["mapId"], n["title"], n["parentId"], n["level"], n["element"]) for n in places] == [
+        (top, orchard["id"], "The Glass Orchard", None, "planetary", "setting"),
+        (f"pm-{inside['id']}", inside["id"], "The east greenhouse", top, "local", "setting"),
+    ]
+    # The element has a map, one level above its top place, and the top place's map is inside it.
+    element_map = client.get(f"/api/projects/{pid}/maps/{nodes['el-setting']['mapId']}").json()
+    assert (element_map["level"], element_map["parentId"]) == ("galactic", None)
+    assert client.get(f"/api/projects/{pid}/maps/{orchard['id']}").json()["parentId"] == element_map["id"]
 
 
 

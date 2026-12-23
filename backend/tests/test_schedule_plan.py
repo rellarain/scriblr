@@ -301,7 +301,7 @@ def test_a_version_12_project_is_brought_in_when_read_and_the_file_it_was_kept(c
     finally:
         store.set_library_sink(None)
     assert [p["id"] for p in plan["phases"]] == ["PL", "DR", "RE", "BOO", "LE"]
-    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == PROJECT_FILE_VERSION == 13
+    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == PROJECT_FILE_VERSION
     assert path.with_name("project.json.v12.bak").read_text(encoding="utf-8") == old
     assert {e.title for e in kept} >= {"Beat sheet", "Plot sprints", "Revision pass"}
     assert client.get(f"/api/projects/{pid}/planner").json()["phases"]  # the planner itself is kept as it was
@@ -327,7 +327,7 @@ def test_a_version_12_planner_with_only_templates_gives_them_to_the_library(clie
         store.set_library_sink(None)
     assert plan["phases"] == [] and plan["items"] == []
     assert [e.title for e in kept] == ["Revision pass"]
-    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == 13
+    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == PROJECT_FILE_VERSION
     assert path.with_name("project.json.v12.bak").exists()
 
 

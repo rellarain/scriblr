@@ -2,7 +2,7 @@ import { deleteCharacter } from '../../../api/charactersApi'
 import { deleteItem } from '../../../api/itemsApi'
 import { deleteMap } from '../../../api/mapsApi'
 import type { PlotNode } from '../../../api/types'
-import { LockIcon } from '../../icons'
+import { LockIcon, SaveIcon } from '../../icons'
 import CharactersConsole from './characters/CharactersConsole'
 import { notifyCastChanged } from './characters/castStore'
 import type { PlotDrag } from './FieldBlocks'
@@ -16,7 +16,7 @@ import type { WriterWorkspace } from './useWriterWorkspace'
 // The parts every editor of a plot node is made of (bookcase/plot/NodePane.tsx).
 
 // The scenes of the project, with their locations, for a place's map (its places, and the old-locations tool).
-const scenesOf = (nodes: WriterWorkspace['outlineNodes']) => nodes.filter(n => n.kind === 'scene').map(n => ({ id: n.id, title: n.title, location: n.location ?? '' }))
+const scenesOf = (nodes: WriterWorkspace['outlineNodes']) => nodes.filter(n => n.kind === 'scene').map(n => ({ id: n.id, title: n.title, location: n.location ?? '', placeIds: n.placeIds ?? [] }))
 
 // What the writer may add under a node: anything under their own; under the admin's locked one (SL4) only what the admin allows.
 export const mayAdd = (node: PlotNode, kind: PlotNode['kind']) => !node.locked || (kind !== 'subcategory' && (node.writerAdds ?? []).includes(kind as 'cluster' | 'plotline'))
@@ -25,7 +25,7 @@ export const mayAdd = (node: PlotNode, kind: PlotNode['kind']) => !node.locked |
 // category's when it sits straight under one): each node's own range, 30 to 360 degrees either side (its kind's default until it is chosen), or Inherit.
 // Saturation and lightness are the active zone's, so what the thumb shows is what the app draws.
 export function HueField({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
-  const label = node.kind === 'cluster' ? 'Cluster colour' : node.kind === 'subcategory' ? 'Subcategory colour' : 'Category colour'
+  const label = node.kind === 'place' ? 'Place colour' : node.kind === 'cluster' ? 'Cluster colour' : node.kind === 'subcategory' ? 'Subcategory colour' : 'Category colour'
   return <HueSlider label={label} {...w.plotHueSliderOf(node)} />
 }
 
@@ -80,17 +80,28 @@ export function AdminFields({ node, label }: { node: PlotNode; label: string }) 
   )
 }
 
-// The console of one character, item or place, in its plotline's editor (SL5a to SL5c).
+// The console of one character, item or place, in its plotline's editor (SL5a to SL5c); a place's map, or the Setting element's (ST3). What the map editor
+// changes about the maps (a map made in one, renamed, at another level) comes back to the places at once (the backend keeps them in step).
 export function WorldConsole({ w, node }: { w: WriterWorkspace; node: PlotNode }) {
   const projectId = w.activeProjectId
   const open = (id: string) => { const line = w.plotNodes.find(n => n.characterId === id); if (line) w.focusPlotNode(line.id) }
   const openScene = (id: string) => { const ch = nearestOfKind(w.outlineNodes, id, 'chapter'); if (ch) w.openChapter(ch.id) }
   if (!projectId) return null
+  // A new place's map is made by the server when the plot is saved (with autosave off, by the Save button).
+  if (node.kind === 'place' && !node.mapId) {
+    return (
+      <div className="bkStack">
+        <p className="bkSoft">Its map is made when the project is saved.</p>
+        <div><button type="button" className="bkBtn" onClick={() => { void w.saveNow() }}><SaveIcon size={14} /> Save now</button></div>
+      </div>
+    )
+  }
   if (node.mapId) {
     return (
       <MapsConsole
         key={node.mapId} projectId={projectId} mapId={node.mapId} projectTitle={w.activeProject?.title ?? ''} scenes={scenesOf(w.outlineNodes)}
         onSetLocation={(sceneId, location) => w.updateOutlineNode(sceneId, { location })} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} outline={w.outlineNodes} onOpenScene={openScene}
+        onMapsChanged={w.syncPlaces}
       />
     )
   }
@@ -104,10 +115,16 @@ export function WorldConsole({ w, node }: { w: WriterWorkspace; node: PlotNode }
   )
 }
 
-// A character, an item or a place deleted with everything about it, and then its plotline.
+// A character, an item or a place deleted with everything about it, and then its plotline. A place's map goes first (a map already gone, or one not
+// made yet, does not keep the place).
 export function deleteWorldThing(w: WriterWorkspace, node: PlotNode) {
   const projectId = w.activeProjectId
   if (!projectId) return
+  if (node.kind === 'place') {
+    if (node.mapId) void deleteMap(projectId, node.mapId).then(() => w.deletePlotNode(node.id), () => w.deletePlotNode(node.id))
+    else w.deletePlotNode(node.id)
+    return
+  }
   if (node.characterId) void deleteCharacter(projectId, node.characterId).then(() => { notifyCastChanged(); w.deletePlotNode(node.id) }, () => {})
   else if (node.itemId) void deleteItem(projectId, node.itemId).then(() => { notifyItemsChanged(); w.deletePlotNode(node.id) }, () => {})
   else if (node.mapId) void deleteMap(projectId, node.mapId).then(() => w.deletePlotNode(node.id), () => {})

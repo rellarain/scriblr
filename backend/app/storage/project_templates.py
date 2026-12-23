@@ -339,11 +339,11 @@ def _plot_of(nodes: list[PlotNode]) -> list[PlotNode]:
 
     kept = []
     for node in nodes:
-        if node.kind == "plotpoint":
+        if node.kind in ("plotpoint", "place"):  # a place is its map's (ST3), and maps are not in a template
             continue
         if node.kind == "plotline" and (node.characterId or node.itemId or node.mapId or (top(node).element or "custom") != "custom"):
             continue
-        kept.append(node.model_copy(deep=True, update={"flag": None, "customFieldValues": {}}))
+        kept.append(node.model_copy(deep=True, update={"flag": None, "customFieldValues": {}, "mapId": None}))
     ids = {n.id for n in kept}
     kept = [n for n in kept if n.parentId is None or n.parentId in ids]
     for node in kept:

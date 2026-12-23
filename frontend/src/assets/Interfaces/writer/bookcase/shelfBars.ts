@@ -21,9 +21,10 @@ export function plotlineBars(nodes: PlotNode[]): PlotlineBar[] {
   const out: PlotlineBar[] = []
   const walk = (parentId: string | null) => {
     for (const n of [...(children.get(parentId) ?? [])].sort((a, b) => a.order - b.order)) {
-      if (n.kind !== 'plotline') { walk(n.id); continue }
+      if (n.kind !== 'plotline' && n.kind !== 'place') { walk(n.id); continue }
       const points = (children.get(n.id) ?? []).filter(p => p.kind === 'plotpoint' && !(p.fieldId && answers.has(p.fieldId)))
       if (points.length) out.push({ id: n.id, title: n.title, hue: hueOf(n), total: points.length, placed: points.filter(p => (p.placements ?? []).length > 0).length })
+      if (n.kind === 'place') walk(n.id) // a place holds places (ST3)
     }
   }
   walk(null)

@@ -18,8 +18,9 @@ export const ELEMENT_NODE_PREFIX = 'el-'
 export const elementNodeId = (element: PlotElement): string => `${ELEMENT_NODE_PREFIX}${element}`
 export const isElementNode = (node: { kind: string }): boolean => node.kind === 'element'
 
-// A category's element (or an element node's own): Custom when it has none.
-export const elementOfCategory = (node: PlotNode): PlotElement => ((node.kind === 'category' || node.kind === 'element') && node.element ? node.element : 'custom')
+// A category's element (or an element node's own; a place's is Setting, ST3): Custom when it has none.
+export const elementOfCategory = (node: PlotNode): PlotElement =>
+  node.kind === 'place' ? 'setting' : (node.kind === 'category' || node.kind === 'element') && node.element ? node.element : 'custom'
 
 // The node of the element a category belongs to (when the plot has it).
 export const elementNodeOf = (category: PlotNode, byId: Map<string, PlotNode>): PlotNode | undefined => byId.get(elementNodeId(elementOfCategory(category)))
@@ -36,7 +37,7 @@ export function elementOf(node: PlotNode, byId: Map<string, PlotNode>): PlotElem
 export function plotlinesByElement(nodes: PlotNode[]): Record<PlotElement, number> {
   const byId = new Map(nodes.map(n => [n.id, n]))
   const out = Object.fromEntries(PLOT_ELEMENTS.map(e => [e, 0])) as Record<PlotElement, number>
-  for (const n of nodes) if (n.kind === 'plotline') out[elementOf(n, byId)] += 1
+  for (const n of nodes) if (n.kind === 'plotline' || n.kind === 'place') out[elementOf(n, byId)] += 1
   return out
 }
 

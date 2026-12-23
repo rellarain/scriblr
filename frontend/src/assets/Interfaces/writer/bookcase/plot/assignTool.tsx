@@ -113,7 +113,7 @@ export function AssignProvider({ w, children }: { w: WriterWorkspace; children: 
         {dragging && (
           <div ref={ghost} className="bkGhost" style={nodeLook(dragging, w.plotNodeById, w.projectHue)}>
             <span className="bkSq bkSq--ghost" aria-hidden="true" /><span><b>{textOf(dragging, w.plotNodeById).title || nodeLabel(dragging)}</b><br />
-              {drag?.sentence ? 'Pin it to this sentence' : overNode ? placeName(index, overNode) : dragging.kind === 'plotline' ? 'Drop it on a book, an arc or a chapter' : 'Drop it on a chapter or its lowest level'}</span>
+              {drag?.sentence ? 'Pin it to this sentence' : overNode ? placeName(index, overNode) : dragging.kind === 'plotline' || dragging.kind === 'place' ? 'Drop it on a book, an arc or a chapter' : 'Drop it on a chapter or its lowest level'}</span>
           </div>
         )}
         {lit && litNode && <Places key={lit.id} w={w} tool={tool} node={litNode} at={lit} places={litPlaces} onClose={() => setLit(null)} />}
@@ -166,7 +166,7 @@ function Places({ w, tool, node, at, places, onClose }: { w: WriterWorkspace; to
           <div className="bkPopList">{found.map(x => <button key={x.n.id} type="button" onClick={() => { w.assignPlot(node.id, x.n.id); setFind('') }}>{x.name}</button>)}{found.length === 0 && <p>No place has that name.</p>}</div>
         </>
       )}
-      {open.length === 0 && places.length === 0 && <p>There is no {node.kind === 'plotline' ? 'book or chapter' : 'chapter'} yet. Make one in the Outline.</p>}
+      {open.length === 0 && places.length === 0 && <p>There is no {node.kind === 'plotline' || node.kind === 'place' ? 'book or chapter' : 'chapter'} yet. Make one in the Outline.</p>}
     </div>
   )
 }

@@ -47,9 +47,10 @@ export function factsFrom(plot: PlotTree, outline: OutlineTree, words: WordCount
 
   const plotlines: Thing[] = []
   const byElement: Record<string, Thing[]> = { character: [], items: [], setting: [] }
-  for (const n of plot.nodes.filter(x => x.kind === 'plotline')) {
+  for (const n of plot.nodes.filter(x => x.kind === 'plotline' || x.kind === 'place')) {
     const category = categoryOf(n)
-    const element = category?.element ?? 'custom'
+    // (A place is Setting's, ST3.)
+    const element = n.kind === 'place' ? 'setting' : category?.element ?? 'custom'
     const mine = pointsOf.get(n.id) ?? []
     const chapters = new Set(mine.flatMap(p => [...(placedIn.get(p.id) ?? [])]))
     const thing: Thing = {

@@ -53,6 +53,8 @@
   .bkPFlag { display: inline-flex; margin-left: 6px; vertical-align: middle; }
   .bkPSub { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: var(--text-small); line-height: 16px; padding-bottom: 3px; }
   .bkPSay { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; font-size: var(--text-small); line-height: 16px; .bkBtn { min-height: 24px; padding: 0 8px; } }
+  // A place's level, after its name (ST3).
+  .bkPLevel { margin-left: 6px; font-size: var(--text-small); line-height: 18px; opacity: 0.85; white-space: nowrap; }
   .bkPCount { min-width: 24px; padding: 3px 4px; text-align: center; font-size: var(--text-small); line-height: 18px; font-variant-numeric: tabular-nums; }
   .bkPAdd { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
   @media (hover: none) { .bkPRow .bkPTool { opacity: 1; } }

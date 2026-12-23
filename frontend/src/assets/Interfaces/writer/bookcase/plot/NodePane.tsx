@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { PlotNode, PlotNodeKind } from '../../../../../api/types'
+import type { MapLevel, PlotNode, PlotNodeKind } from '../../../../../api/types'
 import { PlusIcon } from '../../../../icons'
 import { FieldEditor, FieldGroups, type PlotDrag, type PlotUi } from '../../FieldBlocks'
 import { PlotChipField } from '../../PlotChipField'
@@ -8,6 +8,8 @@ import { textOf } from '../../plotFields'
 import { PlotOrderToggle } from '../../plotOrder'
 import { AdminFields, HueField, LockedFields, LockedNote, NO_DRAG, WorldConsole, deleteWorldThing, mayAdd } from '../../plotParts'
 import { nodeLabel, plotTrail, sortByTitle } from '../../plotTree'
+import { levelName } from '../../maps/mapLevels'
+import { isLine as takesLines, levelsInUse, levelsUnder, placeLevelName } from '../../settingLevels'
 import { AutoTextarea, DeleteControl } from '../../shared'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
@@ -16,7 +18,9 @@ import { placesOf, type OutlineIndex } from './assigning'
 import { AssignSquare, placeName } from './assignTool'
 import { nodeLook } from './plotLook'
 
-const kindOf = (n: PlotNode): string => (n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
+const kindOf = (n: PlotNode): string => (n.kind === 'place' ? `${placeLevelName(n)} place` : n.kind === 'element' ? 'element' : n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
+// A node with a map shown beside it (ST3): a place, or the Setting element (once it has a place, it has a map: the one its top places are on).
+const hasMap = (n: PlotNode): boolean => n.kind === 'place' || (n.kind === 'element' && n.element === 'setting' && !!n.mapId)
 // Where a plotpoint or a plotline is, in words.
 export function whereSay(ix: OutlineIndex, node: PlotNode): string {
   const places = placesOf(ix, node)
@@ -35,10 +39,10 @@ export default function NodePane({ w, ix, node, ui, flags, onPick }: {
 }) {
   const byId = w.plotNodeById
   const [tab, setTab] = useStoredState<'tools' | 'beats'>('scriblr.writer.bookcase.worldTab', 'tools')
-  const isLine = node.kind === 'plotline', isElement = node.kind === 'element'
-  const thing = isLine && !!(node.characterId ?? node.itemId ?? node.mapId)
+  const isLine = takesLines(node), isElement = node.kind === 'element'
+  const thing = (isLine && !!(node.characterId ?? node.itemId ?? node.mapId)) || hasMap(node)
   const label = nodeLabel(node)
-  const top = node.kind === 'category' ? node : plotTrail(node, byId)[0]
+  const top = node.kind === 'category' || (node.kind === 'place' && !node.parentId) ? node : plotTrail(node, byId)[0]
   const element = top && !isElement && elementOfCategory(top) !== 'custom' ? elementNodeOf(top, byId) : undefined
   const up = [...(element ? [element] : []), ...plotTrail(node, byId)]
   const tools = thing && tab === 'tools'
@@ -56,8 +60,8 @@ export default function NodePane({ w, ix, node, ui, flags, onPick }: {
       {thing && (
         <div className="bkRow">
           <div className="bkSeg" role="group" aria-label={`What to show of ${label}`}>
-            <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>{node.mapId ? 'Map' : node.itemId ? 'Item' : 'Character'}</button>
-            <button type="button" aria-pressed={tab === 'beats'} onClick={() => setTab('beats')}>Plotpoints</button>
+            <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>{node.mapId || node.kind === 'place' ? 'Map' : node.itemId ? 'Item' : 'Character'}</button>
+            <button type="button" aria-pressed={tab === 'beats'} onClick={() => setTab('beats')}>{isElement ? 'Element' : 'Plotpoints'}</button>
           </div>
         </div>
       )}
@@ -73,6 +77,7 @@ function Under({ w, node, onPick }: { w: WriterWorkspace; node: PlotNode; onPick
   const [failed, setFailed] = useState(false)
   const byId = w.plotNodeById
   const isElement = node.kind === 'element'
+  if (node.kind === 'place' || (isElement && elementOfCategory(node) === 'setting')) return <PlacesUnder w={w} node={node} onPick={onPick} />
   const kids = sortByTitle(isElement
     ? (w.plotChildrenByParentId.get(null) ?? []).filter(n => n.kind === 'category' && elementOfCategory(n) === elementOfCategory(node))
     : (w.plotChildrenByParentId.get(node.id) ?? []).filter(n => n.kind !== 'plotpoint'))
@@ -99,13 +104,43 @@ function Under({ w, node, onPick }: { w: WriterWorkspace; node: PlotNode; onPick
   )
 }
 
+// The places in a place (or at the top of Setting), and a new one at a level below it (of the levels in use: the project's Setting levels).
+function PlacesUnder({ w, node, onPick }: { w: WriterWorkspace; node: PlotNode; onPick: (id: string, fresh?: boolean) => void }) {
+  const byId = w.plotNodeById
+  const parent = node.kind === 'place' ? node : null
+  const kids = sortByTitle((w.plotChildrenByParentId.get(parent?.id ?? null) ?? []).filter(n => n.kind === 'place'))
+  const offered = levelsUnder(parent, levelsInUse(w.activeProject?.settings))
+  const [picked, setPicked] = useState<MapLevel | ''>('')
+  const level: MapLevel | undefined = picked && offered.includes(picked) ? picked : offered[0]
+  const add = () => { void w.addPlace(parent?.id ?? null, 'New place', level).then(id => { if (id) onPick(id, true) }) }
+  return (
+    <div className="bkStack">
+      <span className="bkLab">Places in it</span>
+      <div className="bkChips">
+        {kids.map(k => <button key={k.id} type="button" className="bkChip bkChip--hued" style={nodeLook(k, byId, w.projectHue)} onClick={() => onPick(k.id)}>{nodeLabel(k)}</button>)}
+        {kids.length === 0 && <span className="bkSoft">Nothing yet.</span>}
+      </div>
+      {level && (
+        <div className="bkRow bkRow--wrap">
+          <button type="button" className="bkBtn" onClick={add}><PlusIcon size={13} /> Place</button>
+          <label className="bkRow"><span className="bkLab">Level</span>
+            <select value={level} aria-label="The new place's level" onChange={e => setPicked(e.target.value as MapLevel)}>
+              {offered.map(l => <option key={l} value={l}>{levelName(l)}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Edit({ w, ix, node, ui, thing, onPick }: { w: WriterWorkspace; ix: OutlineIndex; node: PlotNode; ui: PlotUi; thing: boolean; onPick: (id: string, fresh?: boolean) => void }) {
   const [dragFieldId, setDragFieldId] = useState<string | null>(null)
   const [dragSetId, setDragSetId] = useState<string | null>(null)
   const [showAssigned, setShowAssigned] = useState(true)
   const byId = w.plotNodeById
   const label = nodeLabel(node)
-  const isElement = node.kind === 'element', isLine = node.kind === 'plotline'
+  const isElement = node.kind === 'element', isLine = takesLines(node), isPlace = node.kind === 'place'
   const beats = (w.plotChildrenByParentId.get(node.id) ?? []).filter(p => p.kind === 'plotpoint')
   const assigned = isLine && beats.some(p => placesOf(ix, p).length > 0)
   const fieldDrag = { dragFieldId, setDragFieldId, dragSetId, setDragSetId }
@@ -135,8 +170,8 @@ function Edit({ w, ix, node, ui, thing, onPick }: { w: WriterWorkspace; ix: Outl
       {!node.locked && !isElement && !thing && (
         <label className="bkField"><span>Title</span><input data-kf="" value={node.title} maxLength={200} placeholder={`${node.kind[0].toUpperCase()}${node.kind.slice(1)} title`} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} /></label>
       )}
-      {thing && <p className="bkSoft">{node.characterId ? 'Named in the character\u2019s Appearance.' : node.mapId ? 'Named on its map.' : 'Named with the item.'}</p>}
-      {(node.kind === 'category' || node.kind === 'subcategory' || node.kind === 'cluster') && <HueField w={w} node={node} />}
+      {thing && !isElement && <p className="bkSoft">{node.characterId ? 'Named in the character\u2019s Appearance.' : node.mapId || isPlace ? 'Named on its map.' : 'Named with the item.'}</p>}
+      {(node.kind === 'category' || node.kind === 'subcategory' || node.kind === 'cluster' || isPlace) && <HueField w={w} node={node} />}
       {node.locked ? node.body.trim() !== '' && <p className="bkSerif">{node.body}</p> : (
         <>
           {admin && <p className="bkSerif">{admin}</p>}
@@ -156,12 +191,12 @@ function Edit({ w, ix, node, ui, thing, onPick }: { w: WriterWorkspace; ix: Outl
           <FieldGroups w={w} plotline={node} ui={ui} drag={drag} showAssigned={showAssigned} />
         </div>
       ) : !node.locked && <FieldEditor w={w} owner={own} ui={ui} drag={groupDrag} title={isElement && node.customFieldDefs.some(d => d.locked) ? 'Your fields' : undefined} />}
-      {!isLine && <Under w={w} node={node} onPick={onPick} />}
+      {(!isLine || isPlace) && <Under w={w} node={node} onPick={onPick} />}
       {!node.locked && !isElement && (
         <div className="bkRow bkRow--end">
           <DeleteControl
             tone="dark" blockedReason={assigned ? 'Take its plotpoints off the outline first' : undefined}
-            message={isLine ? (thing ? `Delete ${label} and everything about ${node.characterId ? 'them' : 'it'}?` : `Delete ${label} and its plotpoints?`) : `Delete ${label}? Its plotlines move to Unassigned.`}
+            message={isPlace ? `Delete ${label}, its map and its plotpoints? The places in it move up a level.` : isLine ? (thing ? `Delete ${label} and everything about ${node.characterId ? 'them' : 'it'}?` : `Delete ${label} and its plotpoints?`) : `Delete ${label}? Its plotlines move to Unassigned.`}
             onConfirm={() => (thing ? deleteWorldThing(w, node) : w.deletePlotNode(node.id))}
           />
         </div>

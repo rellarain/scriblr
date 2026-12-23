@@ -1,7 +1,7 @@
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
 import { useRef, useState } from 'react'
 import { vi } from 'vitest'
-import type { OutlineNode, PlotFieldKind, PlotNode, PlotPlacement, PresetContent } from '../../../api/types'
+import type { MapLevel, OutlineNode, PlotFieldKind, PlotNode, PlotPlacement, PresetContent } from '../../../api/types'
 import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, toggleOption,
 } from './plotAnswers'
@@ -117,11 +117,14 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
       commit([...ref.current, plotNode(id, 'plotline', parent, { title: 'New item', itemId: `itm-${id}`, order: ref.current.filter(n => n.parentId === parent).length })])
       return id
     },
-    addPlace: async (parent: string) => {
+    // A place (ST3): under a place, or at the top of Setting; the fake gives it its map at once.
+    addPlace: async (parent: string | null, title = 'New place', level: MapLevel = 'local') => {
       const id = randomId('plot')
-      commit([...ref.current, plotNode(id, 'plotline', parent, { title: 'New place', mapId: `map-${id}`, order: ref.current.filter(n => n.parentId === parent).length })])
+      commit([...ref.current, plotNode(id, 'place', parent, { title, level, element: 'setting', mapId: `map-${id}`, order: ref.current.filter(n => n.parentId === parent).length })])
       return id
     },
+    syncPlaces: () => {},
+    setSettingLevels: async () => {},
     followNames: () => {},
     addPlotPreset: (preset: PresetContent) => {
       const added = nodesFromPreset(ref.current, preset, randomId)

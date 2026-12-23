@@ -2,7 +2,7 @@ import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  BookProgress, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
+  BookProgress, MapLevel, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
 } from '../../../api/types'
 import { OUTLINE_KIND_ORDER } from '../../../api/types'
 import type { DraftChapter, SettingsLogEntry } from '../../../types'
@@ -25,7 +25,6 @@ import { putOutline as apiPutOutline, switchLevelOff } from '../../../api/outlin
 import { putPlot as apiPutPlot } from '../../../api/plotApi'
 import { createCharacter } from '../../../api/charactersApi'
 import { createItem } from '../../../api/itemsApi'
-import { createMap } from '../../../api/mapsApi'
 import { notifyItemsChanged } from './items/itemStore'
 import { notifyCastChanged } from './characters/castStore'
 import { booksOf, dissolveSeries, moveNodeTo, nearestOfKind } from './outlineTree'
@@ -34,7 +33,7 @@ import {
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
 import { cycleAwareness, isPlaced, placeValue, placementsOf, unplace } from './plotPlacement'
-import { plotlineHome } from './plotElements'
+import { firstLevelUnder, isLine, levelsInUse, settingLevelHue, shownPlaceHue } from './settingLevels'
 import { nodesFromPreset } from './plotPreset'
 import {
   addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, migratePlot, moveFieldset, moveValue, renameField,
@@ -158,6 +157,14 @@ export function useWriterWorkspace() {
     }
   }
   function plotHueSliderOf(node: PlotNode): HueSliderValue {
+    if (node.kind === 'place') {
+      // A place (ST3): any hue, or its parent place's (a top place with none shows its level's).
+      const under = Boolean(node.parentId && plotNodeById.get(node.parentId)?.kind === 'place')
+      return {
+        hue: shownPlaceHue(node, plotNodeById), centre: null, range: 360, maxRange: 360, inherit: node.hue == null,
+        onChange: code => setPlotHue(node.id, code), ...(under || node.hue != null ? { onInherit: (on: boolean) => setPlotInherit(node.id, on) } : {}),
+      }
+    }
     const parent = plotParentOf(node, plotNodeById)
     const centre = parent ? shownPlotHue(parent, plotNodeById, projectHue) : projectHue
     return {
@@ -693,6 +700,20 @@ export function useWriterWorkspace() {
   function restoreOutline(nodes: OutlineNode[]) { commitOutline(withWriting(nodes), true) }
   function restorePlot(nodes: PlotNode[]) { commitPlot(nodes, true) }
 
+  // Project settings: the Setting element's levels in use, and the hue each starts a new place with (ST3). Saved at once; not part of Undo.
+  async function setSettingLevels(patch: { settingLevels?: MapLevel[]; settingLevelHues?: Partial<Record<MapLevel, number>> }) {
+    const projectId = activeProjectIdRef.current, project = activeProjectRef.current
+    if (!projectId || !project) return
+    const shown = { ...project, settings: { ...project.settings, ...patch } }
+    activeProjectRef.current = shown
+    setActiveProject(shown)
+    const index = await apiUpdateProject(projectId, patch)
+    if (activeProjectIdRef.current !== projectId) return
+    activeProjectRef.current = index
+    setActiveProject(index)
+    setProjects(prev => prev.map(p => (p.projectId === projectId ? index : p)))
+  }
+
   // Project settings: a level of the outline switched on, or off with what is in it going up into what it was in. The server moves it, in
   // one change of the project, so everything waiting is saved first; Undo does not go back past it. Gives back the chapters whose texts were joined or moved.
   async function switchLevel(kind: OutlineNodeKind, on: boolean): Promise<DraftChapter[]> {
@@ -871,15 +892,21 @@ export function useWriterWorkspace() {
     setFocusedPlotNodeId(nodeId)
   }
 
-  function addPlotNode(parentId: string | null, kind: PlotNodeKind, title?: string, afterId?: string) {
+  function addPlotNode(parentId: string | null, kind: PlotNodeKind, title?: string, afterId?: string, level?: MapLevel) {
     const id = newId('plot')
     const prev = plotNodesRef.current
+    // A place (ST3) is at a level (the next one down in use, when none is given) and starts at its level's hue; the backend makes its map, and its
+    // outline on its parent's map, when it is saved.
+    const settings = activeProjectRef.current?.settings
+    const parentNode = parentId ? prev.find(n => n.id === parentId) : undefined
+    const placeLevel = kind === 'place' ? level ?? firstLevelUnder(parentNode, levelsInUse(settings)) : undefined
     const node: PlotNode = {
       id, kind, parentId, order: nextOrderAmong(prev, parentId),
-      title: title ?? '', body: '',
+      title: title ?? (kind === 'place' ? 'New place' : ''), body: '',
       sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null,
       // A new category starts at the hue it is measured from (the project's); a subcategory or cluster shows its parent's until it has its own.
       ...(kind === 'category' ? { hue: projectHueRef.current } : {}),
+      ...(placeLevel ? { level: placeLevel, element: 'setting' as const, hue: settingLevelHue(settings, placeLevel) } : {}),
     }
     commitPlot(afterId ? insertAfter(prev, node, afterId, n => n.parentId === parentId) : [...prev, node], true)
     return id
@@ -933,26 +960,20 @@ export function useWriterWorkspace() {
     return id
   }
 
-  // A place made from the Plot (SL5c): a map first (the project's defaults), then its plotline under `parentId`. Returns the plotline's id.
-  // `parentId` null: with the other places, in a category of Setting (made when there is none).
-  async function addPlace(parentId: string | null, title = 'New place'): Promise<string | null> {
+  // A place made from the Plot (ST3): a place under `parentId` (a place, or null: a top place of Setting) at `level` (the next one down in use, when
+  // none is given). It is saved at once, and the backend makes its map, and its outline on its parent's map (storage/setting_places.py). Returns its id.
+  async function addPlace(parentId: string | null, title = 'New place', level?: MapLevel): Promise<string | null> {
+    if (!activeProjectIdRef.current) return null
+    const parent = parentId ? plotNodesRef.current.find(n => n.id === parentId) : undefined
+    return addPlotNode(parent?.kind === 'place' ? parent.id : null, 'place', title, undefined, level)
+  }
+
+  // The plot saved as it is, so what the maps changed (a map made, renamed or set at another level in the map editor) comes back in the places
+  // (the backend keeps them in step when the plot is saved).
+  function syncPlaces() {
     const projectId = activeProjectIdRef.current
-    if (!projectId) return null
-    const doc = await createMap(projectId, { title })
-    if (activeProjectIdRef.current !== projectId) return null
-    const id = newId('plot')
-    let prev = plotNodesRef.current
-    if (parentId === null) {
-      const home = plotlineHome(prev, 'setting')
-      parentId = home ?? newId('plot')
-      if (!home) prev = [...prev, { id: parentId, kind: 'category', parentId: null, order: nextOrderAmong(prev, null), title: 'Places', element: 'setting', body: '', sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null }]
-    }
-    const node: PlotNode = {
-      id, kind: 'plotline', parentId, order: nextOrderAmong(prev, parentId), title: doc.title, body: '', mapId: doc.id,
-      sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null,
-    }
-    commitPlot([...prev, node], true)
-    return id
+    if (!projectId) return
+    void plotSave.saveNow({ projectId, schemaVersion: plotSchemaVersion, nodes: plotNodesRef.current })
   }
 
   // A character's or an item's plotline is titled with its name: when the cast or the items change (one renamed in its tiles), the plotlines follow
@@ -991,6 +1012,7 @@ export function useWriterWorkspace() {
   function setPlotHue(nodeId: string, code: number, parentCode?: number) {
     const prev = plotNodesRef.current
     const target = prev.find(n => n.id === nodeId)
+    if (target?.kind === 'place') { commitPlot(prev.map(n => (n.id === nodeId ? { ...n, hue: Math.round(code) } : n)), false); return }
     if (!target || (target.kind !== 'category' && target.kind !== 'subcategory' && target.kind !== 'cluster')) return
     const rounded = Math.round(code)
     const byId = new Map(prev.map(n => [n.id, n]))
@@ -1025,6 +1047,11 @@ export function useWriterWorkspace() {
   function setPlotInherit(nodeId: string, on: boolean) {
     const prev = plotNodesRef.current
     const target = prev.find(n => n.id === nodeId)
+    if (target?.kind === 'place') {
+      const hue = on ? null : Math.round(shownPlaceHue(target, new Map(prev.map(n => [n.id, n]))))
+      commitPlot(prev.map(n => (n.id === nodeId ? { ...n, hue } : n)), false)
+      return
+    }
     if (!target || (target.kind !== 'category' && target.kind !== 'subcategory' && target.kind !== 'cluster')) return
     const byId = new Map(prev.map(n => [n.id, n]))
     if (on && plotRange(target, byId, projectRangeRef.current) >= 360) return
@@ -1189,8 +1216,8 @@ export function useWriterWorkspace() {
       const placed = placeValue(plotNodesRef.current, plotId, outlineId, outlineMap())
       if (placed !== plotNodesRef.current) commitPlot(placed, true)
     }
-    const line = plot.kind === 'plotline' ? plot : plotNodesRef.current.find(n => n.id === plot.parentId && n.kind === 'plotline')
-    const at = plot.kind === 'plotline' ? ix.byId.get(outlineId) : chapterOf(ix, outlineId)
+    const line = isLine(plot) ? plot : plotNodesRef.current.find(n => n.id === plot.parentId && isLine(n))
+    const at = isLine(plot) ? ix.byId.get(outlineId) : chapterOf(ix, outlineId)
     if (!line || !at || (plot.kind === 'plotpoint' && relevantLines(ix, at.id).includes(line.id))) return
     const next = assignLine(outlineNodesRef.current, line.id, at.id)
     if (next !== outlineNodesRef.current) commitOutline(next, true)
@@ -1257,7 +1284,7 @@ export function useWriterWorkspace() {
     if (target.kind === 'category' || target.kind === 'subcategory' || target.kind === 'cluster') {
       for (const id of collectPlotDescendantIds(nodeId, prev)) {
         const owner = prev.find(n => n.id === id)
-        if (owner && owner.kind !== 'plotline' && owner.kind !== 'plotpoint') for (const def of owner.customFieldDefs) prev = deleteField(prev, id, def.id, outlineMap())
+        if (owner && !isLine(owner) && owner.kind !== 'plotpoint') for (const def of owner.customFieldDefs) prev = deleteField(prev, id, def.id, outlineMap())
       }
     }
 
@@ -1265,12 +1292,18 @@ export function useWriterWorkspace() {
     // placed one cannot be deleted either until its placements are taken away.
     const outlineById = new Map(outlineNodesRef.current.map(n => [n.id, n]))
     if (target.kind === 'plotpoint' && isPlaced(target, outlineById)) return
-    if (target.kind === 'plotline'
+    if (isLine(target)
       && prev.some(n => n.parentId === target.id && n.kind === 'plotpoint' && isPlaced(n, outlineById))) return
 
     let next: PlotNode[]
     let removed: Set<string>
-    if (target.kind === 'plotline' || target.kind === 'plotpoint') {
+    if (target.kind === 'place') {
+      // A place goes with its plotpoints; the places in it move up to its parent, after its siblings (ST3). Its map goes in the map editor's
+      // delete (plotParts.tsx deleteWorldThing); the backend gives the places that moved up their outlines on their new parent's map.
+      removed = new Set([nodeId, ...prev.filter(n => n.parentId === nodeId && n.kind === 'plotpoint').map(n => n.id)])
+      let order = nextOrderAmong(prev, target.parentId)
+      next = prev.filter(n => !removed.has(n.id)).map(n => (n.parentId === nodeId ? { ...n, parentId: target.parentId, order: order++ } : n))
+    } else if (target.kind === 'plotline' || target.kind === 'plotpoint') {
       removed = collectPlotDescendantIds(nodeId, prev)
       next = prev.filter(n => !removed.has(n.id))
     } else {
@@ -1311,7 +1344,7 @@ export function useWriterWorkspace() {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars, savedAt,
     activeProjectId, activeProject, hasOpenProject,
     outlineNodes, outlineStatus, outlineError, warnings,
-    saveStatus, saveCountdown, saveNow, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel,
+    saveStatus, saveCountdown, saveNow, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel, setSettingLevels,
     books, activeChapterId, pickedId, pickOutline, openChapter,
     projectHue, projectHueOf, appHue, levelHueOf, levelFillOf, hueSliderOf, plotHueSliderOf, projectHueSlider,
     loadProjects, createProject, openProject, backToShelves, deleteProject,
@@ -1319,7 +1352,7 @@ export function useWriterWorkspace() {
 
     plotNodes, plotStatus, plotError,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
-    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
+    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, syncPlaces, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,

@@ -9,6 +9,7 @@ import { isChoice } from '../../plotKinds'
 import { linksOf } from '../../plotLinks'
 import { mayAdd } from '../../plotParts'
 import { compareByTitle, nodeLabel, plotlinesUnder, shownKeywords } from '../../plotTree'
+import { isLine as takesLines, placeLevelName } from '../../settingLevels'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { useRowDrag } from '../rowDrag'
@@ -19,9 +20,11 @@ import { mayMoveTo } from './plotMove'
 
 type Shown = 'all' | 'assigned' | 'loose'
 // What can be added under a node, in the order it is offered.
-const UNDER: Partial<Record<PlotNodeKind, PlotNodeKind[]>> = { category: ['plotline', 'subcategory', 'cluster'], subcategory: ['plotline', 'cluster'], cluster: ['plotline'], plotline: ['plotpoint'] }
+const UNDER: Partial<Record<PlotNodeKind, PlotNodeKind[]>> = {
+  category: ['plotline', 'subcategory', 'cluster'], subcategory: ['plotline', 'cluster'], cluster: ['plotline'], plotline: ['plotpoint'], place: ['place', 'plotpoint'],
+}
 const THING: Partial<Record<PlotElement, string>> = { character: 'character', items: 'item', setting: 'place' }
-const LEVELS: Array<[PlotNodeKind, string]> = [['category', 'categories'], ['subcategory', 'subcategories'], ['cluster', 'clusters'], ['plotline', 'plotlines']]
+const LEVELS: Array<[PlotNodeKind, string]> = [['category', 'categories'], ['subcategory', 'subcategories'], ['cluster', 'clusters'], ['place', 'places'], ['plotline', 'plotlines']]
 const DEPTH = 12
 
 // The plot as a tree: the writer's own categories first, in a part without a name, and under them (or above, by the swap button) the six elements, each with
@@ -65,7 +68,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   // Does a plotline or a plotpoint touch the node chosen: assigned to it, to what it is in, or to what is in it?
   const inside = (id: string): boolean => here !== null && (ix.chain(here).some(n => n.id === id) || ix.chain(id).some(n => n.id === here))
   const touches = (n: PlotNode): boolean =>
-    here === null || (n.kind === 'plotline' ? relevant.has(n.id) || placesOf(ix, n).some(p => ix.chain(p.node.id).some(x => x.id === here)) || beatsOf(n).some(touches) : placesOf(ix, n).some(p => inside(p.node.id)))
+    here === null || (takesLines(n) ? relevant.has(n.id) || placesOf(ix, n).some(p => ix.chain(p.node.id).some(x => x.id === here)) || beatsOf(n).some(touches) : placesOf(ix, n).some(p => inside(p.node.id)))
   const words = find.trim().toLowerCase()
   const says = (n: PlotNode) => { const t = textOf(n, byId); return words === '' || [t.title, t.body, ...n.keywords].some(x => x.toLowerCase().includes(words)) }
   const fits = (n: PlotNode): boolean => (shown === 'all' || (shown === 'assigned') === (placesOf(ix, n).length > 0)) && (!onlyHere || touches(n))
@@ -75,11 +78,14 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   const keeps = (n: PlotNode): boolean => {
     if (n.kind === 'plotpoint') return says(n) && fits(n)
     if (n.kind === 'plotline') return (says(n) && (fits(n) || beatsOf(n).some(fits))) || beatsOf(n).some(keeps)
+    // A place (ST3) is there for itself, a plotpoint of its, or a place in it.
+    if (n.kind === 'place') return (says(n) && (fits(n) || beatsOf(n).some(fits))) || beatsOf(n).some(keeps) || (children.get(n.id) ?? []).some(c => c.kind === 'place' && keeps(c))
     return (children.get(n.id) ?? []).some(keeps) || (!narrowed && says(n))
   }
   const sorted = (list: PlotNode[]) => [...list].sort(byHand ? (a, b) => a.order - b.order : compareByTitle)
   const under = (n: PlotNode): PlotNode[] => {
     if (n.kind === 'plotline') return points ? beatsOf(n) : []
+    if (n.kind === 'place') return [...sorted((children.get(n.id) ?? []).filter(c => c.kind === 'place')), ...(points ? beatsOf(n) : [])]
     const kids = (children.get(n.id) ?? []).filter(c => c.kind !== 'plotpoint')
     return [...sorted(kids.filter(k => k.kind === 'plotline')), ...sorted(kids.filter(k => k.kind !== 'plotline'))]
   }
@@ -99,7 +105,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   useEffect(() => {
     if (!focused) return
     const up = new Set<string>()
-    for (let at = byId.get(focused); at; at = at.parentId ? byId.get(at.parentId) : undefined) { if (at.id !== focused) up.add(at.id); if (at.kind === 'category') up.add(elementNodeId(elementOfCategory(at))) }
+    for (let at = byId.get(focused); at; at = at.parentId ? byId.get(at.parentId) : undefined) { if (at.id !== focused) up.add(at.id); if (at.kind === 'category' || at.kind === 'place') up.add(elementNodeId(elementOfCategory(at))) }
     setFolded(prev => (prev.some(id => up.has(id)) ? prev.filter(id => !up.has(id)) : prev))
     const t = setTimeout(() => rows.current?.querySelector(`[data-row="${focused}"]`)?.scrollIntoView?.({ block: 'nearest' }), 0)
     return () => clearTimeout(t)
@@ -120,6 +126,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
       if (made) onPoint(parent.id, made)
       return
     }
+    if (kind === 'place') { void w.addPlace(parent?.kind === 'place' ? parent.id : null).then(id => { if (id) onPick(id, true) }); return }
     const element = parent && kind === 'plotline' ? elementOf(parent, byId) : 'custom'
     const make = element === 'character' ? w.addCharacter : element === 'items' ? w.addItem : element === 'setting' ? w.addPlace : null
     if (make && parent) { void make(parent.id).then(id => { if (id) onPick(id, true) }, () => setFailed(true)); return }
@@ -171,7 +178,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   }
   const row = (node: PlotNode, depth: number): ReactNode[] => {
     if (filtering && !keeps(node)) return []
-    const isPoint = node.kind === 'plotpoint', isLine = node.kind === 'plotline'
+    const isPoint = node.kind === 'plotpoint', isLine = takesLines(node)
     const text = textOf(node, byId), label = text.title.trim() || nodeLabel(node)
     // Found by its own name, a plotline has all its plotpoints.
     const whole = isLine && !narrowed && says(node)
@@ -189,6 +196,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
         {chevron(node.id, label, kids.length > 0)}
         <div className="bkGrow">
           <button type="button" className="bkPName" aria-current={node.id === focused || undefined} title={isPoint ? valueHeader(node, byId).field : undefined} onClick={() => onPick(node.id)}>{label}</button>
+          {node.kind === 'place' && <span className="bkPLevel">{placeLevelName(node)}</span>}
           {flagged.has(node.id) && <span className="bkPFlag" role="img" aria-label="Has a revision flag" title="Has a revision flag"><FlagIcon size={12} /></span>}
           {descs && text.body.trim() !== '' && <p className="bkPSub">{text.body}</p>}
           {above(node) && (
@@ -215,17 +223,21 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
       ...(open ? kids.flatMap(k => row(k, depth + 1)) : []),
     ]
   }
-  const catsOf = (e: PlotElement) => under2(null).filter(n => n.kind === 'category' && elementOfCategory(n) === e)
+  // Setting's tree is its places (ST3): its top places stand where another element's categories do.
+  const catsOf = (e: PlotElement) => under2(null).filter(n => (e === 'setting' ? n.kind === 'place' : n.kind === 'category' && elementOfCategory(n) === e))
   const mine = catsOf('custom').flatMap(c => row(c, 0))
   const elements = ADMIN_ELEMENTS.flatMap(e => {
     const cats = catsOf(e), id = elementNodeId(e), list = cats.flatMap(c => row(c, 1)), lines = cats.reduce((n, c) => n + plotlinesUnder(c, children).length, 0)
+    const word = e === 'setting' ? ['place', 'places'] : ['plotline', 'plotlines']
     if (filtering && list.length === 0) return []
     return [
       <div key={id} className={`bkPRow bkPRow--element${id === focused ? ' bkPRow--on' : ''}`} data-row={id}>
         {chevron(id, ELEMENT_LABEL[e], cats.length > 0)}
         {byId.has(id) ? <button type="button" className="bkPName bkGrow" aria-current={id === focused || undefined} onClick={() => onPick(id)}>{ELEMENT_LABEL[e]}</button> : <span className="bkPName bkGrow">{ELEMENT_LABEL[e]}</span>}
-        <button type="button" className="bkIcon bkPTool" aria-label={`Add a category to ${ELEMENT_LABEL[e]}`} title="Add a category of your own" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); onPick(w.addElementCategory(e), true) }}><PlusIcon size={14} /></button>
-        <span className="bkPCount" title={`${lines} ${lines === 1 ? 'plotline' : 'plotlines'}`}>{lines}</span>
+        {e === 'setting'
+          ? <button type="button" className="bkIcon bkPTool" aria-label="Add a place to Setting" title="Add a place" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); add(null, 'place') }}><PlusIcon size={14} /></button>
+          : <button type="button" className="bkIcon bkPTool" aria-label={`Add a category to ${ELEMENT_LABEL[e]}`} title="Add a category of your own" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); onPick(w.addElementCategory(e), true) }}><PlusIcon size={14} /></button>}
+        <span className="bkPCount" title={`${lines} ${lines === 1 ? word[0] : word[1]}`}>{lines}</span>
       </div>,
       ...(!shut.has(id) || words !== '' ? list : []),
     ]

@@ -13,7 +13,7 @@ from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from . import bookcase_rules, map_trace, schedule_rules, settings_log, tree_pack
+from . import bookcase_rules, map_trace, schedule_rules, setting_places, settings_log, tree_pack
 from .ids import InvalidIdError, check_id
 from .schedule_schema import SchedulePlan
 from .schema import (
@@ -395,11 +395,13 @@ def _load_shared(root: Path, project_id: str) -> tuple[ProjectFile, dict[str, Sh
         return kept, {}
     signature = _file_signature(path)
     pf, errors = _load_project_file_locked(root, project_id)
-    if (pf._maps_upgraded or pf._story_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
-        # Reading upgraded the maps (traced into biome shapes) or the story (bookcase_rules): write that back once, so later reads find it done.
+    if (pf._maps_upgraded or pf._story_upgraded or pf._places_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
+        # Reading upgraded the maps (traced into biome shapes), the story (bookcase_rules) or Setting (setting_places): write that back once, so later
+        # reads find it done.
         _write_project_file(root, project_id, pf)
         pf._maps_upgraded = False
         pf._story_upgraded = False
+        pf._places_upgraded = False
         signature = _file_signature(path)
     if not errors and not pf._unreadable:
         _cache_put(root, project_id, path, pf, signature)
@@ -676,6 +678,8 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
     # A project from before the global Schedule has its planner brought into its plan (once: likewise).
     if pf._unreadable.get("planner") is None and pf._unreadable.get("plan") is None:
         schedule_rules.upgrade_on_read(pf)
+    # And one from before Setting was a tree of places (ST3).
+    setting_places.upgrade_project(pf, new_id)
     return pf, errors
 
 
@@ -1543,6 +1547,8 @@ def delete_map(root: Path, project_id: str, map_id: str) -> None:
             for shape in child.shapes:
                 if map_id in shape.mapIds:
                     shape.mapIds = [m for m in shape.mapIds if m != map_id]
+            # The outline of the place it was goes with it (ST3).
+            child.shapes = [s for s in child.shapes if s.outlineOf != map_id]
         pf.index.updatedAt = utcnow()
 
     _mutate(root, project_id, _do)

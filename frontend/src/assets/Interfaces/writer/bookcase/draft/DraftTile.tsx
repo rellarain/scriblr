@@ -97,7 +97,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
 
   // ---- spelling: what the writer made up is right
   const [added, setAdded] = useStoredState<string[]>('scriblr.writer.dictionary', [])
-  const titles = useMemo(() => w.plotNodes.filter(n => n.kind === 'plotline').map(n => n.title).join('\n'), [w.plotNodes])
+  const titles = useMemo(() => w.plotNodes.filter(n => n.kind === 'plotline' || n.kind === 'place').map(n => n.title).join('\n'), [w.plotNodes])
   const spells = settings?.spelling !== false
   const own = useMemo(() => (spells ? ownWords(titles.split('\n'), added) : null), [spells, titles, added])
   const [wrong, setWrong] = useState<Misspelling | null>(null)
@@ -279,7 +279,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   const hints = useMemo<HintLine[]>(() => {
     if (!analysed || !chapter) return []
     const have = new Set(relevantLines(ix, chapter.id))
-    const open = w.plotNodes.filter(n => n.kind === 'plotline' && n.title.trim() && !have.has(n.id) && !notThese.includes(`${chapter.id}:${n.id}`))
+    const open = w.plotNodes.filter(n => (n.kind === 'plotline' || n.kind === 'place') && n.title.trim() && !have.has(n.id) && !notThese.includes(`${chapter.id}:${n.id}`))
     return lineHints(analysed.bodies.join('\n\n'), open).flatMap(h => { const n = w.plotNodeById.get(h.id); return n ? [{ id: n.id, title: n.title.trim(), look: nodeLook(n, w.plotNodeById, w.projectHue), words: h.words }] : [] })
   }, [analysed, chapter, ix, w.plotNodes, w.plotNodeById, w.projectHue, notThese])
   const looks = useRef(new Map<string, { body: string; tell: TellAt; drawn: { body: string; ranges: Array<{ start: number; end: number; className: string }> } }>())

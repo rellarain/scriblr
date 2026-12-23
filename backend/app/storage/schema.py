@@ -31,11 +31,17 @@ SCHEMA_VERSION = 2
 # 13: the global Schedule (2026-12-21, GS9): a project's plan (`plan`, schedule_schema.py): lanes, phases with milestones, repeats and shared ends,
 #     and items of seven kinds; the older `planner` is brought into it once when read (schedule_rules.py; the file as it was is kept beside it,
 #     project.json.v12.bak), and what it held to use again goes into the writer's library. The planner itself is kept, as it was.
-PROJECT_FILE_VERSION = 13
+# 14: Setting as a tree of places (2026-12-23, ST3; docs/requirements/setting-timeline-v1.md; setting_places.py): Setting's categories,
+#     subcategories, clusters and plotlines are places (PlotNode kind "place", each at a map level, with a map of its own whose outline is a
+#     shape on its parent's map, MapShape.outlineOf), the named places on today's maps are places too, and the names waiting in Places to sort
+#     are linked to places (the file as it was is kept beside it, project.json.v13.bak, or .v12.bak for a file from before the Schedule's).
+PROJECT_FILE_VERSION = 14
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
 # The version that brought the global Schedule's plan in (schedule_rules.py).
 SCHEDULE_FILE_VERSION = 13
+# The version that made Setting a tree of places (setting_places.py).
+SETTING_FILE_VERSION = 14
 
 
 def utcnow() -> datetime:
@@ -95,7 +101,9 @@ ChapterStatus = Literal["idea", "outlined", "drafted", "revised"]
 # outline tree's flat-list-with-parentId shape. Plotpoints are the leaf/
 # content unit and may be assigned to a moment (and, optionally, a specific
 # paragraph within that moment's draft) in the outline tree.
-PlotNodeKind = Literal["element", "category", "subcategory", "cluster", "plotline", "plotpoint"]
+# A "place" is a node of the Setting element (ST3, setting-timeline-v1.md): Setting is a tree of places, not of categories and plotlines; each place
+# is at a map level (`level`) and has a map of its own (`mapId`), and its parent is a shallower place (or none: the top, under the element).
+PlotNodeKind = Literal["element", "category", "subcategory", "cluster", "plotline", "place", "plotpoint"]
 # The element a category belongs to (the Shelf level's Plot elements, SL3): the six the admin sets up, and Custom, the writer's own.
 PlotElement = Literal["character", "items", "setting", "style", "conflict", "theme", "custom"]
 PLOT_ELEMENTS: tuple[str, ...] = ("character", "items", "setting", "style", "conflict", "theme", "custom")
@@ -109,6 +117,20 @@ ELEMENT_NODE_PREFIX = "el-"
 # What a writer may add under an admin's locked node (SL4): plotlines, and clusters when the admin allows them.
 WriterAddKind = Literal["cluster", "plotline"]
 PLOT_KIND_ORDER: list[PlotNodeKind] = ["category", "subcategory", "cluster", "plotline", "plotpoint"]
+
+# The levels of a map, from the largest to the smallest: what a map holds (a dimension its universes, a star system its planets, a nation its
+# states ...). They are the levels of the Setting element too (ST3): every place is at one, and a place's child is at a deeper one (the next level
+# down by default). `kind` was the map's only classification before levels; a map without a level gets the one its kind becomes.
+MapLevel = Literal["dimensional", "intergalactic", "galactic", "planetary", "continental", "national", "regional", "local", "architectural", "interior"]
+MAP_LEVELS: tuple[str, ...] = (
+    "dimensional", "intergalactic", "galactic", "planetary", "continental", "national", "regional", "local", "architectural", "interior",
+)
+# The hue each level of Setting starts with (a new place takes its level's; ProjectSettings.settingLevelHues sets a project's own): the largest
+# cool, the smallest warm. The frontend's settingLevels.ts holds the same table.
+SETTING_LEVEL_HUES: dict[str, int] = {
+    "dimensional": 280, "intergalactic": 250, "galactic": 225, "planetary": 200, "continental": 170,
+    "national": 140, "regional": 110, "local": 75, "architectural": 40, "interior": 10,
+}
 
 
 class ProjectManifest(BaseModel):
@@ -264,11 +286,32 @@ class ProjectSettings(BaseModel):
     spelling: bool = True
     # How far (degrees either side of the app theme's hue) the project's colour may sit; one of HUE_RANGE_OPTIONS, None = 360.
     hueRange: Optional[int] = None
+    # The Setting element's levels in use (ST3): the levels a new place is offered at, in MAP_LEVELS order (a level a place is at stays in use). Not
+    # every level is needed; none at all reads as every one.
+    settingLevels: list[MapLevel] = Field(default_factory=lambda: list(MAP_LEVELS))
+    # The hue a level's new place starts with, where the project has its own (none: SETTING_LEVEL_HUES).
+    settingLevelHues: dict[str, int] = Field(default_factory=dict)
 
     @field_validator("hueRange")
     @classmethod
     def _hue_range_is_an_option(cls, value: Optional[int]) -> Optional[int]:
         return _hue_range_or_none(value)
+
+    @field_validator("settingLevels", mode="before")
+    @classmethod
+    def _known_levels(cls, value: Any) -> Any:
+        wanted = {v for v in value if v in MAP_LEVELS} if isinstance(value, list) else set()
+        return [lv for lv in MAP_LEVELS if lv in wanted] or list(MAP_LEVELS)
+
+    @field_validator("settingLevelHues", mode="before")
+    @classmethod
+    def _level_hues(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return {}
+        return {
+            k: v for k, v in value.items()
+            if k in MAP_LEVELS and isinstance(v, int) and not isinstance(v, bool) and MIN_LEVEL_HUE <= v <= MAX_LEVEL_HUE
+        }
 
     @field_validator("timeSystems")
     @classmethod
@@ -625,14 +668,22 @@ class PlotNode(BaseModel):
     characterId: Optional[str] = None
     # Set only on a "plotline": the item it is (SL5b), in the Items element, titled with the item's name.
     itemId: Optional[str] = None
-    # Set only on a "plotline": the map it is (SL5c), a place in the Setting element, titled with the map's title. Only a map of its own (not one
-    # inside another, nor a later version of one) is a place.
+    # Set on a "place" (ST3): its map, titled with the place's name (setting_places.py keeps one for every place). On the Setting element's node:
+    # the element's map, the one the top places are on. (A "plotline" had it before ST3, when only a map of its own was a place; such a plotline
+    # becomes a place when the plot is read.)
     mapId: Optional[str] = None
+    # Set only on a "place": the map level it is at (none read as "local").
+    level: Optional[MapLevel] = None
 
     @field_validator("element", mode="before")
     @classmethod
     def _known_element(cls, value: Any) -> Any:
         return value if value in PLOT_ELEMENTS else None
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _known_level(cls, value: Any) -> Any:
+        return value if value in MAP_LEVELS else None
 
     @field_validator("writerAdds", mode="before")
     @classmethod
@@ -678,12 +729,19 @@ class PlotNode(BaseModel):
         self.assignedMomentId = None
         self.assignedParagraphIndex = None
         self.awareness = None
-        if self.kind not in ("category", "element"):
-            self.element = None
+        if self.kind == "place":
+            self.element = "setting"
+            if self.level is None:
+                self.level = "local"
+        else:
+            self.level = None
+            if self.kind not in ("category", "element"):
+                self.element = None
         if self.kind != "plotline":
             self.characterId = None
             self.itemId = None
-            self.mapId = None
+            if self.kind not in ("place", "plotline") and not (self.kind == "element" and self.element == "setting"):
+                self.mapId = None
         return self
 
 
@@ -2001,10 +2059,7 @@ MAP_DEFAULT_LAYERS: list[tuple[str, str, str]] = [
     ("terrain", "Biomes", "terrain"), ("shapes", "Regions and lines", "shapes"), ("symbols", "Markers", "symbols"), ("labels", "Labels", "labels"), ("notes", "Notes", "notes"),
 ]
 
-# The levels of a map, from the largest to the smallest: what a map holds (a star system holds planets, a nation its states ...). A place's child map is the
-# next level down by default. `kind` was the map's only classification before levels; a map without a level gets the one its kind becomes.
-MapLevel = Literal["intergalactic", "galactic", "planetary", "continental", "national", "regional", "local", "architectural", "interior"]
-MAP_LEVELS: tuple[str, ...] = ("intergalactic", "galactic", "planetary", "continental", "national", "regional", "local", "architectural", "interior")
+# The levels of a map (MapLevel, MAP_LEVELS) are defined with the plot's kinds, above: a place of Setting is at one.
 LEVEL_OF_KIND: dict[str, str] = {"world": "planetary", "town": "local", "interior": "interior"}
 MapUnits = Literal["metric", "imperial", "custom"]
 METRES_PER_FOOT = 0.3048
@@ -2021,7 +2076,13 @@ class _LevelDefaults(BaseModel):
 
 
 # What a new map of each level starts with (the frontend's mapLevels.ts holds the same table). Heights are in metres here; a map in imperial units keeps feet.
+# The size, in cells, a new map of each level is made at (the frontend's mapLevels.ts sizes).
+MAP_LEVEL_SIZES: dict[str, tuple[int, int]] = {
+    "dimensional": (64, 48), "intergalactic": (64, 48), "galactic": (64, 48), "planetary": (128, 64), "continental": (64, 48),
+    "national": (64, 48), "regional": (64, 48), "local": (64, 48), "architectural": (32, 24), "interior": (32, 24),
+}
 MAP_LEVEL_DEFAULTS: dict[str, _LevelDefaults] = {
+    "dimensional": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(100, "ly"), imperial=(100, "ly")),
     "intergalactic": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(1, "ly"), imperial=(1, "ly")),
     "galactic": _LevelDefaults(kind="world", base="space", baseHeight=0, heightRange=0, metric=(0.1, "AU"), imperial=(0.1, "AU")),
     "planetary": _LevelDefaults(kind="world", base="saltwater", baseHeight=-3000, heightRange=8000, metric=(100, "km"), imperial=(60, "mi")),
@@ -2045,7 +2106,7 @@ BIOME_GROUP_LEVELS: dict[str, tuple[str, ...]] = {
     "land": ("planetary", "continental", "national", "regional", "local"),
     "water": ("planetary", "continental", "national", "regional", "local"),
     "material": ("architectural", "interior"),
-    "space": ("intergalactic", "galactic"),
+    "space": ("dimensional", "intergalactic", "galactic"),
     "planet": ("galactic",),
     "star": ("intergalactic", "galactic"),
 }
@@ -2630,6 +2691,8 @@ class MapShape(BaseModel):
     # A region or biome shape with a name is a place: a scene's location can be it, and `mapIds` are the maps that open from it.
     name: str = Field(default="", max_length=80)
     mapIds: list[str] = Field(default_factory=list)
+    # The map whose outline this shape is (ST3): a place's outline is a shape on its parent's map, one for each place (setting_places.py).
+    outlineOf: Optional[str] = Field(default=None, max_length=80)
     # More rings of a closed shape, filled with its outline by the even-odd rule: a ring inside is a hole, a ring apart another piece.
     holes: list[list[MapShapePoint]] = Field(default_factory=list)
     # How rough its edge is drawn (0-100: a seeded wobble of the outline), and the seed.
@@ -4515,6 +4578,8 @@ class ProjectFile(BaseModel):
     _story_upgraded: bool = PrivateAttr(default=False)
     # What the plan's upgrade put by for the writer's library (schedule_rules.upgrade_on_read), handed on when the file is written.
     _plan_library: list[Any] = PrivateAttr(default_factory=list)
+    # Set when reading the file made Setting a tree of places (setting_places, ST3): the store writes it back once.
+    _places_upgraded: bool = PrivateAttr(default=False)
 
     @field_validator("mapBiomes", mode="before")
     @classmethod

@@ -251,3 +251,20 @@ Five rounds of questions after the mockup was approved. Where an answer said mor
 - **After the Schedule round** (GS7 to GS12). This round's file version is **14** (GS4 took 13).
 - **Each slice goes into the app as it is finished**, with no switch; the upgrade runs from the first data slice (ST3).
 - **Straight to the build**: what this interview added is not drawn in the mockup first.
+
+## ST3 as built (2026-12-23)
+
+ST3 was built on a branch of its own beside the Schedule round's GS9 and GS10, then brought onto them (file version 14 follows the Schedule's 13). What it settled that the interviews left open:
+
+| Question | As built |
+|---|---|
+| **What a place is** | A plot node of its own kind, `place` (`PlotNode.level`, `mapId`), not a plotline with a level: places nest in places, and a place holds plotpoints as a plotline does. A top place has no parent (it stands under the element as a category does). |
+| **Fields of places** | A place has its own fields (*Place fields*), the fields of the places above it (*From place*) and Setting's, and answers them with values of its own. A place's values stay its own: they do not appear in the places under it (a city's beats are not its districts'), unlike a category's in its plotlines; Setting's values appear in every place, as an element's do. |
+| **The element's map** | Made once Setting has a place, at one level above its top places (dimensional when a top place is dimensional), titled *Setting*. |
+| **A place's outline** | `MapShape.outlineOf` on its parent's map: a named shape that already opened its map, or a plain rectangle (a sixth of the map a side, in the next free spot of a grid). A place moved to another parent leaves a plain shape behind and gets a rectangle on its new parent's map. A map save from today's editor keeps every outline, and where a place's map sits. Deleting a place takes its map and its outline. |
+| **Levels of the upgrade** | A group is one level above the largest place in it (*national*, *regional* and *local* for an empty category, subcategory and cluster); a plotline of a map is at its map's level, a plain one a level below its group; a named place on a map is a level below its map (a town, a village or a camp marker *local*, a castle, tower or temple *architectural*; a nation, state or municipality region *national*, *regional*, *local*). A name from Places to sort that no place has becomes a **local** place at the top. |
+| **The "Places" category** (`sys-setting`) | Gives its places to the top and goes (unless something of its own keeps it: then it is a place). |
+| **Names and levels until ST4** | A place's name and level are its **map's** (renamed or set on the map, the place follows), since today's map editor is where they are changed. ST4's own editor will turn that round. |
+| **Hues** | A new place made in the tree starts at its level's hue (Project settings, Setting levels); one the upgrade or a map makes has none of its own: it shows its parent place's, a top place its level's. Saturation goes up a tier for each level of nesting (quiet, middle, loud). |
+| **Setting levels** | `ProjectSettings.settingLevels` (all ten until changed) and `settingLevelHues`. A level a place is at cannot be switched off. |
+| **Moved to later slices** | The Timeline element and the time systems moved into it, and spans: **ST9** (they need the selector). Whole-map versions into shape changes at moments: **ST10**. The 2,400 cap: **ST4** (today's editor draws every cell). Markers stay shapes as they are. |

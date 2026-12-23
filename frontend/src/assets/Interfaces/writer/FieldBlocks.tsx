@@ -15,6 +15,7 @@ import { PlotValueCard } from './PlotValueCard'
 import { KIND_LABEL, isChoice, kindOf } from './plotKinds'
 import { isPlaced, placedCount } from './plotPlacement'
 import { nodeLabel } from './plotTree'
+import { isLine } from './settingLevels'
 import { DeleteControl } from './shared'
 import type { WriterWorkspace } from './useWriterWorkspace'
 
@@ -138,11 +139,11 @@ export function FieldBlock({ w, info, holder, editable, ui, drag, showAssigned, 
           : choice && <span className="wrOutlineMeta wrFieldKind">{KIND_LABEL[kindOf(def)]}</span>}
         <span
           className="wrOutlineMeta wrFieldCount"
-          title={choice ? `${all.length} ${all.length === 1 ? 'answer' : 'answers'}` : holder.kind === 'plotline' ? `${unassigned} not placed yet, of ${all.length}` : `${all.length} values`}
+          title={choice ? `${all.length} ${all.length === 1 ? 'answer' : 'answers'}` : isLine(holder) ? `${unassigned} not placed yet, of ${all.length}` : `${all.length} values`}
         >
-          {holder.kind === 'plotline' && !choice ? `${unassigned} / ${all.length}` : all.length}
+          {isLine(holder) && !choice ? `${unassigned} / ${all.length}` : all.length}
         </span>
-        {holder.kind === 'plotline' && placements > 0 && !drag.assign && (
+        {isLine(holder) && placements > 0 && !drag.assign && (
           <span className="wrCount" title={`${placements} ${placements === 1 ? 'placement' : 'placements'} in all`}>×{placements}</span>
         )}
         {editable && !scrap && (
@@ -159,7 +160,7 @@ export function FieldBlock({ w, info, holder, editable, ui, drag, showAssigned, 
             <PlotValueCard
               key={v.id} w={w} point={v} fieldName={def.name || 'Field'} autoFocus={v.id === ui.newValueId}
               drag={drag.valueDrag(v.id)}
-              dragging={drag.dragId === v.id} assign={holder.kind === 'plotline' ? drag.assign?.(v) : undefined}
+              dragging={drag.dragId === v.id} assign={isLine(holder) ? drag.assign?.(v) : undefined}
             />
           ))}
           {shown.length === 0 && <p className="wrMuted">{all.length > 0 && !showAssigned ? 'Everything here is assigned.' : 'No values yet.'}</p>}
@@ -362,9 +363,10 @@ function AddButtons({ w, owner, ui }: { w: WriterWorkspace; owner: PlotNode; ui:
 }
 
 // The origin of an inherited group, shown at the far right of its head (the title on the left is the parent's own).
-const GROUP_ORIGIN: Partial<Record<FieldScope, string>> = { cluster: 'Cluster', subcategory: 'Subcategory', category: 'Category', element: 'Element' }
+const GROUP_ORIGIN: Partial<Record<FieldScope, string>> = { place: 'Place', cluster: 'Cluster', subcategory: 'Subcategory', category: 'Category', element: 'Element' }
 const GROUP_TITLE: Record<FieldScope, (owners: PlotNode[]) => string> = {
   plotline: () => 'Plotline fields',
+  place: owners => `From place: ${owners.map(nodeLabel).join(', ')}`,
   cluster: owners => `From cluster: ${owners.map(nodeLabel).join(', ')}`,
   subcategory: owners => `From subcategory: ${owners.map(nodeLabel).join(', ')}`,
   category: owners => `From category: ${owners.map(nodeLabel).join(', ')}`,
@@ -376,6 +378,8 @@ const GROUP_TITLE: Record<FieldScope, (owners: PlotNode[]) => string> = {
 const INHERITED: Record<PlotNode['kind'], FieldScope[]> = {
   plotpoint: [], element: [], category: ['element'], subcategory: ['category', 'element'], cluster: ['subcategory', 'category', 'element'],
   plotline: ['cluster', 'subcategory', 'category', 'element'],
+  // A place (ST3) has the fields of the places above it and its element's.
+  place: ['place', 'element'],
 }
 
 // The groups of fields a node inherits, each collapsible and read-only: the values are the node's own, the fields are defined above it.
@@ -416,20 +420,21 @@ export function FieldGroups({ w, plotline, ui, drag, showAssigned }: {
 }) {
   const own = scopeLayouts(plotline, w.plotNodeById).plotline
   const [closed, setClosed] = useState(false)
+  const ownTitle = plotline.kind === 'place' ? 'Place fields' : GROUP_TITLE.plotline([])
   return (
     <div className="wrFieldGroups">
-      <section className="wrFieldGroup" aria-label={GROUP_TITLE.plotline([])}>
+      <section className="wrFieldGroup" aria-label={ownTitle}>
         <div className="wrFieldGroupHead">
-          <button type="button" className="wrFieldToggle" aria-expanded={!closed} aria-label={GROUP_TITLE.plotline([])} onClick={() => setClosed(c => !c)}>
+          <button type="button" className="wrFieldToggle" aria-expanded={!closed} aria-label={ownTitle} onClick={() => setClosed(c => !c)}>
             {closed ? <ChevronRightIcon size={14} /> : <ChevronDownIcon size={14} />}
-            <span className="wrFieldGroupName">{GROUP_TITLE.plotline([])}</span>
+            <span className="wrFieldGroupName">{ownTitle}</span>
           </button>
           <AddButtons w={w} owner={plotline} ui={ui} />
         </div>
         {!closed && <FieldList w={w} holder={plotline} parts={own} editable ui={ui} drag={drag} showAssigned={showAssigned} />}
         {!closed && !hasFields(own) && <p className="wrMuted">No fields yet. Add one to start listing plotpoints.</p>}
       </section>
-      <InheritedGroups w={w} holder={plotline} scopes={INHERITED.plotline} ui={ui} drag={drag} showAssigned={showAssigned} empty="No fields yet. Add one to start listing plotpoints." />
+      <InheritedGroups w={w} holder={plotline} scopes={INHERITED[plotline.kind === 'place' ? 'place' : 'plotline']} ui={ui} drag={drag} showAssigned={showAssigned} empty="No fields yet. Add one to start listing plotpoints." />
     </div>
   )
 }

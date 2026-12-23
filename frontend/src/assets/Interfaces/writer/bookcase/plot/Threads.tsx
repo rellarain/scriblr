@@ -3,6 +3,7 @@ import { ELEMENT_LABEL, PLOT_ELEMENTS, elementOf } from '../../plotElements'
 import { fieldIndex, textOf } from '../../plotFields'
 import { isChoice } from '../../plotKinds'
 import { nodeLabel } from '../../plotTree'
+import { isLine } from '../../settingLevels'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { chaptersOf, type OutlineIndex } from './assigning'
@@ -16,7 +17,8 @@ const NAME: Partial<Record<PlotElement, string>> = { custom: 'My plots', charact
 // writer's own plots, or one element's (the cast by chapter). A chapter opens by its number, a plotline by its name, a plotpoint by its dot.
 export default function Threads({ w, ix, onOpen }: { w: WriterWorkspace; ix: OutlineIndex; onOpen: (lineId: string, pointId?: string) => void }) {
   const [element, setElement] = useStoredState<PlotElement>('scriblr.writer.bookcase.threads', 'custom')
-  const lines = w.plotNodes.filter(n => n.kind === 'plotline')
+  // (A place is Setting's plotline, ST3.)
+  const lines = w.plotNodes.filter(isLine)
   const has = new Set(lines.map(l => elementOf(l, w.plotNodeById)))
   const offered = PLOT_ELEMENTS.filter(e => ALWAYS.includes(e) || has.has(e)).sort((a, b) => Number(b === 'custom') - Number(a === 'custom'))
   const shown = offered.includes(element) ? element : 'custom'

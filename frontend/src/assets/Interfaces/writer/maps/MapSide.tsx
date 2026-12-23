@@ -269,7 +269,10 @@ function PlaceFields({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m
   const [level, setLevelChoice] = useState<MapLevel>(() => nextLevelDown(draft.level))
   const childLevel = below.includes(level) ? level : below[0] ?? draft.level
   const key = placeKey(draft.id, item.id)
-  const here = scenes.filter(sc => sc.location === key)
+  // A shape that is a place's outline (ST3) has the scenes set at that place; any place, the scenes whose old location is its key.
+  const outlineOf = draft.shapes.find(s => s.id === item.id)?.outlineOf
+  const placeNode = outlineOf ? plotNodes.find(n => n.kind === 'place' && n.mapId === outlineOf) : undefined
+  const here = scenes.filter(sc => sc.location === key || (!!placeNode && (sc.placeIds ?? []).includes(placeNode.id)))
 
   async function makeMap() {
     const units = draft.units === 'custom' ? 'metric' : draft.units

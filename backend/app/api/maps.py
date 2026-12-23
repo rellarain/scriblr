@@ -183,6 +183,19 @@ def put_map(project_id: str, map_id: str, body: MapDoc, root: Path = Depends(get
             body.legacySymbols = before.legacySymbols
         # Whether a map is a version, and of which, is not for a save to change; a version is not in the tree.
         body.versionOf = before.versionOf
+        # Where a place's map (or the Setting element's) is follows the places (ST3, setting_places.py), and so do the outlines of places: a save
+        # keeps them as they are, and an outline left out of it comes back.
+        try:
+            placed = {n.mapId for n in store.load_plot(root, project_id).nodes if n.mapId and n.kind in ("place", "element")}
+        except store.ShardCorruptError:
+            placed = set()
+        if map_id in placed:
+            body.parentId = before.parentId
+        outlines = {s.id: s for s in before.shapes if s.outlineOf}
+        for shape in body.shapes:
+            shape.outlineOf = outlines[shape.id].outlineOf if shape.id in outlines else None
+        sent = {s.id for s in body.shapes}
+        body.shapes.extend(s for s in before.shapes if s.outlineOf and s.id not in sent)
         if body.versionOf:
             body.parentId = None
         if body.parentId is not None and (body.parentId not in parents or _is_inside(parents, body.parentId, map_id) or store.load_map(root, project_id, body.parentId).versionOf):

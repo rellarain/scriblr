@@ -9,8 +9,10 @@ The nodes made from a preset have ids that follow from the preset's (`adm-<prese
 and options (from their names), so a plotline's answers keep their field from one version to the next. When a preset is unpublished or
 deleted, its nodes go, unless the writer has something under them: then they stay, unlocked, as the writer's own.
 
-Characters are plotlines too (SL5a), and so are items (SL5b) and places (SL5c): every character of the project has one plotline in the
-Character element (`characterId`), every item one in Items (`itemId`), every map of its own one in Setting (`mapId`), titled with its name. A character without one gets it under the first category of Character (down its first subcategory and cluster), or, when the project has none, under a category of its own,
+Characters are plotlines too (SL5a), and so are items (SL5b): every character of the project has one plotline in the
+Character element (`characterId`), every item one in Items (`itemId`), titled with its name. (Places were plotlines of Setting too, SL5c, until
+Setting became a tree of places, ST3: setting_places.py keeps a place for every map of its own; `SUBJECTS["mapId"]` is kept for the bookcase's
+upgrade of an older file.) A character without one gets it under the first category of Character (down its first subcategory and cluster), or, when the project has none, under a category of its own,
 "Characters" (`sys-character`, locked, for groups and characters). A plotline whose character is gone goes with it, unless it holds plotpoints:
 then it stays, a plain plotline.
 
@@ -33,6 +35,7 @@ from typing import Iterable, Optional
 
 from . import presets_store
 from . import project_store as store
+from . import setting_places
 from .schema import (
     ELEMENT_LABELS,
     ELEMENT_NODE_PREFIX,
@@ -197,7 +200,8 @@ def admin_nodes(catalog: PresetCatalog) -> list[PlotNode]:
         if not entry.published:
             continue
         content: PresetContent = entry.published.content
-        if content.element not in ADMIN_ELEMENTS:
+        # Setting's presets are not put in (ST3): Setting is a tree of places, and its levels replace them.
+        if content.element not in ADMIN_ELEMENTS or content.element == "setting":
             continue
         adds = list(content.writerAdds)
         cat_id = f"{ID_PREFIX}{entry.id}"
@@ -339,32 +343,43 @@ def sync_characters(nodes: Iterable[PlotNode], characters: list[CharacterDoc]) -
 
 
 def synced_plot(root: Path, app_root: Path, project_id: str) -> PlotTree:
-    """The project's plot with its seven element nodes, the admin's elements and the characters in it, saved first when they changed. A catalog
-    that cannot be read leaves the admin's elements as they are."""
-    plot = store.load_plot(root, project_id)
+    """The project's plot with its seven element nodes, the admin's elements, the characters, the items and Setting's places in it (and the maps
+    kept in step with the places, setting_places.py), saved first when they changed. A catalog that cannot be read leaves the admin's elements as
+    they are."""
     try:
         catalog: Optional[PresetCatalog] = presets_store.load_presets(app_root)
     except Exception:  # a broken presets file must not keep the plot from opening
         catalog = None
-    nodes, changed = sync_element_nodes(plot.nodes, presets_store.published_element_cards(catalog) if catalog else None)
-    if catalog is not None:
-        nodes, admin_changed = sync(nodes, admin_nodes(catalog))
-        changed = changed or admin_changed
-    readers = {
-        "characterId": lambda: [(c.id, c.name) for c in store.list_characters(root, project_id)],
-        "itemId": lambda: [(i.id, i.name) for i in store.list_items(root, project_id)],
-        # a map of its own: not one inside another (opened from it), nor a later version of one
-        "mapId": lambda: [(m.id, m.title) for m in store.list_maps(root, project_id) if m.parentId is None and m.versionOf is None],
-    }
-    for field, read in readers.items():
-        try:
-            nodes, kind_changed = sync_subjects(nodes, field, read())
-            changed = changed or kind_changed
-        except Exception:  # nor a broken character or item
-            pass
-    if not changed:
-        return plot
     with store.transaction(root, project_id):
+        plot = store.load_plot(root, project_id)
+        nodes, changed = sync_element_nodes(plot.nodes, presets_store.published_element_cards(catalog) if catalog else None)
+        if catalog is not None:
+            nodes, admin_changed = sync(nodes, admin_nodes(catalog))
+            changed = changed or admin_changed
+        readers = {
+            "characterId": lambda: [(c.id, c.name) for c in store.list_characters(root, project_id)],
+            "itemId": lambda: [(i.id, i.name) for i in store.list_items(root, project_id)],
+        }
+        for field, read in readers.items():
+            try:
+                nodes, kind_changed = sync_subjects(nodes, field, read())
+                changed = changed or kind_changed
+            except Exception:  # nor a broken character or item
+                pass
+        # Setting's places, each with a map of its own (ST3); a map that cannot be read leaves them as they are.
+        places = None
+        try:
+            maps = {m.id: m.model_copy(deep=True) for m in store.list_maps(root, project_id)}
+            places = setting_places.sync_places(nodes, maps, store.new_id)
+        except Exception:
+            pass
+        if places is not None:
+            nodes = places.nodes
+            changed = changed or places.nodes_changed
+            for map_id in sorted(places.maps_changed):
+                store.save_map(root, project_id, maps[map_id])
+        if not changed:
+            return plot
         tree = PlotTree(schemaVersion=plot.schemaVersion, nodes=nodes)
         store.save_plot(root, project_id, tree)
-    return store.load_plot(root, project_id)
+        return store.load_plot(root, project_id)

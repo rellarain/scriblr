@@ -41,5 +41,5 @@ export function castIn(points: PlotNode[], byId: Map<string, PlotNode>): { chara
   const lines = [...new Set(points.map(p => p.parentId))].map(id => (id ? byId.get(id) : undefined)).filter((n): n is PlotNode => n?.kind === 'plotline')
   return { characters: lines.filter(l => elementOf(l, byId) === 'character'), items: lines.filter(l => elementOf(l, byId) === 'items') }
 }
-// The places there are to choose from: the Setting element's plotlines.
-export const placeLines = (plot: PlotNode[], byId: Map<string, PlotNode>): PlotNode[] => plot.filter(n => n.kind === 'plotline' && elementOf(n, byId) === 'setting')
+// The places there are to choose from: the Setting element's places, at any level (ST3). (`byId` is kept for the callers from before places.)
+export const placeLines = (plot: PlotNode[], _byId?: Map<string, PlotNode>): PlotNode[] => plot.filter(n => n.kind === 'place')

@@ -6,8 +6,8 @@ import { nodeLabel, plotTrail } from './plotTree'
 
 export const PLOT_MAX_LINKS = 100 // as the server's PLOT_MAX_LINKS
 
-export type LinkKind = Extract<PlotNodeKind, 'category' | 'subcategory' | 'cluster' | 'plotline'>
-export const LINK_KINDS: LinkKind[] = ['category', 'subcategory', 'cluster', 'plotline']
+export type LinkKind = Extract<PlotNodeKind, 'category' | 'subcategory' | 'cluster' | 'plotline' | 'place'>
+export const LINK_KINDS: LinkKind[] = ['category', 'subcategory', 'cluster', 'plotline', 'place']
 // An element has no links (the plot elements as a level: the user's answers), nor a plotpoint.
 const linkable = (node: PlotNode) => node.kind !== 'plotpoint' && node.kind !== 'element'
 
@@ -65,7 +65,7 @@ export function pathLabel(node: PlotNode, byId: Map<string, PlotNode>): string {
 export interface LinkChoice { id: string; label: string }
 export interface LinkChoices { kind: LinkKind; heading: string; items: LinkChoice[] }
 
-const HEADING: Record<LinkKind, string> = { category: 'Categories', subcategory: 'Subcategories', cluster: 'Clusters', plotline: 'Plotlines' }
+const HEADING: Record<LinkKind, string> = { category: 'Categories', subcategory: 'Subcategories', cluster: 'Clusters', plotline: 'Plotlines', place: 'Places' }
 
 // What a node can still be linked to, by kind: not itself, nor what it sits under or holds (those are one click away already, in the parent chips and
 // the child rows), nor what it is linked to, nor a node whose own links are full. Kinds with nothing to offer are left out.

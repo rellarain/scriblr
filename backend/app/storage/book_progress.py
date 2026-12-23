@@ -61,7 +61,7 @@ def progress_of(pf: ProjectFile) -> dict[str, BookProgress]:
     for p in plot_nodes:
         if p.kind == "plotpoint" and p.parentId and p.fieldId not in choice_fields:
             plotpoints_by_line.setdefault(p.parentId, []).append(p)
-    plotline_ids = {p.id for p in plot_nodes if p.kind == "plotline"}
+    plotline_ids = {p.id for p in plot_nodes if p.kind in ("plotline", "place")}
 
     words_by_node: dict[str, int] = {}
     for moment_id in pf.index.manifest.draftMoments:
@@ -131,10 +131,12 @@ def plotline_bars(pf: ProjectFile) -> list[PlotlineProgress]:
 
     def walk(parent_id: str | None) -> None:
         for node in sorted(children.get(parent_id, []), key=lambda n: n.order):
-            if node.kind == "plotline":
+            if node.kind in ("plotline", "place"):
                 points = [p for p in children.get(node.id, []) if p.kind == "plotpoint" and p.fieldId not in choice_fields]
                 if points:
                     out.append(PlotlineProgress(id=node.id, title=node.title, hue=hue_of(node), total=len(points), placed=sum(1 for p in points if p.placements)))
+                if node.kind == "place":  # a place holds places too (ST3)
+                    walk(node.id)
             else:
                 walk(node.id)
 

@@ -52,7 +52,7 @@ def test_an_old_project_is_traced_once_and_written_back(client: TestClient, stor
         _old_map("map_t", "town", ["1111", "1001", "1111"], unit="paces"),
     ])
     rows = client.get(f"/api/projects/{pid}/maps").json()
-    assert {r["id"]: r["level"] for r in rows} == {"map_w": "planetary", "map_t": "local"}
+    assert {r["id"]: r["level"] for r in rows if r["id"] in ("map_w", "map_t")} == {"map_w": "planetary", "map_t": "local"}
     raw = json.loads(path.read_text(encoding="utf-8"))
     assert raw["schemaVersion"] == PROJECT_FILE_VERSION and (storage_root / pid / "project.json.v6.bak").exists()
     world = raw["maps"]["map_w"]

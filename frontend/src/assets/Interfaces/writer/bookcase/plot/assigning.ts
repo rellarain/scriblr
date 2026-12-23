@@ -51,7 +51,7 @@ export const takesPlotpoint = (ix: OutlineIndex, node: OutlineNode | undefined):
 export const takes = (ix: OutlineIndex, plot: { kind: string } | undefined, targetId: string): boolean => {
   const node = ix.byId.get(targetId)
   if (!plot || !node) return false
-  return plot.kind === 'plotline' ? LINE_LEVELS.includes(node.kind) : plot.kind === 'plotpoint' && takesPlotpoint(ix, node)
+  return plot.kind === 'plotline' || plot.kind === 'place' ? LINE_LEVELS.includes(node.kind) : plot.kind === 'plotpoint' && takesPlotpoint(ix, node)
 }
 // The chapters in a node (a series, a book, an arc), in order.
 export function chaptersOf(ix: OutlineIndex, id: string | null): OutlineNode[] {
@@ -114,7 +114,7 @@ export function forgetLines(nodes: OutlineNode[], gone: ReadonlySet<string>): Ou
 export interface PlaceHere { node: OutlineNode; placementId: string | null }
 export function placesOf(ix: OutlineIndex, plot: PlotNode | undefined): PlaceHere[] {
   if (!plot) return []
-  if (plot.kind === 'plotline') return ix.nodes.filter(n => n.plotlineIds.includes(plot.id)).map(node => ({ node, placementId: null }))
+  if (plot.kind === 'plotline' || plot.kind === 'place') return ix.nodes.filter(n => n.plotlineIds.includes(plot.id)).map(node => ({ node, placementId: null }))
   return placementsOf(plot).flatMap(p => { const node = ix.byId.get(p.targetId); return node ? [{ node, placementId: p.id }] : [] })
 }
 

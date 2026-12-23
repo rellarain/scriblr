@@ -28,7 +28,7 @@ export function markerOf(sym: Pick<MapSymbol, 'id' | 'layerId' | 'kind' | 'x' | 
 const LEVEL_OF_KIND: Record<string, MapLevel> = { world: 'planetary', town: 'local', interior: 'interior' }
 // The kind a level's map is stored with (for a client from before levels), as the server's MAP_LEVEL_DEFAULTS.
 const KIND_OF: Record<MapLevel, MapKind> = {
-  intergalactic: 'world', galactic: 'world', planetary: 'world', continental: 'world', national: 'world', regional: 'world', local: 'town', architectural: 'interior', interior: 'interior',
+  dimensional: 'world', intergalactic: 'world', galactic: 'world', planetary: 'world', continental: 'world', national: 'world', regional: 'world', local: 'town', architectural: 'interior', interior: 'interior',
 }
 
 const side = (n: number | undefined, fallback: number) => Math.min(MAP_MAX_SIDE, Math.max(1, Math.round(n ?? fallback)))
