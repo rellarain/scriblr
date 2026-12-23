@@ -110,6 +110,25 @@ def test_the_writers_pledge_library_and_own_items_are_kept_with_the_templates(cl
     assert templates.load(app_data_root) == []  # the templates are still there, and none was made
 
 
+def test_the_accounts_old_planner_becomes_the_writers_own_items_once(client: TestClient, app_data_root: Path) -> None:
+    from app.storage import user_settings_store
+
+    assert client.get("/api/writer-schedule").json()["own"]["items"] == []  # no planner: nothing taken, nothing written
+    assert not (app_data_root / "project-templates.json").exists()
+    client.put("/api/writer-schedule/own", json={"items": [{"id": "call", "kind": "task", "title": "Call the printer"}], "occurrences": []})
+    user_settings_store.set_kv(app_data_root, templates.ACCOUNT_PLANNER_KEY, {
+        "routines": [{"id": "journal", "label": "Journal", "recurrence": {"kind": "daily", "anchor": "2026-12-01"}, "lastDone": "2027-01-12"}],
+        "items": [{"id": "call", "label": "Call the editor", "dueDate": "2027-01-20"}],
+    })
+    own = client.get("/api/writer-schedule").json()["own"]
+    assert [(i["id"], i["title"]) for i in own["items"]] == [("call", "Call the printer"), ("call_a", "Call the editor"), ("journal", "Journal")]
+    assert [o["itemId"] for o in own["occurrences"]] == ["journal"]
+    # Taken once: a later change to the planner, or to the own items, is not undone by it.
+    client.put("/api/writer-schedule/own", json={"items": own["items"][:1], "occurrences": []})
+    assert [i["id"] for i in client.get("/api/writer-schedule").json()["own"]["items"]] == ["call"]
+    assert user_settings_store.load_user_settings(app_data_root).kv[templates.ACCOUNT_PLANNER_KEY]["items"][0]["label"] == "Call the editor"
+
+
 def test_the_library_takes_a_template_once(app_data_root: Path) -> None:
     entry = LibraryEntry.model_validate({"id": "lib_a", "kind": "routine", "title": "Plot sprints", "item": {"id": "r", "kind": "routine"}})
     templates.add_to_library(app_data_root, [entry])

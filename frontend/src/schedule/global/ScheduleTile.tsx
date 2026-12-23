@@ -21,7 +21,9 @@ import Rituals, { type Ritual } from './Rituals'
 import { itemEntry } from './libraryEdits'
 import { loadFacts, type ProjectFacts } from './projectFacts'
 import { SCHEDULE_MARK, SCHEDULE_OPEN, SCHEDULE_TIMELINE, takeOpen, type MarkRequest } from './openRequest'
-import { useScheduleData } from './useScheduleData'
+import { roleOf } from './rolePlans'
+import type { ExtraPlans } from './useEverySchedule'
+import { useScheduleData, type ScheduleData } from './useScheduleData'
 import { DAYS_LONG, MONTHS_LONG, dayName, duration, weekLabel } from './words'
 import './schedule.scss'
 
@@ -40,6 +42,10 @@ interface Props {
   onPledge?: () => void
   /** A timed exercise started: the project its note goes to, the item, and where to mark it done (its project, or the writer's own, and its day). */
   onExercise?: (projectId: string, item: Item, mark: { projectId: string; due: string }) => void
+  /** The account's roles other than writing, each a project of its own (the User UI; roadmap GS10). */
+  extra?: ExtraPlans
+  /** What the head says the Schedule holds, when it is not every project. */
+  label?: string
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -56,9 +62,21 @@ const startOf = (v: string): WeekStart => (v === 'today' ? { kind: 'today' } : v
 // The global Schedule's tile (docs/requirements/schedule-v1.md, Schedule and timeline together; roadmap GS6). The schedule (a day, a week or a
 // month) and the timeline are both always here, one in focus; the other is a narrow banner that scrolls and, clicked, comes into focus. In a wide
 // tile the banner stands down the left, in a tall one across the top; the pledge meter stands between them.
-export default function ScheduleTile({ projects, open = null, today: fixedToday, now: fixedNow, onHide, onPledge, onExercise }: Props) {
+export default function ScheduleTile({ projects, open = null, today: fixedToday, now: fixedNow, onHide, onPledge, onExercise, extra, label }: Props) {
   const scope = useMemo(() => (open ? projects.filter(p => p.id === open) : projects), [projects, open])
-  const data = useScheduleData(scope, 0, true)
+  const loaded = useScheduleData(scope, 0, true)
+  const [toast, setToast] = useState<string | null>(null)
+  // The roles' plans beside the projects': a change to one goes to its role (refused in words where its time is not changed here).
+  const all = useMemo(() => (extra ? [...scope, ...extra.refs] : scope), [scope, extra])
+  const data = useMemo<ScheduleData>(() => (!extra ? loaded : {
+    ...loaded,
+    plans: { ...loaded.plans, ...extra.plans },
+    setPlan: (id, change) => {
+      if (!roleOf(id)) { loaded.setPlan(id, change); return }
+      const why = extra.setPlan(id, change)
+      if (why) setToast(why)
+    },
+  }), [loaded, extra])
   const [clockAt, setClockAt] = useState(clockNow)
   useEffect(() => { const t = setInterval(() => setClockAt(clockNow()), 60_000); return () => clearInterval(t) }, [])
   const today = fixedToday ?? clockAt.today
@@ -75,7 +93,6 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   const [ritual, setRitual] = useState<Ritual | null>(null)
   const [remind, setRemind] = useStoredState<number>('scriblr.schedule.remind', 10)
   const [reviewed, setReviewed] = useStoredState<string>('scriblr.schedule.reviewedWeek', '')
-  const [toast, setToast] = useState<string | null>(null)
   useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t) }, [toast])
 
   // An item asked to be opened from elsewhere (the top bar's reminder): its day, in focus, opened.
@@ -116,7 +133,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   }, [])
   useEffect(() => { for (const [id, plan] of Object.entries(data.plans)) if (plan.items.some(i => i.kind === 'goal')) needFacts(id) }, [data.plans, needFacts])
   const goalFacts = useMemo(() => Object.fromEntries(Object.entries(facts).filter(([, f]) => f).map(([id, f]) => [id, f!.facts])), [facts])
-  const board = useMemo(() => buildBoard({ today, projects: scope, plans: data.plans, writer: data.writer, facts: goalFacts }), [today, scope, data.plans, data.writer, goalFacts])
+  const board = useMemo(() => buildBoard({ today, projects: all, plans: data.plans, writer: data.writer, facts: goalFacts }), [today, all, data.plans, data.writer, goalFacts])
   // The activity log's days, read once something asks for them (an opened routine's activity, Wrap up, the review).
   const [activity, setActivity] = useState<Record<string, Record<string, FacetTotals>>>({})
   const askedActivity = useRef(false)
@@ -215,7 +232,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
   const nn = nowAndNext(todays, now)
   const isSched = focus === 'schedule'
   const wide = !tall
-  const title = open ? scope[0]?.title ?? '' : 'Every project'
+  const title = open ? scope[0]?.title ?? '' : label ?? 'Every project'
 
   return (
     <div ref={rootRef} className={wide ? 'sg sg--wide' : 'sg sg--tall'} onKeyDown={e => { if (e.key === 'Escape') { setCreator(null); setOpened(null); setFloat(null); setRitual(null) } }}>
@@ -282,7 +299,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
           {data.status !== 'loading' && !isSched && <FocusTimeline board={board} axis={tall ? 'y' : 'x'} data={data} today={today} showOwn={!open} facts={facts} needFacts={needFacts} say={setToast} />}
 
           {creator && data.writer && (
-            <Creator at={creator.at} style={creator.style} projects={scope} plans={data.plans} library={data.writer.library} board={board} home={home} onMake={made} onClose={() => setCreator(null)} />
+            <Creator at={creator.at} style={creator.style} projects={extra ? all.filter(p => extra.makeIn(p.id)) : scope} plans={data.plans} library={data.writer.library} board={board} home={home} onMake={made} onClose={() => setCreator(null)} />
           )}
           {entry && (
             <ItemFloat entry={entry} board={board} style={{ right: 8, top: 8, width: 340 }} onStep={k => onStep(entry, k)} onDone={d => onDone(entry, d)} onSkip={s => onSkip(entry, s)} onClose={() => setOpened(null)}

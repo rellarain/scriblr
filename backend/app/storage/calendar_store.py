@@ -37,6 +37,8 @@ class RoleBlock(BaseModel):
     skipped: list[str] = Field(default_factory=list)
     overrides: dict[str, ShiftOverride] = Field(default_factory=dict)
     note: str = Field(default="", max_length=1000)
+    # The days a time of it was done (the global Schedule marks them; roadmap GS10).
+    done: list[str] = Field(default_factory=list, max_length=2000)
 
     @field_validator("date")
     @classmethod

@@ -11,6 +11,7 @@ import { OWN, type Board } from './board'
 import { setDone, tickStep } from './edits'
 import GoalBuilder from './GoalBuilder'
 import { itemEntry, phaseEntry } from './libraryEdits'
+import { roleOf } from './rolePlans'
 import PhaseEditor from './PhaseEditor'
 import {
   addLane, addPhase, linkAfter, moveItemToPhase, moveMilestone, movePhase, placeItem, refused, setPhaseEnd, shareMilestone, type Edit,
@@ -400,14 +401,14 @@ export default function FocusTimeline({ board, axis, data, today, showOwn, facts
                     {shut ? <ChevronRightIcon size={14} /> : <ChevronDownIcon size={14} />}
                   </button>
                   <i className="sgDot" /><b className="sgClip">{l.title}</b>
-                  {!shut && l.projectId !== OWN && <button type="button" className="sgIb sgIb--sm" aria-label={`Add a lane to ${l.title}`} title={`Add a lane to ${l.title}`} onClick={() => newLane(l.projectId)}><PlusIcon size={14} /></button>}
+                  {!shut && l.projectId !== OWN && !roleOf(l.projectId) && <button type="button" className="sgIb sgIb--sm" aria-label={`Add a lane to ${l.title}`} title={`Add a lane to ${l.title}`} onClick={() => newLane(l.projectId)}><PlusIcon size={14} /></button>}
                 </div>
               )
             }
             return (
               <div key={`lab:${l.key}`} className="sgTlLab" style={{ ...pos, ...hue(l.hue) }}>
                 <i className="sgDot" />
-                {lane ? <button type="button" className="sgTlLabName sgClip" onClick={() => setFloat({ kind: 'lane', projectId: l.projectId, laneId: lane.id })} title={`${l.title}: rename it, or set it on its own`}>{l.title}</button> : <b className="sgClip">{l.title}</b>}
+                {lane && !roleOf(l.projectId) ? <button type="button" className="sgTlLabName sgClip" onClick={() => setFloat({ kind: 'lane', projectId: l.projectId, laneId: lane.id })} title={`${l.title}: rename it, or set it on its own`}>{l.title}</button> : <b className="sgClip">{l.title}</b>}
                 {lane && !lane.separate && <button type="button" className="sgIb sgIb--sm" aria-label={`Add a phase to ${l.title}`} title={`Add a phase to ${l.title}`} onClick={() => newPhase(l.projectId, lane.id)}><PlusIcon size={14} /></button>}
                 {l.done.map(d => <button key={d.phaseId} type="button" className="sgTag sgTag--done" onClick={() => setPast(true)} title={`${d.phaseId} ${d.title}, done ${shortDate(d.done)}: show the past`}>{d.phaseId} ✓</button>)}
               </div>

@@ -25,3 +25,9 @@ def test_bad_blocks_are_refused(client: TestClient) -> None:
     assert client.put("/api/calendar", json={"blocks": [_block(date="Dec 3")]}).status_code == 422
     assert client.put("/api/calendar", json={"blocks": [_block(), _block()]}).status_code == 422
     assert client.get("/api/calendar").json()["blocks"] == []
+
+
+def test_the_days_a_block_was_done_are_kept(client: TestClient) -> None:
+    weekly = _block(recurrence={"kind": "weekly", "every": 1, "unit": "week", "days": [3], "anchor": "2026-12-03"}, done=["2026-12-03", "2026-12-10"])
+    assert client.put("/api/calendar", json={"blocks": [weekly]}).status_code == 200
+    assert client.get("/api/calendar").json()["blocks"][0]["done"] == ["2026-12-03", "2026-12-10"]

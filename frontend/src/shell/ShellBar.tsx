@@ -22,7 +22,7 @@ function ShellBar({ currentUser, drawer, onDrawer }: {
           <HeaderUserCard user={currentUser} open={drawer === 'user'} onToggle={() => onDrawer('user')} />
         </div>
         <div className="shellBarRight">
-          {SCHEDULE_V2 && <ScheduleReminder />}
+          {SCHEDULE_V2 && <ScheduleReminder onSchedule={() => { if (drawer !== 'schedule') onDrawer('schedule') }} />}
           <SkyToggle scheduleOpen={drawer === 'schedule'} onSchedule={() => onDrawer('schedule')} />
         </div>
       </div>

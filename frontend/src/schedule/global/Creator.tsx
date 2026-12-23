@@ -4,6 +4,7 @@ import { clock, daysBetween, weekdayOf } from '../../lib/schedule/dates'
 import { ChevronLeftIcon, CloseIcon, PlusIcon } from '../../assets/icons'
 import { OWN, type Board, type ProjectRef } from './board'
 import { freshId } from './edits'
+import { roleOf } from './rolePlans'
 import { DAYS, DAYS_LONG, KIND, KIND_SAYS, dayName, kindIcon } from './words'
 
 export interface CreatorAt { day: string; from: number; to: number; any?: boolean }
@@ -106,7 +107,7 @@ export default function Creator({ at, style, projects, plans, library, board, ho
     const repeating = rep === 'regular' || rep === 'irregular'
     const item: Item = {
       ...emptyItem(freshId(kind), kind, label),
-      phaseId: owner === OWN ? null : phaseId, laneId: owner === OWN || phaseId ? null : laneId, time: any ? null : { start: a, end: b },
+      phaseId: owner === OWN || roleOf(owner) ? null : phaseId, laneId: roleOf(owner) ?? (owner === OWN || phaseId ? null : laneId), time: any ? null : { start: a, end: b },
       date: repeating && kind !== 'process' && kind !== 'checklist' ? null : day, repeat, estimateMinutes: Number(est) > 0 ? Number(est) : null, templateId: tpl || null,
       addedOn: board.today,
       exercise: kind === 'exercise' ? { prompt: prompt.trim() || `Write for ${minutes} minutes without stopping`, minutes } : null,
@@ -220,14 +221,14 @@ export default function Creator({ at, style, projects, plans, library, board, ho
               <button type="button" className="sgBtn" aria-pressed={owner === OWN} onClick={() => { setOwner(OWN); setPhaseId(null) }}>Yours, every project</button>
             </div>
           </div>
-          {owner !== OWN && <div className="sgFld"><span>Phase</span>
+          {owner !== OWN && !roleOf(owner) && <div className="sgFld"><span>Phase</span>
             <div className="sgWrap">
               {phases.map(p => <button key={p.id} type="button" className="sgBtn" aria-pressed={phaseId === p.id} title={runsThen(p.id) ? 'Running on that day' : 'Not running on that day'} onClick={() => setPhaseId(p.id)}>{p.id} {p.title}</button>)}
               <button type="button" className="sgBtn" aria-pressed={!phaseId} title="Not in a phase: in a lane of its own" onClick={() => setPhaseId(null)}>No phase</button>
             </div>
             <span className="sgHint">{phaseId ? (runsThen(phaseId) ? `${phaseId} is the phase running on that day.` : `${phaseId} is not running on that day: it will wait for it.`) : 'Not in a phase: it goes in a lane of its own, the whole time.'}</span>
           </div>}
-          {owner !== OWN && !phaseId && <div className="sgFld"><span>Lane</span>
+          {owner !== OWN && !roleOf(owner) && !phaseId && <div className="sgFld"><span>Lane</span>
             <div className="sgWrap">
               {lanes.some(l => l.id === 'ongoing') ? null : <button type="button" className="sgBtn" aria-pressed={laneId === 'ongoing'} onClick={() => setLaneId('ongoing')}>Ongoing</button>}
               {lanes.map(l => <button key={l.id} type="button" className="sgBtn" aria-pressed={laneId === l.id} onClick={() => setLaneId(l.id)}>{l.title}</button>)}

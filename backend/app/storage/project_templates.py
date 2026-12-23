@@ -37,6 +37,8 @@ TEMPLATES_MAX = 100
 NAME_MAX = 120
 # The plan template of the consoles before the bookcase, in the settings store (its dates are offsets from a project's start).
 OLD_PLAN_KEY = "scriblr.writer.projectTemplate"
+# The account's planner from before the global Schedule (the Writer's Agenda and the User UI's writing sessions), in the settings store.
+ACCOUNT_PLANNER_KEY = "scriblr.writer.planner.account"
 
 _lock = threading.RLock()
 
@@ -81,6 +83,8 @@ class TemplatesFile(BaseModel):
     templates: list[ProjectTemplate] = Field(default_factory=list, max_length=TEMPLATES_MAX)
     # The old plan template was taken in (it is taken once).
     oldPlanTaken: bool = False
+    # The account's planner was taken into the writer's own items (roadmap GS10; it is taken once).
+    accountPlannerTaken: bool = False
     # The writer's pledge, library and own items for the global Schedule.
     schedule: WriterSchedule = Field(default_factory=WriterSchedule)
 
@@ -180,8 +184,43 @@ def delete(app_root: Path, template_id: str) -> None:
 
 
 def load_schedule(app_root: Path) -> WriterSchedule:
+    """The writer's pledge, library and own items; the first time, with what the account's old planner held taken in as the writer's own items
+    (its sessions, routines and tasks; schedule_rules.own_items_from) and its templates into the library. The planner is left as it was."""
     with _lock:
-        return _read(app_root).schedule
+        file = _read(app_root)
+        if not file.accountPlannerTaken and _take_account_planner(app_root, file):
+            _write(app_root, file)
+        return file.schedule
+
+
+def _take_account_planner(app_root: Path, file: TemplatesFile) -> bool:
+    """Brings the account's planner into `file`; False when there is none (then nothing is written and it is looked for again next time)."""
+    from . import schedule_rules, user_settings_store
+
+    raw = user_settings_store.load_user_settings(app_root).kv.get(ACCOUNT_PLANNER_KEY)
+    if not isinstance(raw, dict):
+        return False
+    file.accountPlannerTaken = True
+    try:
+        own, library = schedule_rules.own_items_from(Planner.model_validate(raw))
+    except ValueError:
+        return True
+    mine = file.schedule.own.model_dump(mode="json")
+    taken = {i["id"] for i in mine["items"]}
+    renamed: dict[str, str] = {}
+    for item in own.model_dump(mode="json")["items"]:
+        new = item["id"]
+        while new in taken:
+            new = f"{new}_a"[:80]
+        renamed[item["id"]] = new
+        taken.add(new)
+        mine["items"].append({**item, "id": new})
+    for occ in own.model_dump(mode="json")["occurrences"]:
+        if occ["itemId"] in renamed:
+            mine["occurrences"].append({**occ, "itemId": renamed[occ["itemId"]]})
+    file.schedule = WriterSchedule.model_validate({**file.schedule.model_dump(mode="json"), "own": mine})
+    _add_entries(file, library)
+    return True
 
 
 def _set_schedule(app_root: Path, **parts: Any) -> WriterSchedule:
@@ -208,20 +247,24 @@ def add_to_library(app_root: Path, entries: list[LibraryEntry]) -> WriterSchedul
     """Entries put into the library, leaving out one of the same kind and title as one there (an upgrade may bring the same template twice)."""
     with _lock:
         file = _read(app_root)
-        have = {(e.kind, e.title.strip().casefold()) for e in file.schedule.library}
-        taken = {e.id for e in file.schedule.library}
-        for entry in entries:
-            key = (entry.kind, entry.title.strip().casefold())
-            if key in have:
-                continue
-            while entry.id in taken:
-                entry = entry.model_copy(update={"id": f"{entry.id}_x"[:80]})
-            have.add(key)
-            taken.add(entry.id)
-            file.schedule.library.append(entry)
-        file.schedule = WriterSchedule.model_validate(file.schedule.model_dump(mode="json"))
+        _add_entries(file, entries)
         _write(app_root, file)
         return file.schedule
+
+
+def _add_entries(file: TemplatesFile, entries: list[LibraryEntry]) -> None:
+    have = {(e.kind, e.title.strip().casefold()) for e in file.schedule.library}
+    taken = {e.id for e in file.schedule.library}
+    for entry in entries:
+        key = (entry.kind, entry.title.strip().casefold())
+        if key in have:
+            continue
+        while entry.id in taken:
+            entry = entry.model_copy(update={"id": f"{entry.id}_x"[:80]})
+        have.add(key)
+        taken.add(entry.id)
+        file.schedule.library.append(entry)
+    file.schedule = WriterSchedule.model_validate(file.schedule.model_dump(mode="json"))
 
 
 # ---------------------------------------------------------------- dates

@@ -1,5 +1,7 @@
 import { useAccount } from '../../../account/accountStore'
+import { SCHEDULE_V2 } from '../../../features'
 import RoleSchedule from '../../../schedule/RoleSchedule'
+import RoleScheduleTile from '../../../schedule/global/RoleScheduleTile'
 import { ROLES, type RoleKey } from '../../../schedule/roleCalendar'
 
 // UUI Dashboard › Schedule (U5): every role the account holds on one calendar, each editable here (writing as its planners have it, helper time
@@ -11,5 +13,6 @@ export function rolesOf(roles: string[] | null): RoleKey[] {
 
 export default function UserSchedule() {
   const { account } = useAccount()
-  return <RoleSchedule roles={rolesOf(account?.roles ?? null)} label="Your schedule, every role" />
+  const roles = rolesOf(account?.roles ?? null)
+  return SCHEDULE_V2 ? <RoleScheduleTile roles={roles} /> : <RoleSchedule roles={roles} label="Your schedule, every role" />
 }

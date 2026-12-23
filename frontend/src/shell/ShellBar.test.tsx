@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { __resetSettingsForTests } from '../settings/settingsStore'
 import { mockFetchBy } from '../test/mockFetch'
 import { emptyPlanner, FACETS } from '../lib/facets'
+import { emptyItem, emptyPlan } from '../api/scheduleApi'
 import ShellBar from './ShellBar'
 import type { DrawerKind } from './ShellDrawer'
 
@@ -20,6 +21,11 @@ beforeEach(() => {
     if (url === '/api/activity/ribbon') return { date: '2026-12-06', today: zeros(), average: zeros() }
     if (url === '/api/projects') return [{ projectId: 'p1', title: 'Orchard' }]
     if (url === '/api/projects/p1/planner') return { ...emptyPlanner(), shifts: [shift('morning', 42, 54)] }
+    if (url === '/api/projects/p1/plan') return { ...emptyPlan(), items: [
+      { ...emptyItem('draft', 'task', 'Draft the storm'), date: '2026-12-06', time: { start: 540, end: 630 } },
+      { ...emptyItem('call', 'task', 'Call the editor'), date: '2026-12-06', time: { start: 840, end: 870 } },
+    ] }
+    if (url === '/api/writer-schedule') return { pledge: { low: 0, high: 0, per: 'week', times: [], shares: {} }, library: [], own: { items: [], occurrences: [] } }
     if (url.startsWith('/api/account')) return { name: 'Mara', displayName: 'Mara', orgId: 'ORG-1', roles: ['writer'], picture: null }
     return {}
   })
@@ -53,11 +59,10 @@ describe('the UUI bar (the shell round)', () => {
     expect(drawer()).toBe('none')
   })
 
-  it("draws today's schedule along its foot, by role, and opens the Schedule from it", async () => {
+  it('says Now and next along its foot, across every role, and opens the Schedule from it', async () => {
     render(<Harness />)
-    const strip = await screen.findByRole('button', { name: /^Today: Writing 07:00 to 09:00\. Open the Schedule$/ })
-    await waitFor(() => expect(strip.querySelectorAll('.scheduleStripBlock')).toHaveLength(1))
-    expect(strip.querySelector<HTMLElement>('.scheduleStripNow')!.style.left).toBe(`${(58 / 144) * 100}%`)
+    const strip = await screen.findByRole('button', { name: 'Now: Draft the storm, until 10:30. Next: Call the editor, at 14:00, in 4 h 18. Open the Schedule' })
+    expect(strip.querySelectorAll('.nnDot')).toHaveLength(2)
     fireEvent.click(strip)
     expect(screen.getByTestId('drawer').textContent).toBe('schedule')
   })

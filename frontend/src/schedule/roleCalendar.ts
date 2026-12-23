@@ -45,6 +45,8 @@ export interface RoleBlock {
   skipped: string[]
   overrides: Shift['overrides']
   note: string
+  /** The days a time of it was done (the global Schedule marks them; roadmap GS10). */
+  done?: string[]
 }
 
 export type EntrySource =

@@ -96,6 +96,9 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     add('schedule/milestone-key', 'Schedule', "A milestone's key (the base surface) on its mark", 'text', base, mark)
     const track = over(BLACK, SINK_ALPHAS[2] * shadeK(look.mode), rgbOf(surfaceAt(colors.theme, SURFACE_OFFSETS[6])))
     add('schedule/meter-end', 'Schedule', "The pledge meter's ends (the mark) on its track", 'ui', mark, track)
+    // The top bar's strip as Now and next (shell.scss .scheduleStrip--nn; GS10): the ink on surface-raised-b, and on it hovered (the ink at 6%).
+    const strip = rgbOf(surfaceAt(colors.theme, SURFACE_OFFSETS[6]))
+    add('schedule/now-next', 'Schedule', 'Now and next in the top bar (the ink on its raised ground, hovered)', 'text', ink, over(ink, 0.06, strip))
   }
 
   // ---- the Project outline's series card (ProjectOutline.tsx, .wrProjSeries): the series' colour at the theme's saturation (its quiet tier) and
