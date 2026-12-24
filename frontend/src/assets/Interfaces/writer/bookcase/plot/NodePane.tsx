@@ -18,12 +18,22 @@ import { placesOf, type OutlineIndex } from './assigning'
 import { AssignSquare, placeName } from './assignTool'
 import { nodeLook } from './plotLook'
 import PlaceMap from './PlaceMap'
+import TimeSystemEditor from '../../TimeSystemEditor'
+import { TimePicker } from '../../TimePicker'
+import { compareMoments } from '../../../../../lib/calendar'
+import { hasTime } from '../../timeSystem'
+
+// The Timeline element's tab (its time systems, or the element), kept apart from the other tools' tab so Project settings can open it.
+export const TIMELINE_TAB = 'scriblr.writer.bookcase.timelineTab'
 
 const kindOf = (n: PlotNode): string => (n.kind === 'place' ? `${placeLevelName(n)} place` : n.kind === 'element' ? 'element' : n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
 // A node with a map shown beside it (ST3): a place, or the Setting element (once it has a place, it has a map: the one its top places are on).
 export const hasMap = (n: PlotNode): boolean => n.kind === 'place' || (n.kind === 'element' && n.element === 'setting' && !!n.mapId)
-// A node with tools of its own beside its plotpoints: a character's, an item's or a place's plotline, or the Setting element's map.
-const thingOf = (n: PlotNode): boolean => (takesLines(n) && !!(n.characterId ?? n.itemId ?? n.mapId)) || hasMap(n)
+// The Timeline element (ST9): its time systems are its tools.
+export const isTimeline = (n: PlotNode): boolean => n.kind === 'element' && n.element === 'timeline'
+// A node with tools of its own beside its plotpoints: a character's, an item's or a place's plotline, the Setting element's map, or the Timeline's
+// time systems.
+const thingOf = (n: PlotNode): boolean => (takesLines(n) && !!(n.characterId ?? n.itemId ?? n.mapId)) || hasMap(n) || isTimeline(n)
 // Where a plotpoint or a plotline is, in words.
 export function whereSay(ix: OutlineIndex, node: PlotNode): string {
   const places = placesOf(ix, node)
@@ -44,7 +54,9 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
   onWide?: (wide: boolean) => void
 }) {
   const byId = w.plotNodeById
-  const [tab, setTab] = useStoredState<'tools' | 'beats'>('scriblr.writer.bookcase.worldTab', 'tools')
+  const [worldTab, setWorldTab] = useStoredState<'tools' | 'beats'>('scriblr.writer.bookcase.worldTab', 'tools')
+  const [timeTab, setTimeTab] = useStoredState<'tools' | 'beats'>(TIMELINE_TAB, 'tools')
+  const [tab, setTab] = isTimeline(node) ? [timeTab, setTimeTab] : [worldTab, setWorldTab]
   const isLine = takesLines(node), isElement = node.kind === 'element'
   const thing = thingOf(node)
   const label = nodeLabel(node)
@@ -66,16 +78,39 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
       {thing && (
         <div className="bkRow">
           <div className="bkSeg" role="group" aria-label={`What to show of ${label}`}>
-            <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>{node.mapId || node.kind === 'place' ? 'Map' : node.itemId ? 'Item' : 'Character'}</button>
+            <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>{isTimeline(node) ? 'Time systems' : node.mapId || node.kind === 'place' ? 'Map' : node.itemId ? 'Item' : 'Character'}</button>
             <button type="button" aria-pressed={tab === 'beats'} onClick={() => setTab('beats')}>{isElement ? 'Element' : 'Plotpoints'}</button>
           </div>
         </div>
       )}
       {tools && hasMap(node) && node.mapId
         ? <PlaceMap w={w} node={node} wide={wide} onWide={v => onWide?.(v)} onPick={onPick} renderEdit={n => <Edit key={n.id} w={w} ix={ix} node={n} ui={ui} thing={thingOf(n)} onPick={onPick} />} />
+        : tools && isTimeline(node) ? <div className="bkEdit bkTimeSystems"><TimeSystemEditor w={w} /></div>
         : tools ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div>
         : <div className="bkEdit"><Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} /></div>}
       {!tools && !isElement && <NodeFlags key={node.id} flags={flags} tree="plot" nodeId={node.id} label={label} />}
+    </div>
+  )
+}
+
+// A plotline's or a place's span (ST9): when it starts and ends, each in any calendar (joined to the place's map in time in ST10).
+function SpanField({ w, node, label }: { w: WriterWorkspace; node: PlotNode; label: string }) {
+  const systems = w.activeProject?.settings.timeSystems ?? []
+  const span = node.span ?? {}
+  const set = (patch: { start?: PlotNode['time']; end?: PlotNode['time'] }) => {
+    const next = { ...span, ...patch }
+    w.setPlotTime(node.id, { span: hasTime(next.start) || hasTime(next.end) ? next : null })
+  }
+  const backwards = hasTime(span.start) && hasTime(span.end) && compareMoments(systems, span.start, span.end) > 0
+  return (
+    <div className="bkField">
+      <span>Span</span>
+      <div className="bkRow bkRow--wrap bkSpan" role="group" aria-label={`Span of ${label}`}>
+        <TimePicker systems={systems} value={span.start} label={`Start of ${label}`} placeholder="Starts" onChange={start => set({ start })} />
+        <span className="bkSoft">to</span>
+        <TimePicker systems={systems} value={span.end} label={`End of ${label}`} placeholder="Ends" onChange={end => set({ end })} />
+      </div>
+      {backwards && <p className="bkSoft" role="alert">It ends before it starts.</p>}
     </div>
   )
 }
@@ -86,6 +121,8 @@ function Under({ w, node, onPick }: { w: WriterWorkspace; node: PlotNode; onPick
   const byId = w.plotNodeById
   const isElement = node.kind === 'element'
   if (node.kind === 'place' || (isElement && elementOfCategory(node) === 'setting')) return <PlacesUnder w={w} node={node} onPick={onPick} />
+  // Nothing is filed under the Timeline: it shows the other elements' times in order.
+  if (isElement && elementOfCategory(node) === 'timeline') return <p className="bkSoft">Nothing is filed under the Timeline: it puts the times given everywhere else (scenes, plotpoints, Time fields, spans) in order, in the calendars set up in its Time systems.</p>
   const kids = sortByTitle(isElement
     ? (w.plotChildrenByParentId.get(null) ?? []).filter(n => n.kind === 'category' && elementOfCategory(n) === elementOfCategory(node))
     : (w.plotChildrenByParentId.get(node.id) ?? []).filter(n => n.kind !== 'plotpoint'))
@@ -189,6 +226,7 @@ function Edit({ w, ix, node, ui, thing, onPick }: { w: WriterWorkspace; ix: Outl
       )}
       {node.locked && <LockedFields node={node} />}
       {isElement && <AdminFields node={node} label={label} />}
+      {isLine && !node.locked && <SpanField w={w} node={node} label={label} />}
       {isLine ? (
         <div className="bkStack">
           <div className="bkRow bkRow--wrap">

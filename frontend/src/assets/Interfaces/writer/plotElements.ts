@@ -5,10 +5,11 @@ import type { PlotElement, PlotNode } from '../../../api/types'
 // Custom, holds the writer's own categories, and every category made before there were elements. Only a category carries its element; everything
 // under it belongs to the same one.
 
-export const PLOT_ELEMENTS: PlotElement[] = ['character', 'items', 'setting', 'style', 'conflict', 'theme', 'custom']
-export const ADMIN_ELEMENTS: PlotElement[] = PLOT_ELEMENTS.filter(e => e !== 'custom')
+// Timeline (ST9) is the eighth: mostly read-only, it holds the project's time systems; nothing is filed under it (no categories).
+export const PLOT_ELEMENTS: PlotElement[] = ['character', 'items', 'setting', 'timeline', 'style', 'conflict', 'theme', 'custom']
+export const ADMIN_ELEMENTS: PlotElement[] = PLOT_ELEMENTS.filter(e => e !== 'custom' && e !== 'timeline')
 export const ELEMENT_LABEL: Record<PlotElement, string> = {
-  character: 'Character', items: 'Items', setting: 'Setting', style: 'Style', conflict: 'Conflict', theme: 'Theme', custom: 'Custom',
+  character: 'Character', items: 'Items', setting: 'Setting', timeline: 'Timeline', style: 'Style', conflict: 'Conflict', theme: 'Theme', custom: 'Custom',
 }
 
 // Every element is a node too (the plot elements as a level, PE1): `el-<element>`, kind 'element', at the top of every project's plot, titled with

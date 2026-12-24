@@ -118,7 +118,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   }
 
   const tiles: ShelfTile<ShelfTileId>[] = [
-    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} /> },
+    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} onPlot={openPlot} /> },
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => <PlotTile w={shelf} /> },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} /> },

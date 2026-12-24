@@ -63,7 +63,9 @@ export function withKind(field: PresetField, kind: PlotFieldKind): PresetField {
   if (fieldKind(field) === kind) return field
   const name = fieldName(field)
   if (kind === 'points') return name
-  return { name, kind, options: kind === 'text' ? [] : fieldOptions(field) }
+  // A Time field (ST9) is the writer's: an admin's card lists plotpoint, choice and text fields only.
+  const k = kind === 'time' ? 'text' : kind
+  return { name, kind: k, options: k === 'text' ? [] : fieldOptions(field) }
 }
 
 // A card's fieldsets (an older preset has none), and how many fields it lists in all: the loose ones and the ones in its sets.

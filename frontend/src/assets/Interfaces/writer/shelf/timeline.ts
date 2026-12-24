@@ -1,12 +1,12 @@
-import type { OutlineNode, TimeSystem } from '../../../../api/types'
+import type { OutlineNode, TimeMoment, TimeSystem } from '../../../../api/types'
+import { compareMoments, hasMoment, startOf } from '../../../../lib/calendar'
 import { buildChildIndex, type ChildIndex } from '../outlineTree'
-import { compareTimeValues, hasTime, linkOffsets, systemForBook, type TimeValue } from '../timeSystem'
 
-// The Outline's Timeline: the project's chapters in reading order and in
-// story order. A chapter is dated by its scenes: the earliest time any scene in it is given, in its book's time system. Chapters dated in systems linked
-// to one another (TimeSystem.link, their largest units counted one for one) share one story order; a system not linked to them has an order of its own.
+// The Outline's Timeline: the project's chapters in reading order and in story order. A chapter is dated by its scenes: the earliest time any scene
+// in it is given. ST9: every time carries its system, and the systems meet at their anchors (lib/calendar.ts), so all the dated chapters share one
+// story order, whatever systems they are dated in.
 
-export interface TimelineBook { node: OutlineNode; label: string; system: TimeSystem }
+export interface TimelineBook { node: OutlineNode; label: string }
 
 export interface TimelineChapter {
   node: OutlineNode
@@ -16,29 +16,27 @@ export interface TimelineChapter {
   name: string
   // Its place in reading order among the chapters given, from 0.
   read: number
-  // Its scenes' earliest time, in its book's system (null: no scene in it has a time).
-  time: TimeValue | null
+  // Its scenes' earliest time (null: no scene in it has a time).
+  time: TimeMoment | null
   // Read after a chapter that happens later (in its book): a flashback, and the first chapter read before it that happens after it.
   flashback: boolean
   before: TimelineChapter | null
 }
 
-// A story order: the chapters dated in one system and the systems linked to it, earliest first.
+// The story order: the dated chapters earliest first, and a row for each system they are dated in, with each chapter's largest unit in its own.
 export interface TimelineSection {
-  axis: TimeSystem
-  // The other systems in it, each with the number that puts the value of its largest unit in the axis's.
-  linked: Array<{ system: TimeSystem; offset: number }>
+  systems: TimeSystem[]
   chapters: TimelineChapter[]
-  // Each chapter's largest unit counted in the axis (null: its time has no value for it).
-  tops: Array<number | null>
+  // For each system, each chapter's largest unit (null: the chapter is dated in another system).
+  rows: Array<{ system: TimeSystem; labels: Array<string | null> }>
 }
 
-// The books in outline order, each named ("Book 2" when untitled) with the system its scenes are dated in.
-export function timelineBooks(nodes: OutlineNode[], systems: TimeSystem[], index: ChildIndex = buildChildIndex(nodes)): TimelineBook[] {
+// The books in outline order, each named ("Book 2" when untitled).
+export function timelineBooks(nodes: OutlineNode[], _systems: TimeSystem[] = [], index: ChildIndex = buildChildIndex(nodes)): TimelineBook[] {
   const out: TimelineBook[] = []
   const walk = (parentId: string | null) => {
     for (const n of index.get(parentId) ?? []) {
-      if (n.kind === 'book') out.push({ node: n, label: n.title.trim() || `Book ${out.length + 1}`, system: systemForBook(systems, n) })
+      if (n.kind === 'book') out.push({ node: n, label: n.title.trim() || `Book ${out.length + 1}` })
       else if (n.kind === 'series') walk(n.id)
     }
   }
@@ -60,9 +58,9 @@ export function timelineChapters(nodes: OutlineNode[], systems: TimeSystem[], sh
       const scenes: OutlineNode[] = []
       const down = (id: string) => { for (const c of index.get(id) ?? []) { if (c.kind === 'scene') scenes.push(c); down(c.id) } }
       down(node.id)
-      let time: TimeValue | null = null
-      for (const s of scenes) if (hasTime(s.timeValue) && (time === null || compareTimeValues(book.system, s.timeValue, time) < 0)) time = s.timeValue ?? null
-      const before = time === null ? null : read.find(p => p.time !== null && compareTimeValues(book.system, time as TimeValue, p.time) < 0) ?? null
+      let time: TimeMoment | null = null
+      for (const s of scenes) if (hasMoment(s.time) && (time === null || compareMoments(systems, s.time, time) < 0)) time = s.time
+      const before = time === null ? null : read.find(p => p.time !== null && compareMoments(systems, time, p.time) < 0) ?? null
       const chapter: TimelineChapter = { node, book, no: i + 1, name: node.title.trim() || `Chapter ${i + 1}`, read: out.length, time, flashback: before !== null, before }
       read.push(chapter)
       out.push(chapter)
@@ -71,41 +69,23 @@ export function timelineChapters(nodes: OutlineNode[], systems: TimeSystem[], sh
   return out
 }
 
-// The dated chapters in story order, a section for each set of linked systems (the first the system of the first book read), and those not dated yet.
-// In a section chapters go by their largest unit counted in the axis, then those of one system by the rest of their time, then as they are read.
+// A moment's largest unit, as an axis label ("1884", "Ebb", "Year 3").
+export function topLabel(system: TimeSystem, m: TimeMoment): string | null {
+  const u = system.units[0]
+  const v = u ? m.values[u.id] : undefined
+  if (!u || typeof v !== 'number') return null
+  if (u.kind === 'named') return u.names[v - startOf(u)] ?? u.names[v] ?? null
+  return u.id === 'year' ? String(v) : `${u.label} ${v}`
+}
+
+// The dated chapters in story order (one section: the systems meet at their anchors), and those not dated yet. Chapters at one moment go as read.
 export function storySections(chapters: TimelineChapter[], systems: TimeSystem[]): { sections: TimelineSection[]; undated: TimelineChapter[] } {
-  const sections: Array<TimelineSection & { offsets: Map<string, number> }> = []
-  const undated: TimelineChapter[] = []
-  for (const c of chapters) {
-    if (c.time === null) { undated.push(c); continue }
-    let section = sections.find(s => s.offsets.has(c.book.system.id))
-    if (!section) {
-      const offsets = linkOffsets(systems, c.book.system.id)
-      const linked = systems.filter(s => s.id !== c.book.system.id && offsets.has(s.id)).map(s => ({ system: s, offset: offsets.get(s.id) as number }))
-      section = { axis: c.book.system, linked, chapters: [], tops: [], offsets }
-      sections.push(section)
-    }
-    section.chapters.push(c)
-  }
-  return {
-    undated,
-    sections: sections.map(({ offsets, ...s }) => {
-      const order = [...new Set(s.chapters.map(c => c.book.system.id))]
-      const top = (c: TimelineChapter): number | null => {
-        const unit = c.book.system.units[0]
-        const v = unit && c.time ? c.time[unit.id] : undefined
-        return typeof v === 'number' ? v + (offsets.get(c.book.system.id) ?? 0) : null
-      }
-      const sorted = [...s.chapters].sort((a, b) => {
-        const ta = top(a) ?? Infinity, tb = top(b) ?? Infinity
-        if (ta !== tb) return ta < tb ? -1 : 1
-        const sa = order.indexOf(a.book.system.id), sb = order.indexOf(b.book.system.id)
-        if (sa !== sb) return sa - sb
-        return compareTimeValues(a.book.system, a.time ?? undefined, b.time ?? undefined) || a.read - b.read
-      })
-      return { ...s, chapters: sorted, tops: sorted.map(top) }
-    }),
-  }
+  const undated = chapters.filter(c => c.time === null)
+  const dated = chapters.filter(c => c.time !== null).sort((a, b) => compareMoments(systems, a.time, b.time) || a.read - b.read)
+  if (dated.length === 0) return { sections: [], undated }
+  const used = [...new Set(dated.map(c => c.time!.system))].map(id => systems.find(s => s.id === id)).filter((s): s is TimeSystem => !!s)
+  const rows = used.map(system => ({ system, labels: dated.map(c => (c.time!.system === system.id ? topLabel(system, c.time!) : null)) }))
+  return { sections: [{ systems: used, chapters: dated, rows }], undated }
 }
 
 export function ordinal(n: number): string {

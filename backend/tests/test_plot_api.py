@@ -9,7 +9,7 @@ def test_get_and_replace_plot_tree(client: TestClient) -> None:
     resp = client.get(f"/api/projects/{project_id}/plot")
     assert resp.status_code == 200
     # a new project's plot holds only its seven element nodes (PE1)
-    assert [(n["id"], n["kind"]) for n in resp.json()["nodes"]] == [(f"el-{e}", "element") for e in ("character", "items", "setting", "style", "conflict", "theme", "custom")]
+    assert [(n["id"], n["kind"]) for n in resp.json()["nodes"]] == [(f"el-{e}", "element") for e in ("character", "items", "setting", "timeline", "style", "conflict", "theme", "custom")]
 
     tree = resp.json()
     tree["nodes"].append(

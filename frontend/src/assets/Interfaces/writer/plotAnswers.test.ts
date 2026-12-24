@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode, PlotCustomFieldDef, PlotNode } from '../../../api/types'
 import {
-  addOption, answersOf, chooseOption, fieldHasValues, moveOption, optionUse, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer,
-  toggleOption,
+  addOption, answersOf, chooseOption, fieldHasValues, moveOption, optionUse, removeAnswer, removeOption, renameOption, setFieldKind, setFieldMany, setTextAnswer,
+  setTimeAnswer, toggleOption,
 } from './plotAnswers'
 import { addValue, canMoveValue, deleteField, migratePlot, syncReferences, valuesIn } from './plotFields'
 import { MAX_OPTIONS, OPTION_LABEL_MAX, hasOptions, isChoice, kindOf, repairChoices } from './plotKinds'
@@ -318,5 +318,32 @@ describe('repairing a stored plot', () => {
     expect(once.some(n => n.id === 'lost')).toBe(false)
     expect(find(once, 'a').optionId).toBe('o1')
     expect(JSON.stringify(migratePlot(once, outline, makeId))).toBe(JSON.stringify(once))
+  })
+})
+
+describe('a Time field (ST9)', () => {
+  const WHEN: PlotCustomFieldDef = { id: 'fWhen', name: 'When', kind: 'time' }
+  const moment = (day: number) => ({ system: 'cal', values: { year: 1, day } })
+  const timed = () => [node('cat', 'category', null, { customFieldDefs: [WHEN] }), node('line', 'plotline', 'cat')]
+
+  it('answers with one time, changed in place, unless it takes several', () => {
+    let nodes = setTimeAnswer(timed(), 'line', 'fWhen', moment(3), 'Day 3', null, makeId)
+    nodes = setTimeAnswer(nodes, 'line', 'fWhen', moment(4), 'Day 4', null, makeId)
+    expect(answersOf(nodes, 'line', 'fWhen').map(a => [a.title, a.time])).toEqual([['Day 4', moment(4)]])
+    nodes = setFieldMany(nodes, 'cat', 'fWhen', true)
+    nodes = setTimeAnswer(nodes, 'line', 'fWhen', moment(9), 'Day 9', null, makeId)
+    const answers = answersOf(nodes, 'line', 'fWhen')
+    expect(answers.map(a => a.title)).toEqual(['Day 4', 'Day 9'])
+    nodes = setTimeAnswer(nodes, 'line', 'fWhen', moment(1), 'Day 1', answers[1].id, makeId)
+    expect(answersOf(nodes, 'line', 'fWhen').map(a => a.title)).toEqual(['Day 4', 'Day 1'])
+    expect(removeAnswer(nodes, answers[0].id).filter(n => n.fieldId === 'fWhen')).toHaveLength(1)
+  })
+
+  it('takes several only on a Time field, and answers only a Time field', () => {
+    const nodes = world()
+    expect(setFieldMany(nodes, 'cat', 'fMotto', true)).toBe(nodes)
+    expect(setTimeAnswer(nodes, 'lineA', 'fMotto', moment(1), 'Day 1', null, makeId)).toBe(nodes)
+    expect(isChoice(WHEN)).toBe(true)
+    expect(hasOptions(WHEN)).toBe(false)
   })
 })

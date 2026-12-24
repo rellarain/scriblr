@@ -1,19 +1,21 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { PencilIcon } from '../../../icons'
 import { useStoredState } from '../shared'
-import { formatTime, formatUnit } from '../timeSystem'
+import { formatMoment } from '../../../../lib/calendar'
+import type { TimeSystem } from '../../../../api/types'
 import type { WriterWorkspace } from '../useWriterWorkspace'
 import { ordinal, storySections, timelineBooks, timelineChapters, type TimelineChapter, type TimelineSection } from './timeline'
 
 // The Outline's Timeline (a view of the Outline tile): the chapters of the books shown, in story
-// order (when they happen: dated by their scenes, chapters in linked time systems together, the axis of each system above) or in reading order (as the
+// order (when they happen: dated by their scenes, in any of the project's systems, which meet at their anchors; a row above for each system's largest
+// unit) or in reading order (as the
 // book has them, each with its time), a lane a book. A chapter read after one that happens later is marked a flashback. The chosen chapter is told
 // below, with Write.
 
 type Order = 'story' | 'read'
 
-function Block({ c, column, row, chosen, onChoose, w }: { c: TimelineChapter; column: number; row: number; chosen: boolean; onChoose: () => void; w: WriterWorkspace }) {
-  const when = c.time ? formatTime(c.book.system, c.time) : 'not dated'
+function Block({ c, column, row, chosen, onChoose, w, systems }: { c: TimelineChapter; column: number; row: number; chosen: boolean; onChoose: () => void; w: WriterWorkspace; systems: TimeSystem[] }) {
+  const when = c.time ? formatMoment(systems, c.time) : 'not dated'
   return (
     <button
       type="button" className={`wrTimelineBlock${chosen ? ' on' : ''}`} aria-pressed={chosen}
@@ -48,27 +50,20 @@ function Grid({ label, columns, children }: { label: string; columns: number; ch
 // The books' lanes: the books the chapters belong to, in reading order.
 const lanesOf = (chapters: TimelineChapter[]) => [...new Map(chapters.map(c => [c.book.node.id, c.book])).values()]
 
-function StorySection({ s, first, w, chosen, onChoose }: { s: TimelineSection; first: TimelineSection; w: WriterWorkspace; chosen: string | null; onChoose: (id: string) => void }) {
+function StorySection({ s, w, chosen, onChoose, systems }: { s: TimelineSection; w: WriterWorkspace; chosen: string | null; onChoose: (id: string) => void; systems: TimeSystem[] }) {
   const lanes = lanesOf([...s.chapters].sort((a, b) => a.read - b.read))
-  const top = s.axis.units[0]
-  const axisRows = [
-    { name: s.axis.name, labels: s.tops.map(v => (v === null || !top ? null : formatUnit(top, v))) },
-    ...s.linked.map(l => ({ name: l.system.name, labels: s.tops.map(v => (v === null || !l.system.units[0] ? null : formatUnit(l.system.units[0], v - l.offset))) })),
-  ]
-  const note = s === first
-    ? `Dated in ${s.axis.name}${s.linked.length > 0 ? `; ${s.linked.map(l => l.system.name).join(', ')} ${s.linked.length === 1 ? 'follows its link' : 'follow their links'}` : ''}`
-    : `${s.axis.name}, not linked to ${first.axis.name}: in an order of its own`
+  const note = s.systems.length > 1 ? `Dated in ${s.systems.map(x => x.name).join(' and ')}, which meet at their anchors` : `Dated in ${s.systems[0]?.name ?? 'a calendar'}`
   return (
-    <section className="wrTimelineSection" aria-label={`Story order: ${s.axis.name}`}>
+    <section className="wrTimelineSection" aria-label="Story order">
       <p className="wrTimelineNote">{note}</p>
-      <Grid label={`Story order: ${s.axis.name}`} columns={s.chapters.length}>
-        {axisRows.map((r, i) => <Axis key={r.name + i} name={r.name} row={i + 1} labels={r.labels} />)}
+      <Grid label="Story order" columns={s.chapters.length}>
+        {s.rows.map((r, i) => <Axis key={r.system.id} name={r.system.name} row={i + 1} labels={r.labels} />)}
         {lanes.map((b, li) => {
-          const row = axisRows.length + li + 1
+          const row = s.rows.length + li + 1
           return (
-            <Lane key={b.node.id} name={b.system.id === s.axis.id ? b.label : `${b.label} (${b.system.name})`} row={row}>
+            <Lane key={b.node.id} name={b.label} row={row}>
               {s.chapters.map((c, ci) => (c.book.node.id === b.node.id
-                ? <Block key={c.node.id} c={c} column={ci} row={row} chosen={chosen === c.node.id} onChoose={() => onChoose(c.node.id)} w={w} /> : null))}
+                ? <Block key={c.node.id} c={c} column={ci} row={row} chosen={chosen === c.node.id} onChoose={() => onChoose(c.node.id)} w={w} systems={systems} /> : null))}
             </Lane>
           )
         })}
@@ -86,11 +81,11 @@ function Lane({ name, row, children }: { name: string; row: number; children: Re
   )
 }
 
-function Detail({ c, sections, w }: { c: TimelineChapter; sections: TimelineSection[]; w: WriterWorkspace }) {
+function Detail({ c, sections, w, systems }: { c: TimelineChapter; sections: TimelineSection[]; w: WriterWorkspace; systems: TimeSystem[] }) {
   const section = sections.find(s => s.chapters.includes(c))
   const at = section ? section.chapters.indexOf(c) : -1
   const told = c.time && section
-    ? `${formatTime(c.book.system, c.time)}. Read ${ordinal(c.no)} in ${c.book.label}, happens ${ordinal(at + 1)} of ${section.chapters.length} in story order${c.flashback && c.before ? `: a flashback, set before chapter ${c.before.no}, ${c.before.name}` : ''}.`
+    ? `${formatMoment(systems, c.time)}. Read ${ordinal(c.no)} in ${c.book.label}, happens ${ordinal(at + 1)} of ${section.chapters.length} in story order${c.flashback && c.before ? `: a flashback, set before chapter ${c.before.no}, ${c.before.name}` : ''}.`
     : 'Not dated yet: give a scene in it a time, and the chapter takes the earliest.'
   return (
     <div className="wrTimelineDetail" aria-label="The chosen chapter">
@@ -132,7 +127,7 @@ export default function TimelineTile({ w }: { w: WriterWorkspace }) {
       </div>
       {shown.size === 0 && <p className="wrMuted">Choose a book to see its chapters.</p>}
       {shown.size > 0 && chapters.length === 0 && <p className="wrMuted">No chapters yet.</p>}
-      {order === 'story' && sections.map(s => <StorySection key={s.axis.id} s={s} first={sections[0]} w={w} chosen={pick?.node.id ?? null} onChoose={setChosen} />)}
+      {order === 'story' && sections.map((s, i) => <StorySection key={i} s={s} w={w} chosen={pick?.node.id ?? null} onChoose={setChosen} systems={systems} />)}
       {order === 'story' && chapters.length > 0 && sections.length === 0 && <p className="wrHint">No chapter is dated yet: give the scenes a time in the Outline, and each chapter takes its earliest.</p>}
       {order === 'story' && undated.length > 0 && (
         <div className="wrTimelineUndated" role="group" aria-label="Not dated yet">
@@ -152,14 +147,14 @@ export default function TimelineTile({ w }: { w: WriterWorkspace }) {
             {lanes.map((b, li) => (
               <Lane key={b.node.id} name={b.label} row={li + 2}>
                 {chapters.filter(c => c.book.node.id === b.node.id).map(c => (
-                  <Block key={c.node.id} c={c} column={c.read} row={li + 2} chosen={pick?.node.id === c.node.id} onChoose={() => setChosen(c.node.id)} w={w} />
+                  <Block key={c.node.id} c={c} column={c.read} row={li + 2} chosen={pick?.node.id === c.node.id} onChoose={() => setChosen(c.node.id)} w={w} systems={systems} />
                 ))}
               </Lane>
             ))}
           </Grid>
         </section>
       )}
-      {pick && <Detail c={pick} sections={sections} w={w} />}
+      {pick && <Detail c={pick} sections={sections} w={w} systems={systems} />}
     </div>
   )
 }

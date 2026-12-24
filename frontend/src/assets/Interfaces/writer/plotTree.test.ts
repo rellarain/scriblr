@@ -84,11 +84,11 @@ describe('orderAssignedPlotpoints', () => {
   const nodes: OutlineNode[] = [
     on('b1', 'book', null, 0), on('b2', 'book', null, 1),
     on('c1', 'chapter', 'b1', 0), on('c2', 'chapter', 'b1', 1), on('c3', 'chapter', 'b2', 0),
-    on('s1', 'scene', 'c1', 0, { timeValue: { year: 1024, month: 5, day: 1 } }),
-    on('s2', 'scene', 'c1', 1, { timeValue: { year: 1024, month: 1, day: 1 } }),
+    on('s1', 'scene', 'c1', 0, { time: { system: 'standard', values: { year: 1024, month: 5, day: 1 } } }),
+    on('s2', 'scene', 'c1', 1, { time: { system: 'standard', values: { year: 1024, month: 1, day: 1 } } }),
     on('m2', 'moment', 's2', 0),
     on('s3', 'scene', 'c2', 0),
-    on('s4', 'scene', 'c3', 0, { timeValue: { year: 1 } }),
+    on('s4', 'scene', 'c3', 0, { time: { system: 'standard', values: { year: 1 } } }),
   ]
   const systems = [standardSystem()]
   const ids = (points: PlotNode[]) => orderAssignedPlotpoints(points, nodes, systems).map(p => p.id)

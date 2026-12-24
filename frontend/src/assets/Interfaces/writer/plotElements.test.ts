@@ -12,9 +12,9 @@ const nodes = [
 const byId = new Map(nodes.map(n => [n.id, n]))
 
 describe('the Plot\'s elements (SL3)', () => {
-  it('are the six the admin sets up, then Custom', () => {
-    expect(PLOT_ELEMENTS).toEqual(['character', 'items', 'setting', 'style', 'conflict', 'theme', 'custom'])
-    expect(ADMIN_ELEMENTS).not.toContain('custom')
+  it('are the six the admin sets up, the Timeline (ST9), then Custom', () => {
+    expect(PLOT_ELEMENTS).toEqual(['character', 'items', 'setting', 'timeline', 'style', 'conflict', 'theme', 'custom'])
+    expect(ADMIN_ELEMENTS).toEqual(['character', 'items', 'setting', 'style', 'conflict', 'theme'])
   })
 
   it('puts a category without one in Custom, and everything under a category in its element', () => {
@@ -26,7 +26,7 @@ describe('the Plot\'s elements (SL3)', () => {
   })
 
   it('counts the plotlines of each element', () => {
-    expect(plotlinesByElement(nodes)).toEqual({ character: 2, items: 0, setting: 0, style: 0, conflict: 0, theme: 0, custom: 1 })
+    expect(plotlinesByElement(nodes)).toEqual({ character: 2, items: 0, setting: 0, timeline: 0, style: 0, conflict: 0, theme: 0, custom: 1 })
   })
 })
 

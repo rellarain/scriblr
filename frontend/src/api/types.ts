@@ -67,19 +67,17 @@ export interface OutlineNode {
   goalsDated?: boolean
   // Book and arc: the day it is to be done by (YYYY-MM-DD), for a book whose goals have dates.
   dueDate?: string | null
-  // Book-only: which of the project's time systems its scenes use.
-  timeSystemId?: string | null
   // Book-only: the preview's layout (none = the defaults).
   previewFormat?: PreviewFormat | null
   // Scene-only (see backend OutlineNode): where/when/what instead of a
   // title and synopsis. Absent on trees saved before these fields existed.
-  // `timeValue` is one number per unit of the book's time system.
+  // ST9: a scene's time, in any of the project's systems.
   location?: string
-  timeValue?: Record<string, number>
+  time?: TimeMoment | null
   // Where it happens: plotlines of the Setting element, one on a scene, any number on a chapter or a book (beside their scenes'); `location` is then
   // a scene's typed place that is none of them yet. And a chapter's or a book's own times.
   placeIds?: string[]
-  timeValues?: Record<string, number>[]
+  times?: TimeMoment[]
   action?: string
   // When the node was created (absent on nodes made before this existed).
   createdAt?: string | null
@@ -98,7 +96,8 @@ export interface OutlineTree {
 // (writer/settingLevels.ts).
 export type PlotNodeKind = 'element' | 'category' | 'subcategory' | 'cluster' | 'plotline' | 'place' | 'plotpoint'
 // The element a category belongs to (the Shelf level's Plot elements, SL3: writer/plotElements.ts): the six the admin sets up, and Custom.
-export type PlotElement = 'character' | 'items' | 'setting' | 'style' | 'conflict' | 'theme' | 'custom'
+// ST9: Timeline, the eighth, shows the others in time order and holds the time systems; nothing is written under it.
+export type PlotElement = 'character' | 'items' | 'setting' | 'timeline' | 'style' | 'conflict' | 'theme' | 'custom'
 // What a writer may add under the admin's locked node (SL4): plotlines, and clusters when the admin allows them.
 export type WriterAddKind = 'cluster' | 'plotline'
 export const PLOT_KIND_ORDER: PlotNodeKind[] = ['category', 'subcategory', 'cluster', 'plotline', 'plotpoint']
@@ -113,12 +112,13 @@ export function plotChildKindOptions(parentKind: PlotNodeKind): PlotNodeKind[] {
 // What a field holds: 'points' (absent or null: the usual field, a list of plotpoints), 'multi' (any of its options), 'dropdown' (one of them) or
 // 'text' (a short text). Each plotline (and the node that defines the field) answers a choice field with plotpoints of its own: one for each
 // option ticked (title = the option's label, `optionId` set), the one picked, or one whose title is the text.
-export type PlotFieldKind = 'points' | 'multi' | 'dropdown' | 'text'
+// ST9: 'time': each answer is a moment (a plotpoint of the node with `time`), one or several (`many`).
+export type PlotFieldKind = 'points' | 'multi' | 'dropdown' | 'text' | 'time'
 // One choice of a multi-select or dropdown field.
 export interface PlotFieldOption { id: string; label: string }
 // A field a node defines. `setId` is the fieldset (a PlotFieldSet of the same node) it is listed under; absent or null = a loose field.
 // `locked`: the admin's, on an element (PE3): shown, never changed by the writer.
-export interface PlotCustomFieldDef { id: string; name: string; setId?: string | null; kind?: PlotFieldKind | null; options?: PlotFieldOption[]; locked?: boolean }
+export interface PlotCustomFieldDef { id: string; name: string; setId?: string | null; kind?: PlotFieldKind | null; options?: PlotFieldOption[]; locked?: boolean; many?: boolean }
 // A named group of the fields a node defines (on a category, subcategory, cluster or plotline); it shows on every plotline under the node as its fields do.
 export interface PlotFieldSet { id: string; name: string; locked?: boolean }
 export interface PlotNode {
@@ -140,6 +140,9 @@ export interface PlotNode {
   keywords: string[]
   // Category, subcategory, cluster and plotline: the ids of the other such nodes it is linked to (kept on both ends: plotLinks.ts).
   links?: string[]
+  // ST9: a plotpoint's own time (a Time field's answer is a plotpoint with one), and a plotline's or a place's span.
+  time?: TimeMoment | null
+  span?: TimeSpan | null
   flag: NodeFlag | null
   // Category and subcategory only: the colour hue, 0-360 (null = the theme's hue for a
   // category, its category's hue for a subcategory).
@@ -222,9 +225,27 @@ export type TimeUnitKind = 'number' | 'named' | 'clock'
 export interface TimeUnit {
   id: string
   label: string
+  // 'clock' only in a file from before ST9 (the upgrade makes it hours and minutes).
   kind: TimeUnitKind
   names: string[]
+  // ST9: how many of the next smaller unit one of it holds (none on the smallest); a named unit's names each their own (`lengths`); the number its
+  // count starts at inside the one above (days 1, hours 0; the largest counts on from it both ways).
+  holds?: number | null
+  lengths?: number[]
+  start?: number
 }
+
+// ST9: a leap rule: `unit` (its name `name`, or every value) holds `add` more of the next smaller unit when the count of `per` is a multiple of
+// `every`, unless of `skip` too (but still when of `keep`).
+export interface TimeLeap { unit: string; name?: number | null; add: number; per: string; every: number; skip?: number | null; keep?: number | null }
+// ST9: weekdays: names cycling over a unit, from one known moment and the name it has.
+export interface TimeCycle { unit: string; names: string[]; at: Record<string, number>; index: number }
+// ST9: where a system meets another ("Venus 1/1/1 is Earth 3/4/1884").
+export interface TimeAnchor { system: string; at: Record<string, number>; equals: Record<string, number> }
+// ST9: a point in time: its system and one value per unit (a named unit's an index into its names).
+export interface TimeMoment { system: string; values: Record<string, number> }
+// ST9: a plotline's or a place's span.
+export interface TimeSpan { start?: TimeMoment | null; end?: TimeMoment | null }
 
 // How a project's scenes structure their Time (see backend TimeSystem).
 // A time system's link to another (SL7): its largest unit's value `at` is the other's largest unit's value `equals`, one step for one step.
@@ -238,7 +259,16 @@ export interface TimeSystem {
   id: string
   name: string
   units: TimeUnit[]
+  // Before ST9 (the upgrade makes it an anchor).
   link?: TimeLink | null
+  // ST9: where it meets another; its smallest unit in the project's base unit; the smallest unit a moment is told apart by (none: its smallest);
+  // the id's pattern ('' = its units in order); leap rules; weekdays.
+  anchor?: TimeAnchor | null
+  baseLength?: number
+  precision?: string | null
+  pattern?: string
+  leaps?: TimeLeap[]
+  cycle?: TimeCycle | null
 }
 
 export interface ProjectSettings {
@@ -252,6 +282,8 @@ export interface ProjectSettings {
   plotLevels: PlotNodeKind[]
   readLevels: OutlineNodeKind[]
   timeSystems: TimeSystem[]
+  // ST9: the unit every system's smallest unit is measured in (the hour).
+  timeBase?: string
   // What the project is about (the Shelf level's Summary tile, SL1); a project from before it has none.
   description?: string
   // The project's own colour (a hue, 0-360), the root of the Writer's level colours; null = the app theme's default.

@@ -7,13 +7,14 @@ import type { PlotDrag, PlotUi } from './FieldBlocks'
 import { fieldHasValues, optionUse } from './plotAnswers'
 import { valueLook } from './plotCardColors'
 import { TITLE_MAX, valuesIn, type FieldInfo } from './plotFields'
-import { FIELD_KINDS, KIND_LABEL, MAX_OPTIONS, OPTION_LABEL_MAX, hasOptions, kindOf, optionsOf } from './plotKinds'
+import { WRITER_FIELD_KINDS, KIND_LABEL, MAX_OPTIONS, OPTION_LABEL_MAX, hasOptions, kindOf, optionsOf } from './plotKinds'
 import { placedCount } from './plotPlacement'
 import { nodeLabel } from './plotTree'
 import { DeleteControl } from './shared'
 import { slideStyle, useChipDrop } from './useChipDrop'
 import { useFieldGroupDrop } from './useFieldGroupDrop'
 import type { WriterWorkspace } from './useWriterWorkspace'
+import { TimePicker } from './TimePicker'
 
 // The body of a multi-select, dropdown or short-text field (plotKinds.ts, plotAnswers.ts): for the node that defines it, the options to choose
 // from; for every node that answers it, the answer. An answer is a plotpoint (it wears the category's colours like a value card, is dragged onto
@@ -82,7 +83,7 @@ export function KindSelect({ w, owner, def, ui }: { w: WriterWorkspace; owner: P
       title={locked ? 'A field keeps its kind once it has values.' : 'What this field holds'}
       onChange={e => { w.setPlotFieldKind(owner.id, def.id, e.target.value as PlotFieldKind); ui.setOpen(def.id, true) }}
     >
-      {FIELD_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+      {WRITER_FIELD_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
     </select>
   )
 }
@@ -381,6 +382,40 @@ function TextAnswer({ w, def, holder, drag }: { w: WriterWorkspace; def: PlotCus
   )
 }
 
+// A Time field's answers (ST9): each a plotpoint carrying its moment, given in the selector; one, or as many as the writer gives when the field takes
+// several. Clearing one in the selector takes it away when it is not placed (one that is placed goes with its x, which asks).
+function TimeAnswer({ w, def, holder, drag }: { w: WriterWorkspace; def: PlotCustomFieldDef; holder: PlotNode; drag: PlotDrag }) {
+  const systems = w.activeProject?.settings.timeSystems ?? []
+  const answers = valuesIn(w.plotNodes, holder.id, def.id)
+  const outlineById = new Map(w.outlineNodes.map(n => [n.id, n]))
+  const label = def.name || 'Field'
+  return (
+    <span className="wrAnswerTimes">
+      {answers.map(a => {
+        const placed = placedCount(a, outlineById)
+        const grip = valueGrip(drag, a.id)
+        return (
+          <span
+            key={a.id} data-point={a.id} style={valueLook(a, w.plotNodeById, w.projectHue)}
+            className={`wrAnswerText wrPlotValue wrPlotValue--answer${placed > 0 ? ' wrPlotValue--assigned' : ''}${drag.dragId === a.id ? ' wrPlotValue--dragging' : ''}`}
+          >
+            {grip && <span className="wrGrip wrPlotValueGrip" draggable {...grip} aria-label="Drag plotpoint" title="Drag onto a chapter"><GripIcon size={14} /></span>}
+            <TimePicker systems={systems} value={a.time} label={`${label} answer`} onChange={m => { if (m) w.setPlotTimeAnswer(holder.id, def.id, m, a.id); else if (placed === 0) w.removePlotAnswer(a.id) }} />
+            <Counter n={placed} />
+            <DeleteControl tone="dark" message={placed > 0 ? `Clear the answer? ${placesGo(placed)}` : 'Clear the answer?'} onConfirm={() => w.removePlotAnswer(a.id)} />
+          </span>
+        )
+      })}
+      {(def.many || answers.length === 0) && (
+        <TimePicker
+          systems={systems} value={null} label={answers.length > 0 ? `Another ${label} answer` : `${label} answer`} placeholder={answers.length > 0 ? '+ Time' : 'Time'}
+          onChange={m => { if (m) w.setPlotTimeAnswer(holder.id, def.id, m, null) }}
+        />
+      )}
+    </span>
+  )
+}
+
 // What a plotline shows of the answers of the node that defines the field (there is none of this when it has not answered), in a card of its own: the node's
 // title at the top left, its kind at the top right (fainter), the answers below. It cannot be changed here, but is dragged onto a chapter like any answer and counts its places.
 function OwnerAnswers({ w, info, answers, drag }: { w: WriterWorkspace; info: FieldInfo; answers: PlotNode[]; drag: PlotDrag }) {
@@ -428,13 +463,17 @@ export function ChoiceBody({ w, info, holder, editable, drag }: {
   return (
     <div className="wrFieldValues wrChoice">
       {editable && hasOptions(def) && <OptionsEditor w={w} owner={owner} def={def} />}
+      {editable && kind === 'time' && (
+        <label className="wrTimeMany"><input type="checkbox" checked={!!def.many} onChange={e => w.setPlotFieldMany(owner.id, def.id, e.target.checked)} /> Several times</label>
+      )}
       {showOwner && <OwnerAnswers w={w} info={info} answers={ownerAnswers} drag={drag} />}
       {showOwner && <span className="wrAnswerWho">This plotline</span>}
       {noOptions
         ? <p className="wrMuted">{editable ? 'Add the options to choose from.' : 'No options yet. Add them on the node that defines this field.'}</p>
         : kind === 'multi' ? <MultiAnswer w={w} def={def} holder={holder} drag={drag} answeredAbove={inherited ? new Set(ownerAnswers.flatMap(a => (a.optionId ? [a.optionId] : []))) : undefined} />
           : kind === 'dropdown' ? <DropdownAnswer w={w} def={def} holder={holder} drag={drag} />
-            : <TextAnswer w={w} def={def} holder={holder} drag={drag} />}
+            : kind === 'time' ? <TimeAnswer w={w} def={def} holder={holder} drag={drag} />
+              : <TextAnswer w={w} def={def} holder={holder} drag={drag} />}
     </div>
   )
 }

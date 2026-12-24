@@ -8,11 +8,13 @@ import { DraftStats } from '../../outline/DraftStats'
 import { PreviewFormatFields } from '../../outline/PreviewFormatFields'
 import { nodeLabel } from '../../plotTree'
 import { PublishControl } from '../../PublishControl'
-import { SceneTime } from '../../SceneTime'
+import { TimePicker } from '../../TimePicker'
 import { AutoTextarea, DeleteControl } from '../../shared'
-import { formatTime, hasTime, systemForBook, type TimeValue } from '../../timeSystem'
+import { hasTime, sameMoment } from '../../timeSystem'
+import { formatMoment } from '../../../../../lib/calendar'
 import { usePublications } from '../../usePublications'
 import NodeFlags from '../NodeFlags'
+import PlacePicker from './PlacePicker'
 import { LINE_LEVELS, chaptersOf, linesAt } from '../plot/assigning'
 import { placeName } from '../plot/assignTool'
 import { nodeLook } from '../plot/plotLook'
@@ -46,11 +48,11 @@ function SettingField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
   const own = node.placeIds ?? []
   const lines = placeLines(w.plotNodes, w.plotNodeById)
   const name = (id: string) => { const line = w.plotNodeById.get(id); return line ? nodeLabel(line) : 'A place that is gone' }
-  const system = systemForBook(w.activeProject?.settings.timeSystems ?? [], ix.chain(node.id).find(n => n.kind === 'book'))
+  const systems = w.activeProject?.settings.timeSystems ?? []
   const set = (patch: Partial<OutlineNode>) => w.updateOutlineNode(node.id, patch)
   const typed = one && own.length === 0 ? (node.location ?? '').trim() : ''
   const free = lines.filter(l => !own.includes(l.id))
-  const times = node.timeValues ?? []
+  const times = node.times ?? []
   return (
     <Field name="Setting">
       <div className="bkChips">
@@ -62,30 +64,26 @@ function SettingField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
         {!(one && own.length > 0) && <button type="button" className="bkChip" aria-expanded={choosing} onClick={() => setChoosing(c => !c)}><PlusIcon size={12} />Place</button>}
       </div>
       {choosing && (
-        <div className="bkChips" role="group" aria-label="Choose a place">
-          {free.map(l => <button key={l.id} type="button" className="bkChip bkChip--hued" style={nodeLook(l, w.plotNodeById, w.projectHue)} onClick={() => { set(one ? { placeIds: [l.id], location: '' } : { placeIds: [...own, l.id] }); setChoosing(false) }}>{nodeLabel(l)}</button>)}
-          {free.length === 0 && <><span className="bkSoft">{lines.length ? 'Every place is here already.' : 'No places yet: they are made in the Plot, under Setting.'}</span><button type="button" className="bkChip" onClick={() => d.openPlot('el-setting')}>Open Setting</button></>}
+        <div className="bkStack" role="group" aria-label="Choose a place">
+          {lines.length > 0 && <PlacePicker w={w} ix={ix} node={node} taken={own} onPick={id => { set(one ? { placeIds: [id], location: '' } : { placeIds: [...own, id] }); setChoosing(false) }} />}
+          {free.length === 0 && <div className="bkChips"><span className="bkSoft">{lines.length ? 'Every place is here already.' : 'No places yet: they are made in the Plot, under Setting.'}</span><button type="button" className="bkChip" onClick={() => d.openPlot('el-setting')}>Open Setting</button></div>}
         </div>
       )}
       <div className="bkChips bkTimes">
         {one
-          ? <SceneTime system={system} value={node.timeValue} changed={false} placeholder="Time" onChange={timeValue => set({ timeValue })} />
+          ? <TimePicker systems={systems} value={node.time} label="Time of the scene" placeholder="Time" onChange={time => set({ time })} />
           : (
             <>
               {times.map((t, i) => (
-                <span key={i} className="bkChip bkChip--own"><SceneTime system={system} value={t} changed={false} placeholder="Time" onChange={next => set({ timeValues: hasTime(next) ? times.map((x, k) => (k === i ? next : x)) : times.filter((_, k) => k !== i) })} /></span>
+                <span key={i} className="bkChip bkChip--own"><TimePicker systems={systems} value={t} label={`A time of the ${KIND_NAME[node.kind].toLowerCase()}`} onChange={next => set({ times: hasTime(next) ? times.map((x, k) => (k === i ? next : x)) : times.filter((_, k) => k !== i) })} /></span>
               ))}
-              {timesBelow(ix, node).filter(t => !times.some(x => formatTime(system, x) === formatTime(system, t.value))).map(t => <span key={formatTime(system, t.value)} className="bkChip bkChip--up" title={`From ${placeName(ix, t.from)}`}><ClockIcon size={12} />{formatTime(system, t.value)}</span>)}
-              <NewTime system={system} onAdd={t => set({ timeValues: [...times, t] })} />
+              {timesBelow(ix, node).filter(t => !times.some(x => sameMoment(x, t.value))).map((t, i) => <span key={i} className="bkChip bkChip--up" title={`From ${placeName(ix, t.from)}`}><ClockIcon size={12} />{formatMoment(systems, t.value)}</span>)}
+              <TimePicker systems={systems} value={null} label={`A new time of the ${KIND_NAME[node.kind].toLowerCase()}`} placeholder="+ Time" onChange={t => { if (hasTime(t)) set({ times: [...times, t] }) }} />
             </>
           )}
       </div>
     </Field>
   )
-}
-// A time being made: kept from its first unit on.
-function NewTime({ system, onAdd }: { system: Parameters<typeof SceneTime>[0]['system']; onAdd: (t: TimeValue) => void }) {
-  return <SceneTime system={system} value={undefined} changed={false} placeholder="+ Time" onChange={t => { if (hasTime(t)) onAdd(t) }} />
 }
 
 function PlotlinesField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
@@ -198,7 +196,6 @@ export default function NodeForm({ d, node }: { d: OutlineDesk; node: OutlineNod
       {V2_FEATURES && node.kind === 'chapter' && <ChapterPublish d={d} node={node} />}
       {node.kind === 'book' && (
         <>
-          {systems.length > 1 && <label className="bkField"><span>Time system</span><select value={node.timeSystemId ?? ''} onChange={e => set({ timeSystemId: e.target.value || null })}><option value="">The project&rsquo;s first</option>{systems.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
           <Fold name="Stats">{() => <DraftStats book={node} chapters={chaptersOf(ix, node.id)} nodeWords={Object.fromEntries([node, ...inside].map(n => [n.id, d.words(n.id)]))} settings={w.activeProject?.settings} />}</Fold>
           <Fold name="Page formatting">{() => <PreviewFormatFields w={w} book={node} />}</Fold>
           {V2_FEATURES && <Fold name="Publish">{() => <BookPublish projectId={w.activeProjectId} bookId={node.id} />}</Fold>}

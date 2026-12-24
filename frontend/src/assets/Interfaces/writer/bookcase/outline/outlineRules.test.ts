@@ -4,12 +4,12 @@ import type { RevisionFlag } from '../../schedule/scheduleApi'
 import { outlineIndex } from '../plot/assigning'
 import { chapterStatus } from './chapterStatus'
 import { addable, goesInto, usedLevels } from './levels'
-import { castIn, placesBelow, pointsIn, timesBelow } from './settingsUp'
+import { castIn, placesBelow, placesFound, pointsIn, recentPlaces, timesBelow } from './settingsUp'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, over: Partial<OutlineNode> = {}) => ({ id, kind, parentId, order: 0, title: id, plotlineIds: [], ...over } as unknown as OutlineNode)
 const outline = [
-  node('b', 'book', null, { placeIds: ['harbor'] }), node('c', 'chapter', 'b', { placeIds: ['vault'], timeValues: [{ day: 3 }] }), node('a', 'act', 'c'),
-  node('s1', 'scene', 'a', { placeIds: ['harbor'], timeValue: { day: 1 } }), node('s2', 'scene', 'a', { order: 1, placeIds: ['roof'], timeValue: { day: 1 } }), node('c2', 'chapter', 'b', { order: 1 }),
+  node('b', 'book', null, { placeIds: ['harbor'] }), node('c', 'chapter', 'b', { placeIds: ['vault'], times: [{ system: 's', values: { day: 3 } }] }), node('a', 'act', 'c'),
+  node('s1', 'scene', 'a', { placeIds: ['harbor'], time: { system: 's', values: { day: 1 } } }), node('s2', 'scene', 'a', { order: 1, placeIds: ['roof'], time: { system: 's', values: { day: 1 } } }), node('c2', 'chapter', 'b', { order: 1 }),
 ]
 const ix = outlineIndex(outline)
 const plot = (id: string, kind: PlotNode['kind'], parentId: string | null, over: Partial<PlotNode> = {}) => ({ id, kind, parentId, order: 0, title: id, ...over } as unknown as PlotNode)
@@ -39,7 +39,7 @@ describe('what goes up', () => {
   it('is the scenes\u2019 places and times, each once, less what the node has itself', () => {
     expect(placesBelow(ix, ix.byId.get('c')!).map(p => [p.value, p.from.id])).toEqual([['harbor', 's1'], ['roof', 's2']])
     expect(placesBelow(ix, ix.byId.get('b')!).map(p => [p.value, p.from.id])).toEqual([['vault', 'c'], ['roof', 's2']])
-    expect(timesBelow(ix, ix.byId.get('b')!).map(t => [t.value, t.from.id])).toEqual([[{ day: 3 }, 'c'], [{ day: 1 }, 's1']])
+    expect(timesBelow(ix, ix.byId.get('b')!).map(t => [t.value, t.from.id])).toEqual([[{ system: 's', values: { day: 3 } }, 'c'], [{ system: 's', values: { day: 1 } }, 's1']])
   })
   it('is who and what has a plotpoint there', () => {
     expect(pointsIn(ix, tree, 'c').map(p => p.id)).toEqual(['p2', 'p1'])
@@ -63,5 +63,19 @@ describe('a chapter\u2019s status', () => {
   })
   it('stays what it was said to be', () => {
     expect(chapterStatus(ix, { ...ix.byId.get('c2')!, status: 'revised' }, has({}))).toEqual({ status: 'revised', byHand: true })
+  })
+})
+
+describe('choosing a place (ST9)', () => {
+  it('offers the places used nearest before it in its book first, then those after it', () => {
+    expect(recentPlaces(ix, ix.byId.get('c2')!)).toEqual(['roof', 'harbor', 'vault'])
+    expect(recentPlaces(ix, ix.byId.get('s1')!)).toEqual(['vault', 'harbor', 'roof'])
+    expect(recentPlaces(ix, ix.byId.get('c2')!, 1)).toEqual(['roof'])
+  })
+  it('finds a place by a word of its name, and shows the places it is in', () => {
+    const places = [plot('vale', 'place', null, { title: 'Tarrow Vale' }), plot('mill', 'place', 'vale', { title: 'The old mill' }), plot('ford', 'place', 'vale', { title: 'Ford' })]
+    const found = placesFound(places, 'MILL', new Map(places.map(p => [p.id, p])))
+    expect([...found.found]).toEqual(['mill'])
+    expect([...found.shown].sort()).toEqual(['mill', 'vale'])
   })
 })

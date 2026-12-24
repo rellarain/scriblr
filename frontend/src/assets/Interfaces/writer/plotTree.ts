@@ -1,6 +1,7 @@
-import type { OutlineNode, PlotNode, PlotPlacement, TimeSystem } from '../../../api/types'
+import type { OutlineNode, PlotNode, PlotPlacement, TimeMoment, TimeSystem } from '../../../api/types'
 import { booksOf, buildChildIndex, descendantsOf } from './outlineTree'
-import { compareTimeValues, hasTime, systemForBook, type TimeValue } from './timeSystem'
+import { hasTime } from './timeSystem'
+import { compareMoments } from '../../../lib/calendar'
 
 // Helpers for the plot tree (categories > subcategories > clusters > plotlines >
 // plotpoints) and the rules around where plotpoints are placed.
@@ -100,8 +101,8 @@ export function outlinePositions(outlineNodes: OutlineNode[]): Map<string, numbe
   return position
 }
 
-// Placements in order of occurrence: by book, then by the Time of the scene they belong to (compared in that book's time system; one with no
-// timed scene sorts after the timed ones), then by outline position, then by the plotpoint's own order.
+// Placements in order of occurrence: by book, then by time (ST9: the plotpoint's own time, else the Time of the scene it belongs to, compared
+// across calendars on their shared base unit; one with no time sorts after the timed ones), then by outline position, then by the plotpoint's own order.
 //   - placed on a scene: that scene; on a moment: its scene;
 //   - placed on an act or chapter: the first scene inside it that has a Time.
 // In 'story' mode the Time is left out: by book, then outline position only.
@@ -119,7 +120,7 @@ export function orderPlacements(
     return undefined
   }
 
-  interface Key { book: number; system: TimeSystem; time: TimeValue | undefined; position: number; order: number }
+  interface Key { book: number; time: TimeMoment | null | undefined; position: number; order: number }
   const keyOf = ({ point, placement }: PlacedPoint): Key => {
     const target = byId.get(placement.targetId)
     const book = target ? ancestorOfKind(target.id, 'book') : undefined
@@ -127,12 +128,11 @@ export function orderPlacements(
     if (target?.kind === 'scene') scene = target
     else if (target?.kind === 'moment') scene = ancestorOfKind(target.id, 'scene')
     else if (target && target.kind !== 'book') {
-      scene = descendantsOf(index, target.id).find(n => n.kind === 'scene' && hasTime(n.timeValue))
+      scene = descendantsOf(index, target.id).find(n => n.kind === 'scene' && hasTime(n.time))
     }
     return {
       book: book ? bookIndex.get(book.id) ?? Infinity : Infinity,
-      system: systemForBook(systems, book),
-      time: scene?.timeValue,
+      time: hasTime(point.time) ? point.time : scene?.time,
       position: target ? position.get(target.id) ?? Infinity : Infinity,
       order: point.order,
     }
@@ -141,7 +141,7 @@ export function orderPlacements(
   const keyed = entries.map(entry => ({ entry, k: keyOf(entry) }))
   keyed.sort((a, b) =>
     a.k.book - b.k.book
-    || (mode === 'time' ? compareTimeValues(a.k.system, a.k.time, b.k.time) : 0)
+    || (mode === 'time' ? compareMoments(systems, a.k.time, b.k.time) : 0)
     || a.k.position - b.k.position
     || a.k.order - b.k.order)
   return keyed.map(x => x.entry)

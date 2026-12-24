@@ -1,4 +1,5 @@
-import type { OutlineNode, PlotNode } from '../../../../../api/types'
+import type { OutlineNode, PlotNode, TimeMoment } from '../../../../../api/types'
+import { hasTime, sameMoment } from '../../timeSystem'
 import { elementOf } from '../../plotElements'
 import { placementsOf } from '../../plotPlacement'
 import type { OutlineIndex } from '../plot/assigning'
@@ -18,12 +19,11 @@ export function placesBelow(ix: OutlineIndex, node: OutlineNode): Setting<string
   for (const n of within(ix, node.id)) for (const id of n.placeIds ?? []) if (!own.has(id) && !out.has(id)) out.set(id, n)
   return [...out].map(([value, from]) => ({ value, from }))
 }
-const asked = (v: Record<string, number> | undefined): v is Record<string, number> => !!v && Object.keys(v).length > 0
-const same = (a: Record<string, number>, b: Record<string, number>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
-export function timesBelow(ix: OutlineIndex, node: OutlineNode): Setting<Record<string, number>>[] {
-  const out: Setting<Record<string, number>>[] = []
+// The times of what is inside a node (ST9: each in its own calendar), each once with the first that has it.
+export function timesBelow(ix: OutlineIndex, node: OutlineNode): Setting<TimeMoment>[] {
+  const out: Setting<TimeMoment>[] = []
   for (const n of within(ix, node.id)) {
-    for (const value of [...(asked(n.timeValue) ? [n.timeValue] : []), ...(n.timeValues ?? []).filter(asked)]) if (!out.some(t => same(t.value, value))) out.push({ value, from: n })
+    for (const value of [...(hasTime(n.time) ? [n.time] : []), ...(n.times ?? []).filter(hasTime)]) if (!out.some(t => sameMoment(t.value, value))) out.push({ value, from: n })
   }
   return out
 }
@@ -43,3 +43,27 @@ export function castIn(points: PlotNode[], byId: Map<string, PlotNode>): { chara
 }
 // The places there are to choose from: the Setting element's places, at any level (ST3). (`byId` is kept for the callers from before places.)
 export const placeLines = (plot: PlotNode[], _byId?: Map<string, PlotNode>): PlotNode[] => plot.filter(n => n.kind === 'place')
+
+// The places used nearest before a node in its book (ST9: offered first when a place is chosen), latest first; then the ones used after it.
+export function recentPlaces(ix: OutlineIndex, node: OutlineNode, max = 5): string[] {
+  const book = ix.chain(node.id).find(n => n.kind === 'book')
+  const order = book ? [book, ...within(ix, book.id)] : ix.nodes.filter(n => !n.freeDraft)
+  const at = order.findIndex(n => n.id === node.id)
+  const before = (at < 0 ? order : order.slice(0, at)).reverse(), after = at < 0 ? [] : order.slice(at + 1)
+  const out: string[] = []
+  for (const n of [...before, ...after]) {
+    if (n.id === node.id) continue
+    for (const id of n.placeIds ?? []) if (!out.includes(id)) out.push(id)
+    if (out.length >= max) break
+  }
+  return out.slice(0, max)
+}
+
+// The places a search finds (a word of the name), with the places they are in, so a tree can show the way to them.
+export function placesFound(places: readonly PlotNode[], query: string, byId: Map<string, PlotNode>): { found: Set<string>; shown: Set<string> } {
+  const q = query.trim().toLowerCase()
+  const found = new Set(places.filter(p => (p.title || '').toLowerCase().includes(q)).map(p => p.id))
+  const shown = new Set<string>()
+  for (const id of found) for (let at = byId.get(id), guard = 0; at && at.kind === 'place' && guard < 16; at = at.parentId ? byId.get(at.parentId) : undefined, guard += 1) shown.add(at.id)
+  return { found, shown }
+}

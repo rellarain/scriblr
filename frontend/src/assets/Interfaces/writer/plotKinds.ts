@@ -15,12 +15,14 @@ export const OPTION_LABEL_MAX = 30
 export const MAX_OPTIONS = 20
 
 export const FIELD_KINDS: PlotFieldKind[] = ['points', 'multi', 'dropdown', 'text']
-export const KIND_LABEL: Record<PlotFieldKind, string> = { points: 'Plotpoints', multi: 'Multi-select', dropdown: 'Dropdown', text: 'Short text' }
+// The writer's fields can also hold times (ST9: a Time field, one time or several; the admin's cards keep the four above).
+export const WRITER_FIELD_KINDS: PlotFieldKind[] = [...FIELD_KINDS, 'time']
+export const KIND_LABEL: Record<PlotFieldKind, string> = { points: 'Plotpoints', multi: 'Multi-select', dropdown: 'Dropdown', text: 'Short text', time: 'Time' }
 
 type HasKind = { kind?: PlotFieldKind | null }
 
 // A field with no kind (or one this version does not know) is the usual one.
-export const kindOf = (def: HasKind): PlotFieldKind => (def.kind === 'multi' || def.kind === 'dropdown' || def.kind === 'text' ? def.kind : 'points')
+export const kindOf = (def: HasKind): PlotFieldKind => (def.kind === 'multi' || def.kind === 'dropdown' || def.kind === 'text' || def.kind === 'time' ? def.kind : 'points')
 // A field whose values are answers.
 export const isChoice = (def: HasKind): boolean => kindOf(def) !== 'points'
 // A field with options to choose from.

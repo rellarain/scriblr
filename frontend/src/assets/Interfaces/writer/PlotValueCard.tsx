@@ -8,6 +8,9 @@ import { nodeLabel } from './plotTree'
 import { AutoTextarea, DeleteControl } from './shared'
 import { PlotValueHead, PlotValuePlace, placeText } from './PlotValueHead'
 import type { WriterWorkspace } from './useWriterWorkspace'
+import { TimePicker } from './TimePicker'
+import { formatMoment } from '../../../lib/calendar'
+import { hasTime } from './timeSystem'
 
 // One value of a field, as a plotpoint card: a plain box with rounded corners, headed by two lines (PlotValueHead.tsx: the category, subcategory and
 // cluster at the top right, then the plotline, fieldset and field), then the title and the description, which is always there and grows with its
@@ -101,6 +104,10 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, 
             {description}
           </>
         )}
+        {isRef
+          ? hasTime(original?.time) && <div className="wrPlotValueWhere">{formatMoment(w.activeProject?.settings.timeSystems ?? [], original?.time)}</div>
+          : point.fieldId?.startsWith('scrap-') ? null
+          : <TimePicker className="wrPlotValueTime" systems={w.activeProject?.settings.timeSystems ?? []} value={point.time} label={`Time of ${point.title.trim() || 'the plotpoint'}`} placeholder="+ Time" onChange={time => w.setPlotTime(point.id, { time })} />}
         {assign && <div className="wrPlotValueWhere">{assign.where}</div>}
       </div>
       {assign?.square}

@@ -329,3 +329,30 @@ describe('a place\u2019s map (ST4)', () => {
     expect(screen.queryByRole('group', { name: 'Pinned places' })).toBeNull()
   })
 })
+
+describe('time on the plot (ST9)', () => {
+  it('sets up the calendars on the Timeline element, which takes no categories', async () => {
+    const { user } = await open([plotNode('el-timeline', 'element', null, 'Timeline', { element: 'timeline' })])
+    await user.click(within(row('el-timeline')!).getByRole('button', { name: 'Timeline' }))
+    expect(within(row('el-timeline')!).queryByRole('button', { name: /Add a category/ })).toBeNull()
+    const pane = within(document.querySelector<HTMLElement>('[data-knode="el-timeline"]')!)
+    expect(pane.getByRole('button', { name: 'Time systems' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(pane.getByRole('button', { name: 'Add calendar' }))
+    expect(w.activeProject?.settings.timeSystems.map(s => s.name)).toEqual(['Gregorian calendar'])
+    await user.click(pane.getByRole('button', { name: 'Element' }))
+    expect(pane.getByText(/Nothing is filed under the Timeline/)).toBeInTheDocument()
+  })
+
+  it('gives a plotline a span and a plotpoint its own time', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: 'The vault job' }))
+    expect(screen.getByRole('group', { name: 'Span of The vault job' })).toBeInTheDocument()
+    act(() => { w.updateTimeSystems([{ id: 'cal', name: 'Days', units: [{ id: 'day', label: 'Day', kind: 'number', names: [], start: 1 }] }], true) })
+    await user.click(screen.getByRole('button', { name: 'Start of The vault job' }))
+    await user.type(screen.getByLabelText('Type the time'), 'Day 3{Enter}')
+    expect(point('heist').span).toEqual({ start: { system: 'cal', values: { day: 3 } } })
+    await user.click(screen.getByRole('button', { name: 'Time of The rope is cut' }))
+    await user.type(screen.getByLabelText('Type the time'), 'Day 5{Enter}')
+    expect(point('p1').time).toEqual({ system: 'cal', values: { day: 5 } })
+  })
+})

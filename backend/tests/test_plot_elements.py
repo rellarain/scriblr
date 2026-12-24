@@ -193,8 +193,8 @@ def test_every_map_of_its_own_is_a_place_of_setting(client: TestClient) -> None:
 
 
 
-ELEMENTS = ("character", "items", "setting", "style", "conflict", "theme", "custom")
-LABELS = ("Character", "Items", "Setting", "Style", "Conflict", "Theme", "Custom")
+ELEMENTS = ("character", "items", "setting", "timeline", "style", "conflict", "theme", "custom")
+LABELS = ("Character", "Items", "Setting", "Timeline", "Style", "Conflict", "Theme", "Custom")
 
 
 def test_every_plot_has_an_element_node_for_each_of_the_seven_in_their_order(client: TestClient) -> None:

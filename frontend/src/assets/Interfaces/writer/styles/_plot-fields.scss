@@ -151,5 +151,23 @@
   .wrTimeUnitMove { display: inline-flex; flex-direction: column; gap: 1px; button { display: flex; align-items: center; justify-content: center; width: 24px; height: 14px; border-radius: var(--radius-button); opacity: 0.6; &:hover:not(:disabled) { opacity: 1; background: var(--ov-lift-2); } &:disabled { opacity: 0.6; cursor: default; } } }
   .wrFlip { transform: rotate(180deg); }
   .wrTimeSystemFoot { display: flex; align-items: center; gap: var(--space-5); }
+  // ST9: the calendar editor (units' counts and lengths, leap rules, weekdays, precision, the id, the anchor).
+  .wrTimeUnitMore { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin-left: 32px;
+    .wrTimeNames { flex: 1 1 100%; } }
+  .wrTimeNum { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-small);
+    input[type='number'] { width: 6em; } }
+  .wrTimeSmall { width: 5.5em; }
+  .wrTimeLengths { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2) var(--space-4);
+    .wrTimeNum { justify-content: space-between; } }
+  .wrTimeLeaps { display: flex; flex-direction: column; gap: var(--space-3); }
+  .wrTimeLeap, .wrTimeCycle, .wrTimeAnchor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-small);
+    .wrTimeNames { flex: 1 1 14em; } .wrHint { margin: 0; flex: 1 1 14em; } > .wrTimeSays { flex: 1 1 100%; margin: 0; } }
+  .wrTimeGrid { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); }
+  .wrTimePattern { display: flex; flex-direction: column; gap: var(--space-2); > .wrHint, > .wrTimeSays { margin: 0; } }
+  .wrTimeSystem > .wrLabel { margin-top: var(--space-3); }
+  // ST9: times on the plot: a plotpoint's own, a Time field's answers (one or several), a plotline's or a place's span.
+  .wrPlotValueTime { margin-top: var(--space-2); .wrTimeBtn { font-size: var(--text-small); padding: 2px var(--space-3); min-width: 0; } }
+  .wrAnswerTimes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .wrTimeMany { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-small); }
   .wrIconBtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--radius-button); background: var(--ov-sink-2); color: white; &:hover { background: var(--wr-accent-light); } }
 }

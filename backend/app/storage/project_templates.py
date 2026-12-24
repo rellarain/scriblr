@@ -355,7 +355,7 @@ def _outline_of(nodes: list[OutlineNode]) -> list[OutlineNode]:
     return [
         node.model_copy(deep=True, update={
             "synopsis": "", "draftRef": None, "flag": None, "plotlineIds": [], "plotlineOffIds": [], "status": None, "dueDate": None,
-            "placeIds": [], "timeValues": [], "location": "", "timeValue": {}, "action": "", "createdAt": None,
+            "placeIds": [], "timeValues": [], "times": [], "location": "", "timeValue": {}, "time": None, "action": "", "createdAt": None,
         })
         for node in nodes if not node.freeDraft
     ]

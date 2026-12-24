@@ -2,9 +2,10 @@ import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  BookProgress, MapLevel, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeSystem,
+  BookProgress, MapLevel, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeMoment, TimeSpan, TimeSystem,
 } from '../../../api/types'
 import { OUTLINE_KIND_ORDER } from '../../../api/types'
+import { formatMoment } from '../../../lib/calendar'
 import type { DraftChapter, SettingsLogEntry } from '../../../types'
 import { getProjectShelf } from '../../../api/bookProgressApi'
 import { getKv, setKv } from '../../../settings/settingsStore'
@@ -29,7 +30,7 @@ import { notifyItemsChanged } from './items/itemStore'
 import { notifyCastChanged } from './characters/castStore'
 import { booksOf, dissolveSeries, moveNodeTo, nearestOfKind } from './outlineTree'
 import {
-  addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, toggleOption,
+  addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, setTimeAnswer, setFieldMany, toggleOption,
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
 import { cycleAwareness, isPlaced, placeValue, placementsOf, unplace } from './plotPlacement'
@@ -635,7 +636,7 @@ export function useWriterWorkspace() {
       title: '',
       synopsis: '', draftRef: null, flag: null,
       color: null, chapterCountTarget: null, plotlineIds: [], wordCountGoal: null,
-      location: '', timeValue: {}, action: '',
+      location: '', action: '',
       createdAt: new Date().toISOString(),
       ...patch,
     }
@@ -1186,6 +1187,21 @@ export function useWriterWorkspace() {
     const next = setTextAnswer(plotNodesRef.current, holderId, fieldId, text)
     if (next !== plotNodesRef.current) commitPlot(next, false)
   }
+  // A Time field's answer (ST9): titled with the moment written out in its calendar.
+  function setPlotTimeAnswer(holderId: string, fieldId: string, time: TimeMoment, answerId: string | null = null) {
+    const next = setTimeAnswer(plotNodesRef.current, holderId, fieldId, time, formatMoment(activeProjectRef.current?.settings.timeSystems ?? [], time), answerId)
+    if (next !== plotNodesRef.current) commitPlot(next, true)
+  }
+  function setPlotFieldMany(ownerId: string, fieldId: string, many: boolean) {
+    if (adminField(ownerId, fieldId)) return
+    const next = setFieldMany(plotNodesRef.current, ownerId, fieldId, many)
+    if (next !== plotNodesRef.current) commitPlot(next, true)
+  }
+  // A plotpoint's time, or a plotline's or a place's span (ST9).
+  function setPlotTime(nodeId: string, patch: { time?: TimeMoment | null; span?: TimeSpan | null }) {
+    if (plotNodesRef.current.find(n => n.id === nodeId)?.locked) return
+    commitPlot(plotNodesRef.current.map(n => (n.id === nodeId ? { ...n, ...patch } : n)), true)
+  }
   // Takes an answer away, with its places (the editor asks first when it is placed).
   function removePlotAnswer(id: string) {
     const next = removeAnswer(plotNodesRef.current, id)
@@ -1365,7 +1381,7 @@ export function useWriterWorkspace() {
     focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, syncPlaces, adoptPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, removePlotField,
-    setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, removePlotAnswer,
+    setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, setPlotTimeAnswer, setPlotFieldMany, setPlotTime, removePlotAnswer,
     addPlotFieldset, renamePlotFieldset, movePlotFieldset, removePlotFieldset, setPlotFieldSet,
     addPlotValue, updatePlotValue, removePlotValue, movePlotValue, cyclePlotAwareness,
     assignPlot, unassignPlot, movePlotNode, unplacePlotpoint, highlightedPointId, highlightPlotpoint, plotDragId, setPlotDragId,

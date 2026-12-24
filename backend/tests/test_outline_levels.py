@@ -73,7 +73,7 @@ BOOK = [_node("b", "book", None, title="Ash"), _node("c", "chapter", "b", title=
 
 
 def test_the_scenes_of_a_chapter_are_joined_in_it_with_what_is_on_their_words(client: TestClient, storage_root: Path, make) -> None:
-    nodes = [*BOOK, _node("s1", "scene", "c", 0, "The gate", placeIds=["pier"], timeValue={"day": 3}), _free("f1", "s1"), _node("s2", "scene", "c", 1, "The lamps", location="The old pier"), _free("f2", "s2"), _node("s3", "scene", "c", 2)]
+    nodes = [*BOOK, _node("s1", "scene", "c", 0, "The gate", placeIds=["pier"], time={"system": "standard", "values": {"day": 3}}), _free("f1", "s1"), _node("s2", "scene", "c", 1, "The lamps", location="The old pier"), _free("f2", "s2"), _node("s3", "scene", "c", 2)]
 
     def also(pf) -> None:
         pf.marks.append(DraftMark(id="n", kind="note", chapterId="c", momentId="f2", start=0, end=3, snippet="She", text="Who?"))
@@ -99,7 +99,7 @@ def test_the_scenes_of_a_chapter_are_joined_in_it_with_what_is_on_their_words(cl
     assert next(f for f in pf.revisionFlags if f.id == "on").nodeId == "c"
     assert pf.planner.items[0].targetNodeId == "c"
     chapter = next(n for n in pf.outline.nodes if n.id == "c")
-    assert (chapter.placeIds, chapter.timeValues) == (["pier"], [{"day": 3}])
+    assert (chapter.placeIds, [m.model_dump() for m in chapter.times]) == (["pier"], [{"system": "standard", "values": {"day": 3}}])
     assert chapter.synopsis == "Scenes: The gate, The lamps (The old pier)."
     assert "scene" not in body["project"]["settings"]["outlineLevels"]
     assert pf.scrap == [] or not getattr(pf.scrap, "entries", pf.scrap)

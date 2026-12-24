@@ -3,7 +3,7 @@ import type { PlaceOutline, PlotElement, PlotNode, PlotNodeKind } from '../../..
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, FlagIcon, GripIcon, LinkIcon, ListIcon, PinIcon, PlusIcon, SearchIcon, SortAzIcon, SwapIcon, type IconProps } from '../../../../icons'
 import { PlotLinkChips } from '../../PlotChipField'
 import { PresetPicker } from '../../PresetPicker'
-import { ADMIN_ELEMENTS, ELEMENT_LABEL, elementNodeId, elementOf, elementOfCategory } from '../../plotElements'
+import { ELEMENT_LABEL, PLOT_ELEMENTS, elementNodeId, elementOf, elementOfCategory } from '../../plotElements'
 import { fieldGroups, fieldIndex, isScrapField, textOf, valueHeader } from '../../plotFields'
 import { isChoice } from '../../plotKinds'
 import { linksOf } from '../../plotLinks'
@@ -232,15 +232,18 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   // Setting's tree is its places (ST3): its top places stand where another element's categories do.
   const catsOf = (e: PlotElement) => under2(null).filter(n => (e === 'setting' ? n.kind === 'place' : n.kind === 'category' && elementOfCategory(n) === e))
   const mine = catsOf('custom').flatMap(c => row(c, 0))
-  const elements = ADMIN_ELEMENTS.flatMap(e => {
-    const cats = catsOf(e), id = elementNodeId(e), list = cats.flatMap(c => row(c, 1)), lines = cats.reduce((n, c) => n + plotlinesUnder(c, children).length, 0)
-    const word = e === 'setting' ? ['place', 'places'] : ['plotline', 'plotlines']
+  // (The Timeline, ST9, has nothing under it: its count is its calendars.)
+  const calendars = w.activeProject?.settings.timeSystems?.length ?? 0
+  const elements = PLOT_ELEMENTS.filter(e => e !== 'custom').flatMap(e => {
+    const cats = e === 'timeline' ? [] : catsOf(e), id = elementNodeId(e), list = cats.flatMap(c => row(c, 1))
+    const lines = e === 'timeline' ? calendars : cats.reduce((n, c) => n + plotlinesUnder(c, children).length, 0)
+    const word = e === 'setting' ? ['place', 'places'] : e === 'timeline' ? ['calendar', 'calendars'] : ['plotline', 'plotlines']
     if (filtering && list.length === 0) return []
     return [
       <div key={id} className={`bkPRow bkPRow--element${id === focused ? ' bkPRow--on' : ''}`} data-row={id}>
         {chevron(id, ELEMENT_LABEL[e], cats.length > 0)}
         {byId.has(id) ? <button type="button" className="bkPName bkGrow" aria-current={id === focused || undefined} onClick={() => onPick(id)}>{ELEMENT_LABEL[e]}</button> : <span className="bkPName bkGrow">{ELEMENT_LABEL[e]}</span>}
-        {e === 'setting'
+        {e === 'timeline' ? null : e === 'setting'
           ? <button type="button" className="bkIcon bkPTool" aria-label="Add a place to Setting" title="Add a place" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); add(null, 'place') }}><PlusIcon size={14} /></button>
           : <button type="button" className="bkIcon bkPTool" aria-label={`Add a category to ${ELEMENT_LABEL[e]}`} title="Add a category of your own" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); onPick(w.addElementCategory(e), true) }}><PlusIcon size={14} /></button>}
         <span className="bkPCount" title={`${lines} ${lines === 1 ? word[0] : word[1]}`}>{lines}</span>

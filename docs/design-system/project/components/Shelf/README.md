@@ -20,7 +20,7 @@ Code: `writer/Shelf.tsx` (`Shelf`, `Spine`, `Bar`), `outlineTree.ts` (`shelfGrou
 
 | Bar | Done of total |
 |---|---|
-| Planning | the book's synopsis, word-count goal, chapter target and time system that are set, once it has a word-count goal or a chapter target |
+| Planning | the book's synopsis, word-count goal and chapter target that are set, once it has a word-count goal or a chapter target |
 | Plotting | the book's plotlines that have plotpoints |
 | Outlining | chapters that have an act, scene or moment below them (a moment made for free drafting does not count) |
 | Words | draft words against the book's word-count goal (no bar without a goal) |

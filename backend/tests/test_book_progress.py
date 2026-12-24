@@ -48,7 +48,7 @@ def test_each_book_reports_its_bars(client: TestClient) -> None:
     book = progress["b1"]
     assert book["plotting"] == {"done": 1, "total": 2}  # pl1 has plotpoints, pl2 none
     assert book["outlining"] == {"done": 1, "total": 2}  # c1 has a scene; c2 only a free-drafting moment
-    assert book["planning"] == {"done": 2, "total": 4}  # synopsis and word-count goal set (a goal exists, so planning is measured)
+    assert book["planning"] == {"done": 2, "total": 3}  # synopsis and word-count goal set (a goal exists, so planning is measured)
     assert book["assignment"] == {"done": 2, "total": 3}  # pp1 (two placements) and pp3 (an old single place) are placed; pp2 is not
     assert book["revision"] == {"done": 1, "total": 2}
     assert book["published"] == {"done": 0, "total": 2}

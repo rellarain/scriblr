@@ -1,4 +1,4 @@
-import type { OutlineNode, PlotCustomFieldDef, PlotFieldKind, PlotFieldOption, PlotNode } from '../../../api/types'
+import type { OutlineNode, PlotCustomFieldDef, PlotFieldKind, PlotFieldOption, PlotNode, TimeMoment } from '../../../api/types'
 import { chainOf, clampTitle, fieldIndex, isScrapField, newPoint, randomId, valuesIn, type MakeId } from './plotFields'
 import { MAX_OPTIONS, clampLabel, hasOptions, kindOf, optionsOf } from './plotKinds'
 import { placedCount } from './plotPlacement'
@@ -132,6 +132,27 @@ export function setTextAnswer(nodes: PlotNode[], holderId: string, fieldId: stri
   if (current) return current.title === kept ? nodes : nodes.map(n => (n.id === current.id ? { ...n, title: kept } : n))
   if (kept.trim() === '') return nodes
   return [...nodes, newPoint(nodes, holderId, fieldId, makeId('plot'), { title: kept })]
+}
+
+// ---- Time fields (ST9) ----
+
+// A Time field's answer: `answerId` given a new time, or (none given) a new answer when the field takes several or has none yet, else its one
+// answer changed. An answer carries its moment and is titled with it written out (`title`).
+export function setTimeAnswer(nodes: PlotNode[], holderId: string, fieldId: string, time: TimeMoment, title: string, answerId: string | null = null, makeId: MakeId = randomId): PlotNode[] {
+  const def = answerable(nodes, holderId, fieldId, ['time'])
+  if (!def) return nodes
+  const kept = clampTitle(title)
+  const answers = answersOf(nodes, holderId, fieldId)
+  const target = answerId ? answers.find(a => a.id === answerId) : def.many ? undefined : answers[0]
+  if (target) return nodes.map(n => (n.id === target.id ? { ...n, title: kept, time } : n))
+  return [...nodes, newPoint(nodes, holderId, fieldId, makeId('plot'), { title: kept, time })]
+}
+
+// Whether a Time field takes one time or several (one made to take one keeps the answers it has).
+export function setFieldMany(nodes: PlotNode[], ownerId: string, fieldId: string, many: boolean): PlotNode[] {
+  const def = nodes.find(n => n.id === ownerId)?.customFieldDefs.find(d => d.id === fieldId)
+  if (!def || kindOf(def) !== 'time' || !!def.many === many) return nodes
+  return withDef(nodes, ownerId, fieldId, d => ({ ...d, many }))
 }
 
 // Take an answer away, with its places.

@@ -18,11 +18,11 @@ One line: the fold, *Chapter 4* and its working title, its status ring, its word
 
 The working title; the colour (series to chapters); the description (a chapter and above, and an act: scenes and moments have a title only); then as the level has them:
 
-- **Setting**: a scene has one place and one time. They are read on its chapter and its book as outlined chips, beside the ones those have of their own as filled chips.
+- **Setting**: a scene has one place and one time. They are read on its chapter and its book as outlined chips, beside the ones those have of their own as filled chips (a chapter's and a book's own times each a chip with the selector in it, and **+ Time**). A time is given in the **time selector** ([Plot](../PlotTile/README.md), Time); **+ Place** opens the **place picker** (`PlacePicker.tsx`, `.bkPlacePicker`, on the shelf's inner fill, 320px tall at most): *Recent* (the places used nearest before it in its book) as chips, then a search box (`.bkPlaceFind`) and the **Tree | Level by level** segment; the tree's rows are place chips in their own colours with their level after the name (`.bkPlaceLevel`) and a chevron that folds them; level by level shows one place's places, each with a chevron that goes into it, under a trail of chips back up. A place it has already is dimmed (*Here already*).
 - **Relevant plotlines**, each with an X, or a + where it is switched off.
 - **Who and what is here**, read from the plotpoints.
 - **Word goal**: a chapter without one shows its book's estimate as the placeholder. When every chapter has its own, the book's is locked and is their sum.
-- On a book: the number of chapters, its time system, its stats, and its page formatting.
+- On a book: the number of chapters, its stats, and its page formatting. (A book no longer picks a calendar: every time carries its own, ST9.)
 
 ## Levels
 

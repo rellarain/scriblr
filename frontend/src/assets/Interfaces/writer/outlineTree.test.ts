@@ -16,8 +16,8 @@ const tree: OutlineNode[] = [
   node('c1', 'chapter', 'arc1', 0),
   node('c2', 'chapter', 'arc1', 1),
   node('a1', 'act', 'c1', 0),
-  node('s1', 'scene', 'a1', 0, { location: 'Front door', timeValue: { day: 1, time: 1080 }, action: 'Arrives' }),
-  node('s2', 'scene', 'a1', 1, { location: 'Cellar', timeValue: { day: 1, time: 1080 }, action: '' }),
+  node('s1', 'scene', 'a1', 0, { location: 'Front door', time: { system: 'w', values: { day: 1 } }, action: 'Arrives' }),
+  node('s2', 'scene', 'a1', 1, { location: 'Cellar', time: { system: 'w', values: { day: 1 } }, action: '' }),
   node('m1', 'moment', 's1', 0),
   node('m2', 'moment', 's2', 0),
   node('m3', 'moment', 's2', 1),
@@ -35,12 +35,12 @@ describe('inheritedSceneValues', () => {
 
   it('takes each field from the nearest earlier scene that has a value', () => {
     const scenes = [
-      scene('s1', { location: 'Hall', action: 'Arrives', timeValue: { day: 1 } }),
+      scene('s1', { location: 'Hall', action: 'Arrives', time: { system: 'w', values: { day: 1 } } }),
       scene('s2', { location: 'Cellar' }),
       scene('s3', {}),
     ]
-    expect(inheritedSceneValues(scenes, 2)).toEqual({ location: 'Cellar', action: 'Arrives', timeValue: { day: 1 } })
-    expect(inheritedSceneValues(scenes, 1)).toEqual({ location: 'Hall', action: 'Arrives', timeValue: { day: 1 } })
+    expect(inheritedSceneValues(scenes, 2)).toEqual({ location: 'Cellar', action: 'Arrives', time: { system: 'w', values: { day: 1 } } })
+    expect(inheritedSceneValues(scenes, 1)).toEqual({ location: 'Hall', action: 'Arrives', time: { system: 'w', values: { day: 1 } } })
   })
 
   it('chains through scenes that are themselves empty', () => {
@@ -49,7 +49,7 @@ describe('inheritedSceneValues', () => {
   })
 
   it('ignores blank text and empty times', () => {
-    const scenes = [scene('s1', { location: 'Hall' }), scene('s2', { location: '   ', timeValue: {} }), scene('s3')]
+    const scenes = [scene('s1', { location: 'Hall' }), scene('s2', { location: '   ', time: { system: 'w', values: {} } }), scene('s3')]
     expect(inheritedSceneValues(scenes, 2)).toEqual({ location: 'Hall' })
   })
 })

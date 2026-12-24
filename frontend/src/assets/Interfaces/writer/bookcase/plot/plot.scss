@@ -164,3 +164,13 @@
   .bkPlacePopKept { font-size: var(--text-small); line-height: 16px; overflow-wrap: anywhere; .bkLab { margin-right: 4px; } }
   .bkPlacePopSet { margin: 0; padding-left: 16px; font-size: var(--text-small); line-height: 16px; }
 }
+
+// The Timeline element's time systems (ST9) fill the node pane, one column, their cards on the shelf's own ground in its ink (as in Project settings).
+.wr .bk .bkTimeSystems {
+  --wr-card: var(--bk-inner); --wr-page: var(--bk-inner); --wr-ink: var(--on-accent); --wr-page-muted: var(--on-accent); --wr-page-line: var(--bk-lift);
+  .wrTimeSystems { max-width: none; gap: 10px; }
+  .wrCardPanel { padding: 10px; box-shadow: none; }
+  .wrTimeKind { width: auto; flex: 0 0 auto; }
+  .wrTimeUnit .wrTitleField { flex: 1 1 140px; width: auto; min-width: 0; }
+}
+.bkSpan { align-items: center; }

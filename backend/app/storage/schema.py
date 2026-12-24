@@ -38,11 +38,19 @@ SCHEMA_VERSION = 2
 # 15: elevation by contour shapes and spot heights (2026-12-23, ST8; docs/requirements/setting-timeline-v1.md): a biome shape can be a contour
 #     (MapShape.contour: its height, or a spot height), and a map has a contour step (MapDoc.heightStep). The heights set on areas before (raise,
 #     lower, set) are turned into contours and spot heights when a map is opened in the app; the file as it was is kept beside it, project.json.v14.bak.
-PROJECT_FILE_VERSION = 15
+# 16: time systems as calendars and the Timeline element (2026-12-23, ST9; docs/requirements/setting-timeline-v1.md; time_rules.py): a system's units
+#     hold so many of the next (named ones each their own length), with leap rules, weekdays, a length in the project's base unit, an anchor to
+#     another system, a precision and an id's pattern; every time carries its system (TimeMoment: a scene's `time`, a chapter's or a book's `times`,
+#     a plotpoint's `time`, a span's ends, a Time field's answers), and a book no longer picks one. A file from before has its systems filled in as
+#     on Earth (a clock unit becomes hours and minutes; the standard calendar becomes the Gregorian), its scenes' times given their book's system, and
+#     its links made anchors; the file as it was is kept beside it, project.json.v15.bak.
+PROJECT_FILE_VERSION = 16
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
 # The version that brought the global Schedule's plan in (schedule_rules.py).
 SCHEDULE_FILE_VERSION = 13
+# The version that made time systems calendars (time_rules.py).
+TIME_FILE_VERSION = 16
 # The version that made Setting a tree of places (setting_places.py).
 SETTING_FILE_VERSION = 14
 
@@ -108,13 +116,15 @@ ChapterStatus = Literal["idea", "outlined", "drafted", "revised"]
 # is at a map level (`level`) and has a map of its own (`mapId`), and its parent is a shallower place (or none: the top, under the element).
 PlotNodeKind = Literal["element", "category", "subcategory", "cluster", "plotline", "place", "plotpoint"]
 # The element a category belongs to (the Shelf level's Plot elements, SL3): the six the admin sets up, and Custom, the writer's own.
-PlotElement = Literal["character", "items", "setting", "style", "conflict", "theme", "custom"]
-PLOT_ELEMENTS: tuple[str, ...] = ("character", "items", "setting", "style", "conflict", "theme", "custom")
+# ST9: Timeline, the eighth, shows the others in time order and holds the time systems; nothing is written under it.
+PlotElement = Literal["character", "items", "setting", "timeline", "style", "conflict", "theme", "custom"]
+PLOT_ELEMENTS: tuple[str, ...] = ("character", "items", "setting", "timeline", "style", "conflict", "theme", "custom")
 # Each element is a plot node of its own (the plot elements as a level, PE1; wui-v1.md): kind "element", at the top, one for each of the seven in
 # every project (storage/plot_elements.py keeps them), titled with its name. It holds the element's description, keywords, fields, fieldsets
 # and values; a category keeps its `element`, and its element's node is the next one up in its chain of fields and values.
 ELEMENT_LABELS: dict[str, str] = {
-    "character": "Character", "items": "Items", "setting": "Setting", "style": "Style", "conflict": "Conflict", "theme": "Theme", "custom": "Custom",
+    "character": "Character", "items": "Items", "setting": "Setting", "timeline": "Timeline", "style": "Style", "conflict": "Conflict", "theme": "Theme",
+    "custom": "Custom",
 }
 ELEMENT_NODE_PREFIX = "el-"
 # What a writer may add under an admin's locked node (SL4): plotlines, and clusters when the admin allows them.
@@ -204,12 +214,86 @@ MONTH_NAMES = [
 ]
 
 
+TIME_MAX_UNITS = 12
+TIME_MAX_HOLDS = 1_000_000
+TIME_MAX_NAMES = 400
+TIME_MAX_LEAPS = 8
+TIME_PATTERN_MAX = 120
+
+
 class TimeUnit(BaseModel):
     id: str
     label: str
+    # "clock" (minutes after midnight) is only read from before ST9: the upgrade makes it hours and minutes.
     kind: TimeUnitKind = "number"
     # Only for kind == "named": the names, in order (a value is an index into them).
     names: list[str] = Field(default_factory=list)
+    # ST9: how many of the next smaller unit one of it holds (none on the smallest); a named unit's names can each hold their own number (`lengths`,
+    # January 31, February 28), the rest `holds`.
+    holds: Optional[int] = Field(default=None, ge=1, le=TIME_MAX_HOLDS)
+    lengths: list[int] = Field(default_factory=list)
+    # ST9: the number a count of it starts at inside the one above (days and months at 1, hours and minutes at 0); the largest counts on from it
+    # both ways (years can be negative). A named unit counts its names.
+    start: int = Field(default=1, ge=-1_000_000_000, le=1_000_000_000)
+
+    @field_validator("lengths", mode="before")
+    @classmethod
+    def _lengths(cls, value: Any) -> Any:
+        if not isinstance(value, list):
+            return []
+        return [v if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= TIME_MAX_HOLDS else 1 for v in value][:TIME_MAX_NAMES]
+
+    @field_validator("names", mode="before")
+    @classmethod
+    def _names(cls, value: Any) -> Any:
+        return [str(v)[:40] for v in value][:TIME_MAX_NAMES] if isinstance(value, list) else []
+
+
+# ST9: a leap rule: the unit `unit` (its name `name`, for a named unit; every value of it when none) holds `add` more of the next smaller unit when
+# the count of the larger unit `per` is a multiple of `every`, unless it is one of `skip` too (and then still when it is one of `keep`): the
+# Gregorian February gains a day every 4 years, but not every 100, though every 400.
+class TimeLeap(BaseModel):
+    unit: str
+    name: Optional[int] = Field(default=None, ge=0, lt=TIME_MAX_NAMES)
+    add: int = Field(default=1, ge=-TIME_MAX_HOLDS, le=TIME_MAX_HOLDS)
+    per: str
+    every: int = Field(default=4, ge=1, le=1_000_000)
+    skip: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    keep: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+
+
+# ST9: weekdays: a cycle of names running over a unit (the day), worked out from one known moment (`at`) and the name it has (`index`).
+class TimeCycle(BaseModel):
+    unit: str
+    names: list[str] = Field(default_factory=list)
+    at: dict[str, int] = Field(default_factory=dict)
+    index: int = Field(default=0, ge=0, lt=TIME_MAX_NAMES)
+
+    @field_validator("names", mode="before")
+    @classmethod
+    def _names(cls, value: Any) -> Any:
+        return [str(v)[:40] for v in value][:TIME_MAX_NAMES] if isinstance(value, list) else []
+
+
+# ST9: where a system meets another: its moment `at` is that system's moment `equals` ("Venus 1/1/1 is Earth 3/4/1884"); the unit lengths do the
+# rest. The first system anchors the others.
+class TimeAnchor(BaseModel):
+    system: str
+    at: dict[str, int] = Field(default_factory=dict)
+    equals: dict[str, int] = Field(default_factory=dict)
+
+
+# ST9: a point in time: its system and one value per unit (a named unit's is an index into its names), down to the system's precision (a time
+# from before ST9 can stop sooner).
+class TimeMoment(BaseModel):
+    system: str
+    values: dict[str, int] = Field(default_factory=dict)
+
+
+# ST9: a span (a plotline's or a place's life, a building standing): a start and an end, each a moment or none.
+class TimeSpan(BaseModel):
+    start: Optional[TimeMoment] = None
+    end: Optional[TimeMoment] = None
 
 
 # A time system's link to another of the project's (the Outline console's Time systems tile, SL7): its largest unit's value `at` is the other's
@@ -224,32 +308,70 @@ class TimeLink(BaseModel):
 class TimeSystem(BaseModel):
     id: str
     name: str
-    units: list[TimeUnit] = Field(default_factory=list)
+    units: list[TimeUnit] = Field(default_factory=list, max_length=TIME_MAX_UNITS)
+    # Before ST9 (read into `anchor` by the upgrade).
     link: Optional[TimeLink] = None
+    # ST9: where it meets another system; how many of the project's base unit (`ProjectSettings.timeBase`) one of its smallest unit is; the smallest
+    # unit a moment is told apart by (none: its smallest); the id's pattern (`{day}/{month}/{year}`; empty: its units in order); leap rules; weekdays.
+    anchor: Optional[TimeAnchor] = None
+    baseLength: float = Field(default=1.0, gt=0, le=1e12)
+    precision: Optional[str] = None
+    pattern: str = Field(default="", max_length=TIME_PATTERN_MAX)
+    leaps: list[TimeLeap] = Field(default_factory=list, max_length=TIME_MAX_LEAPS)
+    cycle: Optional[TimeCycle] = None
+
+    @model_validator(mode="after")
+    def _units_known(self) -> "TimeSystem":
+        ids = [u.id for u in self.units]
+        if self.precision is not None and self.precision not in ids:
+            self.precision = None
+        self.leaps = [x for x in self.leaps if x.unit in ids and x.per in ids and ids.index(x.per) <= ids.index(x.unit)]
+        if self.cycle is not None and self.cycle.unit not in ids:
+            self.cycle = None
+        return self
 
 
 def drop_dangling_links(systems: list[TimeSystem]) -> list[TimeSystem]:
-    """The systems, each link to itself or to a system not among them removed."""
+    """The systems, each link or anchor to itself or to a system not among them removed."""
     ids = {s.id for s in systems}
-    return [
-        s.model_copy(update={"link": None}) if s.link is not None and (s.link.systemId == s.id or s.link.systemId not in ids) else s
-        for s in systems
-    ]
+    out = []
+    for s in systems:
+        if s.link is not None and (s.link.systemId == s.id or s.link.systemId not in ids):
+            s = s.model_copy(update={"link": None})
+        if s.anchor is not None and (s.anchor.system == s.id or s.anchor.system not in ids):
+            s = s.model_copy(update={"anchor": None})
+        out.append(s)
+    return out
+
+
+GREGORIAN_LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def gregorian_system(system_id: str = "standard", name: str = "Standard date & time") -> TimeSystem:
+    """The Gregorian calendar (ST9): years of twelve months of their own lengths, February a day longer every 4 years but not every 100 (though
+    every 400), days of 24 hours of 60 minutes, weekdays (1 January 2000 was a Saturday), told apart to the day, its smallest unit (the minute) a
+    sixtieth of an hour."""
+    return TimeSystem(
+        id=system_id,
+        name=name,
+        units=[
+            TimeUnit(id="year", label="Year", kind="number", holds=12, start=1),
+            TimeUnit(id="month", label="Month", kind="named", names=list(MONTH_NAMES), holds=30, lengths=list(GREGORIAN_LENGTHS), start=1),
+            TimeUnit(id="day", label="Day", kind="number", holds=24, start=1),
+            TimeUnit(id="hour", label="Hour", kind="number", holds=60, start=0),
+            TimeUnit(id="minute", label="Minute", kind="number", start=0),
+        ],
+        baseLength=1 / 60,
+        precision="day",
+        pattern="",
+        leaps=[TimeLeap(unit="month", name=1, add=1, per="year", every=4, skip=100, keep=400)],
+        cycle=TimeCycle(unit="day", names=list(WEEKDAY_NAMES), at={"year": 2000, "month": 0, "day": 1}, index=5),
+    )
 
 
 def default_time_systems() -> list[TimeSystem]:
-    return [
-        TimeSystem(
-            id="standard",
-            name="Standard date & time",
-            units=[
-                TimeUnit(id="year", label="Year", kind="number"),
-                TimeUnit(id="month", label="Month", kind="named", names=list(MONTH_NAMES)),
-                TimeUnit(id="day", label="Day", kind="number"),
-                TimeUnit(id="time", label="Time", kind="clock"),
-            ],
-        )
-    ]
+    return [gregorian_system()]
 
 
 class ProjectSettings(BaseModel):
@@ -271,8 +393,10 @@ class ProjectSettings(BaseModel):
     # outlineLevels (which governs what kinds exist at all) -- "chapter" is
     # always included here since Read mode navigates at the chapter level.
     readLevels: list[OutlineNodeKind] = Field(default_factory=lambda: list(OUTLINE_KIND_ORDER))
-    # How scenes' Time is structured (see TimeSystem). Books pick one by id.
+    # The project's calendars (see TimeSystem; ST9: on the Timeline element). Every time carries its system.
     timeSystems: list[TimeSystem] = Field(default_factory=default_time_systems)
+    # ST9: the unit every system's smallest unit is measured in, so systems can be compared ("hours used to define earth days and venus days").
+    timeBase: str = Field(default="hour", max_length=40)
     # What the project is about, in the writer's words (the Shelf level's Summary tile, SL1). A file from before it reads as no description.
     description: str = Field(default="", max_length=PROJECT_DESCRIPTION_MAX)
     # The project's own colour (a hue code, see MIN_LEVEL_HUE), the root of the Writer's level colours:
@@ -354,6 +478,14 @@ class OutlineNode(BaseModel):
     id: str
     kind: OutlineNodeKind
     parentId: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _old_free_text_time(cls, data: Any) -> Any:
+        """A scene's free-text `time` from long ago (before time systems) is dropped, not refused: `time` is a moment now (ST9)."""
+        if isinstance(data, dict) and "time" in data and not (data["time"] is None or isinstance(data["time"], dict)):
+            data = {k: v for k, v in data.items() if k != "time"}
+        return data
     order: int
     title: str
     synopsis: str = ""
@@ -417,8 +549,8 @@ class OutlineNode(BaseModel):
         datetime.strptime(value, "%Y-%m-%d")
         return value
 
-    # Set only on "book" nodes: which of the project's time systems this
-    # book's scenes use (None = the project's first system).
+    # Before ST9, set only on "book" nodes: which of the project's time systems this book's scenes used (None = the project's first). Read by the
+    # upgrade (time_rules.py), which gives each time its system; no longer used.
     timeSystemId: Optional[str] = None
     # Set only on "book" nodes: the layout of its chapters in the preview (None = the defaults).
     previewFormat: Optional[PreviewFormat] = None
@@ -431,12 +563,16 @@ class OutlineNode(BaseModel):
     # the previous scene in outline order. (The old free-text `time` is gone:
     # it is dropped when a tree is next saved.)
     location: str = ""
+    # Before ST9 (read into `time` by the upgrade, then empty).
     timeValue: dict[str, int] = Field(default_factory=dict)
+    # ST9: a scene's time, in any of the project's systems.
+    time: Optional[TimeMoment] = None
     # Where it happens: plotlines of the Setting element, one on a scene, any number on a chapter or a book (theirs beside their scenes').
     # `location` is a scene's typed place that is none of them yet.
     placeIds: list[str] = Field(default_factory=list)
-    # A chapter's or a book's own times, beside its scenes'.
+    # A chapter's or a book's own times, beside its scenes' (before ST9: `timeValues`, read into `times` by the upgrade, then empty).
     timeValues: list[dict[str, int]] = Field(default_factory=list)
+    times: list[TimeMoment] = Field(default_factory=list, max_length=50)
     action: str = ""
     # When the node was created (None on nodes made before this existed: the UI
     # falls back to the project's own creation date).
@@ -485,8 +621,9 @@ PLOT_MAX_LINKS = 100
 PLOT_OPTION_LABEL_MAX = 30
 PLOT_MAX_OPTIONS = 20
 # The kinds of field other than the usual one (a list of plotpoints, which is what a field without a kind is).
-PlotFieldKind = Literal["multi", "dropdown", "text"]
-_FIELD_KINDS = ("multi", "dropdown", "text")
+# ST9: "time": each answer is a moment (a plotpoint of the node with `time`), one or several (`many`).
+PlotFieldKind = Literal["multi", "dropdown", "text", "time"]
+_FIELD_KINDS = ("multi", "dropdown", "text", "time")
 
 
 class PlotFieldOption(BaseModel):
@@ -513,6 +650,16 @@ class PlotCustomFieldDef(BaseModel):
     kind: Optional[PlotFieldKind] = None
     # The choices of a "multi" or "dropdown" field, in order (empty otherwise).
     options: list[PlotFieldOption] = Field(default_factory=list)
+    # ST9, a "time" field: several moments (Visits), not one (Born).
+    many: bool = False
+
+    @model_serializer(mode="wrap")
+    def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
+        # (`many` is written only when it is set, so a field from before reads and writes as it was.)
+        data = handler(self)
+        if isinstance(data, dict) and not self.many:
+            data.pop("many", None)
+        return data
     # The admin's (PE3, on an element node only): put in from the admin's published card for the element (storage/plot_elements.py), shown and
     # answered but never changed by the writer.
     locked: bool = False
@@ -654,6 +801,9 @@ class PlotNode(BaseModel):
     # either end. The client keeps a link on both ends; the server keeps what it is given, cut not refused (a non-text id, a repeat and a surplus
     # beyond PLOT_MAX_LINKS are dropped), so one odd node cannot set the whole plot aside.
     links: list[str] = Field(default_factory=list)
+    # ST9: a plotpoint's time (its own; the answer to a Time field is a plotpoint with one), and a plotline's or a place's span.
+    time: Optional[TimeMoment] = None
+    span: Optional[TimeSpan] = None
     # Set on a "category": the element it belongs to (SL3). None is Custom, where every category made before there were elements stays. And on an
     # "element" node (PE1): the element it is.
     # An unknown element, or one on another kind, is dropped rather than refused, so one odd node cannot set the whole plot aside.
@@ -1395,7 +1545,8 @@ class PresetEntry(BaseModel):
     nextVersion: int = 1
 
 
-ADMIN_ELEMENTS: tuple[str, ...] = tuple(e for e in PLOT_ELEMENTS if e != "custom")
+# (Timeline's card comes with ST11.)
+ADMIN_ELEMENTS: tuple[str, ...] = tuple(e for e in PLOT_ELEMENTS if e not in ("custom", "timeline"))
 
 
 class ElementEntry(BaseModel):
@@ -5016,6 +5167,8 @@ class ProjectFile(BaseModel):
     _plan_library: list[Any] = PrivateAttr(default_factory=list)
     # Set when reading the file made Setting a tree of places (setting_places, ST3): the store writes it back once.
     _places_upgraded: bool = PrivateAttr(default=False)
+    # ST9: reading made its time systems calendars (time_rules.py).
+    _time_upgraded: bool = PrivateAttr(default=False)
 
     @field_validator("mapBiomes", mode="before")
     @classmethod

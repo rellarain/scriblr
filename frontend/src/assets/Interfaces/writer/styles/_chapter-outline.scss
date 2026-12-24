@@ -12,13 +12,19 @@
   .wrTimeBtn { min-width: 96px; width: auto; max-width: 240px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; &--empty { font-style: italic; color: var(--paper-placeholder); font-weight: 400; } }
   .wrTimePopover {
     position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 230px; padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-base);
-    background: var(--paper); border: 1px solid var(--wr-page-line); border-radius: var(--radius-button); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); color: var(--wr-ink);
+    background: var(--paper); border: 1px solid var(--wr-page-line); border-radius: var(--radius-button); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); color: var(--paper-ink);
   }
-  .wrTimePopoverTitle { font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--wr-page-muted); }
+  .wrTimePopoverTitle { font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--paper-ink); }
   .wrTimeRow {
     display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: var(--space-base); font-size: var(--text-ui); font-weight: 700;
-    input, select { box-sizing: border-box; width: 100%; border: 1px solid var(--wr-page-line); border-radius: var(--radius-button); padding: 5px var(--space-base); font-size: var(--text-ui); background: var(--paper-field); color: var(--wr-ink); outline: none; &:focus { border-color: var(--wr-accent); } }
+    input, select { box-sizing: border-box; width: 100%; border: 1px solid var(--wr-page-line); border-radius: var(--radius-button); padding: 5px var(--space-base); font-size: var(--text-ui); background: var(--paper-field); color: var(--paper-ink); outline: none; &:focus { border-color: var(--wr-accent); } }
   }
   .wrTimePopoverFoot { display: flex; justify-content: flex-end; gap: var(--space-3); }
+  // ST9: the selector's typed id, what it reads (or what is wrong with it), and the weekday.
+  .wrTimePopover { max-width: 320px; }
+  .wrTimeRow--typed { grid-template-columns: 70px minmax(0, 1fr); font-weight: 400; }
+  .wrTimeSays { margin: 0; font-size: var(--text-small); &--problem { font-weight: 700; } }
+  .wrTimePopover .wrTimeSays { color: var(--paper-ink); }
+  .wrTimePopover .wrSmallBtn { color: var(--paper-ink); }
   .wrPublishConfirm { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--text-small); }
 }

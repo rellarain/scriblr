@@ -1,4 +1,4 @@
-import type { OutlineNode, OutlineNodeKind } from '../../../api/types'
+import type { OutlineNode, OutlineNodeKind, TimeMoment } from '../../../api/types'
 import { hasTime } from './timeSystem'
 import { OUTLINE_KIND_ORDER } from '../../../api/types'
 
@@ -98,7 +98,7 @@ export function nearestOfKind(nodes: OutlineNode[], id: string, kind: OutlineNod
 export interface InheritedScene {
   location?: string
   action?: string
-  timeValue?: Record<string, number>
+  time?: TimeMoment
 }
 
 const hasText = (text: string | undefined): text is string => text !== undefined && text.trim() !== ''
@@ -110,8 +110,8 @@ export function inheritedSceneValues(scenes: OutlineNode[], at: number): Inherit
     const s = scenes[i]
     if (out.location === undefined && hasText(s.location)) out.location = s.location
     if (out.action === undefined && hasText(s.action)) out.action = s.action
-    if (out.timeValue === undefined && hasTime(s.timeValue)) out.timeValue = s.timeValue
-    if (out.location !== undefined && out.action !== undefined && out.timeValue !== undefined) break
+    if (out.time === undefined && hasTime(s.time)) out.time = s.time
+    if (out.location !== undefined && out.action !== undefined && out.time !== undefined) break
   }
   return out
 }

@@ -199,6 +199,14 @@ which Portfolio calls when the course is complete).
     whose name makes no place) and a map has its step between contours (`MapDoc.heightStep`, none = a round number for its level). The bump only keeps
     the older file as `project.json.v14.bak`: the old area heights are turned into contours by the editor when a map is opened
     (`maps/mapConvertHeights.ts`).
+  - File version **16** (ST9, 2026-12-23): time systems. The **Timeline** element (`el-timeline`, no categories, no admin card). A `TimeUnit` has
+    `holds` (of the next unit), `lengths` (a named unit's, per name) and `start`; a `TimeSystem` has `anchor` (`{system, at, equals}`), `baseLength`
+    (its smallest unit in the project's `timeBase`, the hour), `precision`, `pattern`, `leaps` (`{unit, name, add, per, every, skip, keep}`) and
+    `cycle` (weekdays: `{unit, names, at, index}`). A time is a `TimeMoment` (`{system, values}`): `OutlineNode.time` (a scene's) and `times` (a
+    chapter's or a book's own), `PlotNode.time` (a plotpoint's, a Time field's answer) and `span` (`{start, end}`, a plotline's or a place's); a
+    field's kind can be `time`, with `many`. A file older than 16 is upgraded on read (`storage/time_rules.py`: lengths filled as on Earth, a clock
+    unit made hours and minutes, a link made an anchor, the standard system made the Gregorian, each scene's `timeValue` moved into its book's
+    calendar) and kept as `project.json.v15.bak`.
     A file from a *newer* build is read but never written over
     (`NewerSchemaError` → HTTP 409); an older one is brought up to date on its
     next write.
@@ -514,7 +522,7 @@ the one project-independent router).
 
 | Router | Prefix | Endpoints |
 |---|---|---|
-| `projects` | `/api/projects` | `GET ""` list · `GET "/overview"` every project with its outline nodes and book progress, each read once (the shelves' one request) · `POST ""` `{title, templateId?}` create (no book yet, only books and chapters switched on; or from a template) · `GET "/{id}/shelf"` its shelf's bars: the books', the words, the plotlines · `GET "/{id}"` full summary (index+outline+plot+warnings; also triggers auto-compaction) · `PATCH "/{id}"` update title/settings (a title is trimmed and may not be blank or over 100 characters; a change of title, time systems or colour is logged with what it replaced, so Undo can restore it; a time system's `link` to itself or to a system not among them is dropped) · `DELETE "/{id}"` (204) · `POST "/{id}/shelve"` put a course project on a shelf (403 with no shelf free; a project already shelved is left as it is) |
+| `projects` | `/api/projects` | `GET ""` list · `GET "/overview"` every project with its outline nodes and book progress, each read once (the shelves' one request) · `POST ""` `{title, templateId?}` create (no book yet, only books and chapters switched on; or from a template) · `GET "/{id}/shelf"` its shelf's bars: the books', the words, the plotlines · `GET "/{id}"` full summary (index+outline+plot+warnings; also triggers auto-compaction) · `PATCH "/{id}"` update title/settings (a title is trimmed and may not be blank or over 100 characters; a change of title, time systems or colour is logged with what it replaced, so Undo can restore it; a time system's `anchor` (or old `link`) to itself or to a system not among them is dropped) · `DELETE "/{id}"` (204) · `POST "/{id}/shelve"` put a course project on a shelf (403 with no shelf free; a project already shelved is left as it is) |
 | `outline` | `/api/projects/{id}/outline` | `GET`/`PUT ""` load/replace tree (PUT also detects scrap orphans, auto-snapshots, records activity) · `GET "/history"` · `GET "/history/diff"` (`from`,`to=current`) · `GET "/history/{snapshotId}"` · `POST "/history/{snapshotId}/revert"` · `POST "/levels/{kind}/off"` a level switched off, what is in it going up (the outline, the plot, the project and the chapters whose texts changed come back) |
 | `plot` | `/api/projects/{id}/plot` | same shape as outline (`GET`/`PUT ""`, `/history`, `/history/diff`, `/history/{id}`, `/history/{id}/revert`) |
 | `draft` | `/api/projects/{id}/draft/chapter/{chapterId}` | `GET ""` whole chapter · `GET "/moment/{momentId}"` · `PUT "/moment/{momentId}"` upsert (computes word count, records activity delta) · `DELETE "/moment/{momentId}"` (204). A book's free draft is read and written with the book's id as `chapterId`, the project's with its free-draft moment's own id |
@@ -863,6 +871,11 @@ mounted it; it remains in git history.
     panels), the land between them smoothed by `maps/mapRelief.ts` over the land of every map above (`mapHeights.ts` `above`, read down the chain by
     `useInherited`); the Heights view draws them (`mapDrawHeights.ts`), Scrollable says the height pointed at, and the Measure tool shows a height
     profile under the map (`HeightProfile.tsx`).
+    ST9: the calendars are in `lib/calendar.ts` (counts with lengths per name and leap rules, a moment's place on one line through `baseLength` and
+    anchors, weekdays, the id written and read in a pattern); the selector is `writer/TimePicker.tsx`, used for scenes, chapters' and books' own
+    times, plotpoints (`PlotValueCard.tsx`), Time fields (`ChoiceFields.tsx`) and spans (`plot/NodePane.tsx`); the calendars are edited on the
+    Timeline element's pane (`writer/TimeSystemEditor.tsx`). A scene's place is chosen in `outline/PlacePicker.tsx` (recent in the book, a tree with
+    a search, level by level).
   - **Outline** (`outline/`): the spines along the top, then rows of arcs and chapters, then the chosen chapter's acts, scenes and moments; a row opens to its
     form where it stands (`NodeForm.tsx`). Places and times go up from scenes to their chapter and book (`settingsUp.ts`), the cast and the items are read
     from the plotpoints, a chapter's status is worked out or said by hand (`chapterStatus.ts`), and **word goals** add up (`lib/wordGoals.ts`, the same
@@ -879,7 +892,7 @@ mounted it; it remains in git history.
     of the outline; a note is made into a checklist item, an outline node, a plotpoint, text or a revision (`MakeInto.tsx`).
   - **Project settings** (`settings/`): one page: details, the outline's levels (`Levels.tsx` over `POST /outline/levels/{kind}/off`, which moves what is in
     a level up), places to sort, the plan (a pointer: the plan is set up on the Schedule's timeline, and **Show the plan** brings it into focus),
-    formatting, time systems, analytics
+    formatting, a pointer to the time systems (on the Timeline element since ST9), analytics
     (`writer/shelf/ShelfAnalytics.tsx`), history (`writer/history/HistoryTab.tsx`), export (`writer/draft/ExportTool.tsx`) and delete.
   - **Search** (`search/`, Ctrl+Shift+F): the plot, the outline, the text and the notes in one box.
   - **Held back** until readers are real (`V2_FEATURES` in `features.ts`): publishing a book or a chapter (`writer/outline/BookPublish.tsx`,

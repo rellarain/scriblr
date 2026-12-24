@@ -15,7 +15,7 @@ const on = (node: OutlineNode, over: Partial<OutlineNode>): OutlineNode => ({ ..
 const OUTLINE = [
   outlineNode('s', 'series', null, 'Harbor Cycle'), on(outlineNode('b1', 'book', 's', 'Low Water'), { wordCountGoal: 90000, chapterCountTarget: 30, plotlineIds: ['heist'] }), outlineNode('b2', 'book', 's', 'High Water', 1),
   outlineNode('a1', 'arc', 'b1', 'The way in'), outlineNode('c1', 'chapter', 'a1', 'The ferry'), outlineNode('c2', 'chapter', 'a1', 'The vault', 1), outlineNode('a2', 'arc', 'b1', 'The way out', 1), outlineNode('c3', 'chapter', 'a2', 'After'),
-  on(outlineNode('s1', 'scene', 'c2', 'The door'), { placeIds: ['vault'], timeValue: { hour: 1 } }),
+  on(outlineNode('s1', 'scene', 'c2', 'The door'), { placeIds: ['vault'], time: { system: 'standard', values: { year: 1884, month: 9, day: 12 } } }),
 ]
 const PLOT = [
   plotNode('main', 'category', null, 'Main plots'), plotNode('heist', 'plotline', 'main', 'The vault job', { customFieldDefs: [{ id: 'f1', name: 'Beats' }] }),
@@ -147,6 +147,25 @@ describe('the form', () => {
     await user.click(row('s1', 1).getByRole('button', { name: 'Edit Scene 1' }))
     expect(row('s1', 1).queryByRole('button', { name: 'Place' })).toBeNull()
     expect(row('s1', 1).queryByLabelText(/^Description/)).toBeNull()
+  })
+
+  it('chooses a place from the recent ones, a search, or level by level (ST9)', async () => {
+    const user = await open()
+    act(() => { w.pickOutline('c2') })
+    await user.click(row('c2', 1).getByRole('button', { name: 'Edit Chapter 2' }))
+    const form = row('c2', 1)
+    await user.click(form.getByRole('button', { name: 'Place' }))
+    const picker = () => within(form.getByRole('group', { name: 'Choose a place' }))
+    // The scene in it is at the glassworks: used nearest in the book.
+    expect(within(picker().getByRole('group', { name: 'Used nearest in the book' })).getByRole('button', { name: 'The glassworks' })).toBeInTheDocument()
+    await user.type(picker().getByLabelText('Find a place'), 'can')
+    expect(picker().queryByRole('button', { name: 'The glassworks' })).toBeNull()
+    await user.clear(picker().getByLabelText('Find a place'))
+    await user.click(picker().getByRole('button', { name: 'Level by level' }))
+    expect(picker().queryByRole('button', { name: 'The canal' })).toBeNull()
+    await user.click(picker().getByRole('button', { name: 'Go into Lowmoor' }))
+    await user.click(picker().getByRole('button', { name: 'The canal' }))
+    expect(node('c2').placeIds).toEqual(['canal'])
   })
 
   it('switches a plotline from the book off and on again in a chapter', async () => {

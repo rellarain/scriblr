@@ -190,6 +190,10 @@
     .bkPage { flex: 1 1 auto; min-height: 300px; padding: 0; resize: none; background: none; font-family: Georgia, 'Times New Roman', serif; font-size: 17px; line-height: 1.65; outline: none; }
   }
 
+  // The time selector's button (ST9) on a shelf: the shelf's wash in its ink, wherever it is (a scene, a span, a plotpoint, a Time field, the
+  // calendars); its dialog is a page of paper in the paper's ink.
+  .wrTimeBtn { min-height: 22px; padding: 2px 8px; border: 0; border-radius: 0; font-size: var(--text-small); font-weight: 700; color: inherit; background: var(--bk-wash);
+    &:hover { background: var(--bk-lift); } &--empty { color: inherit; font-weight: 400; } }
   @keyframes bkIn { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { &, *, *::before, *::after { transition: none !important; animation: none !important; } }
 }

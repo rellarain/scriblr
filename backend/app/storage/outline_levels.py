@@ -167,13 +167,13 @@ def _settings_up(before: Outline, outline: Outline, kind: OutlineNodeKind) -> No
             if now is not None and now.kind not in ("moment",):
                 continue
             if now is not None:
-                now.placeIds, now.timeValue = [], {}
+                now.placeIds, now.timeValue, now.time = [], {}, None
             chapter = outline.above(next((a.id for a in before.up(scene.parentId) if a.id in outline.by_id), None), "chapter", "book")
             if chapter is None:
                 continue
             chapter.placeIds += [p for p in scene.placeIds if p not in chapter.placeIds]
-            if scene.timeValue and scene.timeValue not in chapter.timeValues:
-                chapter.timeValues.append(scene.timeValue)
+            if scene.time is not None and scene.time not in chapter.times:
+                chapter.times.append(scene.time)
     if kind == "arc":
         for arc in (n for n in before.walk() if n.kind == "arc" and n.id not in outline.by_id):
             inside = [outline.by_id[c.id] for c in before.lower(arc.id) if c.id in outline.by_id]

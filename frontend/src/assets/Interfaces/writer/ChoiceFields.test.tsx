@@ -39,7 +39,7 @@ describe('a choice field on the node that defines it', () => {
     const select = screen.getByLabelText('Kind of Genre') as HTMLSelectElement
     expect(select.value).toBe('multi')
     expect((screen.getByLabelText('Kind of Theme') as HTMLSelectElement).value).toBe('points')
-    expect([...select.options].map(o => o.textContent)).toEqual(['Plotpoints', 'Multi-select', 'Dropdown', 'Short text'])
+    expect([...select.options].map(o => o.textContent)).toEqual(['Plotpoints', 'Multi-select', 'Dropdown', 'Short text', 'Time'])
     // Theme already has a value (Trust): its kind is fixed
     expect(screen.getByLabelText('Kind of Theme')).toBeDisabled()
     expect(screen.getByLabelText('Kind of Theme')).toHaveAttribute('title', 'A field keeps its kind once it has values.')
@@ -596,5 +596,34 @@ describe('the keys that add fields', () => {
     fireEvent.keyDown(screen.getByLabelText('Motto answer'), { key: 'Enter' })
     fireEvent.keyDown(screen.getByLabelText('Motto answer'), { key: 'Enter', ctrlKey: true })
     expect(fields()).toBe(before)
+  })
+})
+
+describe('a Time field (ST9)', () => {
+  const WHEN = { id: 'fWhen', name: 'When', kind: 'time' as const }
+  const timed = (many = false) => startingPlot().map(n => (n.id === 'cat' ? { ...n, customFieldDefs: [...n.customFieldDefs, { ...WHEN, many }] } : n))
+  const times = (nodes: PlotNode[]) => nodes.filter(n => n.parentId === 'line' && n.fieldId === 'fWhen').map(n => n.time?.values)
+  const give = (label: string, text: string) => {
+    fireEvent.click(block('fWhen').getByRole('button', { name: label }))
+    fireEvent.change(screen.getByLabelText('Type the time'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set' }))
+  }
+
+  it('answers with one time, given in the selector', () => {
+    const seen = latest()
+    render(<Editor start={timed()} onNodes={seen.onNodes} />)
+    open('When')
+    give('When answer', 'October 12, 1884')
+    expect(times(seen.nodes())).toEqual([{ year: 1884, month: 9, day: 12 }])
+    expect(block('fWhen').queryByRole('button', { name: 'Another When answer' })).toBeNull()
+  })
+
+  it('takes several when the field says so', () => {
+    const seen = latest()
+    render(<Editor start={timed(true)} onNodes={seen.onNodes} />)
+    open('When')
+    give('When answer', 'October 12, 1884')
+    give('Another When answer', 'March 1, 1872')
+    expect(times(seen.nodes())).toEqual([{ year: 1884, month: 9, day: 12 }, { year: 1872, month: 2, day: 1 }])
   })
 })

@@ -92,7 +92,7 @@ export default function OutlineTile({ w, onPlot, onSplit }: OutlineTileProps) {
   const keys = useNodeKeys({
     parentOf: id => { const p = nodeOf(nodeOf(id)?.parentId); return p && p.kind !== 'book' && p.kind !== 'series' ? p.id : null },
     siblingsOf: id => ix.kids(nodeOf(id)?.parentId ?? null).map(n => n.id),
-    isEmpty: id => { const n = nodeOf(id); return !n || (ix.kids(id).length === 0 && !(d.points.get(id)?.length) && d.words(id) === 0 && !n.title.trim() && !n.synopsis.trim() && !(n.placeIds ?? []).length && !hasTime(n.timeValue)) },
+    isEmpty: id => { const n = nodeOf(id); return !n || (ix.kids(id).length === 0 && !(d.points.get(id)?.length) && d.words(id) === 0 && !n.title.trim() && !n.synopsis.trim() && !(n.placeIds ?? []).length && !hasTime(n.time)) },
     createSibling: id => { const n = nodeOf(id); if (!n || n.kind === 'series') return null; const made = w.addOutlineNode(n.parentId, n.kind, {}, id); if (n.kind === 'book') w.pickOutline(made); opened(made, n.kind); return made },
     createChild: id => { const n = nodeOf(id), kind = n && addable(n.kind, d.used).slice(-1)[0]; return n && kind ? (n.kind === 'book' ? addTo(id, kind) : add(id, kind)) : null },
     canCreateChild: id => { const n = nodeOf(id); return !!n && addable(n.kind, d.used).length > 0 },

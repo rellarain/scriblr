@@ -91,7 +91,7 @@ function outlineNodes(): OutlineNode[] {
       out.push(node(act, 'act', ci, a, { title: `Lorem ${chapter + a + 1} ipsum act` }))
       for (let s = 0; s < 2; s += 1) {
         const scene = `${act}-sc${s}`
-        out.push(node(scene, 'scene', act, s, { title: `Lorem ${s + 1} dolor`, placeIds: s === 0 ? ['place1'] : [], timeValue: { hour: 9 + s } }))
+        out.push(node(scene, 'scene', act, s, { title: `Lorem ${s + 1} dolor`, placeIds: s === 0 ? ['place1'] : [], time: { system: 'standard', values: { year: 1884, month: 9, day: 12 + s } } }))
         for (let m = 0; m < 2; m += 1) {
           out.push(node(`${scene}-m${m}`, 'moment', scene, m, { title: lorem(a + s + m + chapter).split(' ').slice(0, 4).join(' ') }))
         }

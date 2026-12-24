@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { requestTimeline } from '../../../../../schedule/global/openRequest'
-import { GanttIcon } from '../../../../icons'
+import { CalendarIcon, GanttIcon } from '../../../../icons'
+import { elementNodeId } from '../../plotElements'
+import { setKv } from '../../../../../settings/settingsStore'
+import { TIMELINE_TAB } from '../plot/NodePane'
 import ExportTool from '../../draft/ExportTool'
 import HistoryTab from '../../history/HistoryTab'
 import HueSlider from '../../HueSlider'
@@ -8,7 +11,6 @@ import { FormatFields } from '../../outline/PreviewFormatFields'
 import { nodeLabel } from '../../plotTree'
 import { AutoTextarea } from '../../shared'
 import ShelfAnalytics from '../../shelf/ShelfAnalytics'
-import TimeSystemEditor from '../../TimeSystemEditor'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, type WriterWorkspace } from '../../useWriterWorkspace'
 import { useDraftsHold, useShelfMarks } from '../draft/DraftsProvider'
 import { PLAIN_FORMAT, pageFormat } from '../draft/pageFormat'
@@ -102,10 +104,22 @@ function PlanPointer() {
   )
 }
 
-export default function SettingsTile({ w, onGone }: {
+// The time systems moved to the Timeline element (ST9): where they are, and a button to them.
+function TimePointer({ onPlot }: { onPlot?: (id: string) => void }) {
+  return (
+    <Section name="Time systems">
+      <p className="bkSoft">The project&rsquo;s calendars are set up on the Timeline element now, in the Plot tile: its Time systems tab.</p>
+      {onPlot && <div><button type="button" className="bkBtn" onClick={() => { setKv(TIMELINE_TAB, 'tools'); onPlot(elementNodeId('timeline')) }}><CalendarIcon size={14} /> Open the time systems</button></div>}
+    </Section>
+  )
+}
+
+export default function SettingsTile({ w, onGone, onPlot }: {
   w: WriterWorkspace
   // The project is being deleted: its shelf closes.
   onGone: () => void
+  // A plot node opened in the Plot tile (the Timeline element, for its time systems).
+  onPlot?: (id: string) => void
 }) {
   const drafts = useDraftsHold(), { marks, flags } = useShelfMarks()
   if (!w.activeProjectId) return null
@@ -116,7 +130,7 @@ export default function SettingsTile({ w, onGone }: {
       <SettingLevels w={w} />
       <PlanPointer />
       <Formatting w={w} />
-      <Section name="Time systems"><TimeSystemEditor w={w} /></Section>
+      <TimePointer onPlot={onPlot} />
       <Section name="Analytics"><Later>{() => <Analytics w={w} />}</Later></Section>
       <Section name="History"><Later>{() => <HistoryTab w={w} onRestored={() => { void Promise.all([marks.reload(), flags.reload()]); for (const n of w.outlineNodes) if (n.kind === 'chapter' && drafts.current.status(n.id) === 'ready') drafts.current.reload(n.id) }} />}</Later></Section>
       <Exporting w={w} />

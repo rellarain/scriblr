@@ -63,6 +63,6 @@ def test_a_file_from_before_st8_is_kept_beside_it_when_written(client: TestClien
     old = path.read_text(encoding="utf-8")
     doc["heightStep"] = 25
     client.put(f"/api/projects/{pid}/maps/{doc['id']}", json=doc)
-    assert PROJECT_FILE_VERSION == 15
-    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == 15
+    assert PROJECT_FILE_VERSION >= 15
+    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == PROJECT_FILE_VERSION
     assert path.with_name("project.json.v14.bak").read_text(encoding="utf-8") == old

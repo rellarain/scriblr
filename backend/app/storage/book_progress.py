@@ -85,7 +85,6 @@ def progress_of(pf: ProjectFile) -> dict[str, BookProgress]:
             bool(book.synopsis.strip()),
             bool(book.wordCountGoal),
             bool(book.chapterCountTarget),
-            bool(book.timeSystemId),
         ]
         # Planning is measured once the book has a goal (a word count or a chapter target) to plan toward.
         has_goal = bool(book.wordCountGoal or book.chapterCountTarget)
