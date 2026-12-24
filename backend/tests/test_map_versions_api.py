@@ -49,75 +49,74 @@ def test_journeys_are_saved_with_the_map(client: TestClient) -> None:
     assert client.get(f"/api/projects/{pid}/maps/{doc['id']}").json()["journeys"][0]["color"] == "#aa3355"
 
 
-# ---- versions ----
+# ---- versions are folded into shape changes (ST10) ----
 
-def test_a_version_is_a_copy_of_the_map_that_is_not_in_the_tree_and_has_no_places_of_its_own(client: TestClient) -> None:
-    pid = _project(client)
-    base = _with_place(client, pid, _map(client, pid, title="Veyra", kind="town"))
-    made = client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={"title": "Veyra after the fire", "appliesFrom": "c2"})
-    assert made.status_code == 201, made.text
-    version = made.json()
-    assert version["id"] != base["id"] and version["versionOf"] == base["id"] and version["appliesFrom"] == "c2" and version["parentId"] is None
-    assert [s["name"] for s in version["shapes"]] == ["Port Veyra"] and version["reader"]["published"] is False
-    summaries = {m["id"]: m for m in client.get(f"/api/projects/{pid}/maps").json()}
-    assert summaries[version["id"]]["versionOf"] == base["id"] and summaries[version["id"]]["appliesFrom"] == "c2"
-    places = client.get(f"/api/projects/{pid}/maps/places/all").json()
-    assert [p["key"] for p in places] == [f"{base['id']}/port"]  # only the first map's symbol is a place
+def _shape(sid: str, x: float, name: str = "") -> dict:
+    return {"id": sid, "type": "region", "layerId": "lyr_shapes", "name": name, "points": [{"x": x, "y": 0}, {"x": x + 2, "y": 0}, {"x": x + 2, "y": 2}]}
 
 
-def test_a_version_of_a_version_is_a_version_of_the_first_map_and_the_title_has_a_default(client: TestClient) -> None:
-    pid = _project(client)
-    base = _map(client, pid, title="Veyra")
-    first = client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={}).json()
-    second = client.post(f"/api/projects/{pid}/maps/{first['id']}/versions", json={"appliesFrom": "  "}).json()
-    assert first["title"] == "Veyra, later" and second["versionOf"] == base["id"] and second["appliesFrom"] is None
-    assert second["order"] == first["order"] + 1
+def test_versions_become_changes_of_the_first_maps_shapes_in_the_order_of_the_story() -> None:
+    from app.storage.map_versions import fold_versions
+
+    layers = [{"id": "lyr_shapes", "kind": "shapes", "name": "Shapes"}]
+
+    base = MapDoc.model_validate({"id": "b", "layers": layers, "shapes": [_shape("keep", 0), _shape("burn", 4), _shape("move", 8)]})
+    later = MapDoc.model_validate({"id": "v2", "layers": layers, "versionOf": "b", "appliesFrom": "c7", "title": "Later", "shapes": [_shape("keep", 0), _shape("move", 9), _shape("new", 20)]})
+    sooner = MapDoc.model_validate({"id": "v1", "layers": layers, "versionOf": "b", "appliesFrom": "c3", "title": "Sooner", "shapes": [_shape("keep", 0), _shape("move", 8)]})
+    lost = MapDoc.model_validate({"id": "v0", "layers": layers, "versionOf": "b", "title": "Nowhere", "shapes": []})
+    opener = MapDoc.model_validate({"id": "o", "layers": layers, "shapes": [{**_shape("door", 0, "Door"), "mapIds": ["v1", "b"]}]})
+    maps = {m.id: m for m in (base, later, sooner, lost, opener)}
+    changed, removed = fold_versions(maps, {"c3": 3, "c7": 7})
+    assert removed == {"v0", "v1", "v2"} and set(maps) == {"b", "o"} and changed == {"b", "o"}
+    shapes = {s.id: s for s in maps["b"].shapes}
+    hist = {sid: [(c.at, c.state) for c in s.history] for sid, s in shapes.items()}
+    # burn is gone at c3 (Sooner lacks it); move is changed at c7 (Later moved it); new is built at c7; keep never changed.
+    assert hist == {"keep": [], "burn": [("c3", "gone")], "move": [("c7", "changed")], "new": [("c7", "built")]}
+    assert shapes["move"].history[0].points[0].x == 9
+    assert "Sooner, Later" in maps["b"].notice and maps["o"].shapes[0].mapIds == ["b"]
 
 
-def test_a_save_cannot_change_what_a_version_is_of_or_put_it_in_the_tree(client: TestClient) -> None:
-    pid = _project(client)
-    base = _map(client, pid, title="Veyra")
-    other = _map(client, pid, title="Other")
-    version = client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={}).json()
-    version.update({"versionOf": other["id"], "parentId": other["id"], "appliesFrom": "c3"})
-    saved = client.put(f"/api/projects/{pid}/maps/{version['id']}", json=version).json()
-    assert saved["versionOf"] == base["id"] and saved["parentId"] is None and saved["appliesFrom"] == "c3"
-    other["parentId"] = version["id"]  # a map cannot be inside a version
-    assert client.put(f"/api/projects/{pid}/maps/{other['id']}", json=other).status_code == 422
-    assert client.post(f"/api/projects/{pid}/maps", json={"title": "Inn", "parentId": version["id"]}).status_code == 422
+def test_a_file_from_before_has_its_versions_folded_and_is_kept_as_it_was(client: TestClient, storage_root) -> None:
+    import json
 
-
-def test_deleting_a_map_deletes_its_versions_and_deleting_a_version_leaves_the_map(client: TestClient) -> None:
     pid = _project(client)
     base = _map(client, pid, title="Veyra")
-    v1 = client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={}).json()
-    v2 = client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={}).json()
-    assert client.delete(f"/api/projects/{pid}/maps/{v1['id']}").status_code == 204
-    assert {m["id"] for m in client.get(f"/api/projects/{pid}/maps").json()} == {base["id"], v2["id"]}
-    assert client.delete(f"/api/projects/{pid}/maps/{base['id']}").status_code == 204
-    assert client.get(f"/api/projects/{pid}/maps").json() == []
+    base["shapes"] = [{**_shape("hall", 0, "Hall"), "layerId": next(x["id"] for x in base["layers"] if x["kind"] == "shapes")}]
+    client.put(f"/api/projects/{pid}/maps/{base['id']}", json=base)
+    path = storage_root / pid / "project.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["schemaVersion"] = 16
+    raw["outline"]["nodes"] = [{"id": "c1", "kind": "chapter", "parentId": None, "order": 0, "title": "One"}]
+    version = json.loads(json.dumps(raw["maps"][base["id"]]))
+    version.update({"id": "map_old", "versionOf": base["id"], "appliesFrom": "c1", "title": "After", "shapes": []})
+    raw["maps"]["map_old"] = version
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    got = client.get(f"/api/projects/{pid}/maps/{base['id']}").json()
+    hall = next(s for s in got["shapes"] if s["id"] == "hall")
+    assert [(c["at"], c["state"]) for c in hall["history"]] == [("c1", "gone")] and "After" in got["notice"]
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    assert "map_old" not in kept["maps"] and kept["schemaVersion"] == 17
+    assert (path.parent / "project.json.v16.bak").exists()
 
 
-def test_a_map_has_at_most_so_many_versions_and_an_unknown_map_has_none(client: TestClient) -> None:
+def test_a_places_span_is_its_outlines_built_and_gone_and_a_map_save_keeps_them(client: TestClient) -> None:
     pid = _project(client)
-    base = _map(client, pid, title="Veyra")
-    for _ in range(12):
-        assert client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={}).status_code == 201
-    assert client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={}).status_code == 422
-    assert client.post(f"/api/projects/{pid}/maps/nope/versions", json={}).status_code == 404
-
-
-def test_a_version_is_not_a_place_to_link_to_and_its_journeys_are_not_sent_to_readers(client: TestClient) -> None:
-    pid = _project(client)
-    base = _with_place(client, pid, _map(client, pid, title="Veyra"))
-    version = client.post(f"/api/projects/{pid}/maps/{base['id']}/versions", json={}).json()
-    ada = client.post(f"/api/projects/{pid}/characters", json={"name": "Ada"}).json()
-    assert client.post(f"/api/projects/{pid}/world-links", json={"a": f"char:{ada['id']}", "b": f"place:{version['id']}/port"}).status_code == 422
-    assert client.post(f"/api/projects/{pid}/world-links", json={"a": f"char:{ada['id']}", "b": f"place:{base['id']}/port"}).status_code == 200
-
-    from app.storage.schema import EditionMap, ReaderShare
-    from app.storage.world_publishing import extras_view
-
-    doc = MapDoc.model_validate(version | {"reader": ReaderShare(published=True).model_dump(), "journeys": [{"id": "j", "characterId": ada["id"], "stops": [{"id": "s", "x": 1, "y": 1}]}]})
-    view = extras_view("b", [EditionMap(mapId=doc.id, doc=doc)], [], 1)
-    assert view.maps[0].journeys == [] and view.maps[0].versionOf == base["id"]
+    plot = client.get(f"/api/projects/{pid}/plot").json()
+    when = lambda y: {"system": "standard", "values": {"year": y, "month": 0, "day": 1}}  # noqa: E731
+    plot["nodes"].append({"id": "vale", "kind": "place", "parentId": None, "order": 0, "title": "Tarrow Vale", "body": "", "level": "regional",
+                          "customFieldDefs": [], "customFieldValues": {}, "keywords": [], "span": {"start": when(1840), "end": when(1901)}})
+    saved = client.put(f"/api/projects/{pid}/plot", json={"nodes": plot["nodes"]})
+    assert saved.status_code == 200, saved.text
+    vale = next(n for n in saved.json()["nodes"] if n["id"] == "vale")
+    holder = next(m for m in client.get(f"/api/projects/{pid}/maps").json() if m["id"] != vale["mapId"])
+    doc = client.get(f"/api/projects/{pid}/maps/{holder['id']}").json()
+    outline = next(s for s in doc["shapes"] if s.get("outlineOf") == vale["mapId"])
+    assert [(c["id"], c["state"], c["time"]["values"]["year"]) for c in outline["history"]] == [("span-start", "built", 1840), ("span-end", "gone", 1901)]
+    # A save cannot move the span (it is changed through the place), but keeps a note given to it; a span change on another shape goes.
+    outline["history"][0]["time"] = when(1700)
+    outline["history"][0]["note"] = "Founded by the salt guild"
+    doc["shapes"].append({**_shape("other", 30), "layerId": outline["layerId"], "history": [{"id": "span-end", "state": "gone", "time": when(1)}]})
+    back = client.put(f"/api/projects/{pid}/maps/{holder['id']}", json=doc).json()
+    again = next(s for s in back["shapes"] if s.get("outlineOf") == vale["mapId"])
+    assert again["history"][0]["time"]["values"]["year"] == 1840 and again["history"][0]["note"] == "Founded by the salt guild"
+    assert next(s for s in back["shapes"] if s["id"] == "other")["history"] == []

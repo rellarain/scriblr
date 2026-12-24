@@ -33,77 +33,6 @@ const lastPut = (b: ReturnType<typeof mapsBackend>) => JSON.parse((puts(b).at(-1
 const at = (x: number, y: number) => ({ clientX: 144 + 64 * x, clientY: 68 + 64 * y, button: 0 })
 const pointer = (el: Element, type: 'pointerdown' | 'pointerup', init: MouseEventInit) => fireEvent(el, new MouseEvent(type, { bubbles: true, cancelable: true, ...init }))
 
-describe('versions of a map', () => {
-  async function makeVersion(user: ReturnType<typeof userEvent.setup>) {
-    const backend = await open()
-    await screen.findByRole('img', { name: /Known World/ })
-    await user.click(screen.getByRole('button', { name: 'Make a version of Known World' }))
-    const form = within(await screen.findByRole('form', { name: 'New version' }))
-    await user.type(form.getByRole('textbox', { name: 'Title of the new version' }), 'After the flood')
-    await user.selectOptions(form.getByRole('combobox', { name: 'The version is true from' }), 'c2')
-    await user.click(form.getByRole('button', { name: 'Make the version' }))
-    return backend
-  }
-
-  it('makes a version from the list, lists it under the map with where it is true from, and opens it', async () => {
-    const user = userEvent.setup()
-    const backend = await makeVersion(user)
-    await screen.findByRole('img', { name: /After the flood/ })
-    expect(backend.of('POST')).toContain('POST /projects/p1/maps/map_a/versions')
-    const list = within(screen.getByRole('navigation', { name: 'Maps' }))
-    expect(list.getAllByRole('button', { name: /^Open / }).map(b => b.textContent)).toEqual(['Known WorldPlanetary', 'After the floodfrom The flood'])
-    expect(screen.queryByRole('form', { name: 'New version' })).not.toBeInTheDocument()
-    // A version has no "Inside" field: it says where in the story it is true from.
-    expect(screen.queryByRole('combobox', { name: 'Inside which map' })).not.toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'This version is true from' })).toHaveValue('c2')
-  })
-
-  it('changes where a version is true from, as an edit to save', async () => {
-    const user = userEvent.setup()
-    const backend = await makeVersion(user)
-    await screen.findByRole('img', { name: /After the flood/ })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'This version is true from' }), 'c3')
-    await user.click(save())
-    await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend)).toMatchObject({ title: 'After the flood', appliesFrom: 'c3' })
-  })
-
-  it('shows the map and its versions as chips, and opens the version that is true at a point', async () => {
-    const user = userEvent.setup()
-    await makeVersion(user)
-    await screen.findByRole('img', { name: /After the flood/ })
-    const bar = within(screen.getByRole('group', { name: 'Versions of this map' }))
-    expect(bar.getAllByRole('button').map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Known World', 'false'], ['After the flood', 'true']])
-    await user.click(bar.getByRole('button', { name: 'Known World' }))
-    await screen.findByRole('img', { name: /Known World/ })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Show the map as it is at' }), 'c3')
-    expect(await screen.findByRole('img', { name: /After the flood/ })).toBeInTheDocument()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Show the map as it is at' }), 'c1')
-    expect(await screen.findByRole('img', { name: /Known World/ })).toBeInTheDocument()
-  })
-
-  it('deletes a version without touching the map, and has no bar when there is only the map', async () => {
-    const user = userEvent.setup()
-    const backend = await makeVersion(user)
-    await screen.findByRole('img', { name: /After the flood/ })
-    await user.click(screen.getByRole('button', { name: 'Delete After the flood' }))
-    await user.click(within(screen.getByRole('group', { name: 'Delete After the flood?' })).getByRole('button', { name: 'Confirm delete' }))
-    await waitFor(() => expect(backend.maps.has('map_a')).toBe(true))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Versions of this map' })).not.toBeInTheDocument())
-    expect([...backend.maps.values()].map(m => m.title)).toEqual(['Known World'])
-  })
-
-  it('does not offer a version as a map to put a place\'s map or another map inside', async () => {
-    const user = userEvent.setup()
-    await makeVersion(user)
-    await screen.findByRole('img', { name: /After the flood/ })
-    await user.click(within(screen.getByRole('navigation', { name: 'Maps' })).getByRole('button', { name: 'Open Known World' }))
-    await screen.findByRole('img', { name: /Known World/ })
-    const inside = screen.getByRole('combobox', { name: 'Inside which map' })
-    expect(within(inside).queryByRole('option', { name: 'After the flood' })).not.toBeInTheDocument()
-  })
-})
-
 describe('journeys', () => {
   async function follow(user: ReturnType<typeof userEvent.setup>) {
     const backend = await open()
@@ -163,7 +92,7 @@ describe('journeys', () => {
     const { panel } = await follow(userEvent.setup())
     expect(panel.queryByRole('combobox', { name: 'Follow a character' })).not.toBeInTheDocument()
     const where = panel.getByRole('combobox', { name: 'Where everyone is at' })
-    expect(within(where).getAllByRole('option').map(o => o.textContent)).toEqual(['No point chosen', 'Book > Arrival', 'Book > The flood', 'Book > After'])
+    expect(within(where).getAllByRole('option').map(o => o.textContent)).toEqual(['No point chosen', 'Book > Arrival', 'Book > The flood', 'Book > After', 'A moment…'])
     expect(panel.getByText('Journeys are for you: readers never see them.')).toBeInTheDocument()
   })
 

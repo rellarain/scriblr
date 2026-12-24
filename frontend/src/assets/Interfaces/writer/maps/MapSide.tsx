@@ -30,7 +30,7 @@ import { LEVELS, defaultsFor, heightRangeOf, levelDef, levelsBelow, nextLevelDow
 import { formatHeight, heightUnit, roundNice, unitsOf, type ConvertMode } from './mapUnits'
 import {
   LAYER_NAMES, MAP_TITLE_MAX, addLayer, moveLayer, removeLayer, renameLayer, resize, setScale, setTitle,
-  descendantIds, environmentLocked, setAppliesFrom, setBase, setFloor, setHeightRange, setLevel, setOverlay, setPace, setParent, setTravel, setUnits, toggleLayer, type MapDraft,
+  descendantIds, environmentLocked, setBase, setFloor, setHeightRange, setLevel, setOverlay, setPace, setParent, setTravel, setUnits, toggleLayer, type MapDraft,
 } from './mapModel'
 import type { Maps } from './useMaps'
 import { ForReadersPanel } from './ForReadersPanel'
@@ -43,6 +43,9 @@ import { LakeFields, LineName, RiverFields, RoadFields, WaterPanel, type WaterTo
 import { ContourFields, HeightsPanel, SpotFields, type HeightTools } from './HeightFields'
 import { isRiver } from './mapRivers'
 import { SURFACES, isRoad, roadOf } from './mapRoads'
+import { PointSelect } from '../PointSelect'
+import { pointIdOf, pointName, whenPatch } from '../storyTime'
+import { SPAN_START, isSpanChange } from './mapHistory'
 
 // What a pen and a drawn shape have in common: how they are drawn.
 type ShapeLook = Pick<MapShape, 'style' | 'color' | 'width' | 'fill' | 'opacity' | 'pattern'>
@@ -331,19 +334,24 @@ function PlaceHistory({ m, draft, shapeId, outline, at }: { m: Maps; draft: MapD
   if (!shape || points.length === 0) return null
   const set = (next: MapShape) => m.apply(replaceShape(draft, next))
   const list = changesInOrder(shape, points)
-  const lost = (shape.history ?? []).filter(c => !points.some(p => p.id === c.at))
+  const lost = (shape.history ?? []).filter(c => !list.includes(c))
   const from = at || points[0].id
   return (
     <section className="mapHistory" aria-label="Over the story">
       <h4 className="mapSubTitle">Over the story</h4>
       <ul className="mapChanges">
         <li className="mapChange mapChange--start"><b>From the start</b><span>{thereFromStart(shape, points) ? 'There' : 'Not there yet'}</span></li>
-        {[...list, ...lost].map(c => (
+        {[...list, ...lost].map(c => (isSpanChange(c) ? (
+          // A place's span (ST10) is set on the place, in the Plot: its start built, its end gone.
+          <li key={c.id} className="mapChange mapChange--span" role="group" aria-label={changeText(c, points)}>
+            <b>{c.id === SPAN_START ? 'Its span starts' : 'Its span ends'}</b>
+            <span>{pointName(points, pointIdOf(c))}: {c.state === 'built' ? 'built' : 'gone'}</span>
+            <span className="mapHint">Set in the place&rsquo;s Span, in the Plot.</span>
+            <CommitText label="What happened" value={c.note} max={200} onCommit={note => set(editChange(shape, c.id, { note }))} />
+          </li>
+        ) : (
           <li key={c.id} className="mapChange" role="group" aria-label={changeText(c, points)}>
-            <select className="mapSelect" aria-label="From the point" value={c.at} onChange={e => set(editChange(shape, c.id, { at: e.target.value }))}>
-              {!points.some(p => p.id === c.at) && <option value={c.at}>A point the outline no longer has</option>}
-              {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
+            <PointSelect className="mapSelect" label="From the point" value={pointIdOf(c)} points={points} onChange={id => set(editChange(shape, c.id, whenPatch(id)))} />
             <select className="mapSelect" aria-label="What happens" value={c.state} onChange={e => set(editChange(shape, c.id, { state: e.target.value as MapPlaceState }))}>
               {/* (A biome area is the land itself: it is built, changed or gone, not ruined.) */}
               {PLACE_STATES.filter(s => s.id !== 'ruined' || shape.type !== 'biome' || c.state === 'ruined').map(s => <option key={s.id} value={s.id} title={s.title}>{s.name}</option>)}
@@ -352,14 +360,14 @@ function PlaceHistory({ m, draft, shapeId, outline, at }: { m: Maps; draft: MapD
             {c.points.length > 0 && <button type="button" className="mapChip" title="Draw it as before from this point (its own shape)" onClick={() => set(plainChange(shape, c.id))}>Its own shape</button>}
             <button type="button" className="mapIconBtn" aria-label="Take the change away" title="Take the change away" onClick={() => set(removeChange(shape, c.id))}><TrashIcon size={14} /></button>
           </li>
-        ))}
+        )))}
       </ul>
       <button
         type="button" className="mapChip" disabled={(shape.history?.length ?? 0) >= MAP_MAX_CHANGES}
         title={`A change from ${points.find(p => p.id === from)?.title ?? 'that point'}: show the map at that point to reshape it there`}
         onClick={() => set(addChange(shape, points, from, () => Math.random().toString(36).slice(2, 8)))}
       ><PlusIcon size={14} />A change from {points.find(p => p.id === from)?.title}</button>
-      <p className="mapHint">A change keeps the place, so its scenes and links stay. Show the map at a change's point to reshape it there. Whole-map versions are still there for a map that changes everywhere.</p>
+      <p className="mapHint">A change keeps the place, so its scenes and links stay. Show the map at a change's point to reshape it there. A change can be at a chapter or scene (its time) or at a moment of its own.</p>
     </section>
   )
 }
@@ -1018,22 +1026,12 @@ function MapFieldsPanel({ m, draft, points }: { m: Maps; draft: MapDraft; points
             )}
           </Field>
         </div>
-        {draft.versionOf ? (
-          <Field label="True from">
-            <select className="mapSelect" aria-label="This version is true from" value={draft.appliesFrom ?? ''} onChange={e => m.apply(setAppliesFrom(draft, e.target.value || null))}>
-              <option value="">Not placed yet</option>
-              {draft.appliesFrom && !points.some(p => p.id === draft.appliesFrom) && <option value={draft.appliesFrom}>A part of the book that is gone</option>}
-              {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
-          </Field>
-        ) : (
           <Field label="Inside">
             <select className="mapSelect" aria-label="Inside which map" value={draft.parentId ?? ''} onChange={e => m.apply(setParent(draft, e.target.value || null))}>
               <option value="">No map (a top-level map)</option>
               {m.maps.filter(x => x.id !== draft.id && !x.versionOf && !descendantIds(m.maps, draft.id).has(x.id)).map(x => <option key={x.id} value={x.id}>{x.title}</option>)}
             </select>
           </Field>
-        )}
         <Field label="A day's travel" short>
           <span className="mapRow">
             <CommitNumber label="How far a traveller goes in a day" value={draft.pace ?? 0} min={0} max={1_000_000} step="any" onCommit={n => m.apply(setPace(draft, n > 0 ? n : null))} />

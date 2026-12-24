@@ -40,12 +40,15 @@ from .schema import (
     MapDoc,
     MapFrame,
     MapLayer,
+    MapPlaceChange,
     MapShape,
     MapShapePoint,
     OutlineNode,
     held_to,
     PlotNode,
     ProjectFile,
+    TimeMoment,
+    TimeSpan,
 )
 
 SETTING_NODE_ID = "el-setting"
@@ -53,6 +56,10 @@ PLACES_HOME_ID = "sys-setting"
 PLACE_PREFIX = "pm-"
 ELEMENT_MAP_TITLE = "Setting"
 OUTLINE_PREFIX = "outline-"
+# ST10: a place's span is its outline's Built and Gone changes on its parent's map, kept under these ids.
+SPAN_START = "span-start"
+SPAN_END = "span-end"
+SPAN_IDS = (SPAN_START, SPAN_END)
 # The level of a place nothing else says anything about (a name from Places to sort, a plotline with no group above it).
 DEFAULT_LEVEL = "local"
 # The level of a group with no places under it, by what it was.
@@ -470,8 +477,57 @@ def sync_places(nodes: Iterable[PlotNode], maps: dict[str, MapDoc], new_id: NewI
         if child.frame is None or child.frame.parent != holder.id:
             child.frame = fit_frame(holder, shape, child)
             maps_changed.add(child.id)
+        # Its span is its outline's Built and Gone (ST10).
+        if span_into(shape, place.span):
+            maps_changed.add(holder.id)
 
     return PlaceSync(nodes, maps_changed, nodes_changed)
+
+
+def _given(m: Optional[TimeMoment]) -> Optional[TimeMoment]:
+    return m if m is not None and any(isinstance(v, int) for v in m.values.values()) else None
+
+
+def span_into(shape: MapShape, span: Optional[TimeSpan]) -> bool:
+    """A place's span written on its outline (ST10): its start a Built change first among its changes, its end a Gone change last, each at the
+    span's moment (a change of them the map gave a note or a shape keeps those). Whether the outline changed."""
+    start, end = (_given(span.start), _given(span.end)) if span is not None else (None, None)
+    old = {c.id: c for c in shape.history if c.id in SPAN_IDS}
+    rest = [c for c in shape.history if c.id not in SPAN_IDS]
+
+    def change(cid: str, state: str, when: TimeMoment) -> MapPlaceChange:
+        prior = old.get(cid)
+        return MapPlaceChange(id=cid, at="", state=state, time=when.model_copy(deep=True), note=prior.note if prior else "",
+                              points=[p.model_copy(deep=True) for p in prior.points] if prior and state == "built" else [])
+
+    history = ([change(SPAN_START, "built", start)] if start else []) + rest + ([change(SPAN_END, "gone", end)] if end else [])
+    if [c.model_dump(mode="json") for c in history] == [c.model_dump(mode="json") for c in shape.history]:
+        return False
+    shape.history = history
+    return True
+
+
+def keep_span_changes(before: MapDoc, body: MapDoc) -> None:
+    """A map save keeps the span changes of its places' outlines as the places say (ST10: a span is changed through its place), with the note and
+    shape the save gives them; a span change on any other shape goes, and one the save left out comes back."""
+    kept = {(s.id, c.id): c for s in before.shapes for c in s.history if c.id in SPAN_IDS}
+    for shape in body.shapes:
+        sent = {c.id: c for c in shape.history if c.id in SPAN_IDS}
+        rest = [c for c in shape.history if c.id not in SPAN_IDS]
+        if not shape.outlineOf:
+            if sent:
+                shape.history = rest
+            continue
+        out = []
+        for cid in SPAN_IDS:
+            prior = kept.get((shape.id, cid))
+            if prior is None:
+                continue
+            mine = sent.get(cid)
+            out.append(prior.model_copy(update={"note": mine.note, "points": mine.points}) if mine is not None else prior)
+        starts = [c for c in out if c.id == SPAN_START]
+        ends = [c for c in out if c.id == SPAN_END]
+        shape.history = starts + rest + ends
 
 
 def forget_places(maps: dict[str, MapDoc], gone: set[str]) -> set[str]:

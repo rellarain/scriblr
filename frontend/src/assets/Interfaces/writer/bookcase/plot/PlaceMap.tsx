@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { MapDoc, OutlineNode, PlotNode } from '../../../../../api/types'
+import type { MapDoc, MapOpening, OutlineNode, PlotNode } from '../../../../../api/types'
 import { accentColorCss } from '../../../../../theme/bookColors'
 import { CloseIcon, ExpandIcon, HeightsIcon, InfoIcon, PencilIcon, PinIcon, ScrollIcon, ShrinkIcon, WaterIcon } from '../../../../icons'
 import { useBiomes } from '../../maps/mapBiomes'
@@ -20,6 +20,11 @@ import { placeLevelName, settingPlaces, shownPlaceHue } from '../../settingLevel
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { useStoredState } from '../../storage'
 import { glanceSay, placesIn, setHere } from './placeGlance'
+import { TimeBar, type SceneHere } from '../../maps/TimeBar'
+import { draftAt } from '../../maps/mapHistory'
+import type { MapDraft } from '../../maps/mapModel'
+import { openingStateAt } from '../../maps/mapWalls'
+import { pointSpot } from '../../storyTime'
 
 export type MapMode = 'scroll' | 'edit'
 
@@ -94,7 +99,17 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
   // The items kept at each place at the end of the story (an item's place is its outline on this map: "place:<map>/<shape>").
   const { items } = useItemStore(projectId)
   const points = useMemo(() => storyPoints(w.outlineNodes), [w.outlineNodes])
-  const kept = (p: ViewerPlace): string[] => (doc ? itemsAtPlace(items, points, `place:${doc.id}/${p.shape.id}`, null).map(h => h.item.name) : [])
+  // ST10: the moment the map is shown at: the chapter or scene chosen in the Outline when it has a time, else the start; the time bar moves it.
+  const [at, setAt] = useState(() => (w.pickedId && !Number.isNaN(pointSpot(points, w.pickedId).t) ? w.pickedId : ''))
+  const atShown = useMemo(() => (shown && at ? { ...shown, shapes: draftAt(shown as unknown as MapDraft, points, at).shapes } : shown), [shown, at, points])
+  const openingState = useMemo(() => (at ? (o: MapOpening) => openingStateAt(o, points, at) : undefined), [at, points])
+  const scenesHere = useMemo<SceneHere[]>(() => {
+    if (!shown) return []
+    const mapIds = new Set([shown.id, ...shown.shapes.flatMap(s => (s.outlineOf ? [s.outlineOf] : []))])
+    const placeIds = new Set(settingPlaces(w.plotNodes).filter(n => n.mapId && mapIds.has(n.mapId)).map(n => n.id))
+    return w.outlineNodes.filter(n => n.kind === 'scene' && (n.placeIds ?? []).some(id => placeIds.has(id))).map(n => ({ id: n.id, title: n.title.trim() || 'Untitled scene' }))
+  }, [shown, w.plotNodes, w.outlineNodes])
+  const kept = (p: ViewerPlace): string[] => (doc ? itemsAtPlace(items, points, `place:${doc.id}/${p.shape.id}`, at || null).map(h => h.item.name) : [])
 
   const title = node.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(node)
   const level = node.kind === 'place' ? placeLevelName(node) : doc ? levelName(doc.level) : ''
@@ -146,13 +161,14 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
           <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setDrawer(null); setMode('edit') }}><PencilIcon size={14} /> Editable</button>
         </div>
       </div>
+      {mode === 'scroll' && shown && <TimeBar compact draft={shown} points={points} at={at} onAt={setAt} scenes={scenesHere} />}
       <div className={`bkMapBody${mode === 'edit' ? ' bkMapBody--edit' : ''}`}>
           {mode === 'edit' ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} onPlaceDetails={map => setDrawer({ map })} /></div>
           : failed ? <p className="bkNote" role="alert">The map could not be opened.</p>
-            : !shown ? <p className="bkNote">Opening the map…</p>
+            : !shown || !atShown ? <p className="bkNote">Opening the map…</p>
             : (
               <MapViewer
-                doc={shown} biomes={biomes} places={places} inherited={inherited} ghost={stack.ghost} below={stack.below}
+                doc={atShown} openingState={openingState} biomes={biomes} places={places} inherited={inherited} ghost={stack.ghost} below={stack.below}
                 popup={p => (pins.includes(p.id) ? null : popup(p, false))}
                 onOpen={id => onPick(id)} onMenu={id => openDrawer(id ?? node.id)}
                 onOpenMap={openMap} mapTitle={mapTitle} water={land && waterView} heights={land && heightsView}

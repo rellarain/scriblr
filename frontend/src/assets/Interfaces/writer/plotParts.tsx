@@ -101,7 +101,7 @@ export function WorldConsole({ w, node, onPlaceDetails }: { w: WriterWorkspace; 
       <MapsConsole
         key={node.mapId} projectId={projectId} mapId={node.mapId} projectTitle={w.activeProject?.title ?? ''} scenes={scenesOf(w.outlineNodes)}
         onSetLocation={(sceneId, location) => w.updateOutlineNode(sceneId, { location })} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} outline={w.outlineNodes} onOpenScene={openScene}
-        onMapsChanged={w.syncPlaces} onPlaceDetails={onPlaceDetails} onPlaceMade={w.adoptPlace}
+        onMapsChanged={w.syncPlaces} onPlaceDetails={onPlaceDetails} onPlaceMade={w.adoptPlace} startAt={w.pickedId}
       />
     )
   }

@@ -99,11 +99,10 @@ def test_maps_characters_and_items_past_a_projects_limits_are_refused(client: Te
     _account(client)
     _plan(client, "writer", writer=0)  # 5 maps, 30 characters, 100 items a project
     [pid] = _projects(client, 1)
-    maps = [client.post(f"/api/projects/{pid}/maps", json={}).json()["id"] for _ in range(5)]
+    for _ in range(5):
+        client.post(f"/api/projects/{pid}/maps", json={})
     resp = client.post(f"/api/projects/{pid}/maps", json={})
     assert resp.status_code == 403 and resp.json()["detail"] == "Your plan (Writer) holds 5 maps a project. Step up in Account › Subscription."
-    # A version of a map is the same map later in the story: not counted.
-    assert client.post(f"/api/projects/{pid}/maps/{maps[0]}/versions", json={}).status_code == 201
 
     for i in range(30):
         assert client.post(f"/api/projects/{pid}/characters", json={"name": f"C{i}"}).status_code == 201

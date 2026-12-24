@@ -1,6 +1,7 @@
 import { MAP_MAX_JOURNEYS, MAP_MAX_STOPS, type MapJourney, type MapJourneyStop } from '../../../../api/types'
 import type { StoryPoint } from '../characters/story'
 import { change, type Change, type MakeId, type MapDraft } from './mapModel'
+import { inTimeOrder, lastAt, whenAt } from '../storyTime'
 
 const randomId: MakeId = () => Math.random().toString(36).slice(2, 8)
 
@@ -13,12 +14,10 @@ export const JOURNEY_COLOURS = ['#c0392b', '#2e86c1', '#1e8449', '#b9770e', '#7d
 export const journeysOf = (draft: Pick<MapDraft, 'journeys'>): MapJourney[] => draft.journeys ?? []
 export const colourOf = (journey: MapJourney, index: number): string => journey.color ?? JOURNEY_COLOURS[index % JOURNEY_COLOURS.length]
 
-const pointIndex = (points: StoryPoint[], at: string) => (at ? points.findIndex(p => p.id === at) : -1)
-
-// The stops in the order of the story; one with no point (or a point that is gone) goes last, keeping its place among such stops.
+// The stops in order (ST10: by time where they have one, else the story's); one with no point (or a point that is gone) goes last, keeping its place
+// among such stops.
 export function orderStops(stops: MapJourneyStop[], points: StoryPoint[]): MapJourneyStop[] {
-  const rank = (s: MapJourneyStop) => { const i = pointIndex(points, s.at); return i < 0 ? Number.MAX_SAFE_INTEGER : i }
-  return stops.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i).map(x => x.s)
+  return inTimeOrder(points, stops, s => s)
 }
 
 // Every journey of the draft replaced (one undo step); null when nothing changed.
@@ -43,17 +42,17 @@ export function addJourney(draft: MapDraft, characterId: string, makeId: MakeId 
 export const removeJourney = (draft: MapDraft, id: string): Change => setJourneys(draft, journeysOf(draft).filter(j => j.id !== id))
 export const setJourneyColour = (draft: MapDraft, id: string, color: string | null): Change => edit(draft, id, j => ({ ...j, color }))
 
-// A stop at a place of the map, from a point of the story ('' = not placed yet); it goes where the story puts it.
+// A stop at a place of the map, from a point of the story or a moment ('' = not placed yet); it goes where the story puts it.
 export function addStop(draft: MapDraft, journeyId: string, x: number, y: number, at: string, points: StoryPoint[], makeId: MakeId = randomId): { change: NonNullable<Change>; id: string } | null {
   const journey = journeysOf(draft).find(j => j.id === journeyId)
   if (!journey || journey.stops.length >= MAP_MAX_STOPS) return null
   const id = makeId()
-  const stop: MapJourneyStop = { id, x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, at, note: '' }
+  const stop: MapJourneyStop = { id, x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, ...whenAt(at), note: '' }
   const made = edit(draft, journeyId, j => ({ ...j, stops: orderStops([...j.stops, stop], points) }))
   return made ? { change: made, id } : null
 }
 
-export function editStop(draft: MapDraft, journeyId: string, stopId: string, patch: Partial<Pick<MapJourneyStop, 'x' | 'y' | 'at' | 'note'>>, points: StoryPoint[]): Change {
+export function editStop(draft: MapDraft, journeyId: string, stopId: string, patch: Partial<Pick<MapJourneyStop, 'x' | 'y' | 'at' | 'time' | 'note'>>, points: StoryPoint[]): Change {
   return edit(draft, journeyId, j => ({ ...j, stops: orderStops(j.stops.map(s => (s.id === stopId ? { ...s, ...patch } : s)), points) }))
 }
 
@@ -81,16 +80,10 @@ export interface Whereabouts { journeyId: string; characterId: string; x: number
 
 // Where each character is at a point of the story: the last stop of their journey whose point is at or before it. A character with no such stop is not on the map yet.
 export function whereAt(journeys: MapJourney[], points: StoryPoint[], pointId: string): Whereabouts[] {
-  const at = pointIndex(points, pointId)
-  if (at < 0) return []
   const out: Whereabouts[] = []
   for (const j of journeys) {
-    let best: { stop: MapJourneyStop; i: number } | null = null
-    for (const stop of j.stops) {
-      const i = pointIndex(points, stop.at)
-      if (i >= 0 && i <= at && (!best || i >= best.i)) best = { stop, i }
-    }
-    if (best) out.push({ journeyId: j.id, characterId: j.characterId, x: best.stop.x, y: best.stop.y, stopId: best.stop.id })
+    const best = lastAt(points, j.stops, s => s, pointId)
+    if (best) out.push({ journeyId: j.id, characterId: j.characterId, x: best.x, y: best.y, stopId: best.id })
   }
   return out
 }

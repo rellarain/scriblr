@@ -11,7 +11,7 @@ import { firstSystem, hasTime } from './timeSystem'
 // A list of numbers is a select up to this many; past it (a year, the largest unit of anything), a number box.
 const MAX_LIST = 400
 
-export function TimePicker({ systems, value, onChange, placeholder = 'Time', label = 'Time', className }: {
+export function TimePicker({ systems, value, onChange, placeholder = 'Time', label = 'Time', className, autoOpen = false, onClose }: {
   systems: TimeSystem[]
   value: TimeMoment | null | undefined
   onChange: (next: TimeMoment | null) => void
@@ -19,8 +19,14 @@ export function TimePicker({ systems, value, onChange, placeholder = 'Time', lab
   // What it is the time of, for its button and its dialog (Time of the scene, Start of the span ...).
   label?: string
   className?: string
+  // Opened as it is shown (a moment asked for in a list of points), and told when it closes.
+  autoOpen?: boolean
+  onClose?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(autoOpen)
+  const closing = useRef(onClose)
+  closing.current = onClose
+  const setOpen = (next: boolean | ((o: boolean) => boolean)) => setOpenState(o => { const v = typeof next === 'function' ? next(o) : next; if (o && !v) window.setTimeout(() => closing.current?.(), 0); return v })
   const wrap = useRef<HTMLDivElement>(null)
   const start = (): { system: string; values: Values } => {
     const s = value && systems.some(x => x.id === value.system) ? value.system : firstSystem(systems).id

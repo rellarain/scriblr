@@ -28,6 +28,10 @@ The working title; the colour (series to chapters); the description (a chapter a
 
 Series, arcs, acts, scenes and moments are switched on in Project settings. Only those in use are offered by a **+**. Adding a first lower level under something that is written in asks where to cut its text.
 
+## Timeline
+
+The view buttons over the tile (*Shelf*, *Timeline*) switch to the chapters as they happen (`shelf/TimelineTile.tsx`: story or reading order, a lane a book, flashbacks marked). Beside them, in the Timeline view, **The Timeline element** (the calendar icon) opens the Plot's Timeline on its lanes, where everything with a time is (ST10); its Scenes lane links back here.
+
 ## Don't
 
 - Don't edit the text of a scene here, or the outline in the Draft.

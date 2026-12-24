@@ -8,6 +8,7 @@ import { holdingsAt, namesOf, whoHasIt } from './itemModel'
 import { changeItem, makeItem } from './itemWrites'
 import { useItemWorld } from './useItemWorld'
 import './items.scss'
+import { PointSelect } from '../PointSelect'
 
 // Hand-overs and quick add, wherever items are near writing: the form that gives an item (or puts it into another), the field that takes an item from the library or
 // makes a new one, and the line that says what was done, with Undo. Each writes through itemWrites.ts (the Items console's waiting edits are saved first).
@@ -157,9 +158,7 @@ export function HandOverForm({ projectId, outline, itemId, at, from, mode, look,
           />
         </label>
       )}
-      <select className={look.field} aria-label="From when" value={when} onChange={e => setWhen(e.target.value)}>
-        {world.points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-      </select>
+      <PointSelect className={look.field} label="From when" value={when} points={world.points} onChange={setWhen} />
       <input className={look.field} aria-label="Note" placeholder="Note (optional)" value={note} maxLength={500} onChange={e => setNote(e.target.value)} />
       {result && <span className={look.hint}>From {pointName}: {after}.</span>}
       <span className="itemFormActions">

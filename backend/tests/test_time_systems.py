@@ -235,3 +235,25 @@ def test_plotpoints_have_times_plotlines_spans_and_a_time_field_one_or_several_m
     assert nodes["pp_born"]["time"] == born
     assert nodes["pp"]["time"]["values"]["day"] == 12
     assert nodes["cat"]["span"] is None and nodes["cat"]["time"] is None
+
+
+def test_the_timeline_keeps_its_eras_each_a_named_span_with_a_colour(client: TestClient) -> None:
+    # ST10: eras are bands on the Timeline's lanes, kept on its element; a broken one is dropped, its siblings kept.
+    project_id = _create_project(client)
+    tree = client.get(f"/api/projects/{project_id}/plot").json()
+    timeline = next(n for n in tree["nodes"] if n["id"] == "el-timeline")
+    start = {"system": "standard", "values": {"year": 1880}}
+    timeline["eras"] = [
+        {"id": "era_1", "name": "  The eighties  ", "start": start, "end": {"system": "standard", "values": {"year": 1889}}, "hue": 400.4},
+        {"id": "era_2", "name": "Still going", "start": start},
+        {"id": "era_1", "name": "A second with the same id", "start": start},
+        {"id": "era_3", "name": "No start"},
+    ]
+    resp = client.put(f"/api/projects/{project_id}/plot", json=tree)
+    assert resp.status_code == 200, resp.text
+    nodes = {n["id"]: n for n in client.get(f"/api/projects/{project_id}/plot").json()["nodes"]}
+    eras = nodes["el-timeline"]["eras"]
+    assert [e["id"] for e in eras] == ["era_1", "era_2"]
+    assert eras[0]["name"] == "The eighties"
+    assert eras[0]["hue"] == 39
+    assert eras[1].get("end") is None

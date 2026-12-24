@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { OutlineNode, OutlineNodeKind } from '../../../../../api/types'
 import { focusNodeField, useNodeKeys } from '../../../../../lib/nodeKeys'
-import { ClockIcon, CloseIcon, PlusIcon, ShelfIcon } from '../../../../icons'
+import { setKv } from '../../../../../settings/settingsStore'
+import { CalendarIcon, ClockIcon, CloseIcon, PlusIcon, ShelfIcon } from '../../../../icons'
+import { elementNodeId } from '../../plotElements'
+import { TIMELINE_TAB } from '../../timeline/TimelinePane'
 import TimelineTile from '../../shelf/TimelineTile'
 import { useStoredState } from '../../storage'
 import { hasTime } from '../../timeSystem'
@@ -126,7 +129,10 @@ export default function OutlineTile({ w, onPlot, onSplit }: OutlineTileProps) {
     <div className="bkPlotHead"><div className="bkSeg" role="group" aria-label="View">
       <button type="button" aria-pressed={view === 'shelf'} onClick={() => setView('shelf')}><ShelfIcon size={14} /> Shelf</button>
       <button type="button" aria-pressed={view === 'time'} onClick={() => setView('time')}><ClockIcon size={14} /> Timeline</button>
-    </div></div>
+    </div>
+    {/* Everything with a time, not only the chapters: the Timeline element's lanes (ST10). */}
+    {view === 'time' && <button type="button" className="bkBtn bkTimelineLink" onClick={() => { setKv(TIMELINE_TAB, 'lanes'); onPlot(elementNodeId('timeline')) }}><CalendarIcon size={14} /> The Timeline element</button>}
+    </div>
   )
   if (view === 'time') return <div className="bkOutline">{views}<div className="bkPane bkEdit bkTimeline"><TimelineTile w={w} /></div></div>
   return (

@@ -1,6 +1,7 @@
 import type { MapPlaceChange, MapPlaceState, MapShape, MapShapePoint } from '../../../../api/types'
 import type { StoryPoint } from '../characters/story'
 import type { MapDraft } from './mapModel'
+import { FROM_START, atOrBefore, inTimeOrder, placed, pointIdOf, pointName, pointSpot, spotOf, whenAt } from '../storyTime'
 
 // A place's history over the story (M3): a shape of a map (a building, a road, a river, a town's area) keeps its changes at points of the story, on the one
 // map: built (not there before it), changed (a new shape or path from then on), ruined, gone. The map shown at a point draws every place as it is then: the
@@ -14,29 +15,31 @@ export const PLACE_STATES: Array<{ id: MapPlaceState; name: string; title: strin
   { id: 'gone', name: 'Gone', title: 'Gone from this point: not drawn' },
 ]
 export const MAP_MAX_CHANGES = 50
+// A place's span (ST10) is its outline's changes under these ids: kept by the server from the place, not changed on the map (only their notes).
+export const SPAN_START = 'span-start'
+export const SPAN_END = 'span-end'
+export const isSpanChange = (c: Pick<MapPlaceChange, 'id'>): boolean => c.id === SPAN_START || c.id === SPAN_END
 export const PLACE_STATE_NAMES: Record<MapPlaceState, string> = { built: 'Built', changed: 'Changed', ruined: 'Ruined', gone: 'Gone' }
 
 // How a place is at a point: there as drawn (or with a change's shape), ruined, or not there. `change` is the change whose shape it has (none: its own).
 export interface PlaceAt { state: 'standing' | 'ruined' | 'absent'; change: MapPlaceChange | null; points: MapShapePoint[] }
 
-const orderOf = (points: StoryPoint[]) => new Map(points.map(p => [p.id, p.index]))
-// A place's changes in the order of the story (those at a point the outline does not have left out).
+// A place's changes in order (ST10: by time where they have one, else the story's; those at a point the outline does not have left out).
 export function changesInOrder(shape: Pick<MapShape, 'history'>, points: StoryPoint[]): MapPlaceChange[] {
-  const order = orderOf(points)
-  return (shape.history ?? []).filter(c => order.has(c.at)).sort((a, b) => order.get(a.at)! - order.get(b.at)!)
+  return inTimeOrder(points, (shape.history ?? []).filter(c => placed(spotOf(points, c))), c => c)
 }
 // Whether a place is there from the start (it is not when its first change is that it was built).
 export const thereFromStart = (shape: Pick<MapShape, 'history'>, points: StoryPoint[]): boolean => changesInOrder(shape, points)[0]?.state !== 'built'
 
-// How a place is at a point of the story ('' = from the start, before any change).
+// How a place is at a point of the story or a moment ('' = from the start, before any change). A change that cannot be put beside the point (one at an
+// undated scene, seen at a moment) is left out.
 export function placeAt(shape: MapShape, points: StoryPoint[], at: string): PlaceAt {
-  const order = orderOf(points)
-  const here = at ? order.get(at) : -1
+  const here = at ? pointSpot(points, at) : FROM_START
   const list = changesInOrder(shape, points)
   let out: PlaceAt = { state: list[0]?.state === 'built' ? 'absent' : 'standing', change: null, points: shape.points }
-  if (here === undefined) return out
+  if (!placed(here)) return out
   for (const c of list) {
-    if (order.get(c.at)! > here) break
+    if (atOrBefore(spotOf(points, c), here) !== true) continue
     if (c.state === 'gone') out = { state: 'absent', change: null, points: out.points }
     else if (c.state === 'ruined') out = { ...out, state: 'ruined' }
     else {
@@ -99,7 +102,7 @@ export function draftFromAt(base: MapDraft, edited: MapDraft, points: StoryPoint
 // A shape put on the map shown at a point is there from that point: built then.
 export function builtAt(shape: MapShape, at: string, makeId: () => string): MapShape {
   if (!at) return shape
-  return { ...shape, history: [{ id: `chg_${makeId()}`, at, state: 'built', note: '', points: [] }] }
+  return { ...shape, history: [{ id: `chg_${makeId()}`, ...whenAt(at), state: 'built', note: '', points: [] }] }
 }
 
 // ---- the changes of a place ----
@@ -108,10 +111,10 @@ const setHistory = (shape: MapShape, history: MapPlaceChange[]): MapShape => ({ 
 export function addChange(shape: MapShape, points: StoryPoint[], at: string, makeId: () => string, state: MapPlaceState = 'changed'): MapShape {
   if (!at || (shape.history?.length ?? 0) >= MAP_MAX_CHANGES) return shape
   const now = placeAt(shape, points, at)
-  const change: MapPlaceChange = { id: `chg_${makeId()}`, at, state, note: '', points: state === 'changed' ? now.points.map(p => ({ ...p })) : [] }
+  const change: MapPlaceChange = { id: `chg_${makeId()}`, ...whenAt(at), state, note: '', points: state === 'changed' ? now.points.map(p => ({ ...p })) : [] }
   return setHistory(shape, [...(shape.history ?? []), change])
 }
-export function editChange(shape: MapShape, id: string, patch: Partial<Pick<MapPlaceChange, 'at' | 'state' | 'note'>>): MapShape {
+export function editChange(shape: MapShape, id: string, patch: Partial<Pick<MapPlaceChange, 'at' | 'time' | 'state' | 'note'>>): MapShape {
   return setHistory(shape, (shape.history ?? []).map(c => {
     if (c.id !== id) return c
     const next = { ...c, ...patch, note: (patch.note ?? c.note).trim().slice(0, 200) }
@@ -126,18 +129,20 @@ export const plainChange = (shape: MapShape, id: string): MapShape => setHistory
 
 // The points of the story where something on the map changes, in order, with what: the bar's chips.
 export interface MapMoment { at: string; label: string; what: string }
-export function momentsOf(draft: MapDraft, points: StoryPoint[]): MapMoment[] {
+export function momentsOf(draft: Pick<MapDraft, 'shapes'>, points: StoryPoint[]): MapMoment[] {
   const byPoint = new Map<string, string[]>()
   for (const s of draft.shapes) {
     for (const c of changesInOrder(s, points)) {
       const words = `${s.name || 'A place'} ${PLACE_STATE_NAMES[c.state].toLowerCase()}${c.note ? `: ${c.note}` : ''}`
-      byPoint.set(c.at, [...(byPoint.get(c.at) ?? []), words])
+      const key = pointIdOf(c)
+      byPoint.set(key, [...(byPoint.get(key) ?? []), words])
     }
   }
-  return points.filter(p => byPoint.has(p.id)).map(p => ({ at: p.id, label: p.title, what: byPoint.get(p.id)!.join('; ') }))
+  const keys = inTimeOrder(points, [...byPoint.keys()], k => whenAt(k))
+  return keys.map(k => ({ at: k, label: pointName(points, k) ?? 'A point the outline no longer has', what: byPoint.get(k)!.join('; ') }))
 }
 // A change in words ("From Chapter 7: ruined, the fire").
 export function changeText(change: MapPlaceChange, points: StoryPoint[]): string {
-  const point = points.find(p => p.id === change.at)
-  return `From ${point?.title ?? 'a point the outline no longer has'}: ${PLACE_STATE_NAMES[change.state].toLowerCase()}${change.note ? `, ${change.note}` : ''}`
+  const point = pointName(points, pointIdOf(change))
+  return `From ${point ?? 'a point the outline no longer has'}: ${PLACE_STATE_NAMES[change.state].toLowerCase()}${change.note ? `, ${change.note}` : ''}`
 }

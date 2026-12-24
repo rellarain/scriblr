@@ -12,7 +12,6 @@ import { GenerateDialog } from './GenerateDialog'
 import { asRoute } from './mapRoutes'
 import MapCanvas, { type MapTool } from './MapCanvas'
 import { MapList } from './MapList'
-import { VersionBar } from './VersionBar'
 import { FloorBar } from './FloorBar'
 import type { MapOpeningKind } from '../../../../api/types'
 import { addStop, journeysOf, whereAt } from './mapJourneys'
@@ -21,7 +20,8 @@ import { MapSide } from './MapSide'
 import { addContour, addDownhill, addLabel, addLake, addSpot, addLibraryShape, addOpening, addOrbit, addRefinedLine, addShape, addWay, addTemplateShape, combineShapes, findItem, isMarker, isSpace, refilledLake, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
 import { environmentLocked, layerLocked, mapPath, metaEdit, type MapDraft } from './mapModel'
 import { builtAt, draftAt, draftFromAt, shapeFromAt } from './mapHistory'
-import { StoryBar } from './StoryBar'
+import { TimeBar, type SceneHere } from './TimeBar'
+import { pointSpot } from '../storyTime'
 import { fitInBox, ownBox, shapeFromLibrary } from './mapLibrary'
 import { templatePoints } from './mapTemplates'
 import { cutShape, mergeShapes, splitShape, type CombineAction } from './mapCombine'
@@ -106,7 +106,7 @@ function keepView(mapId: string, mode: MapViewMode) {
 // `placeIds`: the places of Setting it is set at (ST3), read by a place's outline on its parent's map.
 export interface ScenePlace { id: string; title: string; location: string; placeIds?: string[] }
 
-export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene, mapId, onMapsChanged, onPlaceDetails, onPlaceMade }: {
+export default function MapsConsole({ projectId, projectTitle = '', scenes = [], onSetLocation, plotNodes = [], onOpenPlot, outline = [], onOpenScene, mapId, onMapsChanged, onPlaceDetails, onPlaceMade, startAt }: {
   projectId: string
   // That one place's map (and the maps inside it), without the list of maps: the Plot's editor of a place's plotline (SL5c).
   mapId?: string
@@ -127,6 +127,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   onPlaceDetails?: (mapId: string) => void
   // A drawn shape made a place by the server: the place as the plot now holds it (ST4b).
   onPlaceMade?: (place: PlotNode) => void
+  // ST10: the chapter or scene chosen in the Outline: the map opens at its time (at the start when it has none).
+  startAt?: string | null
 }) {
   const m = useMaps(projectId)
   const ownMaps = m.status === 'ready' ? m.maps.filter(s => !s.floor && !s.versionOf).map(s => `${s.id}|${s.title}|${s.level}|${s.parentId ?? ''}`).sort().join('\n') : null
@@ -139,7 +141,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const biomes = useBiomes(projectId)
   const points = useMemo(() => storyPoints(outline), [outline])
   const { cast } = useCast(projectId)
-  const [journey, setJourney] = useState<JourneyState>({ journeyId: null, showPaths: true, atPoint: '', stopPoint: '' })
+  const [journey, setJourney] = useState<JourneyState>(() => ({ journeyId: null, showPaths: true, atPoint: startAt && !Number.isNaN(pointSpot(points, startAt).t) ? startAt : '', stopPoint: '' }))
   // How many items are kept at each place of the project at the map's point of the story (the end of it when none is chosen): the badges on the places.
   const { items } = useItemStore(projectId)
   const placeCounts = useMemo(() => countsAtPlaces(items, points, journey.atPoint || null), [items, points, journey.atPoint])
@@ -203,6 +205,13 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // The map at the point of the story chosen (M3): each place as it is then. The canvas shows it; what is changed on it goes back on the map as it is kept
   // (a place's new shape to its change at that point). `dragBase` is the map as it was when a drag began.
   const at = journey.atPoint
+  // ST10: the scenes set on this map's places (the map's own place and those outlined on it), for the time bar.
+  const scenesHere = useMemo<SceneHere[]>(() => {
+    if (!draft) return []
+    const mapIds = new Set([draft.id, ...draft.shapes.flatMap(s => (s.outlineOf ? [s.outlineOf] : []))])
+    const placeIds = new Set(plotNodes.filter(n => n.kind === 'place' && n.mapId && mapIds.has(n.mapId)).map(n => n.id))
+    return outline.filter(n => n.kind === 'scene' && (n.placeIds ?? []).some(id => placeIds.has(id))).map(n => ({ id: n.id, title: n.title.trim() || 'Untitled scene' }))
+  }, [draft, plotNodes, outline])
   const shown = useMemo(() => (draft ? draftAt(draft, points, at) : null), [draft, points, at])
   // The outline unlocked (not on a map at a point of the story): a shape of the canvas, under the map's own, held to the map above.
   const aboveMap = inherited ? m.maps.find(x => x.id === inherited.parentId) : undefined
@@ -757,8 +766,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                   </ol>
                 </nav>
               )}
-              <VersionBar m={m} draft={draft} points={points} />
-              <StoryBar draft={draft} points={points} at={at} onAt={pointId => setJourney(j => ({ ...j, atPoint: pointId }))} />
+              <TimeBar draft={draft} points={points} at={at} scenes={scenesHere} onAt={pointId => setJourney(j => ({ ...j, atPoint: pointId }))} />
               <FloorBar m={m} draft={draft} />
               <ShapeBar
                 shape={selected?.kind === 'shape' ? (canvasDraft ?? draft).shapes.find(s => s.id === selected.id) ?? null : null} node={node}

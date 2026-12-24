@@ -137,6 +137,17 @@
     tbody td.bkQuiet { background: repeating-linear-gradient(135deg, var(--bk-inner) 0 6px, var(--bk-lift) 6px 12px); &::before { opacity: 0; } }
     .bkThreadSay { padding: 0 8px; font-size: var(--text-small); white-space: nowrap; }
   }
+  // Setting's Threads (ST10): a place's row has its chevron and is indented by its depth; the line runs only where the place is assigned, a square is a
+  // scene set there, a count the places inside it (folded away) that are there.
+  .bkThreadsLevel { .bkLab { white-space: nowrap; } select { width: auto; } }
+  .bkThreads--places {
+    tbody td:not(.bkThreadSay)::before { opacity: 0; }
+    tbody td.bkOn::before { opacity: 1; height: 4px; top: calc(50% - 1px); }
+    .bkPlaceHead { display: flex; align-items: center; gap: 2px; height: 100%; min-height: 34px; padding-right: 8px;
+      button:not(.bkChev) { flex: 1 1 auto; width: auto; min-height: 30px; padding: 6px 0; text-align: left; } .bkChev { flex: 0 0 20px; width: 20px; min-height: 0; padding: 0; } }
+    tbody td:not(.bkThreadSay) button.bkSet { border-radius: 3px; }
+    .bkInside { position: relative; padding: 0 4px; font-size: var(--text-small); font-weight: 700; line-height: 16px; background: var(--bk-wash); border-radius: var(--radius-button); }
+  }
 
   // ---------------------------------------------------------------- a place's map (ST4)
   // It fills the node pane: the head (level and size, go wide, details, Scrollable or Editable), then the map, with the pinned popups at its top left and

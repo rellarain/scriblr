@@ -20,6 +20,8 @@ import { useItemStore } from './itemStore'
 import { useItems } from './useItems'
 import '../characters/characters.scss'
 import './items.scss'
+import { PointSelect } from '../PointSelect'
+import { pointIdOf, whenPatch } from '../storyTime'
 
 interface Choice { ref: string; label: string }
 
@@ -98,10 +100,7 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
           </header>
           {it.list.length > 0 && (
             <div className="itemFilters">
-              <select className="charSelect" aria-label="Who has what at" title="Who has what at a point of the story" value={at ?? ''} onChange={e => setAt(e.target.value === '' ? null : e.target.value)}>
-                <option value="">At the end of the story</option>
-                {points.map(p => <option key={p.id} value={p.id}>At {p.label}</option>)}
-              </select>
+              <PointSelect className="charSelect" label="Who has what at" title="Who has what at a point of the story" value={at ?? ''} points={points} none="At the end of the story" prefix="At " onChange={id => setAt(id === '' ? null : id)} />
               {usedKinds.length > 1 && (
                 <select className="charSelect" aria-label="Show a kind" value={kindFilter} onChange={e => setKindFilter(e.target.value)}>
                   <option value="">Every kind</option>
@@ -284,11 +283,7 @@ function StatesPanel({ doc, edit, points, pointName }: { doc: ItemDoc; edit: Edi
             <ItemPicture picture={s.picture || doc.picture || ''} colour={s.color || doc.color} size={52} />
             <div className="itemStateFields">
               <div className="charRow">
-                <select className="charSelect charSelect--auto" aria-label={`From when in state ${s.id}`} value={s.at} onChange={e => set(s.id, { at: e.target.value })}>
-                  <option value="">From the start</option>
-                  {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-                  {s.at !== '' && !points.some(p => p.id === s.at) && <option value={s.at}>{pointName(s.at)}</option>}
-                </select>
+                <PointSelect className="charSelect charSelect--auto" label={`From when in state ${s.id}`} value={pointIdOf(s)} points={points} none="From the start" gone={pointName(s.at)} onChange={id => set(s.id, whenPatch(id))} />
                 <select className="charSelect charSelect--auto" aria-label={`Picture of state ${s.id}`} value={s.picture ?? ''} onChange={e => set(s.id, { picture: e.target.value })}>
                   <option value="">The item's picture</option>
                   {pictures.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -359,11 +354,7 @@ function HoldingsPanel({ doc, edit, points, pointName, holderLabel, now, atName,
                 >
                   {HOLDER_KINDS.map(k => <option key={k.id} value={k.id} disabled={k.id !== 'nobody' && k.id !== kind && firstOf[k.id].length === 0}>{k.label}</option>)}
                 </select>
-                <select className="charSelect charSelect--auto" aria-label={`From when in holding ${h.id}`} value={h.at} onChange={e => setHolding(h.id, { at: e.target.value })}>
-                  <option value="">From the start</option>
-                  {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-                  {h.at !== '' && !points.some(p => p.id === h.at) && <option value={h.at}>{pointName(h.at)}</option>}
-                </select>
+                <PointSelect className="charSelect charSelect--auto" label={`From when in holding ${h.id}`} value={pointIdOf(h)} points={points} none="From the start" gone={pointName(h.at)} onChange={id => setHolding(h.id, whenPatch(id))} />
                 {doc.counted && (
                   <input
                     className="charInput itemAmount" type="number" min={0} max={ITEM_MAX_AMOUNT} aria-label={`How many in holding ${h.id}`} value={h.amount ?? ''}

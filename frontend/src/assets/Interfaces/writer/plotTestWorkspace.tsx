@@ -1,7 +1,7 @@
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
 import { useRef, useState } from 'react'
 import { vi } from 'vitest'
-import type { MapLevel, OutlineNode, PlotFieldKind, PlotNode, PlotPlacement, PresetContent, TimeMoment, TimeSpan } from '../../../api/types'
+import type { MapLevel, OutlineNode, PlotFieldKind, PlotNode, PlotPlacement, PresetContent, TimeEra, TimeMoment, TimeSpan } from '../../../api/types'
 import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setFieldMany, setTextAnswer, setTimeAnswer, toggleOption,
 } from './plotAnswers'
@@ -92,6 +92,7 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
     setPlotTimeAnswer: (holder: string, field: string, time: TimeMoment, answer: string | null = null) => commit(setTimeAnswer(ref.current, holder, field, time, JSON.stringify(time.values), answer, randomId)),
     setPlotFieldMany: (owner: string, field: string, many: boolean) => commit(setFieldMany(ref.current, owner, field, many)),
     setPlotTime: (id: string, patch: { time?: TimeMoment | null; span?: TimeSpan | null }) => commit(ref.current.map(n => (n.id === id ? { ...n, ...patch } : n))),
+    setTimelineEras: (eras: TimeEra[]) => commit(ref.current.map(n => (n.id === 'el-timeline' ? { ...n, eras } : n))),
     addPlotValue: (holder: string, field: string, after?: string) => { const r = addValue(ref.current, holder, field, randomId, after); if (r.id) commit(r.nodes); return r.id },
     updatePlotValue: (id: string, patch: { title?: string; body?: string }) => commit(updateValue(ref.current, id, patch)),
     removePlotValue: (id: string) => commit(deleteValue(ref.current, id, outlineById)),

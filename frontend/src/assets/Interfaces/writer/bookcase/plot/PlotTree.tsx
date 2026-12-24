@@ -12,6 +12,7 @@ import { compareByTitle, nodeLabel, plotlinesUnder, shownKeywords } from '../../
 import { thumbPath, useOutlines } from '../../maps/placeOutlines'
 import { isLine as takesLines, placeLevelName, settingPlaces } from '../../settingLevels'
 import { useStoredState } from '../../storage'
+import TimelineRows from '../../timeline/TimelineRows'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { useRowDrag } from '../rowDrag'
 import { placesOf, relevantLines, type OutlineIndex } from './assigning'
@@ -57,6 +58,8 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   const [byHand, setByHand] = useStoredState<boolean>('scriblr.writer.bookcase.plotByHand', false)
   const [elementsFirst, setElementsFirst] = useStoredState<boolean>('scriblr.writer.bookcase.plotElementsFirst', false)
   // A character's, an item's or a place's plotline put on an admin's category or subcategory with levels under it when it was made, which the writer keeps there.
+  // The Timeline's moments (ST10), folded until asked for (they are read from the maps, the cast and the items).
+  const [timeRows, setTimeRows] = useStoredState<boolean>('scriblr.writer.bookcase.timelineRows', false)
   const [keptHere, setKeptHere] = useStoredState<string[]>(`scriblr.writer.bookcase.keptHere.${w.activeProjectId ?? ''}`, [])
   const [adding, setAdding] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -232,23 +235,29 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   // Setting's tree is its places (ST3): its top places stand where another element's categories do.
   const catsOf = (e: PlotElement) => under2(null).filter(n => (e === 'setting' ? n.kind === 'place' : n.kind === 'category' && elementOfCategory(n) === e))
   const mine = catsOf('custom').flatMap(c => row(c, 0))
-  // (The Timeline, ST9, has nothing under it: its count is its calendars.)
+  // (The Timeline, ST9, has its moments under it, read only, ST10: its count is its calendars.)
   const calendars = w.activeProject?.settings.timeSystems?.length ?? 0
   const elements = PLOT_ELEMENTS.filter(e => e !== 'custom').flatMap(e => {
-    const cats = e === 'timeline' ? [] : catsOf(e), id = elementNodeId(e), list = cats.flatMap(c => row(c, 1))
+    const cats = e === 'timeline' ? [] : catsOf(e), id = elementNodeId(e)
+    const list = e === 'timeline' ? (timeRows && !filtering && calendars > 0 ? [<TimelineRows key="tl-rows" w={w} depth={1} onPick={onPick} />] : []) : cats.flatMap(c => row(c, 1))
     const lines = e === 'timeline' ? calendars : cats.reduce((n, c) => n + plotlinesUnder(c, children).length, 0)
     const word = e === 'setting' ? ['place', 'places'] : e === 'timeline' ? ['calendar', 'calendars'] : ['plotline', 'plotlines']
     if (filtering && list.length === 0) return []
+    const timeChev = e === 'timeline' && calendars > 0 && (
+      <button type="button" className="bkChev" aria-expanded={timeRows} aria-label={`${timeRows ? 'Fold' : 'Unfold'} the moments of the Timeline`} title={timeRows ? 'Fold' : 'Unfold'} onClick={() => setTimeRows(!timeRows)}>
+        {timeRows ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
+      </button>
+    )
     return [
       <div key={id} className={`bkPRow bkPRow--element${id === focused ? ' bkPRow--on' : ''}`} data-row={id}>
-        {chevron(id, ELEMENT_LABEL[e], cats.length > 0)}
+        {timeChev || chevron(id, ELEMENT_LABEL[e], cats.length > 0)}
         {byId.has(id) ? <button type="button" className="bkPName bkGrow" aria-current={id === focused || undefined} onClick={() => onPick(id)}>{ELEMENT_LABEL[e]}</button> : <span className="bkPName bkGrow">{ELEMENT_LABEL[e]}</span>}
         {e === 'timeline' ? null : e === 'setting'
           ? <button type="button" className="bkIcon bkPTool" aria-label="Add a place to Setting" title="Add a place" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); add(null, 'place') }}><PlusIcon size={14} /></button>
           : <button type="button" className="bkIcon bkPTool" aria-label={`Add a category to ${ELEMENT_LABEL[e]}`} title="Add a category of your own" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); onPick(w.addElementCategory(e), true) }}><PlusIcon size={14} /></button>}
         <span className="bkPCount" title={`${lines} ${lines === 1 ? word[0] : word[1]}`}>{lines}</span>
       </div>,
-      ...(!shut.has(id) || words !== '' ? list : []),
+      ...(e === 'timeline' || !shut.has(id) || words !== '' ? list : []),
     ]
   })
   const tog = (on: boolean, set: (v: boolean) => void, label: string, Icon: ComponentType<IconProps>, disabled = false) => (

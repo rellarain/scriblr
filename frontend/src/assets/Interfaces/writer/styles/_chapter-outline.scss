@@ -26,5 +26,7 @@
   .wrTimeSays { margin: 0; font-size: var(--text-small); &--problem { font-weight: 700; } }
   .wrTimePopover .wrTimeSays { color: var(--paper-ink); }
   .wrTimePopover .wrSmallBtn { color: var(--paper-ink); }
+  // ST10: a point of the story to choose, with the moment chosen in the selector beside the list (PointSelect.tsx).
+  .wrPointSelect { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; flex-wrap: wrap; }
   .wrPublishConfirm { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--text-small); }
 }

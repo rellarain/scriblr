@@ -195,6 +195,10 @@
 .mapStoryBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); .mapSelect { flex: 0 1 auto; width: auto; max-width: 280px; } }
 .mapStoryTitle { font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink-muted); }
 .mapMoments { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+// ST10: the slider over this map's changes and scenes, and a scene's chip (outlined, where a change's is filled).
+.mapTimeSlider { flex: 1 1 140px; min-width: 100px; max-width: 320px; accent-color: var(--user-accent, var(--accent)); }
+.mapChip--scene { background: none; box-shadow: inset 0 0 0 1px currentColor; }
+.mapStoryBar--compact { padding: var(--space-2) var(--space-3); }
 .mapHistory { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
 .mapChanges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); align-self: stretch; }
 .mapChange { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); background: var(--ov-sink-1); .mapSelect { min-width: 0; } }

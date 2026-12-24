@@ -2,10 +2,11 @@ import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  BookProgress, MapLevel, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeMoment, TimeSpan, TimeSystem,
+  BookProgress, MapLevel, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeEra, TimeMoment, TimeSpan, TimeSystem,
 } from '../../../api/types'
-import { OUTLINE_KIND_ORDER } from '../../../api/types'
+import { OUTLINE_KIND_ORDER, TIMELINE_MAX_ERAS } from '../../../api/types'
 import { formatMoment } from '../../../lib/calendar'
+import { setStorySystems } from './storyTime'
 import type { DraftChapter, SettingsLogEntry } from '../../../types'
 import { getProjectShelf } from '../../../api/bookProgressApi'
 import { getKv, setKv } from '../../../settings/settingsStore'
@@ -51,6 +52,11 @@ import { autoPickHue, defaultProjectHue, fitToParent, hueCentre, hueSiblings, le
 import type { HueSliderValue } from './HueSlider'
 import { plotHueSiblings, plotParentOf, plotRange, plotRangeCap, reconcilePlotHues, shownPlotHue } from './plotHues'
 
+// (No calendars: one list, so what keeps them sees no change.)
+const NO_SYSTEMS: TimeSystem[] = []
+// The Timeline element's node (ST10: its eras are kept on it).
+const TIMELINE_NODE_ID = 'el-timeline'
+
 type AsyncStatus = 'idle' | 'loading' | 'error'
 
 // The longest name a project can have (the backend refuses a longer one; the name fields stop at it).
@@ -94,6 +100,8 @@ export function useWriterWorkspace() {
   const hasOpenProject = activeProjectId != null && activeProject != null
   const activeProjectRef = useRef<ProjectIndex | null>(null)
   activeProjectRef.current = activeProject
+  // The open project's calendars, for what is set in time (storyTime.ts, ST10).
+  setStorySystems(activeProject?.settings.timeSystems ?? NO_SYSTEMS)
 
   const [outlineNodes, setOutlineNodes] = useState<OutlineNode[]>([])
   const [outlineSchemaVersion, setOutlineSchemaVersion] = useState<number>(2)
@@ -1197,6 +1205,11 @@ export function useWriterWorkspace() {
     const next = setFieldMany(plotNodesRef.current, ownerId, fieldId, many)
     if (next !== plotNodesRef.current) commitPlot(next, true)
   }
+  // The Timeline element's eras (ST10), kept on its node.
+  function setTimelineEras(eras: TimeEra[]) {
+    if (!plotNodesRef.current.some(n => n.id === TIMELINE_NODE_ID)) return
+    commitPlot(plotNodesRef.current.map(n => (n.id === TIMELINE_NODE_ID ? { ...n, eras: eras.slice(0, TIMELINE_MAX_ERAS) } : n)), true)
+  }
   // A plotpoint's time, or a plotline's or a place's span (ST9).
   function setPlotTime(nodeId: string, patch: { time?: TimeMoment | null; span?: TimeSpan | null }) {
     if (plotNodesRef.current.find(n => n.id === nodeId)?.locked) return
@@ -1381,7 +1394,7 @@ export function useWriterWorkspace() {
     focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, syncPlaces, adoptPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, removePlotField,
-    setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, setPlotTimeAnswer, setPlotFieldMany, setPlotTime, removePlotAnswer,
+    setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, setPlotTimeAnswer, setPlotFieldMany, setPlotTime, setTimelineEras, removePlotAnswer,
     addPlotFieldset, renamePlotFieldset, movePlotFieldset, removePlotFieldset, setPlotFieldSet,
     addPlotValue, updatePlotValue, removePlotValue, movePlotValue, cyclePlotAwareness,
     assignPlot, unassignPlot, movePlotNode, unplacePlotpoint, highlightedPointId, highlightPlotpoint, plotDragId, setPlotDragId,

@@ -12,6 +12,7 @@ import { newItem } from '../../../../../designSystem/mockItems'
 import { AssignProvider, dropClass, useAssigning } from './assignTool'
 import PlotTile from './PlotTile'
 import { fitView } from '../../maps/mapView'
+import { standardSystem } from '../../timeSystem'
 
 // The Plot tile on the real workspace, with two places of an outline beside it to drop on.
 
@@ -213,6 +214,32 @@ describe('Threads', () => {
     expect(w.focusedPlotNodeId).toBe('heist')
     expect(screen.getByLabelText('Search the plot')).toBeTruthy()
   })
+
+  it('follows Setting\u2019s places by chapter (ST10), folding to a level and by a row\u2019s chevron', async () => {
+    const { user } = await open([
+      plotNode('kesh', 'place', null, 'Kesh', { level: 'continental' }), plotNode('vale', 'place', 'kesh', 'Tarrow Vale', { level: 'regional' }),
+      plotNode('mill', 'place', 'vale', 'The Mill', { level: 'local' }),
+    ])
+    act(() => { w.updateOutlineNode('s1', { placeIds: ['mill'] }); w.updateOutlineNode('c4', { plotlineIds: ['vale'] }) })
+    await user.click(screen.getByRole('button', { name: 'Threads' }))
+    await user.click(screen.getByRole('button', { name: 'Setting' }))
+    const mill = within(screen.getByRole('row', { name: /The Mill/ }))
+    expect(mill.getByText('In 1 of 4 chapters')).toBeTruthy()
+    await user.click(mill.getByRole('button', { name: 'Set at The Mill in chapter 2: The door' }))
+    expect(w.pickedId).toBe('s1')
+    expect(within(screen.getByRole('row', { name: /Tarrow Vale/ })).getByText('In 1 of 4 chapters')).toBeTruthy()
+    // Down to the regions: the Mill is folded into the Vale, which counts it.
+    await user.selectOptions(screen.getByLabelText('Show the places down to a level'), 'regional')
+    expect(screen.queryByRole('row', { name: /The Mill/ })).toBeNull()
+    const vale = within(screen.getByRole('row', { name: /Tarrow Vale/ }))
+    expect(vale.getByText('+1')).toBeTruthy()
+    expect(vale.getByText('In 2 of 4 chapters')).toBeTruthy()
+    await user.click(vale.getByRole('button', { name: 'Unfold Tarrow Vale' }))
+    expect(screen.getByRole('row', { name: /The Mill/ })).toBeTruthy()
+    await user.click(within(screen.getByRole('row', { name: /Kesh/ })).getByRole('button', { name: 'Fold Kesh' }))
+    expect(screen.queryByRole('row', { name: /Tarrow Vale/ })).toBeNull()
+    expect(within(screen.getByRole('row', { name: /Kesh/ })).getByText('In 2 of 4 chapters')).toBeTruthy()
+  })
 })
 
 describe('a place\u2019s map (ST4)', () => {
@@ -336,7 +363,10 @@ describe('time on the plot (ST9)', () => {
     await user.click(within(row('el-timeline')!).getByRole('button', { name: 'Timeline' }))
     expect(within(row('el-timeline')!).queryByRole('button', { name: /Add a category/ })).toBeNull()
     const pane = within(document.querySelector<HTMLElement>('[data-knode="el-timeline"]')!)
-    expect(pane.getByRole('button', { name: 'Time systems' })).toHaveAttribute('aria-pressed', 'true')
+    // (It opens on its lanes, ST10, which ask for a calendar first.)
+    expect(pane.getByRole('button', { name: 'Lanes' })).toHaveAttribute('aria-pressed', 'true')
+    expect(pane.getByText('Set up a calendar first, in Time systems.')).toBeInTheDocument()
+    await user.click(pane.getByRole('button', { name: 'Time systems' }))
     await user.click(pane.getByRole('button', { name: 'Add calendar' }))
     expect(w.activeProject?.settings.timeSystems.map(s => s.name)).toEqual(['Gregorian calendar'])
     await user.click(pane.getByRole('button', { name: 'Element' }))
@@ -354,5 +384,72 @@ describe('time on the plot (ST9)', () => {
     await user.click(screen.getByRole('button', { name: 'Time of The rope is cut' }))
     await user.type(screen.getByLabelText('Type the time'), 'Day 5{Enter}')
     expect(point('p1').time).toEqual({ system: 'cal', values: { day: 5 } })
+  })
+})
+
+describe('the Timeline\u2019s views (ST10)', () => {
+  const on = (year: number, month = 0, day = 1) => ({ system: 'standard', values: { year, month, day } })
+  async function timeline() {
+    const view = await open([plotNode('el-timeline', 'element', null, 'Timeline', { element: 'timeline' })])
+    act(() => { w.updateTimeSystems([standardSystem()], true) })
+    act(() => { w.setPlotTime('p1', { time: on(1884, 2, 3) }); w.setPlotTime('p2', { time: on(1886, 6, 1) }); w.setPlotTime('heist', { span: { start: on(1880), end: on(1890) } }) })
+    await view.user.click(within(row('el-timeline')!).getByRole('button', { name: 'Timeline' }))
+    return { ...view, pane: within(document.querySelector<HTMLElement>('[data-knode="el-timeline"]')!) }
+  }
+
+  it('shows what has a time on a lane of its calendar, and a dot opens its moment, from which it opens where it is kept', async () => {
+    const { user, pane } = await timeline()
+    expect(pane.getByRole('group', { name: 'Lane: Scenes' })).toBeInTheDocument()
+    const lane = within(pane.getByRole('group', { name: 'Lane: Standard date & time' }))
+    expect(lane.getByRole('button', { name: /^Span: The vault job, .*1880 to .*1890/ })).toBeInTheDocument()
+    await user.click(lane.getByRole('button', { name: /^Plotpoint: The rope is cut, .*March 3, 1884/ }))
+    const moment = within(pane.getByRole('region', { name: 'A moment' }))
+    expect(moment.getByRole('heading', { name: /March 3, 1884/ })).toBeInTheDocument()
+    await user.click(moment.getByRole('button', { name: 'The moment after' }))
+    expect(moment.getByRole('heading', { name: /July 1, 1886/ })).toBeInTheDocument()
+    // (A plotpoint opens on its plotline.)
+    await user.click(moment.getByRole('button', { name: 'The alarm rings' }))
+    expect(w.focusedPlotNodeId).toBe('heist')
+  })
+
+  it('zooms level by level, and filters by an era', async () => {
+    const { user, pane } = await timeline()
+    await user.click(pane.getByRole('button', { name: 'Months' }))
+    expect(pane.getByRole('button', { name: 'Months' })).toHaveAttribute('aria-pressed', 'true')
+    act(() => { w.setTimelineEras([{ id: 'era1', name: 'Before the job', start: on(1879), end: on(1883, 11, 31), hue: 30 }]) })
+    expect(pane.getByRole('group', { name: 'Eras, in time order' })).toBeInTheDocument()
+    await user.selectOptions(pane.getByLabelText('Only an era'), 'era1')
+    const lane = within(pane.getByRole('group', { name: 'Lane: Standard date & time' }))
+    // The span crosses the era; the plotpoints are after it.
+    expect(lane.getByRole('button', { name: /^Span: The vault job/ })).toBeInTheDocument()
+    expect(lane.queryByRole('button', { name: /^Plotpoint:/ })).toBeNull()
+    await user.click(pane.getByRole('button', { name: 'Show everything' }))
+    expect(lane.getAllByRole('button', { name: /^Plotpoint:/ })).toHaveLength(2)
+  })
+
+  it('draws an era by dragging across the eras\u2019 row, then names it, or makes one with + Era', async () => {
+    const { user, pane } = await timeline()
+    const strip = pane.getByRole('group', { name: 'Eras: drag across to draw one' })
+    fireEvent(strip, pointerEvent('pointerdown', { clientX: 100 }))
+    fireEvent(strip, pointerEvent('pointermove', { clientX: 300 }))
+    fireEvent(strip, pointerEvent('pointerup', { clientX: 300 }))
+    const eras = () => w.plotNodeById.get('el-timeline')!.eras ?? []
+    expect(eras()).toHaveLength(1)
+    expect(eras()[0].start.system).toBe('standard')
+    await user.type(pane.getByLabelText('Name of the era'), 'The flood years')
+    expect(eras()[0].name).toBe('The flood years')
+    await user.click(pane.getByRole('button', { name: 'Era' }))
+    expect(eras().map(e => e.name)).toEqual(['The flood years', 'New era'])
+  })
+
+  it('lists its moments under the Timeline in the tree, by year and month; one opens it', async () => {
+    const { user, pane } = await timeline()
+    const tree = within(document.querySelector<HTMLElement>('[data-plottree]')!)
+    await user.click(tree.getByRole('button', { name: 'Unfold the moments of the Timeline' }))
+    await user.click(await tree.findByRole('button', { name: 'Unfold 1884' }))
+    await user.click(tree.getByRole('button', { name: 'Unfold March' }))
+    await user.click(tree.getByRole('button', { name: /March 3, 1884/ }))
+    expect(pane.getByRole('button', { name: 'A moment' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(pane.getByRole('region', { name: 'A moment' })).getByRole('heading', { name: /March 3, 1884/ })).toBeInTheDocument()
   })
 })

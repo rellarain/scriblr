@@ -2,13 +2,14 @@ import type { ItemDoc, ItemHolding } from '../../../../api/types'
 import { ITEM_MAX_AMOUNT, ITEM_MAX_HOLDINGS } from '../../../../api/types'
 import { nextId, type StoryPoint } from '../characters/story'
 import { holdingsAt } from './itemModel'
+import { whenAt } from '../storyTime'
 
 // A hand-over as one action: give, drop, lose, find, put in, take out or split an amount, from a point of the story on. It only adds holdings, starting at that point (a
 // later holding at the same point wins), so taking those away again undoes it. An item that is not counted gets one holding: who has it from then. A counted one gets two,
 // written at once: what the giver keeps and what the receiver then has (their share before, and what they were given).
 
 export interface HandOver {
-  // The chapter or scene it happens at.
+  // The chapter or scene it happens at, or a moment (a moment key, ST10).
   at: string
   // Who gives (holder refs; none: nobody known). Only a counted item reads it: whose share the amount comes from.
   from: string[]
@@ -34,7 +35,7 @@ export function handOver(item: ItemDoc, points: StoryPoint[], h: HandOver): { it
   const holdings = [...item.holdings]
   const add = (holders: string[], amount: number | null): string => {
     const id = nextId(holdings, 'h')
-    const holding: ItemHolding = { id, holders: [...holders], at: h.at, note, amount }
+    const holding: ItemHolding = { id, holders: [...holders], ...whenAt(h.at), note, amount }
     holdings.push(holding)
     return id
   }
@@ -56,7 +57,7 @@ export function handOver(item: ItemDoc, points: StoryPoint[], h: HandOver): { it
 export function takeHere(item: ItemDoc, to: string[], at: string, amount = 1): { item: ItemDoc; added: string[] } | null {
   if (item.holdings.length + 1 > ITEM_MAX_HOLDINGS || to.includes(`item:${item.id}`)) return null
   const id = nextId(item.holdings, 'h')
-  return { item: { ...item, holdings: [...item.holdings, { id, holders: [...to], at, note: '', amount: item.counted ? Math.max(1, Math.min(ITEM_MAX_AMOUNT, amount)) : null }] }, added: [id] }
+  return { item: { ...item, holdings: [...item.holdings, { id, holders: [...to], ...whenAt(at), note: '', amount: item.counted ? Math.max(1, Math.min(ITEM_MAX_AMOUNT, amount)) : null }] }, added: [id] }
 }
 
 // Undo a hand-over: the holdings it added are taken away.

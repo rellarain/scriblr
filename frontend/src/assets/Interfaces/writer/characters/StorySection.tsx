@@ -6,6 +6,9 @@ import { TextField } from './CharFields'
 import { CharacterArt } from './CharacterArt'
 import { useCharacterLibrary } from './creator/libraryStore'
 import { appearanceGaps, lookAtPoint, newState, nextId, stateAt, stateLook, statesInOrder, type StoryPoint } from './story'
+import { PointSelect } from '../PointSelect'
+import { TimePicker } from '../TimePicker'
+import { pointIdOf, storySystems, whenAt, whenPatch } from '../storyTime'
 
 // Names separated by commas, kept as typed (the comma and the space after it are not lost while typing).
 function ListField({ label, items, onChange }: { label: string; items: string[]; onChange: (items: string[]) => void }) {
@@ -32,10 +35,7 @@ export function StorySection({ doc, edit, points, links, onOpenLook }: {
   const setStage = (id: string, patch: Partial<ArcStage>) => edit(d => ({ ...d, arc: d.arc.map(s => (s.id === id ? { ...s, ...patch } : s)) }), `stage.${id}`)
   const setEvent = (id: string, patch: Partial<LifeEvent>) => edit(d => ({ ...d, events: d.events.map(s => (s.id === id ? { ...s, ...patch } : s)) }), `event.${id}`)
   const pointSelect = (label: string, value: string, onChange: (id: string) => void, none = 'Pick a chapter or scene') => (
-    <select className="charSelect charSelect--auto" aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">{none}</option>
-      {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-    </select>
+    <PointSelect className="charSelect charSelect--auto" label={label} value={value} points={points} none={none} onChange={onChange} />
   )
   function addState() {
     const free = points.find(p => !doc.states.some(s => s.at === p.id)) ?? points[0]
@@ -64,7 +64,7 @@ export function StorySection({ doc, edit, points, links, onOpenLook }: {
             return (
             <li key={s.id} className="charItem charItem--col" aria-label={`State ${i + 1}`}>
               <div className="charRow">
-                {pointSelect(`Where state ${s.id} starts`, s.at, v => setState(s.id, { at: v }))}
+                {pointSelect(`Where state ${s.id} starts`, pointIdOf(s), v => setState(s.id, whenPatch(v)))}
                 <TextField label={`Story time of state ${s.id}`} value={s.storyTime} max={80} onChange={v => setState(s.id, { storyTime: v })} />
                 <button type="button" className="charIconBtn" aria-label={`Remove state ${s.id}`} title="Remove this state" onClick={() => edit(d => ({ ...d, states: d.states.filter(x => x.id !== s.id) }), 'states')}><TrashIcon size={16} /></button>
               </div>
@@ -133,7 +133,7 @@ export function StorySection({ doc, edit, points, links, onOpenLook }: {
             <li key={a.id} className="charItem charItem--col">
               <div className="charRow">
                 <TextField label={`Name of arc stage ${i + 1}`} value={a.name} max={80} onChange={v => setStage(a.id, { name: v })} />
-                {pointSelect(`Where arc stage ${i + 1} begins`, a.at ?? '', v => setStage(a.id, { at: v || null }), 'Not placed yet')}
+                {pointSelect(`Where arc stage ${i + 1} begins`, pointIdOf(a), v => setStage(a.id, { ...whenPatch(v), at: whenAt(v).at || null }), 'Not placed yet')}
                 <button type="button" className="charIconBtn" aria-label={`Remove arc stage ${i + 1}`} title="Remove this stage" onClick={() => edit(d => ({ ...d, arc: d.arc.filter(x => x.id !== a.id) }), 'arc')}><TrashIcon size={16} /></button>
               </div>
               <TextField label={`About arc stage ${i + 1}`} value={a.note} multiline rows={2} max={1000} onChange={v => setStage(a.id, { note: v })} />
@@ -151,7 +151,8 @@ export function StorySection({ doc, edit, points, links, onOpenLook }: {
           {doc.events.map((e, i) => (
             <li key={e.id} className="charItem charItem--col">
               <div className="charRow">
-                <TextField label={`When life event ${i + 1} happened`} value={e.when} max={80} onChange={v => setEvent(e.id, { when: v })} />
+                <TimePicker systems={storySystems()} value={e.time} label={`When life event ${i + 1} happened`} placeholder={e.when.trim() || 'When'} onChange={time => setEvent(e.id, { time })} />
+                {e.when.trim() !== '' && <TextField label={`Words for when life event ${i + 1} happened`} value={e.when} max={80} onChange={v => setEvent(e.id, { when: v })} />}
                 <TextField label={`What happened in life event ${i + 1}`} value={e.title} max={120} onChange={v => setEvent(e.id, { title: v })} />
                 <button type="button" className="charIconBtn" aria-label={`Remove life event ${i + 1}`} title="Remove this event" onClick={() => edit(d => ({ ...d, events: d.events.filter(x => x.id !== e.id) }), 'events')}><TrashIcon size={16} /></button>
               </div>

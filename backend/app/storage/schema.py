@@ -44,13 +44,19 @@ SCHEMA_VERSION = 2
 #     a plotpoint's `time`, a span's ends, a Time field's answers), and a book no longer picks one. A file from before has its systems filled in as
 #     on Earth (a clock unit becomes hours and minutes; the standard calendar becomes the Gregorian), its scenes' times given their book's system, and
 #     its links made anchors; the file as it was is kept beside it, project.json.v15.bak.
-PROJECT_FILE_VERSION = 16
+# 17: things in time (2026-12-24, ST10; map_versions.py): what is set at a point of the story (a map change, a door's state, a journey stop, a
+#     character's state, arc stage, relationship change or life event, an item's holding or state) can be at a moment instead (`time`); whole-map
+#     versions are folded into the changes of their first map's shapes at their points and removed; a place's span is its outline's Built and Gone
+#     changes. The file as it was is kept beside it, project.json.v16.bak.
+PROJECT_FILE_VERSION = 17
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
 # The version that brought the global Schedule's plan in (schedule_rules.py).
 SCHEDULE_FILE_VERSION = 13
 # The version that made time systems calendars (time_rules.py).
 TIME_FILE_VERSION = 16
+# The version that folded map versions into shape changes (map_versions.py).
+VERSIONS_FILE_VERSION = 17
 # The version that made Setting a tree of places (setting_places.py).
 SETTING_FILE_VERSION = 14
 
@@ -290,10 +296,50 @@ class TimeMoment(BaseModel):
     values: dict[str, int] = Field(default_factory=dict)
 
 
+# ST10: something set at a point of the story (`at`, an outline chapter or scene) can be at a moment instead (`time`): its own time wins over its
+# point's. Written lean: no `time` when it has none.
+class AtTime(BaseModel):
+    time: Optional[TimeMoment] = None
+
+    @field_validator("time", mode="before")
+    @classmethod
+    def _time(cls, value: Any) -> Any:
+        return value if isinstance(value, (dict, TimeMoment)) else None
+
+    @model_serializer(mode="wrap")
+    def _lean_time(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and data.get("time") is None:
+            data.pop("time", None)
+        return data
+
+
 # ST9: a span (a plotline's or a place's life, a building standing): a start and an end, each a moment or none.
 class TimeSpan(BaseModel):
     start: Optional[TimeMoment] = None
     end: Optional[TimeMoment] = None
+
+
+# ST10: an era on the Timeline (a reign, a war): a named span, its start and end in one calendar, drawn as a band over every lane; eras may overlap.
+TIMELINE_MAX_ERAS = 60
+
+
+class TimeEra(BaseModel):
+    id: str = Field(min_length=1, max_length=40)
+    name: str = Field(default="", max_length=80)
+    start: TimeMoment
+    end: Optional[TimeMoment] = None
+    hue: Optional[int] = Field(default=None, ge=0, le=360)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return value.strip()[:80] if isinstance(value, str) else ""
+
+    @field_validator("hue", mode="before")
+    @classmethod
+    def _hue(cls, value: Any) -> Any:
+        return round(value) % 361 if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
 
 
 # A time system's link to another of the project's (the Outline console's Time systems tile, SL7): its largest unit's value `at` is the other's
@@ -804,6 +850,27 @@ class PlotNode(BaseModel):
     # ST9: a plotpoint's time (its own; the answer to a Time field is a plotpoint with one), and a plotline's or a place's span.
     time: Optional[TimeMoment] = None
     span: Optional[TimeSpan] = None
+    # ST10: on the Timeline element, its eras (none elsewhere); a bad one is dropped, a surplus cut.
+    eras: Optional[list[TimeEra]] = None
+
+    @field_validator("eras", mode="before")
+    @classmethod
+    def _eras(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        if not isinstance(value, list):
+            return []
+        out: list[TimeEra] = []
+        seen: set[str] = set()
+        for item in value:
+            try:
+                era = item if isinstance(item, TimeEra) else TimeEra.model_validate(item)
+            except Exception:  # noqa: BLE001 (one bad era is dropped)
+                continue
+            if era.id not in seen:
+                seen.add(era.id)
+                out.append(era)
+        return out[:TIMELINE_MAX_ERAS]
     # Set on a "category": the element it belongs to (SL3). None is Custom, where every category made before there were elements stays. And on an
     # "element" node (PE1): the element it is.
     # An unknown element, or one on another kind, is dropped rather than refused, so one odd node cannot set the whole plot aside.
@@ -2666,12 +2733,19 @@ MAP_CONTOUR_HEIGHT = (-100000.0, 100000.0)
 MAP_HEIGHT_STEP = (0.01, 100000.0)
 
 
-class MapOpeningChange(BaseModel):
-    """An opening's state from a point of the story on (ST6; `at` is an outline chapter or scene, as a place's changes are; Timeline moments in ST10)."""
+class MapOpeningChange(AtTime):
+    """An opening's state from a point of the story on (ST6; `at` is an outline chapter or scene, as a place's changes are; or a moment, `time`, ST10)."""
 
     id: str = Field(min_length=1, max_length=40)
-    at: str = Field(min_length=1, max_length=80)
+    at: str = Field(default="", max_length=80)
     state: MapOpeningState = "closed"
+
+    @model_validator(mode="after")
+    def _somewhen(self) -> "Any":
+        # A change is at a point of the story or at a moment (ST10): one at neither is dropped.
+        if not self.at and self.time is None:
+            raise ValueError("a change is at a point of the story or a moment")
+        return self
 
     @field_validator("at", mode="before")
     @classmethod
@@ -3148,15 +3222,23 @@ class MapTravel(BaseModel):
         return min(float(value), 1_000_000.0)
 
 
-class MapPlaceChange(BaseModel):
+class MapPlaceChange(AtTime):
     """A change of a place at a point of the story (WUI slice M3; `at` is an outline chapter or scene): built there (not there before it), changed (`points`,
-    its shape from then on; none = as before), ruined or gone, with a few words."""
+    its shape from then on; none = as before), ruined or gone, with a few words. ST10: or at a moment (`time`); a place's span is its outline's changes
+    `span-start` (built) and `span-end` (gone), kept by setting_places.py."""
 
     id: str = Field(min_length=1, max_length=40)
-    at: str = Field(min_length=1, max_length=80)
+    at: str = Field(default="", max_length=80)
     state: MapPlaceState = "changed"
     note: str = Field(default="", max_length=200)
     points: list[MapShapePoint] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _somewhen(self) -> "Any":
+        # A change is at a point of the story or at a moment (ST10): one at neither is dropped.
+        if not self.at and self.time is None:
+            raise ValueError("a change is at a point of the story or a moment")
+        return self
 
     @field_validator("at", mode="before")
     @classmethod
@@ -3507,7 +3589,7 @@ MAP_MAX_STOPS = 200
 MAP_MAX_VERSIONS = 12
 
 
-class MapJourneyStop(BaseModel):
+class MapJourneyStop(AtTime):
     """Where a character is at a point of the story: a cell position (`x`, `y`), `at` the outline chapter or scene from which they are there, and a note."""
 
     id: str = Field(min_length=1, max_length=40)
@@ -3623,7 +3705,16 @@ class MapDoc(BaseModel):
     appliesFrom: Optional[str] = None
     # The paths of characters over the map (never shown to readers).
     journeys: list[MapJourney] = Field(default_factory=list)
+    # ST10: what an upgrade did to the map, shown in the editor until it is closed (the versions folded into its shapes' changes).
+    notice: str = Field(default="", max_length=600)
     updatedAt: datetime = Field(default_factory=utcnow)
+
+    @model_serializer(mode="wrap")
+    def _lean_notice(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and not data.get("notice"):
+            data.pop("notice", None)
+        return data
 
     @model_validator(mode="before")
     @classmethod
@@ -4581,7 +4672,7 @@ class CharacterPossession(BaseModel):
         return _cut(value, 1000)
 
 
-class RelationshipChange(BaseModel):
+class RelationshipChange(AtTime):
     """How a relationship changes at a point of the story (`at` is an outline chapter or scene)."""
 
     id: str = Field(min_length=1, max_length=40)
@@ -4642,7 +4733,7 @@ class CharacterRelationship(BaseModel):
         return _unique_items(value, RelationshipChange, CHARACTER_MAX_CHANGES)
 
 
-class CharacterState(BaseModel):
+class CharacterState(AtTime):
     """What is true of the character from a point of the story (`at`, an outline chapter or scene) until the next state: how they are, what they want, where they are,
     what they carry, and optionally how they look then (a copy of the look)."""
 
@@ -4708,7 +4799,7 @@ class CharacterState(BaseModel):
         return value if isinstance(value, (dict, CharacterLook)) else None
 
 
-class ArcStage(BaseModel):
+class ArcStage(AtTime):
     id: str = Field(min_length=1, max_length=40)
     name: str = Field(default="", max_length=80)
     note: str = Field(default="", max_length=1000)
@@ -4731,7 +4822,7 @@ class ArcStage(BaseModel):
         return text or None
 
 
-class LifeEvent(BaseModel):
+class LifeEvent(AtTime):
     """An event of the character's life, in story time (`when` is text on the project's time system)."""
 
     id: str = Field(min_length=1, max_length=40)
@@ -4927,7 +5018,7 @@ def item_holders(value: Any) -> list[str]:
     return [r for r in refs if r.startswith("char:")][:ITEM_MAX_HOLDERS]
 
 
-class ItemHolding(BaseModel):
+class ItemHolding(AtTime):
     """Who has an item from a point of the story: `holders` (see `item_holders`; none is nobody known: lost, hidden or not yet made), and for a counted item how many
     (`amount`). `at` is the outline chapter or scene it starts at (empty: from the start of the story). An item that is not counted has one holding at a time, the last
     that has started; a counted one has one for each set of holders, so it can be shared out (itemModel.ts works out who has what; nothing of that is stored)."""
@@ -4970,7 +5061,7 @@ class ItemHolding(BaseModel):
         return _cut(value, 500)
 
 
-class ItemState(BaseModel):
+class ItemState(AtTime):
     """How an item is from a point of the story on (the sword broken in Ch 12, mended in Ch 20): a few words and, if wanted, a picture and a colour of its own. It holds
     until the next."""
 
@@ -5169,6 +5260,7 @@ class ProjectFile(BaseModel):
     _places_upgraded: bool = PrivateAttr(default=False)
     # ST9: reading made its time systems calendars (time_rules.py).
     _time_upgraded: bool = PrivateAttr(default=False)
+    _versions_upgraded: bool = PrivateAttr(default=False)
 
     @field_validator("mapBiomes", mode="before")
     @classmethod

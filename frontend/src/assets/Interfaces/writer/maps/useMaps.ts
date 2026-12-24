@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listCharacters } from '../../../../api/charactersApi'
-import { createMap, createMapVersion, deleteMap, getMap, listMaps, putMap } from '../../../../api/mapsApi'
+import { createMap, deleteMap, getMap, listMaps, putMap } from '../../../../api/mapsApi'
 import { refreshOutlines } from './placeOutlines'
 import { getProjectBiomes, putProjectBiomes } from '../../../../api/mapBiomesApi'
 import { MAP_MAX_PROJECT_BIOMES, type MapCreate, type MapDoc, type MapSummary } from '../../../../api/types'
@@ -135,24 +135,6 @@ export function useMaps(projectId: string | null) {
   }, [projectId, show])
 
   // A version of a map as it is now (what is waiting is saved first), from a point of the story; it is opened. Null when it could not be made.
-  const createVersion = useCallback(async (sourceId: string, title: string, appliesFrom: string | null): Promise<string | null> => {
-    if (!projectId) return null
-    setNotice(undefined)
-    try {
-      await autosaveRef.current.flush()
-      const doc = await createMapVersion(projectId, sourceId, { title: title.trim() || undefined, appliesFrom })
-      setMaps(list => [...list, summaryOf(doc)])
-      const mine = ++token.current
-      const session: Session = { draft: draftOf(doc), history: new MapHistory() }
-      sessions.current.set(doc.id, session)
-      if (mine === token.current) show(doc.id, session)
-      return doc.id
-    } catch (err) {
-      setNotice(message(err, 'The version could not be made.'))
-      return null
-    }
-  }, [projectId, show])
-
   // The file of a map and the maps inside it (what is saved: what is waiting is saved first). Null when it cannot be made.
   const exportFile = useCallback(async (rootId: string): Promise<MapFile | null> => {
     if (!projectId) return null
@@ -185,7 +167,6 @@ export function useMaps(projectId: string | null) {
     const result = await importMaps(file, choices, await listMaps(projectId), parentId, {
       create: body => createMap(projectId, body),
       put: doc => putMap(projectId, doc),
-      createVersion: (mapId, body) => createMapVersion(projectId, mapId, body),
       characterIds,
       // The file's own biomes join the project's (same id = the same biome; the project's own stays as it is).
       addBiomes: async biomes => {
@@ -293,12 +274,12 @@ export function useMaps(projectId: string | null) {
 
   return useMemo(() => ({
     status, loadError, reload: load, maps, openId, draft, rev, notice,
-    open, reread, editOther, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo,
+    open, reread, editOther, create, remove, exportFile, importFile, apply, preview, commitMove, undo, redo,
     canUndo, canRedo,
     saveStatus: combineSaveStatus(autosave),
     saveCountdown: combineCountdown(autosave),
     saveNow: autosave.flush,
-  }), [status, loadError, load, maps, openId, draft, rev, notice, open, reread, editOther, create, createVersion, remove, exportFile, importFile, apply, preview, commitMove, undo, redo, canUndo, canRedo, autosave])
+  }), [status, loadError, load, maps, openId, draft, rev, notice, open, reread, editOther, create, remove, exportFile, importFile, apply, preview, commitMove, undo, redo, canUndo, canRedo, autosave])
 }
 
 export type Maps = ReturnType<typeof useMaps>

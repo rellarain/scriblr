@@ -18,18 +18,19 @@ import { placesOf, type OutlineIndex } from './assigning'
 import { AssignSquare, placeName } from './assignTool'
 import { nodeLook } from './plotLook'
 import PlaceMap from './PlaceMap'
-import TimeSystemEditor from '../../TimeSystemEditor'
+import TimelinePane from '../../timeline/TimelinePane'
 import { TimePicker } from '../../TimePicker'
 import { compareMoments } from '../../../../../lib/calendar'
 import { hasTime } from '../../timeSystem'
 
-// The Timeline element's tab (its time systems, or the element), kept apart from the other tools' tab so Project settings can open it.
-export const TIMELINE_TAB = 'scriblr.writer.bookcase.timelineTab'
+// The Timeline element's tab (its lanes, time systems, a moment, or the element), kept apart from the other tools' tab so Project settings and the
+// Outline's Timeline can open it.
+export { TIMELINE_TAB } from '../../timeline/TimelinePane'
 
 const kindOf = (n: PlotNode): string => (n.kind === 'place' ? `${placeLevelName(n)} place` : n.kind === 'element' ? 'element' : n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
 // A node with a map shown beside it (ST3): a place, or the Setting element (once it has a place, it has a map: the one its top places are on).
 export const hasMap = (n: PlotNode): boolean => n.kind === 'place' || (n.kind === 'element' && n.element === 'setting' && !!n.mapId)
-// The Timeline element (ST9): its time systems are its tools.
+// The Timeline element (ST9): its lanes, time systems and moments are its tools (ST10).
 export const isTimeline = (n: PlotNode): boolean => n.kind === 'element' && n.element === 'timeline'
 // A node with tools of its own beside its plotpoints: a character's, an item's or a place's plotline, the Setting element's map, or the Timeline's
 // time systems.
@@ -55,8 +56,7 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
 }) {
   const byId = w.plotNodeById
   const [worldTab, setWorldTab] = useStoredState<'tools' | 'beats'>('scriblr.writer.bookcase.worldTab', 'tools')
-  const [timeTab, setTimeTab] = useStoredState<'tools' | 'beats'>(TIMELINE_TAB, 'tools')
-  const [tab, setTab] = isTimeline(node) ? [timeTab, setTimeTab] : [worldTab, setWorldTab]
+  const [tab, setTab] = [worldTab, setWorldTab]
   const isLine = takesLines(node), isElement = node.kind === 'element'
   const thing = thingOf(node)
   const label = nodeLabel(node)
@@ -75,17 +75,18 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
         <div className="bkGrow"><span className="bkLab">{kindOf(node)}</span><h4>{isElement ? ELEMENT_LABEL[elementOfCategory(node)] : label}</h4></div>
         {isLine && <AssignSquare node={node} title={label} />}
       </div>
-      {thing && (
+      {isTimeline(node) && <TimelinePane w={w} onPick={onPick} element={<Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} />} />}
+      {thing && !isTimeline(node) && (
         <div className="bkRow">
           <div className="bkSeg" role="group" aria-label={`What to show of ${label}`}>
-            <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>{isTimeline(node) ? 'Time systems' : node.mapId || node.kind === 'place' ? 'Map' : node.itemId ? 'Item' : 'Character'}</button>
+            <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>{node.mapId || node.kind === 'place' ? 'Map' : node.itemId ? 'Item' : 'Character'}</button>
             <button type="button" aria-pressed={tab === 'beats'} onClick={() => setTab('beats')}>{isElement ? 'Element' : 'Plotpoints'}</button>
           </div>
         </div>
       )}
-      {tools && hasMap(node) && node.mapId
+      {isTimeline(node) ? null
+        : tools && hasMap(node) && node.mapId
         ? <PlaceMap w={w} node={node} wide={wide} onWide={v => onWide?.(v)} onPick={onPick} renderEdit={n => <Edit key={n.id} w={w} ix={ix} node={n} ui={ui} thing={thingOf(n)} onPick={onPick} />} />
-        : tools && isTimeline(node) ? <div className="bkEdit bkTimeSystems"><TimeSystemEditor w={w} /></div>
         : tools ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div>
         : <div className="bkEdit"><Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} /></div>}
       {!tools && !isElement && <NodeFlags key={node.id} flags={flags} tree="plot" nodeId={node.id} label={label} />}

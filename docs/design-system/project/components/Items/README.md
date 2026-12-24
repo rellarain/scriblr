@@ -51,4 +51,5 @@ An item named in a scene's text (see the names above) that no holding places in 
 ## Rules
 
 - Icon buttons only (with `aria-label` and a `title`); no text under 11px; theme tokens only. The colours of an item and its states are the one colour that is the author's data.
+- A holding's and a state's point, and a hand-over's *From when*, can be **a moment** (ST10: *A moment…* at the end of the list opens the time selector), so they show on the Timeline element's lanes and agree with the map at a moment.
 - A holding and a state are only data (holder refs, a point id, a note, an amount; a point id, words, a colour): who has what, what is inside what and how an item is at a point are worked out by `itemModel.ts`, never stored.

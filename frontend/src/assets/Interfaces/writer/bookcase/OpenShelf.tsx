@@ -21,6 +21,7 @@ import ShelfSave from './ShelfSave'
 import ShelfTiles, { type ShelfTile } from './ShelfTiles'
 import { plotlineBars, type ShelfBars } from './shelfBars'
 import { useArrangement } from './useArrangement'
+import { useShelfRequests } from './shelfRequests'
 
 const METERS_H = 46
 const BAR_H = 40
@@ -96,6 +97,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   }
 
   const reveal = show
+  // (A tile asking for another, ST10: the Timeline and the Outline's Timeline.)
+  useShelfRequests(r => { if ('plot' in r) openPlot(r.plot); else show(r.tile) })
   // Words of the draft, in their row, wherever it is.
   const openWords = (at: { momentId: string; start: number; end: number }) => {
     const owner = ownerOf(outlineIndex(w.outlineNodes), at.momentId)

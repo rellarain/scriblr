@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { MapDoc, MapSummary } from '../../../../api/types'
 import { mapsBackend } from '../../../../test/mapsBackend'
 import { markerOf, newMap } from '../../../../designSystem/mockMaps'
-import { createMap, createMapVersion, getMap, listMaps, putMap } from '../../../../api/mapsApi'
+import { createMap, getMap, listMaps, putMap } from '../../../../api/mapsApi'
 import { addLibraryShape, addPlaces, editPlace, isPlace, placeKey } from './mapItems'
 import { starterShapes } from './mapShapeSeed'
 import { MAP_FILE_FORMAT, buildMapFile, importMaps, importRows, mapFileName, parseMapFile, type Choice } from './mapFile'
@@ -250,7 +250,7 @@ describe('the map file', () => {
       expect(backend.maps.get('map_a')!.parentId).toBe('map_up')
     })
 
-    it('brings the versions of a map with it, as versions of the new map, and leaves out the journeys of characters the project does not have', async () => {
+    it('leaves out the versions of a map (ST10) and the journeys of characters the project does not have', async () => {
       const journeys = [{ id: 'j1', characterId: 'chr_a', color: null, stops: [] }, { id: 'j2', characterId: 'chr_gone', color: null, stops: [] }]
       const base = doc('map_a', { journeys })
       const later = doc('map_v', { versionOf: 'map_a', appliesFrom: 'c2', title: 'After the war', journeys })
@@ -259,15 +259,12 @@ describe('the map file', () => {
       expect(file.maps[1].parentId).toBeNull()
       expect(importRows(file, []).map(r => r.map.id)).toEqual(['map_a'])
       const { backend, api } = open()
-      const r = await importMaps(file, new Map(), [], null, { ...api, createVersion: (id, body) => createMapVersion('p1', id, body), characterIds: new Set(['chr_a']) })
+      // ST10: versions are gone; a file's versions are not made (the server can no longer make one).
+      const r = await importMaps(file, new Map(), [], null, { ...api, characterIds: new Set(['chr_a']) })
       expect(r.error).toBeUndefined()
       expect(r.made).toHaveLength(1)
-      expect(r.versions).toBe(1)
-      const made = backend.maps.get(r.made[0])!
-      const version = [...backend.maps.values()].find(m => m.versionOf === made.id)!
-      expect(version).toMatchObject({ title: 'After the war', appliesFrom: 'c2', parentId: null })
-      expect(made.journeys!.map(j => j.characterId)).toEqual(['chr_a'])
-      expect(version.journeys!.map(j => j.characterId)).toEqual(['chr_a'])
+      expect([...backend.maps.values()].some(m => m.versionOf)).toBe(false)
+      expect(backend.maps.get(r.made[0])!.journeys!.map(j => j.characterId)).toEqual(['chr_a'])
     })
 
     it('makes a map of an older file at the level its kind becomes, and adds the file\'s own biomes first', async () => {

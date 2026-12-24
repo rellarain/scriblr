@@ -1,4 +1,6 @@
-import type { CharacterDoc, CharacterLibrary, CharacterProfile, CharacterRelationship, CharacterState, CreatorLook, OutlineNode, RelationshipKind } from '../../../../api/types'
+import type { CharacterDoc, CharacterLibrary, CharacterProfile, CharacterRelationship, CharacterState, CreatorLook, OutlineNode, RelationshipKind, TimeMoment } from '../../../../api/types'
+import { hasMoment } from '../../../../lib/calendar'
+import { inTimeOrder, lastAt, pointIdOf, whenAt } from '../storyTime'
 import { CHARACTER_MAX_STATES } from '../../../../api/types'
 import { buildChildIndex } from '../outlineTree'
 import { lookOf, lookOfPortrait } from './creator/look'
@@ -20,7 +22,17 @@ export function nextId(list: Array<{ id: string }>, prefix: string): string {
 }
 
 // ---- where in the book ----
-export interface StoryPoint { id: string; kind: 'chapter' | 'scene'; title: string; label: string; index: number }
+// ST10: `moments` are its times (a scene's own; a chapter's own and its scenes'), so a point has the time storyTime.ts orders things by.
+export interface StoryPoint { id: string; kind: 'chapter' | 'scene'; title: string; label: string; index: number; moments?: TimeMoment[] }
+
+// A scene's time, or a chapter's own times and its scenes' (ST10).
+function momentsUnder(index: Map<string | null, OutlineNode[]>, n: OutlineNode): TimeMoment[] {
+  if (n.kind === 'scene') return hasMoment(n.time) ? [n.time] : []
+  const out: TimeMoment[] = (n.times ?? []).filter(hasMoment)
+  const down = (id: string) => { for (const k of index.get(id) ?? []) { if (k.kind === 'scene' && hasMoment(k.time)) out.push(k.time); down(k.id) } }
+  down(n.id)
+  return out
+}
 
 // The chapters and scenes of the outline in book order, each with a label that says where it is ("Book One > Chapter 2 > Arrival").
 export function storyPoints(nodes: OutlineNode[]): StoryPoint[] {
@@ -29,7 +41,7 @@ export function storyPoints(nodes: OutlineNode[]): StoryPoint[] {
   const walk = (parentId: string | null, trail: string[]) => {
     for (const n of index.get(parentId) ?? []) {
       const title = n.title.trim() || (n.kind === 'scene' ? 'Untitled scene' : `Untitled ${n.kind}`)
-      if (n.kind === 'chapter' || n.kind === 'scene') out.push({ id: n.id, kind: n.kind, title, label: [...trail, title].join(' > '), index: out.length })
+      if (n.kind === 'chapter' || n.kind === 'scene') out.push({ id: n.id, kind: n.kind, title, label: [...trail, title].join(' > '), index: out.length, moments: momentsUnder(index, n) })
       walk(n.id, n.kind === 'book' || n.kind === 'series' || n.kind === 'arc' || n.kind === 'chapter' ? [...trail, title] : trail)
     }
   }
@@ -37,25 +49,15 @@ export function storyPoints(nodes: OutlineNode[]): StoryPoint[] {
   return out
 }
 
-const indexOf = (points: StoryPoint[], id: string) => points.findIndex(p => p.id === id)
-
-// The states in book order (one whose point is gone from the outline sorts last).
+// The states in order (by time where they have one, else the story's; one whose point is gone from the outline sorts last).
 export function statesInOrder(states: CharacterState[], points: StoryPoint[]): CharacterState[] {
-  const at = (s: CharacterState) => { const i = indexOf(points, s.at); return i < 0 ? Number.MAX_SAFE_INTEGER : i }
-  return states.map((s, i) => ({ s, i })).sort((a, b) => at(a.s) - at(b.s) || a.i - b.i).map(x => x.s)
+  return inTimeOrder(points, states, s => s)
 }
 
-// What is true at a point: the last state that starts at or before it (a state carries forward until the next one). Null before the first.
+// What is true at a point (a chapter, a scene or a moment): the last state that starts at or before it (a state carries forward until the next one).
+// Null before the first.
 export function stateAt(states: CharacterState[], points: StoryPoint[], pointId: string): CharacterState | null {
-  const here = indexOf(points, pointId)
-  if (here < 0) return null
-  let found: CharacterState | null = null
-  let foundAt = -1
-  for (const s of states) {
-    const i = indexOf(points, s.at)
-    if (i >= 0 && i <= here && i >= foundAt) { found = s; foundAt = i }
-  }
-  return found
+  return lastAt(points, states, s => s, pointId)
 }
 
 // How a relationship reads at a point: its label and note after the last change at or before it (or its own, before any change).
@@ -63,12 +65,8 @@ export function relationshipAt(rel: CharacterRelationship, points: StoryPoint[],
   let label = rel.label
   let note = rel.description
   if (pointId) {
-    const here = indexOf(points, pointId)
-    let at = -1
-    for (const c of rel.changes) {
-      const i = indexOf(points, c.at)
-      if (i >= 0 && i <= here && i >= at) { at = i; label = c.label || label; note = c.note || note }
-    }
+    const last = lastAt(points, rel.changes, c => c, pointId)
+    if (last) { label = last.label || label; note = last.note || note }
   }
   return { label, note }
 }
@@ -82,21 +80,13 @@ export function stateLook(s: CharacterState): CreatorLook | null {
 // How the character looks at a point: the look of the last state at or before it that holds one (a look holds until the next), else their look from the start (`from` is
 // null). No point (an empty id): their look from the start.
 export function lookAtPoint(doc: Pick<CharacterDoc, 'states' | 'creatorLook' | 'portrait'>, points: StoryPoint[], pointId: string): { look: CreatorLook; from: CharacterState | null } {
-  const here = pointId ? indexOf(points, pointId) : -1
-  let from: CharacterState | null = null
-  let fromAt = -1
-  if (here >= 0) {
-    for (const s of doc.states) {
-      const i = indexOf(points, s.at)
-      if (i >= 0 && i <= here && i >= fromAt && stateLook(s)) { from = s; fromAt = i }
-    }
-  }
+  const from = pointId ? lastAt(points, doc.states, s => s, pointId, s => !!stateLook(s)) : null
   return { look: (from && stateLook(from)) ?? lookOf(doc), from }
 }
 
 // A new state at a point (nothing in it yet).
 export const newState = (states: CharacterState[], at: string): CharacterState => ({
-  id: nextId(states, 's'), at, storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: null, creatorLook: null,
+  id: nextId(states, 's'), ...whenAt(at), storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: null, creatorLook: null,
 })
 
 // Change the look at a point: from the start (no point), the character's own look; at a point, the look of the state there (the one whose look is shown, else the first
@@ -104,7 +94,7 @@ export const newState = (states: CharacterState[], at: string): CharacterState =
 export function withLookAt(doc: CharacterDoc, points: StoryPoint[], pointId: string, change: (look: CreatorLook) => CreatorLook): CharacterDoc {
   if (!pointId) return { ...doc, creatorLook: change(lookOf(doc)) }
   const { look, from } = lookAtPoint(doc, points, pointId)
-  const target = from && from.at === pointId ? from : doc.states.find(s => s.at === pointId)
+  const target = from && pointIdOf(from) === pointId ? from : doc.states.find(s => pointIdOf(s) === pointId)
   if (target) return { ...doc, states: doc.states.map(s => (s.id === target.id ? { ...s, creatorLook: change(stateLook(s) ?? look) } : s)) }
   if (doc.states.length >= CHARACTER_MAX_STATES) return doc
   return { ...doc, states: [...doc.states, { ...newState(doc.states, pointId), creatorLook: change(look) }] }

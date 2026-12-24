@@ -17,6 +17,7 @@ import type { CreatorCrop } from './creator/render'
 import { tileCropOf, tileLook } from './creator/tiles'
 import { PortraitCard, roleAge } from './PortraitCard'
 import { lookAtPoint, withLookAt, type StoryPoint } from './story'
+import { PointSelect } from '../PointSelect'
 
 // Project > Characters > Look: the character creator (C3). Beside the cast, the stage: the point of the story the look is at (from the start, or a chapter or scene),
 // the whole figure as the look draws it, the portrait cropped from it on the character's tile, their inventory then (from the Items library; a list, not drawn on the
@@ -96,10 +97,7 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
         <div className="charRow charCreatorBar">
           <label className="charField charCreatorAt">
             <span className="charLabel">Look at</span>
-            <select className="charSelect" aria-label="Look at" value={at} onChange={e => { setCopied(false); onAt(e.target.value) }}>
-              <option value="">From the start</option>
-              {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
+            <PointSelect className="charSelect" label="Look at" value={at} points={points} none="From the start" onChange={id => { setCopied(false); onAt(id) }} />
           </label>
           <button
             type="button" className="charIconBtn charDice" aria-label="Roll a new look" title="Roll a new look: a face, hair, colours and clothes at random (the age and the tile stay)"

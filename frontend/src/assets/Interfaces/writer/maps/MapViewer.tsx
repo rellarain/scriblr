@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { MapDoc, MapShape } from '../../../../api/types'
+import type { MapDoc, MapOpening, MapOpeningState, MapShape } from '../../../../api/types'
 import { FitIcon, ZoomInIcon, ZoomOutIcon } from '../../../icons'
 import type { BiomeIndex } from './mapBiomes'
 import { drawMap } from './mapRender'
@@ -37,7 +37,7 @@ const POPUP_W = 260
 
 // The map read, not changed (Scrollable mode, ST4): the wheel zooms, a drag pans, pointing at a place shows its popup beside it, a click opens it and a
 // right-click opens its details (on the map itself, the map's own). Shapes that are not places are quiet.
-export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null, onOpenMap, mapTitle, ghost = null, below = null, water = false, heights = false }: {
+export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null, onOpenMap, mapTitle, ghost = null, below = null, water = false, heights = false, openingState }: {
   doc: MapDoc
   biomes: BiomeIndex
   places: ViewerPlace[]
@@ -58,6 +58,8 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   water?: boolean
   // ST8: the Heights view (the contours and spot heights with their heights).
   heights?: boolean
+  // ST10: each door, window or arch as it is at the moment the map is shown at.
+  openingState?: (o: MapOpening) => MapOpeningState
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const canvas = useRef<HTMLCanvasElement | null>(null)
@@ -165,14 +167,14 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
 
   // Draw: the map as it is, then each place's outline in its colour (stronger where a scene is set), the places inside it faint.
   const frame = useRef(0)
-  const latest = useRef({ doc, biomes, places, hover, size, inherited, ghost, below, water, heights })
-  latest.current = { doc, biomes, places, hover, size, inherited, ghost, below, water, heights }
+  const latest = useRef({ doc, biomes, places, hover, size, inherited, ghost, below, water, heights, openingState })
+  latest.current = { doc, biomes, places, hover, size, inherited, ghost, below, water, heights, openingState }
   const draw = useCallback(() => {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
       const el = canvas.current
-      const { doc, biomes, places, hover, size, inherited, ghost, below, water, heights } = latest.current
+      const { doc, biomes, places, hover, size, inherited, ghost, below, water, heights, openingState } = latest.current
       const ctx = el?.getContext('2d')
       if (!el || !ctx || !size) return
       const dpr = window.devicePixelRatio || 1
@@ -180,7 +182,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
       drawMap(ctx, {
         width: size.width, height: size.height, dpr, view: v, draft: doc, biomes, showGrid: false, ink, selected: null, selectedNode: null,
-        pending: null, measure: null, legend: null, inherited, ghost, below, water, heights: heights && mapHeightRange(doc) > 0,
+        pending: null, measure: null, legend: null, inherited, ghost, below, water, heights: heights && mapHeightRange(doc) > 0, openingState,
       })
       // A place's colour is CSS of the theme (its variables), read as the page draws it.
       const colours = new Map<string, string>()
@@ -217,7 +219,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       ctx.restore()
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited, ghost, below, water, heights])
+  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited, ghost, below, water, heights, openingState])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   useEffect(() => {

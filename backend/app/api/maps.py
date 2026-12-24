@@ -16,7 +16,6 @@ from ..storage.schema import (
     MAP_MAX_PER_PROJECT,
     MAP_MAX_PLACE_MAPS,
     MAP_MAX_SIDE,
-    MAP_MAX_VERSIONS,
     METRES_PER_FOOT,
     MapBase,
     MapBiome,
@@ -297,6 +296,8 @@ def put_map(project_id: str, map_id: str, body: MapDoc, root: Path = Depends(get
             shape.outlineOf = outlines[shape.id].outlineOf if shape.id in outlines else None
         sent = {s.id for s in body.shapes}
         body.shapes.extend(s for s in before.shapes if s.outlineOf and s.id not in sent)
+        # A place's span is its outline's Built and Gone (ST10): changed through the place, not by a save.
+        setting_places.keep_span_changes(before, body)
         if body.versionOf:
             body.parentId = None
         if body.parentId is not None and (body.parentId not in parents or _is_inside(parents, body.parentId, map_id) or store.load_map(root, project_id, body.parentId).versionOf):
@@ -321,32 +322,4 @@ def delete_map(project_id: str, map_id: str, root: Path = Depends(get_storage_ro
     store.delete_map(root, project_id, map_id)
 
 
-class VersionCreate(BaseModel):
-    title: str = Field(default="", max_length=120)
-    # The outline chapter or scene from which the new version is the one that is true.
-    appliesFrom: Optional[str] = Field(default=None, max_length=80)
-
-
-@router.post("/{map_id}/versions", response_model=MapDoc, status_code=201)
-def create_version(project_id: str, map_id: str, body: VersionCreate, root: Path = Depends(get_storage_root)) -> MapDoc:
-    """Make a version of a map as it is now (a copy: cells, symbols, lines, journeys), to change for a later point of the story. A version of a version is a version of the first map."""
-    with store.transaction(root, project_id):
-        source = store.load_map(root, project_id, map_id)
-        base_id = source.versionOf or source.id
-        siblings = [m for m in store.list_maps(root, project_id) if m.versionOf == base_id]
-        if len(siblings) >= MAP_MAX_VERSIONS:
-            raise HTTPException(status_code=422, detail=f"a map has at most {MAP_MAX_VERSIONS} versions")
-        if len(store.map_parents(root, project_id)) >= MAP_MAX_PER_PROJECT:
-            raise HTTPException(status_code=422, detail=f"a project holds at most {MAP_MAX_PER_PROJECT} maps")
-        base = source if source.id == base_id else store.load_map(root, project_id, base_id)
-        doc = source.model_copy(deep=True)
-        doc.id = store.new_id("map")
-        doc.title = (body.title.strip() or f"{base.title}, later")[:120]
-        doc.versionOf = base_id
-        doc.appliesFrom = body.appliesFrom.strip() if body.appliesFrom and body.appliesFrom.strip() else None
-        doc.parentId = None
-        doc.order = max((m.order for m in siblings), default=-1) + 1
-        doc.reader = doc.reader.model_copy(update={"published": False})
-        doc.updatedAt = utcnow()
-        store.save_map(root, project_id, doc)
-    return doc
+# (ST10: versions are gone: a map's shapes keep their changes at points of the story and moments; map_versions.py folded the old ones in.)

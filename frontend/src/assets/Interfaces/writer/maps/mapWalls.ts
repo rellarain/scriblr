@@ -3,6 +3,7 @@ import type { StoryPoint } from '../characters/story'
 import { insideShape } from './mapOutline'
 import { holdsOpenings, isRoom, pieceLengths } from './mapOpenings'
 import { bezierAt, isClosed, segmentsOf, type Segment } from './mapShapes'
+import { isAt, lastAt, whenAt } from '../storyTime'
 
 // Walls (ST6; setting-timeline-v1.md, The shape builder: Walls, Doors and windows), pure. A room is a closed shape whose edges are its walls (`wall`: what
 // they are built of, how high and how thick); a wall line is a line drawn in the wall style (its thickness is its width); a thick wall shape is a closed
@@ -49,28 +50,17 @@ export const isGap = (o: Pick<MapOpening, 'kind'>, state: MapOpeningState): bool
 export function openingStateAt(o: Pick<MapOpening, 'state' | 'changes'>, points: StoryPoint[], at: string): MapOpeningState {
   const start = o.state ?? 'closed'
   if (!at || !o.changes?.length) return start
-  const order = new Map(points.map(p => [p.id, p.index]))
-  const here = order.get(at)
-  if (here === undefined) return start
-  let state = start
-  for (const c of [...o.changes].filter(c => order.has(c.at)).sort((a, b) => order.get(a.at)! - order.get(b.at)!)) {
-    if (order.get(c.at)! > here) break
-    state = c.state
-  }
-  return state
+  return lastAt(points, o.changes, c => c, at)?.state ?? start
 }
 
 // An opening's state set from a point on ('' = from the start): a change there replaced, or a new one; the same state as before the point takes the change away.
 export function setStateFrom(o: MapOpening, points: StoryPoint[], at: string, state: MapOpeningState, makeId: () => string): MapOpening {
   if (!at) return { ...o, state }
-  const others = (o.changes ?? []).filter(c => c.at !== at)
-  const before = openingStateAt({ state: o.state, changes: others }, points, previousPoint(points, at))
-  const changes = before === state ? others : [...others, { id: o.changes?.find(c => c.at === at)?.id ?? makeId(), at, state }]
+  const others = (o.changes ?? []).filter(c => !isAt(c, at))
+  // (Without its own change there, the state at the point is the one before it.)
+  const before = openingStateAt({ state: o.state, changes: others }, points, at)
+  const changes = before === state ? others : [...others, { id: o.changes?.find(c => isAt(c, at))?.id ?? makeId(), ...whenAt(at), state }]
   return { ...o, changes }
-}
-const previousPoint = (points: StoryPoint[], at: string): string => {
-  const i = points.findIndex(p => p.id === at)
-  return i > 0 ? points[i - 1].id : ''
 }
 
 // ---- where openings are ----

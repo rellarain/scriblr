@@ -4,65 +4,10 @@ import { newMap } from '../../../../designSystem/mockMaps'
 import type { StoryPoint } from '../characters/story'
 import { JOURNEY_COLOURS, addJourney, addStop, colourOf, editStop, journeysOf, moveStop, orderStops, removeJourney, removeStop, setJourneyColour, stopNear, whereAt } from './mapJourneys'
 import { MapHistory, draftOf, mapRows, setAppliesFrom, summaryOf } from './mapModel'
-import { appliesLabel, baseIdOf, familyOf, isVersion, versionAt, versionsOf } from './mapVersions'
 
 const point = (id: string, index: number): StoryPoint => ({ id, kind: 'chapter', title: `Chapter ${index + 1}`, label: `Book > Chapter ${index + 1}`, index })
 const POINTS = ['c1', 'c2', 'c3', 'c4'].map(point)
 const summary = (id: string, over: Partial<MapSummary> = {}): MapSummary => ({ id, title: id, kind: 'town', level: 'local', parentId: null, order: 0, width: 4, height: 4, updatedAt: '', ...over })
-
-describe('versions of a map', () => {
-  const maps = [
-    summary('base'), summary('v1', { versionOf: 'base', appliesFrom: 'c2', order: 0 }), summary('v2', { versionOf: 'base', appliesFrom: 'c4', order: 1 }),
-    summary('loose', { versionOf: 'base', appliesFrom: null, order: 2 }), summary('other'),
-  ]
-
-  it('knows the first map of a version, and the versions in the order they were made', () => {
-    expect(isVersion(maps[1])).toBe(true)
-    expect(isVersion(maps[0])).toBe(false)
-    expect(baseIdOf(maps, 'v2')).toBe('base')
-    expect(baseIdOf(maps, 'base')).toBe('base')
-    expect(versionsOf(maps, 'base').map(m => m.id)).toEqual(['v1', 'v2', 'loose'])
-    expect(familyOf(maps, 'v1').map(m => m.id)).toEqual(['base', 'v1', 'v2', 'loose'])
-    expect(familyOf(maps, 'other').map(m => m.id)).toEqual(['other'])
-  })
-
-  it('chooses the version that is true at a point: the last one at or before it, else the first map', () => {
-    expect(versionAt(maps, 'base', POINTS, 'c1')).toBe('base')
-    expect(versionAt(maps, 'base', POINTS, 'c2')).toBe('v1')
-    expect(versionAt(maps, 'v2', POINTS, 'c3')).toBe('v1')
-    expect(versionAt(maps, 'base', POINTS, 'c4')).toBe('v2')
-    expect(versionAt(maps, 'base', POINTS, 'nowhere')).toBe('base')
-  })
-
-  it('never chooses a version that is not placed, or whose point is gone from the outline', () => {
-    const gone = [...maps, summary('v3', { versionOf: 'base', appliesFrom: 'deleted', order: 3 })]
-    expect(versionAt(gone, 'base', POINTS, 'c4')).toBe('v2')
-    expect(versionAt(maps, 'base', [], 'c2')).toBe('base')
-  })
-
-  it('says where each begins to be true', () => {
-    expect(appliesLabel(maps[0], POINTS)).toBe('from the start')
-    expect(appliesLabel(maps[1], POINTS)).toBe('from Chapter 2')
-    expect(appliesLabel(maps[3], POINTS)).toBe('not placed yet')
-    expect(appliesLabel(summary('x', { versionOf: 'base', appliesFrom: 'deleted' }), POINTS)).toBe('from a part of the book that is gone')
-  })
-
-  it('are not in the tree of maps inside maps', () => {
-    expect(mapRows(maps).map(r => r.map.id)).toEqual(['base', 'other'])
-  })
-
-  it('keep what they are of in the summary, and a version is placed with one undoable change', () => {
-    const doc = { ...newMap('v', { title: 'Later' }, 0), versionOf: 'base', appliesFrom: null }
-    expect(summaryOf(doc)).toMatchObject({ versionOf: 'base', appliesFrom: null })
-    const draft = draftOf(doc)
-    expect(setAppliesFrom(draft, null)).toBeNull()
-    const made = setAppliesFrom(draft, 'c3')!
-    expect(made.draft.appliesFrom).toBe('c3')
-    const history = new MapHistory()
-    history.push(made.edit)
-    expect(history.canUndo).toBe(true)
-  })
-})
 
 describe('journeys', () => {
   const draft = draftOf(newMap('m', { title: 'World', width: 10, height: 10 }, 0))

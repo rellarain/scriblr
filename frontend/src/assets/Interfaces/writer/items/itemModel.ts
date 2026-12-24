@@ -1,6 +1,9 @@
 import type { ItemDoc, ItemHolding, ItemKind, ItemState } from '../../../../api/types'
 import { ITEM_KINDS } from '../../../../api/types'
 import type { StoryPoint } from '../characters/story'
+import type { TimeMoment } from '../../../../api/types'
+import { hasMoment } from '../../../../lib/calendar'
+import { FROM_START, atOrBefore, compareSpots, placed, pointIdOf, pointSpot, spotOf, type Spot } from '../storyTime'
 
 // Pure helpers for the item library: the holdings of an item in book order, who has it at a point of the story, what a holder has, what is inside what, and how an item is
 // at a point. A holding starts at a chapter or scene of the outline (empty: from the start of the story) and lasts until the next one, the way a character's states do.
@@ -17,16 +20,17 @@ export function kindName(kinds: ItemKind[], id: string): string {
 }
 
 // Where a holding (or a state) sits in the book: the start of the story before everything, one whose point is gone from the outline after everything.
-const position = (h: { at: string }, points: StoryPoint[]): number => {
-  if (h.at === '') return -1
-  const i = points.findIndex(p => p.id === h.at)
-  return i < 0 ? Number.MAX_SAFE_INTEGER : i
-}
-// The place of a point (null: the end of the story); -2 for a point that is gone.
-const placeOf = (pointId: string | null, points: StoryPoint[]): number => (pointId === null ? Number.MAX_SAFE_INTEGER - 1 : points.findIndex(p => p.id === pointId))
+// Where a holding or a state is (ST10: at a chapter, a scene or a moment; at none of them, from the start of the story).
+type Kept = { at: string; time?: TimeMoment | null }
+const fromStart = (h: Kept): boolean => h.at === '' && !hasMoment(h.time)
+const spotOfKept = (h: Kept, points: StoryPoint[]): Spot => (fromStart(h) ? FROM_START : spotOf(points, h))
+// A point asked about (null: the end of the story); nowhere for one that is gone.
+const END: Spot = { t: Infinity, s: Infinity }
+const placeOf = (pointId: string | null, points: StoryPoint[]): Spot => (pointId === null ? END : pointSpot(points, pointId))
+const reached = (h: Kept, points: StoryPoint[], here: Spot): boolean => { const sp = spotOfKept(h, points); return placed(sp) && atOrBefore(sp, here) === true }
 
-function inOrder<T extends { at: string }>(list: T[], points: StoryPoint[]): T[] {
-  return list.map((x, i) => ({ x, i })).sort((a, b) => position(a.x, points) - position(b.x, points) || a.i - b.i).map(e => e.x)
+function inOrder<T extends Kept>(list: T[], points: StoryPoint[]): T[] {
+  return list.map((x, i) => ({ x, i, sp: spotOfKept(x, points) })).sort((a, b) => compareSpots(points, a.sp, b.sp) || a.i - b.i).map(e => e.x)
 }
 
 // The holdings in book order (equal places keep the order they were written in).
@@ -42,9 +46,9 @@ export function statesInOrder(item: ItemDoc, points: StoryPoint[]): ItemState[] 
 // The last holding that starts at or before a point (the end of the story when `pointId` is null, leaving out holdings whose point is gone). Null when nobody has said.
 export function holderAt(item: ItemDoc, points: StoryPoint[], pointId: string | null): ItemHolding | null {
   const here = placeOf(pointId, points)
-  if (here < 0) return null
+  if (!placed(here)) return null
   let found: ItemHolding | null = null
-  for (const h of holdingsInOrder(item, points)) if (position(h, points) <= here) found = h
+  for (const h of holdingsInOrder(item, points)) if (reached(h, points, here)) found = h
   return found
 }
 
@@ -57,9 +61,9 @@ export function holdingsAt(item: ItemDoc, points: StoryPoint[], pointId: string 
     return h ? [h] : []
   }
   const here = placeOf(pointId, points)
-  if (here < 0) return []
+  if (!placed(here)) return []
   const last = new Map<string, ItemHolding>()
-  for (const h of holdingsInOrder(item, points)) if (position(h, points) <= here) { last.delete(keyOf(h)); last.set(keyOf(h), h) }
+  for (const h of holdingsInOrder(item, points)) if (reached(h, points, here)) { last.delete(keyOf(h)); last.set(keyOf(h), h) }
   return [...last.values()].filter(h => h.amount !== 0)
 }
 
@@ -75,7 +79,7 @@ export function wornAt(items: ItemDoc[], holder: string, points: StoryPoint[], p
   const tied = items.filter(i => i.wornAs)
   const held = (i: ItemDoc) => (pointId
     ? holdingsAt(i, points, pointId).some(h => h.holders.includes(holder))
-    : (i.counted ? i.holdings.filter(h => h.at === '' && h.amount !== 0) : i.holdings.filter(h => h.at === '').slice(-1)).some(h => h.holders.includes(holder)))
+    : (i.counted ? i.holdings.filter(h => fromStart(h) && h.amount !== 0) : i.holdings.filter(fromStart).slice(-1)).some(h => h.holders.includes(holder)))
   return tied.map(i => ({ item: i, part: i.wornAs as string, held: held(i), colour: (pointId ? lookAt(i, points, pointId).colour : i.color) || '' }))
 }
 
@@ -147,7 +151,7 @@ export function itemsEverHeldBy(items: ItemDoc[], holder: string, points: StoryP
   for (const item of items) {
     const mine = holdingsInOrder(item, points).find(h => h.holders.includes(holder) && h.amount !== 0)
     if (!mine) continue
-    out.push({ item, from: mine.at === '' ? null : mine.at, now: holdingsAt(item, points, null).some(h => h.holders.includes(holder)) })
+    out.push({ item, from: fromStart(mine) ? null : pointIdOf(mine), now: holdingsAt(item, points, null).some(h => h.holders.includes(holder)) })
   }
   return out
 }
@@ -155,9 +159,9 @@ export function itemsEverHeldBy(items: ItemDoc[], holder: string, points: StoryP
 // How the item is at a point: the last state that has started (null: none has).
 export function stateAt(item: ItemDoc, points: StoryPoint[], pointId: string | null): ItemState | null {
   const here = placeOf(pointId, points)
-  if (here < 0) return null
+  if (!placed(here)) return null
   let found: ItemState | null = null
-  for (const s of statesInOrder(item, points)) if (position(s, points) <= here) found = s
+  for (const s of statesInOrder(item, points)) if (reached(s, points, here)) found = s
   return found
 }
 
@@ -168,11 +172,13 @@ export function lookAt(item: ItemDoc, points: StoryPoint[], pointId: string | nu
 }
 
 // The next point after the last holding's (for a new holding or state: the item moves on from where the last one was).
-export function nextPointAfter(item: ItemDoc, points: StoryPoint[], list: Array<{ at: string }> = item.holdings): string {
-  const known = inOrder(list, points).filter(h => position(h, points) !== Number.MAX_SAFE_INTEGER)
+export function nextPointAfter(item: ItemDoc, points: StoryPoint[], list: Kept[] = item.holdings): string {
+  const known = inOrder(list, points).filter(h => placed(spotOfKept(h, points)))
   const last = known[known.length - 1]
-  if (!last) return ''
-  const i = position(last, points)
+  if (!last || fromStart(last)) return last ? points[0]?.id ?? '' : ''
+  // (One at a moment: the next is at that moment too, to change.)
+  if (hasMoment(last.time)) return pointIdOf(last)
+  const i = points.findIndex(p => p.id === last.at)
   return points[i + 1]?.id ?? points[points.length - 1]?.id ?? ''
 }
 

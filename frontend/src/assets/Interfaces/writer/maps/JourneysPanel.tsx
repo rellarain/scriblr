@@ -6,6 +6,8 @@ import { ColourInput, CommitText, Field } from './MapFields'
 import { JOURNEY_COLOURS, addJourney, colourOf, editStop, journeysOf, removeJourney, removeStop, setJourneyColour } from './mapJourneys'
 import type { MapDraft } from './mapModel'
 import type { Maps } from './useMaps'
+import { PointSelect } from '../PointSelect'
+import { pointIdOf, whenPatch } from '../storyTime'
 
 export interface JourneyState {
   // The chosen journey (null = none), whether the paths are drawn, the point of the story the markers show (none = no markers) and the point new stops are from.
@@ -34,11 +36,7 @@ export function JourneysPanel({ m, draft, points, cast, state, onState, onTool }
   const chosenIndex = chosen ? journeys.indexOf(chosen) : -1
   const free = cast.filter(c => !journeys.some(j => j.characterId === c.id))
   const pointSelect = (label: string, value: string, onChange: (id: string) => void) => (
-    <select className="mapSelect" aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">Not placed yet</option>
-      {value !== '' && !points.some(p => p.id === value) && <option value={value}>A part of the book that is gone</option>}
-      {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-    </select>
+    <PointSelect className="mapSelect" label={label} value={value} points={points} none="Not placed yet" gone="A part of the book that is gone" onChange={onChange} />
   )
 
   function add(characterId: string) {
@@ -94,7 +92,7 @@ export function JourneysPanel({ m, draft, points, cast, state, onState, onTool }
               <li key={s.id} className="mapStop">
                 <span className="mapStopNo" aria-hidden="true">{i + 1}</span>
                 <div className="mapStopBody">
-                  {pointSelect(`Stop ${i + 1} is from`, s.at, id => m.apply(editStop(draft, chosen.id, s.id, { at: id }, points)))}
+                  {pointSelect(`Stop ${i + 1} is from`, pointIdOf(s), id => m.apply(editStop(draft, chosen.id, s.id, whenPatch(id), points)))}
                   <CommitText label={`Note on stop ${i + 1}`} value={s.note} max={200} onCommit={note => m.apply(editStop(draft, chosen.id, s.id, { note }, points))} />
                 </div>
                 <button type="button" className="mapIconBtn" aria-label={`Remove stop ${i + 1}`} title="Remove this stop" onClick={() => m.apply(removeStop(draft, chosen.id, s.id))}><CloseIcon size={14} /></button>
@@ -113,10 +111,7 @@ export function JourneysPanel({ m, draft, points, cast, state, onState, onTool }
       )}
       <label className="mapCheck"><input type="checkbox" checked={state.showPaths} onChange={e => onState({ showPaths: e.target.checked })} />Show the paths</label>
       <Field label="Where everyone is at">
-        <select className="mapSelect" aria-label="Where everyone is at" value={state.atPoint} onChange={e => onState({ atPoint: e.target.value })}>
-          <option value="">No point chosen</option>
-          {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
+        <PointSelect className="mapSelect" label="Where everyone is at" value={state.atPoint} points={points} none="No point chosen" onChange={id => onState({ atPoint: id })} />
       </Field>
       <p className="mapHint">Journeys are for you: readers never see them.</p>
     </section>

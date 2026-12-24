@@ -143,6 +143,8 @@ export interface PlotNode {
   // ST9: a plotpoint's own time (a Time field's answer is a plotpoint with one), and a plotline's or a place's span.
   time?: TimeMoment | null
   span?: TimeSpan | null
+  // ST10: on the Timeline element, its eras.
+  eras?: TimeEra[] | null
   flag: NodeFlag | null
   // Category and subcategory only: the colour hue, 0-360 (null = the theme's hue for a
   // category, its category's hue for a subcategory).
@@ -246,6 +248,9 @@ export interface TimeAnchor { system: string; at: Record<string, number>; equals
 export interface TimeMoment { system: string; values: Record<string, number> }
 // ST9: a plotline's or a place's span.
 export interface TimeSpan { start?: TimeMoment | null; end?: TimeMoment | null }
+// ST10: an era on the Timeline (a reign, a war): a named span in one calendar, a band over every lane; eras may overlap.
+export interface TimeEra { id: string; name: string; start: TimeMoment; end?: TimeMoment | null; hue?: number | null }
+export const TIMELINE_MAX_ERAS = 60
 
 // How a project's scenes structure their Time (see backend TimeSystem).
 // A time system's link to another (SL7): its largest unit's value `at` is the other's largest unit's value `equals`, one step for one step.
@@ -696,14 +701,16 @@ export interface MapTravel { cart?: number | null; horse?: number | null; ship?:
 // A change of a place at a point of the story (`at`, an outline chapter or scene): built there (not there before), changed (`points`, its shape from then on;
 // none = as before), ruined or gone; with a few words ("the fire").
 export type MapPlaceState = 'built' | 'changed' | 'ruined' | 'gone'
-export interface MapPlaceChange { id: string; at: string; state: MapPlaceState; note: string; points: MapShapePoint[] }
+// ST10: at a point of the story (`at`, an outline chapter or scene; '' when at a moment) or at a moment (`time`, which wins). A place's span is its outline's
+// changes `span-start` and `span-end` (kept by the server from the place).
+export interface MapPlaceChange { id: string; at: string; state: MapPlaceState; note: string; points: MapShapePoint[]; time?: TimeMoment | null }
 // A door, a window or an arch in a wall: on piece `seg` (from point `seg` to the next), its middle `t` along it (0-1), `width` cells wide; a door swings to
 // one side of the wall or (`flip`) the other.
 // ST6: also a gate or a secret door, on a room's edge too; its state from the start of the story and its changes from points of the story on (Timeline
 // moments in ST10), and the map it opens (a cellar, another building).
 export type MapOpeningKind = 'door' | 'window' | 'arch' | 'gate' | 'secret'
 export type MapOpeningState = 'open' | 'closed' | 'locked' | 'bricked'
-export interface MapOpeningChange { id: string; at: string; state: MapOpeningState }
+export interface MapOpeningChange { id: string; at: string; state: MapOpeningState; time?: TimeMoment | null }
 export interface MapOpening {
   id: string; seg: number; t: number; width: number; kind: MapOpeningKind; flip: boolean
   state?: MapOpeningState; changes?: MapOpeningChange[]; mapId?: string | null
@@ -797,12 +804,14 @@ export interface MapDoc {
   appliesFrom?: string | null
   // The paths of characters over the map.
   journeys?: MapJourney[]
+  // ST10: what an upgrade did to the map (its versions folded into its shapes' changes), shown until it is closed.
+  notice?: string
   updatedAt: string
   // A floor of a building (a map inside an architectural map); none = not a floor.
   floor?: MapFloor | null
 }
 // Where a character is from a point of the story (an outline chapter or scene, `at`; '' = not placed yet), in cells.
-export interface MapJourneyStop { id: string; x: number; y: number; at: string; note: string }
+export interface MapJourneyStop { id: string; x: number; y: number; at: string; note: string; time?: TimeMoment | null }
 export interface MapJourney { id: string; characterId: string; color: string | null; stops: MapJourneyStop[] }
 export const MAP_MAX_JOURNEYS = 40
 export const MAP_MAX_STOPS = 200
@@ -870,19 +879,22 @@ export type RelationshipKind = 'family' | 'friend' | 'ally' | 'rival' | 'enemy' 
 // For a family link: who the other character is to this one.
 export type FamilyRole = 'parent' | 'child' | 'spouse' | 'sibling'
 // How a relationship changes at a point of the story (`at` is an outline chapter or scene).
-export interface RelationshipChange { id: string; at: string; label: string; note: string }
+export interface RelationshipChange { id: string; at: string; label: string; note: string; time?: TimeMoment | null }
 export interface CharacterRelationship { id: string; targetId: string; kind: RelationshipKind; family: FamilyRole | null; label: string; description: string; changes: RelationshipChange[] }
 // What is true of the character from a point of the story until the next state.
 export interface CharacterState {
   id: string; at: string; storyTime: string; mood: string; goal: string; where: string; note: string; inventory: string[]
+  // ST10: at a moment instead of its point (`at` '' then).
+  time?: TimeMoment | null
   // The oldest look captured with the state (no longer shown), and an older captured portrait (read as the look it becomes).
   snapshot?: LegacyLook | null
   portrait?: LegacyPortrait | null
   // How the character looks from this point, in the character creator (a copy of the look; none = not captured).
   creatorLook?: CreatorLook | null
 }
-export interface ArcStage { id: string; name: string; note: string; at: string | null }
-export interface LifeEvent { id: string; when: string; title: string; note: string }
+export interface ArcStage { id: string; name: string; note: string; at: string | null; time?: TimeMoment | null }
+// `when` is the words from before ST10; `time` its moment.
+export interface LifeEvent { id: string; when: string; title: string; note: string; time?: TimeMoment | null }
 export interface CharacterDoc {
   schemaVersion: number; id: string; name: string; order: number; portrait?: LegacyPortrait
   // How the character looks, made in the character creator (none until it is made: it starts from the portrait).
@@ -906,10 +918,10 @@ export const ITEM_MAX_AMOUNT = 1_000_000
 export interface ItemKind { id: string; name: string }
 // Who has an item from a point of the story: `holders` are one or more characters ("char:<id>", together), or one place ("place:<mapId>/<symbolId>"), or one other item it
 // is inside ("item:<id>"); none is nobody known. `at` is an outline chapter or scene (empty: from the start). A counted item says how many in `amount`.
-export interface ItemHolding { id: string; holders: string[]; at: string; note: string; amount: number | null }
+export interface ItemHolding { id: string; holders: string[]; at: string; note: string; amount: number | null; time?: TimeMoment | null }
 // How an item is from a point of the story on (broken, mended): a few words and, if wanted, a colour.
 // How an item is from a point on: a few words, and if wanted a colour and a picture of its own (an item picture of the creator's library; empty or missing: the item's).
-export interface ItemState { id: string; at: string; text: string; color: string; picture?: string }
+export interface ItemState { id: string; at: string; text: string; color: string; picture?: string; time?: TimeMoment | null }
 export interface ItemDoc {
   schemaVersion: number; id: string; name: string; order: number; kind: string; description: string; notes: string
   // Its colour, "#rrggbb", or empty (its picture's own colour, or none).

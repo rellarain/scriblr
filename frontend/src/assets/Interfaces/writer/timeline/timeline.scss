@@ -1,0 +1,89 @@
+// The Timeline element's views (Setting and Timeline ST10; timeline/): the lanes, the eras, the filters, a moment, and the moments under the Timeline in
+// the plot tree. On a shelf's own fills (bookcase.scss): its ink, the stripe colours for what is on the lanes (3:1 on the inner fill for every hue, as a
+// card's stripe), the accent colour for an era with the accent's own ink.
+
+.wr .bk {
+  .tlPane { gap: 10px; }
+  .tlLanes { display: flex; flex-direction: column; gap: 8px; min-width: 0; .bkSeg { flex-wrap: wrap; max-width: 100%; } }
+
+  // ---- the filters
+  .tlFilters {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    select { width: auto; max-width: 170px; min-height: 26px; padding: 2px 6px; font-size: var(--text-small); }
+  }
+  button.tlGroup {
+    display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 24px; padding: 2px 8px;
+    &::before { content: ''; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+    &[aria-pressed='true'] { outline: 2px solid var(--bk-ring); outline-offset: -2px; }
+  }
+
+  // ---- the line: a row for the eras, then the lanes, scrolling sideways together
+  .tlScroll { position: relative; overflow-x: auto; overflow-y: hidden; background: var(--bk-inner); }
+  .tlTrack { position: relative; min-width: 100%; }
+  .tlEras {
+    position: relative; cursor: crosshair; touch-action: none; user-select: none;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  }
+  .tlEra {
+    position: absolute; top: 4px; bottom: 4px; z-index: 1; display: flex; align-items: stretch; overflow: hidden;
+    color: var(--on-accent); background: var(--c); border-radius: var(--radius-button); font-size: var(--text-small); font-weight: 700; line-height: 22px;
+    &--ghost { background: color-mix(in srgb, currentColor 22%, transparent); outline: 1px dashed currentColor; outline-offset: -1px; }
+  }
+  .tlErasHint { position: sticky; left: 8px; display: inline-block; padding: 0 8px; font-size: var(--text-small); line-height: 30px; opacity: 0.88; pointer-events: none; }
+  .tlEraName { flex: 1 1 auto; min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tlEdge { flex: 0 0 6px; cursor: ew-resize; &:hover { background: color-mix(in srgb, currentColor 35%, transparent); } }
+  // An era's band, down every lane.
+  .tlBand {
+    position: absolute; bottom: 0; pointer-events: none;
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+    border-inline: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  }
+
+  .tlLane { position: relative; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+  .tlLaneName {
+    position: sticky; left: 0; z-index: 3; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px;
+    font-size: var(--text-small); font-weight: 700; background: var(--bk-inner);
+    .bkIcon { width: 22px; height: 22px; }
+  }
+  .tlTick {
+    position: absolute; top: 0; bottom: 0; border-left: 1px solid color-mix(in srgb, currentColor 14%, transparent); pointer-events: none;
+    span { position: absolute; top: 4px; left: 3px; font-size: 11px; line-height: 14px; white-space: nowrap; opacity: 0.88; }
+    &--major { border-left-color: color-mix(in srgb, currentColor 36%, transparent); span { font-weight: 700; opacity: 1; } }
+  }
+  // Something at a moment: a dot (those at one place stacked up the lane), with a ring of the lane's ground; a span: a bar.
+  .tlDot {
+    position: absolute; z-index: 2; width: 10px; height: 10px; padding: 0; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 2px var(--bk-inner);
+    &::after { content: ''; position: absolute; inset: -4px; }
+    &:hover, &:focus-visible { outline: 2px solid var(--bk-ring); outline-offset: 1px; }
+    &--on { outline: 2px solid var(--bk-ring); outline-offset: 1px; transform: scale(1.25); }
+  }
+  .tlBar {
+    position: absolute; z-index: 2; height: 7px; padding: 0; border-radius: 4px; background: var(--dot); box-shadow: 0 0 0 1px var(--bk-inner);
+    &::after { content: ''; position: absolute; inset: -4px 0; }
+    &:hover, &:focus-visible { outline: 2px solid var(--bk-ring); outline-offset: 1px; }
+  }
+
+  // ---- the eras, listed in time order
+  .tlEraList { display: flex; flex-direction: column; gap: 4px; }
+  .tlEraRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 6px; background: var(--bk-inner); }
+  input.tlEraNameField { flex: 1 1 120px; width: auto; }
+  .tlHue { flex: 0 0 64px; width: 64px; accent-color: var(--c); }
+
+  // ---- a moment
+  .tlMoment { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--bk-inner); }
+  .tlMomentTitle { margin: 0; font-size: 15px; line-height: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .tlMomentList {
+    display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none;
+    li { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .bkLab { flex: 0 0 104px; }
+  }
+  .tlMomentItem { min-width: 0; padding: 2px 0; text-align: left; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
+
+  // ---- the moments under the Timeline in the plot tree
+  .bkPRow--time { background: var(--bk-inner); .bkPName { font-weight: 700; } }
+  .bkPRow--moment .bkPName { font-size: var(--text-small); }
+  .bkPNote { padding: 4px 0 4px 24px; font-size: var(--text-small); }
+
+  // The Outline's Timeline: the way to the Timeline element.
+  .bkTimelineLink { margin-left: auto; }
+}

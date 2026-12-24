@@ -6,6 +6,8 @@ import { PlusIcon, TrashIcon } from '../../../icons'
 import { TextField } from './CharFields'
 import { KIND_NAMES, familyTree, nextId, relationshipAt, webLinks, type StoryPoint } from './story'
 import type { Characters } from './useCharacters'
+import { PointSelect } from '../PointSelect'
+import { pointIdOf, whenPatch } from '../storyTime'
 
 const KINDS = Object.keys(KIND_NAMES) as RelationshipKind[]
 const FAMILY: Array<{ id: FamilyRole; name: string }> = [{ id: 'parent', name: 'is their parent' }, { id: 'child', name: 'is their child' }, { id: 'spouse', name: 'is their spouse' }, { id: 'sibling', name: 'is their sibling' }]
@@ -58,10 +60,7 @@ export function RelationshipsSection({ projectId, c, doc, points }: { projectId:
         {points.length > 0 && doc.relationships.length > 0 && (
           <div className="charRow">
             <span className="charLabel">As it stands at</span>
-            <select className="charSelect charSelect--auto" aria-label="Read the relationships as they stand at" value={at} onChange={e => setAt(e.target.value)}>
-              <option value="">The start</option>
-              {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
+            <PointSelect className="charSelect charSelect--auto" label="Read the relationships as they stand at" value={at} points={points} none="The start" onChange={setAt} />
           </div>
         )}
         <ul className="charList2">
@@ -91,10 +90,7 @@ export function RelationshipsSection({ projectId, c, doc, points }: { projectId:
                   <div className="charChanges">
                     {r.changes.map((x, i) => (
                       <div key={x.id} className="charRow">
-                        <select className="charSelect charSelect--auto" aria-label={`Where change ${i + 1} happens`} value={x.at} onChange={e => setChange(r, x.id, { at: e.target.value })}>
-                          <option value="">Pick a chapter or scene</option>
-                          {points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-                        </select>
+                        <PointSelect className="charSelect charSelect--auto" label={`Where change ${i + 1} happens`} value={pointIdOf(x)} points={points} none="Pick a chapter or scene" onChange={id => setChange(r, x.id, whenPatch(id))} />
                         <TextField label={`New label of change ${i + 1}`} value={x.label} max={60} onChange={v => setChange(r, x.id, { label: v })} />
                         <TextField label={`Note of change ${i + 1}`} value={x.note} max={500} onChange={v => setChange(r, x.id, { note: v })} />
                         <button type="button" className="charIconBtn" aria-label={`Remove change ${i + 1}`} title="Remove this change" onClick={() => setRel(r.id, { changes: r.changes.filter(y => y.id !== x.id) }, 'changes')}><TrashIcon size={16} /></button>

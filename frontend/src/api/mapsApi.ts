@@ -43,6 +43,3 @@ export function makePlaceOfShape(projectId: string, mapId: string, shapeId: stri
 }
 
 // A version of a map as it is now, to change for a later point of the story (`appliesFrom` is an outline chapter or scene).
-export function createMapVersion(projectId: string, mapId: string, body: { title?: string; appliesFrom?: string | null }): Promise<MapDoc> {
-  return api.post<MapDoc>(`${base(projectId)}/${encodeURIComponent(mapId)}/versions`, body)
-}

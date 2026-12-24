@@ -10,6 +10,7 @@ import { ItemPicture } from './ItemPicture'
 import { openItem } from './openItem'
 import { useItemWorld } from './useItemWorld'
 import './items.scss'
+import { PointSelect } from '../PointSelect'
 
 // A character's inventory at a point of the story (the last scene they are tagged in, to start with): what they have then, alone or with others, and what is inside it. Each
 // item can be handed over from that point as one action: given (to characters, or a share of a counted item), dropped at the scene's place, lost (nobody known) or put
@@ -57,10 +58,7 @@ export function Inventory({ projectId, characterId, outline, start }: { projectI
   return (
     <section className="itemCarried itemInventory" aria-label="Inventory">
       <h4 className="itemCarriedTitle"><BagIcon size={14} />Inventory</h4>
-      <select className="charSelect" aria-label="Inventory at" value={at} onChange={e => { setChosen(e.target.value); setForm(null); actions.clear() }}>
-        <option value="">At the end of the story</option>
-        {world.points.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-      </select>
+      <PointSelect className="charSelect" label="Inventory at" value={at} points={world.points} none="At the end of the story" onChange={id => { setChosen(id); setForm(null); actions.clear() }} />
       {held.length === 0 && <p className="charHint">{pointId ? `${name} has nothing at ${pointName}.` : `${name} has nothing at the end of the story.`}</p>}
       <ul className="itemCarriedList">
         {held.map(item => {
