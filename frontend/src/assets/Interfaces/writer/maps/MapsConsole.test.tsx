@@ -149,7 +149,7 @@ describe('the Maps console', () => {
     expect(lastPut(backend).base).toEqual({ biome: 'plain', height: 120 })
   })
 
-  it('places a biome area in the chosen biome on the biomes layer (no pen: a biome picks Place a shape), and edits its biome and height', async () => {
+  it('places a biome area in the chosen biome on the biomes layer (no pen: a biome picks Place a shape), and edits its biome (ST8: no height of its own)', async () => {
     const user = userEvent.setup()
     const backend = await open()
     const canvas = await screen.findByRole('img', { name: /Known World/ })
@@ -160,15 +160,13 @@ describe('the Maps console', () => {
     click(canvas, 3, 3)
     const chosen = () => within(screen.getByRole('region', { name: 'Chosen biome area' }))
     expect(chosen().getByRole('combobox', { name: 'Biome of the area' })).toHaveValue('desert')
-    await user.selectOptions(chosen().getByRole('combobox', { name: 'What the area does to the height' }), 'raise')
-    const height = chosen().getByRole('spinbutton', { name: 'Height in metres' })
-    await user.clear(height)
-    await user.type(height, '1500')
-    await user.tab()
+    // The land's heights are contours and spot heights now: an area has none of its own.
+    expect(chosen().queryByRole('combobox', { name: 'What the area does to the height' })).not.toBeInTheDocument()
+    await user.selectOptions(chosen().getByRole('combobox', { name: 'Biome of the area' }), 'forest')
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
     const [area] = lastPut(backend).shapes
-    expect(area).toMatchObject({ type: 'biome', layerId: 'terrain', biome: 'desert', heightMode: 'raise', height: 1500 })
+    expect(area).toMatchObject({ type: 'biome', layerId: 'terrain', biome: 'forest', heightMode: 'none' })
     // A circle, the template to begin with: eight smooth points, four cells across.
     expect(area.points).toHaveLength(8)
   })
@@ -712,17 +710,33 @@ describe('the Maps console', () => {
     expect(entrance.points.map(q => [q.x, q.y])).toEqual([[3, 5], [3, 3.9], [4, 3], [5, 3.9], [5, 5]])
   })
 
-  // ST7: the land of the world map raised into a hill (lifted out of the sea), and a hollow in a flat plain.
+  // ST7: the land of the world map raised into a hill (lifted out of the sea), and a hollow in a flat plain; ST8: drawn with contours and a spot height.
   const corner = (x: number, y: number) => ({ x, y, smooth: false, hx: null, hy: null })
   const rect = (x0: number, y0: number, x1: number, y1: number) => [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)]
   const area = (id: string, points: MapShape['points'], over: Partial<MapShape>): MapShape => ({
     id, layerId: 'terrain', type: 'biome', points, style: 'solid', color: null, width: 0.25, fill: null, opacity: 1, pattern: 'solid', biome: null, heightMode: 'none', height: 0, name: '', mapIds: [], ...over,
   })
-  const hill = () => world({ shapes: [area('bio_hill', rect(0, 0, 6, 6), { biome: 'grassland', heightMode: 'raise', height: 2000, profile: 'hill' })] })
-  const hollow = () => world({ shapes: [
-    area('bio_plain', rect(0, 0, 8, 6), { biome: 'grassland', heightMode: 'set', height: 1000 }),
-    area('bio_bowl', rect(2.5, 1.5, 5.5, 4.5), { heightMode: 'lower', height: 400, profile: 'hill' }),
+  const hill = () => world({ shapes: [
+    area('bio_hill', rect(0, 0, 6, 6), { biome: 'grassland' }),
+    area('cnt_1', rect(0.5, 0.5, 5.5, 5.5), { contour: { height: 500 } }),
+    area('cnt_2', rect(1.5, 1.5, 4.5, 4.5), { contour: { height: 1000 } }),
+    area('spt_1', rect(2.9, 2.9, 3.1, 3.1), { contour: { height: 2000, spot: true } }),
   ] })
+  const hollow = () => world({ base: { biome: 'grassland', height: 1000 }, shapes: [
+    area('cnt_1', rect(2.5, 1.5, 5.5, 4.5), { contour: { height: 800 } }),
+    area('cnt_2', rect(3.3, 2.3, 4.7, 3.7), { contour: { height: 600 } }),
+  ] })
+
+  it('turns the old heights of a map into contours and spot heights when it is opened, and saves it (ST8)', async () => {
+    const old = world({ shapes: [area('bio_hill', rect(0, 0, 6, 6), { biome: 'grassland', heightMode: 'raise', height: 2000, profile: 'hill' })] })
+    const backend = await open([old])
+    expect(await screen.findByText(/The heights of this map's areas are now \d+ contours? and \d+ spot heights?, a step of 500 m apart/)).toBeInTheDocument()
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    const shapes = lastPut(backend).shapes
+    expect(shapes.find(s => s.id === 'bio_hill')).toMatchObject({ biome: 'grassland', heightMode: 'none', height: 0 })
+    expect(shapes.filter(s => s.contour && !s.contour.spot).length).toBeGreaterThan(0)
+    expect(shapes.every(s => !s.contour || (s.biome === null && s.layerId === 'terrain'))).toBe(true)
+  })
 
   it('runs a river downhill from the source clicked, as a river that widens to its mouth (ST7)', async () => {
     const user = userEvent.setup()
@@ -758,7 +772,8 @@ describe('the Maps console', () => {
     await user.click(screen.getByRole('button', { name: 'Fill a hollow with a lake' }))
     click(canvas, 4, 3)
     const level = await screen.findByRole('spinbutton', { name: 'Level of the water, in metres' })
-    expect(Number((level as HTMLInputElement).value)).toBeGreaterThan(990)
+    // To its brim: above the contour round the hollow.
+    expect(Number((level as HTMLInputElement).value)).toBeGreaterThan(800)
     fireEvent.change(level, { target: { value: '800' } })
     fireEvent.blur(level)
     await user.click(save())
@@ -1209,30 +1224,44 @@ describe('the Maps console', () => {
     expect(shapes(backend)).toHaveLength(1)
   })
 
-  it('gives a chosen biome area a profile and a slope, and new areas the height settings of the Biomes panel', async () => {
+  it('draws contours a step above the one round them (or below), and spot heights at the height of the land (ST8)', async () => {
     const user = userEvent.setup()
     const backend = await open()
     const canvas = await screen.findByRole('img', { name: /Known World/ })
-    const biomes = within(screen.getByRole('region', { name: 'Biomes' }))
-    await user.selectOptions(biomes.getByRole('combobox', { name: 'What a new area does to the height' }), 'raise')
-    const amount = biomes.getByRole('spinbutton', { name: 'Height of a new area in metres' })
-    await user.clear(amount)
-    await user.type(amount, '900')
-    await user.tab()
-    await user.click(within(biomes.getByRole('group', { name: 'Profile of the height' })).getByRole('button', { name: 'Peak' }))
-    expect(biomes.queryByRole('spinbutton', { name: /slope reaches/ })).not.toBeInTheDocument()
-    await user.click(biomes.getByRole('button', { name: 'Place with Rocky' }))
-    click(canvas, 3, 3)
-    const chosen = within(screen.getByRole('region', { name: 'Chosen biome area' }))
-    expect(within(chosen.getByRole('group', { name: 'Profile of the height' })).getByRole('button', { name: 'Peak' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(within(chosen.getByRole('group', { name: 'Profile of the height' })).getByRole('button', { name: 'Hill' }))
-    const slope = chosen.getByRole('spinbutton', { name: 'How far in from the edge the slope reaches, in cells' })
-    await user.clear(slope)
-    await user.type(slope, '2.5')
+    const tools = within(screen.getByRole('toolbar', { name: 'Map tools' }))
+    expect(within(screen.getByRole('region', { name: 'Biomes' })).queryByRole('combobox', { name: 'What a new area does to the height' })).not.toBeInTheDocument()
+    // A planetary map steps 500 m from one contour to the next; on the sea (3,000 m deep) the first is a step above it.
+    expect(within(screen.getByRole('region', { name: 'Heights' })).getByRole('spinbutton', { name: /step between one contour and the next/ })).toHaveValue(500)
+    await user.click(tools.getByRole('button', { name: 'Draw a contour' }))
+    for (const [x, y] of [[1, 1], [7, 1], [7, 5], [1, 5]] as const) pointer(canvas, 'pointerdown', at(x, y))
+    // A click on its first point closes it.
+    pointer(canvas, 'pointerdown', at(1, 1))
+    expect(await screen.findByRole('region', { name: 'Chosen contour' })).toHaveTextContent('Contour at -2,500 m')
+    // One drawn inside it is a step higher.
+    await user.click(tools.getByRole('button', { name: 'Draw a contour' }))
+    for (const [x, y] of [[3, 2], [5, 2], [5, 4], [3, 4]] as const) pointer(canvas, 'pointerdown', at(x, y))
+    fireEvent.keyDown(canvas, { key: 'Enter' })
+    const chosen = () => within(screen.getByRole('region', { name: 'Chosen contour' }))
+    await waitFor(() => expect(chosen().getByRole('spinbutton', { name: 'Height of the contour in metres' })).toHaveValue(-2000))
+    expect(chosen().getByText(/Inside the contour at -2,500 m/)).toBeInTheDocument()
+    // A step below the one round it: a hollow.
+    await user.click(within(chosen().getByRole('group', { name: 'Step from the contour round it' })).getByRole('button', { name: 'A step below' }))
+    await waitFor(() => expect(chosen().getByRole('spinbutton', { name: 'Height of the contour in metres' })).toHaveValue(-3000))
+    await user.click(tools.getByRole('button', { name: 'Place a spot height' }))
+    pointer(canvas, 'pointerdown', at(6.2, 4.2))
+    const spot = within(await screen.findByRole('region', { name: 'Chosen spot height' }))
+    const name = spot.getByRole('textbox', { name: /Name of the spot height/ })
+    await user.type(name, 'Kesh Rise')
     await user.tab()
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).shapes[0]).toMatchObject({ biome: 'rocky', heightMode: 'raise', height: 900, profile: 'hill', slope: 2.5 })
+    const [outer, inner, sp] = lastPut(backend).shapes
+    expect(outer).toMatchObject({ type: 'biome', layerId: 'terrain', biome: null, contour: { height: -2500 } })
+    expect(inner).toMatchObject({ biome: null, contour: { height: -3000 } })
+    expect(sp).toMatchObject({ biome: null, name: 'Kesh Rise', contour: { spot: true } })
+    // At the height of the land where it was put: between the outer contour and the sea.
+    expect(sp.contour!.height).toBeGreaterThan(-3000)
+    expect(sp.contour!.height).toBeLessThanOrEqual(-2500)
   })
 
   it('sets the height range of the map and turns contour lines and relief on, and goes back to the level\'s range', async () => {

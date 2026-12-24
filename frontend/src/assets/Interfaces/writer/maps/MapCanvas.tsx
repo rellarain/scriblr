@@ -21,10 +21,10 @@ import { moveStop, stopNear } from './mapJourneys'
 
 // Only a line is drawn point by point (M1): a biome area or a region is a shape placed with the Place a shape tool and reshaped by its points.
 // The Plan a route tool (M4) draws a line too, from one place to another.
-export type MapTool = 'select' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'route' | 'measure' | 'hand' | 'journey' | 'river' | 'lake'
-type DrawTool = 'line'
-// The tools that draw a line point by point (ST7: the River tool too, when a river is drawn by hand rather than run downhill).
-const drawsShape = (tool: MapTool, riverByHand = false): boolean => tool === 'line' || tool === 'route' || (tool === 'river' && riverByHand)
+export type MapTool = 'select' | 'shape' | 'orbit' | 'opening' | 'label' | 'line' | 'route' | 'measure' | 'hand' | 'journey' | 'river' | 'lake' | 'contour' | 'spot'
+type DrawTool = 'line' | 'contour'
+// The tools that draw a line point by point (ST7: the River tool too, when a river is drawn by hand rather than run downhill; ST8: a contour, closed).
+const drawsShape = (tool: MapTool, riverByHand = false): boolean => tool === 'line' || tool === 'route' || tool === 'contour' || (tool === 'river' && riverByHand)
 
 export interface MapCanvasProps {
   draft: MapDraft
@@ -101,6 +101,11 @@ export interface MapCanvasProps {
   onWaterClick?: (tool: 'river' | 'lake', x: number, y: number) => void
   // The Water view: arrows along the rivers, the lakes' levels.
   water?: boolean
+  // ST8: the contours and spot heights shown (and picked); a click of the Spot height tool hands over the point (cells); the Measure tool's path as it is
+  // (with the pointer's point), for the height profile.
+  heights?: boolean
+  onSpot?: (x: number, y: number) => void
+  onMeasurePath?: (points: Array<[number, number]>) => void
 }
 
 const FALLBACK_SIZE = { width: 800, height: 520 }
@@ -207,6 +212,11 @@ export default function MapCanvas(p: MapCanvasProps) {
   const measured = measure.length > 0 ? measureText(pathLength(measureCursor ? [...measure, measureCursor] : measure), draft.cellSize, draft.unit, draft.pace) : null
   const onMeasure = p.onMeasure
   useEffect(() => { onMeasure(p.tool === 'measure' ? measured : null) }, [measured, p.tool, onMeasure])
+  // ST8: the path itself (with the pointer's point on it), for the height profile under the map.
+  const onMeasurePath = p.onMeasurePath
+  useEffect(() => {
+    onMeasurePath?.(p.tool === 'measure' && measure.length > 0 ? (measureCursor ? [...measure, measureCursor] : measure) : [])
+  }, [measure, measureCursor, p.tool, onMeasurePath])
 
   // Draw. (A frame at a time: many pointer moves in one frame draw once. The frame reads the size as it is when it runs: a frame asked for before the
   // canvas had its size would otherwise draw nothing, and keep the later ask from drawing.)
@@ -224,7 +234,7 @@ export default function MapCanvas(p: MapCanvasProps) {
       const ctx = el.getContext('2d')
       if (!ctx) return
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
-      const pendingType = drawsShape(d.tool, d.riverByHand) ? 'line' as const : null
+      const pendingType = drawsShape(d.tool, d.riverByHand) ? (d.tool === 'contour' ? 'region' as const : 'line' as const) : null
       drawMap(ctx, {
         width: size.width, height: size.height, dpr: window.devicePixelRatio || 1, view: viewRef.current, draft: d.draft, biomes: d.biomes,
         showGrid: d.showGrid, ink, selected: d.selected, selectedNode: nodeRef.current, journeys: d.journeys, itemCounts: d.itemCounts,
@@ -234,13 +244,13 @@ export default function MapCanvas(p: MapCanvasProps) {
           : null,
         legend: d.draft.legend ? legendEntries(d.draft, d.biomes, d.nations) : null, nations: d.nations,
         transformBox: d.tool === 'select' && !d.picking && !d.welding,
-        inherited: d.inherited, outlineEdge: d.outlineEdge, openingState: d.openingState, ghost: d.ghost, below: d.below, water: d.water,
+        inherited: d.inherited, outlineEdge: d.outlineEdge, openingState: d.openingState, ghost: d.ghost, below: d.below, water: d.water, heights: d.heights,
         preview: d.tool === 'shape' && placingRef.current && d.previewShape ? d.previewShape(boxFrom(placingRef.current.from, placingRef.current.to, placingRef.current.square), placingRef.current.square)
           : d.tool === 'orbit' && placingRef.current ? orbitPreview(placingRef.current.from, placingRef.current.to) : null,
       })
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, p.picking, p.welding, p.inherited, p.outlineEdge, p.openingState, p.ghost, p.below, p.water, p.riverByHand, hover, node, pending, cursor, measure, measureCursor, placing])
+  useEffect(() => { draw() }, [draw, size, p.nations, view, draft, p.biomes, p.biome, p.showGrid, p.tool, p.selected, p.pen, p.journeys, p.itemCounts, p.picking, p.welding, p.inherited, p.outlineEdge, p.openingState, p.ghost, p.below, p.water, p.heights, p.riverByHand, hover, node, pending, cursor, measure, measureCursor, placing])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   // The wheel zooms at the pointer (a listener of its own: React's wheel handler cannot stop the page scrolling).
@@ -274,6 +284,8 @@ export default function MapCanvas(p: MapCanvasProps) {
     return clampIn(boxFor(id), x, y)
   }
   const drawingWall = () => building && p.tool === 'line' && p.pen.style === 'wall'
+  // ST8: how near a contour's line or a spot height's point a click picks it (only while they are shown).
+  const heightsReach = () => (p.heights ? GRAB_PX / view.zoom : null)
 
   const chosenShape = (): MapShape | null => {
     const ref = latest.current.selected
@@ -349,10 +361,10 @@ export default function MapCanvas(p: MapCanvasProps) {
   }
 
   function finishDrawing() {
-    const type: DrawTool = 'line'
+    const type: DrawTool = p.tool === 'contour' ? 'contour' : 'line'
     const points = pending
     setPending([]); setCursor(null)
-    if (points.length >= MIN_POINTS[type] && !p.onFinishShape(type, points)) p.onBlocked()
+    if (points.length >= (type === 'contour' ? 3 : MIN_POINTS.line) && !p.onFinishShape(type, points)) p.onBlocked()
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -438,7 +450,7 @@ export default function MapCanvas(p: MapCanvasProps) {
           return
         }
       }
-      const hit = hitItem(draft, fx, fy)
+      const hit = hitItem(draft, fx, fy, 0.3, heightsReach())
       p.onSelect(hit)
       if (hit?.kind === 'shape') {
         setNode(null)
@@ -469,8 +481,18 @@ export default function MapCanvas(p: MapCanvasProps) {
       if (cell) p.onWaterClick?.(p.tool, fx, fy)
       return
     }
+    // ST8: a spot height where it is clicked.
+    if (p.tool === 'spot') {
+      if (cell) p.onSpot?.(...snapPoint(fx, fy, e.altKey))
+      return
+    }
     if (drawsShape(p.tool, p.riverByHand)) {
       if (!cell) return
+      // ST8: a contour is closed by a click on its first point.
+      if (p.tool === 'contour' && pending.length >= 3) {
+        const [sx, sy] = screenOf(pending[0][0], pending[0][1])
+        if (Math.hypot(px - sx, py - sy) <= GRAB_PX) { finishDrawing(); return }
+      }
       const at = shapePoint(fx, fy, e.altKey, drawingWall())
       const last = pending[pending.length - 1]
       // (A double-click is two presses in one place: the second is not another point.)
@@ -629,7 +651,7 @@ export default function MapCanvas(p: MapCanvasProps) {
     const grab = shape ? grabbed(shape, px, py) : null
     if (shape && grab?.kind === 'node') { const i = changeShape(toggleSmooth(shape, grab.i), grab.i); setNode(i); return }
     const [fx, fy] = placeOf(px, py)
-    const hit = hitItem(draft, fx, fy)
+    const hit = hitItem(draft, fx, fy, 0.3, heightsReach())
     if (hit?.kind === 'shape') p.onSelect(hit)
     // Nothing of its own there: what it takes from the map above (a line, a place beside it, its outline). A line is found as wide as it is drawn (a
     // road's verges, a canyon's rims), and a little more.

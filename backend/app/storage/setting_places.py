@@ -511,7 +511,7 @@ def _named_places_to_maps(maps: dict[str, MapDoc], new_id: NewId) -> set[str]:
         if not own_map(doc):
             continue
         for shape in doc.shapes:
-            if not shape.name.strip() or shape.type == "line" or shape.outlineOf:
+            if not shape.name.strip() or shape.type == "line" or shape.outlineOf or shape.contour is not None:
                 continue
             inside = next((i for i in shape.mapIds if own_map(maps.get(i)) and maps[i].parentId == doc.id
                            and not any(s.outlineOf == i for d in maps.values() for s in d.shapes)), None)

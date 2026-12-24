@@ -17,6 +17,7 @@ import { drawLineName, drawRivers } from './mapDrawWater'
 import { drawCrossings } from './mapDrawRoads'
 import { crossingsOf, isRoad } from './mapRoads'
 import { formatHeight } from './mapUnits'
+import { drawHeights } from './mapDrawHeights'
 
 // Drawing a map on a canvas: the land (the base biome, then the biome shapes in their order, each in its biome's colour; then the shading of the heights
 // over it, lighter where it is higher and darker where it is lower, with relief and contour lines when the map has them on), then the layers above it in
@@ -82,6 +83,8 @@ export interface RenderOptions {
   below?: MapShape[] | null
   // ST7: the Water view: arrows along the rivers the way they flow, and the lakes' levels by their names.
   water?: boolean
+  // ST8: the Heights view (or a contour or spot height being drawn or chosen): the contours and spot heights with their heights, those from above fainter.
+  heights?: boolean
   outlineEdge?: boolean
 }
 
@@ -360,7 +363,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
   const lineName = (sh: MapShape) => drawLineName(ctx, sh.name ?? '', sh, view, theme, { river: isRiver(sh), width: sh.width * view.zoom * (isRoad(sh) && sh.style === 'road' ? 2.4 : 1) })
   for (const sh of inh?.lines ?? []) if (sh.name && meets(boundsOf(sh), visible)) lineName(sh)
   for (const sh of draft.shapes) {
-    if (!shownLayers.has(sh.layerId) || !meets(boundsOf(sh), visible)) continue
+    if (!shownLayers.has(sh.layerId) || !meets(boundsOf(sh), visible) || sh.contour) continue
     if (sh.type === 'line') { if (sh.name && !isUp(sh.id)) lineName(sh); continue }
     const level = o.water && sh.lake ? `water at ${formatHeight(sh.lake.level, draft.units)}` : ''
     if (!sh.name && !level) continue
@@ -368,6 +371,10 @@ export function drawMap(ctx: CanvasRenderingContext2D, o: RenderOptions) {
     // A marker's name is under it (its picture stays clear); an area's at its middle.
     if (sh.style === 'halo') drawPlaceName(ctx, text, sh, view, theme)
     else drawAreaName(ctx, text, flatten(sh), view, theme)
+  }
+  if (o.heights) {
+    const seen = (sh: MapShape) => !!sh.contour && meets(boundsOf(sh), visible)
+    drawHeights(ctx, draft.shapes.filter(sh => seen(sh) && shownLayers.has(sh.layerId) && !isUp(sh.id)), inh?.ground.filter(seen) ?? [], view, theme, draft.units)
   }
   ctx.restore()
   // The outline from above, as the map's edge or, unlocked, as a shape on the canvas: past the map's own squares too.

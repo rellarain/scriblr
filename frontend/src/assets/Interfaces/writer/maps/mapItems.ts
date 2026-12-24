@@ -17,6 +17,7 @@ import { refineLine } from './mapInherit'
 import { isRiver, joinEnd } from './mapRivers'
 import { fitRing } from './mapGenerate'
 import type { Basin, Downhill } from './mapWater'
+import { spotAt, spotPoints } from './mapContours'
 
 // The things on a map: biome shapes (the land, on the biomes layer), labels (text) and shapes (lines, regions and markers, mapShapes.ts), each on a layer
 // of its kind (markers, the castles and trees and doors placed from the Markers library, on a markers layer above the regions). All pure: placing, moving,
@@ -229,6 +230,27 @@ export function addWay(draft: MapDraft, way: MapWay, box: Rect, target: string |
     id, layerId, type: 'region', points: wayPoints(way, box), style: 'solid', color: null, width: 0.08, fill: WAY_FILL[way], opacity: 1, pattern: 'solid',
     kind: `way:${way}`, name: '', mapIds: target ? [target] : [],
   }
+  return { change: change(draft, { shapes: [...draft.shapes, shape] }), id }
+}
+
+// ---- elevation (ST8) ----
+
+// A contour drawn point by point (in cells), at a height, on the land; none when the land is hidden or locked, or the map is full.
+export function addContour(draft: MapDraft, points: Array<[number, number]>, height: number, makeId: MakeId = randomId): { change: NonNullable<Change>; id: string } | null {
+  const layerId = layerFor(draft, { type: 'biome', style: 'solid' })
+  if (!layerId || full(draft, { type: 'biome', style: 'solid' }) || points.length < 3 || points.length > MAX_POINTS) return null
+  const id = freshId('cnt', placeIds(draft), makeId)
+  const shape: MapShape = { ...makeBiomeShape(id, layerId, points.map(([x, y]) => held(draft, x, y)), null, false), contour: { height: clamp(height, -HEIGHT_LIMIT, HEIGHT_LIMIT) } }
+  return { change: change(draft, { shapes: [...draft.shapes, shape] }), id }
+}
+
+// A spot height at a point (in cells), at a height: a little diamond round the point, on the land.
+export function addSpot(draft: MapDraft, x: number, y: number, height: number, makeId: MakeId = randomId): { change: NonNullable<Change>; id: string } | null {
+  const layerId = layerFor(draft, { type: 'biome', style: 'solid' })
+  if (!layerId || full(draft, { type: 'biome', style: 'solid' })) return null
+  const [px, py] = held(draft, x, y)
+  const id = freshId('spt', placeIds(draft), makeId)
+  const shape: MapShape = { ...makeBiomeShape(id, layerId, spotPoints(px, py), null, false), contour: { height: clamp(height, -HEIGHT_LIMIT, HEIGHT_LIMIT), spot: true } }
   return { change: change(draft, { shapes: [...draft.shapes, shape] }), id }
 }
 
@@ -447,7 +469,8 @@ export const showsPoints = (shape: MapShape, zoom: number) => !isMarker(shape) |
 // ---- places ----
 
 // A region, marker or biome shape with a name is a place: a scene can happen there, and the maps in `mapIds` open from it.
-export const isPlace = (s: { name?: string; type?: MapShapeType }) => !!s.name && s.type !== 'line'
+// (ST8: a contour or a spot height is not a place, though a spot height can have a name.)
+export const isPlace = (s: { name?: string; type?: MapShapeType; contour?: MapShape['contour'] }) => !!s.name && s.type !== 'line' && !s.contour
 export const placeKey = (mapId: string, placeId: string) => `${mapId}/${placeId}`
 
 export interface MapPlaceItem { ref: ItemRef; name: string; mapIds: string[] }
@@ -461,7 +484,7 @@ export function placesOf(draft: Pick<MapDraft, 'shapes'>): MapPlaceItem[] {
 export function placeOf(draft: MapDraft, ref: ItemRef): { name: string; mapIds: string[] } | null {
   if (ref.kind === 'shape') {
     const s = draft.shapes.find(x => x.id === ref.id)
-    return s && s.type !== 'line' ? { name: s.name ?? '', mapIds: s.mapIds ?? [] } : null
+    return s && s.type !== 'line' && !s.contour ? { name: s.name ?? '', mapIds: s.mapIds ?? [] } : null
   }
   return null
 }
@@ -516,14 +539,24 @@ export function removeItem(draft: MapDraft, ref: ItemRef): Change {
 
 // The topmost item at a point (in cells): layers from the top down, each layer's later items first. A hidden or locked layer cannot be picked from.
 // A small thing is given a little room, so it can be hit with the pointer. A biome shape is hit inside its outline (the land under the pointer).
-export function hitItem(draft: MapDraft, x: number, y: number, slack = 0.3): ItemRef | null {
+// ST8: contours and spot heights are picked only while they are shown (`heightsReach`, how near in cells: a contour by its line, so the land inside it can
+// still be picked; a spot height by its point).
+export function hitItem(draft: MapDraft, x: number, y: number, slack = 0.3, heightsReach: number | null = null): ItemRef | null {
   for (let i = draft.layers.length - 1; i >= 0; i -= 1) {
     const layer = draft.layers[i]
     if (!layer.visible || layer.locked) continue
     if (layer.kind === 'terrain') {
+      if (heightsReach !== null) {
+        for (let n = draft.shapes.length - 1; n >= 0; n -= 1) {
+          const sh = draft.shapes[n]
+          if (!sh.contour || sh.layerId !== layer.id) continue
+          const near = sh.contour.spot ? Math.hypot(spotAt(sh).x - x, spotAt(sh).y - y) : nearestOnShape(sh, x, y)?.dist ?? Infinity
+          if (near <= heightsReach) return { kind: 'shape', id: sh.id }
+        }
+      }
       for (let n = draft.shapes.length - 1; n >= 0; n -= 1) {
         const sh = draft.shapes[n]
-        if (sh.type === 'biome' && sh.layerId === layer.id && hitShape(sh, x, y, 0)) return { kind: 'shape', id: sh.id }
+        if (sh.type === 'biome' && !sh.contour && sh.layerId === layer.id && hitShape(sh, x, y, 0)) return { kind: 'shape', id: sh.id }
       }
     } else if (layer.kind === 'shapes' || layer.kind === 'symbols') {
       for (let n = draft.shapes.length - 1; n >= 0; n -= 1) {

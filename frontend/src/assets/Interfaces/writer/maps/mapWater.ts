@@ -119,7 +119,8 @@ class Filler {
   private seen: Int32Array
   readonly parent: Int32Array
   private stamp = 0
-  constructor(private grid: HeightGrid) {
+  // ST8: how much lower than the water a sample has to be to be a rim it spills over (the land smoothed between contours is level only to a hair).
+  constructor(private grid: HeightGrid, private hair = 0) {
     this.seen = new Int32Array(grid.w * grid.h)
     this.parent = new Int32Array(grid.w * grid.h)
   }
@@ -139,10 +140,10 @@ class Filler {
       const [hc, c] = heap.pop()
       if (c !== start) {
         // Lower than the water: it spills over the rim there. Water or a river: it spills into it, risen to it if it is higher.
-        if (hc < level) return { cells, level, outlet: c, rim: parent[c] }
+        if (hc < level - this.hair) return { cells, level, outlet: c, rim: parent[c] }
         if (stopsAt(c)) return { cells, level: Math.max(level, hc), outlet: c, rim: parent[c] }
         // The water would have to rise: it leaves the map at the edge it reached instead.
-        if (hc > level && edgeAt >= 0) return { cells, level, outlet: edgeAt, rim: parent[edgeAt] }
+        if (hc > level + this.hair && edgeAt >= 0) return { cells, level, outlet: edgeAt, rim: parent[edgeAt] }
       }
       level = Math.max(level, hc)
       if (c !== start) {
@@ -199,6 +200,8 @@ function basinOf(grid: HeightGrid, cells: number[], level: number, seed: XY, wid
 
 // How deep a hollow has to be to hold a lake (a little of the map's height range), and how many samples (a smaller one is crossed as flat land).
 const lakeDepth = (range: number) => Math.max(0.01, range * 0.002)
+// ST8: a hair of the height range (0.4 m on a planetary map, 0.1 m on a regional one).
+const hairOf = (range: number) => Math.max(0, range * 5e-5)
 const LAKE_SAMPLES = 4
 
 // A river run downhill from (x, y) (cells), over a map's heights. `water` and `rivers` are the samples that are water and that rivers cover.
@@ -220,7 +223,7 @@ export function runDownhill(grid: HeightGrid, water: Uint8Array, rivers: Int32Ar
     if (pts.length >= 2) courses.push({ points: pts, end, ...(river !== undefined ? { river } : {}) })
   }
   const stops = (k: number) => water[k] === 1 || lakeAt[k] === 1 || (rivers[k] > 0 && !used[k])
-  const filler = new Filler(grid)
+  const filler = new Filler(grid, hairOf(range))
   let lowest = data[start]
   // A run that never goes below its source and filled no lake falls nowhere (flat land to the edge, a map with no heights).
   const done = (): Downhill => (lakes.length === 0 && lowest >= data[start] ? { courses: [], lakes: [], problem: 'flat' } : { courses, lakes })
@@ -304,7 +307,7 @@ export function fillBasin(grid: HeightGrid, water: Uint8Array, x: number, y: num
       if (best < 0) break
       seed = best
     }
-    const fill = new Filler(grid).fill(seed, k => water[k] === 1)
+    const fill = new Filler(grid, hairOf(range)).fill(seed, k => water[k] === 1)
     if (!fill || fill.level - data[seed] < lakeDepth(range)) return null
     const cells = fill.cells.filter(k => data[k] < fill.level)
     if (cells.length < LAKE_SAMPLES) return null

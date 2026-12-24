@@ -7,7 +7,7 @@ import { hasPending, usePendingOpen } from '../links/worldNav'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
-import { FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, LakeIcon, OrbitIcon, PathIcon, RedoIcon, RiverIcon, RouteIcon, RulerIcon, SparkleIcon, StampIcon, TextSizeIcon, WaterIcon } from '../../../icons'
+import { ContourIcon, FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, HeightsIcon, LakeIcon, OrbitIcon, PathIcon, RedoIcon, RiverIcon, RouteIcon, RulerIcon, SparkleIcon, SpotHeightIcon, StampIcon, TextSizeIcon, WaterIcon } from '../../../icons'
 import { GenerateDialog } from './GenerateDialog'
 import { asRoute } from './mapRoutes'
 import MapCanvas, { type MapTool } from './MapCanvas'
@@ -18,7 +18,7 @@ import type { MapOpeningKind } from '../../../../api/types'
 import { addStop, journeysOf, whereAt } from './mapJourneys'
 import type { JourneyView } from './mapDrawJourneys'
 import { MapSide } from './MapSide'
-import { addDownhill, addLabel, addLake, addLibraryShape, addOpening, addOrbit, addRefinedLine, addShape, addWay, addTemplateShape, combineShapes, findItem, isMarker, isSpace, refilledLake, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
+import { addContour, addDownhill, addLabel, addLake, addSpot, addLibraryShape, addOpening, addOrbit, addRefinedLine, addShape, addWay, addTemplateShape, combineShapes, findItem, isMarker, isSpace, refilledLake, removeItem, replaceShape, type AreaLook, type ItemRef } from './mapItems'
 import { environmentLocked, layerLocked, mapPath, metaEdit, type MapDraft } from './mapModel'
 import { builtAt, draftAt, draftFromAt, shapeFromAt } from './mapHistory'
 import { StoryBar } from './StoryBar'
@@ -31,12 +31,18 @@ import type { ShapeSource } from './ShapesPanel'
 import { offeredBiomes, resolveBiome, useBiomes } from './mapBiomes'
 import { heightAt, heightsOf, mapHeightRange } from './mapHeights'
 import { POLITICAL_LEVELS } from './mapLevels'
-import { formatHeight } from './mapUnits'
+import { formatHeight, heightUnit } from './mapUnits'
 import { DEFAULT_LINE_PEN, DEFAULT_REGION_PEN, LINE_PRESETS, NEW_RIVER, hitShape, type Pen, type Rect } from './mapShapes'
 import { isRiver, joinEnd } from './mapRivers'
 import { isRoad, roadOf } from './mapRoads'
 import { fillBasin, riverMask, runDownhill, waterMask } from './mapWater'
 import type { WaterTools } from './WaterFields'
+import type { HeightTools } from './HeightFields'
+import { contourHeight, heightStepOf, isElevation } from './mapContours'
+import { CONTOUR_COLOUR } from './mapDrawHeights'
+import { HeightProfile } from './HeightProfile'
+import { change, setHeightStep } from './mapModel'
+import { contoursFromHeights, needsContours } from './mapConvertHeights'
 import type { MapRiver, MapShape as Shape } from '../../../../api/types'
 import { levelDef } from './mapLevels'
 import { formatDistance } from './mapView'
@@ -50,7 +56,7 @@ import { WAY_SIZE, defaultWayTarget, wayPoints, type MapWay } from './mapWays'
 import { useStoredState } from '../storage'
 import { refreshOutlines, useInherited, useStackShapes } from './placeOutlines'
 import { MakePlaceMenu, RefineMenu, ShapeBar } from './ShapeBar'
-import { isUp, outlineOnParent, toChild, withGround } from './mapInherit'
+import { drawnAlike, isUp, outlineOnParent, toChild, withGround } from './mapInherit'
 import { apply as applyMat } from './mapTransform'
 import { followWelds, unweldPoint, weldPoints, type PointRef } from './mapWelds'
 import { withShape } from './mapItems'
@@ -67,6 +73,8 @@ const TOOLS: Array<{ tool: MapTool; label: string; Icon: typeof CursorIcon }> = 
   { tool: 'line', label: 'Draw a line', Icon: PathIcon },
   { tool: 'river', label: 'Draw a river from its source', Icon: RiverIcon },
   { tool: 'lake', label: 'Fill a hollow with a lake', Icon: LakeIcon },
+  { tool: 'contour', label: 'Draw a contour', Icon: ContourIcon },
+  { tool: 'spot', label: 'Place a spot height', Icon: SpotHeightIcon },
   { tool: 'route', label: 'Plan a route', Icon: RouteIcon },
   { tool: 'measure', label: 'Measure a distance', Icon: RulerIcon },
   { tool: 'journey', label: 'Add a stop to a journey', Icon: FollowIcon },
@@ -76,6 +84,8 @@ const NEW_LABEL_SIZE = 1.5
 const newChangeId = () => Math.random().toString(36).slice(2, 8)
 // What a route is drawn with (M4): a dashed way in the ink of the map, its points curves.
 const ROUTE_PEN: Pen = { style: 'dashed', color: null, width: 0.2, smooth: true, fill: null, opacity: 1, pattern: 'solid', political: null }
+// ST8: a contour as it is drawn: a thin brown line, not filled.
+const CONTOUR_PEN: Pen = { style: 'solid', color: CONTOUR_COLOUR, width: 0.12, smooth: false, fill: null, opacity: 0, pattern: 'solid', political: null }
 
 // The view of a map, remembered on this computer for each map: its biomes, or its nations (planetary to regional maps).
 export type MapViewMode = 'biomes' | 'nations'
@@ -171,6 +181,10 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   const [newRiver, setNewRiver] = useState<MapRiver>(NEW_RIVER)
   const [lakeBiome, setLakeBiome] = useState('freshwater')
   const [waterNote, setWaterNote] = useState<string | null>(null)
+  // ST8: the Heights view (kept for the writer), new contours a step below the one round them, and the Measure tool's path for the height profile.
+  const [heightsView, setHeightsView] = useStoredState<boolean>('scriblr.writer.maps.heights', false)
+  const [hollowNext, setHollowNext] = useState(false)
+  const [measurePath, setMeasurePath] = useState<Array<[number, number]>>([])
   const [node, setNode] = useState<number | null>(null)
   const [welding, setWelding] = useState(false)
   const [menu, setMenu] = useState<{ shapeId: string; left: number; top: number } | null>(null)
@@ -216,6 +230,27 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   // ST6: each door, window or arch as it is at the point of the story shown.
   const openingState = useMemo(() => (at ? (o: MapOpening) => openingStateAt(o, points, at) : undefined), [at, points])
   useEffect(() => { dragBase.current = null }, [m.openId, at])
+  // ST8: a map opened with old heights (biome areas that raise, lower or set the land) has them turned into contours and spot heights, saved at once (the
+  // project as it was is kept as a backup by the server); a note says so until another map is opened.
+  const [heightsNote, setHeightsNote] = useState<string | null>(null)
+  const convertedFor = useRef<string | null>(null)
+  // (On a place's map pinned on a map drawn alike, it waits for the land of the map above, so the contours are at the heights the land is drawn at.)
+  const aboveSummary = draft?.frame && draft.parentId && draft.frame.parent === draft.parentId ? m.maps.find(x => x.id === draft.parentId) : undefined
+  const waitsForAbove = Boolean(draft && aboveSummary && drawnAlike(aboveSummary.level, draft.level) && inherited?.parentId !== draft.parentId)
+  useEffect(() => {
+    if (m.status !== 'ready' || !draft || convertedFor.current === draft.id) return
+    if (needsContours(draft) && waitsForAbove) return
+    convertedFor.current = draft.id
+    setHeightsNote(null)
+    if (!needsContours(draft)) return
+    const taken = new Set(draft.shapes.map(s => s.id))
+    const makeId = (prefix: string) => { let id = `${prefix}_${newChangeId()}`; while (taken.has(id)) id = `${prefix}_${newChangeId()}`; taken.add(id); return id }
+    const out = contoursFromHeights({ ...draft, above: inherited?.parentId === draft.parentId ? inherited.above : null }, biomes.index, makeId)
+    if (!out || !m.apply(change(draft, { shapes: out.shapes }))) return
+    void m.saveNow()
+    const unit = heightUnit(draft.units)
+    setHeightsNote(`The heights of this map's areas are now ${out.contours} contour${out.contours === 1 ? '' : 's'} and ${out.spots} spot height${out.spots === 1 ? '' : 's'}, a step of ${out.step} ${unit} apart. The project as it was is kept as a backup.`)
+  }, [m, draft, biomes.index, inherited, waitsForAbove])
 
   // The first map opens by itself.
   useEffect(() => {
@@ -231,7 +266,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     setMenu(old => (old && pickedKey === `shape:${old.shapeId}` ? old : null))
   }, [m.openId, pickedKey])
   useEffect(() => { setOutlineOpen(false); setRefining(null) }, [m.openId])
-  useEffect(() => { setBlocked(false); setPicked(null); setFresh(null); setMeasured(null); setJourney(j => ({ ...j, journeyId: null })); setViewMode(m.openId ? readView(m.openId) : 'biomes'); setCombining(null); setCombineNote(null); setTool(t => (t === 'orbit' || t === 'opening' ? 'select' : t)); setOpeningNote(null) }, [m.openId])
+  useEffect(() => { setBlocked(false); setPicked(null); setFresh(null); setMeasured(null); setJourney(j => ({ ...j, journeyId: null })); setViewMode(m.openId ? readView(m.openId) : 'biomes'); setCombining(null); setCombineNote(null); setTool(t => (t === 'orbit' || t === 'opening' || t === 'contour' || t === 'spot' ? 'select' : t)); setOpeningNote(null) }, [m.openId])
   // A link from another console asked for a place: its map opens, and the place (a symbol or an area) is chosen on it.
   const wanted = useRef<{ mapId: string; placeId: string } | null>(null)
   const pickPlace = (doc: NonNullable<typeof draft>, placeId: string) => {
@@ -329,7 +364,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     const range = mapHeightRange(draft)
     if (kind === 'lake') {
       const basin = fillBasin(w.grid, w.water, x, y, range, draft.width, draft.height)
-      if (!basin) { setWaterNote('There is no hollow there to fill. Lower the land with a biome area first, or draw the water as a Freshwater or Saltwater biome area.'); return }
+      if (!basin) { setWaterNote('There is no hollow there to fill. Draw a contour a step below the land round it first (Heights), or draw the water as a Freshwater or Saltwater biome area.'); return }
       const r = addLake(draft, basin, lakeWater, newChangeId)
       if (!r) { setBlocked(true); return }
       if (!m.apply(builtHereAll(r.change, [r.id]))) return
@@ -359,6 +394,32 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     const basin = fillBasin(w.grid, w.water, lake.lake.x, lake.lake.y, mapHeightRange(draft), draft.width, draft.height, level)
     return basin ? refilledLake(draft, lake, basin) : null
   }
+  // ---- heights (ST8) ----
+  // The height of the land at a point as it is drawn (with what it takes from above; without one shape, to work out a contour's height from the rest).
+  function groundAt(x: number, y: number, without?: string): number {
+    if (!draft) return 0
+    const base = shown ?? draft
+    const grid = heightsOf(withGround(without ? { ...base, shapes: base.shapes.filter(s => s.id !== without) } : base, inherited), biomes.index)
+    return grid ? heightAt(grid, x, y) : draft.base.height
+  }
+  const step = draft ? heightStepOf(draft) : 1
+  const elevation = [...(draft?.shapes.filter(isElevation) ?? []), ...(inherited?.ground.filter(isElevation) ?? [])]
+  const chosenShape = selected?.kind === 'shape' ? draft?.shapes.find(s => s.id === selected.id) : undefined
+  const heightsShown = hasHeights && (heightsView || tool === 'contour' || tool === 'spot' || !!chosenShape?.contour)
+  const heightTools: HeightTools | null = hasHeights && draft ? {
+    onTool: next => setTool(next), step, ownStep: !!draft.heightStep, onStep: n => m.apply(setHeightStep(draft, n)), hollow: hollowNext, onHollow: setHollowNext,
+    units: draft.units, shapes: elevation, groundAt,
+  } : null
+  function placeSpot(x: number, y: number) {
+    if (!draft) return
+    setBlocked(false)
+    const r = addSpot(draft, x, y, Math.round(groundAt(x, y)), newChangeId)
+    if (!r) { setBlocked(true); return }
+    if (!m.apply(builtHere(r))) return
+    setPicked({ kind: 'shape', id: r.id })
+    setFresh(null)
+  }
+
   const waterTools: WaterTools | null = landMap ? {
     downhill, onDownhill: setDownhill, river: newRiver, onRiver: patch => setNewRiver(r0 => ({ ...r0, ...patch })), lakeBiome: lakeWater, onLakeBiome: setLakeBiome,
     lakeBiomes, onTool: next => { setWaterNote(null); setTool(next) }, hasHeights, refill: refillLake,
@@ -383,9 +444,18 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     return { draft: after, edit: metaEdit(draft, after) }
   }
   // A line that was drawn goes on the top shown, unlocked layer of shapes; it is chosen, so its points can be fixed straight away.
-  function finishShape(_type: 'line', clicked: Array<[number, number]>): boolean {
+  function finishShape(type: 'line' | 'contour', clicked: Array<[number, number]>): boolean {
     if (!draft) return false
     setBlocked(false)
+    // ST8: a contour, a step above (or below) the one round it.
+    if (type === 'contour') {
+      const pts = clicked.map(([x, y]) => ({ x, y }))
+      const made = addContour(draft, clicked, contourHeight(elevation, pts, step, (x, y) => groundAt(x, y), hollowNext), newChangeId)
+      if (!made || !m.apply(builtHere(made))) return false
+      setPicked({ kind: 'shape', id: made.id })
+      setFresh(null)
+      return true
+    }
     const pen = tool === 'route' ? ROUTE_PEN : tool === 'river' ? riverPen : linePen
     const made = addShape(draft, 'line', clicked, pen)
     // A route runs from the place at its first point to the place at its last (M4).
@@ -603,6 +673,8 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     : tool === 'line' ? ' · click to add points, double-click or Enter to finish, Esc to cancel'
       : tool === 'river' ? (riverByHand ? ' · click from the source to the mouth, double-click or Enter to finish' : ' · click a river\u2019s source: it runs downhill by itself')
       : tool === 'lake' ? ' · click in a hollow of the land to fill it with a lake'
+      : tool === 'contour' ? ` · click round a ${hollowNext ? 'hollow' : 'hill'}, then the first point again (or double-click, or Enter) to close the contour; Esc cancels`
+      : tool === 'spot' ? ' · click a peak, a pass or the bottom of a hollow to mark its height'
       : tool === 'route' ? ' · click from a place along the way to another place; double-click or Enter to finish'
       : tool === 'shape' ? ' · drag a box to place the shape, or click to place it at its own size; then drag its points to reshape it'
         : tool === 'orbit' ? ' · press on a star and drag out to draw an orbit round it (a click: 4 cells round); planets dropped on it go round on it'
@@ -615,6 +687,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
     if (sh && sh.type === 'line' && isRiver(sh)) return 'River'
     if (sh && sh.type === 'line' && isRoad(sh)) return roadOf(sh).surface === 'trail' ? 'Trail' : 'Road'
     if (sh?.lake) return 'Lake'
+    if (sh?.contour) return sh.contour.spot ? 'Spot height' : 'Contour'
     return ({ region: 'Region', line: 'Line', biome: plan ? (sh && isRoom(sh) ? 'Room' : 'Floor area') : 'Biome area', orbit: 'Orbit' } as const)[sh?.type ?? 'line']
   }
   const statusText = hover
@@ -629,13 +702,16 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
         <h2 className="mapBarTitle">Maps</h2>
         {draft && (
           <div className="mapTools" role="toolbar" aria-label="Map tools">
-            {TOOLS.filter(({ tool: t }) => (t !== 'orbit' || isSpace(draft)) && (t !== 'opening' || levelDef(draft.level).drawn === 'materials') && ((t !== 'river' && t !== 'lake') || levelDef(draft.level).drawn === 'biomes')).map(({ tool: t, label, Icon }) => (
+            {TOOLS.filter(({ tool: t }) => (t !== 'orbit' || isSpace(draft)) && (t !== 'opening' || levelDef(draft.level).drawn === 'materials') && ((t !== 'river' && t !== 'lake') || levelDef(draft.level).drawn === 'biomes') && ((t !== 'contour' && t !== 'spot') || hasHeights)).map(({ tool: t, label, Icon }) => (
               <button key={t} type="button" className="mapIconBtn" aria-pressed={tool === t} aria-label={label} title={label} onClick={() => setTool(t)}><Icon size={18} /></button>
             ))}
             <span className="mapSep" aria-hidden="true" />
             <button type="button" className="mapIconBtn" aria-pressed={grid} aria-label="Grid" title="Show the grid" onClick={() => setGrid(g => !g)}><GridLinesIcon size={18} /></button>
             {levelDef(draft.level).drawn === 'biomes' && (
               <button type="button" className="mapIconBtn" aria-pressed={waterView} aria-label="Water view" title="The Water view: arrows show the way each river flows, and lakes show their level" onClick={() => setWaterView(v => !v)}><WaterIcon size={18} /></button>
+            )}
+            {hasHeights && (
+              <button type="button" className="mapIconBtn" aria-pressed={heightsView} aria-label="Heights view" title="The Heights view: the contours and spot heights, with their heights" onClick={() => setHeightsView(v => !v)}><HeightsIcon size={18} /></button>
             )}
             {POLITICAL_LEVELS.includes(draft.level) && (
               <span className="mapViewSwitch" role="group" aria-label="View of the map">
@@ -665,6 +741,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
       {combineNote && <p className="mapNote mapNote--error" role="status">{combineNote}</p>}
       {openingNote && tool === 'opening' && <p className="mapNote mapNote--error" role="status">{openingNote}</p>}
       {waterNote && (tool === 'river' || tool === 'lake') && <p className="mapNote mapNote--error" role="status">{waterNote}</p>}
+      {heightsNote && <p className="mapNote" role="status">{heightsNote}</p>}
       <div className="mapSplit">
         {!mapId && <MapList m={m} points={points} />}
         {draft ? (
@@ -708,7 +785,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                 />
               )}
               <MapCanvas
-                draft={canvasDraft ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={tool === 'route' ? ROUTE_PEN : tool === 'river' ? riverPen : linePen} selected={selected} onSelect={setPicked}
+                draft={canvasDraft ?? draft} biomes={biomes.index} biome={chosenBiome} tool={tool} showGrid={grid} pen={tool === 'route' ? ROUTE_PEN : tool === 'river' ? riverPen : tool === 'contour' ? CONTOUR_PEN : linePen} selected={selected} onSelect={setPicked}
                 onPlace={place} onPlaceShape={(box, at) => placeShape(box, at)} previewShape={box => previewShape(box)} onPlaceOrbit={placeOrbit} onPlaceOpening={placeOpening}
                 picking={combineNow !== null} onPick={pickToCombine}
                 onFinishShape={finishShape}
@@ -743,7 +820,11 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
                 free={outlineShape && aboveBox ? { id: outlineShape.id, box: aboveBox } : null}
                 openingState={openingState} ghost={stack.ghost} below={stack.below}
                 riverByHand={riverByHand} onWaterClick={waterClick} water={waterView && landMap}
+                heights={heightsShown} onSpot={placeSpot} onMeasurePath={setMeasurePath}
               />
+              {tool === 'measure' && hasHeights && measurePath.length >= 2 && (
+                <HeightProfile path={measurePath} heightAt={(x, y) => groundAt(x, y)} cellSize={draft.cellSize} unit={draft.unit} units={draft.units} />
+              )}
               <p className="mapStatus" aria-live="off">{tool === 'measure' && measured !== null ? `${measured} · click to add a point, Backspace takes one back, Esc clears` : `${statusText} · ${formatDistance(draft.width * draft.cellSize, draft.unit)} wide${tool === 'measure' ? ' · click to start measuring' : hint}`}</p>
             </div>
             <MapSide
@@ -760,7 +841,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
               groundFromAbove={inherited ? aboveTitle : null} onDeleted={() => setPicked(null)} onPick={ref => { setPicked(ref); setFresh(null) }}
               scenes={scenes} onSetLocation={onSetLocation}
               points={points} cast={cast} journey={journey} onJourney={patch => setJourney(j => ({ ...j, ...patch }))} onJourneyTool={() => setTool('journey')}
-              water={waterTools} takenRivers={inherited?.lines.filter(s => isRiver(s)) ?? []}
+              water={waterTools} takenRivers={inherited?.lines.filter(s => isRiver(s)) ?? []} heights={heightTools}
             />
           </>
         ) : (

@@ -131,6 +131,12 @@ export function setHeightRange(draft: MapDraft, range: number | null): Change {
   return next === (draft.heightRange ?? null) ? null : change(draft, { heightRange: next })
 }
 
+// ST8: the step between one contour and the next, in the map's height unit; null = a round number for the level (mapContours.ts heightStepOf).
+export function setHeightStep(draft: MapDraft, step: number | null): Change {
+  const next = step !== null && Number.isFinite(step) && step > 0 ? Math.min(Math.round(step * 100) / 100, 100000) : null
+  return next === (draft.heightStep ?? null) ? null : change(draft, { heightStep: next })
+}
+
 // The outline chapter or scene from which a version is the map that is true (null = not placed yet).
 export function setAppliesFrom(draft: MapDraft, at: string | null): Change {
   const next = at || null

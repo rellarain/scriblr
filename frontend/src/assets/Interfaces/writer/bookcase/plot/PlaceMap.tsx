@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MapDoc, OutlineNode, PlotNode } from '../../../../../api/types'
 import { accentColorCss } from '../../../../../theme/bookColors'
-import { CloseIcon, ExpandIcon, InfoIcon, PencilIcon, PinIcon, ScrollIcon, ShrinkIcon, WaterIcon } from '../../../../icons'
+import { CloseIcon, ExpandIcon, HeightsIcon, InfoIcon, PencilIcon, PinIcon, ScrollIcon, ShrinkIcon, WaterIcon } from '../../../../icons'
 import { useBiomes } from '../../maps/mapBiomes'
 import { levelName } from '../../maps/mapLevels'
 import { drawMap } from '../../maps/mapRender'
@@ -67,6 +67,8 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
   const land = own ? hasUnderground(own.level) : false
   // ST7: the Water view (kept for the writer, as in the map editor): arrows along the rivers, the lakes' levels.
   const [waterView, setWaterView] = useStoredState<boolean>('scriblr.writer.maps.water', false)
+  // ST8: the Heights view (kept for the writer, as in the map editor): the contours and spot heights with their heights.
+  const [heightsView, setHeightsView] = useStoredState<boolean>('scriblr.writer.maps.heights', false)
   const floors = useMemo(() => (list && node.mapId ? floorsOf(list, node.mapId) : []), [list, node.mapId])
   const floor = floorId ? floors.find(f => f.id === floorId) ?? null : null
   useEffect(() => {
@@ -135,6 +137,9 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
         {land && mode === 'scroll' && (
           <button type="button" className="bkIcon" aria-pressed={waterView} aria-label="Water view" title="The Water view: arrows show the way each river flows, and lakes show their level" onClick={() => setWaterView(v => !v)}><WaterIcon size={16} /></button>
         )}
+        {land && mode === 'scroll' && (
+          <button type="button" className="bkIcon" aria-pressed={heightsView} aria-label="Heights view" title="The Heights view: the contours and spot heights, with their heights" onClick={() => setHeightsView(v => !v)}><HeightsIcon size={16} /></button>
+        )}
         <button type="button" className="bkIcon" aria-pressed={shownDrawer?.id === node.id} aria-label={`Details of ${title}`} title="Details" onClick={() => openDrawer(shownDrawer?.id === node.id ? null : node.id)}><InfoIcon size={16} /></button>
         <div className="bkSeg" role="group" aria-label="Read or change the map">
           <button type="button" aria-pressed={mode === 'scroll'} onClick={() => setMode('scroll')}><ScrollIcon size={14} /> Scrollable</button>
@@ -150,7 +155,7 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
                 doc={shown} biomes={biomes} places={places} inherited={inherited} ghost={stack.ghost} below={stack.below}
                 popup={p => (pins.includes(p.id) ? null : popup(p, false))}
                 onOpen={id => onPick(id)} onMenu={id => openDrawer(id ?? node.id)}
-                onOpenMap={openMap} mapTitle={mapTitle} water={land && waterView}
+                onOpenMap={openMap} mapTitle={mapTitle} water={land && waterView} heights={land && heightsView}
               />
             )}
           {mode === 'scroll' && floors.length > 0 && (

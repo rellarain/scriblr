@@ -84,10 +84,24 @@
 .mapPop { position: absolute; z-index: 2; &--pinned { position: static; width: 260px; } }
 .mapProbe { display: none; }
 // ST6: what a door pointed at joins, beside it.
+// ST8: the height of the land pointed at, at the foot of a map being read.
+.mapHeightTip { position: absolute; left: var(--space-3); bottom: var(--space-3); margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-small); color: var(--ink); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); pointer-events: none; }
 .mapDoorTip { position: absolute; z-index: 2; max-width: 260px; margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-small); color: var(--ink); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); pointer-events: none; }
 .mapZoom { position: absolute; right: var(--space-3); bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
 .mapZoomLevel { min-width: 44px; text-align: center; font-size: var(--text-small); color: var(--ink-muted); }
 .mapStatus { margin: 0; font-size: var(--text-small); color: var(--ink-muted); }
+// ST8: the height profile of the Measure tool's path, under the map: one line in the accent over a faint wash, recessive axes and grid.
+.mapProfile { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+.mapProfilePlot { position: relative; width: 100%; svg { display: block; outline-offset: 2px; } }
+.mapProfileGrid { stroke: var(--hairline); stroke-width: 1; }
+.mapProfileAxis { stroke: var(--ink-muted); stroke-width: 1; }
+.mapProfileTick { fill: var(--ink-muted); font-size: 11px; }
+.mapProfileArea { fill: var(--accent); fill-opacity: 0.1; stroke: none; }
+.mapProfileLine { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mapProfileCross { stroke: var(--ink-muted); stroke-width: 1; }
+.mapProfileDot { fill: var(--accent); stroke: var(--surface-raised); stroke-width: 2; }
+.mapProfileTip { position: absolute; margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-small); color: var(--ink); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); pointer-events: none; white-space: nowrap; }
+.mapProfileNote { font-size: var(--text-small); color: var(--ink-muted); }
 
 // ---- the side panels ----
 .mapSide { flex: 0 0 280px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); overflow-y: auto; }

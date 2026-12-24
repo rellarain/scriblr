@@ -389,3 +389,30 @@ ST7 was built in two slices, back to back: **ST7a** rivers, lakes, the Water vie
 | **Taken from above** | A river taken from the map above keeps its widths in this map's squares, and a refined piece its widths and stretches on that piece; a lake taken from above keeps its level. |
 | **Over the story** | A river's or a road's changes over the story (its course from a point on) are in its panel, as a place's are. |
 | **File** | No new file version: `river`, `road` and `lake` are optional parts of a shape (a plain river is written with its widths only, a road's bridges not at all). |
+
+## Before ST8 (2026-12-23)
+
+| Question | Answer |
+|---|---|
+| **The heights biome areas have today** | **Turn all into contours**: when a map is opened, the heights its areas give the land become contour shapes (and a spot height on each top); the file as it was is kept as a backup. Generated maps make contours too. |
+| **A new contour's height** | **A step above its outer one**: drawn inside another contour it is one step higher (the step set for each map, such as 50 m); a switch makes it a step lower (a hollow); its height can be typed over. |
+| **How heights show on the map** | **A Heights view switch** (contours and spot heights with their heights), and **heights in Scrollable's tips**. (Spot heights always shown, and labels along the contour lines, were not picked.) |
+| **The Measure tool** | **A height profile**: a small chart under the map of the land's height along the path, while measuring. (Climb and descent figures and a walking time were not picked.) |
+
+ST8 was built as one slice.
+
+## ST8 as built (2026-12-23)
+
+| Topic | As built |
+|---|---|
+| **Contours** | A closed shape of the land (a biome shape with no biome) with a `contour` part (`height`) is a contour: the land is at its height along its outline. The **Contour** tool draws one point by point; a click on its first point (or a double-click, or Enter) closes it. It is a step above the contour round it (the smallest one holding all its points), or a step below while **New contours: a step below** is on; with none round it, a step above (or below) the land there, at a whole number of steps. Its panel has its **Height** (typed) and **A step above / A step below** the one round it, and says which contour it is inside. Contours are picked by their line (the land inside is picked as ever), only while they are shown. |
+| **Spot heights** | A `contour` with `spot` is a spot height, kept as a little diamond round its point. The **Spot height** tool marks a point at the height of the land there; its panel has its **Height** and a **Name** (a peak's, a pass's), which makes no place. |
+| **The step** | Each map's step between contours is its own (**A step is**, in the Heights panel), or a round number about a twentieth of its level's height range (100 m on a regional map, 20 m on a local one, 500 m on a planetary one). |
+| **The land between them** | Smoothed (`mapRelief.ts`): over a grid round the contours and spot heights (at most 160 samples a side), the heights solve Laplace's equation inside the contours, so the land rises evenly from one contour to the next and is level inside the innermost (whatever the ground under it does), with each outline held at its height and each spot height at its point; outside the outermost the change fades back to the ground over a few cells. A spot height on its own raises (or lowers) the land round it. |
+| **Heights from above** | A place's map starts with the land of the map above it, sampled under it at its finer detail (`mapHeights.ts`, `above`), and of every map above that one in turn; its own contours and spot heights change that land. The contours of the map above are drawn faint in the Heights view. |
+| **The Heights view** | A switch in the map's toolbar (and beside the Water view in the Plot tile, kept for the writer), on while the Contour or Spot height tool is out or one is chosen: each contour as a brown line with its height on it (at its top, else its bottom, left or right, wherever no other label is), each spot height as a cross with its height and name; those from above fainter. |
+| **Scrollable** | Pointing at the land says its height at the foot of the map (*Height 171 m*); pointing at a spot height says it (*Kesh Rise, 1,240 m*). |
+| **The height profile** | With the Measure tool, under the map: the land's height along the path to the pointer (120 samples), a line over a faint wash on round height steps, its start and length below, and a crosshair that finds the nearest sample (pointer or arrow keys) and reads its distance and height; the lowest and highest heights and the length are written under it. |
+| **The old heights** | A map whose areas raise, lower or set the land has them **turned into contours when it is opened** in the editor (`mapConvertHeights.ts`) and is saved at once; a note says how many contours and spot heights it made and at what step. The heights are worked out with and without the areas' heights; where they differ the land is traced at each step (twice the step, and again, when there would be more than 120 contours; rings lying on one another at a cliff keep the highest), and each hill or hollow gets a spot height at its top or bottom. Areas keep their biome, losing their height; an area that only changed the height goes. On a place's map it waits for the land from above, so the contours are at the heights the land is drawn at. **Generated maps** come out with contours. Area heights are no longer set anywhere (the Biomes panel's *New areas* and the area's Height and profile are gone). |
+| **Lakes** | The Lake tool fills a hollow drawn with contours (a contour a step below the land round it); the land smoothed inside a contour is level only to a hair, which the fill now allows for. |
+| **File** | Version **15**: `contour` on a shape (only on a biome shape, which then has no biome, height, lake or maps; a contour's name is cleared, a spot height's kept) and `heightStep` on a map. A file older than 15 is kept as `project.json.v14.bak` when it is first written. |

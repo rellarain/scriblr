@@ -194,6 +194,11 @@ which Portfolio calls when the course is complete).
     `{parent, x, y, scale}`, the map above's id, the corner of the place's map on it and one of its squares in squares above; `fit_frame` fits it in the
     outline's bounds, centred, when it has none, and a map save keeps the stored one), and a line drawn again on a place's map can `refines` the id of
     the line above it stands for. The project's `settingLevels` and `settingLevelHues` are its levels in use.
+  - File version **15** (ST8, 2026-12-23): elevation. A biome shape can be a **contour** (`MapShape.contour`: `{height, spot}`, the height -100,000 to
+    100,000 in the map's height unit; a contour has no biome, height mode, height, lake or maps, and its name is cleared unless it is a spot height,
+    whose name makes no place) and a map has its step between contours (`MapDoc.heightStep`, none = a round number for its level). The bump only keeps
+    the older file as `project.json.v14.bak`: the old area heights are turned into contours by the editor when a map is opened
+    (`maps/mapConvertHeights.ts`).
     A file from a *newer* build is read but never written over
     (`NewerSchemaError` → HTTP 409); an older one is brought up to date on its
     next write.
@@ -854,6 +859,10 @@ mounted it; it remains in git history.
     heights; the Lake tool fills a hollow to its brim or a level, shaded by depth); roads (`maps/mapRoads.ts`) have a surface, join at welded junctions
     and cross rivers on bridges, fords, ferries or nothing (`mapDrawRoads.ts`); the Water view shows flow arrows and lake levels; line names are written
     along them (`WaterFields.tsx` holds the panels).
+    ST8: the land's heights are contours and spot heights (`maps/mapContours.ts`: a step above or below the one round them; `HeightFields.tsx` the
+    panels), the land between them smoothed by `maps/mapRelief.ts` over the land of every map above (`mapHeights.ts` `above`, read down the chain by
+    `useInherited`); the Heights view draws them (`mapDrawHeights.ts`), Scrollable says the height pointed at, and the Measure tool shows a height
+    profile under the map (`HeightProfile.tsx`).
   - **Outline** (`outline/`): the spines along the top, then rows of arcs and chapters, then the chosen chapter's acts, scenes and moments; a row opens to its
     form where it stands (`NodeForm.tsx`). Places and times go up from scenes to their chapter and book (`settingsUp.ts`), the cast and the items are read
     from the plotpoints, a chapter's status is worked out or said by hand (`chapterStatus.ts`), and **word goals** add up (`lib/wordGoals.ts`, the same

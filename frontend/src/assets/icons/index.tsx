@@ -1263,3 +1263,28 @@ export function WaterIcon(props: IconProps) {
     <path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.5" />
   </IconBase>
 }
+
+// Three rings one inside another, like the lines of a hill: draw a contour (ST8).
+export function ContourIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M3.5 12.5c0-4.5 4-8 9-8s8 3.2 8 7.5-3.8 8-8.5 8-8.5-3-8.5-7.5z" />
+    <path d="M7 12.5c0-2.6 2.4-4.5 5.3-4.5s4.7 1.8 4.7 4.2-2.2 4.5-5 4.5S7 15 7 12.5z" />
+    <path d="M10.5 12.3c0-.9.8-1.6 1.8-1.6s1.6.7 1.6 1.5-.7 1.6-1.7 1.6-1.7-.6-1.7-1.5z" />
+  </IconBase>
+}
+
+// A cross marking a point, with a little peak over it: place a spot height (ST8).
+export function SpotHeightIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M6 14l6 6M12 14l-6 6" />
+    <path d="M13 11l4-7 4 7z" />
+  </IconBase>
+}
+
+// A hill with its contour lines: the Heights view, where contours and spot heights show their heights (ST8).
+export function HeightsIcon(props: IconProps) {
+  return <IconBase {...props}>
+    <path d="M2.5 19l6.5-12 4 6 2.5-3.5L21.5 19z" />
+    <path d="M6.5 14.5h5.5M14 14.5h3.5" />
+  </IconBase>
+}

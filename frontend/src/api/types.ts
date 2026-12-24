@@ -647,6 +647,8 @@ export interface MapShape {
   river?: MapRiver | null
   road?: MapRoad | null
   lake?: MapLake | null
+  // ST8: a contour shape (a biome shape with no biome: its outline is a line of the land at its height) or a spot height (its middle is a point at it).
+  contour?: MapContour | null
   // Its changes over the story (M3): built, changed (a new shape from then on), ruined or gone, each from a point of the story.
   history?: MapPlaceChange[]
   // Drawn faded and broken: a ruined place on the map shown at a point (that view's only; never saved).
@@ -684,6 +686,8 @@ export interface MapRiverStretch { id: string; start: number; end: number; pace:
 export interface MapRiver { source: number; mouth: number; ribbon?: boolean; stretches?: MapRiverStretch[] }
 // ST7: a lake that fills a hollow: its water level (the map's height unit) and the point it was filled from (cells).
 export interface MapLake { level: number; x: number; y: number }
+// ST8: a contour's height (the map's height unit), and whether it is a spot height.
+export interface MapContour { height: number; spot?: boolean }
 // ST7: a road's surface, and what is at its `n`th crossing of a river (counted along the road) when it is not a bridge.
 export type MapRoadSurface = 'paved' | 'cobbled' | 'gravel' | 'dirt' | 'trail'
 export type MapCrossingKind = 'bridge' | 'ford' | 'ferry' | 'none'
@@ -752,6 +756,8 @@ export interface MapDoc {
   heightRange?: number | null
   contours?: boolean
   relief?: boolean
+  // ST8: the step between contour shapes (a new one is a step above the one round it), in the map's height unit (none = the level's).
+  heightStep?: number | null
   // What readers may see of the map (absent = nothing).
   reader?: ReaderShare
   // A version of another map as it is later in the story: the map it is a version of, and the outline chapter or scene from which it is the true one (absent = not a version).

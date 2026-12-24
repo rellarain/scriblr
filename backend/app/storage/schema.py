@@ -35,7 +35,10 @@ SCHEMA_VERSION = 2
 #     subcategories, clusters and plotlines are places (PlotNode kind "place", each at a map level, with a map of its own whose outline is a
 #     shape on its parent's map, MapShape.outlineOf), the named places on today's maps are places too, and the names waiting in Places to sort
 #     are linked to places (the file as it was is kept beside it, project.json.v13.bak, or .v12.bak for a file from before the Schedule's).
-PROJECT_FILE_VERSION = 14
+# 15: elevation by contour shapes and spot heights (2026-12-23, ST8; docs/requirements/setting-timeline-v1.md): a biome shape can be a contour
+#     (MapShape.contour: its height, or a spot height), and a map has a contour step (MapDoc.heightStep). The heights set on areas before (raise,
+#     lower, set) are turned into contours and spot heights when a map is opened in the app; the file as it was is kept beside it, project.json.v14.bak.
+PROJECT_FILE_VERSION = 15
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
 # The version that brought the global Schedule's plan in (schedule_rules.py).
@@ -2507,6 +2510,9 @@ MAP_ROAD_SURFACES = ("paved", "cobbled", "gravel", "dirt", "trail")
 MapCrossingKind = Literal["bridge", "ford", "ferry", "none"]
 MAP_CROSSING_KINDS = ("bridge", "ford", "ferry", "none")
 MAP_MAX_ROAD_CROSSINGS = 100
+# ST8: a contour's or a spot height's height, and a map's contour step (both in the map's height unit).
+MAP_CONTOUR_HEIGHT = (-100000.0, 100000.0)
+MAP_HEIGHT_STEP = (0.01, 100000.0)
 
 
 class MapOpeningChange(BaseModel):
@@ -2703,6 +2709,31 @@ class MapRoad(BaseModel):
         data = handler(self)
         if isinstance(data, dict) and not data.get("crossings"):
             data.pop("crossings", None)
+        return data
+
+
+class MapContour(BaseModel):
+    """A contour shape (ST8): a closed biome shape with no biome whose outline is a line of the land at `height` (in the map's height unit); the land
+    between contours and spot heights is smoothed. A spot height (`spot`) is a small shape whose middle is a point of the land at that height."""
+
+    height: float = 0.0
+    spot: bool = False
+
+    @field_validator("height", mode="before")
+    @classmethod
+    def _height(cls, value: Any) -> Any:
+        return _finite(value, 0.0, *MAP_CONTOUR_HEIGHT)
+
+    @field_validator("spot", mode="before")
+    @classmethod
+    def _spot(cls, value: Any) -> Any:
+        return value if isinstance(value, bool) else False
+
+    @model_serializer(mode="wrap")
+    def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and not data.get("spot"):
+            data.pop("spot", None)
         return data
 
 
@@ -3054,6 +3085,8 @@ class MapShape(BaseModel):
     river: Optional[MapRiver] = None
     road: Optional[MapRoad] = None
     lake: Optional[MapLake] = None
+    # ST8: a contour shape or a spot height (a biome shape with no biome): its height.
+    contour: Optional[MapContour] = None
     # Its changes over the story (M3), each from a point of the story; a change that does not read is dropped.
     history: list[MapPlaceChange] = Field(default_factory=list)
     # A line that is a route (M4); none for any other shape.
@@ -3090,7 +3123,7 @@ class MapShape(BaseModel):
                 break
         return out
 
-    @field_validator("ellipse", "orbit", "wall", "river", "road", "lake", mode="before")
+    @field_validator("ellipse", "orbit", "wall", "river", "road", "lake", "contour", mode="before")
     @classmethod
     def _optional_part(cls, value: Any) -> Any:
         return value if isinstance(value, (dict, BaseModel)) else None
@@ -3183,6 +3216,13 @@ class MapShape(BaseModel):
             self.road = None
         if self.type not in ("region", "biome"):
             self.lake = None
+        if self.type != "biome":
+            self.contour = None
+        elif self.contour is not None:
+            # A contour is a line of the land, not land: no biome, no height of its own, no maps; only a spot height keeps a name.
+            self.biome, self.heightMode, self.height, self.lake, self.mapIds = None, "none", 0.0, None, []
+            if not self.contour.spot:
+                self.name = ""
         if self.type != "biome":
             self.biome, self.heightMode, self.height, self.profile, self.slope = None, "none", 0.0, "plateau", 0.0
         if self.type != "region":
@@ -3422,6 +3462,8 @@ class MapDoc(BaseModel):
     heightRange: Optional[float] = None
     contours: bool = False
     relief: bool = False
+    # ST8: the step between contour shapes (a new one is a step above the one round it), in the map's height unit (none = the level's).
+    heightStep: Optional[float] = None
     # What readers may see of this map (see ReaderShare); `reveals` is keyed by the ids of its symbols, labels and shapes.
     reader: ReaderShare = Field(default_factory=ReaderShare)
     # A version of another map as it is later in the story: `versionOf` is the map it is a version of (the first one, never a version itself), `appliesFrom` the outline
@@ -3463,6 +3505,13 @@ class MapDoc(BaseModel):
     @classmethod
     def _units(cls, value: Any) -> Any:
         return value if value in ("metric", "imperial", "custom") else "custom"
+
+    @field_validator("heightStep", mode="before")
+    @classmethod
+    def _height_step(cls, value: Any) -> Any:
+        if value is None or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            return None
+        return min(max(float(value), MAP_HEIGHT_STEP[0]), MAP_HEIGHT_STEP[1])
 
     @field_validator("heightRange", mode="before")
     @classmethod

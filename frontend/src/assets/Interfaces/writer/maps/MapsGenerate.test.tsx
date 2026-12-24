@@ -58,6 +58,9 @@ describe('generate a map (M6)', () => {
     expect(saved.shapes.length).toBeGreaterThan(2)
     expect(saved.shapes.every(sh => sh.type === 'biome' && sh.layerId === env.id)).toBe(true)
     expect(saved.shapes.some(sh => sh.biome === 'rocky')).toBe(true)
+    // ST8: its hills and mountains are contours and spot heights; no area changes the height.
+    expect(saved.shapes.some(sh => sh.contour && !sh.contour.spot)).toBe(true)
+    expect(saved.shapes.every(sh => (sh.heightMode ?? 'none') === 'none')).toBe(true)
     expect(await screen.findByRole('img', { name: /Generated map \(fen-9999\)/ })).toBeInTheDocument()
   })
 

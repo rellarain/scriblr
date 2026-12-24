@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
-  MAP_MAX_HEIGHT_RANGE, MAP_MAX_PROJECT_BIOMES, MAP_MAX_SIDE, MAP_MAX_SLOPE, type MapBiome, type MapHeightMode, type MapLevel, type MapPolitical, type MapProfile, type MapUnits, type OutlineNode, type PlotNode, type MapSummary, type MapLayerKind,
+  MAP_MAX_HEIGHT_RANGE, MAP_MAX_PROJECT_BIOMES, MAP_MAX_SIDE, type MapBiome, type MapLevel, type MapPolitical, type MapUnits, type OutlineNode, type PlotNode, type MapSummary, type MapLayerKind,
   type MapLineStyle, type MapOpeningKind, type MapOpeningState, type MapPattern, type MapPlaceState, type MapRoadSurface, type MapShape, type MapShapeType, type MapWall, type MapWallMaterial,
 } from '../../../../api/types'
 import { storyPoints } from '../characters/story'
@@ -40,6 +40,7 @@ import type { StoryPoint } from '../characters/story'
 import { WorldLinks } from '../links/WorldLinks'
 import { PlaceItems } from '../items/PlaceItems'
 import { LakeFields, LineName, RiverFields, RoadFields, WaterPanel, type WaterTools } from './WaterFields'
+import { ContourFields, HeightsPanel, SpotFields, type HeightTools } from './HeightFields'
 import { isRiver } from './mapRivers'
 import { SURFACES, isRoad, roadOf } from './mapRoads'
 
@@ -48,15 +49,6 @@ type ShapeLook = Pick<MapShape, 'style' | 'color' | 'width' | 'fill' | 'opacity'
 
 const NEW_BIOME_COLOURS = ['#c06c84', '#6c9bd2', '#d9a441', '#7a5c8e', '#4fa89a', '#b5654a', '#9aa86a', '#5a6f8e']
 const LAYER_KINDS: Array<Exclude<MapLayerKind, 'terrain'>> = ['shapes', 'symbols', 'labels', 'notes']
-const HEIGHT_MODES: Array<{ id: MapHeightMode; name: string }> = [
-  { id: 'none', name: 'Keeps the height' }, { id: 'raise', name: 'Raises the land' }, { id: 'lower', name: 'Lowers the land' }, { id: 'set', name: 'Sets the height' },
-]
-const PROFILES: Array<{ id: MapProfile; name: string; title: string }> = [
-  { id: 'plateau', name: 'Plateau', title: 'Flat on top, with a ramp at the edge as wide as the slope (none: a step)' },
-  { id: 'hill', name: 'Hill', title: 'A smooth rise over the slope (0: to the middle of the area)' },
-  { id: 'peak', name: 'Peak', title: 'Rising straight to the middle of the area' },
-  { id: 'basin', name: 'Basin', title: 'Steep at the edge and flat in the middle: a bowl when it lowers the land' },
-]
 const POLITICAL: Array<{ id: MapPolitical | ''; name: string }> = [
   { id: '', name: 'No: an ordinary region' }, { id: 'nation', name: 'A nation' }, { id: 'state', name: 'A state or province' }, { id: 'municipality', name: 'A municipality' },
 ]
@@ -118,6 +110,8 @@ export interface MapSideProps {
   // crosses them too).
   water?: WaterTools | null
   takenRivers?: MapShape[]
+  // ST8: the Contour and Spot height tools, the step between contours, and what a chosen contour's height is worked out from (maps of land only).
+  heights?: HeightTools | null
 }
 
 // The right-hand side of the Maps console: what is chosen on the map, the biomes to draw with, the shapes to place, the layers, and the map's own fields.
@@ -127,12 +121,13 @@ export function MapSide(p: MapSideProps) {
   const tools = { projectId, projectTitle: p.projectTitle, combining: p.combining, onCombine: p.onCombine }
   return (
     <aside className="mapSide" aria-label="Map details">
-      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} points={p.points} water={p.water ?? null} takenRivers={p.takenRivers ?? []} />}
+      {selected && <InspectorPanel projectId={projectId} plotNodes={plotNodes} onOpenPlot={onOpenPlot} outline={outline} onOpenScene={onOpenScene} m={m} draft={draft} selected={selected} fresh={fresh} onDeleted={onDeleted} scenes={scenes} biomes={p.biomes} tools={tools} at={journey.atPoint} points={p.points} water={p.water ?? null} takenRivers={p.takenRivers ?? []} heights={p.heights ?? null} />}
       <OldLocations m={m} draft={draft} scenes={scenes} onSetLocation={onSetLocation} />
       <BiomesPanel projectId={projectId} m={m} draft={draft} biomes={p.biomes} biome={p.biome} onBiome={p.onBiome} look={p.areaLook} onLook={p.onAreaLook} locked={p.envLocked} groundFromAbove={p.groundFromAbove ?? null} />
       <ShapesPanel draft={draft} source={p.shapeSource} onSource={p.onShapeSource} envLocked={p.envLocked} regions={<RegionKinds pen={p.regionPen} onPen={p.onRegionPen} onPreset={p.onRegionPreset} level={draft.level} />} />
       <LinesPanel pen={pen} onPen={onPen} onPreset={onPreset} level={draft.level} />
       {p.water && <WaterPanel t={p.water} />}
+      {p.heights && <HeightsPanel t={p.heights} />}
       {levelDef(draft.level).drawn === 'materials' && <OpeningsPanel value={p.opening} onChange={p.onOpening} />}
       <LayerPanel m={m} draft={draft} />
       <RoutesPanel m={m} draft={draft} points={points} at={journey.atPoint} cast={cast} onPick={p.onPick} />
@@ -186,23 +181,6 @@ function ShapeFields({ type, value, onChange }: { type: MapShapeType; value: Sha
         </>
       )}
     </div>
-  )
-}
-
-// How a height change spreads over an area: its profile (chips) and how far in from the edge the slope reaches.
-function ProfileFields({ value, onChange }: { value: AreaLook; onChange: (patch: AreaLook) => void }) {
-  const profile = value.profile ?? 'plateau'
-  return (
-    <>
-      <div className="mapSizes" role="group" aria-label="Profile of the height">
-        {PROFILES.map(pr => <button key={pr.id} type="button" className="mapChip" aria-pressed={profile === pr.id} title={pr.title} onClick={() => onChange({ profile: pr.id })}>{pr.name}</button>)}
-      </div>
-      {profile !== 'peak' && (
-        <Field label="Slope (cells)" short>
-          <CommitNumber label="How far in from the edge the slope reaches, in cells" value={value.slope ?? 0} min={0} max={MAP_MAX_SLOPE} step={0.5} onCommit={slope => onChange({ slope })} />
-        </Field>
-      )}
-    </>
   )
 }
 
@@ -615,7 +593,7 @@ type ToolProps = { projectId: string; projectTitle: string; combining: CombineAc
 
 // What is chosen on the map: a biome area (its biome and height), a marker (its width and colour), a label (its text and height) or a line or region (how it
 // is drawn), with its rough edge, combining it with another and saving it to My shapes, and a delete. An area or a marker can be named, which makes it a place.
-function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools, at, points, water, takenRivers }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps; at: string; points: StoryPoint[]; water: WaterTools | null; takenRivers: MapShape[] }) {
+function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene, m, draft, selected, fresh, onDeleted, scenes, biomes, tools, at, points, water, takenRivers, heights }: { projectId: string; plotNodes: PlotNode[]; onOpenPlot?: (nodeId: string) => void; outline?: OutlineNode[]; onOpenScene?: (nodeId: string) => void; m: Maps; draft: MapDraft; selected: ItemRef; fresh: boolean; onDeleted: () => void; scenes: ScenePlace[]; biomes: BiomesView; tools: ToolProps; at: string; points: StoryPoint[]; water: WaterTools | null; takenRivers: MapShape[]; heights: HeightTools | null }) {
   const item = findItem(draft, selected)
   if (!item) return null
   const remove = () => { m.apply(removeItem(draft, selected)); onDeleted() }
@@ -685,10 +663,26 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
         </section>
       )
     }
+    // ST8: a contour or a spot height: its height (and a spot height's name).
+    if (sh.contour) {
+      const spot = !!sh.contour.spot
+      const set = (next: MapShape) => m.apply(replaceShape(draft, next))
+      return (
+        <section className="mapPanel" aria-label={spot ? 'Chosen spot height' : 'Chosen contour'}>
+          <header className="mapPanelHead">
+            <h3 className="mapPanelTitle">{spot ? sh.name || 'Spot height' : `Contour at ${formatHeight(sh.contour.height, draft.units)}`}</h3>
+            <button type="button" className="mapIconBtn" aria-label={spot ? 'Delete the spot height' : 'Delete the contour'} title="Delete (Delete key)" onClick={remove}><TrashIcon size={16} /></button>
+          </header>
+          {spot ? <SpotFields shape={sh} units={draft.units} onChange={set} /> : heights ? <ContourFields shape={sh} t={heights} onChange={set} /> : null}
+          {!spot && curves}
+          {!spot && shapeTools}
+          <p className="mapHint">{spot ? 'Drag it to move it; the land round it rises or falls to its height.' : 'Drag the contour, a point (square) or a handle (circle); double-click its line to put a point in.'}</p>
+        </section>
+      )
+    }
     if (sh.type === 'biome') {
       const offered = offeredBiomes(biomes.index, draft.level)
       const current = sh.biome ? resolveBiome(biomes.index, sh.biome) : null
-      const unit = heightUnit(draft.units)
       // On a space map a biome area is a planet or a star: its biome is its kind, and it has no height.
       const space = levelDef(draft.level).drawn === 'space'
       return (
@@ -708,19 +702,6 @@ function InspectorPanel({ projectId, plotNodes, onOpenPlot, outline, onOpenScene
                 </select>
               </span>
             </Field>
-            {!space && <Field label="Height">
-              <select className="mapSelect" aria-label="What the area does to the height" value={sh.heightMode ?? 'none'} onChange={e => m.apply(editShape(draft, sh.id, { heightMode: e.target.value as MapHeightMode }))}>
-                {HEIGHT_MODES.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}
-              </select>
-            </Field>}
-            {!space && (sh.heightMode ?? 'none') !== 'none' && (
-              <>
-                <Field label={sh.heightMode === 'set' ? `Height (${unit})` : `By (${unit})`} short>
-                  <CommitNumber label={`Height in ${unit === 'm' ? 'metres' : 'feet'}`} value={sh.height ?? 0} min={sh.heightMode === 'set' ? -HEIGHT_LIMIT : 0} max={HEIGHT_LIMIT} step={unit === 'm' ? 50 : 100} onCommit={height => m.apply(editShape(draft, sh.id, { height }))} />
-                </Field>
-                <ProfileFields value={sh} onChange={patch => m.apply(editShape(draft, sh.id, patch))} />
-              </>
-            )}
           </div>
           {sh.lake && water && <LakeFields shape={sh} draft={draft} onChange={next => m.apply(replaceShape(draft, next))} refill={water.refill} />}
           {walls}
@@ -905,24 +886,7 @@ function BiomesPanel({ projectId, m, draft, biomes, biome, onBiome, look, onLook
           {confirming === mine.id && <p className="mapHint">Maps that use it keep its colour; it is no longer offered.</p>}
         </div>
       )}
-      {levelDef(draft.level).drawn === 'biomes' && (
-        <div className="mapFields" role="group" aria-label="What new areas do to the height">
-          <Field label="New areas">
-            <select className="mapSelect" aria-label="What a new area does to the height" value={look.heightMode ?? 'none'} onChange={e => onLook({ heightMode: e.target.value as MapHeightMode })}>
-              {HEIGHT_MODES.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}
-            </select>
-          </Field>
-          {(look.heightMode ?? 'none') !== 'none' && (
-            <>
-              <Field label={look.heightMode === 'set' ? `Height (${unit})` : `By (${unit})`} short>
-                <CommitNumber label={`Height of a new area in ${unit === 'm' ? 'metres' : 'feet'}`} value={look.height ?? 0} min={look.heightMode === 'set' ? -HEIGHT_LIMIT : 0} max={HEIGHT_LIMIT} step={unit === 'm' ? 50 : 100} onCommit={height => onLook({ height })} />
-              </Field>
-              <ProfileFields value={look} onChange={onLook} />
-            </>
-          )}
-        </div>
-      )}
-      <p className="mapHint">Choose a biome, then place a shape (a template or one of the land shapes): a click places it at its own size, a drag fills a box; drag its points to reshape it, double-click its outline to put a point in. Later areas lie over earlier ones. Higher land is drawn lighter, lower land darker.</p>
+      <p className="mapHint">Choose a biome, then place a shape (a template or one of the land shapes): a click places it at its own size, a drag fills a box; drag its points to reshape it, double-click its outline to put a point in. Later areas lie over earlier ones. The land's heights are drawn with contours and spot heights (Heights); higher land is drawn lighter, lower land darker.</p>
     </section>
   )
 }

@@ -189,6 +189,9 @@ function ellipse(cx: number, cy: number, rx: number, ry: number, n = 12, wobble 
   })
 }
 
+// ST8: the little diamond a spot height is kept as, round its point.
+const diamond = (x: number, y: number): Array<[number, number]> => [[x, y - 0.4], [x + 0.4, y], [x, y + 0.4], [x - 0.4, y]]
+
 function biomeArea(id: string, points: Array<[number, number]>, biome: string | null, over: Partial<MapShape> = {}): MapShape {
   return {
     id, layerId: 'terrain', type: 'biome', style: 'solid', color: null, width: 0.25, fill: null, opacity: 1, pattern: 'solid', biome, heightMode: 'none', height: 0, name: '', mapIds: [],
@@ -219,11 +222,18 @@ export function seedMaps(): MapDoc[] {
     biomeArea('bio_land', ellipse(11, 9, 9.2, 6.6, 14), 'plain'),
     biomeArea('bio_beach', ellipse(4.6, 10.4, 1.6, 2.4, 10), 'beach'),
     biomeArea('bio_forest', ellipse(13, 11.6, 5.2, 3.2, 12), 'forest', { name: 'Greenwood' }),
-    // Hills under the forest: no biome of their own (the forest stays green), only higher, so lighter.
-    biomeArea('bio_hills', ellipse(14.5, 12.4, 2.4, 1.5, 10), null, { heightMode: 'raise', height: 4000, profile: 'hill' }),
     biomeArea('bio_lake', ellipse(8, 9.5, 1.3, 0.9, 10, 0.04), 'freshwater', { name: 'Mirror Lake' }),
-    biomeArea('bio_spine', ellipse(22, 5, 3.6, 3, 12), 'rocky', { name: 'The Spine', heightMode: 'raise', height: 6500, profile: 'peak' }),
-    biomeArea('bio_peak', ellipse(22.3, 4.6, 1.4, 1.1, 10), 'tundra', { heightMode: 'raise', height: 4000, profile: 'hill' }),
+    biomeArea('bio_spine', ellipse(22, 5, 3.6, 3, 12), 'rocky', { name: 'The Spine' }),
+    biomeArea('bio_peak', ellipse(22.3, 4.6, 1.4, 1.1, 10), 'tundra'),
+    // ST8: the heights, as contours (a step of 1,000 ft) and spot heights: hills under the Greenwood (the forest stays green, only higher, so lighter),
+    // and the Spine rising to its peak.
+    biomeArea('cnt_hills1', ellipse(14.5, 12.4, 2.4, 1.5, 10), null, { contour: { height: 1000 } }),
+    biomeArea('cnt_hills2', ellipse(14.6, 12.3, 1.5, 0.9, 10), null, { contour: { height: 2000 } }),
+    biomeArea('spt_knoll', diamond(14.6, 12.3), null, { name: 'Greenwood Knoll', contour: { height: 3200, spot: true } }),
+    biomeArea('cnt_spine1', ellipse(22, 5, 3.6, 3, 12), null, { contour: { height: 1000 } }),
+    biomeArea('cnt_spine2', ellipse(22.1, 4.9, 2.6, 2.1, 12), null, { contour: { height: 3000 } }),
+    biomeArea('cnt_spine3', ellipse(22.3, 4.7, 1.5, 1.2, 10), null, { contour: { height: 5000 } }),
+    biomeArea('spt_spine', diamond(22.3, 4.6), null, { name: 'Spine Peak', contour: { height: 6500, spot: true } }),
     // Two nations: their borders and names over the land, filled in the Nations view.
     shape('shp_veyra', 'region', [pt(3.6, 8, true), pt(6.5, 4.6, true), pt(10.5, 3.4, true), pt(13.2, 3.6, false), pt(13.8, 8.6, false), pt(11.6, 14.6, false), pt(7, 14.2, true), pt(4, 11.6, true)],
       { name: 'Kingdom of Veyra', political: 'nation', color: '#7a3b2e', fill: '#d98c6a', opacity: 0.6, width: 0.14 }),

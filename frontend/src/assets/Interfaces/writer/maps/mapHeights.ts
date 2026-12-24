@@ -1,7 +1,8 @@
-import type { MapBiomeGroup, MapDoc, MapProfile, MapShape } from '../../../../api/types'
+import type { MapBiomeGroup, MapDoc, MapFrame, MapProfile, MapShape } from '../../../../api/types'
 import { resolveBiome, type BiomeIndex } from './mapBiomes'
 import { heightRangeOf, levelDef } from './mapLevels'
 import { allRings, type XY } from './mapOutline'
+import { applyRelief, type ContourLine, type SpotHeight } from './mapRelief'
 
 // Heights of the land. The base has a height (the sea floor of a planet, the plain of a region); each biome shape, drawn in order, changes the height of
 // what is under it: it sets it, raises it or lowers it by its height, or keeps it, spread over the shape by its profile. Land does not lie under the sea
@@ -44,6 +45,11 @@ export function mapHeightRange(draft: Pick<MapDoc, 'level' | 'units' | 'heightRa
   if (levelDef(draft.level).drawn !== 'biomes') return 0
   return draft.heightRange && draft.heightRange > 0 ? draft.heightRange : heightRangeOf(draft.level, draft.units)
 }
+
+// What the heights are worked out from: a map's base, size, layers and shapes; ST8: on a place's map, the land of the map above (its own base and
+// shapes, where this map is pinned in it, and how many of this map's height units one of its own is), sampled under this map first.
+export interface AboveLand { land: LandDraft; frame: MapFrame; heightK: number }
+export type LandDraft = Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'layers' | 'level' | 'units' | 'heightRange'> & { above?: AboveLand | null }
 
 export interface HeightGrid {
   // Samples across and down, samples a cell (below 1 on a map of more than a million cells), and the heights row by row (sample (i, j) is at
@@ -122,14 +128,25 @@ function distances(m: Mask): { dist: Float32Array; max: number } {
 }
 
 // The heights of a map: the base, then each biome shape of its biomes layer in order. None when the map is not drawn as land (space, buildings).
-export function buildHeights(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'layers' | 'level' | 'units' | 'heightRange'>, biomes: BiomeIndex): HeightGrid | null {
+export function buildHeights(draft: LandDraft, biomes: BiomeIndex): HeightGrid | null {
   if (mapHeightRange(draft) <= 0) return null
   const s = samplesPerCell(draft.width, draft.height)
   const W = samplesAcross(draft.width, s), H = samplesAcross(draft.height, s)
   const data = new Float32Array(W * H).fill(draft.base.height)
   const land = new Set(draft.layers.filter(l => l.kind === 'terrain').map(l => l.id))
+  // ST8: a place's map starts with the land of the map above under it (finer here), and the ground taken from above is not raised again.
+  const above = draft.above ?? null
+  if (above) sampleAbove(data, W, H, s, above, biomes)
+  const contours: ContourLine[] = [], spots: SpotHeight[] = []
   for (const shape of draft.shapes) {
     if (shape.type !== 'biome' || !land.has(shape.layerId)) continue
+    if (above && shape.id.startsWith('up:')) continue
+    // ST8: contours and spot heights change the land after the areas (below).
+    if (shape.contour) {
+      if (shape.contour.spot) { const c = middleOf(shape); spots.push({ x: c.x, y: c.y, height: shape.contour.height }) }
+      else contours.push({ rings: allRings(shape), height: shape.contour.height })
+      continue
+    }
     const m = maskOf(allRings(shape), s, W, H)
     if (!m) continue
     const group = shape.biome ? resolveBiome(biomes, shape.biome).group : null
@@ -151,9 +168,38 @@ export function buildHeights(draft: Pick<MapDoc, 'width' | 'height' | 'base' | '
       }
     }
   }
+  if (contours.length > 0 || spots.length > 0) applyRelief({ w: W, h: H, s, data }, contours, spots, draft.width, draft.height)
   let min = Infinity, max = -Infinity
   for (let k = 0; k < data.length; k += 1) { if (data[k] < min) min = data[k]; if (data[k] > max) max = data[k] }
   return { w: W, h: H, s, data, min, max }
+}
+
+// The middle of a shape's points (a spot height's point).
+export function middleOf(shape: Pick<MapShape, 'points'>): XY {
+  let x = 0, y = 0
+  for (const p of shape.points) { x += p.x; y += p.y }
+  const n = Math.max(1, shape.points.length)
+  return { x: x / n, y: y / n }
+}
+
+// The land of the map above under each sample (between its own samples), in this map's height unit.
+function sampleAbove(data: Float32Array, W: number, H: number, s: number, above: AboveLand, biomes: BiomeIndex) {
+  const pg = heightsOf(above.land, biomes)
+  if (!pg) return
+  const { frame, heightK } = above
+  for (let j = 0; j < H; j += 1) {
+    const py = frame.y + ((j + 0.5) / s) * frame.scale
+    const fy = Math.min(pg.h - 1, Math.max(0, py * pg.s - 0.5))
+    const j0 = Math.floor(fy), j1 = Math.min(pg.h - 1, j0 + 1), ty = fy - j0
+    for (let i = 0; i < W; i += 1) {
+      const px = frame.x + ((i + 0.5) / s) * frame.scale
+      const fx = Math.min(pg.w - 1, Math.max(0, px * pg.s - 0.5))
+      const i0 = Math.floor(fx), i1 = Math.min(pg.w - 1, i0 + 1), tx = fx - i0
+      const top = pg.data[j0 * pg.w + i0] * (1 - tx) + pg.data[j0 * pg.w + i1] * tx
+      const bottom = pg.data[j1 * pg.w + i0] * (1 - tx) + pg.data[j1 * pg.w + i1] * tx
+      data[j * W + i] = (top * (1 - ty) + bottom * ty) * heightK
+    }
+  }
 }
 
 // The height at a point of the map (in cells): the sample it falls in.
@@ -314,10 +360,16 @@ const landOf = (draft: Pick<MapDoc, 'shapes' | 'layers'>): MapShape[] => {
 }
 const sameShapes = (a: MapShape[], b: MapShape[]) => a.length === b.length && a.every((s, i) => s === b[i])
 
-const keyOf = (d: Pick<MapDoc, 'width' | 'height' | 'base' | 'layers' | 'level' | 'units' | 'heightRange'>) =>
-  `${d.width}x${d.height}|${d.base.biome}|${d.base.height}|${d.level}|${d.units}|${d.heightRange ?? ''}|${d.layers.filter(l => l.kind === 'terrain').map(l => l.id).join(',')}`
+// The land above a place's map, as a key: where the map sits on it, and which reading of it (a map above read again is new land, though its key is the same).
+const landIds = new WeakMap<object, number>()
+let lastLand = 0
+const landId = (o: object) => { let n = landIds.get(o); if (n === undefined) { n = ++lastLand; landIds.set(o, n) } return n }
+const aboveKey = (a: AboveLand | null | undefined): string =>
+  a ? `${a.frame.parent}@${a.frame.x},${a.frame.y},${a.frame.scale}*${a.heightK}#${landId(a.land.shapes)}:${a.land.base.height}<${aboveKey(a.land.above)}>|` : ''
+const keyOf = (d: Pick<MapDoc, 'width' | 'height' | 'base' | 'layers' | 'level' | 'units' | 'heightRange'> & { above?: AboveLand | null }) =>
+  `${aboveKey(d.above)}${d.width}x${d.height}|${d.base.biome}|${d.base.height}|${d.level}|${d.units}|${d.heightRange ?? ''}|${d.layers.filter(l => l.kind === 'terrain').map(l => l.id).join(',')}`
 
-function cached(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'layers' | 'level' | 'units' | 'heightRange'>, biomes: BiomeIndex): Cached {
+function cached(draft: LandDraft, biomes: BiomeIndex): Cached {
   const key = keyOf(draft)
   const hit = cache.get(draft.shapes)
   if (hit && hit.key === key && hit.biomes === biomes) return hit
@@ -331,11 +383,11 @@ function cached(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'la
   return fresh
 }
 
-export function heightsOf(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'layers' | 'level' | 'units' | 'heightRange'>, biomes: BiomeIndex): HeightGrid | null {
+export function heightsOf(draft: LandDraft, biomes: BiomeIndex): HeightGrid | null {
   return cached(draft, biomes).grid
 }
 
-export function contoursOf(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'layers' | 'level' | 'units' | 'heightRange'>, biomes: BiomeIndex): ContourSegment[] {
+export function contoursOf(draft: LandDraft, biomes: BiomeIndex): ContourSegment[] {
   const c = cached(draft, biomes)
   if (!c.grid) return []
   if (!c.contours) c.contours = contourLines(c.grid, contourStep(mapHeightRange(draft)))
@@ -343,7 +395,7 @@ export function contoursOf(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'sh
 }
 
 // Something made once from the heights of a draft and kept with them (the shading image the canvas draws), by a key of its own.
-export function keptWithHeights<T>(draft: Pick<MapDoc, 'width' | 'height' | 'base' | 'shapes' | 'layers' | 'level' | 'units' | 'heightRange'>, biomes: BiomeIndex, key: string, make: (grid: HeightGrid) => T): T | null {
+export function keptWithHeights<T>(draft: LandDraft, biomes: BiomeIndex, key: string, make: (grid: HeightGrid) => T): T | null {
   const c = cached(draft, biomes)
   if (!c.grid) return null
   c.shade ??= new Map()

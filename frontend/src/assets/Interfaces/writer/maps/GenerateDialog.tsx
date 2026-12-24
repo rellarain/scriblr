@@ -8,15 +8,24 @@ import {
   type GenBiome, type GenerateSettings, type LandMasses,
 } from './mapGenerate'
 import { allRings } from './mapOutline'
+import { contoursFromHeights } from './mapConvertHeights'
 import type { Maps } from './useMaps'
 
 const MASSES: Array<{ id: LandMasses; name: string }> = [{ id: 1, name: '1' }, { id: 2, name: '2' }, { id: 3, name: '3' }, { id: 'many', name: 'Many' }]
 const PREVIEW_LAYER = 'terrain'
 
-// The shapes of a generated map put on a new map's biomes layer (the Environment).
-export function withGenerated(doc: MapDoc, shapes: MapShape[]): MapDoc {
+// The shapes of a generated map put on a new map's biomes layer (the Environment). ST8: its hills and mountains made contours and spot heights (with
+// `biomes`; without them, as the generator made them).
+export function withGenerated(doc: MapDoc, shapes: MapShape[], biomes?: BiomeIndex): MapDoc {
   const layer = doc.layers.find(l => l.kind === 'terrain')
-  return layer ? { ...doc, shapes: [...doc.shapes, ...shapes.map(sh => ({ ...sh, layerId: layer.id }))] } : doc
+  if (!layer) return doc
+  const next = { ...doc, shapes: [...doc.shapes, ...shapes.map(sh => ({ ...sh, layerId: layer.id }))] }
+  if (!biomes) return next
+  const taken = new Set(next.shapes.map(s => s.id))
+  let n = 0
+  const makeId = (prefix: string) => { let id = `${prefix}_g${n += 1}`; while (taken.has(id)) id = `${prefix}_g${n += 1}`; taken.add(id); return id }
+  const out = contoursFromHeights(next, biomes, makeId)
+  return out ? { ...next, shapes: out.shapes } : next
 }
 
 // Generate a map (M6): a dialog over the Maps console. The settings on the left (the level and size, how much is land, how many land masses, a smooth or
@@ -44,7 +53,7 @@ export function GenerateDialog({ m, level, units, biomes, onClose }: { m: Maps; 
     if (!seedOk) return
     setBusy(true)
     const made = generateMap(s, PREVIEW_LAYER, units)
-    const id = await m.create(generatedCreate(s, units), true, doc => withGenerated(doc, made.shapes))
+    const id = await m.create(generatedCreate(s, units), true, doc => withGenerated(doc, made.shapes, biomes))
     setBusy(false)
     if (id) onClose()
   }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { getMap, listMaps, listOutlines } from '../../../../api/mapsApi'
 import type { MapDoc, MapOutlines, MapShape, MapSummary, PlaceOutline } from '../../../../api/types'
 import { hasUnderground } from './mapFloors'
+import type { AboveLand } from './mapHeights'
 import { inheritFrom, type Inherited } from './mapInherit'
 import { flatten, type Rect } from './mapShapes'
 
@@ -114,13 +115,15 @@ export function placeFrame(o: Pick<PlaceOutline, 'type' | 'points'>, width: numb
 export function useInherited(projectId: string | null, doc: MapDoc | null): Inherited | null {
   const parentId = doc?.parentId ?? null
   const outlines = useOutlines(projectId)
-  const [parent, setParent] = useState<MapDoc | null>(null)
+  // ST8: the map above and the maps above it, nearest first (each pinned on the next), so the land comes down the whole chain.
+  const [chain, setChain] = useState<MapDoc[] | null>(null)
   useEffect(() => {
-    if (!projectId || !parentId) { setParent(null); return }
+    if (!projectId || !parentId) { setChain(null); return }
     let live = true
-    cachedMap(projectId, parentId).then(d => { if (live) setParent(d) }, () => { if (live) setParent(null) })
+    readChain(projectId, parentId).then(c => { if (live) setChain(c) }, () => { if (live) setChain(null) })
     return () => { live = false }
   }, [projectId, parentId, outlines])
+  const parent = chain?.[0] ?? null
   const key = doc ? [
     doc.id, doc.parentId, JSON.stringify(doc.frame ?? null), doc.level, doc.units, doc.layers.map(l => `${l.id}:${l.kind}`).join(','),
     doc.shapes.flatMap(s => (s.refines ? [s.refines] : [])).sort().join(','),
@@ -128,8 +131,26 @@ export function useInherited(projectId: string | null, doc: MapDoc | null): Inhe
   const latest = useRef(doc)
   latest.current = doc
   // (`key` stands for the parts of the map that matter, read through `latest`.)
+  return useMemo(() => {
+    if (!chain || !parent || !latest.current || parent.id !== latest.current.parentId) return null
+    let above: AboveLand | null = null
+    for (let i = chain.length - 1; i >= 1; i--) above = inheritFrom(chain[i], chain[i - 1], above)?.above ?? null
+    return inheritFrom(parent, latest.current, above)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => (parent && latest.current && parent.id === latest.current.parentId ? inheritFrom(parent, latest.current) : null), [parent, key])
+  }, [chain, parent, key])
+}
+
+// A map and the maps it is pinned inside, nearest first: up to eight maps, stopping where one is not pinned on the next, cannot be read, or at a loop.
+async function readChain(projectId: string, firstId: string): Promise<MapDoc[]> {
+  const chain: MapDoc[] = []
+  let id: string | null = firstId
+  while (id && chain.length < 8 && !chain.some(m => m.id === id)) {
+    let doc: MapDoc
+    try { doc = await cachedMap(projectId, id) } catch (e) { if (!chain.length) throw e; break }
+    chain.push(doc)
+    id = doc.frame && doc.frame.parent === doc.parentId ? doc.parentId ?? null : null
+  }
+  return chain
 }
 
 // ST6: the project's maps, floors and the maps below maps among them (the Plot's place map switches floors with it), read again when a map is saved.

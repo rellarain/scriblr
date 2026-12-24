@@ -11,6 +11,10 @@ import { OPENING_STATES, joinsWords, placedOpenings, roomsBeside, type PlacedOpe
 import { WAYS, wayOf } from './mapWays'
 import { PACE_NAMES, isRiver, nearRiver, paceAt, riverOf, speedShown } from './mapRivers'
 import { CROSSING_NAMES, crossingsOf, isRoad, type Crossing } from './mapRoads'
+import { heightAt, heightsOf, mapHeightRange } from './mapHeights'
+import { withGround } from './mapInherit'
+import { isSpot, spotAt } from './mapContours'
+import { formatHeight } from './mapUnits'
 import './maps.scss'
 
 // A place on the map being read (ST4): its outline here, its colour, whether a scene is set there, and the outlines of the places inside it (in this
@@ -33,7 +37,7 @@ const POPUP_W = 260
 
 // The map read, not changed (Scrollable mode, ST4): the wheel zooms, a drag pans, pointing at a place shows its popup beside it, a click opens it and a
 // right-click opens its details (on the map itself, the map's own). Shapes that are not places are quiet.
-export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null, onOpenMap, mapTitle, ghost = null, below = null, water = false }: {
+export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherited = null, onOpenMap, mapTitle, ghost = null, below = null, water = false, heights = false }: {
   doc: MapDoc
   biomes: BiomeIndex
   places: ViewerPlace[]
@@ -52,6 +56,8 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   below?: MapShape[] | null
   // ST7: the Water view (arrows along the rivers, the lakes' levels).
   water?: boolean
+  // ST8: the Heights view (the contours and spot heights with their heights).
+  heights?: boolean
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const canvas = useRef<HTMLCanvasElement | null>(null)
@@ -65,6 +71,9 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   // ST7: the river pointed at, and where along it: its name and its pace there.
   const [river, setRiver] = useState<{ shape: MapShape; f: number; x: number; y: number } | null>(null)
   const [crossing, setCrossing] = useState<Crossing | null>(null)
+  // ST8: the point of the land pointed at (in cells), for its height; the spot height pointed at.
+  const [landAt, setLandAt] = useState<{ x: number; y: number } | null>(null)
+  const [spot, setSpot] = useState<MapShape | null>(null)
   const [dragging, setDragging] = useState(false)
   const viewRef = useRef(view)
   viewRef.current = view
@@ -145,16 +154,25 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     return crossings.find(c => Math.hypot(x - c.x, y - c.y) <= Math.max(c.width / 2, c.road.width) + 4 / v.zoom) ?? null
   }
 
+  // ST8: the spot heights (its own and, in the Heights view, those from above), found first; the height of the land where the pointer is.
+  const spots = useMemo(() => [...doc.shapes.filter(s => isSpot(s)), ...(heights ? inherited?.ground.filter(s => isSpot(s)) ?? [] : [])], [doc.shapes, inherited, heights])
+  const spotNear = (px: number, py: number): MapShape | null => {
+    const v = viewRef.current
+    const x = (px - v.x) / v.zoom, y = (py - v.y) / v.zoom
+    return spots.find(s => Math.hypot(spotAt(s).x - x, spotAt(s).y - y) <= 7 / v.zoom) ?? null
+  }
+  const hasHeights = mapHeightRange(doc) > 0
+
   // Draw: the map as it is, then each place's outline in its colour (stronger where a scene is set), the places inside it faint.
   const frame = useRef(0)
-  const latest = useRef({ doc, biomes, places, hover, size, inherited, ghost, below, water })
-  latest.current = { doc, biomes, places, hover, size, inherited, ghost, below, water }
+  const latest = useRef({ doc, biomes, places, hover, size, inherited, ghost, below, water, heights })
+  latest.current = { doc, biomes, places, hover, size, inherited, ghost, below, water, heights }
   const draw = useCallback(() => {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
       const el = canvas.current
-      const { doc, biomes, places, hover, size, inherited, ghost, below, water } = latest.current
+      const { doc, biomes, places, hover, size, inherited, ghost, below, water, heights } = latest.current
       const ctx = el?.getContext('2d')
       if (!el || !ctx || !size) return
       const dpr = window.devicePixelRatio || 1
@@ -162,7 +180,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       const ink = box.current ? getComputedStyle(box.current).color : '#000000'
       drawMap(ctx, {
         width: size.width, height: size.height, dpr, view: v, draft: doc, biomes, showGrid: false, ink, selected: null, selectedNode: null,
-        pending: null, measure: null, legend: null, inherited, ghost, below, water,
+        pending: null, measure: null, legend: null, inherited, ghost, below, water, heights: heights && mapHeightRange(doc) > 0,
       })
       // A place's colour is CSS of the theme (its variables), read as the page draws it.
       const colours = new Map<string, string>()
@@ -199,7 +217,7 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       ctx.restore()
     })
   }, [])
-  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited, ghost, below, water])
+  useEffect(() => { draw() }, [draw, size, view, doc, biomes, places, hover, inherited, ghost, below, water, heights])
   useEffect(() => () => { if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0 } }, [])
 
   useEffect(() => {
@@ -237,6 +255,13 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       return
     }
     window.clearTimeout(leaving.current)
+    if (hasHeights) {
+      const v = viewRef.current
+      const x = (px - v.x) / v.zoom, y = (py - v.y) / v.zoom
+      setLandAt(x >= 0 && y >= 0 && x <= doc.width && y <= doc.height ? { x, y } : null)
+      const sp = spotNear(px, py)
+      setSpot(prev => (prev?.id === sp?.id ? prev : sp))
+    }
     const d = openingAt(px, py)
     setDoor(prev => (prev?.opening.id === d?.opening.id && prev?.shapeId === d?.shapeId ? prev : d))
     const w = d ? null : wayAt(px, py)
@@ -267,6 +292,8 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
     setWay(null)
     setRiver(null)
     setCrossing(null)
+    setLandAt(null)
+    setSpot(null)
     leaving.current = window.setTimeout(() => setHover(null), 250)
   }
   function onContextMenu(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -327,6 +354,12 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
   const doorAt = door ? { left: Math.max(8, view.x + door.x * view.zoom + 12), top: Math.max(8, view.y + door.y * view.zoom + 12) }
     : wayBox ? { left: Math.max(8, view.x + wayBox.x1 * view.zoom + 8), top: Math.max(8, view.y + wayBox.y0 * view.zoom) } : null
 
+  // ST8: the height of the land pointed at (at the foot of the map), and what a spot height pointed at says.
+  const grid = hasHeights && landAt ? heightsOf(withGround(doc, inherited), biomes) : null
+  const heightSays = grid && landAt ? `Height ${formatHeight(heightAt(grid, landAt.x, landAt.y), doc.units)}` : ''
+  const spotSays = spot?.contour ? `${spot.name || 'Spot height'}, ${formatHeight(spot.contour.height, doc.units)}` : ''
+  const spotAtPx = spot ? { left: Math.max(8, view.x + spotAt(spot).x * view.zoom + 12), top: Math.max(8, view.y + spotAt(spot).y * view.zoom + 12) } : null
+
   // The places on it, and those beside it (ST5: on the map above, round this one).
   const onIt = places.filter(p => !p.neighbour).length
   return (
@@ -344,6 +377,8 @@ export function MapViewer({ doc, biomes, places, popup, onOpen, onMenu, inherite
       {(door || way) && doorAt && <p className="mapDoorTip" role="status" style={doorAt}>{door ? doorSays : waySays}</p>}
       {!hover && crossingAtPx && <p className="mapDoorTip" role="status" style={crossingAtPx}>{crossingSays}</p>}
       {!hover && !crossing && riverAtPx && <p className="mapDoorTip" role="status" style={riverAtPx}>{riverSays}</p>}
+      {!door && !way && spotAtPx && <p className="mapDoorTip" role="status" style={spotAtPx}>{spotSays}</p>}
+      {heightSays && <p className="mapHeightTip" aria-live="off">{heightSays}</p>}
       {shown && at && (
         <div
           className="mapPop" style={{ left: at.left, top: at.top, width: POPUP_W }}
