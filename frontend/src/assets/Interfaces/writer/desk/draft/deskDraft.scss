@@ -1,0 +1,102 @@
+// The Draft as nested containers (Container.tsx; the Writer as a desk, D4). They are on the paper, in the paper's own ink and lines (draft.scss, .bkPaper): a
+// container is an outline of the paper's line, its head a step deeper (the paper's wash), its text the page's prose. The page's own node (a chapter) has no
+// box: its number and its title large, as before. The menus open on the shelf's fill, outside the paper.
+
+.wr .bk {
+  // (What a container is drawn with: the paper's line, soft ink and ground on the page; the shelf's on a card, below.)
+  .bkPaper { --dkc-line: var(--paper-line); --dkc-soft: var(--paper-label); --dkc-ground: var(--paper); }
+  .dkc { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--dkc-line); scroll-margin-top: 16px; }
+  .dkc .dkc { margin: 0 8px 8px 16px; }
+  .dkc > .dkc:first-of-type, .dkcPart + .dkc, .dkcHead + .dkc { margin-top: 8px; }
+  .dkc--root { gap: 0; padding-bottom: 20px; border: 0; }
+  .dkc--root > .dkc { margin: 0 0 8px; }
+  .dkc--chosen > .dkcHead { box-shadow: inset 3px 0 0 var(--bk-ring); }
+  .dkc.bkDragged { opacity: 0.55; }
+  .dkc.bkInto { outline: 2px dashed var(--bk-ring); outline-offset: -2px; }
+  .dkc.bkBefore::before, .dkc.bkAfter::after { content: ''; position: absolute; left: -1px; right: -1px; z-index: 2; height: 3px; background: var(--bk-ring); }
+  .dkc.bkBefore::before { top: -6px; } .dkc.bkAfter::after { bottom: -6px; }
+  .dkc:is(.bkDrop, .bkDropOver, .bkLit) { outline-offset: 2px; }
+
+  // ---- the head: the grip, the fold, what it is, its title, how far it has come, its words, one more after it
+  .dkcHead { display: flex; align-items: center; gap: 2px; min-height: 28px; padding: 2px 4px 2px 2px; font-size: var(--text-small); line-height: 16px; background: var(--bk-wash); }
+  .dkcGrip, .dkcFold, .dkcStatus, .dkcPlus, .dkcTool { flex: 0 0 auto; width: 24px; height: 24px; display: inline-grid; place-items: center; &:hover { background: var(--bk-lift); } }
+  .dkcGrip { cursor: grab; touch-action: none; }
+  .dkcName { flex: 0 0 auto; padding: 0 2px 0 4px; font-weight: 700; white-space: nowrap; }
+  .dkcTitle, .dkcSum {
+    flex: 1 1 60px; min-width: 0; height: 24px; padding: 0 4px; border: 0; border-radius: 0; color: inherit; background: none; font: inherit; text-overflow: ellipsis;
+    &::placeholder { color: var(--dkc-soft); font-weight: 400; font-style: italic; opacity: 1; }
+    &:hover { background: var(--bk-wash); }
+    &:focus-visible { background: var(--dkc-ground); }
+  }
+  .dkcTitle { font-weight: 700; }
+  .dkcWords { flex: 0 0 auto; min-width: 26px; padding: 0 4px; text-align: right; color: var(--dkc-soft); }
+  .dkcPlus { opacity: 0.75; &:hover, &:focus-visible { opacity: 1; } }
+  .dkc--folded > .dkcHead { background: none; }
+
+  // The page's own node: its number over its title, large.
+  .dkc--root > .dkcHead { flex-wrap: wrap; gap: 2px 6px; padding: 14px 0 6px; background: none; }
+  .dkcKick { flex: 0 0 100%; }
+  .dkc--root > .dkcHead .dkcTitle { height: auto; padding: 0 2px; margin-left: -2px; font-family: Georgia, 'Times New Roman', serif; font-size: 26px; line-height: 1.25; }
+
+  // ---- the parts under the title line, each shown or not from the View menu
+  .dkcPart { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 1px 6px 1px 30px; font-size: var(--text-small); line-height: 16px; }
+  .dkc--root > .dkcPart { padding-left: 0; }
+  .dkcKey { flex: 0 0 82px; white-space: nowrap; font-size: 10px; line-height: 15px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--dkc-soft); }
+  .dkcSum { font-family: Georgia, 'Times New Roman', serif; font-size: 14px; font-style: italic; }
+  .dkcChips { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .dkcPoint { display: inline-flex; align-items: center; max-width: 100%; min-height: 22px; font-weight: 700; .dkcTool { width: 22px; height: 22px; &:hover { background: var(--ov-sink-2); } &[aria-pressed='true'] { background: var(--ov-sink-2); } } }
+  .dkcPointName { min-width: 0; padding: 2px 6px 2px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &:hover { text-decoration: underline; } }
+  .dkcWhere { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; i { color: var(--dkc-soft); } }
+
+  // ---- its text: the page's prose, inside the box
+  .dkc .bkDRow--bare { padding: 6px 14px 10px 30px; .bkDot { right: -6px; } }
+  .dkc--root > .bkDRow--bare { padding: 6px 0 12px; .bkDot { right: calc(-16px - 12px * var(--n, 0)); } }
+  .dkcAdd { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+
+  // Narrow: the parts' names go over what they name.
+  @container (max-width: 480px) {
+    .dkc .dkc { margin: 0 4px 6px 8px; }
+    .dkcPart { flex-wrap: wrap; gap: 0 8px; padding-left: 12px; }
+    .dkcKey { flex-basis: 100%; }
+    .dkc .bkDRow--bare { padding-left: 12px; }
+  }
+
+  // ---- a chapter's cards, in the Outline's side: the same containers on the shelf's fills, each a card with its level's stripe, a card in a card a step lighter
+  .dkCards {
+    --dkc-line: transparent; --dkc-soft: currentColor; --dkc-ground: var(--bk-lift); --bk-card: var(--wr-fill-4);
+    position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 12px; overflow: auto; background: var(--wr-fill-3); container-type: inline-size; animation: bkIn 0.18s both;
+    .dkc { border: 0; border-left: 5px solid var(--level-wash-hi); background: var(--bk-wash); }
+    .dkc .dkc { margin: 0 6px 6px 8px; }
+    .dkc--root { padding-bottom: 4px; border-left: 0; background: none; }
+    .dkc--root > .dkc { margin: 0 0 6px; background: var(--bk-card); }
+    .dkcHead { background: none; }
+    .dkc--root > .dkcHead { padding: 0 0 2px; .dkcTitle { font-family: inherit; font-size: 15px; line-height: 20px; height: 26px; } }
+    .dkcKick { display: none; }
+    .dkcPart { padding-left: 28px; }
+    .dkcTitle::placeholder, .dkcSum::placeholder { opacity: 0.92; }
+    .dkcAdd { padding: 2px 0 0; }
+  }
+  .dkCardsSaid { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--wr-fill-4); box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.45 * var(--shade-k))); }
+
+  // Bold and italic in the page's prose keep the page's face.
+  .bkProse :is(strong, em) { font: inherit; }
+  .bkProse strong { font-weight: 700; }
+  .bkProse em { font-style: italic; }
+  .bkProse p[data-style='quote'] em { font-style: normal; }
+
+  // ---- a menu of the desk, on the shelf's fill
+  .dkMenu { gap: 0; padding: 4px; max-height: min(520px, 92%); }
+  .dkMenu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--bk-lift); }
+  .dkMenuHead { padding: 6px 8px 2px; opacity: 0.85; }
+  .dkMenuItem {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 2px 8px; font-size: var(--text-small); line-height: 16px; text-align: left;
+    &:hover:not(:disabled), &:focus-visible { background: var(--bk-lift); }
+    &:disabled { opacity: 0.5; }
+  }
+  .dkMenuTick { flex: 0 0 14px; width: 14px; height: 14px; display: inline-grid; place-items: center; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .dkMenuItem[aria-checked='true'] .dkMenuTick { background: var(--user-accent); color: var(--user-on-accent); box-shadow: none; }
+  .dkMenuKeys { flex: 0 0 auto; opacity: 0.8; font-size: 11px; white-space: nowrap; }
+
+  // The Draft's bar as a desk: bold and italic beside what the paragraph is.
+  .dkStyle { font-family: Georgia, 'Times New Roman', serif; font-size: 15px; line-height: 1; }
+}

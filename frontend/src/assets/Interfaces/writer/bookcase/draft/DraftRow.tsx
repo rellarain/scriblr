@@ -33,7 +33,7 @@ const PLACEHOLDER = 'Write here.'
 
 // One row of the page: what it is of, its text, and beside it the plotlines that matter there and the plotpoints assigned to it, each pinned to a sentence or not.
 // The plotpoints that are pinned show as dots in the margin. Nothing of the outline is changed here.
-function DraftRowView({ row, name, title, textName, status, saved, empty, version, awake, desk, marks, notes, feet, points, lines, side, found, look, own, chosen, places }: {
+function DraftRowView({ row, name, title, textName, status, saved, empty, version, awake, desk, marks, notes, feet, points, lines, side, found, look, own, chosen, places, bare = false }: {
   row: Row
   // "Scene 2"; none over the project's own text.
   name: string
@@ -60,6 +60,8 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
   chosen: boolean
   // Where a loose text can go.
   places: Array<{ key: string; name: string }>
+  // The desk: the text of a container (desk/draft/Container.tsx), which is the row itself and has its head.
+  bare?: boolean
 }) {
   const assign = useAssigning()
   const box = useRef<HTMLDivElement>(null)
@@ -80,13 +82,13 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
   const ids = useMemo(() => pins.map(m => m.id), [pins])
   const { dots, measure } = useDots(handle, ids, box)
   const pointOf = (m: DraftMark) => points.find(p => p.point.id === m.plotpointId)
-  const node = row.node, kind = node?.kind ?? 'project', heads = node !== null && !row.loose
+  const node = row.node, kind = node?.kind ?? 'project', heads = node !== null && !row.loose && !bare, own1 = node !== null && !row.loose && !bare
   const label = node ? `${name}${title ? `: ${title}` : ''}, draft` : 'Project draft'
   const other = pins.filter(m => !pointOf(m))
   return (
     <div
-      className={`bkDRow bkDRow--${kind}${row.text ? ' bkDRow--text' : ''}${row.loose ? ' bkDRow--loose' : ''}${side ? ' bkDRow--side' : ''}${chosen ? ' bkDRow--chosen' : ''}${node && !row.loose ? dropClass(assign, node.id) : ''}`}
-      data-drop={node && !row.loose ? node.id : undefined} data-text={textName ?? undefined} data-row={node?.id}
+      className={`bkDRow bkDRow--${kind}${row.text ? ' bkDRow--text' : ''}${row.loose ? ' bkDRow--loose' : ''}${side ? ' bkDRow--side' : ''}${chosen ? ' bkDRow--chosen' : ''}${bare ? ' bkDRow--bare' : ''}${own1 ? dropClass(assign, node!.id) : ''}`}
+      data-drop={own1 ? node!.id : undefined} data-text={textName ?? undefined} data-row={bare ? undefined : node?.id}
     >
       <div className="bkDMain" ref={box}>
         {heads && (kind === 'chapter'

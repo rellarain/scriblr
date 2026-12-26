@@ -107,6 +107,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   const [view, setView] = useState<DraftView>('write')
   const [words, setWords] = useState<ShowWords | null>(null)
   const [jotted, setJotted] = useState<{ tab: 'notes' | 'revisions'; id?: string; n: number } | null>(null)
+  // The desk: a node's editor asked for from the Draft (a container's menu): it opens in the Outline.
+  const [editing, setEditing] = useState<{ id: string; n: number } | null>(null)
   const [searching, setSearching] = useState(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); setSearching(true) } }
@@ -156,9 +158,9 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
 
   const tiles: ShelfTile<ShelfTileId>[] = [
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} onPlot={openPlot} /> },
-    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
+    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} edit={editing} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => <PlotTile w={shelf} /> },
-    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} /> },
+    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} onEdit={DESK ? id => { show('outline'); setEditing(prev => ({ id, n: (prev?.n ?? 0) + 1 })) } : undefined} /> },
     { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => <ScratchTile w={shelf} onOpen={openRevision} show={jotted} /> },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))

@@ -704,6 +704,31 @@ export function useWriterWorkspace() {
     outlineHistory.reset(next)
   }
 
+  // A step of the desk's keys on a page's tree (lib/desk/treeMoves.ts), as one change: nodes added (each after one it is beside; null: first), taken away with
+  // what is under them, changed, and put elsewhere. `texts`: words were moved on the server with it, so Undo does not go back past it (as after a cut).
+  function stepOutline(step: OutlineStep, texts = false): void {
+    let list = outlineNodesRef.current
+    const gone = new Set<string>()
+    for (const id of step.remove ?? []) for (const x of collectDescendantIds(id, list)) gone.add(x)
+    if (gone.size) list = list.filter(n => !gone.has(n.id))
+    // Among what is shown under its parent (a hidden free draft has no place).
+    const put = (nodes: OutlineNode[], id: string, parentId: string | null, after: string | null): OutlineNode[] => {
+      const beside = nodes.filter(n => n.parentId === parentId && !n.freeDraft && n.id !== id).sort((a, b) => a.order - b.order)
+      const found = after === null ? -1 : beside.findIndex(n => n.id === after)
+      const at = after === null ? 0 : found < 0 ? beside.length : found + 1
+      const order = new Map([...beside.slice(0, at).map(n => n.id), id, ...beside.slice(at).map(n => n.id)].map((x, i) => [x, i]))
+      return nodes.map(n => (n.id === id ? { ...n, parentId, order: order.get(id)! } : n.parentId === parentId && order.has(n.id) ? { ...n, order: order.get(n.id)! } : n))
+    }
+    for (const a of step.add ?? []) {
+      list = [...list, { ...freshNode(list, a.parentId, a.kind, a.patch), id: a.id }]
+      if (a.after !== undefined) list = put(list, a.id, a.parentId, a.after)
+    }
+    for (const p of step.patch ?? []) list = list.map(n => (n.id === p.id ? { ...n, ...p.patch } : n))
+    for (const p of step.place ?? []) list = put(list, p.id, p.parentId, p.after)
+    commitOutline(list, true)
+    if (texts) outlineHistory.reset(list)
+  }
+
   // History's Restore: the outline or the plot as it was in one of its snapshots, as one change (undone at once, saved like any other edit,
   // and so kept in the history itself).
   function restoreOutline(nodes: OutlineNode[]) { commitOutline(withWriting(nodes), true) }
@@ -1388,7 +1413,7 @@ export function useWriterWorkspace() {
     books, activeChapterId, pickedId, pickOutline, openChapter,
     projectHue, projectHueOf, appHue, levelHueOf, levelFillOf, hueSliderOf, plotHueSliderOf, projectHueSlider,
     loadProjects, createProject, openProject, backToShelves, deleteProject,
-    addOutlineNode, addFreeDraft, addCut, joinRows, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto,
+    addOutlineNode, addFreeDraft, addCut, joinRows, stepOutline, restoreOutline, restorePlot, updateOutlineNode, deleteOutlineNode, deleteSeries, moveOutlineNodeInto,
 
     plotNodes, plotStatus, plotError,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
@@ -1403,6 +1428,13 @@ export function useWriterWorkspace() {
 }
 
 export type WriterWorkspace = ReturnType<typeof useWriterWorkspace>
+// What `stepOutline` is given.
+export interface OutlineStep {
+  add?: Array<{ id: string; kind: OutlineNodeKind; parentId: string | null; after?: string | null; patch?: Partial<OutlineNode> }>
+  remove?: string[]
+  patch?: Array<{ id: string; patch: Partial<OutlineNode> }>
+  place?: Array<{ id: string; parentId: string | null; after: string | null }>
+}
 
 // What one Undo / Redo acts on: the outline, the plot, or the project's settings.
 export type HistoryScope = 'outline' | 'plot' | 'settings'

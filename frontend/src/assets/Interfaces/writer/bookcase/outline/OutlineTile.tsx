@@ -27,6 +27,8 @@ export interface OutlineTileProps {
   // A first lower level is about to go under a node (null: the project gets its first book) that has `words` of its own. Says whether the text is to be cut into it
   // instead, and then nothing is added here.
   onSplit?: (parentId: string | null, kind: OutlineNodeKind, words: number, seriesId?: string | null) => boolean
+  // The desk (desk/outline/OutlineTab.tsx): a node whose editor is asked for from elsewhere (the Draft); `n` goes up with each asking.
+  edit?: { id: string; n: number } | null
 }
 export default function OutlineTile({ w, onPlot, onSplit }: OutlineTileProps) {
   const assign = useAssigning()!

@@ -223,8 +223,10 @@ which Portfolio calls when the course is complete).
     `settings.guideId`, a format's `page` (`PageSetup`) and `matter` (`BookMatter`), and the `desk` section (`DeskState`: `stoppedAt`, `next`).
     Version 18 (`DESK_FILE_VERSION`) is the desk's: `storage/desk_rules.py` `upgrade_project` (statuses said as empty and sketched, awareness as who
     knows, reactions of four, notes and Scratchpad jottings as flags) is written and tested and **not run** until the desk is turned on (D12).
-    `storage/inline_marks.py` reads bold and italic (`*italic*`, `**bold**`) as `frontend/src/lib/desk/inlineMarks.ts` does; the desk's other rules
-    are in `frontend/src/lib/desk/` (`unitStatus`, `knows`, `recognise`, `whatIsLeft`, `guides`).
+    `storage/inline_marks.py` reads bold and italic (`*italic*`, `**bold**`; a run of one to three asterisks is a switch, each style read on its
+    own) as `frontend/src/lib/desk/inlineMarks.ts` does, which also writes them (`markup`) and says where the words are among the markup (`spans`):
+    the desk's editor keeps them in the text from D4, and exports read them from D9. The desk's other rules are in `frontend/src/lib/desk/`
+    (`unitStatus`, `knows`, `recognise`, `whatIsLeft`, `guides`, and `treeMoves`: what each key in the Draft's containers does to a page's tree and texts).
     A file from a *newer* build is read but never written over
     (`NewerSchemaError` → HTTP 409); an older one is brought up to date on its
     next write.
@@ -863,6 +865,15 @@ mounted it; it remains in git history.
     scenes under them (added, put into a chapter), and a node's editor beside the list, its side widening for it (`useDeskSide` in `Desk.tsx`).
     A level is switched on where it is first used. A status is the desk's (`desk/outline/deskStatus.ts` over `lib/desk/unitStatus.ts`: empty,
     sketched, drafted, revised, done; `OutlineNode.status` takes either set of words and each mode reads the other's).
+    The Draft (D4) is still `bookcase/draft/DraftTile.tsx`, which as a desk draws a chapter as nested containers (`desk/draft/Container.tsx` over
+    `containers.ts`: an act, a scene, a moment, each with its head, the text in the lowest; a `DraftRow` inside one is `bare`). `useHeads.ts` reads
+    what a head shows (words, status, who is named, place and time) and `useDraftView.ts` keeps what the View menu chose and what is folded.
+    The keys on a text's node come from the editor (`EditorHost.onKey`) to `useTreeKeys.ts`, which asks `lib/desk/treeMoves.ts` for the step,
+    moves the words first (`POST /drafts/arrange`), then changes the outline in one go (`stepOutline` in `useWriterWorkspace.ts`; no Undo past
+    a step that moved words: it offers to put it back). Bold and italic are marks of the editor's schema only as a desk (`editor/text.ts`: the
+    saved text has the markup, and a paragraph's `segs` say which characters are words, so `posOf` and `offsetOf` still find a mark's place).
+    `DeskMenu.tsx` is the desk's menu (the View menu, a grip's, a status). A chapter's cards are `desk/outline/ChapterCards.tsx`: the same
+    containers without text, beside the Outline's list.
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
   - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,

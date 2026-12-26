@@ -12,6 +12,11 @@ CASES = [
     ("***Both*** at once", [("Both", True, True), (" at once", False, False)]),
     ("**bold *and both* bold**", [("bold ", True, False), ("and both", True, True), (" bold", True, False)]),
     ("*a **b***", [("a ", False, True), ("b", True, True)]),
+    # each style on its own: bold may end inside italic, and one may follow the other at once
+    ("***No**, she thought.*", [("No", True, True), (", she thought.", False, True)]),
+    ("**b***i*", [("b", True, False), ("i", False, True)]),
+    ("*a **b* c**", [("a ", False, True), ("b", True, True), (" c", True, False)]),
+    ("**a*** b", [("a", True, False), ("* b", False, False)]),
     # a stray asterisk is an asterisk
     ("5 * 3 * 2", [("5 * 3 * 2", False, False)]),
     ("a note* here", [("a note* here", False, False)]),
