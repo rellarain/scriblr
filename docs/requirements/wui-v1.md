@@ -274,6 +274,8 @@ From the user's word ("combine all tiles in Outline and Plot … we shouldn't lo
 
 ## The Writer as a bookcase (interview, 2026-12-19 and 2026-12-20)
 
+> 2026-12-26: an open project's five tiles are to be replaced by [the desk](#the-writer-as-a-desk-research-and-interview-2026-12-26) below, once it is built and turned on (roadmap D0 to D12). The bookcase itself stays, and what is written here holds until then.
+
 The user's word: the Writer "simplified with improved functionality", an outer **bookcase** (the writer) holding inner **shelves** (the projects), so a project is finished "in any order between plotting, outlining, and drafting". A multiphase interview, a clickable mockup (the canvas **WUI: the Writer as a bookcase**, the prototype and 24 boards, approved 2026-12-20) and a second interview before the build. It replaces the Dash, the four consoles and Review (above). It was built as B0 to B9 in the roadmap and turned on 2026-12-20; a project is brought to it when it is first opened (file version 12), and the file as it was is kept beside it.
 
 ### One size for every tile (2026-12-20)
@@ -363,6 +365,124 @@ The Schedule round (2026-12-20, [`schedule-v1.md`](schedule-v1.md)) redesigns th
 
 - **Goes**: Compare, the paragraph tools, linked and spotted item names, Review as a console. (With Review went its Undo of revisions, the choice of a word, its phrase and its clause by the AUI's dictionary, and a chapter's published copies, which come back with real readers. What was saved of them is kept.)
 - **Not in this build**: what's missing, quick capture, versions of a passage.
+
+## The Writer as a desk (research and interview, 2026-12-26)
+
+The user's word: look at the WUI "for ways that the interface can be simplified and made to work intuitively with the writing process for drafting, outlining narrative structure, developing plot content, project management, and reviewing formatted draft content", still for writers "that work in whatever order between those phases". Research first (interface principles, eighteen writing tools, and how writers work in each phase), then an audit of the bookcase, then sixteen rounds of questions. The boards are the canvas **WUI: the Writer as a desk** (25 boards). It is built as D0 to D12 in the roadmap, behind a `DESK` switch, and replaces the open shelf's five tiles when it is turned on. The bookcase stays.
+
+### What the research found
+
+- **Writing is not staged.** Planning, putting into words and reviewing interrupt one another at any moment and share one working memory, so there are no gates between phases, and whichever is active is lightened by keeping the others a glance away.
+- **One thing, several views.** The scene is the unit; the page, the cards, the Grid and the reading view show the same scenes, so the outline cannot go stale and restructuring is one drag.
+- **The cursor sets the context.** What belongs to the scene sits beside its text without being asked for.
+- **Capture now, sort later.** A placeholder, a note to self, a scene with no place yet.
+- **Re-entry and the next thing.** Open where the writing stopped; one view of what is left.
+- **Reading is not fixing.** A typeset view where the only thing to do is flag.
+- **A quiet frame with fixed regions.** Each has a resting state and one "more"; the frame fades while typing.
+
+### What was in the way in the bookcase
+
+The Writer opened on a calendar; a reload forgot the open project and the place in the text; *Only the page* left about ten strips around the text; three tiles side by side squeezed the Plot's tree to four rows; a plotline needed a category first; scenes were switched on in a hidden tile and had a title only; a scene written out of order had no home once a book existed; review was spread over three tiles; what was left to do sat in eight places.
+
+### The frame
+
+| Part | Decision |
+|---|---|
+| **The terms** | The four stay, in the user's words: "plot should reference the organization of the content of the narrative/story. outline should reference the structure and order that the plot and draft are delivered to the reader. draft should reference the written text delivered to the reader and the ability to read the formatted draft as a reader would." |
+| **Three sections** | "project and outline in the left; draft in the center; and plot and notes on the right. editing interfaces open in all three sections and expand their respective section." They do not move. The left and the right each have two tabs. |
+| **Widening** | An editor opens in its own section and widens it over the Draft: a book's, arc's or chapter's editor, the chapter's cards, the Grid and the Project tab's folded parts at the left; a plot entry's editor and its tools (map, figure, Timeline, calendars) at the right. The page's set-up and the findings are a column inside the Draft. With both sides widened the Draft gives way. |
+| **The top** | The title line with the two bars under it stays. The rail (Close Writer, Help, the writer's settings) stays at the far right. |
+| **Opening** | Where the writing stopped: the last project, chapter and place, with the note left. The bookcase is one press away. |
+| **A sitting** | The UUI bar, Now/Next, the HUI and AUI rails and the Writer's rail fold to a thin edge and come back at the pointer; the Draft's tools and the status line dim while typing. |
+| **A narrow window** | The sides fold to their tab strips and slide over the Draft as drawers; the Draft keeps a readable width. |
+| **Motion** | "where possible, try to keep the drawer and expansion animations/transitions": the shelf growing, the drawers, the widening, following reduced motion. |
+| **A new project** | A blank page to type on, with no book or chapter needed; the empty Outline and Plot each say the one thing to do there. |
+
+### Outline (left)
+
+| Part | Decision |
+|---|---|
+| **At rest** | Spines on top, then the chosen book's arcs as collapsibles and its chapters, then Loose scenes. "only navigate between books and chapters with series and arc collapsibles." |
+| **The chapter** | "the chapter level outline should appear in the center section with acts, scenes, and moments"; "the outline is the container for the draft content." |
+| **Cards** | The Outline widened: "one chapter's outline at a time. stacked and nested cards for acts, scenes, and moments." A card is the scene's head, with the same View menu. |
+| **The Grid** | The Outline widened: chapters down, carrying on from the list and unfolding to scenes; plotlines across. A cell is intended (assigned, none yet) or holds its plotpoints, hollow where the reader does not know. Today's Threads, turned. |
+| **Structure guides** | A beat sheet laid over the Grid, the chapter list and the cards as markers by share of the book: a guide, never something to fill. One for a project, from a built-in set, the writer's own, or the admin's (AUI). |
+| **Levels** | Switched on where they are used: adding a scene in a chapter turns scenes on. Project > Levels only lists them. |
+| **One timeline** | The Outline's own Timeline view goes; the Plot's Timeline element is the one place for story time. |
+| **Loose scenes** | A scene written with no place in the book yet, kept out of numbering, goals and exports until it is dragged into a chapter. |
+
+### Draft (centre)
+
+| Part | Decision |
+|---|---|
+| **Containers** | A chapter is nested containers for its acts, scenes and moments, the text inside the lowest level in use. Choosing a book shows the book as one page of its chapters. |
+| **A head** | Title, status and words always; the summary line, its plotpoints, place and time, and who is named, each "collapsible and foldable with the view menu". |
+| **The unit** | The lowest level in use has a title, a one-line summary, a status and its text. |
+| **Status** | Read from the work: empty, sketched (a summary or plotpoints), drafted (text), revised (its notes resolved after that), done (set by the writer). One set by hand holds until cleared. Chapters and books sum it up. |
+| **Highlighted words** | A menu (right-click or one key), in groups: Bold, Italic; Note; Pin a plotpoint; Mark as (placeholder, set-up, payoff, reaction, footnote); Make (character, place, item, plotline). No bar. |
+| **Bold and italic** | Back as inline styles, kept in the text as markup. |
+| **In the sentence** | A one-key placeholder, listed until filled; a note to self; a "next" line at the end of a sitting; titles recognised in the text. |
+| **Recognition** | "the names of a character should be the title, which is automatically a keyword." Keywords are checked where the plotline is assigned. A title found where it is not assigned gets a quiet dotted mark that offers to assign. |
+| **Quiet** | A draft-only switch (no spelling marks, pins or notes), one timer with timed exercises folded into it, counts that can be hidden. Smart typing and spelling are in the View menu. |
+| **Read** | The text cannot be changed, and pressing a sentence flags it. Real pages. Looks: book, manuscript, e-reader width, another typeface, day or night. Its own place, apart from the cursor in Write. Read aloud as now. |
+| **The page's set-up** | A column inside the Draft: page sizes, chapter openings, running heads and numbers, and front and back pages (title, copyright, dedication, contents, about the author). The project's and a book's formatting move here. |
+| **Findings** | The analysis runs in Read and is a list beside the page; nothing is marked on the page; a finding opens its sentence and can become a note. |
+| **Export** | Its own form, as now, opened from Read's toolbar. |
+
+The keys in the containers (each also has a fold arrow, a grip and a + after it, and the grip's menu holds the same actions):
+
+| Key | Does |
+|---|---|
+| Enter | A new paragraph. In a blank node (no title, summary, plotpoints or text): removes it and goes to the next |
+| Shift+Enter | A new node after this one at the level being written in (a moment, or a scene where there are no moments); mid-text, the rest moves into it |
+| Ctrl+Enter | A new parent after this one's parent |
+| Ctrl+Shift+Enter | Breaks this node down a level at the cursor |
+| Backspace at the very start | Joins to the node above |
+| Tab, Shift+Tab | The next, the previous node down the page (into children first) |
+| Alt+Up, Alt+Down | Moves this node with its text and marks |
+| Alt+Left, Alt+Right | Moves it out or in a level |
+| F2 | This node's head |
+
+The user's own set was the start ("shift enter a new moment node ... control tab moves to the next child node"), with leave to simplify it: Shift+Enter is the level being written in, Tab walks down the page so Ctrl+Tab is not needed (browsers keep it), and join, move and the head were added.
+
+### Plot (right)
+
+| Part | Decision |
+|---|---|
+| **At rest** | Search, add, one View menu (the tree's switches). **Here** first: the plotlines assigned to this chapter and the entries named in it; the rest of the tree folded beneath. |
+| **A short card** | A chosen entry opens under its own row: name, description, keywords, its plotpoints, its picture, and Edit, which widens into the full editor. Where it appears is in the full editor. |
+| **Adding** | Without a category, in one step from anywhere, also from words selected in the text; it goes to the first open spot. A new entry is a name and a description, the rest behind Edit. |
+| **Assigning** | Kept, for two reasons: "to limit the number of plotline keywords that are assessed in draft copy", and so that "it becomes clear the books and chapters where the writer intends to include plotpoints related to the selected plotline". With a plotline's editor open, the Outline is a tree of checkboxes (books, arcs, chapters) for where it is relevant; with a book's, arc's or chapter's editor open, the Plot is a tree of checkboxes for the plotlines relevant to it. The drag square goes. |
+| **Plotpoints** | Always on a plotline. Typed into a scene's head, one starts by picking its plotline from those assigned to the chapter. A pin on a sentence stays. |
+| **Awareness** | Two switches on a placed plotpoint, the reader knows and the characters know, with a pick of which characters from those named in the scene. One the reader does not know is drawn hollow. A character has a list of what they know by each chapter. The four-state eye goes. |
+| **Set-ups and payoffs** | A passage marked as one or the other, and paired; set-ups with no payoff are listed in What is left. |
+| **Kept as they are** | Moments, inherited field groups, the admin's locked elements, the character, item, map and Timeline tools. |
+| **Setting levels** | They and their colours move here, to the Setting element. |
+
+### Notes (right) and Project (left)
+
+| Part | Decision |
+|---|---|
+| **A note** | Four parts, in the user's words: "phases (notes assigned to the plot, outline, or draft), node (specific item in the phase, like a book, plotline, etc.), flag type (intended action from the note: review, add, remove, merge, change, simplify, expand), and note message (optional description attached to the note for later reference)". Review is the plain one. A footnote is not a note: it is text for the reader. |
+| **The Notes tab** | Every note in one list, filtered by phase, node and flag type; a jot box (a note on the project, with Make it into); the placeholders; the passes. |
+| **A pass** | A named filter with a done mark for each scene. No snapshot at its start; History keeps its compare and restore. |
+| **Reactions** | Four: "like is a heart outline, love is a filled heart, dislike is a broken heart outline, but the break should just be a single vertical line down the center. hate is a filled broken heart split evenly vertically down the center." |
+| **The Project tab** | At rest: Next, What is left (placeholders, loose scenes, intended with no plotpoint yet, scenes by status, open notes, set-ups unpaid), Goal and pace, Today from the Schedule. Folded beneath and opening into the widened section: Details, Levels, Analytics, History. |
+| **Removed texts** | Inside History, restored from there. |
+| **Measures** | The measure follows the work (words drafting, scenes or time revising); totals and trend with planned rest days, no broken chains; a log of sittings; counts that can be hidden. |
+
+### The bookcase and the other interfaces
+
+| Part | Decision |
+|---|---|
+| **The bookcase** | Shelves with a look inside: the shelves in a column at the right, and at the left the pointed-at project's Project tab without opening it. A closed shelf gains the Continue line. |
+| **A new project** | A title, a template, or Bring in a text (paste or open a text and cut it into chapters and scenes with the splitter). |
+| **The Schedule** | In the UUI bar only. The pledge and the library move to the Schedule's settings there. The writer's settings keep the pen name and the templates and gain the writer's own guides. |
+| **AUI** | A card to publish structure guides. |
+
+### What goes
+
+The five tiles and their arranging; the Schedule, Scratchpad and Project settings tiles (their contents move as above); the assign square; the awareness eye; the Outline's Timeline view; the nine-kind popup; six reactions; the analysis at the end of the text; exercises as a thing apart; the Plan and Time systems link sections of Project settings.
 
 ## Moved to a later version
 
