@@ -1,7 +1,7 @@
 """The Writer as a desk (roadmap D1; docs/requirements/wui-v1.md, The Writer as a desk): a version 17 project brought to version 18.
 
-Written and tested, and NOT run yet: nothing calls `upgrade_project` and PROJECT_FILE_VERSION is still 17. It is turned on with the desk (D12),
-when the store calls it on read as it calls the upgrades before it, and the file as it was is kept as project.json.v17.bak.
+Run since the desk was turned on (D12, 2026-12-26): the store calls `upgrade_project` on read as it calls the upgrades before it, writes the
+result back once, and the file as it was is kept as project.json.v17.bak.
 
 What it does, each part leaving alone what is already in the desk's form:
 

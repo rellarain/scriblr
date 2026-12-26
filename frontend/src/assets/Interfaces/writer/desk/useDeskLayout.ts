@@ -1,9 +1,8 @@
 import { useMemo } from 'react'
 import { getKv, setKv } from '../../../../settings/settingsStore'
-import type { ShelfTileId } from '../bookcase/arrangements'
 import { useStoredState } from '../storage'
 import type { Side } from './deskFrame'
-import { readLayout, withTab, withTile, withWidth, type DeskLayout } from './deskLayout'
+import { readLayout, withTab, withTile, withWidth, type DeskLayout, type ShelfTileId } from './deskLayout'
 
 // One project's desk, kept as it was left: the tab on each side and the sides' widths.
 

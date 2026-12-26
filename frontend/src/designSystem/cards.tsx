@@ -20,8 +20,7 @@ import { ColorRange } from '../components/ColorRange'
 import HueSlider from '../assets/Interfaces/writer/HueSlider'
 import { clampHueToWindow, fillColorCss } from '../theme/bookColors'
 import Bookcase from '../assets/Interfaces/writer/bookcase/Bookcase'
-import { FIRST_ARRANGEMENT } from '../assets/Interfaces/writer/bookcase/arrangements'
-import type { Arrangement } from '../assets/Interfaces/writer/bookcase/columns'
+import type { LeftTab, RightTab } from '../assets/Interfaces/writer/desk/deskLayout'
 import OpenShelf from '../assets/Interfaces/writer/bookcase/OpenShelf'
 import { NO_BARS } from '../assets/Interfaces/writer/bookcase/shelfBars'
 import BookScope from '../assets/Interfaces/writer/BookScope'
@@ -98,11 +97,8 @@ function GlobalScheduleCard({ view }: { view: string }) {
   )
 }
 
-// One of the open shelf's tiles: the shelf of the real Writer in the arrangement given, on what the view is about.
-const ONE = (tile: string): Arrangement => ({ cols: [{ w: 1, tiles: [tile] }] })
-// A tile narrow beside the Draft: the same tile, laid out for the room it has.
-const NARROW = (tile: string): Arrangement => ({ cols: [{ w: 1.9, tiles: ['draft'] }, { w: 0.75, tiles: [tile] }] })
-interface TileView { arrangement: Arrangement; pick?: string; plot?: string; kv?: Record<string, unknown>; press?: string }
+// An open project's desk: the shelf of the real Writer with the tabs given on its two sides, on what the view is about.
+interface TileView { left?: LeftTab; right?: RightTab; pick?: string; plot?: string; kv?: Record<string, unknown>; press?: string }
 function ShelfCardBody({ w, at }: { w: WriterWorkspace; at: TileView }) {
   const [ref, size] = useContainerSize<HTMLDivElement>({ width: 1180, height: 700 })
   const box = useRef<HTMLDivElement>(null)
@@ -126,11 +122,11 @@ function ShelfCardBody({ w, at }: { w: WriterWorkspace; at: TileView }) {
   )
 }
 function TileCard({ at }: { at: TileView }) {
-  // The arrangement is there before the shelf reads it.
+  // The desk's tabs are there before the shelf reads them.
   const ready = useRef(false)
   if (!ready.current) {
     ready.current = true
-    setKv(`scriblr.writer.bookcase.tiles.${FIXTURE_PROJECT_ID}`, at.arrangement)
+    setKv(`scriblr.writer.desk.layout.${FIXTURE_PROJECT_ID}`, { left: at.left ?? 'outline', right: at.right ?? 'plot' })
     for (const [key, value] of Object.entries(at.kv ?? {})) setKv(key, value)
   }
   return <WithWorkspace>{w => <ShelfCardBody w={w} at={at} />}</WithWorkspace>
@@ -283,7 +279,7 @@ function ShelfCard() {
 // The plot presets page as it sits in the admin panel (Configuration > Plot), or the Plot tile's tree with its "+ Category" and "+ Preset" buttons (press
 // + Preset to see the list), which offers the presets published on the page.
 function PlotPresetsCard({ view }: { view: string }) {
-  if (view === 'tree') return <TileCard at={{ arrangement: ONE('plot') }} />
+  if (view === 'tree') return <TileCard at={{ right: 'plot' }} />
   return (
     <div className="aUI" style={{ position: 'relative', width: '100%', height: '100%', flex: '0 0 auto', ['--aui-w' as string]: '100%' }}>
       <div className="aUIPanel shellScope shellScope--a1" style={{ height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 14 }}>
@@ -608,21 +604,19 @@ function SkyCard() {
 
 const TILE_VIEWS: Record<string, Record<string, TileView>> = {
   plot: {
-    tree: { arrangement: ONE('plot'), plot: 'line1', kv: { 'scriblr.writer.bookcase.plotView': 'tree' } },
-    threads: { arrangement: ONE('plot'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.plotView': 'threads' } },
-    narrow: { arrangement: NARROW('plot'), plot: 'line1', pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.plotView': 'tree' } },
-    place: { arrangement: ONE('plot'), plot: 'pl_world', kv: { 'scriblr.writer.bookcase.plotView': 'tree', 'scriblr.writer.bookcase.worldTab': 'tools' } },
+    tree: { right: 'plot', plot: 'line1', pick: FIXTURE_IDS.chapter },
+    notes: { right: 'notes', pick: FIXTURE_IDS.chapter },
+    place: { right: 'plot', plot: 'pl_world', kv: { 'scriblr.writer.bookcase.worldTab': 'tools' } },
   },
   outline: {
-    rows: { arrangement: ONE('outline'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.outlineView': 'shelf' } },
-    time: { arrangement: ONE('outline'), pick: FIXTURE_IDS.book, kv: { 'scriblr.writer.bookcase.outlineView': 'time' } },
-    narrow: { arrangement: NARROW('outline'), pick: FIXTURE_IDS.chapter, kv: { 'scriblr.writer.bookcase.outlineView': 'shelf' } },
+    rows: { left: 'outline', pick: FIXTURE_IDS.chapter },
+    book: { left: 'outline', pick: FIXTURE_IDS.book },
   },
   draft: {
-    write: { arrangement: FIRST_ARRANGEMENT, pick: FIXTURE_IDS.chapter },
-    read: { arrangement: { cols: [{ w: 1.8, tiles: ['draft'] }, { w: 0.6, tiles: ['scratch'] }] }, pick: FIXTURE_IDS.chapter, press: '.bkDTools button[aria-label="Book page"]' },
+    write: { pick: FIXTURE_IDS.chapter },
+    read: { pick: FIXTURE_IDS.chapter, press: '.bkDTools button[aria-label="Read"]' },
   },
-  settings: { page: { arrangement: ONE('settings') } },
+  settings: { page: { left: 'project', pick: FIXTURE_IDS.chapter } },
 }
 const viewsOf = (labels: Record<string, string>) => Object.entries(labels).map(([id, label]) => ({ id, label }))
 
@@ -645,11 +639,11 @@ const card = (id: string, rest: Omit<CardDef, 'id' | 'title' | 'group' | 'summar
 
 export const CARDS: CardDef[] = [
   card('bookcase', { views: viewsOf({ case: 'Bookcase', open: 'A project open' }), defaults: { view: 'case', zones: ['day'] }, render: ({ view }) => <PreviewBookcase key={view} open={view === 'open'} /> }),
-  card('plot-tile', { views: viewsOf({ tree: 'Tree', threads: 'Threads', narrow: 'Narrow', place: 'A place\u2019s map' }), defaults: { view: 'tree', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.plot[view]} /> }),
-  card('outline-tile', { views: viewsOf({ rows: 'Rows', time: 'Timeline', narrow: 'Narrow' }), defaults: { view: 'rows', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.outline[view]} /> }),
+  card('plot-tile', { views: viewsOf({ tree: 'The Plot tab', notes: 'The Notes tab', place: 'A place\u2019s map' }), defaults: { view: 'tree', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.plot[view]} /> }),
+  card('outline-tile', { views: viewsOf({ rows: 'A chapter chosen', book: 'A book chosen' }), defaults: { view: 'rows', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.outline[view]} /> }),
   card('draft-page', { views: viewsOf({ write: 'Write', read: 'Read' }), defaults: { view: 'write', zones: ['day'] }, render: ({ view }) => <TileCard key={view} at={TILE_VIEWS.draft[view]} /> }),
   card('project-settings', { defaults: { zones: ['day'] }, render: () => <TileCard at={TILE_VIEWS.settings.page} /> }),
-  card('schedule', { views: viewsOf({ week: 'Schedule', timeline: 'Timeline', column: 'Beside a project' }), defaults: { view: 'week', zones: ['day', 'night'] }, render: ({ view }) => <GlobalScheduleCard key={view} view={view} /> }),
+  card('schedule', { views: viewsOf({ week: 'Schedule', timeline: 'Timeline' }), defaults: { view: 'week', zones: ['day', 'night'] }, render: ({ view }) => <GlobalScheduleCard key={view} view={view} /> }),
   card('split-tiles', { frame: 'writer', render: () => <SplitGridCard /> }),
   card('plot-presets', { frame: 'plain', views: [{ id: 'admin', label: 'Admin page' }, { id: 'tree', label: 'Plot tile', frame: 'writer' }], defaults: { view: 'admin', zones: ['day', 'night'], width: 1200 }, render: ({ view }) => <PlotPresetsCard key={view} view={view} /> }),
   card('instructor', { frame: 'plain', defaults: { zones: ['day', 'night'], width: 1200 }, render: () => <InstructorCard /> }),

@@ -72,7 +72,7 @@ FLAGS = [{"id": "f-old", "scope": "node", "type": "simplify", "note": "Two arriv
 
 
 def _bookcase_project(storage_root: Path, **sections) -> tuple[str, Path]:
-    """A project's file as the bookcase writes it today (version 17)."""
+    """A project's file as the bookcase wrote it (version 17)."""
     pid = store.create_project(storage_root, "Tarrow").projectId
     path = store._project_file_path(store.project_dir_of(storage_root, pid))
     raw = json.loads(path.read_text(encoding="utf-8"))
@@ -81,6 +81,7 @@ def _bookcase_project(storage_root: Path, **sections) -> tuple[str, Path]:
     raw["marks"] = MARKS
     raw["notes"] = NOTES
     raw["revisionFlags"] = FLAGS
+    raw["schemaVersion"] = 17
     raw.update(sections)
     path.write_text(json.dumps(raw), encoding="utf-8")
     store._cache_drop(storage_root, pid)
@@ -88,15 +89,16 @@ def _bookcase_project(storage_root: Path, **sections) -> tuple[str, Path]:
 
 
 def _copy(storage_root: Path, pid: str) -> ProjectFile:
-    """The project as it is read, as a copy of our own to change."""
-    return store.read_project(storage_root, pid, lambda pf: pf.model_copy(deep=True))
+    """The project as its file has it, before the store has brought it to the desk (the rules are run on it here, by hand)."""
+    path = store._project_file_path(store.project_dir_of(storage_root, pid))
+    return ProjectFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
-def test_the_bookcase_reads_its_file_as_before(storage_root: Path) -> None:
-    pid, path = _bookcase_project(storage_root)
+def test_a_bookcase_file_is_as_it_was_until_it_is_read(storage_root: Path) -> None:
+    pid, _ = _bookcase_project(storage_root)
     pf = _copy(storage_root, pid)
 
-    assert PROJECT_FILE_VERSION == 17 and DESK_FILE_VERSION == 18
+    assert PROJECT_FILE_VERSION == 18 and DESK_FILE_VERSION == 18
     by_id = {n.id: n for n in pf.outline.nodes}
     assert (by_id["ch1"].status, by_id["ch2"].status, by_id["ch3"].status, by_id["ch4"].status) == ("outlined", "idea", "revised", None)
     point = next(n for n in pf.plot.nodes if n.id == "p1")
@@ -105,9 +107,28 @@ def test_the_bookcase_reads_its_file_as_before(storage_root: Path) -> None:
     assert [m.kind for m in pf.marks] == ["pin", "note", "footnote", "reaction", "reaction", "reaction"]
     assert [n.id for n in pf.notes] == ["n2", "n1"] and [f.id for f in pf.revisionFlags] == ["f-old"]
     assert not pf._desk_upgraded
-    # Nothing was written back: reading a version 17 file changes nothing in it.
-    assert json.loads(path.read_text(encoding="utf-8"))["schemaVersion"] == 17
-    assert not path.with_name("project.json.v17.bak").exists()
+
+
+def test_reading_a_bookcase_file_brings_it_to_the_desk_once_and_keeps_the_file_as_it_was(storage_root: Path) -> None:
+    pid, path = _bookcase_project(storage_root)
+    before = path.read_text(encoding="utf-8")
+
+    pf = store.read_project(storage_root, pid, lambda pf: pf.model_copy(deep=True))
+    by_id = {n.id: n for n in pf.outline.nodes}
+    assert (by_id["ch1"].status, by_id["ch2"].status, by_id["ch3"].status) == ("sketched", "empty", "revised")
+    assert "note" not in [m.kind for m in pf.marks] and pf.notes == []
+    # The notes and the jottings are flags now, beside the one there was.
+    assert "f-old" in [f.id for f in pf.revisionFlags] and len(pf.revisionFlags) == 4
+
+    # Written back once as version 18, with the file as it was kept beside it.
+    written = path.read_text(encoding="utf-8")
+    assert json.loads(written)["schemaVersion"] == 18
+    kept = path.with_name("project.json.v17.bak")
+    assert kept.exists() and kept.read_text(encoding="utf-8") == before
+    # A second reading changes nothing more.
+    store._cache_drop(storage_root, pid)
+    again = store.read_project(storage_root, pid, lambda pf: (len(pf.revisionFlags), len(pf.notes)))
+    assert again == (4, 0) and path.read_text(encoding="utf-8") == written and kept.read_text(encoding="utf-8") == before
 
 
 def test_the_plot_keeps_its_categories_subcategories_and_clusters(storage_root: Path) -> None:

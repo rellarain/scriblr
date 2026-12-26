@@ -7,7 +7,7 @@ vi.mock('../../../../../deskSwitch', () => ({ DESK: true }))
 vi.mock('../../bookcase/plot/PlotTile', () => ({ default: () => null }))
 vi.mock('../plot/PlotTab', () => ({ default: () => null }))
 vi.mock('../notes/NotesTab', () => ({ default: () => null }))
-vi.mock('../../bookcase/settings/SettingsTile', () => ({ default: () => null }))
+vi.mock('../project/ProjectTab', () => ({ default: () => null }))
 
 import type { OutlineNode } from '../../../../../api/types'
 import { __resetSettingsForTests } from '../../../../../settings/settingsStore'

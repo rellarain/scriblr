@@ -45,8 +45,10 @@ async function open(picked: string | null, { outline = OUTLINE, texts = TEXTS as
   return { back, server: draft.server, user: userEvent.setup() }
 }
 const draft = () => within(document.querySelector<HTMLElement>('.bkDraft')!)
-const text = (name: RegExp) => draft().findByRole('textbox', { name })
-const rows = () => [...document.querySelectorAll<HTMLElement>('.bkDRow')].map(r => `${r.dataset.row ?? 'project'}${r.dataset.text ? '=' : ''}${r.classList.contains('bkDRow--loose') ? '?' : ''}`)
+// (A container's head has a box for its title under the same name: the text is the one that is written in.)
+const text = async (name: RegExp) => (await draft().findAllByRole('textbox', { name })).find(el => el.getAttribute('contenteditable') === 'true')!
+// The texts on the page, each by the node it is in (a container of the desk; the project's own has none).
+const rows = () => [...document.querySelectorAll<HTMLElement>('.bkDRow')].map(r => `${r.dataset.row ?? r.closest<HTMLElement>('[data-row]')?.dataset.row ?? 'project'}${r.dataset.text ? '=' : ''}${r.classList.contains('bkDRow--loose') ? '?' : ''}`)
 // Words put in at the caret, as pasting does (jsdom has no typing for an editable page).
 const put = (el: HTMLElement, words: string) => { const e = createEvent.paste(el); Object.assign(e, { clipboardData: { getData: (t: string) => (t === 'text/plain' ? words : ''), files: [] } }); fireEvent(el, e) }
 const save = async (user: ReturnType<typeof userEvent.setup>) => { await user.click(screen.getByRole('button', { name: 'Save' })) }
@@ -59,17 +61,15 @@ describe('the page', () => {
     await open('b1')
     expect((await text(/^Chapter 1: The ferry/)).textContent).toContain('The ferry came in.')
     expect((await text(/^Scene 2: The way down/)).textContent).toBe('They went down.')
-    expect(rows()).toEqual(['c1=', 'c2', 's1=', 's2=', 'c3='])
-    expect(document.querySelector('.bkDFoot')!.textContent).toContain('30 of 100 words')
-    // The plot beside it: what matters in each chapter, and what is assigned to a row.
-    expect(draft().getAllByRole('button', { name: 'The Zorvath job' })).toHaveLength(3)
-    expect(draft().getByRole('button', { name: 'The cold door' })).toBeTruthy()
+    expect(rows()).toEqual(['c1=', 's1=', 's2=', 'c3='])
+    // A plotpoint placed on a scene is in its head.
+    expect(draft().getAllByRole('button', { name: /The cold door/ }).length).toBeGreaterThan(0)
   })
 
   it('is one chapter when one is chosen, and the project\u2019s own text before there is a book', async () => {
     await open('s2')
     expect(await text(/^Scene 1/)).toBeTruthy()
-    expect(rows()).toEqual(['c2', 's1=', 's2='])
+    expect(rows()).toEqual(['s1=', 's2='])
     act(() => w.pickOutline(null))
     expect(draft().getByText('Choose a book or a chapter in the Outline, or a book here.')).toBeTruthy()
   })
@@ -101,29 +101,6 @@ describe('the page', () => {
     await waitFor(() => expect(back.calls.slice(kept).some(c => c.startsWith('GET ') && c.endsWith('/projects/p1/shelf'))).toBe(true))
   })
 
-  it('goes to the next row with Tab, and back', async () => {
-    await open('c2')
-    const one = await text(/^Scene 1/), two = await text(/^Scene 2/)
-    one.focus()
-    fireEvent.keyDown(one, { key: 'Tab' })
-    expect(document.activeElement).toBe(two)
-    fireEvent.keyDown(two, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(one)
-  })
-})
-
-describe('the plot beside it', () => {
-  it('pins a plotpoint to the sentence the caret is in, and takes the pin off', async () => {
-    const { user, server } = await open('c2')
-    const one = await text(/^Scene 1/)
-    one.focus()
-    await user.click(draft().getByRole('button', { name: 'Pin The cold door to the sentence you are in' }))
-    await waitFor(() => expect(server.marks).toHaveLength(1))
-    expect(server.marks[0]).toMatchObject({ kind: 'pin', plotpointId: 'p2', chapterId: 'c2', momentId: 'f1', start: 0, end: 19 })
-    await user.click(await draft().findByRole('button', { name: 'Take the pin of The cold door off' }))
-    await waitFor(() => expect(server.marks).toHaveLength(0))
-    expect(draft().getByText('Not pinned')).toBeTruthy()
-  })
 })
 
 describe('find and replace', () => {
@@ -153,7 +130,7 @@ describe('cutting a text into rows', () => {
     await user.click(draft().getByRole('button', { name: 'Cut this text into rows' }))
     expect(draft().getAllByRole('button', { pressed: true }).map(b => b.textContent)).toEqual(['Scene 2', 'Scene 3: The landing'])
     await user.click(draft().getByRole('button', { name: 'Cut into 3 scenes' }))
-    await waitFor(() => expect(rows()).toHaveLength(4))
+    await waitFor(() => expect(rows()).toHaveLength(3))
     const scenes = w.outlineNodes.filter(n => n.kind === 'scene' && n.parentId === 'c1').sort((a, b) => a.order - b.order)
     expect(scenes.map(s => s.title)).toEqual(['', '', 'The landing'])
     const texts = scenes.map(s => server.texts.c1[w.outlineNodes.find(n => n.freeDraft && n.parentId === s.id)!.id])
@@ -187,10 +164,10 @@ describe('cutting a text into rows', () => {
   it('puts a loose text at the end of a row', async () => {
     const { user, server } = await open('c2', { outline: [...OUTLINE, free('old', 'c2')], texts: { ...TEXTS, c2: { ...TEXTS.c2, old: 'Left over.' } } })
     await text(/^Scene 1/)
-    expect(rows()).toEqual(['c2', 'c2=?', 's1=', 's2='])
+    expect(rows()).toEqual(['c2=?', 's1=', 's2='])
     await user.selectOptions(draft().getByRole('combobox', { name: 'Put it at the end of' }), 's2')
     await waitFor(() => expect(server.texts.c2).toEqual({ f1: TEXTS.c2.f1, f2: 'They went down.\n\nLeft over.' }))
-    expect(rows()).toEqual(['c2', 's1=', 's2='])
+    expect(rows()).toEqual(['s1=', 's2='])
   })
 })
 
@@ -205,16 +182,5 @@ describe('spelling', () => {
     // A word the writer adds is right from then on, everywhere.
     act(() => setKv('scriblr.writer.dictionary', ['Colld']))
     await waitFor(() => expect(marked()).toEqual([]))
-  })
-})
-
-describe('only the page', () => {
-  it('hides the plot beside it, and Escape brings it back', async () => {
-    const { user } = await open('b1')
-    await text(/^Scene 1/)
-    await user.click(draft().getByRole('button', { name: 'Only the page' }))
-    expect(draft().queryByRole('button', { name: 'The cold door' })).toBeNull()
-    fireEvent.keyDown(window, { key: 'Escape' })
-    expect(await draft().findByRole('button', { name: 'The cold door' })).toBeTruthy()
   })
 })

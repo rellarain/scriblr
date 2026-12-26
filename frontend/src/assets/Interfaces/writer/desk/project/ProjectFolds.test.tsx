@@ -8,13 +8,13 @@ import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
 import { draftBackend } from '../../../../../test/draftBackend'
 import { outlineNode, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
 import { __resetPlanStoreForTests } from '../../schedule/planStore'
-import { SCHEDULE_TIMELINE } from '../../../../../schedule/global/openRequest'
 import { localToday } from '../../schedule/useSchedule'
 import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
-import { NO_BARS } from '../shelfBars'
-import OpenShelf from '../OpenShelf'
+import { NO_BARS } from '../../bookcase/shelfBars'
+import OpenShelf from '../../bookcase/OpenShelf'
 
-// The Project settings tile in the open shelf, on the real workspace.
+// The parts folded under the desk's Project tab (D10; they were the Project settings tile's), in the open shelf on the real workspace: the
+// project's name and description, its outline levels, and deleting it.
 const today = localToday()
 const on = (node: OutlineNode, over: Partial<OutlineNode>): OutlineNode => ({ ...node, ...over })
 const free = (id: string, parentId: string | null) => on(outlineNode(id, 'moment', parentId, '', -1), { freeDraft: true })
@@ -58,17 +58,20 @@ async function open() {
   await act(async () => { await w.openProject('p1') })
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Harbor: project settings' }))
-  await screen.findByRole('region', { name: 'Plan' })
-  return { api, asked, server: draft.server, user }
+  await screen.findByRole('region', { name: 'What is left' })
+  // Each part is folded until its name is pressed.
+  const unfold = async (name: string) => { await user.click(screen.getByRole('button', { name })); return within(await screen.findByRole('region', { name: name === 'Levels' ? 'Outline levels' : name })) }
+  return { api, asked, server: draft.server, user, unfold }
 }
 const part = (name: string) => within(screen.getByRole('region', { name }))
 
 beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); __resetPlanStoreForTests(); closed.mockClear() })
 afterEach(() => { vi.unstubAllGlobals() })
 
-describe('Project settings', () => {
+describe('the Project tab\u2019s folded parts', () => {
   it('names and describes the project, and Undo takes it back', async () => {
-    const { user, api } = await open()
+    const { user, api, unfold } = await open()
+    await unfold('Details')
     const title = part('Details').getByLabelText('Title')
     await user.clear(title)
     // (Nothing typed is not a name: it stays until there is one.)
@@ -83,10 +86,10 @@ describe('Project settings', () => {
   })
 
   it('asks before a level in use goes, and moves its texts up on the page that shows them', async () => {
-    const { user, asked } = await open()
+    const { user, asked, unfold } = await open()
     act(() => w.pickOutline('c1'))
     await waitFor(() => expect(document.querySelectorAll('.bkProse')).toHaveLength(2))
-    const levels = part('Outline levels')
+    const levels = await unfold('Levels')
     await user.click(levels.getByRole('switch', { name: 'Scenes: switch off' }))
     const sure = within(levels.getByRole('alertdialog', { name: 'Switch scenes off?' }))
     expect(sure.getByText('There are 2 scenes in the outline.')).toBeTruthy()
@@ -104,56 +107,18 @@ describe('Project settings', () => {
   })
 
   it('switches a level on at once', async () => {
-    const { user, api } = await open()
+    const { user, api, unfold } = await open()
+    await unfold('Levels')
     await user.click(part('Outline levels').getByRole('switch', { name: 'Acts: switch on' }))
     await part('Outline levels').findByText('Acts are on.')
     expect(api.saved.settings.at(-1)).toEqual({ outlineLevels: ['book', 'chapter', 'act', 'scene'] })
     expect(part('Outline levels').getByRole('switch', { name: 'Acts: switch off' })).toBeTruthy()
   })
 
-  it('has the Setting levels: a level a place is at stays on, another switches off, and each has the colour a new place starts with', async () => {
-    const { user } = await open()
-    // (Places to sort is gone: the upgrade to file version 14 links every typed name to a place, ST3.)
-    expect(screen.queryByRole('region', { name: 'Places to sort' })).toBeNull()
-    const levels = part('Setting levels')
-    expect(levels.getByText('1 place')).toBeTruthy()
-    expect(levels.getByTitle('A place is at this level')).toBeTruthy()
-    expect(levels.queryByRole('switch', { name: /^Local/ })).toBeNull()
-    await user.click(levels.getByRole('switch', { name: 'Dimensional: switch off' }))
-    await waitFor(() => expect(w.activeProject?.settings.settingLevels).toEqual(['intergalactic', 'galactic', 'planetary', 'continental', 'national', 'regional', 'local', 'architectural', 'interior']))
-    expect(levels.getByRole('switch', { name: 'Dimensional: switch on' })).toHaveAttribute('aria-checked', 'false')
-    await user.click(levels.getByRole('button', { name: 'Local colour' }))
-    expect(levels.getByRole('button', { name: 'Local colour' })).toHaveAttribute('aria-expanded', 'true')
-  })
-
-  it('points to the plan, which is set up on the Schedule\u2019s timeline, and has no plan of its own', async () => {
-    const { user } = await open()
-    const p = part('Plan')
-    expect(p.getByText(/The plan is set up on the Schedule.s timeline/)).toBeInTheDocument()
-    const asked = vi.fn()
-    window.addEventListener(SCHEDULE_TIMELINE, asked)
-    await user.click(p.getByRole('button', { name: 'Show the plan' }))
-    window.removeEventListener(SCHEDULE_TIMELINE, asked)
-    expect(asked).toHaveBeenCalledTimes(1)
-    for (const gone of ['Routines', 'Checklists', 'Goals', 'Schedule', 'Revision passes']) expect(screen.queryByRole('region', { name: gone })).toBeNull()
-  })
-
-  it('keeps how the text looks and what typing does', async () => {
-    const { user, api } = await open()
-    const f = part('Draft formatting')
-    fireEvent.change(f.getByLabelText('Paragraph indent (spaces)'), { target: { value: '2' } })
-    await user.click(f.getByLabelText(/misspelt/))
-    await act(async () => { await w.saveNow() })
-    expect(api.saved.settings.at(-1)).toMatchObject({ draftFormat: { paragraphIndentSpaces: 2, textAlign: 'left' }, spelling: false, smartTyping: true })
-    await user.click(f.getByRole('button', { name: 'Back to the plain page' }))
-    expect(w.activeProject!.settings.draftFormat!.paragraphIndentSpaces).toBe(6)
-  })
-
-  it('exports what is chosen in the Outline, and deletes the project only when asked twice', async () => {
-    const { user, asked } = await open()
-    expect(part('Export').getByText(/Choose a book or a chapter/)).toBeTruthy()
-    act(() => w.pickOutline('c1'))
-    expect(part('Export').getByRole('button', { name: /This chapter/ })).toBeTruthy()
+  it('has no sections that only point elsewhere, and deletes the project only when asked twice', async () => {
+    const { user, asked, unfold } = await open()
+    for (const gone of ['Plan', 'Time systems', 'Draft formatting', 'Export']) expect(screen.queryByRole('region', { name: gone })).toBeNull()
+    await unfold('Delete')
     await user.click(part('Delete').getByRole('button', { name: /Delete the project/ }))
     await user.click(part('Delete').getByRole('button', { name: 'Keep it' }))
     expect(asked).not.toContain('DELETE ')

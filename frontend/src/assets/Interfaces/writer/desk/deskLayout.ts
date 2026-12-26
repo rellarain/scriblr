@@ -1,8 +1,10 @@
-import type { ShelfTileId } from '../bookcase/arrangements'
 import { LEFT_W, RIGHT_W, SIDE_MAX, SIDE_MIN, type Side } from './deskFrame'
 
 // What a project's desk remembers (the Writer as a desk, D2): the tab each side shows and the sides' widths. The sections themselves do not move.
 // Pure rules; useDeskLayout.ts keeps each project's as it was left.
+
+// The parts of an open project, by the ids the bookcase's tiles had: what is remembered and asked for still names them.
+export type ShelfTileId = 'settings' | 'outline' | 'plot' | 'draft' | 'scratch'
 
 export type LeftTab = 'project' | 'outline'
 export type RightTab = 'plot' | 'notes'

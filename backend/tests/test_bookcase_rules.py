@@ -143,7 +143,10 @@ def test_placements_are_on_chapters_and_lowest_levels_and_pins_are_marks(storage
     pid, _ = _old_project(storage_root)
     pf = _read(storage_root, pid)
     points = {n.id: [(p.targetId, p.awareness, p.paragraphIndex, p.sentenceIndex) for p in n.placements] for n in pf.plot.nodes if n.kind == "plotpoint"}
-    assert points["p1"] == [("m1", "back", None, None), ("ch2", None, None, None)]
+    # (Who knows of it is said in the desk's words since version 18: "back" was the reader alone.)
+    assert points["p1"] == [("m1", None, None, None), ("ch2", None, None, None)]
+    first = next(n for n in pf.plot.nodes if n.id == "p1").placements[0]
+    assert (first.readerKnows, first.charactersKnow) == (True, False)
     assert points["p2"] == [("m1", None, None, None), ("s3", None, None, None)]
     assert points["p3"] == [("gone", None, None, None)]
     pin = next(m for m in pf.marks if m.kind == "pin")

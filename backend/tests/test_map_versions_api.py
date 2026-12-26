@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app.storage.schema import MAP_MAX_STOPS, MapDoc, MapJourney
+from app.storage.schema import MAP_MAX_STOPS, PROJECT_FILE_VERSION, MapDoc, MapJourney
 
 
 def _project(client: TestClient) -> str:
@@ -95,7 +95,7 @@ def test_a_file_from_before_has_its_versions_folded_and_is_kept_as_it_was(client
     hall = next(s for s in got["shapes"] if s["id"] == "hall")
     assert [(c["at"], c["state"]) for c in hall["history"]] == [("c1", "gone")] and "After" in got["notice"]
     kept = json.loads(path.read_text(encoding="utf-8"))
-    assert "map_old" not in kept["maps"] and kept["schemaVersion"] == 17
+    assert "map_old" not in kept["maps"] and kept["schemaVersion"] == PROJECT_FILE_VERSION
     assert (path.parent / "project.json.v16.bak").exists()
 
 

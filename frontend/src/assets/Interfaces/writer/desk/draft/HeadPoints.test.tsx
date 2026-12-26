@@ -6,8 +6,7 @@ vi.mock('../../../../../deskSwitch', () => ({ DESK: true }))
 // (The other tabs of the desk are not what is looked at here.)
 vi.mock('../../bookcase/plot/PlotTile', () => ({ default: () => null }))
 vi.mock('../plot/PlotTab', () => ({ default: () => null }))
-vi.mock('../../bookcase/settings/SettingsTile', () => ({ default: () => null }))
-vi.mock('../../bookcase/scratch/ScratchTile', () => ({ default: () => null }))
+vi.mock('../project/ProjectTab', () => ({ default: () => null }))
 
 import type { DraftMark } from '../../../../../api/marksApi'
 import type { OutlineNode } from '../../../../../api/types'

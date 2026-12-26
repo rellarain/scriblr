@@ -48,13 +48,13 @@ SCHEMA_VERSION = 2
 #     character's state, arc stage, relationship change or life event, an item's holding or state) can be at a moment instead (`time`); whole-map
 #     versions are folded into the changes of their first map's shapes at their points and removed; a place's span is its outline's Built and Gone
 #     changes. The file as it was is kept beside it, project.json.v16.bak.
-# 18, not written yet: the Writer as a desk (2026-12-26; docs/requirements/wui-v1.md, The Writer as a desk; desk_rules.py). Its fields are here from
+# 18: the Writer as a desk (2026-12-26; docs/requirements/wui-v1.md, The Writer as a desk; desk_rules.py). Its fields are here from
 #     roadmap D1, optional and unread by the bookcase: a level's status in the desk's words, a loose scene, who knows of a placed plotpoint, the
 #     placeholder, set-up and payoff marks, a note's title, a pass's filter and done marks, the guide, the page's parts, and where the writing stopped.
 #     The upgrade (a hand-set status in the new words, awareness as who knows, four reactions, notes on passages and the Scratchpad's jottings as
 #     flags) is written and tested, and runs when the desk is turned on (D12), which is when this number goes up.
-PROJECT_FILE_VERSION = 17
-# The version the desk's rules bring in (desk_rules.py), once they are turned on.
+PROJECT_FILE_VERSION = 18
+# The version the desk's rules brought in (desk_rules.py; turned on 2026-12-26, roadmap D12).
 DESK_FILE_VERSION = 18
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12

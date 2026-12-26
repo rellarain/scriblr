@@ -217,12 +217,11 @@ which Portfolio calls when the course is complete).
     in the order of the story (`storage/map_versions.py`: new shapes built, missing gone, reshaped changed, `chg_v…`), the version maps removed and
     the first map's `notice` set; kept as `project.json.v16.bak`. A place's span is its `span-start` (built) and `span-end` (gone) changes on its
     outline, kept by `storage/setting_places.py` (`span_into` on every plot read and save, `keep_span_changes` on a map save).
-    The Writer as a desk (D1, 2026-12-26; `docs/requirements/wui-v1.md`): the fields the desk will use are in the schema, optional and unread by
-    the bookcase, and the file is still written as version 17: a node's `loose`, a placement's `readerKnows`, `charactersKnow` and `knownBy`, mark
+    The Writer as a desk (D1 to D12, 2026-12-26; `docs/requirements/wui-v1.md`), file version 18: a node's `loose`, a placement's `readerKnows`, `charactersKnow` and `knownBy`, mark
     kinds `placeholder`, `setup` and `payoff` (with `pairId`), a flag's `title` and `became`, a pass's `phases`, `plotIds` and `doneIds`,
     `settings.guideId`, a format's `page` (`PageSetup`) and `matter` (`BookMatter`), and the `desk` section (`DeskState`: `stoppedAt`, `next`).
     Version 18 (`DESK_FILE_VERSION`) is the desk's: `storage/desk_rules.py` `upgrade_project` (statuses said as empty and sketched, awareness as who
-    knows, reactions of four, notes and Scratchpad jottings as flags) is written and tested and **not run** until the desk is turned on (D12).
+    knows, reactions of four, notes and Scratchpad jottings as flags) has run since the desk was turned on (D12, 2026-12-26): on read, once, with the file as it was kept as `project.json.v17.bak`.
     `storage/inline_marks.py` reads bold and italic (`*italic*`, `**bold**`; a run of one to three asterisks is a switch, each style read on its
     own) as `frontend/src/lib/desk/inlineMarks.ts` does, which also writes them (`markup`) and says where the words are among the markup (`spans`):
     the desk's editor keeps them in the text from D4, and exports read them from D9. The desk's other rules are in `frontend/src/lib/desk/`
@@ -855,7 +854,9 @@ mounted it; it remains in git history.
   (`WriterSchedule.tsx`), and the project templates), each a one-column console beside the shelves. `frame.ts` works out where everything stands; a project opens by its shelf growing over the
   bookcase while the others slide away. The workspace hook `useWriterWorkspace.ts` holds the projects, the open project's outline, plot and settings,
   their autosave and their Undo; what is chosen in the outline (`pickedId`) is kept per project.
-  - **The desk** (the Writer as a desk, `docs/requirements/wui-v1.md`; behind `DESK` in `src/deskSwitch.ts`, on with `VITE_SCRIBLR_DESK=1`, until roadmap D12):
+  - **The desk** (the Writer as a desk, `docs/requirements/wui-v1.md`; turned on for everyone by roadmap D12, 2026-12-26: `src/deskSwitch.ts` is a
+    constant `true`, the tiles' arranging and the Project settings, Scratchpad and Schedule tiles are gone, and the checks of `DESK` left in the
+    shared parts are folded away by D13, with `PlotTile.tsx` and `OutlineTile.tsx`, which the app no longer draws):
     with the switch on `OpenShelf.tsx` draws `writer/desk/Desk.tsx` in place of the tiles: three sections that do not move, Project and Outline at the
     left, the Draft in the centre, Plot and Notes at the right, holding the same five tiles until each is reshaped. `deskFrame.ts` is the geometry
     (a side dragged at its inner edge, widened over the Draft, folded to its strip and slid back as a drawer in a narrow window or for only the

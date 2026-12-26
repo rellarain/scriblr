@@ -9,8 +9,7 @@ import { mockFetch } from '../../../../test/mockFetch'
 import { holdTile, pointerEvent } from '../../../../test/tileDrag'
 import Bookcase from './Bookcase'
 
-// (What is in the tile has its own tests: settings/SettingsTile.test.tsx.)
-vi.mock('./settings/SettingsTile', () => ({ default: () => <p>The settings</p> }))
+vi.mock('../desk/project/ProjectTab', () => ({ default: () => <p>The settings</p> }))
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, over: Partial<OutlineNode> = {}) =>
   ({ id, kind, parentId, order: 0, title: id, synopsis: '', draftRef: null, plotlineIds: [], ...over } as OutlineNode)
@@ -63,45 +62,10 @@ describe('the bookcase', () => {
     expect(within(shelf('Saltmarsh')).getByRole('button', { name: /120 of 100 words, past the goal/ })).toHaveClass('bkMeter--past')
   })
 
-  it('opens a project over the bookcase with the Schedule one column, and closes it again', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    const wide = parseFloat(screen.getByRole('region', { name: 'Schedule' }).style.width)
-    await user.click(screen.getByRole('button', { name: 'Open The Glass Harbor' }))
-    expect(shelf('The Glass Harbor')).toHaveClass('bkShelf--open')
-    expect(shelf('Saltmarsh')).toHaveClass('bkShelf--off')
-    expect(parseFloat(screen.getByRole('region', { name: 'Schedule' }).style.width)).toBeLessThan(wide)
-    // The Drafting arrangement first: the outline, the draft and the plot, the other two waiting at the left.
-    for (const name of ['Outline', 'Draft', 'Plot']) expect(screen.getByRole('region', { name })).toBeTruthy()
-    const hidden = screen.getByRole('group', { name: 'Hidden components' })
-    expect(within(hidden).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Open Project settings', 'Open Scratchpad'])
-    await user.click(screen.getByRole('button', { name: 'Close the project' }))
-    expect(shelf('Saltmarsh')).not.toHaveClass('bkShelf--off')
-  })
-
-  it('opens what was clicked: a bar its component, a spine its book', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    await user.click(screen.getByRole('button', { name: 'Open High Water, book 2' }))
-    expect(opened).toHaveBeenCalledWith('glass', 'b2')
-    expect(screen.getByRole('region', { name: 'Outline' })).toBeTruthy()
-  })
-
   it('waits for the project to load', async () => {
     render(<Harness loaded={false} />)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Open The Glass Harbor' }))
     expect(screen.getByRole('status')).toHaveTextContent('Opening The Glass Harbor')
-  })
-
-  it('hides the Schedule while a project is open, and brings it back from the rail', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-    await user.click(screen.getByRole('button', { name: 'Open The Glass Harbor' }))
-    const before = parseFloat(shelf('The Glass Harbor').style.width)
-    await user.click(screen.getAllByRole('button', { name: 'Hide the Schedule' })[0])
-    expect(parseFloat(shelf('The Glass Harbor').style.width)).toBeGreaterThan(before)
-    await user.click(screen.getByRole('button', { name: 'Show the Schedule' }))
-    expect(parseFloat(shelf('The Glass Harbor').style.width)).toBe(before)
   })
 
   it('keeps Help and the settings in the rail at the right, each a column beside the shelves', async () => {
@@ -161,17 +125,6 @@ describe('the open shelf', () => {
   }
   const tiles = () => Array.from(document.querySelectorAll<HTMLElement>('.bkTile')).sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left)).map(t => t.getAttribute('aria-label'))
 
-  it('keeps each project\u2019s tiles as they were left, with no arrangements to choose from', async () => {
-    const user = await openGlass()
-    expect(tiles()).toEqual(['Outline', 'Draft', 'Plot'])
-    expect(screen.queryByRole('group', { name: 'Arrangements' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Hide Draft' }))
-    expect(tiles()).toEqual(['Outline', 'Plot'])
-    await user.click(screen.getByRole('button', { name: 'Close the project' }))
-    await user.click(screen.getByRole('button', { name: 'Open The Glass Harbor' }))
-    expect(tiles()).toEqual(['Outline', 'Plot'])
-  })
-
   it('says that a part of the project\u2019s file could not be read, until the notice is closed', async () => {
     const user = userEvent.setup()
     render(<Harness warnings={['The plot in this project\u2019s file could not be read.']} />)
@@ -182,62 +135,4 @@ describe('the open shelf', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('has one size for every tile: it hides a tile and brings it back, and nothing makes it mini, max or the whole shelf', async () => {
-    const user = await openGlass()
-    expect(screen.queryByRole('button', { name: /mini|full function|whole shelf/i })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Hide Outline' }))
-    expect(tiles()).toEqual(['Draft', 'Plot'])
-    await user.click(within(screen.getByRole('group', { name: 'Hidden components' })).getByRole('button', { name: 'Open Outline' }))
-    expect(tiles()).toContain('Outline')
-  })
-
-  it('moves a tile by its title bar: a gap shows where it would land, and Escape takes it back', async () => {
-    await openGlass()
-    const head = () => screen.getByLabelText(/^Move Plot: drag it/)
-    const plot = screen.getByRole('region', { name: 'Plot' }), outline = screen.getByRole('region', { name: 'Outline' })
-    const from = { x: parseFloat(plot.style.left) + 60, y: 10 }
-    const held = holdTile(head(), from)
-    held.moveTo(parseFloat(outline.style.width) / 2, parseFloat(outline.style.height) - 40)
-    expect(plot).toHaveClass('bkTile--lifted')
-    expect(document.querySelector('.bkGap')).toBeTruthy()
-    held.cancel()
-    expect(document.querySelector('.bkGap')).toBeNull()
-    expect(tiles()).toEqual(['Outline', 'Draft', 'Plot'])
-    const again = holdTile(head(), from)
-    again.moveTo(parseFloat(outline.style.width) / 2, parseFloat(outline.style.height) - 40)
-    again.drop()
-    expect(parseFloat(plot.style.left)).toBe(0)
-    expect(parseFloat(plot.style.top)).toBeGreaterThan(parseFloat(outline.style.height))
-    // A press on a button of the bar is not the start of a drag, nor is the title bar itself: only the handle above it is.
-    fireEvent(screen.getByRole('button', { name: 'Hide Plot' }), pointerEvent('pointerdown', { clientX: 5, clientY: 5 }))
-    expect(document.querySelector('.bkTile--lifted')).toBeNull()
-    const bar = holdTile(plot.querySelector<HTMLElement>('.bkTileHead')!, from)
-    bar.moveTo(parseFloat(outline.style.width) / 2, 40)
-    expect(document.querySelector('.bkTile--lifted')).toBeNull()
-    bar.drop()
-    expect(plot.querySelector('.bkHandle .gtNotch')).toBeTruthy()
-  })
-
-  it('moves a tile by the arrow keys on its title bar and keeps the focus on it', async () => {
-    await openGlass()
-    const head = screen.getByLabelText(/^Move Plot: drag it/)
-    act(() => head.focus())
-    fireEvent.keyDown(head, { key: 'ArrowLeft' })
-    expect(tiles()).toEqual(['Outline', 'Plot', 'Draft'])
-    expect(document.activeElement).toBe(screen.getByLabelText(/^Move Plot: drag it/))
-  })
-
-  it('resizes two columns by the keys on the strip between them', async () => {
-    await openGlass()
-    const width = () => parseFloat(screen.getByRole('region', { name: 'Outline' }).style.width)
-    const was = width()
-    fireEvent.keyDown(screen.getAllByRole('separator', { name: /Resize the columns/ })[0], { key: 'ArrowRight' })
-    expect(width()).toBe(was + 24)
-  })
-
-  it('opens Project settings from the title', async () => {
-    const user = await openGlass()
-    await user.click(screen.getByRole('button', { name: 'The Glass Harbor: project settings' }))
-    expect(within(screen.getByRole('region', { name: 'Project settings' })).getByText('The settings')).toBeTruthy()
-  })
 })

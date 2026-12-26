@@ -14,12 +14,10 @@ import Bookcase from './Bookcase'
 // The Writer as a desk (D5): a writing exercise started from the Schedule is a timed sitting of the Draft, not the overlay of the bookcase. The bookcase
 // opens the project and hands the sitting down; the Draft takes it, and says when it ended.
 vi.mock('../../../../deskSwitch', () => ({ DESK: true }))
-vi.mock('./settings/SettingsTile', () => ({ default: () => null }))
 vi.mock('../desk/project/ProjectTab', () => ({ default: () => null }))
 vi.mock('../desk/outline/OutlineTab', () => ({ default: () => null }))
 vi.mock('./plot/PlotTile', () => ({ default: () => null }))
 vi.mock('../desk/plot/PlotTab', () => ({ default: () => null }))
-vi.mock('./scratch/ScratchTile', () => ({ default: () => null }))
 const EXERCISE = { id: 'ex1', title: 'A cold morning', exercise: { prompt: ' The ferry is late. ', minutes: 25 } }
 // (As a desk the Schedule is in the top bar only, D10: an exercise started there is asked for on the window, and the bookcase takes it.)
 const start = () => requestExercise({ projectId: 'glass', item: EXERCISE as unknown as Item, mark: { projectId: 'glass', due: '2026-12-26' } })

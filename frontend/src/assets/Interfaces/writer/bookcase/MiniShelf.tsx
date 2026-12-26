@@ -5,7 +5,7 @@ import type { ShelfGroup } from '../outlineTree'
 import Meters from './Meters'
 import ShelfSpines from './ShelfSpines'
 import type { ShelfBars } from './shelfBars'
-import type { ShelfTileId } from './arrangements'
+import type { ShelfTileId } from '../desk/deskLayout'
 
 export interface ShelfOpening { tile?: ShelfTileId; bookId?: string; seriesId?: string }
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { ShelfTileId } from '../bookcase/arrangements'
 import { isNarrow, type Side, type Wide } from './deskFrame'
-import { PLACE_OF } from './deskLayout'
+import { PLACE_OF, type ShelfTileId } from './deskLayout'
 import { useDeskLayout } from './useDeskLayout'
 
 // An open project's desk as the shelf works it: what is kept (each side's tab and width), and what lasts only while it is open (a side widened over

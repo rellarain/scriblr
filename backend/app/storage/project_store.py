@@ -13,7 +13,7 @@ from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from . import bookcase_rules, map_trace, map_versions, schedule_rules, setting_places, settings_log, time_rules, tree_pack
+from . import bookcase_rules, desk_rules, map_trace, map_versions, schedule_rules, setting_places, settings_log, time_rules, tree_pack
 from .ids import InvalidIdError, check_id
 from .schedule_schema import SchedulePlan
 from .schema import (
@@ -396,7 +396,7 @@ def _load_shared(root: Path, project_id: str) -> tuple[ProjectFile, dict[str, Sh
         return kept, {}
     signature = _file_signature(path)
     pf, errors = _load_project_file_locked(root, project_id)
-    if (pf._maps_upgraded or pf._story_upgraded or pf._places_upgraded or pf._time_upgraded or pf._versions_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
+    if (pf._maps_upgraded or pf._story_upgraded or pf._places_upgraded or pf._time_upgraded or pf._versions_upgraded or pf._desk_upgraded) and not errors and not pf._unreadable and pf.schemaVersion <= PROJECT_FILE_VERSION:
         # Reading upgraded the maps (traced into biome shapes), the story (bookcase_rules) or Setting (setting_places): write that back once, so later
         # reads find it done.
         _write_project_file(root, project_id, pf)
@@ -405,6 +405,7 @@ def _load_shared(root: Path, project_id: str) -> tuple[ProjectFile, dict[str, Sh
         pf._places_upgraded = False
         pf._time_upgraded = False
         pf._versions_upgraded = False
+        pf._desk_upgraded = False
         signature = _file_signature(path)
     if not errors and not pf._unreadable:
         _cache_put(root, project_id, path, pf, signature)
@@ -689,6 +690,8 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
     time_rules.upgrade_project(pf)
     # And one from before things were set in time and map versions went (ST10).
     map_versions.upgrade_project(pf)
+    # And one from before the Writer was a desk (D12): statuses, who knows, reactions, and notes made flags.
+    desk_rules.upgrade_project(pf)
     return pf, errors
 
 
