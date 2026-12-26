@@ -56,6 +56,7 @@ import { usePlotBeside } from './usePlotBeside'
 import SpellPop, { type Misspelling } from './spell/SpellPop'
 import { ownWords, wordAt } from './spell/words'
 import Splitter from './Splitter'
+import { headingCuts } from './cuts'
 import { useAloud } from './useAloud'
 import { useFind } from './useFind'
 import { useKeepPlace } from './useKeepPlace'
@@ -819,7 +820,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
         <div ref={paper} className={`bkPaper${reading && !ask ? (nightPage ? ' bkPaper--night' : ' bkPaper--day') : ''}`} style={formatVars(pageFormat(settings, book)) as CSSProperties} onScroll={() => { setWrong(null); setPop(null); setOffer(null); looked() }} onPointerUp={letGo} onContextMenu={onContext}>
           {ask && cutReady && cutAt && (
             <Splitter
-              key={ask.ownerId ?? 'project'} title={cutOf ? placeName(ix, cutOf) : 'The project\u2019s draft'} body={drafts.body(cutAt.momentId)} kinds={cutLevels(ix, ask.ownerId, used)} first={ask.kind}
+              key={ask.ownerId ?? 'project'} title={cutOf ? placeName(ix, cutOf) : 'The project\u2019s draft'} body={drafts.body(cutAt.momentId)} kinds={cutLevels(ix, ask.ownerId, used)} first={ask.kind} start={ask.headings ? headingCuts(drafts.body(cutAt.momentId)) : undefined}
               busy={busy} error={problem} onCut={(kind, cuts) => void cutIt(kind, cuts)} onClose={() => { setProblem(null); onAsk(null) }}
             />
           )}

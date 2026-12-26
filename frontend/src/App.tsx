@@ -10,6 +10,7 @@ import { useRailSetup } from './assets/Interfaces/admin/railSetup'
 import HUI from './assets/Interfaces/HUI'
 import ShellBar from './shell/ShellBar'
 import { useSitting } from './shell/sittingStore'
+import { SCHEDULE_EXERCISE, SCHEDULE_SHOW } from './schedule/global/openRequest'
 import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
 import InterfaceTiles from './shell/InterfaceTiles'
 import { MAIN_PATH, redirectOf, viewOf } from './shell/routes'
@@ -107,6 +108,14 @@ function App() {
   // A sitting in the Writer (the desk: shell/sittingStore.ts): the bar and the rails step back to a thin edge.
   const sitting = useSitting()
   const toggleDrawer = (kind: DrawerKind) => setDrawer(open => (open === kind ? null : kind))
+  // The Schedule asked for from an interface (the desk's Project tab), and a writing exercise started in it: the drawer closes and the Writer takes it.
+  useEffect(() => {
+    const show = () => setDrawer('schedule')
+    const exercise = () => { setDrawer(null); navigate(MAIN_PATH.writer) }
+    window.addEventListener(SCHEDULE_SHOW, show)
+    window.addEventListener(SCHEDULE_EXERCISE, exercise)
+    return () => { window.removeEventListener(SCHEDULE_SHOW, show); window.removeEventListener(SCHEDULE_EXERCISE, exercise) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the notice handler below opens a panel with (set is stable enough: it reads the saved list when called).
   const huiOpenCount = huiShown.length

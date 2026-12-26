@@ -3,7 +3,10 @@ the project's file (`desk`), so it follows the project. A change names only what
 stays, and nothing is recorded as activity.
 
 The desk's passes are here too (roadmap D8): a pass is a named filter over the project's notes with a done mark for each scene. They are the
-project's revision passes (`planner.passes`), read and replaced on their own so that nothing else of the planner is touched."""
+project's revision passes (`planner.passes`), read and replaced on their own so that nothing else of the planner is touched.
+
+A glance (roadmap D10) is what the bookcase shows of a project without opening it: where the writing stopped and the line left, and how much is
+left to do that the outline alone does not say (the placeholders to fill, the notes still open, the set-ups with no payoff)."""
 from pathlib import Path
 from typing import Optional
 
@@ -46,6 +49,36 @@ def patch_desk(project_id: str, body: DeskChange, root: Path = Depends(get_stora
 
     store.mutate(root, project_id, _do)
     return store.read_project(root, project_id, lambda pf: pf.desk.model_copy(deep=True))
+
+
+class DeskGlance(BaseModel):
+    stoppedAt: Optional[StoppedAt] = None
+    next: str = ""
+    # Placeholders whose words are still in the text and that are not filled.
+    placeholders: int = 0
+    # Notes not done with: flags, and what was jotted on the Scratchpad and not made into something.
+    openNotes: int = 0
+    # Set-ups whose words are still in the text, with no payoff that is.
+    unpaidSetups: int = 0
+    looseScenes: int = 0
+
+
+def _glance(pf: ProjectFile) -> DeskGlance:
+    marks = pf.marks
+    payoffs = {m.id for m in marks if m.kind == "payoff" and not m.stale}
+    return DeskGlance(
+        stoppedAt=pf.desk.stoppedAt.model_copy(deep=True) if pf.desk.stoppedAt else None,
+        next=pf.desk.next,
+        placeholders=sum(1 for m in marks if m.kind == "placeholder" and not m.stale and m.resolvedAt is None),
+        openNotes=sum(1 for f in pf.revisionFlags if f.resolvedAt is None) + sum(1 for n in pf.notes if not n.became),
+        unpaidSetups=sum(1 for m in marks if m.kind == "setup" and not m.stale and not (m.pairId and m.pairId in payoffs)),
+        looseScenes=sum(1 for n in pf.outline.nodes if n.loose),
+    )
+
+
+@router.get("/glance", response_model=DeskGlance)
+def get_glance(project_id: str, root: Path = Depends(get_storage_root)) -> DeskGlance:
+    return store.read_project(root, project_id, _glance)
 
 
 class Passes(BaseModel):

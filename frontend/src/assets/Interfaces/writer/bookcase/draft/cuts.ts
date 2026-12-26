@@ -28,6 +28,12 @@ export function suggestedCuts(body: string): number[] {
   return list.flatMap((p, i) => (i > 0 && (headingOf(p.text) !== null || isBreak(list[i - 1].text)) ? [i] : []))
 }
 
+// The cuts at headings alone (a text brought in is cut into chapters at them); with no heading in it, what is suggested anyway.
+export function headingCuts(body: string): number[] {
+  const at = paragraphsOf(body).flatMap((p, i) => (i > 0 && headingOf(p.text) !== null ? [i] : []))
+  return at.length ? at : suggestedCuts(body)
+}
+
 // The parts a text falls into, cut before the paragraphs named. A part that starts with a heading is named by it and starts after it; the scene break a cut was
 // made at is left out. Every other word is in exactly one part.
 export function partsOf(body: string, cuts: Iterable<number>): TextPart[] {

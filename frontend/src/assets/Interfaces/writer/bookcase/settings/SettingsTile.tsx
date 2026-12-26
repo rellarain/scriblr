@@ -26,7 +26,7 @@ import './settings.scss'
 // The Project settings tile (docs/requirements/wui-v1.md, The Writer as a bookcase): everything about the project on one page, the same at every width (its
 // pairs of sections go one under the other when it is narrow).
 
-function Details({ w }: { w: WriterWorkspace }) {
+export function Details({ w }: { w: WriterWorkspace }) {
   const now = w.activeProject?.title ?? ''
   const [title, setTitle] = useState(now)
   // (What is being typed stays as it is typed: a space at its end, or nothing for a moment.)
@@ -54,7 +54,7 @@ function Formatting({ w }: { w: WriterWorkspace }) {
 }
 
 const nothing = () => {}
-function Analytics({ w }: { w: WriterWorkspace }) {
+export function Analytics({ w }: { w: WriterWorkspace }) {
   const d = useOutlineDesk(w, useAssigning()!.index, nothing)
   const chapters = d.ix.nodes.filter(n => n.kind === 'chapter').map(n => ({ id: n.id, status: d.status(n).status }))
   return <ShelfAnalytics w={w} known={{ outlined: new Set(chapters.filter(c => c.status !== 'idea').map(c => c.id)), revised: new Set(chapters.filter(c => c.status === 'revised').map(c => c.id)) }} />
@@ -79,7 +79,7 @@ function Exporting({ w }: { w: WriterWorkspace }) {
   )
 }
 
-function DeleteProject({ w, onGone }: { w: WriterWorkspace; onGone: () => void }) {
+export function DeleteProject({ w, onGone }: { w: WriterWorkspace; onGone: () => void }) {
   const [sure, setSure] = useState(false)
   const drafts = useDraftsHold()
   const title = w.activeProject?.title ?? 'this project'

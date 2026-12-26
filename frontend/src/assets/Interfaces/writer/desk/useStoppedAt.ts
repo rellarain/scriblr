@@ -21,6 +21,8 @@ export function useStoppedAt(projectId: string, on: boolean) {
 
   const waiting = useRef<{ nodeId: string | null; offset: number } | null>(null)
   const sent = useRef('')
+  // The place as it was last sent (the Project tab says where the writing stopped while the project is open).
+  const [latest, setLatest] = useState<{ projectId: string; at: StoppedAt } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>()
   const send = useCallback(() => {
     clearTimeout(timer.current)
@@ -30,6 +32,7 @@ export function useStoppedAt(projectId: string, on: boolean) {
     const said = `${at.nodeId ?? ''}\n${at.offset}`
     if (said === sent.current) return
     sent.current = said
+    setLatest({ projectId, at: { nodeId: at.nodeId, offset: at.offset, at: new Date().toISOString() } })
     patchDesk(projectId, { stoppedAt: at }).catch(() => { if (sent.current === said) sent.current = '' })
   }, [projectId])
   // The caret is in the text of `nodeId` (none: the project's own), `offset` characters in.
@@ -62,6 +65,6 @@ export function useStoppedAt(projectId: string, on: boolean) {
   }, [on, send, sendNext])
 
   const mine = read?.projectId === projectId ? read : null
-  const stoppedAt: StoppedAt | null = mine?.desk?.stoppedAt ?? null
+  const stoppedAt: StoppedAt | null = (latest?.projectId === projectId ? latest.at : null) ?? mine?.desk?.stoppedAt ?? null
   return { loaded: mine !== null, stoppedAt, next: typed?.projectId === projectId ? typed.text : mine?.desk?.next ?? '', setNext, note }
 }

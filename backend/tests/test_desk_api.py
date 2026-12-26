@@ -101,3 +101,33 @@ def test_a_jotted_note_keeps_its_title_and_what_it_became(client: TestClient) ->
     assert (after["title"], after["became"], after["note"]) == ("The ferry", "A plotpoint of Mara", "Is the ferry too early?")
     after = client.patch(f"/api/projects/{pid}/revision-flags/{made['id']}", json={"title": "", "type": "add"}).json()
     assert (after["title"], after["became"], after["type"]) == ("", "A plotpoint of Mara", "add")
+
+
+def test_a_glance_says_where_the_writing_stopped_and_what_is_left(client: TestClient) -> None:
+    pid = _project(client)
+    assert client.get(f"/api/projects/{pid}/desk/glance").json() == {
+        "stoppedAt": None, "next": "", "placeholders": 0, "openNotes": 0, "unpaidSetups": 0, "looseScenes": 0,
+    }
+
+    client.patch(f"/api/projects/{pid}/desk", json={"stoppedAt": {"nodeId": "ch1", "offset": 12}, "next": "the letter comes"})
+    client.put(f"/api/projects/{pid}/outline", json={"nodes": [
+        {"id": "b1", "parentId": None, "kind": "book", "title": "One", "order": 0},
+        {"id": "ch1", "parentId": "b1", "kind": "chapter", "title": "First", "order": 0},
+        {"id": "sc1", "parentId": "b1", "kind": "scene", "title": "Somewhere", "order": 1, "loose": True},
+        {"id": "m1", "parentId": "ch1", "kind": "moment", "title": "", "order": 0, "freeDraft": True},
+    ]})
+    body = "Mara found the TK lantern. The door was never locked."
+    client.put(f"/api/projects/{pid}/draft/chapter/ch1/moment/m1", json={"outlineNodeId": "m1", "body": body})
+    at = lambda words: {"chapterId": "ch1", "momentId": "m1", "start": body.index(words), "end": body.index(words) + len(words)}  # noqa: E731
+    made = [client.post(f"/api/projects/{pid}/marks", json={"kind": kind, **at(words)}) for kind, words in [("placeholder", "TK lantern"), ("setup", "never locked"), ("payoff", "Mara found")]]
+    assert [r.status_code for r in made] == [200, 200, 200], made[0].text
+    client.post(f"/api/projects/{pid}/revision-flags", json={"scope": "project", "type": "review", "note": "Check the names"})
+
+    glance = client.get(f"/api/projects/{pid}/desk/glance").json()
+    assert (glance["stoppedAt"]["nodeId"], glance["next"]) == ("ch1", "the letter comes")
+    assert (glance["placeholders"], glance["openNotes"], glance["unpaidSetups"], glance["looseScenes"]) == (1, 1, 1, 1)
+
+    # A set-up paired with its payoff is paid.
+    setup, payoff = made[1].json()["id"], made[2].json()["id"]
+    assert client.patch(f"/api/projects/{pid}/marks/{setup}", json={"pairId": payoff}).status_code == 200
+    assert client.get(f"/api/projects/{pid}/desk/glance").json()["unpaidSetups"] == 0

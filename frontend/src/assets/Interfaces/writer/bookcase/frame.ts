@@ -29,6 +29,8 @@ export interface FrameIn {
   console: boolean
   // A sitting: the rail is its thin edge.
   edge?: boolean
+  // What a closed shelf is taller by (the desk: its Continue line).
+  taller?: number
 }
 export interface Frame {
   schedule: Box
@@ -47,7 +49,7 @@ export interface Frame {
   shelvesW: number
 }
 
-export function bookcaseFrame({ width, height, order, open, shelvesW, hideCase, console: on, edge = false }: FrameIn): Frame {
+export function bookcaseFrame({ width, height, order, open, shelvesW, hideCase, console: on, edge = false, taller = 0 }: FrameIn): Frame {
   const h = Math.max(0, height - 2 * EDGE)
   const railW = edge ? RAIL_EDGE : RAIL
   // Where the shelves end: before the rail, and before its console while one is open.
@@ -58,7 +60,7 @@ export function bookcaseFrame({ width, height, order, open, shelvesW, hideCase, 
   const scheduleHidden = open !== null && (hideCase || aside)
   const caseW = scheduleHidden ? 0 : CASE_W
   const left = end - stack
-  const each = Math.max(SHELF_H.min, Math.min(SHELF_H.max, (h - NEW_ROW - SHELF_GAP * order.length) / Math.max(1, order.length)))
+  const each = Math.max(SHELF_H.min + taller, Math.min(SHELF_H.max + taller, (h - NEW_ROW - SHELF_GAP * order.length) / Math.max(1, order.length)))
   const shelves: Record<string, Box> = {}
   order.forEach((id, i) => {
     shelves[id] = id === open

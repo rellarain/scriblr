@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutlineNode, ProjectIndex } from '../../../../api/types'
-import { SCHEDULE_MARK, type MarkRequest } from '../../../../schedule/global/openRequest'
+import type { Item } from '../../../../api/scheduleApi'
+import { SCHEDULE_MARK, requestExercise, takeExercise, type MarkRequest } from '../../../../schedule/global/openRequest'
 import { __resetSittingForTests } from '../../../../shell/sittingStore'
 import { makeWorkspace } from '../../../../test/makeWorkspace'
 import { mockFetchBy } from '../../../../test/mockFetch'
@@ -14,16 +15,14 @@ import Bookcase from './Bookcase'
 // opens the project and hands the sitting down; the Draft takes it, and says when it ended.
 vi.mock('../../../../deskSwitch', () => ({ DESK: true }))
 vi.mock('./settings/SettingsTile', () => ({ default: () => null }))
+vi.mock('../desk/project/ProjectTab', () => ({ default: () => null }))
 vi.mock('../desk/outline/OutlineTab', () => ({ default: () => null }))
 vi.mock('./plot/PlotTile', () => ({ default: () => null }))
 vi.mock('../desk/plot/PlotTab', () => ({ default: () => null }))
 vi.mock('./scratch/ScratchTile', () => ({ default: () => null }))
 const EXERCISE = { id: 'ex1', title: 'A cold morning', exercise: { prompt: ' The ferry is late. ', minutes: 25 } }
-vi.mock('../../../../schedule/global/ScheduleTile', () => ({
-  default: ({ onExercise }: { onExercise?: (projectId: string, item: unknown, mark: { projectId: string; due: string }) => void }) => (
-    <button type="button" onClick={() => onExercise?.('glass', EXERCISE, { projectId: 'glass', due: '2026-12-26' })}>Start the exercise</button>
-  ),
-}))
+// (As a desk the Schedule is in the top bar only, D10: an exercise started there is asked for on the window, and the bookcase takes it.)
+const start = () => requestExercise({ projectId: 'glass', item: EXERCISE as unknown as Item, mark: { projectId: 'glass', due: '2026-12-26' } })
 type Asked = { prompt: string; minutes: number; item: { itemId: string; mark?: { projectId: string; due: string } }; n: number }
 vi.mock('./draft/DraftTile', () => ({
   default: ({ sitAsk, onSitTaken, onSat }: { sitAsk?: Asked | null; onSitTaken?: () => void; onSat?: (item: Asked['item'], kept: boolean) => void }) => (
@@ -63,6 +62,7 @@ beforeEach(() => {
   window.localStorage.clear()
   __resetSittingForTests()
   __resetOpenProjectRequestForTests()
+  takeExercise()
   opened.mockClear()
   refreshed.mockClear()
   mockFetchBy(url => (url.endsWith('/desk') ? { stoppedAt: null, next: '' } : {}))
@@ -75,7 +75,9 @@ describe('a writing exercise of the Schedule, with the desk on', () => {
     const heard = (e: Event) => marks.push((e as CustomEvent<MarkRequest>).detail)
     window.addEventListener(SCHEDULE_MARK, heard)
     render(<Harness />)
-    await user.click(screen.getByRole('button', { name: 'Start the exercise' }))
+    // The bookcase has no Schedule of its own as a desk.
+    expect(screen.queryByRole('region', { name: 'Schedule' })).toBeNull()
+    act(start)
     expect(opened).toHaveBeenCalledWith('glass')
     // The Draft is asked for the sitting, with the exercise's own prompt and minutes; the overlay of the bookcase is not there.
     expect(await screen.findByText('A sitting is asked for: The ferry is late., 25 minutes')).toBeTruthy()
@@ -90,5 +92,14 @@ describe('a writing exercise of the Schedule, with the desk on', () => {
     expect(marks).toEqual([{ projectId: 'glass', itemId: 'ex1', due: '2026-12-26' }])
     expect(refreshed).toHaveBeenCalled()
     window.removeEventListener(SCHEDULE_MARK, heard)
+  })
+
+  it('takes an exercise that was started before the Writer was there', async () => {
+    start()
+    render(<Harness />)
+    expect(await screen.findByText('A sitting is asked for: The ferry is late., 25 minutes')).toBeTruthy()
+    expect(opened).toHaveBeenCalledWith('glass')
+    // (Taken once.)
+    expect(takeExercise()).toBeNull()
   })
 })

@@ -1,0 +1,68 @@
+// The desk's Project tab (desk/project/ProjectTab.tsx), the bookcase's look inside (LookInside.tsx) and Bring in a text (BringIn.tsx). On the shelf's
+// own fills, with the settings' cards (bookcase/settings/settings.scss) and the bookcase's (cards.scss).
+
+.wr .bk {
+  .dkProject { max-width: 560px; }
+  .dkProject--wide { max-width: 1040px; }
+  .dkProject .bkSec > span, .dkLook .bkSec > span { overflow-wrap: anywhere; }
+
+  // Next: the line left for next time, and the way back to where the writing stopped.
+  .dkpNext { width: 100%; min-width: 0; min-height: 30px; padding: 4px 8px; font-size: 15px; background: var(--bk-field); color: inherit; border: 0; }
+  .dkpNextSaid { margin: 0; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+
+  // What is left: the scenes by how far they have come, then a line for each thing still open, each a way to it.
+  .dkpStatus { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: var(--text-small); line-height: 20px; > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } }
+  .dkpNone { opacity: 0.7; }
+  .dkpLeft, .dkpToday, .dkpLog { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; }
+  .dkpRow {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 2px 6px; text-align: left; font: inherit; color: inherit; background: var(--bk-inner);
+    > .bkNum:first-child { flex: 0 0 auto; min-width: 22px; text-align: right; }
+    > svg { flex: 0 0 auto; opacity: 0.8; }
+  }
+  button.dkpRow { cursor: pointer; &:hover, &:focus-visible { background: var(--bk-lift); } }
+  .dkpSub { padding-left: 30px; .dkpRow { min-height: 22px; font-size: var(--text-small); } }
+  .dkpMore { padding: 0 6px; font: inherit; font-size: var(--text-small); color: inherit; text-decoration: underline; cursor: pointer; }
+
+  // Goal and pace: the measure and its bar, the trend, the log of sittings.
+  .dkpMeasure { display: flex; flex-direction: column; gap: 2px; > b { font-size: 16px; line-height: 21px; font-variant-numeric: tabular-nums; } }
+  .dkpBar { display: block; height: 6px; margin-top: 2px; background: var(--bk-inner); > i { display: block; height: 100%; background: var(--user-accent); transition: width 0.3s ease; } }
+  .dkpLog li, .dkpToday li { display: flex; align-items: baseline; gap: 8px; min-height: 22px; padding: 1px 6px; font-size: var(--text-small); background: var(--bk-inner); > .bkNum:first-child { flex: 0 0 64px; } > svg { align-self: center; } }
+  .dkpDone > .bkGrow { text-decoration: line-through; opacity: 0.8; }
+
+  // A part folded beneath: its name is the button; the card inside has no second name.
+  .dkpFold { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
+  .dkpFoldHead {
+    display: flex; align-items: baseline; gap: 8px; margin: 0;
+    > button { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; &:hover { text-decoration: underline; } }
+    .bkNum { font-weight: 400; letter-spacing: 0; text-transform: none; }
+  }
+  .dkpFoldIn { display: flex; flex-direction: column; gap: 10px; animation: bkIn 0.15s both; 
+    // (The first card is named by the fold: its own name is not said again, nor its row kept when nothing else is in it.)
+    > .bkSec:first-child > .bkRow:first-child > .bkLab { display: none; }
+    > .bkSec:first-child > .bkRow:first-child:not(:has(> :nth-child(2))) { display: none; }
+  }
+  .bkSec .dkpFoldHead { font-size: var(--text-small); }
+
+  // The counts hidden (the Project tab's switch, the Draft's View menu): the Outline's numbers and the two bars' go too.
+  .bkOpen--nocounts { .dkoWords, .bkMeterSay { display: none; } }
+
+  // ---- the bookcase as a desk: the pointed-at project's glance at the left of the shelves
+  .dkLook { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow: auto; scrollbar-width: none; }
+  .dkLookHead { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; h2 { margin: 0; font-size: 21px; line-height: 26px; overflow-wrap: anywhere; } }
+  .dkLookCols { flex: 0 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; align-items: start; }
+  .dkLook .bkSec { gap: 8px; }
+
+  // A closed shelf's Continue line: where the writing stopped and the line left; a press opens the project there.
+  .bkMiniGo {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 22px; padding: 0 8px; text-align: left; font: inherit; font-size: var(--text-small); color: inherit; background: var(--bk-inner); cursor: pointer;
+    &:hover, &:focus-visible { background: var(--bk-lift); }
+    > svg { flex: 0 0 auto; }
+    > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+
+  // Bring in a text: a form over the bookcase's left, under the shelves' new-project row.
+  .dkBring { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+  .dkBring textarea { width: 100%; min-height: 180px; max-height: 46vh; padding: 8px; resize: vertical; font-size: 15px; line-height: 21px; background: var(--bk-field); color: inherit; border: 0; }
+  .dkBringFile { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+}

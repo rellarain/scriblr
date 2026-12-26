@@ -14,6 +14,7 @@ import Bookcase from './Bookcase'
 // The Writer as a desk (D2): with the switch on, an open project is three sections in place of the tiles. What is in each has its own tests.
 vi.mock('../../../../deskSwitch', () => ({ DESK: true }))
 vi.mock('./settings/SettingsTile', () => ({ default: () => <p>The settings</p> }))
+vi.mock('../desk/project/ProjectTab', () => ({ default: () => <p>The settings</p> }))
 vi.mock('./outline/OutlineTile', () => ({ default: () => <p>The outline</p> }))
 vi.mock('../desk/outline/OutlineTab', () => ({ default: () => <p>The outline</p> }))
 vi.mock('./plot/PlotTile', () => ({ default: () => <p>The plot</p> }))
@@ -38,6 +39,7 @@ const OUTLINE = [node('b1', 'book', null, { title: 'Low Water' }), node('c1', 'c
 const BARS = { words: { done: 0, total: 0 }, plotlines: [] }
 
 const opened = vi.fn()
+const created = vi.fn((_title: string) => {})
 const picked = vi.fn()
 function Harness({ listed = true }: { listed?: boolean }) {
   const [open, setOpen] = useState<string | null>(null)
@@ -50,7 +52,7 @@ function Harness({ listed = true }: { listed?: boolean }) {
         hasOpenProject: active !== undefined, activeProjectId: open, activeProject: active, outlineStatus: 'idle', warnings: [], plotNodes: [], outlineNodes: open === 'glass' ? OUTLINE : [], plotStatus: 'idle', plotNodeById: new Map(),
         projectHue: 205, projectHueOf: () => 205, pickedId, pickOutline: (id: string | null) => { picked(id); setPicked(id) },
         saveStatus: { state: 'saved', lastSavedAt: null }, saveCountdown: { nextSaveAt: null, wait: null }, history: { canUndo: () => false, canRedo: () => false },
-        openProject: async (id: string, nodeId?: string) => { opened(id, nodeId); setOpen(id) }, backToShelves: () => setOpen(null), createProject: async () => {},
+        openProject: async (id: string, nodeId?: string) => { opened(id, nodeId); setOpen(id) }, backToShelves: () => setOpen(null), createProject: async (title: string) => { created(title) },
       })}
     />
   )
@@ -67,6 +69,7 @@ beforeEach(() => {
   __resetOpenProjectRequestForTests()
   opened.mockClear()
   picked.mockClear()
+  created.mockClear()
   stopped = null
   fetched = mockFetchBy(url => (url.endsWith('/desk') ? { stoppedAt: stopped, next: '' } : {}))
 })
@@ -84,7 +87,8 @@ describe('the bookcase, with the desk on', () => {
     expect(screen.queryByRole('group', { name: 'Hidden components' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Move (Outline|Draft|Plot)/ })).toBeNull()
     // The Schedule is not beside an open project, and the rail has no button for it.
-    expect(screen.getByRole('region', { name: 'Schedule' })).toHaveClass('bkCase--hidden')
+    expect(screen.queryByRole('region', { name: 'Schedule' })).toBeNull()
+    expect(screen.getByRole('region', { name: /^A look inside/ })).toHaveClass('bkCase--hidden')
     expect(screen.queryByRole('button', { name: /the Schedule$/ })).toBeNull()
     expect(parseFloat(shelf('The Glass Harbor').style.left)).toBe(6)
   })
@@ -203,5 +207,64 @@ describe('the bookcase, with the desk on', () => {
     await user.click(screen.getByRole('button', { name: 'Only the page' }))
     await user.click(screen.getByRole('button', { name: 'Close the project' }))
     expect(isSitting()).toBe(false)
+  })
+})
+
+// The bookcase as a desk (D10): shelves with a look inside, a closed shelf's Continue line, and a text brought in as a new project.
+describe('the bookcase as a desk', () => {
+  const GLANCE = { stoppedAt: { nodeId: 'c1', offset: 40, at: '2026-12-24T09:30:00Z' }, next: 'the letter comes', placeholders: 2, openNotes: 1, unpaidSetups: 0, looseScenes: 0 }
+  const NONE = { stoppedAt: null, next: '', placeholders: 0, openNotes: 0, unpaidSetups: 0, looseScenes: 0 }
+  beforeEach(() => {
+    stopped = GLANCE.stoppedAt
+    fetched = mockFetchBy(url => (url.endsWith('/glass/desk/glance') ? GLANCE : url.endsWith('/desk/glance') ? NONE : url.endsWith('/desk') ? { stoppedAt: stopped, next: GLANCE.next } : {}))
+  })
+
+  it('shows a look inside the project pointed at, in place of the Schedule', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    expect(screen.queryByRole('region', { name: 'Schedule' })).toBeNull()
+    const look = within(await screen.findByRole('region', { name: 'A look inside The Glass Harbor' }))
+    expect(await look.findByText('the letter comes')).toBeTruthy()
+    expect(look.getByText(/You stopped in/).textContent).toMatch(/c1.*Dec 24/)
+    expect(within(look.getByRole('region', { name: 'What is left' })).getAllByRole('button').map(b => b.textContent)).toEqual(['2placeholders to fill', '1open note'])
+    // Pointing at another shelf looks inside that one.
+    await user.hover(shelf('Saltmarsh'))
+    const salt = within(await screen.findByRole('region', { name: 'A look inside Saltmarsh' }))
+    expect(await salt.findByText('Not written in yet.')).toBeTruthy()
+    expect(await salt.findByText(/Nothing is left open/)).toBeTruthy()
+    // A line of what is left opens the project on the part that has it.
+    await user.hover(shelf('The Glass Harbor'))
+    await user.click(await within(screen.getByRole('region', { name: 'A look inside The Glass Harbor' })).findByRole('button', { name: /placeholders to fill/ }))
+    expect(opened).toHaveBeenCalledWith('glass', undefined)
+    expect(screen.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('has a Continue line on a closed shelf that opens the project where the writing stopped', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const go = await within(shelf('The Glass Harbor')).findByRole('button', { name: 'Continue The Glass Harbor in Chapter 1: c1. Next: the letter comes' })
+    // (A project not written in yet has none.)
+    expect(within(shelf('Saltmarsh')).queryByRole('button', { name: /^Continue/ })).toBeNull()
+    await user.click(go)
+    expect(opened).toHaveBeenCalledWith('glass', undefined)
+    expect(await screen.findByText('The caret is put at c1, 40')).toBeTruthy()
+  })
+
+  it('brings in a text as a new project', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.type(screen.getByRole('textbox', { name: 'New project title' }), 'Salt Roads')
+    await user.click(screen.getByRole('button', { name: 'Bring in a text' }))
+    const form = within(screen.getByRole('form', { name: 'Bring in a text' }))
+    // The title already typed is taken over; nothing can be made before there is a text.
+    expect(form.getByRole('textbox', { name: 'Title of the project' })).toHaveValue('Salt Roads')
+    expect(form.getByRole('button', { name: 'Make the project' })).toBeDisabled()
+    await user.click(form.getByRole('textbox', { name: 'The text to bring in' }))
+    await user.paste('Chapter One\n\nThe rain had not stopped.\n\n* * *\n\nShe went in.\n\nChapter Two\n\nMorning.')
+    expect(form.getByRole('status').textContent).toBe('9 words. 2 chapter headings found, and 1 scene break.')
+    await user.click(form.getByRole('button', { name: 'Make the project' }))
+    expect(created).toHaveBeenCalledWith('Salt Roads')
+    expect(screen.queryByRole('form', { name: 'Bring in a text' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'New project title' })).toHaveValue('')
   })
 })

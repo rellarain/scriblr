@@ -11,7 +11,8 @@ import type { Drafts } from './useDrafts'
 // the pins and notes on them (backend storage/draft_arrange.py); then the outline gets its rows.
 
 // The text of this node (null: the project's) into rows of this level. `seriesId`: where the book goes that the project's own text becomes.
-export interface CutAsk { ownerId: string | null; kind: OutlineNodeKind; seriesId?: string | null }
+// `headings`: the cuts offered first are at the headings alone (a text brought in, cut into chapters).
+export interface CutAsk { ownerId: string | null; kind: OutlineNodeKind; seriesId?: string | null; headings?: boolean }
 
 const LEVELS: Record<OutlineNodeKind, OutlineNodeKind[]> = { series: [], book: ['arc', 'chapter'], arc: ['chapter'], chapter: ['act', 'scene', 'moment'], act: ['scene', 'moment'], scene: ['moment'], moment: [] }
 // The levels a node's text may be cut into: those it has already, else those under it, the ones the project uses first.

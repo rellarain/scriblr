@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Item, LibraryEntry } from '../../api/scheduleApi'
 import { addDays, clock, weekStartOf, type WeekStart } from '../../lib/schedule/dates'
 import { nowAndNext } from '../../lib/schedule/day'
@@ -46,6 +46,8 @@ interface Props {
   extra?: ExtraPlans
   /** What the head says the Schedule holds, when it is not every project. */
   label?: string
+  /** More of the Schedule's settings, under its own (the desk: the writer's pledge and library, in the User UI). */
+  settings?: ReactNode
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -62,7 +64,7 @@ const startOf = (v: string): WeekStart => (v === 'today' ? { kind: 'today' } : v
 // The global Schedule's tile (docs/requirements/schedule-v1.md, Schedule and timeline together; roadmap GS6). The schedule (a day, a week or a
 // month) and the timeline are both always here, one in focus; the other is a narrow banner that scrolls and, clicked, comes into focus. In a wide
 // tile the banner stands down the left, in a tall one across the top; the pledge meter stands between them.
-export default function ScheduleTile({ projects, open = null, today: fixedToday, now: fixedNow, onHide, onPledge, onExercise, extra, label }: Props) {
+export default function ScheduleTile({ projects, open = null, today: fixedToday, now: fixedNow, onHide, onPledge, onExercise, extra, label, settings }: Props) {
   const scope = useMemo(() => (open ? projects.filter(p => p.id === open) : projects), [projects, open])
   const loaded = useScheduleData(scope, 0, true)
   const [toast, setToast] = useState<string | null>(null)
@@ -291,7 +293,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
               </div>
             )}
         </section>
-        {meter && <Meter meter={meter} upright={wide} onSettings={onPledge} shares={meter.shares.filter(s => scope.some(p => p.id === s.projectId)).map(s => `${scope.find(p => p.id === s.projectId)?.title}: ${duration(s.usedMinutes)} of ${Math.round(s.low * 10) / 10}–${Math.round(s.high * 10) / 10} h`)} />}
+        {meter && <Meter meter={meter} upright={wide} onSettings={onPledge ?? (settings ? () => setFloat('settings') : undefined)} shares={meter.shares.filter(s => scope.some(p => p.id === s.projectId)).map(s => `${scope.find(p => p.id === s.projectId)?.title}: ${duration(s.usedMinutes)} of ${Math.round(s.low * 10) / 10}–${Math.round(s.high * 10) / 10} h`)} />}
         <div ref={bodyRef} className="sgFocus">
           {data.status === 'loading' && <p className="sgHint sgPad">Loading the plans.</p>}
           {data.status !== 'loading' && isSched && view !== 'month' && (
@@ -346,6 +348,7 @@ export default function ScheduleTile({ projects, open = null, today: fixedToday,
                   </select></label>
                 <span className="sgHint">A reminder shows in the top bar, left of the Clock.</span>
                 <span className="sgHint">The grid always fills the tile: the hours shown share its height.</span>
+                {settings}
               </div>
             </section>
           )}

@@ -7,18 +7,20 @@ const many = (n: number, kind: OutlineNodeKind) => `${n} ${kind}${n === 1 || kin
 
 // Where a written text is cut into rows: every gap between two paragraphs can be pressed to cut there. Headings and scene breaks are suggested. Nothing changes
 // until it is done.
-export default function Splitter({ title, body, kinds, first, busy, error, onCut, onClose }: {
+export default function Splitter({ title, body, kinds, first, start, busy, error, onCut, onClose }: {
   title: string
   body: string
   kinds: OutlineNodeKind[]
   first: OutlineNodeKind
+  // The cuts it opens with (none: those suggested, at headings and scene breaks).
+  start?: number[]
   busy: boolean
   error: string | null
   onCut: (kind: OutlineNodeKind, cuts: number[]) => void
   onClose: () => void
 }) {
   const paragraphs = useMemo(() => paragraphsOf(body), [body])
-  const [cuts, setCuts] = useState<ReadonlySet<number>>(() => new Set(suggestedCuts(body)))
+  const [cuts, setCuts] = useState<ReadonlySet<number>>(() => new Set(start ?? suggestedCuts(body)))
   const [kind, setKind] = useState(kinds.includes(first) ? first : kinds[0])
   const parts = partsOf(body, cuts)
   const toggle = (i: number) => setCuts(prev => { const next = new Set(prev); if (!next.delete(i)) next.add(i); return next })

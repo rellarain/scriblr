@@ -24,6 +24,8 @@ import { outlineIndex } from './plot/assigning'
 import { AssignProvider } from './plot/assignTool'
 import PlotTile from './plot/PlotTile'
 import NotesTab, { type NoteAt } from '../desk/notes/NotesTab'
+import ProjectTab from '../desk/project/ProjectTab'
+import { useDraftView } from '../desk/draft/useDraftView'
 import PlotTab from '../desk/plot/PlotTab'
 import { makeEntry, type EntryKind } from '../desk/plot/addEntry'
 import OutlineTile, { type OutlineTileProps } from './outline/OutlineTile'
@@ -62,10 +64,22 @@ function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { o
   )
 }
 
+// A text brought in (the desk, D10): it becomes the project's own text, and the splitter is asked for.
+function BroughtIn({ w, text, onDone }: { w: WriterWorkspace; text: string; onDone: () => void }) {
+  const drafts = useDraftsHold(), done = useRef(false)
+  useEffect(() => {
+    if (done.current) return
+    done.current = true
+    drafts.current.type(projectText(outlineIndex(w.outlineNodes)), text)
+    void drafts.current.flush().then(onDone, onDone)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
 // The project that is open: its title with search, Save and Close, under it its two bars, and its tiles (each project's arrangement of them kept as it was left). The ones put away are the square buttons at
 // its left. As a desk (deskSwitch.ts; the Writer as a desk, D2) the same five are three sections that do not move: Project and Outline at the left, the
 // Draft in the centre, Plot and Notes at the right (desk/Desk.tsx), and the project opens where the writing stopped (`resume`).
-export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, resume = false, sitAsk, onSitTaken, onSat, children }: {
+export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, resume = false, sitAsk, onSitTaken, onSat, bringIn = null, onBrought, children }: {
   w: WriterWorkspace
   width: number
   height: number
@@ -80,6 +94,9 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   sitAsk?: { prompt: string; minutes: number; item: NonNullable<Sitting['item']>; n: number } | null
   onSitTaken?: () => void
   onSat?: (item: NonNullable<Sitting['item']>, kept: boolean) => void
+  // The desk: a text brought in as this new project (it is put in, and opens in the splitter).
+  bringIn?: string | null
+  onBrought?: () => void
   // What lies over the tiles (a timed exercise).
   children?: ReactNode
 }) {
@@ -98,18 +115,25 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   // The desk: where the caret is is kept as it moves, and the project opens there (on the page already chosen when the text is on it, else on the text's own).
   const place = useStoppedAt(w.activeProjectId!, DESK)
   const resumed = useRef(false)
+  // The caret put back where the writing stopped (false: nowhere to go back to).
+  const goStopped = (): boolean => {
+    const at = place.stoppedAt
+    if (!at) return false
+    const ix = outlineIndex(w.outlineNodes), key = at.nodeId ?? 'project'
+    if (at.nodeId && !ix.byId.has(at.nodeId)) return false
+    const page = draftPage(ix, w.pickedId)
+    const onPage = at.nodeId ? page.rows.some(r => r.text && textKey(r.text) === key) : page.kind === 'project' || page.loose !== null
+    if (!onPage) { if (!at.nodeId) return false; w.pickOutline(at.nodeId) }
+    setWords(prev => ({ key, start: at.offset, end: at.offset, n: (prev?.n ?? 0) + 1 }))
+    return true
+  }
   useEffect(() => {
     if (!DESK || !resume || resumed.current || !place.loaded) return
     resumed.current = true
-    const at = place.stoppedAt
-    if (!at) return
-    const ix = outlineIndex(w.outlineNodes), key = at.nodeId ?? 'project'
-    if (at.nodeId && !ix.byId.has(at.nodeId)) return
-    const page = draftPage(ix, w.pickedId)
-    const onPage = at.nodeId ? page.rows.some(r => r.text && textKey(r.text) === key) : page.kind === 'project' || page.loose !== null
-    if (!onPage) { if (!at.nodeId) return; w.pickOutline(at.nodeId) }
-    setWords(prev => ({ key, start: at.offset, end: at.offset, n: (prev?.n ?? 0) + 1 }))
+    goStopped()
   }, [place.loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The counts hidden (the Project tab's switch, the Draft's View menu): the Outline's and the bars' go with them.
+  const [dview] = useDraftView()
   const setQuiet = useCallback((on: boolean) => { onQuiet(on); setQuietOn(on) }, [onQuiet])
   // How the draft shows.
   const [view, setView] = useState<DraftView>('write')
@@ -186,7 +210,9 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   }
 
   const tiles: ShelfTile<ShelfTileId>[] = [
-    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} onPlot={openPlot} /> },
+    { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => (DESK
+      ? <ProjectTab w={shelf} stoppedAt={place.stoppedAt} next={place.next} onNext={place.setNext} onContinue={() => { if (goStopped()) show('draft') }} onNotes={() => show('scratch')} onOutline={() => show('outline')} onWords={openWords} onGone={onClose} />
+      : <SettingsTile w={shelf} onGone={onClose} onPlot={openPlot} />) },
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} edit={editing} tickLine={ticking.line} onEditing={tickNode} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => (DESK ? <PlotTab w={shelf} tickNode={ticking.node} onLine={tickLine} /> : <PlotTile w={shelf} />) },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} pen={pen} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} onEdit={DESK ? id => { show('outline'); setEditing(prev => ({ id, n: (prev?.n ?? 0) + 1 })) } : undefined} next={place.next} onNext={place.setNext} sitAsk={sitAsk} onSitTaken={onSitTaken} onSat={onSat} onMake={DESK ? makeFromWords : undefined} /> },
@@ -200,7 +226,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   return (
     <DraftsProvider w={w}>
     <AssignProvider w={w}>
-    <div className="bkOpen" data-level="project">
+    <div className={DESK && !dview.counts ? 'bkOpen bkOpen--nocounts' : 'bkOpen'} data-level="project">
+      {DESK && bringIn && <BroughtIn w={w} text={bringIn} onDone={() => { onBrought?.(); setAsk({ ownerId: null, kind: 'chapter', headings: true }); show('draft') }} />}
       <div className="bkBar">
         <button type="button" className="bkBarName" title="Project settings" aria-label={`${title}: project settings`} onClick={() => show('settings')}>{title}</button>
         <span className="bkBarPen">{pen}</span>

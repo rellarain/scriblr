@@ -51,7 +51,8 @@
   }
 
   // ---------------------------------------------------------------- the shelves
-  .bkShelf {
+  // (.bkLookCase: the bookcase's left as a desk, a look inside the pointed-at project, on that project's fills.)
+  .bkShelf, .bkLookCase {
     // A level's ink is white whatever the hue: its fill is held dark enough for it (theme/bookColors.ts).
     --on-accent: white;
     --bk-ring: color-mix(in srgb, var(--user-accent) 35%, white);

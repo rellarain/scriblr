@@ -6,11 +6,11 @@ import { useContainerSize } from '../../../../components/tiles/useContainerWidth
 import { DESK } from '../../../../deskSwitch'
 import { setSitting } from '../../../../shell/sittingStore'
 import { fillColorCss } from '../../../../theme/bookColors'
-import { CalendarIcon, CloseIcon, GearIcon, HelpIcon, PlusIcon } from '../../../icons'
+import { CalendarIcon, CloseIcon, GearIcon, HelpIcon, ImportIcon, PlusIcon } from '../../../icons'
 import { exercisePrompts } from './exercisePrompts'
 import Exercise, { type ExerciseStart } from './Exercise'
 import ScheduleTile from '../../../../schedule/global/ScheduleTile'
-import { SCHEDULE_TIMELINE, requestMark } from '../../../../schedule/global/openRequest'
+import { SCHEDULE_EXERCISE, SCHEDULE_TIMELINE, hasExercise, requestMark, takeExercise } from '../../../../schedule/global/openRequest'
 import type { Item as ScheduleItem } from '../../../../api/scheduleApi'
 import { planStore } from '../schedule/planStore'
 import { useTemplates } from './useTemplates'
@@ -19,6 +19,9 @@ import { CloseInterfaceButton } from '../../../../shell/interfaceClose'
 import BookScope from '../BookScope'
 import { shelfGroups } from '../outlineTree'
 import { LAST_OPEN_KEY, rememberTab } from '../desk/useDeskLayout'
+import BringIn from '../desk/project/BringIn'
+import LookInside, { stoppedWhere, useGlances } from '../desk/project/LookInside'
+import { outlineIndex } from './plot/assigning'
 import { hasOpenProjectRequest } from '../openProjectRequest'
 import { useStoredState } from '../storage'
 import { PROJECT_NAME_MAX, type WriterWorkspace } from '../useWriterWorkspace'
@@ -33,7 +36,7 @@ import './bookcase.scss'
 
 type Side = 'help' | 'settings'
 const at = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h })
-const DESK_HELP = 'The bookcase holds your projects, each a shelf, with your Schedule beside them. An open project is a desk of three parts that do not move: Project and Outline at the left, the Draft in the centre, Plot and Notes at the right. Drag a side’s inner edge to make it wider or narrower, and widen it over the Draft from the button at the end of its tabs. In a narrow window the sides fold to their tabs and slide back over the Draft. A project opens where you stopped writing.'
+const DESK_HELP = 'The bookcase holds your projects, each a shelf. Point at one to look inside it at the left: what comes next, what is left, how far it has come. The line under its title opens it where you stopped. Your Schedule is in the top bar. An open project is a desk of three parts that do not move: Project and Outline at the left, the Draft in the centre, Plot and Notes at the right. Drag a side’s inner edge to make it wider or narrower, and widen it over the Draft from the button at the end of its tabs. In a narrow window the sides fold to their tabs and slide back over the Draft. A project opens where you stopped writing.'
 const HELP = 'The bookcase holds your projects, each a shelf, with your Schedule beside them. Open one and its outline, plot, draft, Scratchpad and settings are tiles: drag them by their title bars, drag the strips between them to make them wider or narrower, and put away what you do not need. Each works at any size.'
 
 // The Writer as a bookcase (docs/requirements/wui-v1.md): the Schedule, and every project a shelf beside it. A project opens by its shelf growing over the
@@ -62,7 +65,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
 
   // As a desk (deskSwitch.ts) an open project has the bookcase's whole width (the Schedule is not beside it), and in a sitting the rail is a thin edge.
   const sitting = DESK && quiet && open !== null
-  const frameOf = (openId: string | null) => bookcaseFrame({ width: size.width, height: size.height, order, open: openId, shelvesW, hideCase: hideCase || ((quiet || DESK) && openId !== null), console: side !== null && !quiet, edge: sitting })
+  const frameOf = (openId: string | null) => bookcaseFrame({ width: size.width, height: size.height, order, open: openId, shelvesW, hideCase: hideCase || ((quiet || DESK) && openId !== null), console: side !== null && !quiet, edge: sitting, taller: DESK ? 24 : 0 })
   const frame = frameOf(open)
   // More shelves than fit are scrolled (by the wheel, or by tabbing to one).
   const over = Math.max(0, frame.stackH - frame.rail.h)
@@ -93,7 +96,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   useEffect(() => {
     if (!DESK || reopened.current || !listed) return
     reopened.current = true
-    if (lastOpen && !w.hasOpenProject && !hasOpenProjectRequest() && w.projects.some(p => p.projectId === lastOpen)) openProject(lastOpen, {})
+    if (lastOpen && !w.hasOpenProject && !hasOpenProjectRequest() && !hasExercise() && w.projects.some(p => p.projectId === lastOpen)) openProject(lastOpen, {})
   }, [listed]) // eslint-disable-line react-hooks/exhaustive-deps
   const openId = w.hasOpenProject ? w.activeProjectId : null
   useEffect(() => { if (DESK && openId) setLastOpen(openId) }, [openId, setLastOpen])
@@ -150,6 +153,32 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
     else setExercise({ projectId, itemId: item.id, prompt, minutes, mark })
     if (open !== projectId) openProject(projectId, {})
   }
+  // As a desk the Schedule is in the top bar only: an exercise started there is asked for on the window, and taken once the projects are listed.
+  const startNow = useRef(startScheduled)
+  startNow.current = startScheduled
+  useEffect(() => {
+    if (!DESK) return undefined
+    const take = () => { const r = listed ? takeExercise() : null; if (r) startNow.current(r.projectId, r.item, r.mark) }
+    take()
+    window.addEventListener(SCHEDULE_EXERCISE, take)
+    return () => window.removeEventListener(SCHEDULE_EXERCISE, take)
+  }, [listed])
+  // ---- the desk: shelves with a look inside (the project pointed at, at the left), and a text brought in as a new project
+  const glances = useGlances(order, DESK, `${open ?? ''} ${w.savedAt ?? ''}`)
+  const [pointed, setPointed] = useState<string | null>(null)
+  const lookId = pointed && order.includes(pointed) ? pointed : lastOpen && order.includes(lastOpen) ? lastOpen : order[0] ?? null
+  const [bringing, setBringing] = useState(false)
+  const [brought, setBrought] = useState<{ projectId: string; text: string } | null>(null)
+  const bring = (named: string, text: string) => {
+    setBringing(false)
+    setTitle('')
+    void w.createProject(named, id => setBrought({ projectId: id, text }))
+  }
+  // A closed shelf's Continue line: where the writing stopped, and the line left.
+  const goOf = (id: string) => {
+    const glance = glances[id], where = glance ? stoppedWhere(outlineIndex(w.projectOutlines[id] ?? []), glance) : null
+    return where ? { where, next: glance?.next.trim() ?? '' } : null
+  }
   const [said, setSaid] = useState<string | null>(null)
   useEffect(() => { if (!said) return undefined; const t = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(t) }, [said])
   const projects = useMemo(() => w.projects.map(p => ({ id: p.projectId, title: p.title, hue: w.projectHueOf(p) })), [w.projects, w.appHue]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -171,11 +200,28 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
 
   return (
     <div ref={rootRef} className={still ? 'bk bkStill' : 'bk'} data-open={open ?? undefined}>
+      {DESK ? (() => {
+        // The desk: the left of the shelves is a look inside the project pointed at (or a text being brought in), on that project's fills.
+        const look = lookId ? w.projects.find(p => p.projectId === lookId) : undefined
+        const hue = look ? w.projectHueOf(look) : w.appHue
+        return (
+          <BookScope code={hue} flow>
+            <section className={`bkCase bkLookCase wrLevel${frame.scheduleHidden ? ' bkCase--hidden' : ''}`} style={{ ...at(frame.schedule), '--wr-level-fill': fillColorCss(hue) } as CSSProperties} aria-label={look && !bringing ? `A look inside ${look.title}` : 'A look inside'}>
+              <div className="bkShelfIn" style={{ width: frame.schedule.w, height: frame.schedule.h }}>
+                {bringing ? <BringIn title={title} onBring={bring} onClose={() => setBringing(false)} />
+                  : look ? <LookInside key={look.projectId} project={look} outline={w.projectOutlines[look.projectId] ?? []} glance={glances[look.projectId]} bars={w.shelfBars[look.projectId] ?? NO_BARS} pen={pen} onOpen={where => openProject(look.projectId, where)} />
+                    : <div className="bkNote"><p>Each project is a shelf. Name one at the right to start, or bring in a text you have written elsewhere.</p></div>}
+              </div>
+            </section>
+          </BookScope>
+        )
+      })() : (
       <section className={frame.scheduleHidden ? 'bkCase bkCase--hidden' : 'bkCase'} style={at(frame.schedule)} aria-label="Schedule" data-level="dash">
         <div className="bkShelfIn" style={{ width: frame.schedule.w, height: frame.schedule.h }}>
           <ScheduleTile projects={projects} open={open} onHide={open && !frame.scheduleHidden ? toggleCase : undefined} onPledge={() => setSide('settings')} onExercise={startScheduled} />
         </div>
       </section>
+      )}
 
       {order.map((id, i) => {
         const project = w.projects.find(p => p.projectId === id)!
@@ -192,14 +238,14 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
           <BookScope key={id} code={hue} flow>
             <section
               className={['bkShelf wrLevel', isOpen && 'bkShelf--open', open && !isOpen && 'bkShelf--off', held && 'bkShelf--held'].filter(Boolean).join(' ')} style={style}
-              aria-label={project.title} onFocus={() => reveal(box)} onWheel={e => scrollBy(e.deltaY)}
+              aria-label={project.title} onFocus={() => { reveal(box); if (DESK) setPointed(id) }} onPointerEnter={DESK ? () => setPointed(id) : undefined} onWheel={e => scrollBy(e.deltaY)}
             >
               {/* Laid out at the size it is going to, so what is in it does not reflow while the shelf moves. */}
               <div key={isOpen ? 'open' : 'mini'} className="bkShelfIn" style={{ width: box.w, height: box.h }}>
                 {ready ? (
                   <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} resume={resumeFor === id} onQuiet={setQuiet}
-                    sitAsk={sitAsk?.projectId === id ? sitAsk : null} onSitTaken={() => setSitAsk(null)} onSat={(item, kept) => { if (kept && item.mark) requestMark({ projectId: item.mark.projectId, itemId: item.itemId, due: item.mark.due }); w.refreshBars() }}
-                    onClose={() => { setExercise(null); setSitAsk(null); setQuiet(false); if (DESK) setLastOpen(null); w.backToShelves() }}>
+                    sitAsk={sitAsk?.projectId === id ? sitAsk : null} bringIn={brought?.projectId === id ? brought.text : null} onBrought={() => setBrought(null)} onSitTaken={() => setSitAsk(null)} onSat={(item, kept) => { if (kept && item.mark) requestMark({ projectId: item.mark.projectId, itemId: item.itemId, due: item.mark.due }); w.refreshBars() }}
+                    onClose={() => { setExercise(null); setSitAsk(null); setQuiet(false); setBrought(null); if (DESK) { setLastOpen(null); setPointed(id) } w.backToShelves() }}>
                     {exercise?.projectId === id && (
                       <Exercise key={exercise.itemId} start={exercise} prompts={exercisePrompts(planStore.get(id)?.items ?? [], w.plotNodes, w.outlineNodes)} onClose={(text, kept) => { if (kept && exercise.mark) requestMark({ projectId: exercise.mark.projectId, itemId: exercise.itemId, due: exercise.mark.due }); setExercise(null); setSaid(text); w.refreshBars() }} />
                     )}
@@ -213,6 +259,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
                   ) : (
                     <MiniShelf
                       project={project} bars={bars} groups={shelfGroups(w.projectOutlines[id] ?? [])} progress={w.projectProgress[id]} hue={hue} pen={pen}
+                      go={DESK ? goOf(id) : undefined}
                       onOpen={where => openProject(id, where)} onGrip={e => gripShelf(e, id, i)} onNudge={by => nudgeShelf(id, i, by)}
                     />
                   )}
@@ -228,6 +275,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
           <select aria-label="Template" title="Start from a template" className="bkNewTpl" value={template} onChange={e => setTemplate(e.target.value)}><option value="">No template</option>{templates.list.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         )}
         <button type="button" className="bkBtn bkBtn--main" disabled={!title.trim()} onClick={create}><PlusIcon size={14} /> Project</button>
+        {DESK && <button type="button" className="bkIcon" aria-pressed={bringing} aria-label="Bring in a text" title="Bring in a text: a new project from words written elsewhere" onClick={() => setBringing(b => !b)}><ImportIcon size={16} /></button>}
       </div>
       {!open && (
         <div
