@@ -4,9 +4,10 @@ import type { DeskState, StoppedAt } from '../../../../api/types'
 
 // Where the writing stopped (the Writer as a desk, D2), kept in the project's file so that it follows the project: the text the caret was in and how
 // far into it. Read once as the project opens; told of the caret as it moves, and sent after it has rested a while and when the desk is left (the
-// project closed, the Writer left, the window closed).
+// project closed, the Writer left, the window closed). With it is kept the line the writer leaves for next time (`next`, D5), sent a moment after it is typed.
 
 export const PLACE_REST_MS = 4000
+const NEXT_REST_MS = 700
 
 export function useStoppedAt(projectId: string, on: boolean) {
   const [read, setRead] = useState<{ projectId: string; desk: DeskState | null } | null>(null)
@@ -37,13 +38,30 @@ export function useStoppedAt(projectId: string, on: boolean) {
     clearTimeout(timer.current)
     timer.current = setTimeout(send, PLACE_REST_MS)
   }, [send])
+  // The line for next time, as it is typed.
+  const [typed, setTyped] = useState<{ projectId: string; text: string } | null>(null)
+  const nextWaiting = useRef<string | null>(null)
+  const nextTimer = useRef<ReturnType<typeof setTimeout>>()
+  const sendNext = useCallback(() => {
+    clearTimeout(nextTimer.current)
+    const text = nextWaiting.current
+    nextWaiting.current = null
+    if (text !== null) patchDesk(projectId, { next: text }).catch(() => {})
+  }, [projectId])
+  const setNext = useCallback((text: string) => {
+    setTyped({ projectId, text })
+    nextWaiting.current = text
+    clearTimeout(nextTimer.current)
+    nextTimer.current = setTimeout(sendNext, NEXT_REST_MS)
+  }, [projectId, sendNext])
   useEffect(() => {
     if (!on) return undefined
-    window.addEventListener('pagehide', send)
-    return () => { window.removeEventListener('pagehide', send); send() }
-  }, [on, send])
+    const leave = () => { send(); sendNext() }
+    window.addEventListener('pagehide', leave)
+    return () => { window.removeEventListener('pagehide', leave); leave() }
+  }, [on, send, sendNext])
 
   const mine = read?.projectId === projectId ? read : null
   const stoppedAt: StoppedAt | null = mine?.desk?.stoppedAt ?? null
-  return { loaded: mine !== null, stoppedAt, next: mine?.desk?.next ?? '', note }
+  return { loaded: mine !== null, stoppedAt, next: typed?.projectId === projectId ? typed.text : mine?.desk?.next ?? '', setNext, note }
 }

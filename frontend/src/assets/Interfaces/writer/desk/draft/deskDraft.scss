@@ -85,7 +85,7 @@
   .bkProse p[data-style='quote'] em { font-style: normal; }
 
   // ---- a menu of the desk, on the shelf's fill
-  .dkMenu { gap: 0; padding: 4px; max-height: min(520px, 92%); }
+  .bkPop.dkMenu { gap: 0; padding: 4px; max-height: min(560px, 94%); }
   .dkMenu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--bk-lift); }
   .dkMenuHead { padding: 6px 8px 2px; opacity: 0.85; }
   .dkMenuItem {
@@ -96,7 +96,44 @@
   .dkMenuTick { flex: 0 0 14px; width: 14px; height: 14px; display: inline-grid; place-items: center; box-shadow: inset 0 0 0 1.5px currentColor; }
   .dkMenuItem[aria-checked='true'] .dkMenuTick { background: var(--user-accent); color: var(--user-on-accent); box-shadow: none; }
   .dkMenuKeys { flex: 0 0 auto; opacity: 0.8; font-size: 11px; white-space: nowrap; }
+  // Choices side by side, as icons (the reactions).
+  .dkMenuRow { display: flex; gap: 4px; padding: 2px 8px 4px; }
+  .dkMenuSq { flex: 0 0 auto; width: 34px; height: 28px; display: inline-grid; place-items: center; background: var(--bk-wash); &:hover:not(:disabled), &:focus-visible { background: var(--bk-lift); } &[aria-checked='true'] { background: var(--user-accent); color: var(--user-on-accent); } &:disabled { opacity: 0.5; } }
 
   // The Draft's bar as a desk: bold and italic beside what the paragraph is.
   .dkStyle { font-family: Georgia, 'Times New Roman', serif; font-size: 15px; line-height: 1; }
+
+  // ---- the drafting aids (D5)
+  // On the words: a placeholder to fill (a box), a set-up (a line under) and a payoff (two), and a name of the plot: known here (a thin line), or found where its
+  // plotline is not assigned (dotted: it offers to assign). The words keep the page's ink.
+  .bkPlaceholder { border-radius: 2px; background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--accent); cursor: pointer; }
+  .bkSetup { box-shadow: inset 0 -2px 0 var(--accent); cursor: pointer; }
+  .bkPayoff { text-decoration: underline double var(--accent); text-underline-offset: 3px; cursor: pointer; }
+  .bkKnown { text-decoration: underline solid var(--paper-label) 1px; text-underline-offset: 3px; cursor: pointer; }
+  .bkUnassigned { text-decoration: underline dotted var(--accent) 2px; text-underline-offset: 3px; cursor: pointer; }
+  // Draft only: the words alone.
+  .bkDraft--plain {
+    :is(.bkNoted, .bkFlagged, .bkPlaceholder, .bkSetup, .bkPayoff, .bkKnown, .bkUnassigned, .bkMisspelled) { background: none; box-shadow: none; text-decoration: none; cursor: inherit; }
+    .bkDot, .bkFootMark { display: none; }
+  }
+  // The counts hidden: the heads keep their place without their numbers.
+  .bkDraft--nocounts .dkcWords { visibility: hidden; }
+  // In a sitting the tools and the status line dim while the typing goes on; the clock stays.
+  .bkWork--desk .bkDTools > *, .dkFoot { transition: opacity 0.3s; }
+  .bkDraft--typing .bkDTools > :not(.dkKeep), .bkDraft--typing .dkFoot { opacity: 0.25; }
+  @media (prefers-reduced-motion: reduce) { .bkWork--desk .bkDTools > *, .dkFoot { transition: none; } }
+  .bkDTools .dkKeep { flex: 0 0 auto; max-width: none; white-space: nowrap; }
+
+  // The status line: where the caret is, its words, what is to fill, a note to self, the line for next time.
+  .dkFoot { position: relative; gap: 10px; }
+  .dkFoot > .bkSoft { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dkFootBtn { flex: 0 0 auto; padding: 1px 6px; font-size: var(--text-small); line-height: 16px; font-weight: 700; white-space: nowrap; background: var(--bk-wash); box-shadow: inset 0 0 0 1px currentColor; &:hover { background: var(--bk-lift); } }
+  .dkFootIcon { flex: 0 0 auto; width: 24px; height: 22px; }
+  .dkNext { flex: 0 12 340px; min-width: 90px; display: flex; align-items: center; gap: 6px; > span { flex: 0 0 auto; font-weight: 700; } > input { flex: 1 1 auto; min-width: 0; width: auto; min-height: 22px; padding: 1px 6px; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-small); font-style: italic; } > input::placeholder { font-style: italic; } }
+  .dkJot { right: 8px; bottom: calc(100% + 4px); width: min(360px, calc(100% - 16px)); flex-direction: row; align-items: center; > input { flex: 1 1 auto; min-width: 0; } }
+  @container (max-width: 640px) { .dkNext > span { display: none; } }
+  @container (max-width: 520px) { .dkFoot > .bkNum + .bkNum { display: none; } }
+
+  // What is offered on a name of the plot that is not assigned here.
+  .dkOffer { width: 260px; p { margin: 0; font-size: var(--text-small); line-height: 17px; overflow-wrap: anywhere; } }
 }

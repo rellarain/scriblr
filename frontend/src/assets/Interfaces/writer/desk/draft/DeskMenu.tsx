@@ -8,10 +8,11 @@ import { usePopover } from '../../bookcase/draft/usePopover'
 // it is a switch.
 
 export interface MenuItem {
-  // A choice (with `onPick`), a heading (`head`), or a rule between groups (`rule`).
+  // A choice (with `onPick`), a heading (`head`), a rule between groups (`rule`), or choices side by side as icons (`row`: each with its `icon` and `label`).
   label?: string
   head?: boolean
   rule?: boolean
+  row?: MenuItem[]
   // The keys that do the same.
   keys?: string
   icon?: ReactNode
@@ -24,7 +25,8 @@ export interface MenuItem {
 // The part of the desk the menus open in: an element that is `position: relative`.
 export const MenuRoot = createContext<RefObject<HTMLElement> | null>(null)
 
-function Menu({ at, root, items, wide, label, onClose }: { at: DOMRect; root: RefObject<HTMLElement>; items: MenuItem[]; wide: number; label: string; onClose: () => void }) {
+// The menu itself, under some place of the desk (a button, or words of the page). `sticky`: a line with a tick stays open.
+export function Menu({ at, root, items, wide, label, sticky = true, onClose }: { at: { left: number; top: number; bottom: number }; root: RefObject<HTMLElement>; items: MenuItem[]; wide: number; label: string; sticky?: boolean; onClose: () => void }) {
   const { box, spot } = usePopover(at, root, wide, onClose)
   const choices = () => [...(box.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])]
   useEffect(() => { choices()[0]?.focus() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -38,15 +40,19 @@ function Menu({ at, root, items, wide, label, onClose }: { at: DOMRect; root: Re
   }, [root])
   const keys = (e: KeyboardEvent) => {
     const all = choices(), i = all.indexOf(document.activeElement as HTMLElement)
-    const to = e.key === 'ArrowDown' ? all[(i + 1) % all.length] : e.key === 'ArrowUp' ? all[(i - 1 + all.length) % all.length] : e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : null
+    const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? all[(i + 1) % all.length] : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? all[(i - 1 + all.length) % all.length] : e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : null
     if (to) { e.preventDefault(); e.stopPropagation(); to.focus() } else if (e.key === 'Tab') { e.preventDefault(); onClose() }
   }
   return (
     <div ref={box} className="bkPop dkMenu" style={spot} role="menu" aria-label={label} onKeyDown={keys}>
-      {items.map((it, i) => (it.rule ? <hr key={i} /> : it.head ? <div key={i} className="bkLab dkMenuHead">{it.label}</div> : (
+      {items.map((it, i) => (it.rule ? <hr key={i} /> : it.head ? <div key={i} className="bkLab dkMenuHead">{it.label}</div> : it.row ? (
+        <div key={i} className="dkMenuRow" role="group">
+          {it.row.map((c, j) => <button key={j} type="button" className="dkMenuSq" role={c.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={c.checked} aria-label={c.label} title={c.label} disabled={c.disabled} onClick={() => { c.onPick?.(); if (c.checked === undefined || !sticky) onClose() }}>{c.icon}</button>)}
+        </div>
+      ) : (
         <button
           key={i} type="button" className="dkMenuItem" role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} disabled={it.disabled}
-          onClick={() => { it.onPick?.(); if (it.checked === undefined) onClose() }}
+          onClick={() => { it.onPick?.(); if (it.checked === undefined || !sticky) onClose() }}
         >
           {it.checked !== undefined && <span className="dkMenuTick" aria-hidden="true">{it.checked && <CheckIcon size={12} />}</span>}
           {it.icon}

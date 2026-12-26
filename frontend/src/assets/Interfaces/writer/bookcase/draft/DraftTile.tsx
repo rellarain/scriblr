@@ -6,11 +6,13 @@ import type { OutlineNodeKind, PlotNode } from '../../../../../api/types'
 import { DESK } from '../../../../../deskSwitch'
 import { plain } from '../../../../../lib/desk/inlineMarks'
 import { chapterGoal, wordGoals } from '../../../../../lib/wordGoals'
-import { BookOpenIcon, ChevronDownIcon, CloseIcon, DraftIcon, FocusIcon, HighlighterIcon, MoonIcon, PageIcon, PauseIcon, PlayIcon, PlotIcon, SceneBreakIcon, SearchIcon, SpeakIcon, SplitParagraphIcon, SunIcon } from '../../../../icons'
+import { BookOpenIcon, ChevronDownIcon, ClockIcon, CloseIcon, DraftIcon, NoteIcon, PinIcon, ReactionHeartIcon, FocusIcon, HighlighterIcon, MoonIcon, PageIcon, PauseIcon, PlayIcon, PlotIcon, SceneBreakIcon, SearchIcon, SpeakIcon, SplitParagraphIcon, SunIcon } from '../../../../icons'
 import BookScope from '../../BookScope'
 import Container, { AddInto, type ContainerActs } from '../../desk/draft/Container'
 import { boxesOf, everyBox, isBox, type Box } from '../../desk/draft/containers'
-import MenuButton, { MenuRoot, type MenuItem } from '../../desk/draft/DeskMenu'
+import MenuButton, { Menu, MenuRoot, type MenuItem } from '../../desk/draft/DeskMenu'
+import { AssignOffer, SIT_MINUTES, SitClock, secondsLeft, type Sitting } from '../../desk/draft/Sitting'
+import StatusLine from '../../desk/draft/StatusLine'
 import { useDraftView, useFolds, VIEW_PARTS } from '../../desk/draft/useDraftView'
 import { useTreeKeys } from '../../desk/draft/useTreeKeys'
 import { useBoxDrag, useHeads } from '../../desk/draft/useHeads'
@@ -27,9 +29,12 @@ import { nodeLook } from '../plot/plotLook'
 import { underPointer } from '../underPointer'
 import { cutLevels, cutText, putBack, type Cut, type CutAsk } from './cutText'
 import Analysis, { type HintLine, type TellAt } from './Analysis'
-import { useDraftsHere, useDraftsHold, useShelfMarks } from './DraftsProvider'
+import { useDraftsHere, useDraftsHold, useNotesHere, useShelfMarks } from './DraftsProvider'
 import DraftRow, { type RowDesk, type RowLine, type RowPoint } from './DraftRow'
 import type { Chosen, EditorHandle, InlineStyle } from './editor/createEditor'
+import type { TextRange } from './editor/layers'
+import { exercisePrompts } from '../exercisePrompts'
+import { planStore } from '../../schedule/planStore'
 import type { ParagraphStyle } from './editor/text'
 import FindBar from './FindBar'
 import { replaceAll } from './findText'
@@ -65,7 +70,7 @@ interface Said { text: string; undo?: { label: string; run: () => void } }
 // The Draft tile: the text of what the Outline has chosen, on one page. A book has its chapters as headings, a chapter its acts, scenes and moments as rows, and
 // the words are in the lowest of them; before there is a book it is the project's own text. Beside the rows are their plotlines and plotpoints. `ask`: a text to
 // be cut into rows (asked for here, or by the Outline when a level is added to a node already written in).
-export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show, onPlace, onEdit }: {
+export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show, onPlace, onEdit, next, onNext, sitAsk, onSitTaken, onSat }: {
   w: WriterWorkspace
   onPlot: (id: string) => void
   ask: CutAsk | null
@@ -80,6 +85,13 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   onPlace?: (key: string, offset: number) => void
   // The desk (D4): a node's editor is asked for (it opens in the Outline).
   onEdit?: (id: string) => void
+  // The desk (D5): the line left for next time, kept with the project; and a timed sitting asked for from elsewhere (a writing exercise of the Schedule:
+  // `n` goes up with each asking), with what became of it (`kept`: something was written).
+  next?: string
+  onNext?: (text: string) => void
+  sitAsk?: { prompt: string; minutes: number; item: NonNullable<Sitting['item']>; n: number } | null
+  onSitTaken?: () => void
+  onSat?: (item: NonNullable<Sitting['item']>, kept: boolean) => void
 }) {
   const assign = useAssigning()!, ix = assign.index
   const drafts = useDraftsHere(), hold = useDraftsHold()
@@ -132,8 +144,10 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   // ---- spelling: what the writer made up is right
   const [added, setAdded] = useStoredState<string[]>('scriblr.writer.dictionary', [])
   const titles = useMemo(() => w.plotNodes.filter(n => n.kind === 'plotline' || n.kind === 'place').map(n => n.title).join('\n'), [w.plotNodes])
-  const spells = settings?.spelling !== false
-  const own = useMemo(() => (spells ? ownWords(titles.split('\n'), added) : null), [spells, titles, added])
+  // (Draft only, as a desk: nothing is marked on the words, a word not known included.)
+  const spells = settings?.spelling !== false && !(DESK && dview.plain)
+  // (As a desk, TK is a word: it is what a placeholder with nothing highlighted puts in.)
+  const own = useMemo(() => (spells ? ownWords(DESK ? [...titles.split('\n'), 'TK'] : titles.split('\n'), added) : null), [spells, titles, added])
   const [wrong, setWrong] = useState<Misspelling | null>(null)
 
   // ---- the editors
@@ -165,6 +179,12 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   const rowOf = (key: string) => texts.find(r => textKey(r.text!) === key)
 
   const [said, setSaid] = useState<Said | null>(null)
+  // The desk: the text the caret is in; and what the status line is asked for (the line for next time, a note to self).
+  const [here, setHere] = useState<string | null>(null)
+  const [nextAsked, setNextAsked] = useState(0)
+  const [jotAsked, setJotAsked] = useState(0)
+  const [popFirst, setPopFirst] = useState<AddKind>('note')
+  const jots = useNotesHere()
   useEffect(() => { if (!said) return undefined; const t = setTimeout(() => setSaid(null), said.undo ? 20_000 : 6000); return () => clearTimeout(t) }, [said])
 
   // ---- find and replace
@@ -190,18 +210,29 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
     const top = h.topOf(s.start) ?? 0, box = h.view.dom.getBoundingClientRect(), rect = last.current!.at.rect
     setPop({ key, start: s.start, end: s.end, text: body.slice(s.start, s.end), rect: at.end > at.start && rect ? rect : { left: box.left + 40, right: box.right, top, bottom: top + 26 } })
   }
+  // The desk: the words the menu, or a key, is for: those highlighted, or with none the sentence the caret is in (`offset`: the caret itself).
+  type Words = PoppedWords & { caret: boolean; offset: number }
+  const wordsAt = (key: string): Words | null => {
+    const h = handles.current.get(key)
+    if (!h) return null
+    const at = h.selection(), body = h.body(), caret = at.end === at.start, s = caret ? sentenceAt(body, at.start) ?? { start: at.start, end: at.start } : wholeWords(body, at.start, at.end)
+    const top = h.topOf(at.start) ?? 0, box = h.view.dom.getBoundingClientRect(), rect = last.current?.key === key ? last.current.at.rect : null
+    return { key, start: s.start, end: s.end, text: body.slice(s.start, s.end), rect: rect ?? { left: box.left + 40, right: box.right, top, bottom: top + 26 }, caret, offset: at.start }
+  }
+  const [menu, setMenu] = useState<Words | null>(null)
+  const menuHere = (at?: { left: number; top: number; bottom: number }) => { const key = last.current?.key, m = key ? wordsAt(key) : null; if (m) setMenu(at ? { ...m, rect: { ...at, right: at.left } } : m) }
   const popAt = pop && rowOf(pop.key)
   const popMoment = popAt?.text?.momentId ?? null
   const popPins = pop && popMoment ? (marksOf.get(popMoment) ?? []).filter(m => m.kind === 'pin' && !m.stale && touches(m, pop.start, pop.end)) : []
   const popPoints = (popAt?.node && !popAt.loose && points.get(popAt.node.id)) || NO_POINTS
   const popNotes = pop && popMoment ? (byText.get(popMoment) ?? []).filter(p => touches(p, pop.start, pop.end)) : []
   // (What is typed is saved first, so the words are counted in what the server has.)
-  const onWords = async (run: (at: { chapterId: string; momentId: string; start: number; end: number }) => Promise<unknown>) => {
-    if (!pop) return
+  const onWordsAt = async (of: { key: string; start: number; end: number }, run: (at: { chapterId: string; momentId: string; start: number; end: number }) => Promise<unknown>) => {
     await Promise.all([hold.current.flush(), w.saveNow()])
-    const at = now.current.rowOf(pop.key)?.text
-    if (at?.momentId) await run({ chapterId: at.chapterId || at.momentId, momentId: at.momentId, start: pop.start, end: pop.end })
+    const at = now.current.rowOf(of.key)?.text
+    if (at?.momentId) await run({ chapterId: at.chapterId || at.momentId, momentId: at.momentId, start: of.start, end: of.end })
   }
+  const onWords = async (run: (at: { chapterId: string; momentId: string; start: number; end: number }) => Promise<unknown>) => { if (pop) await onWordsAt(pop, run) }
   const addNote = (kind: AddKind, words: string) => {
     void onWords(at => (kind === 'note' || kind === 'footnote' ? marks.add({ kind, ...at, text: words }) : flags.add({ scope: 'passage', type: kind, note: words, ...at })))
     setPop(null)
@@ -213,8 +244,33 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   }
   const resolve = (p: Passage) => { void (p.kind === 'flag' ? flags.resolve(p.id, '') : marks.patch(p.id, { resolved: true })) }
   const erase = (p: Passage) => { void (p.kind === 'flag' ? flags.remove(p.id) : marks.remove(p.id)) }
-  // Highlighted with the pointer, the popup opens when it is let go; with the keys, by the button or Ctrl+M.
-  const letGo = () => setTimeout(() => { const at = last.current; if (!at || reading) return; const s = handles.current.get(at.key)?.selection(); if (s && s.end > s.start) popHere() }, 0)
+  // ---- the desk: a placeholder, a set-up or a payoff on words; a reaction; bold and italic; what the menu on the words holds
+  const tagsAt = (of: { key: string; start: number; end: number }) => { const id = rowOf(of.key)?.text?.momentId; return id ? (marksOf.get(id) ?? []).filter(x => !x.stale && x.kind !== 'pin' && touches(x, of.start, of.end)) : [] }
+  const tagWords = (m: Words, kind: 'placeholder' | 'setup' | 'payoff') => {
+    const had = tagsAt(m.caret ? { key: m.key, start: m.offset, end: m.offset } : m).find(x => x.kind === kind)
+    if (had) { void marks.remove(had.id); return }
+    // A placeholder with nothing highlighted is TK, put in at the caret: the writing goes on.
+    if (kind === 'placeholder' && m.caret) { const h = handles.current.get(m.key); if (!h) return; h.focus(m.offset); h.insert('TK'); void onWordsAt({ key: m.key, start: m.offset, end: m.offset + 2 }, at => marks.add({ kind, ...at })); return }
+    if (m.end <= m.start) { setSaid({ text: 'Write something first: it is put on words.' }); return }
+    void onWordsAt(m, at => marks.add({ kind, ...at }))
+  }
+  const reactAt = (m: Words, value: number) => {
+    const id = rowOf(m.key)?.text?.momentId, old = id ? (byText.get(id) ?? []).find(p => p.kind === 'reaction' && touches(p, m.start, m.end)) : undefined
+    if (!old && m.end <= m.start) { setSaid({ text: 'Write something first: it is put on words.' }); return }
+    void (async () => { if (old && old.value === value) await marks.remove(old.id); else if (old) await marks.patch(old.id, { value }); else await onWordsAt(m, at => marks.add({ kind: 'reaction', ...at, value })) })()
+  }
+  const placeholderHere = () => { const key = last.current?.key, m = key ? wordsAt(key) : null; if (m) tagWords(m, 'placeholder') }
+  // A name of the plot at the caret: found by its title, or by a keyword where its plotline matters.
+  const nameAt = (m: Words) => {
+    const row = rowOf(m.key), node = row?.node, root = node && !row.loose ? ix.chain(node.id).find(n => n.kind === 'chapter' || n.loose) : undefined
+    const f = root && row?.text ? heads.finder(root.id)(drafts.body(row.text.momentId)).find(x => m.offset >= x.start && m.offset <= x.end) : undefined
+    const entry = f ? w.plotNodeById.get(f.id) : undefined
+    return f && entry && root ? { id: f.id, title: entry.title.trim(), assigned: f.assigned || root.kind !== 'chapter', root } : null
+  }
+  // A name found where its plotline is not assigned: what is offered on it.
+  const [offer, setOffer] = useState<{ key: string; id: string; rect: DOMRect } | null>(null)
+  // Highlighted with the pointer, the popup opens when it is let go; with the keys, by the button or Ctrl+M. (As a desk nothing opens by itself: the menu is asked for.)
+  const letGo = () => setTimeout(() => { const at = last.current; if (!at || reading || DESK) return; const s = handles.current.get(at.key)?.selection(); if (s && s.end > s.start) popHere() }, 0)
 
   // ---- pinning a plotpoint to a sentence
   const sentenceAt = (body: string, offset: number) => { const all = sentenceRanges(body); return all.find(s => offset <= s.end) ?? all[all.length - 1] }
@@ -332,9 +388,10 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   }
 
   // ---- what the rows ask for: one thing that never changes, reading what is there now
-  const fresh = { w, ix, rowOf, texts, unseen, dview, pinAt, joinLoose, onPlot, onPlace, onEdit, bring, marks, smart: settings?.smartTyping !== false, onAsk, used, popHere, notesOn: (key: string, id: string) => (byText.get(rowOf(key)?.text?.momentId ?? '') ?? []).find(p => p.id === id) }
+  const fresh = { w, ix, rowOf, texts, unseen, dview, quiet, menuHere, placeholderHere, pinAt, joinLoose, onPlot, onPlace, onEdit, bring, marks, smart: settings?.smartTyping !== false, onAsk, used, popHere, notesOn: (key: string, id: string) => (byText.get(rowOf(key)?.text?.momentId ?? '') ?? []).find(p => p.id === id) }
   const now = useRef(fresh)
   now.current = fresh
+  const dimming = useRef<ReturnType<typeof setTimeout>>()
   const desk = useRef<RowDesk | null>(null)
   desk.current ??= {
     drafts: hold,
@@ -349,16 +406,28 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       const all = now.current.texts, hidden = now.current.unseen, list = all.filter(r => textKey(r.text!) === key || !hidden.has(textKey(r.text!))), to = list[list.findIndex(r => textKey(r.text!) === key) + by]
       if (to) withEditor(textKey(to.text!), h => h.focus(by > 0 ? 'start' : 'end'))
     },
-    chosen: (key, at) => { last.current = { key, at }; setStyle(handles.current.get(key)?.style() ?? null); if (DESK) { const next = handles.current.get(key)?.inline() ?? null; setInline(prev => (prev && next && prev.bold === next.bold && prev.italic === next.italic ? prev : next)) } setWrong(null); setPop(null); looked(); now.current.onPlace?.(key, at.start) },
+    chosen: (key, at) => { last.current = { key, at }; if (DESK) setHere(prev => (prev === key ? prev : key)); setStyle(handles.current.get(key)?.style() ?? null); if (DESK) { const next = handles.current.get(key)?.inline() ?? null; setInline(prev => (prev && next && prev.bold === next.bold && prev.italic === next.italic ? prev : next)) } setWrong(null); setPop(null); looked(); now.current.onPlace?.(key, at.start) },
     find: () => setFinding(true),
     mark: (key, id, rect) => {
+      // Draft only: nothing on the words is shown, so nothing opens.
+      if (DESK && now.current.dview.plain) return
       const h = handles.current.get(key), at = h && wordAt(h.body(), h.selection().start)
       if (id === 'spell') { if (at) setWrong({ key, ...at, rect }); return }
+      if (DESK) {
+        // A name not assigned here: the offer. A placeholder, a set-up, a payoff: the menu, on its words.
+        if (id.startsWith('name:')) { setOffer({ key, id: id.slice(5), rect }); return }
+        // A name that is known here: its entry is shown in the Plot (not in a sitting: the sides are away).
+        if (id.startsWith('plot:')) { if (!now.current.quiet) now.current.onPlot(id.slice(5)); return }
+        const tag = now.current.marks.list.find(m => m.id === id && (m.kind === 'placeholder' || m.kind === 'setup' || m.kind === 'payoff'))
+        if (h && tag) { setTimeout(() => { const here = h.drawn('marks').find(r => r.id === id) ?? tag; setMenu({ key, start: here.start, end: here.end, text: h.body().slice(here.start, here.end), rect, caret: false, offset: here.start }) }, 0); return }
+      }
       const p = now.current.notesOn(key, id), here = h?.drawn('marks').find(r => r.id === id) ?? p
       // (After the click has moved the caret.)
       if (h && p && here) setTimeout(() => setPop({ key, start: here.start, end: here.end, text: h.body().slice(here.start, here.end), rect }), 0)
     },
     smart: () => now.current.smart,
+    // In a sitting the tools dim while the typing goes on (and come back at the pointer, or a moment after it stops).
+    typed: () => { const el = root.current; if (!DESK || !now.current.quiet || !el) return; el.classList.add('bkDraft--typing'); clearTimeout(dimming.current); dimming.current = setTimeout(() => el.classList.remove('bkDraft--typing'), 2500) },
     note: () => now.current.popHere(),
     openPlot: id => now.current.onPlot(id),
     eye: (pointId, placementId) => now.current.w.cyclePlotAwareness(pointId, placementId),
@@ -456,7 +525,17 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   const asked = show && rowOf(show.key) && drafts.status(rowOf(show.key)!.text!.chapterId) === 'ready' ? show.n : 0
   const answered = useRef(0)
   useEffect(() => { if (!show || asked === 0 || answered.current === asked) return; answered.current = asked; now.current.bring(show.key, show.start, show.end) }, [asked, show])
-  const focusHere = useCallback((e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'm' && root.current?.contains(document.activeElement)) { e.preventDefault(); now.current.popHere() } }, [])
+  const focusHere = useCallback((e: KeyboardEvent) => {
+    if (!root.current?.contains(document.activeElement)) return
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey, key = e.key.toLowerCase()
+    if (mod && key === 'm') { e.preventDefault(); now.current.popHere() }
+    if (!DESK) return
+    // The desk: a placeholder at the caret, a note to self, and the menu on the words (the Menu key, or Shift+F10).
+    const writing = !!(document.activeElement as HTMLElement | null)?.closest('.ProseMirror')
+    if (mod && key === 'k' && writing) { e.preventDefault(); now.current.placeholderHere() }
+    else if (mod && key === 'j') { e.preventDefault(); setJotAsked(n => n + 1) }
+    else if (writing && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.altKey))) { e.preventDefault(); now.current.menuHere() }
+  }, [])
   useEffect(() => { window.addEventListener('keydown', focusHere); return () => window.removeEventListener('keydown', focusHere) }, [focusHere])
 
   // ---- the words
@@ -481,7 +560,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
         key={`${r.node?.id ?? 'project'}${r.loose ? ':loose' : ''}`} row={r} name={r.node ? names.get(r.node.id) ?? '' : ''} title={r.node?.title.trim() ?? ''} textName={key} status={!r.text ? undefined : id === null ? 'ready' : drafts.status(r.text.chapterId) ?? 'loading'}
         saved={drafts.saved(id)} empty={!drafts.body(id).trim()} version={drafts.version(id)} awake={key !== null && awake.has(key)} desk={desk.current!} marks={(id && marksOf.get(id)) || NO_MARKS} notes={(id && byText.get(id)) || NO_NOTES} feet={(id && feetOf.get(id)) || ''}
         points={(node && points.get(node.id)) || NO_POINTS} lines={(node && lines.get(node.id)) || NO_LINES} side={side && node !== null}
-        found={key ? find.drawn(key) : null} look={key ? lookOf(key, drafts.body(id)) : null} own={own} chosen={!bare && inside && node?.id === pickedId} places={r.loose ? places : NO_PLACES} bare={bare}
+        found={key ? find.drawn(key) : null} look={key ? lookOf(key, drafts.body(id)) : null} own={own} names={DESK && node && key && !dview.plain ? namesFor(node.id) : null} chosen={!bare && inside && node?.id === pickedId} places={r.loose ? places : NO_PLACES} bare={bare}
       />
     )
   }
@@ -514,13 +593,108 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
     { label: 'The text', checked: dview.text, onPick: () => setDview({ text: !dview.text }) },
     { label: 'Fold every container', checked: allFolded, disabled: inner.length === 0, onPick: () => folds.all(inner, !allFolded) },
     { rule: true }, { head: true, label: 'While writing' },
+    { label: 'Draft only: nothing marked on the words', checked: dview.plain, onPick: () => setDview({ plain: !dview.plain }) },
     { label: 'Spelling', checked: settings?.spelling !== false, onPick: () => w.setDraftSettings({ spelling: settings?.spelling === false }) },
     { label: 'Smart typing', checked: settings?.smartTyping !== false, onPick: () => w.setDraftSettings({ smartTyping: settings?.smartTyping === false }) },
+    { label: 'Hide the counts', checked: !dview.counts, onPick: () => setDview({ counts: !dview.counts }) },
   ]
+
+  // ---- the desk: a timed sitting. With a prompt it is written in a loose scene of its own, the prompt as its summary.
+  const [sit, setSit] = useState<Sitting | null>(null)
+  // (`turn`: how many were given a prompt, so the next one is given the next prompt.)
+  const [sitOpts, setSitOpts] = useStoredState('scriblr.writer.desk.sitting', { prompt: false, hide: true, turn: 0 })
+  const anyBook = book ?? ix.nodes.find(n => n.kind === 'book')
+  const startSit = (minutes: number, over?: { prompt: string; item: NonNullable<Sitting['item']> }) => {
+    const made = !over && sitOpts.prompt && anyBook ? exercisePrompts(planStore.get(w.activeProjectId ?? '')?.items ?? [], w.plotNodes, w.outlineNodes) : []
+    const prompt = anyBook ? over?.prompt.trim() || (made.length ? made[(sitOpts.turn ?? 0) % made.length] : null) : null
+    if (made.length) setSitOpts({ ...sitOpts, turn: (sitOpts.turn ?? 0) + 1 })
+    else if (!over && sitOpts.prompt) setSaid({ text: 'There is no prompt to give yet: one is made from a plotpoint not placed anywhere, or written as a writing exercise in the Schedule.' })
+    if (prompt && anyBook) {
+      if (!(settings?.outlineLevels ?? []).includes('scene')) void w.switchLevel('scene', true).catch(() => {})
+      const id = w.addOutlineNode(anyBook.id, 'scene', { loose: true, synopsis: prompt.slice(0, 500) })
+      w.pickOutline(id)
+      focusText(id, 'start')
+    }
+    setSit({ minutes, until: Date.now() + minutes * 60_000, left: null, from: hold.current.session, alone: quiet, prompt, hide: sitOpts.hide, item: over?.item })
+    onQuiet(true)
+  }
+  const sitNow = useRef(sit)
+  sitNow.current = sit
+  const endSit = () => {
+    const s = sitNow.current
+    if (!s) return
+    const written = Math.max(0, hold.current.session - s.from), mins = Math.max(1, Math.round((s.minutes * 60 - secondsLeft(s)) / 60))
+    setSit(null)
+    if (!s.alone) onQuiet(false)
+    setSaid({ text: `The sitting is over: ${fmt(written)} ${written === 1 ? 'word' : 'words'} in ${mins} ${mins === 1 ? 'minute' : 'minutes'}.`, undo: { label: 'Leave a line for next time', run: () => setNextAsked(n => n + 1) } })
+    if (s.item) onSat?.(s.item, written > 0)
+  }
+  const sitMenu: MenuItem[] = sit
+    ? [{ label: sit.left === null ? 'Pause' : 'Go on', onPick: () => setSit(s => s && (s.left === null ? { ...s, left: secondsLeft(s) } : { ...s, until: Date.now() + s.left * 1000, left: null })) }, { label: 'Stop now', onPick: endSit }]
+    : [
+      { head: true, label: 'A timed sitting' }, ...SIT_MINUTES.map((n): MenuItem => ({ label: `${n} minutes`, onPick: () => startSit(n) })), { rule: true },
+      { label: 'With a prompt, in a loose scene', checked: sitOpts.prompt && !!anyBook, disabled: !anyBook, onPick: () => setSitOpts({ ...sitOpts, prompt: !sitOpts.prompt }) },
+      { label: 'Hide the counts until it ends', checked: sitOpts.hide, onPick: () => setSitOpts({ ...sitOpts, hide: !sitOpts.hide }) },
+    ]
+  // One asked for from the Schedule (a writing exercise there): it starts here, with its prompt.
+  const satFor = useRef(0)
+  useEffect(() => { if (DESK && sitAsk && sitAsk.n !== satFor.current) { satFor.current = sitAsk.n; startSit(sitAsk.minutes, { prompt: sitAsk.prompt, item: sitAsk.item }); onSitTaken?.() } }, [sitAsk]) // eslint-disable-line react-hooks/exhaustive-deps
+  const counted = dview.counts && !sit?.hide
+
+  // ---- the desk: the status line. Where the caret is, the placeholders of the page still to fill, a note to self, the line for next time.
+  const hereNode = here && rowOf(here) ? ix.byId.get(here) : undefined
+  const whereNow = hereNode ? ix.chain(hereNode.id).filter(n => names.has(n.id)).reverse().map((n, i) => (i ? names.get(n.id)!.toLowerCase() : names.get(n.id)!)).join(', ') : page.of ? placeName(ix, page.of) : 'The project\u2019s draft'
+  const toFill = DESK ? texts.flatMap(r => ((r.text!.momentId && marksOf.get(r.text!.momentId)) || NO_MARKS).filter(m => m.kind === 'placeholder' && !m.stale).map(m => ({ key: textKey(r.text!), m }))) : []
+  const fillAt = useRef(-1)
+  const nextFill = () => { if (!toFill.length) return; fillAt.current = (fillAt.current + 1) % toFill.length; const { key, m } = toFill[fillAt.current]; bring(key, m.start, m.end) }
+
+  // ---- the desk: the menu on the words
+  const wordsMenu = (m: Words): MenuItem[] => {
+    const h = handles.current.get(m.key), row = rowOf(m.key), momentId = row?.text?.momentId ?? null, set = h?.inline(), any = m.end > m.start
+    const tags = tagsAt(m.caret ? { key: m.key, start: m.offset, end: m.offset } : m), tag = (kind: string) => tags.some(x => x.kind === kind)
+    const mine = (row?.node && !row.loose && points.get(row.node.id)) || NO_POINTS, pinned = (momentId && marksOf.get(momentId)?.filter(x => x.kind === 'pin' && !x.stale && touches(x, m.start, m.end))) || NO_MARKS
+    const felt = momentId ? (byText.get(momentId) ?? []).find(p => p.kind === 'reaction' && touches(p, m.start, m.end))?.value ?? 0 : 0
+    const name = nameAt(m)
+    const heart = (label: string, value: number): MenuItem => ({ label, checked: felt === value, icon: <ReactionHeartIcon kind={value > 0 ? 'like' : 'dislike'} level={Math.abs(value) as 1 | 2} size={15} />, disabled: !any, onPick: () => reactAt(m, value) })
+    return [
+      { label: 'Bold', keys: 'Ctrl+B', checked: !!set?.bold, onPick: () => h?.toggle('bold') }, { label: 'Italic', keys: 'Ctrl+I', checked: !!set?.italic, onPick: () => h?.toggle('italic') },
+      { rule: true }, { label: 'Note\u2026', keys: 'Ctrl+M', icon: <NoteIcon size={13} />, disabled: !any, onPick: () => setPop(m) },
+      ...(mine.length ? [{ head: true, label: 'Pin a plotpoint' }, ...mine.map((p): MenuItem => { const pin = pinned.find(x => x.plotpointId === p.point.id); return { label: p.title, checked: !!pin, icon: <PinIcon size={12} />, disabled: !any, onPick: () => { if (pin) void marks.remove(pin.id); else void pinAt(p.point, m.key, m.start) } } })] : []),
+      { rule: true }, { head: true, label: 'Mark as' },
+      { label: tag('placeholder') ? 'A placeholder: it is filled' : m.caret ? 'Placeholder: TK here' : 'Placeholder', keys: 'Ctrl+K', checked: tag('placeholder'), onPick: () => tagWords(m, 'placeholder') },
+      { label: 'Set-up', checked: tag('setup'), disabled: !any && !tag('setup'), onPick: () => tagWords(m, 'setup') }, { label: 'Payoff', checked: tag('payoff'), disabled: !any && !tag('payoff'), onPick: () => tagWords(m, 'payoff') },
+      { label: 'Footnote\u2026', disabled: !any, onPick: () => { setPopFirst('footnote'); setPop(m) } },
+      { head: true, label: 'A reaction' }, { row: [heart('Like', 1), heart('Love', 2), heart('Dislike', -1), heart('Hate', -2)] },
+      ...(name ? [{ rule: true }, { label: `Show ${name.title} in the Plot`, onPick: () => onPlot(name.id) }, ...(name.assigned ? [] : [{ label: `Assign ${name.title} to ${(names.get(name.root.id) ?? 'this chapter').toLowerCase()}`, onPick: () => w.assignPlot(name.id, name.root.id) }])] : []),
+    ]
+  }
+  // Right-clicked: the menu, for what is highlighted, or for where the press was.
+  const onContext = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement, key = target.closest<HTMLElement>('[data-text]')?.dataset.text, h = key ? handles.current.get(key) : undefined
+    if (!DESK || reading || !key || !h || !target.closest('.ProseMirror')) return
+    e.preventDefault()
+    const sel = h.selection(), at = h.offsetAt(e.clientX, e.clientY)
+    if (at !== null && (sel.end === sel.start || at < sel.start || at > sel.end)) h.focus(at); else h.view.focus()
+    const m = wordsAt(key)
+    if (m) setMenu({ ...m, rect: { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY } })
+  }
+  // What the texts of a page have drawn on the plot's names in them: known, or (in a chapter the plotline is not assigned to) offered.
+  const nameFns = useRef(new Map<string, { find: unknown; skip: unknown; fn: (body: string) => TextRange[] }>())
+  const namesFor = (nodeId: string): ((body: string) => TextRange[]) | null => {
+    const root = ix.chain(nodeId).find(n => n.kind === 'chapter' || n.loose)
+    if (!root) return null
+    const find = heads.finder(root.id), had = nameFns.current.get(root.id)
+    if (had && had.find === find && had.skip === notThese) return had.fn
+    const offers = root.kind === 'chapter'
+    const fn = (body: string) => find(body).flatMap((f): TextRange[] => (f.assigned || !offers ? [{ start: f.start, end: f.end, className: 'bkKnown', id: `plot:${f.id}` }] : notThese.includes(`${root.id}:${f.id}`) ? [] : [{ start: f.start, end: f.end, className: 'bkUnassigned', id: `name:${f.id}`, title: 'In the plot, and not assigned to this chapter' }]))
+    nameFns.current.set(root.id, { find, skip: notThese, fn })
+    return fn
+  }
+  const offered = offer ? { entry: w.plotNodeById.get(offer.id), root: (() => { const n = rowOf(offer.key)?.node; return n ? ix.chain(n.id).find(x => x.kind === 'chapter') : undefined })() } : null
 
   return (
     <MenuRoot.Provider value={root}>
-    <div ref={root} className={quiet ? 'bkDraft bkDraft--quiet' : 'bkDraft'}>
+    <div ref={root} className={`bkDraft${quiet ? ' bkDraft--quiet' : ''}${DESK && dview.plain ? ' bkDraft--plain' : ''}${DESK && !counted ? ' bkDraft--nocounts' : ''}`} onPointerMove={DESK ? e => { const el = e.currentTarget; if (el.classList.contains('bkDraft--typing')) el.classList.remove('bkDraft--typing') } : undefined}>
       {!ask && page.kind !== 'none' && (
         <div className="bkDTools bkTools" role="group" aria-label="The draft">
           <div className="bkSeg" role="group" aria-label="How the draft shows">{VIEWS.map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={view === id} aria-label={label} title={label} onClick={() => onView(id)}><Icon size={14} /></button>)}</div>
@@ -535,11 +709,16 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
           {DESK && <><button type="button" className="bkIcon dkStyle" aria-pressed={!!inline?.bold} aria-label="Bold" title="Bold (Ctrl+B)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={() => { editor()?.toggle('bold'); setInline(editor()?.inline() ?? null) }}><b>B</b></button>
           <button type="button" className="bkIcon dkStyle" aria-pressed={!!inline?.italic} aria-label="Italic" title="Italic (Ctrl+I)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={() => { editor()?.toggle('italic'); setInline(editor()?.inline() ?? null) }}><i>I</i></button></>}
           <button type="button" className="bkIcon" aria-label="Add a scene break" title="Add a scene break (or type ***)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={() => editor()?.addBreak()}><SceneBreakIcon size={14} /></button>
-          <button type="button" className="bkIcon" aria-label="Notes on these words" title="Notes on these words (Ctrl+M)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={popHere}><HighlighterIcon size={14} /></button>
+          {DESK
+            ? <button type="button" className="bkIcon" aria-label="The menu for these words" title="The menu for these words (right-click, or the Menu key)" aria-haspopup="menu" aria-expanded={menu !== null} disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={() => menuHere()}><HighlighterIcon size={14} /></button>
+            : <button type="button" className="bkIcon" aria-label="Notes on these words" title="Notes on these words (Ctrl+M)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={popHere}><HighlighterIcon size={14} /></button>}
           {DESK && <MenuButton className="bkBtn" label="View" title="What the page shows" items={viewMenu} wide={250}>View <ChevronDownIcon size={12} /></MenuButton>}
           <span className="bkGrow" /></>}
           {alone && !reading && <button type="button" className="bkIcon" aria-label="Cut this text into rows" title={blank ? 'Write something first, then it can be cut into rows' : 'Cut this text into rows'} disabled={blank} onClick={() => desk.current!.cut(alone.ownerId)}><SplitParagraphIcon size={14} /></button>}
           {!quiet && !reading && !DESK && <button type="button" className="bkIcon" aria-pressed={plotColumn} aria-label="Plotlines and plotpoints beside the text" title="Plotlines and plotpoints beside the text" onClick={() => setPlotColumn(!plotColumn)}><PlotIcon size={14} /></button>}
+          {DESK && sit && <MenuButton className="bkBtn bkBtn--main dkKeep" label="The sitting" title="The sitting: pause it, or stop" items={sitMenu} wide={170}><ClockIcon size={14} /> <SitClock sit={sit} onDone={endSit} /></MenuButton>}
+          {DESK && dview.plain && !reading && <span className="bkChip dkKeep" title="Nothing is marked on the words: the View menu brings it back">Draft only</span>}
+          {DESK && !sit && !reading && <MenuButton className="bkIcon" label="A timed sitting" items={sitMenu} wide={250}><ClockIcon size={14} /></MenuButton>}
           <button type="button" className="bkIcon" aria-pressed={finding} aria-label="Find and replace" title="Find and replace (Ctrl+F)" onClick={() => setFinding(f => !f)}><SearchIcon size={14} /></button>
           <button type="button" className="bkIcon" aria-pressed={quiet} aria-label="Only the page" title={quiet ? 'Show the rest again (Escape)' : 'Only the page'} onClick={() => onQuiet(!quiet)}><FocusIcon size={14} /></button>
         </div>
@@ -551,7 +730,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
         />
       )}
       <BookScope book={book} flow>
-        <div ref={paper} className={`bkPaper${reading && !ask ? (nightPage ? ' bkPaper--night' : ' bkPaper--day') : ''}`} style={formatVars(pageFormat(settings, book)) as CSSProperties} onScroll={() => { setWrong(null); setPop(null); looked() }} onPointerUp={letGo}>
+        <div ref={paper} className={`bkPaper${reading && !ask ? (nightPage ? ' bkPaper--night' : ' bkPaper--day') : ''}`} style={formatVars(pageFormat(settings, book)) as CSSProperties} onScroll={() => { setWrong(null); setPop(null); setOffer(null); looked() }} onPointerUp={letGo} onContextMenu={onContext}>
           {ask && cutReady && cutAt && (
             <Splitter
               key={ask.ownerId ?? 'project'} title={cutOf ? placeName(ix, cutOf) : 'The project\u2019s draft'} body={drafts.body(cutAt.momentId)} kinds={cutLevels(ix, ask.ownerId, used)} first={ask.kind}
@@ -582,7 +761,15 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       </BookScope>
       {marks.error && <p className="bkDSaid" role="alert">{marks.error}</p>}
       {said && <p className="bkDSaid" role="status"><span className="bkGrow">{said.text}</span>{said.undo && <button type="button" className="bkBtn" onClick={() => { const { undo } = said; setSaid(null); undo!.run() }}>{said.undo.label}</button>}</p>}
-      {!ask && page.kind !== 'none' && (
+      {DESK && !ask && !reading && page.kind !== 'none' && (
+        <StatusLine
+          where={whereNow} words={hereNode ? heads.words(hereNode.id) : words} total={goal ? `${fmt(words)} of ${fmt(goal)} words on this page` : `${fmt(words)} ${words === 1 ? 'word' : 'words'} on this page`} session={drafts.session}
+          counts={counted} hidden={sit?.hide ? 'Counts hidden until the sitting ends' : 'Counts hidden'} toFill={toFill.length} onFill={nextFill}
+          next={next ?? ''} onNext={text => onNext?.(text)} nextAsked={nextAsked} jotAsked={jotAsked} onJot={text => { jots.add(text); setSaid({ text: 'Kept. It is in Notes.' }) }}
+          onBack={() => { const key = last.current?.key, h = key ? handles.current.get(key) : undefined; if (h && !h.view.isDestroyed) h.view.focus() }}
+        />
+      )}
+      {!(DESK && !reading) && !ask && page.kind !== 'none' && (
         <footer className="bkDFoot"><b className="bkClip">{page.of ? placeName(ix, page.of) : 'The project\u2019s draft'}</b>
           <span className="bkNum">{goal ? `${fmt(words)} of ${fmt(goal)} words` : `${fmt(words)} ${words === 1 ? 'word' : 'words'}`}</span>
           <span className="bkNum" title="Words written since the project was opened">{drafts.session < 0 ? '\u2212' : '+'}{fmt(Math.abs(drafts.session))} this sitting</span>
@@ -591,9 +778,16 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       )}
       {pop && popMoment && (
         <NotePop
-          key={`${pop.key}:${pop.start}:${pop.end}`} at={pop} root={root} numbers={numbers} here={popNotes} onAdd={addNote} onReact={react} onResolve={resolve} onDelete={erase} onClose={() => setPop(null)}
+          key={`${pop.key}:${pop.start}:${pop.end}:${popFirst}`} at={pop} root={root} numbers={numbers} here={popNotes} first={popFirst} onAdd={addNote} onReact={react} onResolve={resolve} onDelete={erase} onClose={() => { setPop(null); setPopFirst('note') }}
           pins={popPins.map(m => { const p = popPoints.find(x => x.point.id === m.plotpointId); return { mark: m, title: p?.title ?? 'A plotpoint not assigned here', look: p?.look ?? {} } })}
           free={popPoints.filter(p => !popPins.some(m => m.plotpointId === p.point.id))} onPin={p => void pinAt(p.point, pop.key, pop.start)} onUnpin={id => void marks.remove(id)}
+        />
+      )}
+      {menu && <Menu at={menu.rect} root={root} items={wordsMenu(menu)} wide={250} label="These words" sticky={false} onClose={() => setMenu(null)} />}
+      {offer && offered?.entry && offered.root && (
+        <AssignOffer
+          at={offer.rect} root={root} title={offered.entry.title.trim()} where={names.get(offered.root.id) ?? 'this chapter'} onClose={() => setOffer(null)}
+          onAssign={() => { w.assignPlot(offer.id, offered.root!.id); setOffer(null) }} onNot={() => { setNotThese(prev => [...prev, `${offered.root!.id}:${offer.id}`]); setOffer(null) }}
         />
       )}
       {wrong && (

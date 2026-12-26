@@ -21,6 +21,8 @@ export interface TextDesk {
   mark: (key: string, id: string, rect: DOMRect) => void
   smart: () => boolean
   note: () => void
+  // The desk: something was typed (in a sitting the tools dim).
+  typed?: () => void
   // The desk: a key on the node the text is of (false: not taken).
   key?: (key: string, pressed: NodeKey, offset: number) => boolean
 }
@@ -30,7 +32,7 @@ const SPELL_AFTER = 500
 
 // One text of the page. Until it comes near what is seen it is only its paragraphs; then it is an editor, and stays one. `version` says that the text was changed
 // from elsewhere. `own`: the words that are right though no dictionary has them (null: nothing is spelled).
-export default function DraftText({ at, name, label, version, awake, desk, marks, found, look, own, onHandle, onTyped }: {
+export default function DraftText({ at, name, label, version, awake, desk, marks, found, look, own, names, onHandle, onTyped }: {
   at: TextAt
   // Its key on the page (textKey).
   name: string
@@ -42,6 +44,8 @@ export default function DraftText({ at, name, label, version, awake, desk, marks
   found: Drawn | null
   look: Drawn | null
   own: ReadonlySet<string> | null
+  // The desk: the plot's entries named in a text, to be drawn on it (none: nothing is).
+  names?: ((body: string) => TextRange[]) | null
   onHandle: (handle: EditorHandle | null) => void
   onTyped?: () => void
 }) {
@@ -64,7 +68,7 @@ export default function DraftText({ at, name, label, version, awake, desk, marks
   useLayoutEffect(() => {
     if (!on || !place.current) return undefined
     const made = createEditor(place.current, desk.drafts.current.body(live.current.at.momentId), {
-      onChange: body => { desk.drafts.current.type(live.current.at, body); live.current.onTyped?.(); respell.current() },
+      onChange: body => { desk.drafts.current.type(live.current.at, body); live.current.onTyped?.(); desk.typed?.(); respell.current() },
       onSelect: chosen => desk.chosen(name, chosen), onFocus: () => desk.drafts.current.editing(made), onLeave: by => desk.leave(name, by), onFind: desk.find,
       onMark: (id, rect) => desk.mark(name, id, rect), smart: desk.smart, onKey: (pressed, offset) => desk.key?.(name, pressed, offset) ?? false,
     }, () => live.current.label)
@@ -98,7 +102,11 @@ export default function DraftText({ at, name, label, version, awake, desk, marks
       handle.draw('spell', misspelled(body, wrong, own, typing).map(w => ({ start: w.start, end: w.end, className: 'bkMisspelled', id: 'spell' })), body)
     })
   }
-  respell.current = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => spell.current(), SPELL_AFTER) }
+  // The names of the plot in the text, looked for as the spelling is: a moment after the typing stops.
+  const known = useRef<() => void>(() => {})
+  known.current = () => { if (!handle || handle.view.isDestroyed) return; const body = handle.body(); handle.draw('known', names ? names(body) : [], body) }
+  useEffect(() => { known.current() }, [handle, names, version])
+  respell.current = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => { spell.current(); known.current() }, SPELL_AFTER) }
   useEffect(() => {
     if (!handle) return undefined
     spell.current()

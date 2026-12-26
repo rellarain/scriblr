@@ -3,7 +3,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view'
 import { posOf, type Layout } from './text'
 
 // What is drawn on the text without being in it: marked passages, footnote numbers, what a search found, words spelled wrong, what the analysis points at, the sentence a
-// plotpoint is held over. Each is a layer of its own, replaced whole; between two replacements its ranges move with the text as it is typed.
+// plotpoint is held over, the plot's entries named in it (the desk). Each is a layer of its own, replaced whole; between two replacements its ranges move with the text as it is typed.
 
 export interface TextRange {
   // Characters of the saved text.
@@ -16,7 +16,7 @@ export interface TextRange {
   // Words set after it (a footnote's number).
   after?: string
 }
-export const LAYERS = ['marks', 'find', 'spell', 'look', 'drop'] as const
+export const LAYERS = ['marks', 'find', 'spell', 'look', 'drop', 'known'] as const
 export type LayerName = (typeof LAYERS)[number]
 
 const keys = Object.fromEntries(LAYERS.map(n => [n, new PluginKey<DecorationSet>(`layer-${n}`)])) as Record<LayerName, PluginKey<DecorationSet>>

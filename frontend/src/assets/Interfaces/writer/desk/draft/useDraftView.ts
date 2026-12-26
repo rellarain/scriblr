@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { useStoredState } from '../../storage'
 
-// What the Draft's View menu has chosen (the Writer as a desk, D4): which parts of a container's head show, and whether the text does (without it the page is
-// the chapter's outline: its cards). Kept for the writer, not for a project. Which containers are folded is kept for each project.
+// What the Draft's View menu has chosen (the Writer as a desk, D4 and D5): which parts of a container's head show, whether the text does (without it the page is
+// the chapter's outline: its cards), and for writing: draft only (`plain`: nothing drawn on the words) and whether the counts show. Kept for the writer, not for a project. Which containers are folded is kept for each project.
 
-export interface DraftView { summary: boolean; points: boolean; where: boolean; named: boolean; text: boolean }
-export const FIRST_VIEW: DraftView = { summary: true, points: true, where: false, named: true, text: true }
-export const VIEW_PARTS: Array<[keyof DraftView, string]> = [['summary', 'Summary'], ['points', 'Plotpoints'], ['where', 'Place and time'], ['named', 'Who is named']]
+export interface DraftView { summary: boolean; points: boolean; where: boolean; named: boolean; text: boolean; plain: boolean; counts: boolean }
+export const FIRST_VIEW: DraftView = { summary: true, points: true, where: false, named: true, text: true, plain: false, counts: true }
+export const VIEW_PARTS: Array<['summary' | 'points' | 'where' | 'named', string]> = [['summary', 'Summary'], ['points', 'Plotpoints'], ['where', 'Place and time'], ['named', 'Who is named']]
 
 export function useDraftView(): [DraftView, (patch: Partial<DraftView>) => void] {
   const [kept, setKept] = useStoredState<Partial<DraftView>>('scriblr.writer.desk.draft.view', FIRST_VIEW)

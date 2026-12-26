@@ -141,8 +141,13 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   // ---- a timed exercise: the project it is for opens, and it lies over the tiles
   const [exercise, setExercise] = useState<ExerciseStart | null>(null)
   // One started from the global Schedule: its note goes to `projectId`'s Scratchpad; once kept, its time is marked done in the Schedule.
+  // As a desk it is a timed sitting of the Draft, written in a loose scene of its own with the prompt as its summary (the Draft takes it once the project is open).
+  const [sitAsk, setSitAsk] = useState<{ projectId: string; prompt: string; minutes: number; item: { itemId: string; mark?: { projectId: string; due: string } }; n: number } | null>(null)
+  const sitN = useRef(0)
   const startScheduled = (projectId: string, item: ScheduleItem, mark: { projectId: string; due: string }) => {
-    setExercise({ projectId, itemId: item.id, prompt: item.exercise?.prompt.trim() || item.title, minutes: item.exercise?.minutes ?? 10, mark })
+    const prompt = item.exercise?.prompt.trim() || item.title, minutes = item.exercise?.minutes ?? 10
+    if (DESK) setSitAsk({ projectId, prompt, minutes, item: { itemId: item.id, mark }, n: ++sitN.current })
+    else setExercise({ projectId, itemId: item.id, prompt, minutes, mark })
     if (open !== projectId) openProject(projectId, {})
   }
   const [said, setSaid] = useState<string | null>(null)
@@ -192,7 +197,9 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
               {/* Laid out at the size it is going to, so what is in it does not reflow while the shelf moves. */}
               <div key={isOpen ? 'open' : 'mini'} className="bkShelfIn" style={{ width: box.w, height: box.h }}>
                 {ready ? (
-                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} resume={resumeFor === id} onQuiet={setQuiet} onClose={() => { setExercise(null); setQuiet(false); if (DESK) setLastOpen(null); w.backToShelves() }}>
+                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} resume={resumeFor === id} onQuiet={setQuiet}
+                    sitAsk={sitAsk?.projectId === id ? sitAsk : null} onSitTaken={() => setSitAsk(null)} onSat={(item, kept) => { if (kept && item.mark) requestMark({ projectId: item.mark.projectId, itemId: item.itemId, due: item.mark.due }); w.refreshBars() }}
+                    onClose={() => { setExercise(null); setSitAsk(null); setQuiet(false); if (DESK) setLastOpen(null); w.backToShelves() }}>
                     {exercise?.projectId === id && (
                       <Exercise key={exercise.itemId} start={exercise} prompts={exercisePrompts(planStore.get(id)?.items ?? [], w.plotNodes, w.outlineNodes)} onClose={(text, kept) => { if (kept && exercise.mark) requestMark({ projectId: exercise.mark.projectId, itemId: exercise.itemId, due: exercise.mark.due }); setExercise(null); setSaid(text); w.refreshBars() }} />
                     )}

@@ -24,6 +24,8 @@ export interface Heads {
   // The plot's entries named in a node's own text. `rootId`: the page's node, whose plotlines say which keywords count.
   named: (node: OutlineNode, rootId: string) => HeadNamed[]
   where: (node: OutlineNode) => { place: string; time: string } | null
+  // What finds the plot's entries in a text of a page (`rootId`: the page's node).
+  finder: (rootId: string) => ReturnType<typeof recogniser>
 }
 const NONE: HeadNamed[] = []
 
@@ -37,18 +39,22 @@ export function useHeads(w: WriterWorkspace, ix: OutlineIndex, rows: DraftRow[],
   const finders = useRef(new Map<string, { entries: unknown; ix: unknown; find: ReturnType<typeof recogniser> }>())
   const found = useRef(new Map<string, { body: string; find: unknown; looks: unknown; out: HeadNamed[] }>())
   const systems = w.activeProject?.settings.timeSystems ?? []
+  const finder = (rootId: string) => {
+    let f = finders.current.get(rootId)
+    if (!f || f.entries !== entries || f.ix !== ix) { f = { entries, ix, find: recogniser(entries, new Set(relevantLines(ix, rootId))) }; finders.current.set(rootId, f) }
+    return f.find
+  }
   return {
+    finder,
     words: id => total.get(id) ?? 0,
     status: node => nodeStatus(facts, node),
     named: (node, rootId) => {
       const at = textOf(ix, node), body = at.momentId ? drafts.body(at.momentId) : ''
       if (!body.trim() || !entries.length) return NONE
-      let f = finders.current.get(rootId)
-      if (!f || f.entries !== entries || f.ix !== ix) { f = { entries, ix, find: recogniser(entries, new Set(relevantLines(ix, rootId))) }; finders.current.set(rootId, f) }
-      const had = found.current.get(node.id)
-      if (had && had.body === body && had.find === f.find && had.looks === w.plotNodeById) return had.out
-      const out = named(f.find(body)).flatMap((id): HeadNamed[] => { const e = w.plotNodeById.get(id); return e ? [{ id, title: e.title.trim(), look: nodeLook(e, w.plotNodeById, w.projectHue) as CSSProperties }] : [] })
-      found.current.set(node.id, { body, find: f.find, looks: w.plotNodeById, out })
+      const find = finder(rootId), had = found.current.get(node.id)
+      if (had && had.body === body && had.find === find && had.looks === w.plotNodeById) return had.out
+      const out = named(find(body)).flatMap((id): HeadNamed[] => { const e = w.plotNodeById.get(id); return e ? [{ id, title: e.title.trim(), look: nodeLook(e, w.plotNodeById, w.projectHue) as CSSProperties }] : [] })
+      found.current.set(node.id, { body, find, looks: w.plotNodeById, out })
       return out
     },
     where: n => {

@@ -20,7 +20,7 @@ const KINDS: Array<{ key: AddKind; label: string; hint: string }> = [
 const HEARTS = [3, 2, 1, -1, -2, -3]
 const WIDE = 300
 
-export default function NotePop({ at, root, pins, free, here, numbers, onPin, onUnpin, onAdd, onResolve, onDelete, onReact, onClose }: {
+export default function NotePop({ at, root, pins, free, here, numbers, first = 'note', onPin, onUnpin, onAdd, onResolve, onDelete, onReact, onClose }: {
   at: PoppedWords
   root: RefObject<HTMLElement>
   pins: PinHere[]
@@ -28,6 +28,8 @@ export default function NotePop({ at, root, pins, free, here, numbers, onPin, on
   free: RowPoint[]
   here: Passage[]
   numbers: Map<string, number>
+  // What is to be added, to start with (the desk's menu asks for a footnote).
+  first?: AddKind
   onPin: (point: RowPoint) => void
   onUnpin: (markId: string) => void
   onAdd: (kind: AddKind, words: string) => void
@@ -37,7 +39,7 @@ export default function NotePop({ at, root, pins, free, here, numbers, onPin, on
   onClose: () => void
 }) {
   const { box, spot } = usePopover(at.rect, root, WIDE, onClose)
-  const [kind, setKind] = useState<AddKind>('note')
+  const [kind, setKind] = useState<AddKind>(first)
   const [words, setWords] = useState('')
   const needs = kind === 'note' || kind === 'footnote'
   const reaction = here.find(p => p.kind === 'reaction')

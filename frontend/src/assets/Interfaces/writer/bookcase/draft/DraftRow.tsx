@@ -8,6 +8,7 @@ import type { PlacedPoint } from '../../plotTree'
 import { AssignSquare, dropClass, useAssigning } from '../plot/assignTool'
 import DraftText, { type Drawn, type TextDesk } from './DraftText'
 import type { EditorHandle } from './editor/createEditor'
+import type { TextRange } from './editor/layers'
 import type { DraftRow as Row } from './pages'
 import type { Passage } from './passages'
 import { useDots } from './useDots'
@@ -28,12 +29,15 @@ export interface RowDesk extends TextDesk {
 export interface RowPoint extends PlacedPoint { title: string; line: string; look: CSSProperties }
 export interface RowLine { id: string; title: string; look: CSSProperties }
 
+const TAG: Partial<Record<DraftMark['kind'], { className: string; title: string }>> = {
+  placeholder: { className: 'bkPlaceholder', title: 'A placeholder: to come back to' }, setup: { className: 'bkSetup', title: 'A set-up' }, payoff: { className: 'bkPayoff', title: 'A payoff' },
+}
 const short = (text: string, n = 64) => (text.length > n ? `${text.slice(0, n).trimEnd()}\u2026` : text)
 const PLACEHOLDER = 'Write here.'
 
 // One row of the page: what it is of, its text, and beside it the plotlines that matter there and the plotpoints assigned to it, each pinned to a sentence or not.
 // The plotpoints that are pinned show as dots in the margin. Nothing of the outline is changed here.
-function DraftRowView({ row, name, title, textName, status, saved, empty, version, awake, desk, marks, notes, feet, points, lines, side, found, look, own, chosen, places, bare = false }: {
+function DraftRowView({ row, name, title, textName, status, saved, empty, version, awake, desk, marks, notes, feet, points, lines, side, found, look, own, names = null, chosen, places, bare = false }: {
   row: Row
   // "Scene 2"; none over the project's own text.
   name: string
@@ -57,6 +61,7 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
   found: Drawn | null
   look: Drawn | null
   own: ReadonlySet<string> | null
+  names?: ((body: string) => TextRange[]) | null
   chosen: boolean
   // Where a loose text can go.
   places: Array<{ key: string; name: string }>
@@ -67,7 +72,9 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
   const box = useRef<HTMLDivElement>(null)
   const [handle, setHandle] = useState<EditorHandle | null>(null)
   const pins = useMemo(() => marks.filter(m => m.kind === 'pin' && !m.stale), [marks])
-  // (Counted in the text as it was when the marks were read.)
+  // The desk's marks on words: a placeholder to come back to, a set-up, a payoff.
+  const tags = useMemo(() => marks.filter(m => !m.stale && m.kind in TAG), [marks])
+  // (Counted in the text as it was when the marks were read; or, when they were read before the text was, in the text as it is read.)
   const measured = useRef(saved)
   measured.current = saved
   const drawn = useMemo<Drawn>(() => {
@@ -77,8 +84,8 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
       const title = `${p.label}${p.text ? `: ${p.text}` : ''}`, at = { start: p.start, end: p.end, id: p.id, title }
       return p.kind === 'reaction' ? [] : p.kind === 'footnote' ? [{ ...at, className: 'bkFooted', after: numbers[n++] ?? '' }] : [{ ...at, className: p.kind === 'note' ? 'bkNoted' : 'bkFlagged' }]
     })
-    return { body: measured.current, ranges: [...pins.map(m => ({ start: m.start, end: m.end, className: 'bkPinned', id: m.id })), ...noted] }
-  }, [pins, notes, feet])
+    return { body: measured.current, ranges: [...pins.map(m => ({ start: m.start, end: m.end, className: 'bkPinned', id: m.id })), ...tags.map(m => ({ start: m.start, end: m.end, id: m.id, ...TAG[m.kind]! })), ...noted] }
+  }, [pins, tags, notes, feet, status]) // eslint-disable-line react-hooks/exhaustive-deps
   const ids = useMemo(() => pins.map(m => m.id), [pins])
   const { dots, measure } = useDots(handle, ids, box)
   const pointOf = (m: DraftMark) => points.find(p => p.point.id === m.plotpointId)
@@ -102,7 +109,7 @@ function DraftRowView({ row, name, title, textName, status, saved, empty, versio
           </div>
         )}
         {row.text && (status === 'ready'
-          ? <div className="bkDWrite" data-empty={empty ? PLACEHOLDER : undefined}><DraftText at={row.text} name={textName!} label={label} version={version} awake={awake} desk={desk} marks={drawn} found={found} look={look} own={own} onHandle={setHandle} onTyped={measure} /></div>
+          ? <div className="bkDWrite" data-empty={empty ? PLACEHOLDER : undefined}><DraftText at={row.text} name={textName!} label={label} version={version} awake={awake} desk={desk} marks={drawn} found={found} look={look} own={own} names={names} onHandle={setHandle} onTyped={measure} /></div>
           : <p className="bkDWait" role="status">{status === 'error' ? 'This text could not be read.' : 'Reading the text\u2026'}</p>)}
         {dots.map(d => {
           const mark = pins.find(m => m.id === d.id), point = mark && pointOf(mark), say = point ? `${point.line}: ${point.title}` : 'A plotpoint that is not assigned here'

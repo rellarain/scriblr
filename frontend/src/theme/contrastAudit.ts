@@ -167,7 +167,7 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
   }
 
   // The Draft's page (bookcase/draft/draft.scss): its words where they are selected or a plotpoint is held over them, and where a search found them.
-  const onPage = [['selected', 'accent', 30], ['found', 'accent', 26], ['noted', 'accent', 16], ['flagged', 'alert', 14]] as const
+  const onPage = [['selected', 'accent', 30], ['found', 'accent', 26], ['noted', 'accent', 16], ['flagged', 'alert', 14], ['placeholder', 'accent', 12]] as const
   for (const [name, colour, share] of onPage) add(`paper-ink/${name}`, 'Paper', `Page text, ${name}: the ${colour} at ${share}% over the paper`, 'text', inkRgb, over(rgbOf(colors[colour]), share / 100, rgbOf(grounds.paper)))
 
   // ---- reaction bars (icons, 3:1): the like heart on its three fills, the dislike heart on the alert's three

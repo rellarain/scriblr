@@ -874,6 +874,15 @@ mounted it; it remains in git history.
     saved text has the markup, and a paragraph's `segs` say which characters are words, so `posOf` and `offsetOf` still find a mark's place).
     `DeskMenu.tsx` is the desk's menu (the View menu, a grip's, a status). A chapter's cards are `desk/outline/ChapterCards.tsx`: the same
     containers without text, beside the Outline's list.
+    The drafting aids (D5) are in the same Draft: the menu on the words (`Menu` of `DeskMenu.tsx`, built in `DraftTile.tsx`: right-click, the
+    Menu key, the bar) makes the marks of kinds `placeholder` (Ctrl+K; TK at the caret), `setup` and `payoff`, a reaction, a pin, and opens
+    `NotePop.tsx` for a note or a footnote; `DraftRow.tsx` draws them. The plot's names found in a text are a layer of the editor of their own
+    (`known` in `editor/layers.ts`, from `useHeads.ts` `finder`): underlined where the plotline is assigned, dotted with an offer to assign
+    (`AssignOffer` in `desk/draft/Sitting.tsx`) where it is not. `desk/draft/StatusLine.tsx` is the line under the page (where the caret is,
+    its words, placeholders to fill, a note to self, and the Next line, kept by `useStoppedAt.ts` in `desk.next`). A timed sitting is
+    `Sitting` state in the Draft with `SitClock`: it turns Only the page on, can be written to a prompt in a loose scene, and is what a
+    writing exercise of the Schedule starts as a desk (`Bookcase.tsx` hands it down as `sitAsk`). Draft only and Hide the counts are
+    switches of `useDraftView.ts`; while typing in a sitting the bar and the status line dim (`.bkDraft--typing`).
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
   - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,

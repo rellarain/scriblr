@@ -161,6 +161,7 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Page text, found: the accent at 26% over the paper | 4.5:1 | 10.7 (8.9) | 10.5 (7.9) | 7.6 (5.3) | 9.6 (7.7) |
 | Page text, noted: the accent at 16% over the paper | 4.5:1 | 12.0 (10.6) | 11.9 (9.6) | 9.2 (6.8) | 11.8 (9.8) |
 | Page text, flagged: the alert at 14% over the paper | 4.5:1 | 12.1 (10.6) | 12.0 (9.8) | 9.8 (6.9) | 12.3 (9.7) |
+| Page text, placeholder: the accent at 12% over the paper | 4.5:1 | 12.5 (11.3) | 12.5 (10.4) | 10.0 (7.5) | 12.8 (10.8) |
 
 ## Preview page
 
@@ -171,6 +172,7 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Preview page text, found, day tone | 4.5:1 | 9.3 (8.2) | 9.2 (7.9) | 10.9 (9.7) | 10.7 (10.1) |
 | Preview page text, noted, day tone | 4.5:1 | 10.3 (9.0) | 10.2 (9.7) | 11.3 (10.8) | 11.2 (10.3) |
 | Preview page text, flagged, day tone | 4.5:1 | 10.4 (8.3) | 10.3 (7.9) | 11.4 (9.2) | 11.4 (9.2) |
+| Preview page text, placeholder, day tone | 4.5:1 | 10.7 (9.3) | 10.6 (10.1) | 11.5 (10.7) | 11.4 (10.3) |
 | Preview page text on a hovered sentence, day tone | 4.5:1 | 14.2 (12.3) | 14.2 (12.3) | 14.2 (12.3) | 14.2 (12.3) |
 | Preview page quiet text on a hovered sentence, day tone | 4.5:1 | 10.1 (6.4) | 10.1 (6.4) | 10.1 (6.4) | 10.1 (6.4) |
 | Preview page text on a selected sentence, day tone | 4.5:1 | 14.2 (10.3) | 14.2 (10.3) | 14.2 (10.3) | 14.2 (10.3) |
@@ -180,6 +182,7 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Preview page text, found, night tone | 4.5:1 | 11.3 (10.3) | 11.4 (7.8) | 8.8 (6.5) | 9.2 (7.4) |
 | Preview page text, noted, night tone | 4.5:1 | 12.7 (10.4) | 12.8 (9.7) | 11.0 (8.7) | 11.2 (9.1) |
 | Preview page text, flagged, night tone | 4.5:1 | 13.3 (7.9) | 13.4 (7.4) | 11.5 (7.0) | 11.6 (7.4) |
+| Preview page text, placeholder, night tone | 4.5:1 | 13.3 (10.4) | 13.4 (10.6) | 12.0 (9.5) | 12.2 (9.4) |
 | Preview page text on a hovered sentence, night tone | 4.5:1 | 9.0 (6.9) | 9.0 (6.9) | 9.0 (6.9) | 9.0 (6.9) |
 | Preview page quiet text on a hovered sentence, night tone | 4.5:1 | 7.3 (5.5) | 7.3 (5.5) | 7.3 (5.5) | 7.3 (5.5) |
 | Preview page text on a selected sentence, night tone | 4.5:1 | 6.8 (5.6) | 6.8 (5.6) | 6.8 (5.6) | 6.8 (5.6) |

@@ -12,6 +12,7 @@ import { isShown } from './columns'
 import type { CutAsk } from './draft/cutText'
 import { DraftsProvider, useDraftsHold } from './draft/DraftsProvider'
 import DraftTile, { type DraftView, type ShowWords } from './draft/DraftTile'
+import type { Sitting } from '../desk/draft/Sitting'
 import { draftPage, projectText, textKey, textOf } from './draft/pages'
 import { ownerOf, type Revision } from './scratch/revisions'
 import ScratchTile from './scratch/ScratchTile'
@@ -61,7 +62,7 @@ function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { o
 // The project that is open: its title with search, Save and Close, under it its two bars, and its tiles (each project's arrangement of them kept as it was left). The ones put away are the square buttons at
 // its left. As a desk (deskSwitch.ts; the Writer as a desk, D2) the same five are three sections that do not move: Project and Outline at the left, the
 // Draft in the centre, Plot and Notes at the right (desk/Desk.tsx), and the project opens where the writing stopped (`resume`).
-export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, resume = false, children }: {
+export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, resume = false, sitAsk, onSitTaken, onSat, children }: {
   w: WriterWorkspace
   width: number
   height: number
@@ -72,6 +73,10 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   onQuiet: (on: boolean) => void
   // The desk: the caret is put back where the writing stopped (an opening that names a book or another part does not ask for it).
   resume?: boolean
+  // The desk: a writing exercise of the Schedule is a timed sitting of the Draft (asked for here, taken by the Draft, and told of when it ends).
+  sitAsk?: { prompt: string; minutes: number; item: NonNullable<Sitting['item']>; n: number } | null
+  onSitTaken?: () => void
+  onSat?: (item: NonNullable<Sitting['item']>, kept: boolean) => void
   // What lies over the tiles (a timed exercise).
   children?: ReactNode
 }) {
@@ -160,7 +165,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} onPlot={openPlot} /> },
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} edit={editing} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => <PlotTile w={shelf} /> },
-    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} onEdit={DESK ? id => { show('outline'); setEditing(prev => ({ id, n: (prev?.n ?? 0) + 1 })) } : undefined} /> },
+    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} onEdit={DESK ? id => { show('outline'); setEditing(prev => ({ id, n: (prev?.n ?? 0) + 1 })) } : undefined} next={place.next} onNext={place.setNext} sitAsk={sitAsk} onSitTaken={onSitTaken} onSat={onSat} /> },
     { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => <ScratchTile w={shelf} onOpen={openRevision} show={jotted} /> },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))
