@@ -70,5 +70,7 @@ export const api = {
     request<T>(path, { method: 'PUT', body: JSON.stringify(body) }, headers),
   patch: <T>(path: string, body: unknown, headers?: ApiHeaders) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }, headers),
+  // A PATCH that changes nothing the rest of the app reads again (where the writing stopped): no 'scriblr:changed'.
+  patchQuiet: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }, undefined, true),
   delete: <T>(path: string, headers?: ApiHeaders) => request<T>(path, { method: 'DELETE' }, headers),
 }

@@ -5,6 +5,8 @@
 export interface Box { x: number; y: number; w: number; h: number }
 export const EDGE = 6
 export const RAIL = 36
+// The rail in a sitting (the desk, D2): a thin edge that comes back at the pointer.
+export const RAIL_EDGE = 4
 export const CONSOLE_W = 300
 export const CASE_W = 258
 export const SHELF_GAP = 8
@@ -25,6 +27,8 @@ export interface FrameIn {
   shelvesW: number
   hideCase: boolean
   console: boolean
+  // A sitting: the rail is its thin edge.
+  edge?: boolean
 }
 export interface Frame {
   schedule: Box
@@ -43,10 +47,11 @@ export interface Frame {
   shelvesW: number
 }
 
-export function bookcaseFrame({ width, height, order, open, shelvesW, hideCase, console: on }: FrameIn): Frame {
+export function bookcaseFrame({ width, height, order, open, shelvesW, hideCase, console: on, edge = false }: FrameIn): Frame {
   const h = Math.max(0, height - 2 * EDGE)
+  const railW = edge ? RAIL_EDGE : RAIL
   // Where the shelves end: before the rail, and before its console while one is open.
-  const end = width - EDGE - RAIL - EDGE - (on ? CONSOLE_W + EDGE : 0)
+  const end = width - EDGE - railW - EDGE - (on ? CONSOLE_W + EDGE : 0)
   const max = Math.max(MIN_SHELVES, end * 0.5)
   const stack = Math.max(MIN_SHELVES, Math.min(shelvesW, max))
   const aside = open !== null && on && end - EDGE - CASE_W - EDGE < SHELF_NEEDS
@@ -66,8 +71,8 @@ export function bookcaseFrame({ width, height, order, open, shelvesW, hideCase, 
     scheduleHidden, aside, shelves, stackH,
     newRow: { x: left, y: EDGE + order.length * (each + SHELF_GAP), w: stack, h: NEW_ROW },
     resizer: { x: left - SHELF_GAP, y: EDGE, w: SHELF_GAP, h },
-    rail: { x: width - EDGE - RAIL, y: EDGE, w: RAIL, h },
-    console: { x: width - EDGE - RAIL - EDGE - CONSOLE_W, y: EDGE, w: CONSOLE_W, h },
+    rail: { x: width - EDGE - railW, y: EDGE, w: railW, h },
+    console: { x: width - EDGE - railW - EDGE - CONSOLE_W, y: EDGE, w: CONSOLE_W, h },
     shelvesRange: { min: MIN_SHELVES, max }, shelvesW: stack,
   }
 }

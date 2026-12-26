@@ -55,7 +55,7 @@ interface Said { text: string; undo?: { label: string; run: () => void } }
 // The Draft tile: the text of what the Outline has chosen, on one page. A book has its chapters as headings, a chapter its acts, scenes and moments as rows, and
 // the words are in the lowest of them; before there is a book it is the project's own text. Beside the rows are their plotlines and plotpoints. `ask`: a text to
 // be cut into rows (asked for here, or by the Outline when a level is added to a node already written in).
-export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show }: {
+export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show, onPlace }: {
   w: WriterWorkspace
   onPlot: (id: string) => void
   ask: CutAsk | null
@@ -66,6 +66,8 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   view: DraftView
   onView: (view: DraftView) => void
   show: ShowWords | null
+  // The desk (D2): told where the caret is (the text's key and how far into it), so that the project opens where the writing stopped.
+  onPlace?: (key: string, offset: number) => void
 }) {
   const assign = useAssigning()!, ix = assign.index
   const drafts = useDraftsHere(), hold = useDraftsHold()
@@ -118,7 +120,9 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   }
   // Words of a text, brought to where they are read.
   const reader = useRef<ReadHandle>(null)
-  const bring = (key: string, start: number, end?: number) => reading ? reader.current?.show(key, start) : withEditor(key, h => {
+  const bring = (key: string, from: number, to?: number) => reading ? reader.current?.show(key, from) : withEditor(key, h => {
+    // (A place kept from before the text was changed elsewhere may be past its end.)
+    const size = h.body().length, start = Math.min(from, size), end = to === undefined ? undefined : Math.min(to, size)
     const paper = h.view.dom.closest<HTMLElement>('.bkPaper'), top = h.topOf(start)
     if (paper && top !== null) paper.scrollTop += top - paper.getBoundingClientRect().top - paper.clientHeight * 0.35
     if (end !== undefined) h.select(start, end)
@@ -293,7 +297,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   }
 
   // ---- what the rows ask for: one thing that never changes, reading what is there now
-  const fresh = { w, ix, rowOf, texts, pinAt, joinLoose, onPlot, bring, marks, smart: settings?.smartTyping !== false, onAsk, used, popHere, notesOn: (key: string, id: string) => (byText.get(rowOf(key)?.text?.momentId ?? '') ?? []).find(p => p.id === id) }
+  const fresh = { w, ix, rowOf, texts, pinAt, joinLoose, onPlot, onPlace, bring, marks, smart: settings?.smartTyping !== false, onAsk, used, popHere, notesOn: (key: string, id: string) => (byText.get(rowOf(key)?.text?.momentId ?? '') ?? []).find(p => p.id === id) }
   const now = useRef(fresh)
   now.current = fresh
   const desk = useRef<RowDesk | null>(null)
@@ -310,7 +314,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       const list = now.current.texts, to = list[list.findIndex(r => textKey(r.text!) === key) + by]
       if (to) withEditor(textKey(to.text!), h => h.focus(by > 0 ? 'start' : 'end'))
     },
-    chosen: (key, at) => { last.current = { key, at }; setStyle(handles.current.get(key)?.style() ?? null); setWrong(null); setPop(null); looked() },
+    chosen: (key, at) => { last.current = { key, at }; setStyle(handles.current.get(key)?.style() ?? null); setWrong(null); setPop(null); looked(); now.current.onPlace?.(key, at.start) },
     find: () => setFinding(true),
     mark: (key, id, rect) => {
       const h = handles.current.get(key), at = h && wordAt(h.body(), h.selection().start)

@@ -485,6 +485,25 @@ The user's own set was the start ("shift enter a new moment node ... control tab
 
 The five tiles and their arranging; the Schedule, Scratchpad and Project settings tiles (their contents move as above); the assign square; the awareness eye; the Outline's Timeline view; the nine-kind popup; six reactions; the analysis at the end of the text; exercises as a thing apart; the Plan and Time systems link sections of Project settings.
 
+### As built
+
+The desk is behind a switch until its last slice: `DESK` in `frontend/src/deskSwitch.ts`, on when the frontend is started or built with `VITE_SCRIBLR_DESK=1` (it is apart from `features.ts` because tests stand in for that file). With it off, the Writer is the bookcase as before.
+
+**D1, the data (2026-12-26).** The desk's fields are in the project's file, optional and unread by the bookcase, the file still version 17. Version 18's upgrade (`storage/desk_rules.py`) is written and tested and not run until D12. The rules are pure functions in `frontend/src/lib/desk/`.
+
+**D2, the frame (2026-12-26).** `writer/desk/`: `deskFrame.ts` (the geometry), `Desk.tsx` (the sections), `deskLayout.ts` and `useDeskLayout.ts` (what a project's desk remembers), `useDeskState.ts`, `useStoppedAt.ts`.
+
+| What | How it was built |
+|---|---|
+| **The sections** | The boards' sizes: the left 292, the right 332, 4 between, tab strips 32. Each side's inner edge is dragged (or moved with the left and right keys) between 240 and 520, and never so far that the Draft has less than 480. The widths and the tab on each side are kept for each project. |
+| **What is in them, for now** | The bookcase's five tiles as they are: Project settings as the Project tab, the Outline, the Draft, the Plot, and the Scratchpad as Notes. Each is reshaped by its own slice (D3 to D10). A tab's content is made the first time it is seen and kept after, so what was scrolled to and opened in it stays. |
+| **Widening** | The last button of a side's tabs widens it over the Draft and brings it back; the Draft stays where it is beneath, so its lines do not move. Two widened sides share the room. From D3 on an editor widens its side itself, by as much as it needs. |
+| **A narrow window** | Under 976 wide for the desk (two sides at their narrowest and the Draft at its) the sides fold to their strips of tabs. A tab slides its side back over the Draft as a drawer; its tab again, its Close, Escape, or a press on the Draft slides it back. A folded side is out of reach of the keyboard and the pointer. |
+| **Asking for a part** | Whatever used to show a tile (the title for the settings, a bar, a search result, a note's passage) brings its tab forward, as a drawer when the desk is folded; asking for the Draft uncovers it. |
+| **Where the writing stopped** | The Writer opens the project that was open when it was left (the bookcase, if the writer had closed the project). The caret's text and place are kept in the project's file (`desk.stoppedAt`; `GET` and `PATCH /api/projects/{id}/desk`), sent once the caret has rested four seconds and when the project, the Writer or the window is left; keeping it is not an edit of the project. The project opens with the caret there, a little above the middle of the page, on the page that was chosen when the text is on it. An opening that names a book, a series or another part (a spine, the Plot's bar) goes there instead. The line left for next time (`desk.next`) is kept by the same route and written in D5. |
+| **A sitting** | For now a sitting is the Draft's Only the page: the sides fold, and the shell steps back (`shell/sittingStore.ts`): the UUI bar, the Helper's and the Admin's rails and the Writer's own rail are a 4px edge, each coming back over the page at the pointer, the page keeping its room. Escape ends it. The timer and draft only come in D5. |
+| **The Schedule** | Not beside an open project any more (it is in the UUI bar; D10 takes its tile out of the bookcase too). |
+
 ## Moved to a later version
 
 - **WUI v2**: Dash > Readers; Outline > Publish. They are held back by one switch, `V2_FEATURES` in `frontend/src/features.ts` (code and saved data kept), which also covers what only means something with them: a chapter's Publish button and published date, the Preview's published versions, the For readers sections of Characters and Maps, and the Footnote tool's content flags and Published switch. (Project > Items was held back too until 2026-12-04; it is back in v1, see Items.)

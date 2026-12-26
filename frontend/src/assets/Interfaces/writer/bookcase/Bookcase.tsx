@@ -3,6 +3,8 @@ import { accountDisplayName, useAccount } from '../../../../account/accountStore
 import { HELP_TARGETS } from '../../../../channels/helpTargets'
 import HelpTile from '../../../../components/help/HelpTile'
 import { useContainerSize } from '../../../../components/tiles/useContainerWidth'
+import { DESK } from '../../../../deskSwitch'
+import { setSitting } from '../../../../shell/sittingStore'
 import { fillColorCss } from '../../../../theme/bookColors'
 import { CalendarIcon, CloseIcon, GearIcon, HelpIcon, PlusIcon } from '../../../icons'
 import { exercisePrompts } from './exercisePrompts'
@@ -16,6 +18,8 @@ import WriterSettings from './WriterSettings'
 import { CloseInterfaceButton } from '../../../../shell/interfaceClose'
 import BookScope from '../BookScope'
 import { shelfGroups } from '../outlineTree'
+import { LAST_OPEN_KEY, rememberTab } from '../desk/useDeskLayout'
+import { hasOpenProjectRequest } from '../openProjectRequest'
 import { useStoredState } from '../storage'
 import { PROJECT_NAME_MAX, type WriterWorkspace } from '../useWriterWorkspace'
 import { followPointer } from './followPointer'
@@ -29,6 +33,7 @@ import './bookcase.scss'
 
 type Side = 'help' | 'settings'
 const at = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h })
+const DESK_HELP = 'The bookcase holds your projects, each a shelf, with your Schedule beside them. An open project is a desk of three parts that do not move: Project and Outline at the left, the Draft in the centre, Plot and Notes at the right. Drag a side’s inner edge to make it wider or narrower, and widen it over the Draft from the button at the end of its tabs. In a narrow window the sides fold to their tabs and slide back over the Draft. A project opens where you stopped writing.'
 const HELP = 'The bookcase holds your projects, each a shelf, with your Schedule beside them. Open one and its outline, plot, draft, Scratchpad and settings are tiles: drag them by their title bars, drag the strips between them to make them wider or narrower, and put away what you do not need. Each works at any size.'
 
 // The Writer as a bookcase (docs/requirements/wui-v1.md): the Schedule, and every project a shelf beside it. A project opens by its shelf growing over the
@@ -55,7 +60,9 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
 
-  const frameOf = (openId: string | null) => bookcaseFrame({ width: size.width, height: size.height, order, open: openId, shelvesW, hideCase: hideCase || (quiet && openId !== null), console: side !== null && !quiet })
+  // As a desk (deskSwitch.ts) an open project has the bookcase's whole width (the Schedule is not beside it), and in a sitting the rail is a thin edge.
+  const sitting = DESK && quiet && open !== null
+  const frameOf = (openId: string | null) => bookcaseFrame({ width: size.width, height: size.height, order, open: openId, shelvesW, hideCase: hideCase || ((quiet || DESK) && openId !== null), console: side !== null && !quiet, edge: sitting })
   const frame = frameOf(open)
   // More shelves than fit are scrolled (by the wheel, or by tabbing to one).
   const over = Math.max(0, frame.stackH - frame.rail.h)
@@ -69,12 +76,29 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
     setScrolled(now => Math.max(0, Math.min(over, now < below ? below : now > above ? above : now)))
   }
 
+  // The desk: the project whose caret is to be put back where the writing stopped (an opening that names a book, a series or another part does not ask for it).
+  const [resumeFor, setResumeFor] = useState<string | null>(null)
   function openProject(id: string, { tile, bookId, seriesId }: ShelfOpening) {
     if (opening) return
-    if (tile) rememberTile(id, tile)
+    if (tile) (DESK ? rememberTab : rememberTile)(id, tile)
+    setResumeFor(DESK && !bookId && !seriesId && (!tile || tile === 'draft') ? id : null)
     setOpening(id)
     void w.openProject(id, bookId ?? seriesId).finally(() => setOpening(null))
   }
+
+  // ---- the desk: the Writer opens where the writing stopped (the project that was open when it was left), and the shell steps back in a sitting
+  const [lastOpen, setLastOpen] = useStoredState<string | null>(LAST_OPEN_KEY, null)
+  const reopened = useRef(false)
+  const listed = w.projects.length > 0
+  useEffect(() => {
+    if (!DESK || reopened.current || !listed) return
+    reopened.current = true
+    if (lastOpen && !w.hasOpenProject && !hasOpenProjectRequest() && w.projects.some(p => p.projectId === lastOpen)) openProject(lastOpen, {})
+  }, [listed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const openId = w.hasOpenProject ? w.activeProjectId : null
+  useEffect(() => { if (DESK && openId) setLastOpen(openId) }, [openId, setLastOpen])
+  useEffect(() => { if (DESK) setSitting(sitting) }, [sitting])
+  useEffect(() => () => { if (DESK) setSitting(false) }, [])
 
   // A drag with nothing easing while it lasts.
   function follow(e: PointerEvent, move: (dx: number, dy: number) => void, end: (commit: boolean) => void) {
@@ -168,7 +192,7 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
               {/* Laid out at the size it is going to, so what is in it does not reflow while the shelf moves. */}
               <div key={isOpen ? 'open' : 'mini'} className="bkShelfIn" style={{ width: box.w, height: box.h }}>
                 {ready ? (
-                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} onQuiet={setQuiet} onClose={() => { setExercise(null); setQuiet(false); w.backToShelves() }}>
+                  <OpenShelf w={w} width={box.w} height={box.h} pen={pen} bars={bars} resume={resumeFor === id} onQuiet={setQuiet} onClose={() => { setExercise(null); setQuiet(false); if (DESK) setLastOpen(null); w.backToShelves() }}>
                     {exercise?.projectId === id && (
                       <Exercise key={exercise.itemId} start={exercise} prompts={exercisePrompts(planStore.get(id)?.items ?? [], w.plotNodes, w.outlineNodes)} onClose={(text, kept) => { if (kept && exercise.mark) requestMark({ projectId: exercise.mark.projectId, itemId: exercise.itemId, due: exercise.mark.due }); setExercise(null); setSaid(text); w.refreshBars() }} />
                     )}
@@ -214,15 +238,15 @@ export default function Bookcase({ w }: { w: WriterWorkspace }) {
       {beside && (
         <section className="bkConsole" style={at(frame.console)} aria-label={beside.title}>
           <header className="bkCaseHead"><beside.Icon size={16} /><h2>{beside.title}</h2><button type="button" className="bkIcon" aria-label={`Close ${beside.title}`} title="Close" onClick={() => setSide(null)}><CloseIcon size={16} /></button></header>
-          {beside.id === 'help' ? <div className="bkScroll bkCaseBody"><HelpTile target={open ? HELP_TARGETS.writerProject : HELP_TARGETS.writerDashboard} fallback={HELP} /></div>
+          {beside.id === 'help' ? <div className="bkScroll bkCaseBody"><HelpTile target={open ? HELP_TARGETS.writerProject : HELP_TARGETS.writerDashboard} fallback={DESK ? DESK_HELP : HELP} /></div>
             : <WriterSettings tool={templates} projects={projects} open={open} />}
         </section>
       )}
       {said && <p className="bkSaid" role="status">{said}</p>}
-      <nav className="bkSide" style={at(frame.rail)} aria-label="Writer">
+      <nav className={sitting ? 'bkSide bkSide--edge' : 'bkSide'} style={at(frame.rail)} aria-label="Writer">
         <CloseInterfaceButton className="bkRailBtn bkSideClose" />
         {sides.map(s => <button key={s.id} type="button" className="bkRailBtn" aria-pressed={beside?.id === s.id} aria-label={s.title} title={s.title} onClick={() => setSide(side === s.id ? null : s.id)}><s.Icon size={18} /></button>)}
-        {open && <button type="button" className="bkRailBtn bkSideCase" aria-pressed={!frame.scheduleHidden} aria-label={caseLabel} title={caseLabel} onClick={toggleCase}><CalendarIcon size={18} /></button>}
+        {open && !DESK && <button type="button" className="bkRailBtn bkSideCase" aria-pressed={!frame.scheduleHidden} aria-label={caseLabel} title={caseLabel} onClick={toggleCase}><CalendarIcon size={18} /></button>}
       </nav>
     </div>
   )

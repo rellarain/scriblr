@@ -378,3 +378,21 @@
   small { font-size: 11px; color: var(--ink-muted); }
 }
 .miniNote { margin: 0; font-size: 12px; color: var(--ink-muted); }
+
+// --- A sitting in the Writer (the Writer as a desk, D2; shell/sittingStore.ts): the shell steps back. The UUI bar and each side interface fold to a
+// 4px edge and come back over the page at the pointer (or while the keyboard is in them); the page keeps its room, so nothing in it moves. ---
+.uiShell--sitting {
+  .shellBar {
+    position: absolute; inset: 0 0 auto 0; z-index: 8;
+    transform: translateY(calc(-100% + 4px)); transition: transform 0.2s;
+    > * { visibility: hidden; transition: visibility 0s linear 0.2s; }
+    &:hover, &:focus-within { transform: none; > * { visibility: visible; transition: none; } }
+  }
+  .shellBody { margin-top: 4px; }
+  .shellUnit {
+    width: 4px; flex: 0 0 4px; z-index: 7; background: var(--surface-base);
+    > * { visibility: hidden; }
+    &:hover, &:focus-within { > * { visibility: visible; } }
+  }
+  @media (prefers-reduced-motion: reduce) { .shellBar, .shellBar > * { transition: none; } }
+}

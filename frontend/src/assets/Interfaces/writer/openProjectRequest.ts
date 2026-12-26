@@ -17,6 +17,9 @@ export function requestOpenProject(projectId: string): void {
   listeners.forEach(fn => fn())
 }
 
+// A project is asked for and not yet opened (the desk does not reopen the last one over it).
+export const hasOpenProjectRequest = (): boolean => pending !== null
+
 // In the Writer: open the project asked for once it is in the list.
 export function useOpenProjectRequest(projectIds: string[], open: (projectId: string) => void): void {
   const seen = useSyncExternalStore(subscribe, () => version)

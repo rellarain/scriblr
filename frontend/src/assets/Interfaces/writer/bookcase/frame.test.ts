@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CASE_W, CONSOLE_W, EDGE, MIN_SHELVES, RAIL, bookcaseFrame, moveShelf, shelfOrder, shelfPlace, type FrameIn } from './frame'
+import { CASE_W, CONSOLE_W, EDGE, MIN_SHELVES, RAIL, RAIL_EDGE, bookcaseFrame, moveShelf, shelfOrder, shelfPlace, type FrameIn } from './frame'
 
 const base: FrameIn = { width: 1440, height: 860, order: ['a', 'b', 'c'], open: null, shelvesW: 396, hideCase: false, console: false }
 const right = (b: { x: number; w: number }) => b.x + b.w
@@ -20,6 +20,12 @@ describe('the bookcase\u2019s frame', () => {
     expect(f.shelves.b).toEqual({ x: EDGE + CASE_W + EDGE, y: EDGE, w: 1440 - 3 * EDGE - RAIL - CASE_W - EDGE, h: 848 })
     expect(f.scheduleHidden).toBe(false)
     expect(bookcaseFrame({ ...base, open: 'b', hideCase: true }).shelves.b.x).toBe(EDGE)
+  })
+
+  it('makes the rail a thin edge in a sitting, the open shelf taking its room', () => {
+    const usual = bookcaseFrame({ ...base, open: 'b', hideCase: true }), sitting = bookcaseFrame({ ...base, open: 'b', hideCase: true, edge: true })
+    expect([sitting.rail.w, right(sitting.rail)]).toEqual([RAIL_EDGE, 1440 - EDGE])
+    expect(sitting.shelves.b.w - usual.shelves.b.w).toBe(RAIL - RAIL_EDGE)
   })
 
   it('puts a console between the shelves and the rail, open or not', () => {

@@ -1,0 +1,45 @@
+"""The desk's memory of a project (the Writer as a desk, roadmap D2): where the writing stopped, and the line the writer left for next time. Kept in
+the project's file (`desk`), so it follows the project. A change names only what it changes, and is not an edit of the project: its `updatedAt`
+stays, and nothing is recorded as activity."""
+from pathlib import Path
+from typing import Optional
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
+from ..deps import get_storage_root
+from ..storage import project_store as store
+from ..storage.schema import DeskState, ProjectFile, StoppedAt
+
+router = APIRouter(prefix="/api/projects/{project_id}/desk", tags=["desk"])
+
+
+class StoppedAtRequest(BaseModel):
+    # The outline node whose text the caret was in (none: the project's own text), and how far into it.
+    nodeId: Optional[str] = Field(default=None, max_length=200)
+    offset: int = Field(default=0, ge=0)
+
+
+class DeskChange(BaseModel):
+    # Left out: unchanged. `stoppedAt: null` forgets the place.
+    stoppedAt: Optional[StoppedAtRequest] = None
+    next: Optional[str] = Field(default=None, max_length=500)
+
+
+@router.get("", response_model=DeskState)
+def get_desk(project_id: str, root: Path = Depends(get_storage_root)) -> DeskState:
+    return store.read_project(root, project_id, lambda pf: pf.desk.model_copy(deep=True))
+
+
+@router.patch("", response_model=DeskState)
+def patch_desk(project_id: str, body: DeskChange, root: Path = Depends(get_storage_root)) -> DeskState:
+    said = body.model_fields_set
+
+    def _do(pf: ProjectFile) -> None:
+        if "stoppedAt" in said:
+            pf.desk.stoppedAt = StoppedAt(nodeId=body.stoppedAt.nodeId, offset=body.stoppedAt.offset) if body.stoppedAt else None
+        if "next" in said and body.next is not None:
+            pf.desk.next = body.next
+
+    store.mutate(root, project_id, _do)
+    return store.read_project(root, project_id, lambda pf: pf.desk.model_copy(deep=True))

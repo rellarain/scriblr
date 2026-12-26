@@ -1,0 +1,57 @@
+// An open project's desk (Desk.tsx; the Writer as a desk, D2): three sections on the shelf's fill, the Draft in the centre, a side on each hand with its
+// tabs along its top. Flat and square, the shelf's own tokens (bookcase.scss): a section is --wr-fill-2, its tab strip --wr-fill-4, in the shelf's white
+// ink; what is chosen wears the ring (the user's accent, lifted for the fill). A side that lies over the Draft (widened, or a drawer) has a shadow under it.
+
+.wr .bk {
+  .dk { position: relative; overflow: hidden; }
+  .dkSec { position: absolute; overflow: hidden; background: var(--wr-fill-2); transition: left var(--bk-slide), width var(--bk-slide); }
+  .dkStill .dkSec, &.bkStill .dkSec { transition: none; }
+  .dkDraft { display: flex; flex-direction: column; container-type: inline-size; }
+
+  // A side: what is in it is laid out at the width it is going to, and its box moves over it. Open or widened it is held at its outer edge; folded or
+  // a drawer, at the edge that leads, so it slides out from its strip.
+  .dkSecIn { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; min-height: 0; }
+  .dkSide--left .dkSecIn { left: 0; }
+  .dkSide--right .dkSecIn { right: 0; }
+  .dkSide--left:is(.dkSide--strip, .dkSide--drawer) .dkSecIn { left: auto; right: 0; }
+  .dkSide--right:is(.dkSide--strip, .dkSide--drawer) .dkSecIn { right: auto; left: 0; }
+  .dkSide--wide, .dkSide--drawer { z-index: 5; box-shadow: 0 0 0 1px rgb(0 0 0 / calc(0.4 * var(--shade-k))), 0 8px 28px rgb(0 0 0 / calc(0.5 * var(--shade-k))); }
+  // Folded away it is out of sight once it has slid in.
+  .dkSide--strip { visibility: hidden; transition: left var(--bk-slide), width var(--bk-slide), visibility 0s linear 0.32s; }
+
+  .dkTabs { flex: 0 0 auto; display: flex; align-items: stretch; height: 32px; padding-right: 2px; background: var(--wr-fill-4); .bkIcon { align-self: center; } }
+  .dkTabList { display: flex; align-items: stretch; min-width: 0; }
+  .dkTab {
+    display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-size: var(--text-small); font-weight: 700; white-space: nowrap; opacity: 0.86;
+    &:hover { background: var(--bk-wash); opacity: 1; }
+    &[aria-selected='true'] { background: var(--wr-fill-2); opacity: 1; box-shadow: inset 0 2px 0 var(--bk-ring); }
+  }
+  .dkGrow { flex: 1 1 auto; }
+  .dkPanel { flex: 1 1 auto; min-height: 0; &[hidden] { display: none; } }
+
+  // A folded side's strip: its tabs, written down it.
+  .dkStrip { position: absolute; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 4px; background: var(--wr-fill-4); }
+  .dkStripTab {
+    width: 32px; padding: 10px 0; display: inline-flex; align-items: center; gap: 6px; writing-mode: vertical-rl; font-size: var(--text-small); font-weight: 700; white-space: nowrap; opacity: 0.86;
+    &:hover { background: var(--bk-wash); opacity: 1; }
+    &[aria-expanded='true'] { background: var(--wr-fill-2); opacity: 1; }
+  }
+  .dkStrip--left .dkStripTab[aria-expanded='true'] { box-shadow: inset 2px 0 0 var(--bk-ring); }
+  .dkStrip--right .dkStripTab[aria-expanded='true'] { box-shadow: inset -2px 0 0 var(--bk-ring); }
+
+  .dkDivider {
+    position: absolute; z-index: 4; cursor: col-resize; touch-action: none;
+    &::after { content: ''; position: absolute; inset: 0 1px; background: var(--bk-ring); opacity: 0; }
+    &:hover::after, &:focus-visible::after { opacity: 0.75; }
+  }
+
+  // The desk has the open shelf's whole work area (the tiles' rail and stage are not drawn).
+  .bkWork--desk { display: flex; }
+
+  // A sitting (shell/sittingStore.ts): the Writer's rail is a thin edge, and comes back at the pointer or the keyboard.
+  .bkSide--edge {
+    overflow: hidden; padding: 0; transition: width 0.2s, margin-left 0.2s;
+    > * { visibility: hidden; }
+    &:hover, &:focus-within { width: 36px !important; margin-left: -32px; padding: 4px 2px; > * { visibility: visible; } }
+  }
+}

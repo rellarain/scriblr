@@ -544,6 +544,7 @@ the one project-independent router).
 | `drafts` | `/api/projects/{id}/drafts` | `GET "?chapter=&chapter="` several chapters at once · `POST "/arrange"` `{targets: [{chapterId, momentId, pieces}], leftOut}` cuts, joins and moves texts between moments in one change (no word is lost: what is left out must be named, and each chapter keeps a revision first) |
 | `marks` | `/api/projects/{id}/marks` | `GET ""` · `POST ""` `{kind, chapterId, momentId, start, end, text?, value?, plotpointId?}` · `PATCH "/{markId}"` `{text?, value?, published?, resolved?}` · `DELETE "/{markId}"` (204) |
 | `notes` | `/api/projects/{id}/notes` | `GET ""` / `PUT ""` `{notes}` the Scratchpad's notes, in order |
+| `desk` | `/api/projects/{id}/desk` | `GET ""` · `PATCH ""` `{stoppedAt?: {nodeId, offset} \| null, next?}` the desk's memory of the project (`DeskState`): where the writing stopped and the line left for next time. A change names only what it changes, and is not an edit of the project (`updatedAt` stays, no activity). |
 | `exercises` | `/api/projects/{id}/exercises` | `POST ""` a timed exercise finished: its text kept as a note, the exercise ticked and logged |
 | `schedule_plan` | `/api/projects/{id}` · `/api/writer-schedule` | `GET "/plan"` · `PUT "/plan"` the global Schedule's plan (`SchedulePlan`, repaired as it is read: one of each id, links to what is gone put right) · `GET /api/writer-schedule` the writer's pledge, library and own items · `PUT /api/writer-schedule/pledge` · `PUT /api/writer-schedule/library` (422 for an entry without what its kind holds) · `PUT /api/writer-schedule/own` — global (`project-templates.json`) |
 | `templates` | `/api/project-templates` | `GET ""` · `POST ""` `{projectId, name, parts}` · `PATCH "/{id}"` `{name?, parts?, projectId?}` · `DELETE "/{id}"` (204) — global (`project-templates.json`) |
@@ -841,6 +842,13 @@ mounted it; it remains in git history.
   (`WriterSchedule.tsx`), and the project templates), each a one-column console beside the shelves. `frame.ts` works out where everything stands; a project opens by its shelf growing over the
   bookcase while the others slide away. The workspace hook `useWriterWorkspace.ts` holds the projects, the open project's outline, plot and settings,
   their autosave and their Undo; what is chosen in the outline (`pickedId`) is kept per project.
+  - **The desk** (the Writer as a desk, `docs/requirements/wui-v1.md`; behind `DESK` in `src/deskSwitch.ts`, on with `VITE_SCRIBLR_DESK=1`, until roadmap D12):
+    with the switch on `OpenShelf.tsx` draws `writer/desk/Desk.tsx` in place of the tiles: three sections that do not move, Project and Outline at the
+    left, the Draft in the centre, Plot and Notes at the right, holding the same five tiles until each is reshaped. `deskFrame.ts` is the geometry
+    (a side dragged at its inner edge, widened over the Draft, folded to its strip and slid back as a drawer in a narrow window or for only the
+    page); `deskLayout.ts` and `useDeskLayout.ts` keep each project's tabs and widths; `useDeskState.ts` is how a part is asked for;
+    `useStoppedAt.ts` keeps where the caret is (`api/deskApi.ts`) so that the project opens there, and `Bookcase.tsx` reopens the project that was
+    open when the Writer was left. In a sitting (Only the page) the shell steps back: `shell/sittingStore.ts`, `.uiShell--sitting` in `shell.scss`.
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
   - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,

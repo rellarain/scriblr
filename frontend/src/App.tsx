@@ -9,6 +9,7 @@ import AUI, { AUI_CONSOLE_IDS, AUI_RAIL_IDS } from './assets/Interfaces/AUI'
 import { useRailSetup } from './assets/Interfaces/admin/railSetup'
 import HUI from './assets/Interfaces/HUI'
 import ShellBar from './shell/ShellBar'
+import { useSitting } from './shell/sittingStore'
 import ShellDrawer, { type DrawerKind } from './shell/ShellDrawer'
 import InterfaceTiles from './shell/InterfaceTiles'
 import { MAIN_PATH, redirectOf, viewOf } from './shell/routes'
@@ -103,6 +104,8 @@ function App() {
   const auiPx = isAdmin && (aui.open.length > 0 || auiHead.state.open) ? auiTarget : 0
   // The drawer under the UUI bar: UUI (the account card) or the Schedule (the Clock), one at a time.
   const [drawer, setDrawer] = useState<DrawerKind | null>(null)
+  // A sitting in the Writer (the desk: shell/sittingStore.ts): the bar and the rails step back to a thin edge.
+  const sitting = useSitting()
   const toggleDrawer = (kind: DrawerKind) => setDrawer(open => (open === kind ? null : kind))
 
   // What the notice handler below opens a panel with (set is stable enough: it reads the saved list when called).
@@ -225,7 +228,7 @@ function App() {
   }
 
   return (
-    <div className="uiShell">
+    <div className={sitting ? 'uiShell uiShell--sitting' : 'uiShell'}>
       <ShellBar currentUser={currentUser} drawer={drawer} onDrawer={toggleDrawer} />
       <div className="shellBody">
         {sides.left.map(id => unit(id, 'left'))}

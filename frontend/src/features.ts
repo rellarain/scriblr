@@ -8,4 +8,6 @@
 // (Items was held back too, until the character creator's inventory brought it back in v1 on 2026-12-04.)
 //
 // A test of something held back turns it on with `vi.mock('<path>/features', () => ({ V2_FEATURES: true }))`.
+//
+// (The Writer as a desk is built behind a switch of its own, `DESK` in deskSwitch.ts, so that those tests need not know of it.)
 export const V2_FEATURES = false

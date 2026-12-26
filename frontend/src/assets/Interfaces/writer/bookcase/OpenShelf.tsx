@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, SearchIcon } from '../../../icons'
+import { DESK } from '../../../../deskSwitch'
+import Desk, { type DeskTab } from '../desk/Desk'
+import { TILE_OF, type DeskTabId } from '../desk/deskLayout'
+import { useDeskState } from '../desk/useDeskState'
+import { useStoppedAt } from '../desk/useStoppedAt'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
 import type { ShelfTileId } from './arrangements'
 import { isShown } from './columns'
 import type { CutAsk } from './draft/cutText'
 import { DraftsProvider, useDraftsHold } from './draft/DraftsProvider'
 import DraftTile, { type DraftView, type ShowWords } from './draft/DraftTile'
-import { projectText, textOf } from './draft/pages'
+import { draftPage, projectText, textKey, textOf } from './draft/pages'
 import { ownerOf, type Revision } from './scratch/revisions'
 import ScratchTile from './scratch/ScratchTile'
 import SettingsTile from './settings/SettingsTile'
@@ -51,8 +56,9 @@ function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { o
 }
 
 // The project that is open: its title with search, Save and Close, under it its two bars, and its tiles (each project's arrangement of them kept as it was left). The ones put away are the square buttons at
-// its left.
-export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, children }: {
+// its left. As a desk (deskSwitch.ts; the Writer as a desk, D2) the same five are three sections that do not move: Project and Outline at the left, the
+// Draft in the centre, Plot and Notes at the right (desk/Desk.tsx), and the project opens where the writing stopped (`resume`).
+export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuiet, resume = false, children }: {
   w: WriterWorkspace
   width: number
   height: number
@@ -61,6 +67,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   onClose: () => void
   // Only the Draft's page is to be seen: what is around the shelf steps aside.
   onQuiet: (on: boolean) => void
+  // The desk: the caret is put back where the writing stopped (an opening that names a book or another part does not ask for it).
+  resume?: boolean
   // What lies over the tiles (a timed exercise).
   children?: ReactNode
 }) {
@@ -72,7 +80,25 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   // A text being cut into rows, and the Draft's page alone (it then has the whole shelf).
   const [ask, setAsk] = useState<CutAsk | null>(null)
   const [quietOn, setQuietOn] = useState(false)
-  const quiet = quietOn && isShown(arrange.value, 'draft')
+  const quiet = quietOn && (DESK || isShown(arrange.value, 'draft'))
+  // The desk: its sections have the shelf's whole width under the bars; only the page folds its sides.
+  const deskRoom = { width: Math.max(0, width), height: Math.max(0, height - METERS_H - BAR_H - (warned ? WARN_H : 0)) }
+  const desk = useDeskState(w.activeProjectId!, deskRoom.width, quiet)
+  // The desk: where the caret is is kept as it moves, and the project opens there (on the page already chosen when the text is on it, else on the text's own).
+  const place = useStoppedAt(w.activeProjectId!, DESK)
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (!DESK || !resume || resumed.current || !place.loaded) return
+    resumed.current = true
+    const at = place.stoppedAt
+    if (!at) return
+    const ix = outlineIndex(w.outlineNodes), key = at.nodeId ?? 'project'
+    if (at.nodeId && !ix.byId.has(at.nodeId)) return
+    const page = draftPage(ix, w.pickedId)
+    const onPage = at.nodeId ? page.rows.some(r => r.text && textKey(r.text) === key) : page.kind === 'project' || page.loose !== null
+    if (!onPage) { if (!at.nodeId) return; w.pickOutline(at.nodeId) }
+    setWords(prev => ({ key, start: at.offset, end: at.offset, n: (prev?.n ?? 0) + 1 }))
+  }, [place.loaded]) // eslint-disable-line react-hooks/exhaustive-deps
   const setQuiet = useCallback((on: boolean) => { onQuiet(on); setQuietOn(on) }, [onQuiet])
   // How the draft shows.
   const [view, setView] = useState<DraftView>('write')
@@ -86,10 +112,15 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   }, [])
   const live = useMemo<ShelfBars>(() => ({ ...bars, plotlines: plotlineBars(w.plotNodes) }), [bars, w.plotNodes])
   // A tile shown (and, while the Draft's page is alone, the rest come back for it).
-  const show = (id: ShelfTileId) => { if (quiet && id !== 'draft') setQuiet(false); arrange.show(id) }
+  const show = (id: ShelfTileId) => {
+    if (DESK) { desk.show(id); return }
+    if (quiet && id !== 'draft') setQuiet(false)
+    arrange.show(id)
+  }
+  const draftShown = DESK || isShown(arrange.value, 'draft')
 
   // What the tiles are given: a chapter opened from one of them is chosen, and its draft shows.
-  const shelf: WriterWorkspace = { ...w, openChapter: id => { w.pickOutline(id); if (!isShown(arrange.value, 'draft')) show('draft') } }
+  const shelf: WriterWorkspace = { ...w, openChapter: id => { w.pickOutline(id); if (DESK || !draftShown) show('draft') } }
   const openPlot = (id: string) => {
     show('plot')
     const node = w.plotNodeById.get(id)
@@ -122,12 +153,15 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
 
   const tiles: ShelfTile<ShelfTileId>[] = [
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} onPlot={openPlot} /> },
-    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} onCut={next => { setAsk(next); if (!isShown(arrange.value, 'draft')) show('draft') }} /> },
+    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => <PlotTile w={shelf} /> },
-    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} /> },
+    { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} /> },
     { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => <ScratchTile w={shelf} onOpen={openRevision} show={jotted} /> },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))
+  // The desk's tabs are the same tiles under the desk's names.
+  const tileOf = (id: ShelfTileId) => tiles.find(t => t.id === id)!
+  const tab = (id: DeskTabId, title: string): DeskTab => ({ id, title, Icon: tileOf(TILE_OF[id]).Icon, body: tileOf(TILE_OF[id]).body })
 
   return (
     <DraftsProvider w={w}>
@@ -145,6 +179,19 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
       <Meters bars={live} projectHue={w.projectHue} onDraft={() => show('draft')} onPlot={() => show('plot')} />
       {/* A part of the project's file that could not be read (it is kept beside the file): said once, above the tiles. */}
       {warned && <div className="bkWarn" role="alert"><p>{w.warnings.join(' ')}</p><button type="button" className="bkIcon" aria-label="Close this notice" title="Close" onClick={() => setWarned(false)}><CloseIcon size={14} /></button></div>}
+      {DESK ? (
+        <div className="bkWork bkWork--desk">
+          <Desk
+            width={deskRoom.width} height={deskRoom.height} fold={quiet}
+            tabs={{ left: [tab('project', 'Project'), tab('outline', 'Outline')], right: [tab('plot', 'Plot'), tab('notes', 'Notes')] }}
+            active={{ left: desk.layout.left, right: desk.layout.right }} lw={desk.layout.lw} rw={desk.layout.rw} wide={desk.wide} drawer={desk.drawer}
+            draft={tileOf('draft').body} onTab={desk.setTab} onWidth={desk.setWidth} onWide={desk.setWide} onDrawer={desk.setDrawer}
+            onUse={part => setLast(part === 'draft' ? 'draft' : TILE_OF[part as DeskTabId])}
+          />
+          {searching && <ShelfSearch w={shelf} onOpen={openFound} onClose={() => setSearching(false)} />}
+          {children}
+        </div>
+      ) : (
       <div className="bkWork">
         <div className="bkRail" role="group" aria-label="Hidden components">
           {away.map(t => <button key={t.id} type="button" className="bkRailBtn" aria-label={`Open ${t.title}`} title={t.title} onClick={() => show(t.id)}><t.Icon size={18} /></button>)}
@@ -160,6 +207,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
         {searching && <ShelfSearch w={shelf} onOpen={openFound} onClose={() => setSearching(false)} />}
         {children}
       </div>
+      )}
     </div>
     </AssignProvider>
     </DraftsProvider>
