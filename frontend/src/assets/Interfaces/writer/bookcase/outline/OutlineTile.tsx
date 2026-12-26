@@ -29,6 +29,11 @@ export interface OutlineTileProps {
   onSplit?: (parentId: string | null, kind: OutlineNodeKind, words: number, seriesId?: string | null) => boolean
   // The desk (desk/outline/OutlineTab.tsx): a node whose editor is asked for from elsewhere (the Draft); `n` goes up with each asking.
   edit?: { id: string; n: number } | null
+  // The desk (D7), assigning by checkboxes: the plotline whose editor is open in the Plot (every book, arc and chapter here has a tick for it), and
+  // the Plot told of the book, arc or chapter whose editor is open here.
+  tickLine?: string | null
+  onEditing?: (id: string | null) => void
+  // The desk (D7): the Grid (the chapters down, the plotlines across) asks for a plot node to be shown.
 }
 export default function OutlineTile({ w, onPlot, onSplit }: OutlineTileProps) {
   const assign = useAssigning()!

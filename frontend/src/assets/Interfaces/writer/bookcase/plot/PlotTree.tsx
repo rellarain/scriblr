@@ -51,6 +51,8 @@ export interface TreeDesk {
   find: string
   card?: (node: PlotNode, depth: number) => ReactNode
   onAdd?: (parent: PlotNode | null, kind: PlotNodeKind, element?: PlotElement) => boolean
+  // What stands at the end of a plotline's row in place of the assign square (D7: a tick, or how often it is assigned). Nothing given: the square.
+  square?: (node: PlotNode, label: string) => ReactNode
 }
 
 // The plot as a tree: the writer's own categories first, in a part without a name, and under them (or above, by the swap button) the six elements, each with
@@ -248,7 +250,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint, desk }
           <button type="button" className="bkIcon bkPTool" aria-label={`Add under ${label}`} title="Add under it" aria-expanded={offers.length > 1 ? adding === node.id : undefined} onClick={() => (offers.length === 1 ? add(node, offers[0]) : setAdding(adding === node.id ? null : node.id))}><PlusIcon size={14} /></button>
         )}
         {!node.locked && !isPoint && <button type="button" className="bkIcon bkPTool bkGrip" aria-label={`Move ${label}: drag it, or use the up and down keys`} title="Drag to move it" onPointerDown={e => drag.start(e, node.id)} onKeyDown={e => gripKey(e, node)}><GripIcon size={12} /></button>}
-        {isLine || isPoint ? <AssignSquare node={node} title={label} /> : <span className="bkPCount" title={`${lines} ${lines === 1 ? 'plotline' : 'plotlines'}`}>{lines}</span>}
+        {isLine || isPoint ? (desk?.square?.(node, label) ?? <AssignSquare node={node} title={label} />) : <span className="bkPCount" title={`${lines} ${lines === 1 ? 'plotline' : 'plotlines'}`}>{lines}</span>}
       </div>,
       ...(adding === node.id ? [
         <div key={`${node.id}+`} className="bkPAdd" style={{ marginLeft: (depth + 1) * DEPTH }}>

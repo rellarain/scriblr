@@ -37,6 +37,24 @@
   .dkoLooseNone { padding: 2px 4px 2px 28px; }
   .dkoPlace { margin: 2px 0 2px 19px; width: calc(100% - 19px); }
 
+  // ---- the Grid (D7): the chapters down, the plotlines across. A cell is tinted where its plotline is meant to be, and holds its plotpoints there.
+  .dkGrid { gap: 8px; }
+  .dkGridBox { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .dkGrid table { border-collapse: separate; border-spacing: 2px; font-size: var(--text-small); line-height: 16px; }
+  .dkGrid thead th { position: sticky; top: 0; z-index: 2; min-width: 116px; max-width: 150px; padding: 0; vertical-align: bottom; background: var(--wr-fill-3); > button { display: block; width: 100%; min-height: 28px; padding: 5px 6px; text-align: left; font-weight: 700; overflow-wrap: anywhere; padding-left: calc(var(--wr-edge-w, 0px) + 6px); &:hover { filter: brightness(1.12); } } }
+  .dkGrid tbody th { position: sticky; left: 0; z-index: 1; min-width: 190px; max-width: 240px; padding: 0 6px 0 0; text-align: left; font-weight: 400; background: var(--wr-fill-3); white-space: nowrap; }
+  .dkGridRow > th { display: flex; align-items: center; gap: 2px; min-height: 30px; background: var(--bk-wash); }
+  .dkGridRow--on > th { box-shadow: inset 3px 0 0 var(--bk-ring); }
+  .dkGridRow--in > th { background: none; padding-left: 10px; font-size: var(--text-small); }
+  .dkGridFold { flex: 0 0 22px; width: 22px; height: 24px; display: inline-grid; place-items: center; }
+  .dkGridName { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; padding: 4px 0; text-align: left; overflow: hidden; text-overflow: ellipsis; > b { flex: 0 0 auto; font-variant-numeric: tabular-nums; } &:hover { text-decoration: underline; } }
+  .dkGridArc > th { position: static; padding: 8px 4px 2px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; font-size: 11px; background: none; }
+  .dkGrid td { min-width: 116px; padding: 0; vertical-align: top; background: var(--ov-sink-1); > div { display: flex; flex-direction: column; gap: 2px; min-height: 28px; padding: 3px; } }
+  .dkGrid td.dkGridOn { background: color-mix(in srgb, var(--c, var(--bk-ring)) 34%, var(--wr-fill-3)); }
+  .dkGridPoint { display: block; width: 100%; padding: 2px 5px; text-align: left; overflow-wrap: anywhere; &:hover { filter: brightness(1.12); } &.dkGridPoint--hollow { color: inherit; background: none; box-shadow: inset 0 0 0 1.5px currentColor; &:hover { background: var(--bk-lift); filter: none; } } }
+  .dkGridPoint.bkHued { padding-left: 5px; background-image: none; }
+  .dkGridMeant { align-self: center; width: 9px; height: 9px; margin: 6px 0; border-radius: 5px; box-shadow: inset 0 0 0 1.5px currentColor; opacity: 0.9; }
+
   // The editor beside the list: a step deeper, its own cards deeper again.
   .dkoPane { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 8px 10px 12px; background: var(--wr-fill-3); --bk-card: var(--wr-fill-4); container-type: inline-size; animation: bkIn 0.18s both; }
 }

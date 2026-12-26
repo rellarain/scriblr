@@ -1,5 +1,6 @@
 import type { PlotNode } from '../../../../../api/types'
-import { ChevronRightIcon, PlusIcon } from '../../../../icons'
+import { hollow, knows } from '../../../../../lib/desk/knows'
+import { ChevronRightIcon, PeopleIcon, PlusIcon } from '../../../../icons'
 import { CharacterArt } from '../../characters/CharacterArt'
 import { useCast } from '../../characters/castStore'
 import { ELEMENT_LABEL, elementNodeOf, elementOfCategory } from '../../plotElements'
@@ -11,7 +12,9 @@ import { isLine as takesLines, placeLevelName } from '../../settingLevels'
 import { AutoTextarea } from '../../shared'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import type { OutlineIndex } from '../../bookcase/plot/assigning'
-import { AssignSquare } from '../../bookcase/plot/assignTool'
+import { AssignSquare, placeName } from '../../bookcase/plot/assignTool'
+import { placementsOf } from '../../plotPlacement'
+import MenuButton, { type MenuItem } from '../draft/DeskMenu'
 import { hasTools, whereSay } from '../../bookcase/plot/NodePane'
 import { nodeLook } from '../../bookcase/plot/plotLook'
 
@@ -68,10 +71,19 @@ export default function ShortCard({ w, ix, node, depth = 0, outlines, onEdit, on
         <div className="dkPPoints" role="list" aria-label={`Plotpoints of ${label}`}>
           {beats.map(p => {
             const said = textOf(p, byId).title.trim() || 'Untitled'
+            // Who knows of it, where it is placed: the two switches for each place (which characters is said in the Draft, where the scene's text is).
+            const placed = placementsOf(p).flatMap(pl => { const at = ix.byId.get(pl.targetId); return at ? [{ pl, at }] : [] })
+            const who: MenuItem[] = placed.flatMap(({ pl, at }): MenuItem[] => { const k = knows(pl); return [
+              { head: true, label: placeName(ix, at) },
+              { label: 'The reader knows', checked: k.reader, onPick: () => w.setPlotKnows(p.id, pl.id, { reader: !k.reader }) },
+              { label: 'The characters know', checked: k.characters, onPick: () => w.setPlotKnows(p.id, pl.id, { characters: !k.characters }) },
+            ] })
+            const unknown = placed.length > 0 && placed.every(x => hollow(x.pl))
             return (
-              <div key={p.id} role="listitem" className={`dkPPoint${p.id === w.highlightedPointId ? ' bkLit' : ''}`} data-point={p.id}>
+              <div key={p.id} role="listitem" className={`dkPPoint${unknown ? ' dkPPoint--hollow' : ''}${p.id === w.highlightedPointId ? ' bkLit' : ''}`} data-point={p.id} title={unknown ? 'The reader does not know this yet' : undefined}>
                 <button type="button" className="bkGrow" title="Open it in the editor" onClick={() => onEdit(p.id)}>{said}</button>
                 <span className="bkSoft">{whereSay(ix, p)}</span>
+                {placed.length > 0 && <MenuButton className="bkIcon dkPWho" label={`Who knows of ${said}`} title="Who knows of it, where it is placed" items={who} wide={250}><PeopleIcon size={12} /></MenuButton>}
                 <AssignSquare node={p} title={said} />
               </div>
             )

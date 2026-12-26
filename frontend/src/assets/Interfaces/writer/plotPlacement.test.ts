@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode, PlotNode, PlotPlacement } from '../../../api/types'
-import { MAX_PLACEMENTS, allPlacements, cycleAwareness, isPlaced, livePlacements, placedCount, placeValue, pointsByTarget, repairPlacements, unplace } from './plotPlacement'
+import { MAX_PLACEMENTS, allPlacements, cycleAwareness, isPlaced, livePlacements, placedCount, placeValue, pointsByTarget, repairPlacements, setPlacementKnows, unplace } from './plotPlacement'
 
 const out = (id: string, kind: OutlineNode['kind'], parentId: string | null, order = 0): OutlineNode =>
   ({ id, kind, parentId, order, title: id, synopsis: '', draftRef: null } as OutlineNode)
@@ -104,5 +104,28 @@ describe('repairPlacements', () => {
     expect(fixed.placements).toEqual([{ id: expect.any(String), targetId: 'm1', paragraphIndex: 2, awareness: 'off' }])
     expect([fixed.assignedMomentId, fixed.assignedParagraphIndex, fixed.awareness]).toEqual([null, null, null])
     expect(repairPlacements(fixed, outlineById, makeId)).toBe(fixed)
+  })
+})
+
+describe('who knows of a placed plotpoint (the desk)', () => {
+  it('sets a switch on one placement, in the desk\u2019s own words from then on', () => {
+    const nodes = [point('p', [at('m1', 'back', 'one'), at('m2', 'front', 'two')])]
+    const next = setPlacementKnows(nodes, 'p', 'one', { characters: true })
+    // The old stage said the reader only: both now, said outright, and the other placement is as it was.
+    expect(find(next, 'p').placements).toEqual([{ id: 'one', targetId: 'm1', paragraphIndex: null, awareness: null, readerKnows: true, charactersKnow: true, knownBy: [] }, at('m2', 'front', 'two')])
+    expect(setPlacementKnows(nodes, 'p', 'nope', { reader: false })).toBe(nodes)
+    expect(setPlacementKnows(nodes, 'missing', 'one', { reader: false })).toBe(nodes)
+  })
+
+  it('keeps who is picked only while the characters know', () => {
+    const nodes = [point('p', [at('m1', null, 'one')])]
+    const picked = setPlacementKnows(nodes, 'p', 'one', { knownBy: ['mara'] })
+    expect(find(picked, 'p').placements![0]).toMatchObject({ readerKnows: true, charactersKnow: true, knownBy: ['mara'] })
+    const hidden = setPlacementKnows(picked, 'p', 'one', { reader: false })
+    expect(find(hidden, 'p').placements![0]).toMatchObject({ readerKnows: false, charactersKnow: true, knownBy: ['mara'] })
+    const none = setPlacementKnows(hidden, 'p', 'one', { characters: false })
+    expect(find(none, 'p').placements![0]).toMatchObject({ readerKnows: false, charactersKnow: false, knownBy: [] })
+    // Nobody is picked for a plotpoint the characters do not know.
+    expect(find(setPlacementKnows(none, 'p', 'one', { knownBy: ['mara'] }), 'p').placements![0]).toMatchObject({ charactersKnow: false, knownBy: [] })
   })
 })

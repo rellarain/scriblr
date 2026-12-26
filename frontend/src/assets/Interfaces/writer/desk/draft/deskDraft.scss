@@ -103,6 +103,10 @@
   // The Draft's bar as a desk: bold and italic beside what the paragraph is.
   .dkStyle { font-family: Georgia, 'Times New Roman', serif; font-size: 15px; line-height: 1; }
 
+  // A plotpoint the reader does not know yet is hollow: its plotline's colour as its edge only. A new one being worded in the head.
+  .dkcPoint.dkcPoint--hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--c, currentColor); color: inherit; padding-left: 4px; }
+  .dkcNewPoint { flex: 1 1 160px; min-width: 120px; }
+
   // ---- the drafting aids (D5)
   // On the words: a placeholder to fill (a box), a set-up (a line under) and a payoff (two), and a name of the plot: known here (a thin line), or found where its
   // plotline is not assigned (dotted: it offers to assign). The words keep the page's ink.

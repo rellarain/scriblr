@@ -11,16 +11,19 @@ import { isLine as takesLines, settingPlaces } from '../../settingLevels'
 import { useStoredState } from '../../storage'
 import { useRevisionFlags } from '../../useRevisionFlags'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
-import { useAssigning } from '../../bookcase/plot/assignTool'
+import { placesOf } from '../../bookcase/plot/assigning'
+import { placeName, useAssigning } from '../../bookcase/plot/assignTool'
 import NodePane, { hasMap, hasTools } from '../../bookcase/plot/NodePane'
 import PlotTree, { FOLD_LEVELS, PLOT_VIEW, foldable, type PlotShown, type TreeDesk } from '../../bookcase/plot/PlotTree'
-import Threads from '../../bookcase/plot/Threads'
 import SettingLevels from '../../bookcase/settings/SettingLevels'
 import { useDeskSide } from '../Desk'
 import MenuButton, { MenuRoot, type MenuItem } from '../draft/DeskMenu'
 import { ENTRY_ELEMENT, ENTRY_NAME, UNSORTED, addPoint, makeEntry, spotFor, type EntryKind } from './addEntry'
 import PlotHere from './PlotHere'
+import KnowsList from './KnowsList'
 import ShortCard from './ShortCard'
+import TickBox from './TickBox'
+import { tickOf } from './ticks'
 import '../../bookcase/plot/plot.scss'
 import './plotTab.scss'
 
@@ -38,12 +41,17 @@ const ADD_NAME: Record<AddKind, string> = { ...ENTRY_NAME, plotpoint: 'Plotpoint
 // what of the plot is where the writing is; and under it the rest of the plot, the tree as it was (elements, categories, subcategories, clusters,
 // plotlines, plotpoints). The node that is open has a short card under its own row; its Edit opens everything else about it beside the list, the side
 // widening over the Draft for it. Something added is named first, in one line, and goes where it is said, or to the first open spot.
-export default function PlotTab({ w }: { w: WriterWorkspace }) {
+export default function PlotTab({ w, tickNode = null, onLine }: {
+  w: WriterWorkspace
+  // D7, assigning by checkboxes. The book, arc or chapter whose editor is open in the Outline: every plotline here has a tick for it.
+  tickNode?: string | null
+  // Told of the plotline whose editor is open here (the Outline then has a tick for it on its books, arcs and chapters).
+  onLine?: (id: string | null) => void
+}) {
   usePlotLinks(w)
   const index = useAssigning()!.index
   const side = useDeskSide()
   const byId = w.plotNodeById, children = w.plotChildrenByParentId
-  const [view, setView] = useStoredState<'tree' | 'threads'>('scriblr.writer.bookcase.plotView', 'tree')
   const [mapWide, setMapWide] = useStoredState<boolean>('scriblr.writer.bookcase.mapWide', false)
   const { ui: base, openFields, setOpenFields } = usePlotUi()
   // Every field is open until it is shut (the set holds the shut ones).
@@ -109,6 +117,18 @@ export default function PlotTab({ w }: { w: WriterWorkspace }) {
   useEffect(() => { if (wide === null && editing) setEditing(false); else if (wide != null && !editing && node) setEditing(true) }, [wide]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (editing && !node) closeEditor() })
   const edit = (pointId?: string) => { setEditing(true); if (pointId) w.highlightPlotpoint(pointId) }
+  const lineOpen = editing && node && takesLines(node) ? node.id : null
+  useEffect(() => { onLine?.(lineOpen) }, [lineOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onLine?.(null), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // At the end of a plotline's row: a tick for the node the Outline is editing, else how often it is assigned (a press opens its editor, where the
+  // Outline is ticked). A plotpoint keeps its square: it is dragged onto a scene.
+  const ticked = tickNode ? index.byId.get(tickNode) : undefined
+  const square = (n: PlotNode, label: string) => {
+    if (!takesLines(n)) return undefined
+    if (ticked) return <TickBox tick={tickOf(index, n.id, ticked.id)} label={`${label}: relevant to ${placeName(index, ticked)}`} onPress={() => w.tickPlot(n.id, ticked.id)} />
+    const places = placesOf(index, n).length
+    return <button type="button" className={`dkCount${places ? '' : ' dkCount--none'}`} aria-label={`${label}: assigned to ${places} ${places === 1 ? 'place' : 'places'}. Open its editor to tick where`} title={`Assigned to ${places} ${places === 1 ? 'place' : 'places'}. Its editor turns the Outline into ticks`} onClick={() => { fromTree.current = null; w.focusPlotNode(n.id); setEditing(true) }}>{places}</button>
+  }
 
   // ---- adding: a line asks for the name first
   const [adding, setAdding] = useState<Adding | null>(null)
@@ -196,7 +216,6 @@ export default function PlotTab({ w }: { w: WriterWorkspace }) {
         onPick: () => setFolded(prev => (open ? [...new Set([...prev, ...nodes.map(n => n.id)])] : prev.filter(id => !nodes.some(n => n.id === id)))),
       }
     }),
-    { rule: true }, { label: 'Threads: the plotlines along the chapters', checked: view === 'threads', onPick: () => setView(view === 'threads' ? 'tree' : 'threads') },
   ]
 
   if (w.plotStatus === 'loading') return <p className="bkNote">Opening the plot…</p>
@@ -205,7 +224,7 @@ export default function PlotTab({ w }: { w: WriterWorkspace }) {
   const searching = find.trim() !== ''
   const inTree = !!node && fromTree.current === node.id
   const card = (n: PlotNode, depth = 0) => <ShortCard key={n.id} w={w} ix={index} node={n} depth={depth} outlines={outlines} onEdit={edit} onAddPoint={() => { w.focusPlotNode(n.id); ask({ kind: 'plotpoint' }) }} />
-  const showHere = hereFirst && !searching && view === 'tree'
+  const showHere = hereFirst && !searching
   const mapOut = editing && mapWide && !!node && hasMap(node) && !!node.mapId
   const list = (
     <div className="dkPList">
@@ -226,9 +245,10 @@ export default function PlotTab({ w }: { w: WriterWorkspace }) {
           {said && <p className="bkSoft" role="status">{said}</p>}
         </form>
       )}
-      {view === 'threads' ? <Threads w={w} ix={index} onOpen={(lineId, pointId) => { setView('tree'); pick(pointId ?? lineId, false, 'here') }} /> : (
+      {ticked && <p className="dkTickSay" role="status">Relevant to <b>{placeName(index, ticked)}</b>: tick its plotlines.</p>}
+      {(
         <div className="dkPScroll">
-          {showHere && <PlotHere w={w} ix={index} here={w.pickedId} focusedId={node?.id ?? null} allow={!inTree} card={n => card(n)} onPick={id => pick(id, false, 'here')} onShows={setHereShows} />}
+          {showHere && <PlotHere w={w} ix={index} here={w.pickedId} focusedId={node?.id ?? null} allow={!inTree} card={n => card(n)} square={square} onPick={id => pick(id, false, 'here')} onShows={setHereShows} />}
           {showHere && (
             <h4 className="bkLab dkPHead">
               <button type="button" aria-expanded={!restShut} onClick={() => setRestShut(!restShut)}>{restShut ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />} The rest of the plot</button>
@@ -237,7 +257,7 @@ export default function PlotTab({ w }: { w: WriterWorkspace }) {
           {(!showHere || !restShut) && (
             <PlotTree
               w={w} ix={index} here={w.pickedId} flagged={flagged} onPick={(id, fresh) => pick(id, fresh, 'tree')} onPoint={point}
-              desk={{ find, card: showHere && hereShows ? undefined : card, onAdd: treeAdd }}
+              desk={{ find, card: showHere && hereShows ? undefined : card, onAdd: treeAdd, square }}
             />
           )}
         </div>
@@ -259,7 +279,8 @@ export default function PlotTab({ w }: { w: WriterWorkspace }) {
             <div className="bkPane bkPane--node">
               <NodePane
                 key={node.id} w={w} ix={index} node={node} ui={ui} flags={flags} onPick={(id, fresh) => pick(id, fresh, 'tree')} wide={mapOut} onWide={setMapWide}
-                extra={node.kind === 'element' && elementOfCategory(node) === 'setting' ? <SettingLevels w={w} /> : undefined}
+                extra={node.kind === 'element' && elementOfCategory(node) === 'setting' ? <SettingLevels w={w} />
+                  : node.kind === 'plotline' && elementOf(node, byId) === 'character' ? <KnowsList w={w} ix={index} node={node} onPlot={id => pick(id, false, 'tree')} /> : undefined}
               />
             </div>
           </section>

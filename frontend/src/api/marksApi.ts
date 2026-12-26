@@ -27,6 +27,7 @@ export type NewMark = Pick<DraftMark, 'kind' | 'chapterId' | 'momentId' | 'start
 const base = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/marks`
 export const getMarks = (projectId: string) => api.get<DraftMark[]>(base(projectId))
 export const postMark = (projectId: string, mark: NewMark) => api.post<DraftMark>(base(projectId), mark)
-export const patchMark = (projectId: string, id: string, patch: { text?: string; value?: number; published?: boolean; resolved?: boolean }) =>
+// (`pairId`: a set-up's payoff or a payoff's set-up; empty takes the pair apart. The other mark is changed with it.)
+export const patchMark = (projectId: string, id: string, patch: { text?: string; value?: number; published?: boolean; resolved?: boolean; pairId?: string }) =>
   api.patch<DraftMark>(`${base(projectId)}/${encodeURIComponent(id)}`, patch)
 export const deleteMark = (projectId: string, id: string) => api.delete<void>(`${base(projectId)}/${encodeURIComponent(id)}`)

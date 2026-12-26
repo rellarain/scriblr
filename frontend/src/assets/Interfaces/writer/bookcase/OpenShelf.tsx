@@ -163,6 +163,11 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     else { reveal('scratch'); setJotted(prev => ({ tab: 'notes', id: found.id, n: (prev?.n ?? 0) + 1 })) }
   }
 
+  // The desk (D7), assigning by checkboxes: the plotline whose editor is open in the Plot, and the book, arc or chapter whose editor is open in
+  // the Outline. Each side has a tick on its rows for what the other is editing.
+  const [ticking, setTicking] = useState<{ line: string | null; node: string | null }>({ line: null, node: null })
+  const tickLine = useCallback((line: string | null) => setTicking(t => (t.line === line ? t : { ...t, line })), [])
+  const tickNode = useCallback((node: string | null) => setTicking(t => (t.node === node ? t : { ...t, node })), [])
   // The desk: an entry of the plot made from words of the text (the Draft's menu): it goes to the first open spot, is assigned to the chapter the
   // words are in, and is shown in the Plot.
   const makeFromWords = async (kind: EntryKind, title: string, chapterId: string | null): Promise<string | null> => {
@@ -175,8 +180,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
 
   const tiles: ShelfTile<ShelfTileId>[] = [
     { id: 'settings', title: 'Project settings', Icon: GearIcon, body: () => <SettingsTile w={shelf} onGone={onClose} onPlot={openPlot} /> },
-    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} edit={editing} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
-    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => (DESK ? <PlotTab w={shelf} /> : <PlotTile w={shelf} />) },
+    { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} edit={editing} tickLine={ticking.line} onEditing={tickNode} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
+    { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => (DESK ? <PlotTab w={shelf} tickNode={ticking.node} onLine={tickLine} /> : <PlotTile w={shelf} />) },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} onEdit={DESK ? id => { show('outline'); setEditing(prev => ({ id, n: (prev?.n ?? 0) + 1 })) } : undefined} next={place.next} onNext={place.setNext} sitAsk={sitAsk} onSitTaken={onSitTaken} onSat={onSat} onMake={DESK ? makeFromWords : undefined} /> },
     { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => <ScratchTile w={shelf} onOpen={openRevision} show={jotted} /> },
   ]

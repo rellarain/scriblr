@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import type { OutlineNode, OutlineNodeKind, UnitStatus } from '../../../../../api/types'
 import { focusNodeField } from '../../../../../lib/nodeKeys'
 import { stripeColorCss } from '../../../../../theme/bookColors'
-import { ChevronDownIcon, ChevronRightIcon, CloseIcon, FlagIcon, GripIcon, MoveToIcon, PencilIcon, PlusIcon, StackIcon } from '../../../../icons'
+import { ChevronDownIcon, ChevronRightIcon, CloseIcon, FlagIcon, GridViewIcon, GripIcon, MoveToIcon, PencilIcon, PlusIcon, StackIcon } from '../../../../icons'
 import { shelfGroups } from '../../outlineTree'
 import { useStoredState } from '../../storage'
 import { KIND_NAME, goesInto } from '../../bookcase/outline/levels'
@@ -11,11 +11,14 @@ import { rowLabel } from '../../bookcase/outline/OutlineRow'
 import OutlineSpines from '../../bookcase/outline/OutlineSpines'
 import type { OutlineTileProps } from '../../bookcase/outline/OutlineTile'
 import { useOutlineDesk } from '../../bookcase/outline/useOutlineDesk'
-import { chaptersOf } from '../../bookcase/plot/assigning'
+import { LINE_LEVELS, chaptersOf } from '../../bookcase/plot/assigning'
+import TickBox from '../plot/TickBox'
+import { tickOf } from '../plot/ticks'
 import { dropClass, useAssigning } from '../../bookcase/plot/assignTool'
 import { useRowDrag } from '../../bookcase/rowDrag'
 import { useDeskSide } from '../Desk'
 import ChapterCards, { CARDS_W } from './ChapterCards'
+import Grid from './Grid'
 import { nodeStatus, type StatusFacts } from './deskStatus'
 import UnitStatusMark, { UnitStatusField, unitStatusLabel } from './UnitStatusMark'
 import '../../bookcase/outline/outline.scss'
@@ -30,7 +33,7 @@ const nf = (n: number) => n.toLocaleString('en-US')
 // on a chapter (or on the book's own line) shows it in the Draft. A node's pencil opens its editor beside the list, the side widening over the Draft
 // for it. A chapter's cards (ChapterCards.tsx: its acts, scenes and moments, without their text) open there too. Under the chapters wait the loose scenes:
 // scenes written before they have a chapter, put into one from here.
-export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProps) {
+export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, onEditing }: OutlineTileProps) {
   const assign = useAssigning()!
   const ix = assign.index
   const d = useOutlineDesk(w, ix, onPlot)
@@ -42,6 +45,8 @@ export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProp
   // The chapter whose cards are open beside the list (an editor opened from a card lies over them until it is closed).
   const [cards, setCards] = useState<string | null>(null)
   const [placing, setPlacing] = useState<string | null>(null)
+  // The Grid of the book chosen (D7): it has the Draft's whole room, and an editor or a chapter's cards opened meanwhile lie over it.
+  const [grid, setGrid] = useState(false)
   const naming = useRef<string | null>(null)
   const picked = ix.byId.get(w.pickedId ?? ''), chain = ix.chain(w.pickedId)
   const book = chain.find(n => n.kind === 'book'), chapter = chain.find(n => n.kind === 'chapter')
@@ -51,12 +56,14 @@ export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProp
 
   // ---- the editor, beside the list in the widened side
   const openEditor = (id: string, name = false) => { setEditing(id); if (name) naming.current = id; side?.setWide(side.own + EDITOR_W) }
-  const closeEditor = () => { setEditing(null); side?.setWide(cardsNode && side ? side.own + CARDS_W : null) }
+  const closeEditor = () => { setEditing(null); side?.setWide(cardsNode && side ? side.own + CARDS_W : grid ? 'full' : null) }
   const openCards = (id: string) => { setEditing(null); setCards(id); side?.setWide(side.own + CARDS_W) }
-  const closeCards = () => { setCards(null); if (!editing) side?.setWide(null) }
+  const closeCards = () => { setCards(null); if (!editing) side?.setWide(grid ? 'full' : null) }
+  const openGrid = () => { setEditing(null); setCards(null); setGrid(true); side?.setWide('full') }
+  const closeGrid = () => { setGrid(false); if (!editing && !cards) side?.setWide(null) }
   // The side brought back to its column from its own button, or the node gone: the editor closes.
   const wide = side ? side.wide : undefined
-  useEffect(() => { if (wide === null) { if (editing) setEditing(null); if (cards) setCards(null) } }, [wide]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wide === null) { if (editing) setEditing(null); if (cards) setCards(null); if (grid) setGrid(false) } }, [wide]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (editing && !editingNode) closeEditor() })
   useEffect(() => { if (cards && !cardsNode) closeCards() })
   // A series is chosen from its name among the spines: its settings are its editor.
@@ -65,6 +72,16 @@ export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProp
   // An editor asked for from the Draft (a container's menu: an act, a scene, a moment).
   const asked = edit?.n ?? 0
   useEffect(() => { if (asked && edit && ix.byId.has(edit.id)) openEditor(edit.id) }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
+  // D7, assigning by checkboxes. The Plot is told of the book, arc or chapter being edited here; and while a plotline is edited there, every book,
+  // arc and chapter here has a tick for it.
+  const ticking = editingNode && LINE_LEVELS.includes(editingNode.kind) ? editingNode.id : null
+  useEffect(() => { onEditing?.(ticking) }, [ticking]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onEditing?.(null), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const line = tickLine ? w.plotNodeById.get(tickLine) : undefined
+  const lineName = line ? line.title.trim() || 'this plotline' : ''
+  const tick = (node: OutlineNode, label: string) => (line && LINE_LEVELS.includes(node.kind) && !node.loose
+    ? <TickBox tick={tickOf(ix, line.id, node.id)} label={`${lineName}: relevant to ${label}`} onPress={() => w.tickPlot(line.id, node.id)} />
+    : null)
   // What was just added is named first.
   useEffect(() => {
     const id = naming.current
@@ -136,6 +153,7 @@ export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProp
   const fold = (id: string) => setShut(prev => ({ ...prev, [id]: !prev[id] }))
   const tools = (node: OutlineNode, label: string) => (
     <>
+      {tick(node, label)}
       {node.kind === 'chapter' && <button type="button" className="bkIcon bkPTool" aria-pressed={cards === node.id} aria-label={`The cards of ${label}`} title="Its cards: its acts, scenes and moments" onClick={() => (cards === node.id ? closeCards() : openCards(node.id))}><StackIcon size={13} /></button>}
       <button type="button" className="bkIcon bkPTool" aria-pressed={editing === node.id} aria-label={`Edit ${label}`} title="Edit" onClick={() => (editing === node.id ? closeEditor() : openEditor(node.id))}><PencilIcon size={13} /></button>
       <button type="button" className="bkIcon bkPTool bkGrip" aria-label={`Move ${label}: drag it, or use the up and down keys`} title="Drag to move it" onPointerDown={(e: PointerEvent<HTMLElement>) => drag.start(e, node.id)} onKeyDown={e => gripKey(e, node)}><GripIcon size={12} /></button>
@@ -187,7 +205,7 @@ export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProp
   const status: { status: UnitStatus; byHand: boolean } | null = editingNode ? nodeStatus(facts, editingNode) : null
 
   return (
-    <div className={editingNode || cardsNode ? 'dko dko--editing' : 'dko'} data-outline="" style={side ? ({ '--dko-own': `${side.own}px` } as CSSProperties) : undefined}>
+    <div className={editingNode || cardsNode || (grid && book) ? 'dko dko--editing' : 'dko'} data-outline="" style={side ? ({ '--dko-own': `${side.own}px` } as CSSProperties) : undefined}>
       <div className="dkoList">
         <OutlineSpines
           d={d} desk={{ onLevel: ensureLevel }} onAdded={id => openEditor(id, true)}
@@ -196,9 +214,12 @@ export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProp
         {!book && <p className="bkNote">{books ? 'Choose a book to see its arcs and chapters.' : 'No books yet. Add one when you are ready: what you have written so far can be cut into its chapters.'}</p>}
         {book && (
           <div className="dkoBody" key={book.id}>
+            {line && <p className="dkTickSay" role="status">Where <b>{lineName}</b> is relevant: tick the book, its arcs or its chapters.</p>}
             <div className="dkoHeadRow">
               <button type="button" className="dkoHead bkLab" aria-current={picked?.id === book.id || undefined} title="Show the whole book in the Draft" onClick={() => w.pickOutline(book.id)}>{`Book ${bookNumber} \u00b7 ${bookTitle}`}</button>
               <span className="bkNum dkoWords" title="Words in its chapters">{d.goalOf(book) ? `${nf(d.words(book.id))} / ${nf(d.goalOf(book))}` : nf(d.words(book.id))}</span>
+              {tick(book, bookTitle)}
+              <button type="button" className="bkIcon" aria-pressed={grid} aria-label={`The Grid of ${bookTitle}`} title="The Grid: its chapters down, its plotlines across" onClick={() => (grid ? closeGrid() : openGrid())}><GridViewIcon size={13} /></button>
               <button type="button" className="bkIcon" aria-pressed={editing === book.id} aria-label={`Edit ${bookTitle}`} title="Edit the book" onClick={() => (editing === book.id ? closeEditor() : openEditor(book.id))}><PencilIcon size={13} /></button>
             </div>
             {parts.length > 0 ? <div className="dkoRows" role="list" aria-label="Arcs and chapters">{parts.map(n => row(n, 0))}</div> : <p className="bkSoft">No chapters yet.</p>}
@@ -220,6 +241,7 @@ export default function OutlineTab({ w, onPlot, onSplit, edit }: OutlineTileProp
           </div>
         )}
       </div>
+      {grid && book && !cardsNode && !editingNode && <Grid w={w} ix={ix} book={book} onPlot={onPlot} onClose={closeGrid} />}
       {cardsNode && !editingNode && <ChapterCards key={cardsNode.id} w={w} chapter={cardsNode} name={rowLabel(d, cardsNode)} onPlot={onPlot} onEdit={id => openEditor(id)} onClose={closeCards} />}
       {editingNode && (
         <section

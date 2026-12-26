@@ -13,6 +13,7 @@ import { boxesOf, everyBox, isBox, type Box } from '../../desk/draft/containers'
 import MenuButton, { Menu, MenuRoot, type MenuItem } from '../../desk/draft/DeskMenu'
 import { AssignOffer, SIT_MINUTES, SitClock, secondsLeft, type Sitting } from '../../desk/draft/Sitting'
 import StatusLine from '../../desk/draft/StatusLine'
+import { headPoint, pointActs } from '../../desk/draft/headPoints'
 import { ENTRY_KINDS, ENTRY_NAME, type EntryKind } from '../../desk/plot/addEntry'
 import { useDraftView, useFolds, VIEW_PARTS } from '../../desk/draft/useDraftView'
 import { useTreeKeys } from '../../desk/draft/useTreeKeys'
@@ -24,7 +25,7 @@ import { sentenceRanges } from '../../sentences'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { usedLevels } from '../outline/levels'
-import { chaptersOf, lowestOf, relevantLines, takes } from '../plot/assigning'
+import { chaptersOf, lowestOf, relevantLines, takes, takesPlotpoint } from '../plot/assigning'
 import { dropClass, placeName, useAssigning } from '../plot/assignTool'
 import { nodeLook } from '../plot/plotLook'
 import { underPointer } from '../underPointer'
@@ -467,6 +468,8 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   }, [keys])
   const drag = useBoxDrag(ix, keys, '.bkDraft')
   const acts = useRef<ContainerActs | null>(null)
+  // (What the heads read from the work is made further down: the heads' own actions reach it here.)
+  const headsNow = useRef<ReturnType<typeof useHeads> | null>(null)
   const live = { drag, keys, folds, focusText }
   const liveNow = useRef(live)
   liveNow.current = live
@@ -484,6 +487,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
     grip: (e, id) => liveNow.current.drag.start(e, id),
     dragged: () => liveNow.current.drag.dragged(),
     hint: id => liveNow.current.drag.hint(id),
+    ...pointActs(() => ({ w: now.current.w, ix: now.current.ix, onEdit: now.current.onEdit, named: nodeId => { const { ix: at } = now.current, n = at.byId.get(nodeId), root = n && at.chain(n.id).find(x => x.kind === 'chapter' || x.loose); return n && root ? headsNow.current?.named(n, root.id) ?? [] : [] } })),
   }
 
   // ---- a plotpoint held over a sentence
@@ -570,6 +574,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
 
   // ---- the desk: a container, with what is in it
   const heads = useHeads(w, ix, rows, points, DESK)
+  headsNow.current = heads
   const box = (b: Box, top: boolean, rootId = b.node.id): ReactNode => {
     const n = b.node, leaf = b.kids.length === 0, at = leaf ? b.row.text : null, momentId = at?.momentId ?? null
     const pins = (momentId && marksOf.get(momentId)?.filter(m => m.kind === 'pin' && !m.stale)) || NO_MARKS
@@ -578,7 +583,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       <Container
         key={n.id} node={n} name={names.get(n.id) ?? ''} root={top} leaf={leaf} into={top ? null : parent?.kind ?? null} status={st.status} byHand={st.byHand} words={heads.words(n.id)}
         folded={!top && folds.has(n.id)} chosen={inside && n.id === pickedId} view={dview} drop={dropClass(assign, n.id)} acts={acts.current!}
-        points={(points.get(n.id) ?? NO_POINTS).map(p => ({ id: p.point.id, title: p.title, look: p.look, pin: pins.find(m => m.plotpointId === p.point.id) ?? null }))}
+        points={(points.get(n.id) ?? NO_POINTS).map(p => headPoint(p, pins.find(m => m.plotpointId === p.point.id) ?? null))} takesPoints={takesPlotpoint(ix, n)}
         named={at ? heads.named(n, rootId) : NO_NAMED} where={heads.where(n)}
       >
         {b.loose && rowEl(b.loose, true)}
@@ -651,6 +656,29 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   const fillAt = useRef(-1)
   const nextFill = () => { if (!toFill.length) return; fillAt.current = (fillAt.current + 1) % toFill.length; const { key, m } = toFill[fillAt.current]; bring(key, m.start, m.end) }
 
+  // ---- the desk (D7): a set-up and its payoff. On a mark of one kind the menu has the unpaired marks of the other, anywhere in the project; paired,
+  // it goes to the other and can take the pair apart.
+  const markPlace = (m: DraftMark) => { const n = ix.byId.get(m.momentId), owner = n?.freeDraft ? ix.byId.get(n.parentId ?? '') : n; return owner ? { owner, name: placeName(ix, owner) } : null }
+  const goToMark = (m: DraftMark) => {
+    const row = texts.find(r => r.text!.momentId === m.momentId)
+    if (row) { const key = textKey(row.text!), at = handles.current.get(key)?.drawn('marks').find(r => r.id === m.id) ?? m; bring(key, at.start, at.end); return }
+    const at = markPlace(m)
+    if (at) { w.pickOutline(ix.chain(at.owner.id).find(n => n.kind === 'chapter')?.id ?? at.owner.id); setSaid({ text: `It is in ${at.name}: \u201c${m.snippet.slice(0, 60)}\u201d.` }) }
+  }
+  const pairItems = (mine: DraftMark | undefined): MenuItem[] => {
+    if (!mine) return []
+    const other = mine.kind === 'setup' ? 'payoff' : 'setup', its = mine.kind === 'setup' ? 'Its payoff' : 'Its set-up'
+    const partner = mine.pairId ? marks.list.find(x => x.id === mine.pairId) : undefined
+    const say = (x: DraftMark) => `\u201c${x.snippet.slice(0, 40)}${x.snippet.length > 40 ? '\u2026' : ''}\u201d${markPlace(x) ? `, ${markPlace(x)!.name}` : ''}`
+    if (partner) return [{ rule: true }, { head: true, label: its }, { label: `Go to ${say(partner)}`, onPick: () => goToMark(partner) }, { label: 'Take the pair apart', onPick: () => { void marks.pair(mine.id, '') } }]
+    const free = marks.list.filter(x => x.kind === other && !x.stale && !x.pairId)
+    return [
+      { rule: true }, { head: true, label: `${its}: none yet` },
+      ...(free.length ? free.slice(0, 8).map((x): MenuItem => ({ label: say(x), onPick: () => { void marks.pair(mine.id, x.id) } }))
+        : [{ label: other === 'payoff' ? 'Mark the payoff\u2019s words as Payoff: it is listed here then' : 'Mark the set-up\u2019s words as Set-up: it is listed here then', disabled: true }]),
+    ]
+  }
+
   // ---- the desk: the menu on the words
   const wordsMenu = (m: Words): MenuItem[] => {
     const h = handles.current.get(m.key), row = rowOf(m.key), momentId = row?.text?.momentId ?? null, set = h?.inline(), any = m.end > m.start
@@ -668,6 +696,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       { label: 'Set-up', checked: tag('setup'), disabled: !any && !tag('setup'), onPick: () => tagWords(m, 'setup') }, { label: 'Payoff', checked: tag('payoff'), disabled: !any && !tag('payoff'), onPick: () => tagWords(m, 'payoff') },
       { label: 'Footnote\u2026', disabled: !any, onPick: () => { setPopFirst('footnote'); setPop(m) } },
       { head: true, label: 'A reaction' }, { row: [heart('Like', 1), heart('Love', 2), heart('Dislike', -1), heart('Hate', -2)] },
+      ...pairItems(tags.find(x => x.kind === 'setup' || x.kind === 'payoff')),
       // (Words highlighted that are not an entry's name already, and short enough to be one.)
       ...(onMake && !m.caret && !name && m.text.trim().length > 0 && m.text.length <= 80 && !m.text.includes('\n') ? [{ rule: true }, { head: true, label: 'Make from these words' }, ...ENTRY_KINDS.map((kind): MenuItem => ({ label: ENTRY_NAME[kind], onPick: () => makeFrom(m, kind) }))] : []),
       ...(name ? [{ rule: true }, { label: `Show ${name.title} in the Plot`, onPick: () => onPlot(name.id) }, ...(name.assigned ? [] : [{ label: `Assign ${name.title} to ${(names.get(name.root.id) ?? 'this chapter').toLowerCase()}`, onPick: () => w.assignPlot(name.id, name.root.id) }])] : []),

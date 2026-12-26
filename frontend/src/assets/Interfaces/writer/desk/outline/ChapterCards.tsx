@@ -5,10 +5,12 @@ import { useDraftsHere } from '../../bookcase/draft/DraftsProvider'
 import { chapterRows, rowNames } from '../../bookcase/draft/pages'
 import { usePlotBeside } from '../../bookcase/draft/usePlotBeside'
 import { usedLevels } from '../../bookcase/outline/levels'
+import { takesPlotpoint } from '../../bookcase/plot/assigning'
 import { dropClass, useAssigning } from '../../bookcase/plot/assignTool'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import Container, { AddInto, type ContainerActs } from '../draft/Container'
 import { boxesOf, everyBox, isBox, type Box } from '../draft/containers'
+import { headPoint, pointActs } from '../draft/headPoints'
 import MenuButton, { MenuRoot, type MenuItem } from '../draft/DeskMenu'
 import { useDraftView, useFolds, VIEW_PARTS } from '../draft/useDraftView'
 import { useBoxDrag, useHeads } from '../draft/useHeads'
@@ -54,6 +56,7 @@ export default function ChapterCards({ w, chapter, name, onPlot, onEdit, onClose
   const acts: ContainerActs = {
     patch: (id, change) => w.updateOutlineNode(id, change), fold: id => folds.toggle(id), key: (id, pressed) => { keys.key(id, pressed) }, add: (parentId, kind) => keys.add(parentId, kind),
     down: () => {}, edit: onEdit, openPlot: onPlot, pin: () => {}, unpin: () => {}, showPin: () => {}, grip: drag.start, dragged: drag.dragged, hint: drag.hint,
+    ...pointActs(() => ({ w, ix, onEdit, named: nodeId => { const n = ix.byId.get(nodeId); return n ? heads.named(n, chapter.id) : [] } })),
   }
   const view = { ...dview, text: false }
   const tops = boxesOf(rows), inner = everyBox(tops).filter(b => b.node.id !== chapter.id).map(b => b.node.id)
@@ -63,7 +66,7 @@ export default function ChapterCards({ w, chapter, name, onPlot, onEdit, onClose
       <Container
         key={n.id} node={n} name={names.get(n.id) ?? ''} root={top} leaf={leaf} into={top ? null : parent?.kind ?? null} status={st.status} byHand={st.byHand} words={heads.words(n.id)}
         folded={!top && folds.has(n.id)} view={view} drop={dropClass(assign, n.id)} acts={acts} pins={false}
-        points={(points.get(n.id) ?? []).map(p => ({ id: p.point.id, title: p.title, look: p.look, pin: null }))} named={leaf ? heads.named(n, chapter.id) : []} where={heads.where(n)}
+        points={(points.get(n.id) ?? []).map(p => headPoint(p, null))} takesPoints={takesPlotpoint(ix, n)} named={leaf ? heads.named(n, chapter.id) : []} where={heads.where(n)}
       >
         {b.kids.map(k => box(k, false))}
         {top && <AddInto parentId={n.id} kinds={['act', 'scene', 'moment']} acts={acts} />}

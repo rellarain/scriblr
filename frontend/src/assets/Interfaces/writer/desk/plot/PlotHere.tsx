@@ -12,7 +12,7 @@ import { nodeLook } from '../../bookcase/plot/plotLook'
 // The top of the desk's Plot tab (D6): what of the plot is here, where the writing is. The plotlines assigned to the chapter chosen (or to the book,
 // or whatever the Outline has chosen), then the entries named in its text that are not assigned to it, drawn as the tree draws what does not touch the
 // place chosen: in outline. A press opens an entry's short card under its row.
-export default function PlotHere({ w, ix, here, focusedId, allow, card, onPick, onShows }: {
+export default function PlotHere({ w, ix, here, focusedId, allow, card, square, onPick, onShows }: {
   w: WriterWorkspace
   ix: OutlineIndex
   // What the Outline has chosen.
@@ -21,6 +21,8 @@ export default function PlotHere({ w, ix, here, focusedId, allow, card, onPick, 
   // The open node's card may be drawn here (it was not opened from the tree beneath).
   allow: boolean
   card: (node: PlotNode) => ReactNode
+  // What stands at the end of a row (a tick, or how often it is assigned).
+  square?: (node: PlotNode, label: string) => ReactNode
   onPick: (id: string) => void
   // Told whether the open node's card is here, so that the tree does not draw it too.
   onShows: (shows: boolean) => void
@@ -53,7 +55,7 @@ export default function PlotHere({ w, ix, here, focusedId, allow, card, onPick, 
           <button type="button" className="bkPName" aria-current={on || undefined} aria-expanded={on && shows} onClick={() => onPick(n.id)}>{label}</button>
           {apart && <span className="bkPLevel">named, not assigned</span>}
         </div>
-        <AssignSquare node={n} title={label} />
+        {square?.(n, label) ?? <AssignSquare node={n} title={label} />}
       </div>,
       ...(on && shows ? [<div key={`${n.id}:card`}>{card(n)}</div>] : []),
     ]

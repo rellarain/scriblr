@@ -1,8 +1,8 @@
-import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { DraftMark } from '../../../../../api/marksApi'
 import { UNIT_STATUSES, type OutlineNode, type OutlineNodeKind, type UnitStatus } from '../../../../../api/types'
 import { STATUS_NAME } from '../../../../../lib/desk/unitStatus'
-import { ChevronDownIcon, ChevronRightIcon, CloseIcon, GripIcon, PencilIcon, PinIcon, PlusIcon } from '../../../../icons'
+import { ChevronDownIcon, ChevronRightIcon, CloseIcon, GripIcon, PencilIcon, PeopleIcon, PinIcon, PlusIcon } from '../../../../icons'
 import { an, KIND_NAME } from '../../bookcase/outline/levels'
 import UnitStatusMark, { unitStatusLabel } from '../outline/UnitStatusMark'
 import MenuButton, { type MenuItem } from './DeskMenu'
@@ -14,7 +14,8 @@ import type { DraftView } from './useDraftView'
 // the menu of what the keys do.
 
 export type HeadKey = 'after' | 'parent' | 'break' | 'join' | 'up' | 'down' | 'out' | 'in' | 'head' | 'sibling' | 'delete' | 'loose'
-export interface HeadPoint { id: string; title: string; look: CSSProperties; pin: DraftMark | null }
+// (D7: `placementId` is its placing on this node; who knows of it there: the reader, the characters, and which of them when some are picked.)
+export interface HeadPoint { id: string; title: string; look: CSSProperties; pin: DraftMark | null; placementId: string; reader: boolean; characters: boolean; knownBy: string[] }
 export interface HeadNamed { id: string; title: string; look: CSSProperties }
 // What the containers ask of the page, the same for all of them.
 export interface ContainerActs {
@@ -33,11 +34,15 @@ export interface ContainerActs {
   grip: (e: PointerEvent<HTMLElement>, id: string) => void
   dragged: () => boolean
   hint: (id: string) => string
+  // D7 (headPoints.tsx): a plotpoint added from the head, and who knows of one placed there.
+  pointMenu?: (nodeId: string, onNew: (lineId: string, lineTitle: string) => void) => MenuItem[]
+  newPoint?: (nodeId: string, lineId: string, text: string) => void
+  knowsMenu?: (nodeId: string, point: HeadPoint) => MenuItem[]
 }
 
 const nf = (n: number) => n.toLocaleString('en-US')
 
-export default function Container({ node, name, root = false, leaf, into, status, byHand, words, folded, chosen = false, view, points, named, where, drop = '', pins = true, acts, children }: {
+export default function Container({ node, name, root = false, leaf, into, status, byHand, words, folded, chosen = false, view, points, named, where, drop = '', pins = true, takesPoints = false, acts, children }: {
   node: OutlineNode
   // "Scene 2".
   name: string
@@ -61,10 +66,15 @@ export default function Container({ node, name, root = false, leaf, into, status
   drop?: string
   // Whether a plotpoint can be pinned to a sentence from here (not on a card: there is no text there).
   pins?: boolean
+  // A plotpoint can be placed on it: a chapter, or the lowest level under one.
+  takesPoints?: boolean
   acts: ContainerActs
   children?: ReactNode
 }) {
   const id = node.id, kind = node.kind, title = node.title.trim(), label = title ? `${name}: ${title}` : name
+  // A new plotpoint being worded here, once its plotline is picked.
+  const [wording, setWording] = useState<{ lineId: string; line: string; text: string } | null>(null)
+  const adds = takesPoints && !!acts.pointMenu
   const headKey = (e: KeyboardEvent<HTMLInputElement>, last: boolean) => {
     if (e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault()
@@ -108,17 +118,30 @@ export default function Container({ node, name, root = false, leaf, into, status
           <input className="dkcSum" value={node.synopsis} placeholder="A summary, in a line." aria-label={`${name}: summary`} onChange={e => acts.patch(id, { synopsis: e.target.value })} onKeyDown={e => headKey(e, true)} />
         </div>
       )}
-      {shown && view.points && points.length > 0 && (
+      {shown && view.points && (points.length > 0 || adds) && (
         <div className="dkcPart"><span className="dkcKey">Plotpoints</span>
           <span className="dkcChips">{points.map(p => (
-            <span key={p.id} className="dkcPoint bkHued" style={p.look}>
+            <span key={p.id} className={`dkcPoint bkHued${p.reader ? '' : ' dkcPoint--hollow'}`} style={p.look} title={p.reader ? undefined : 'The reader does not know this yet'}>
               <button type="button" className="dkcPointName" title="Show it in the Plot" onClick={() => acts.openPlot(p.id)}>{p.title}</button>
+              {acts.knowsMenu && <MenuButton className="dkcTool" label={`Who knows of ${p.title}`} title={`Who knows: ${p.reader ? 'the reader' : 'not the reader'}, ${p.characters ? (p.knownBy.length ? `${p.knownBy.length} of the characters` : 'the characters') : 'not the characters'}`} items={acts.knowsMenu(id, p)} wide={250}><PeopleIcon size={12} /></MenuButton>}
               {leaf && pins && (p.pin
                 ? <><button type="button" className="dkcTool" aria-label={`${p.title} is pinned to a sentence: show it`} title={`Pinned: \u201c${p.pin.snippet.slice(0, 80)}\u201d. Press to show it`} aria-pressed="true" onClick={() => acts.showPin(id, p.pin!)}><PinIcon size={12} /></button>
                   <button type="button" className="dkcTool" aria-label={`Take the pin of ${p.title} off`} title="Take the pin off" onClick={() => acts.unpin(p.pin!.id)}><CloseIcon size={11} /></button></>
                 : <button type="button" className="dkcTool" aria-label={`Pin ${p.title} to the sentence you are in`} title="Pin it to the sentence you are in" onMouseDown={e => e.preventDefault()} onClick={() => acts.pin(p.id, id)}><PinIcon size={12} /></button>)}
             </span>
-          ))}</span>
+          ))}
+          {wording && (
+            <input
+              className="dkcSum dkcNewPoint" autoFocus value={wording.text} maxLength={200} placeholder={`What happens, in ${wording.line}`} aria-label={`A new plotpoint of ${wording.line}`}
+              onChange={e => setWording({ ...wording, text: e.target.value })} onBlur={() => { if (!wording.text.trim()) setWording(null) }}
+              onKeyDown={e => {
+                if (e.key === 'Enter') { e.preventDefault(); if (wording.text.trim()) acts.newPoint?.(id, wording.lineId, wording.text); setWording(null) }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setWording(null) }
+              }}
+            />
+          )}
+          </span>
+          {adds && !wording && <MenuButton className="dkcTool" label={`Add a plotpoint to ${label}`} title="Add a plotpoint: pick its plotline first" items={acts.pointMenu!(id, (lineId, line) => setWording({ lineId, line, text: '' }))} wide={260}><PlusIcon size={12} /></MenuButton>}
         </div>
       )}
       {shown && view.where && where && (

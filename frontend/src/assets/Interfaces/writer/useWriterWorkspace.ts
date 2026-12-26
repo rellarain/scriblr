@@ -34,7 +34,8 @@ import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, setTimeAnswer, setFieldMany, toggleOption,
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
-import { cycleAwareness, isPlaced, placeValue, placementsOf, unplace } from './plotPlacement'
+import { cycleAwareness, isPlaced, placeValue, placementsOf, setPlacementKnows, unplace } from './plotPlacement'
+import { pressTick } from './desk/plot/ticks'
 import { firstLevelUnder, isLine, levelsInUse, settingLevelHue, shownPlaceHue } from './settingLevels'
 import { nodesFromPreset } from './plotPreset'
 import {
@@ -1261,6 +1262,17 @@ export function useWriterWorkspace() {
   function movePlotValue(id: string, toFieldId: string) {
     commitPlot(moveValue(plotNodesRef.current, id, toFieldId, outlineMap()), true)
   }
+  // The desk (D7): who knows of a placed plotpoint, said by two switches and a pick of characters; and a plotline ticked onto a book, an arc or a
+  // chapter, or off it, with all that is inside (desk/plot/ticks.ts).
+  function setPlotKnows(pointId: string, placementId: string, to: { reader?: boolean; characters?: boolean; knownBy?: string[] }) {
+    const next = setPlacementKnows(plotNodesRef.current, pointId, placementId, to)
+    if (next !== plotNodesRef.current) commitPlot(next, true)
+  }
+  function tickPlot(lineId: string, nodeId: string) {
+    const next = pressTick(outlineNodesRef.current, lineId, nodeId)
+    if (next !== outlineNodesRef.current) commitOutline(next, true)
+  }
+
   // One placement's awareness, stepped to the next (a placement on a moment has one).
   function cyclePlotAwareness(pointId: string, placementId: string) {
     const next = cycleAwareness(plotNodesRef.current, pointId, placementId)
@@ -1423,7 +1435,7 @@ export function useWriterWorkspace() {
     addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, setPlotTimeAnswer, setPlotFieldMany, setPlotTime, setTimelineEras, removePlotAnswer,
     addPlotFieldset, renamePlotFieldset, movePlotFieldset, removePlotFieldset, setPlotFieldSet,
-    addPlotValue, updatePlotValue, removePlotValue, movePlotValue, cyclePlotAwareness,
+    addPlotValue, updatePlotValue, removePlotValue, movePlotValue, cyclePlotAwareness, setPlotKnows, tickPlot,
     assignPlot, unassignPlot, movePlotNode, unplacePlotpoint, highlightedPointId, highlightPlotpoint, plotDragId, setPlotDragId,
   }
 }

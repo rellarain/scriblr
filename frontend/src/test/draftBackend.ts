@@ -39,7 +39,14 @@ export function draftBackend(texts: Record<string, Record<string, string>>, mark
       return made
     }
     const one = /\/marks\/([^/]+)$/.exec(path)
-    if (one && method === 'DELETE') { server.marks = server.marks.filter(m => m.id !== one[1]); return null }
+    if (one && method === 'DELETE') { server.marks = server.marks.filter(m => m.id !== one[1]).map(m => (m.pairId === one[1] ? { ...m, pairId: null } : m)); return null }
+    // (A set-up and its payoff each hold the other's id: a pair made frees whatever either was paired with before, and an empty id takes it apart.)
+    if (one && method === 'PATCH') {
+      const { pairId, resolved, ...rest } = body as { pairId?: string; resolved?: boolean } & Partial<DraftMark>, id = one[1]
+      if (pairId !== undefined) server.marks = server.marks.map(m => (m.id === id ? { ...m, pairId: pairId || null } : pairId && m.id === pairId ? { ...m, pairId: id } : m.pairId === id || (pairId && m.pairId === pairId) ? { ...m, pairId: null } : m))
+      server.marks = server.marks.map(m => (m.id === id ? { ...m, ...rest, ...(resolved !== undefined ? { resolvedAt: resolved ? '2026-01-02T00:00:00Z' : null } : {}) } : m))
+      return server.marks.find(m => m.id === id) ?? null
+    }
     if (path.includes('/analytics')) return { perChapter: [], perBook: [], nodeWordCounts: Object.fromEntries(Object.values(server.texts).flatMap(t => Object.entries(t).map(([m, text]) => [m, text.split(/\s+/).filter(Boolean).length]))) }
     if (path.includes('/flags') || path.includes('/revision-flags')) return []
     return undefined

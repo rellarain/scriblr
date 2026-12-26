@@ -554,7 +554,7 @@ the one project-independent router).
 | `plot` | `/api/projects/{id}/plot` | same shape as outline (`GET`/`PUT ""`, `/history`, `/history/diff`, `/history/{id}`, `/history/{id}/revert`) |
 | `draft` | `/api/projects/{id}/draft/chapter/{chapterId}` | `GET ""` whole chapter · `GET "/moment/{momentId}"` · `PUT "/moment/{momentId}"` upsert (computes word count, records activity delta) · `DELETE "/moment/{momentId}"` (204). A book's free draft is read and written with the book's id as `chapterId`, the project's with its free-draft moment's own id |
 | `drafts` | `/api/projects/{id}/drafts` | `GET "?chapter=&chapter="` several chapters at once · `POST "/arrange"` `{targets: [{chapterId, momentId, pieces}], leftOut}` cuts, joins and moves texts between moments in one change (no word is lost: what is left out must be named, and each chapter keeps a revision first) |
-| `marks` | `/api/projects/{id}/marks` | `GET ""` · `POST ""` `{kind, chapterId, momentId, start, end, text?, value?, plotpointId?}` · `PATCH "/{markId}"` `{text?, value?, published?, resolved?}` · `DELETE "/{markId}"` (204) |
+| `marks` | `/api/projects/{id}/marks` | `GET ""` · `POST ""` `{kind, chapterId, momentId, start, end, text?, value?, plotpointId?}` · `PATCH "/{markId}"` `{text?, value?, published?, resolved?, pairId?}` (`pairId`: a set-up's payoff or a payoff's set-up; each holds the other's id, a pair made frees what either had, empty takes it apart; 422 between any other kinds) · `DELETE "/{markId}"` (204; its partner is freed) |
 | `notes` | `/api/projects/{id}/notes` | `GET ""` / `PUT ""` `{notes}` the Scratchpad's notes, in order |
 | `desk` | `/api/projects/{id}/desk` | `GET ""` · `PATCH ""` `{stoppedAt?: {nodeId, offset} \| null, next?}` the desk's memory of the project (`DeskState`): where the writing stopped and the line left for next time. A change names only what it changes, and is not an edit of the project (`updatedAt` stays, no activity). |
 | `exercises` | `/api/projects/{id}/exercises` | `POST ""` a timed exercise finished: its text kept as a note, the exercise ticked and logged |
@@ -891,6 +891,16 @@ mounted it; it remains in git history.
     `hasTools`). `addEntry.ts` says where an entry goes when no category is chosen (`spotFor`, over `plotlineHome`) and makes it named
     (`makeEntry`; `addCharacter` and `addItem` of the workspace take a name); the Draft's menu on highlighted words uses it too (`onMake`).
     The Setting levels (`settings/SettingLevels.tsx`) are under the Setting element's editor as a desk, and not in the Project tab.
+    Assigning as a desk (D7) is by checkboxes: `desk/plot/ticks.ts` says what a tick is (`tickOf`: on, in part, off, over `assigning.ts`
+    `relevantLines`) and what a press does (`pressTick`; the workspace's `tickPlot` makes it one step of the outline), `TickBox.tsx` draws one.
+    `OpenShelf.tsx` holds what is being edited on each side: the Plot tab tells it the plotline whose editor is open (`onLine`), which the
+    Outline tab ticks its book, arcs and chapters for (`tickLine`); the Outline tab tells it the book, arc or chapter being edited
+    (`onEditing`), which the Plot tab ticks every plotline for (`tickNode`; else a row ends in how often it is assigned). The Grid is
+    `desk/outline/Grid.tsx` (a book's chapters down, its plotlines across), opened from the book's line with the side at the Draft's whole room.
+    `desk/draft/headPoints.tsx` is a head's plotpoints: one added from the head starting with its plotline (`addPoint`, then `assignPlot`), and
+    who knows of one (`setPlotKnows` over `plotPlacement.ts` `setPlacementKnows` and `lib/desk/knows.ts`; `knownBy` holds the plotlines' ids of
+    the characters picked). `desk/plot/KnowsList.tsx` is what a character knows by chapter, in their editor. A set-up and its payoff are
+    paired from the menu on the words (`useMarks.ts` `pair`).
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
   - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,

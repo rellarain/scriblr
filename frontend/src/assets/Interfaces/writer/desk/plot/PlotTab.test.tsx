@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutlineNode, PlotNode } from '../../../../../api/types'
 import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
 import { draftBackend } from '../../../../../test/draftBackend'
@@ -22,7 +22,7 @@ const OUTLINE = [
   outlineNode('b1', 'book', null, 'Low Water'), outlineNode('c1', 'chapter', 'b1', 'The ferry'),
   on(outlineNode('c2', 'chapter', 'b1', 'The vault', 1), { plotlineIds: ['heist'] }), on(outlineNode('t2', 'moment', 'c2', '', -1), { freeDraft: true }),
 ]
-const TEXTS = { c2: { t2: 'They went in at dusk. A fire had been lit below.' } }
+const TEXTS = { c2: { t2: 'They went in at dusk. A fire had been lit below, Mara said.' } }
 const PLOT = [
   plotNode('main', 'category', null, 'Main plots', { customFieldDefs: [{ id: 'f1', name: 'Beats' }] }),
   plotNode('heist', 'plotline', 'main', 'The vault job', { order: 1, body: 'They go in for the key.', keywords: ['rope'] }), plotNode('fire', 'plotline', 'main', 'A fire'),
@@ -34,12 +34,14 @@ const PLOT = [
 let w: WriterWorkspace
 // (In the desk the Draft asks for the texts of the page; here something has to.)
 function Texts() { const drafts = useDraftsHere(); useEffect(() => { drafts.need(['c2']) }, []); return null } // eslint-disable-line react-hooks/exhaustive-deps
-function Harness() {
+// (What the Outline is told: the plotline whose editor is open here.)
+const lined = vi.fn()
+function Harness({ tickNode }: { tickNode: string | null }) {
   w = useWriterWorkspace()
   if (!w.hasOpenProject) return null
-  return <DraftsProvider w={w}><AssignProvider w={w}><Texts /><div className="wr"><div className="bk"><PlotTab w={w} /></div></div></AssignProvider></DraftsProvider>
+  return <DraftsProvider w={w}><AssignProvider w={w}><Texts /><div className="wr"><div className="bk"><PlotTab w={w} tickNode={tickNode} onLine={lined} /></div></div></AssignProvider></DraftsProvider>
 }
-async function open(more: PlotNode[] = []) {
+async function open(more: PlotNode[] = [], tickNode: string | null = null) {
   const draft = draftBackend(TEXTS), posted: Array<{ path: string; body: Record<string, unknown> }> = []
   const cast: Array<Record<string, unknown>> = [], items: Array<Record<string, unknown>> = []
   standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: [...PLOT, ...more] } }, (path, method, init) => {
@@ -55,7 +57,7 @@ async function open(more: PlotNode[] = []) {
     if (path.includes('/maps') || path.includes('/presets')) return []
     return draft.answer(path, method, init)
   })
-  const view = render(<Harness />)
+  const view = render(<Harness tickNode={tickNode} />)
   await waitFor(() => expect(w.projects).toHaveLength(1))
   await act(async () => { await w.openProject('p1') })
   await screen.findByRole('button', { name: 'Main plots' })
@@ -68,7 +70,7 @@ const card = (name: string) => screen.getByRole('group', { name: `${name}: its c
 const menuItem = (name: string | RegExp) => screen.findByRole('menuitem', { name })
 const check = (name: string | RegExp) => screen.findByRole('menuitemcheckbox', { name })
 
-beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); __resetOutlinesForTests(); __resetItemsForTests(); __resetCastForTests() })
+beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); __resetOutlinesForTests(); __resetItemsForTests(); __resetCastForTests(); lined.mockClear() })
 
 describe('here, and the rest of the plot', () => {
   it('shows first the plotlines assigned to the chapter chosen, then the entries named in its text', async () => {
@@ -246,8 +248,77 @@ describe('the View menu', () => {
     await user.click(await check(/^Here first/))
     expect(screen.queryByRole('region', { name: /^Here/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'The rest of the plot' })).toBeNull()
-    // Threads are still here, until the Grid.
-    await user.click(await check(/^Threads/))
-    expect(document.querySelector('.bkPTree')).toBeNull()
+  })
+})
+
+describe('assigning by checkboxes', () => {
+  const tick = (name: string, place: string) => screen.getAllByRole('checkbox', { name: `${name}: relevant to ${place}` })[0]
+  const lines = (id: string) => w.outlineNodes.find(n => n.id === id)?.plotlineIds ?? []
+
+  it('has a tick on every plotline for the chapter whose editor is open in the Outline', async () => {
+    const { user } = await open([], 'c1')
+    expect(screen.getByText(/tick its plotlines/).textContent).toBe('Relevant to Chapter 1: The ferry: tick its plotlines.')
+    expect(tick('The vault job', 'Chapter 1: The ferry').getAttribute('aria-checked')).toBe('false')
+    await user.click(tick('A fire', 'Chapter 1: The ferry'))
+    expect(lines('c1')).toEqual(['fire'])
+    expect(tick('A fire', 'Chapter 1: The ferry').getAttribute('aria-checked')).toBe('true')
+    await user.click(tick('A fire', 'Chapter 1: The ferry'))
+    expect(lines('c1')).toEqual([])
+    // A plotpoint has no tick: it is put on a scene.
+    expect(screen.queryByRole('checkbox', { name: /^The rope is cut/ })).toBeNull()
+  })
+
+  it('ticks a book in part where only some of its chapters are, and a press ticks all of it', async () => {
+    const { user } = await open([], 'b1')
+    expect(tick('The vault job', 'Book: Low Water').getAttribute('aria-checked')).toBe('mixed')
+    expect(tick('A fire', 'Book: Low Water').getAttribute('aria-checked')).toBe('false')
+    await user.click(tick('The vault job', 'Book: Low Water'))
+    expect(tick('The vault job', 'Book: Low Water').getAttribute('aria-checked')).toBe('true')
+    // The book holds it now, and what is inside no longer says it again.
+    expect(lines('b1')).toEqual(['heist'])
+    expect(lines('c2')).toEqual([])
+    await user.click(tick('The vault job', 'Book: Low Water'))
+    expect(lines('b1')).toEqual([])
+    expect(tick('The vault job', 'Book: Low Water').getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('says how often a plotline is assigned otherwise: a press opens its editor, and the Outline is told of it', async () => {
+    const { user } = await open()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    const count = screen.getByRole('button', { name: 'The vault job: assigned to 1 place. Open its editor to tick where' })
+    expect(count.textContent).toBe('1')
+    expect(screen.getByRole('button', { name: 'A fire: assigned to 0 places. Open its editor to tick where' }).textContent).toBe('0')
+    await user.click(count)
+    expect(screen.getByRole('region', { name: 'The vault job: its editor' })).toBeTruthy()
+    await waitFor(() => expect(lined).toHaveBeenLastCalledWith('heist'))
+    await user.click(screen.getByRole('button', { name: 'Close the editor' }))
+    await waitFor(() => expect(lined).toHaveBeenLastCalledWith(null))
+  })
+})
+
+describe('what a character knows', () => {
+  it('is listed by chapter in their editor: what is placed where they are named, or where they are picked', async () => {
+    const more = [
+      plotNode('mara', 'plotline', 'cast', 'Mara'), plotNode('joss', 'plotline', 'cast', 'Joss', { order: 1 }),
+      // Known to everyone named in chapter 2's text (Mara is; Joss is not), and one that only Joss is picked for.
+      plotNode('p3', 'plotpoint', 'heist', 'The key is gone', { fieldId: 'f1', order: 2, placements: [placing('c2', 'front', 'at-key')] }),
+      plotNode('p4', 'plotpoint', 'heist', 'The guard is bought', { fieldId: 'f1', order: 3, placements: [{ ...placing('c1', null, 'at-guard'), readerKnows: false, charactersKnow: true, knownBy: ['joss'] }] }),
+      // The characters do not know this one at all.
+      plotNode('p5', 'plotpoint', 'heist', 'The vault is watched', { fieldId: 'f1', order: 4, placements: [{ ...placing('c2', null, 'at-watch'), readerKnows: true, charactersKnow: false }] }),
+    ]
+    const { user } = await open(more)
+    const knows = async (name: string) => {
+      await user.click(screen.getByRole('button', { name: `${name}: assigned to 0 places. Open its editor to tick where` }))
+      return within(await screen.findByRole('region', { name: `What ${name} knows` }))
+    }
+    const mara = await knows('Mara')
+    await waitFor(() => expect(mara.getByText('Chapter 2: The vault')).toBeTruthy())
+    expect(mara.getAllByRole('listitem').map(li => li.textContent)).toEqual(['The rope is cut The vault job', 'The key is gone The vault job'])
+    const joss = await knows('Joss')
+    expect(joss.getByText('Chapter 1: The ferry')).toBeTruthy()
+    expect(joss.getAllByRole('listitem').map(li => li.textContent)).toEqual(['The guard is bought The vault job'])
+    // A press on one shows it in the Plot.
+    await user.click(joss.getByRole('button', { name: 'The guard is bought' }))
+    expect(w.highlightedPointId).toBe('p4')
   })
 })

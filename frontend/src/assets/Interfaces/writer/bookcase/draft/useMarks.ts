@@ -9,6 +9,8 @@ export interface Marks {
   reload: () => Promise<DraftMark[]>
   add: (mark: NewMark) => Promise<DraftMark | null>
   patch: (id: string, patch: Parameters<typeof patchMark>[2]) => Promise<void>
+  // A set-up and a payoff made a pair (`otherId` empty: taken apart). Both marks change, so the list is read again.
+  pair: (id: string, otherId: string) => Promise<void>
   remove: (id: string) => Promise<void>
 }
 
@@ -45,6 +47,7 @@ export function useMarks(projectId: string | null, after: unknown): Marks {
       if (made) setList(prev => [...prev.filter(m => m.id !== made.id), made])
       return made
     },
+    pair: async (id, otherId) => { const next = await run(pid => patchMark(pid, id, { pairId: otherId }), 'The pair could not be made.'); if (next) await reload() },
     patch: async (id, patch) => { const next = await run(pid => patchMark(pid, id, patch), 'The mark could not be changed.'); if (next) setList(prev => prev.map(m => (m.id === id ? next : m))) },
     remove: async id => { if (await run(async pid => { await deleteMark(pid, id); return true }, 'The mark could not be taken away.')) setList(prev => prev.filter(m => m.id !== id)) },
   }

@@ -30,6 +30,21 @@ class UpdateMarkRequest(BaseModel):
     published: Optional[bool] = None
     # True: done with, now; false: open again.
     resolved: Optional[bool] = None
+    # A set-up's payoff, or a payoff's set-up: the other mark's id. Both marks are told of each other, and whoever either was paired with
+    # before is free again. Empty: the pair is taken apart.
+    pairId: Optional[str] = Field(default=None, max_length=200)
+
+
+def _pair(pf: ProjectFile, mark: DraftMark, other_id: str) -> None:
+    other = _find(pf, other_id) if other_id else None
+    if other is not None and {mark.kind, other.kind} != {"setup", "payoff"}:
+        raise HTTPException(status_code=422, detail="a set-up is paired with a payoff")
+    gone = {mark.id} | ({other.id} if other is not None else set())
+    for m in pf.marks:
+        if m.id in gone or m.pairId in gone:
+            m.pairId = None
+    if other is not None:
+        mark.pairId, other.pairId = other.id, mark.id
 
 
 def _find(pf: ProjectFile, mark_id: str) -> DraftMark:
@@ -92,6 +107,8 @@ def update_mark(project_id: str, mark_id: str, body: UpdateMarkRequest, root: Pa
         elif body.resolved is False and mark.resolvedAt is not None:
             mark.resolvedAt = None
             revision_flags.settle(pf, mark)  # it did not follow the text while it was resolved
+        if body.pairId is not None:
+            _pair(pf, mark, body.pairId)
         result.append(mark)
 
     store.mutate(root, project_id, _do)
@@ -103,5 +120,9 @@ def delete_mark(project_id: str, mark_id: str, root: Path = Depends(get_storage_
     def _do(pf: ProjectFile) -> None:
         _find(pf, mark_id)
         pf.marks = [m for m in pf.marks if m.id != mark_id]
+        # (What it was paired with is on its own again.)
+        for m in pf.marks:
+            if m.pairId == mark_id:
+                m.pairId = None
 
     store.mutate(root, project_id, _do)

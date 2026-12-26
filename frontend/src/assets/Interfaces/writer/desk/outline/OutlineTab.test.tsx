@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OutlineNode } from '../../../../../api/types'
+import type { OutlineNode, PlotNode } from '../../../../../api/types'
 import { __resetSettingsForTests } from '../../../../../settings/settingsStore'
-import { outlineNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
+import { outlineNode, placing, plotNode, projectIndex, standInBackend } from '../../../../../test/workspaceBackend'
 import { OutlineIcon } from '../../../../icons'
 import { AssignProvider } from '../../bookcase/plot/assignTool'
 import { useWriterWorkspace, type WriterWorkspace } from '../../useWriterWorkspace'
@@ -23,8 +23,20 @@ const OUTLINE = [
   outlineNode('s1', 'scene', 'c2', 'The door'), outlineNode('m1', 'moment', 's1', 'The lock'),
   on(outlineNode('l1', 'scene', 'b1', 'The letter', 5), { loose: true }), on(outlineNode('l2', 'scene', 'b1', '', 6), { loose: true }),
 ]
+// A plot for the ticks and the Grid (D7): two plotlines, and two plotpoints placed on a moment of chapter 2, one of them not known to the reader yet.
+const PLOT = [
+  plotNode('main', 'category', null, 'Main plots', { customFieldDefs: [{ id: 'f1', name: 'Beats' }] }),
+  plotNode('heist', 'plotline', 'main', 'The vault job'), plotNode('fire', 'plotline', 'main', 'A fire', { order: 1 }),
+  plotNode('p1', 'plotpoint', 'heist', 'The rope is cut', { fieldId: 'f1', placements: [placing('m1')] }),
+  plotNode('p2', 'plotpoint', 'heist', 'The alarm rings', { fieldId: 'f1', order: 1, placements: [{ ...placing('m1', null, 'at-alarm'), readerKnows: false, charactersKnow: true }] }),
+]
+// The vault job is assigned to chapter 2, A fire to the second arc.
+const ASSIGNED = OUTLINE.map(n => (n.id === 'c2' ? on(n, { plotlineIds: ['heist'] }) : n.id === 'a2' ? on(n, { plotlineIds: ['fire'] }) : n))
 let w: WriterWorkspace
 const split = vi.fn(() => false)
+// (What the Plot tab gives and takes: the plotline whose editor is open there, and the node whose editor is open here.)
+let tickLine: string | null = null
+const plotted = vi.fn(), edited = vi.fn()
 function Harness() {
   w = useWriterWorkspace()
   const [wide, setWide] = useState<Record<Side, Wide>>({ left: null, right: null })
@@ -33,15 +45,15 @@ function Harness() {
     <AssignProvider w={w}>
       <Desk
         width={1308} height={800} fold={false} active={{ left: 'outline', right: 'plot' }} lw={292} rw={332} wide={wide} drawer={null}
-        tabs={{ left: [{ id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineTab w={w} onPlot={() => {}} onSplit={split} /> }], right: [{ id: 'plot', title: 'Plot', Icon: OutlineIcon, body: () => <p>The plot</p> }] }}
+        tabs={{ left: [{ id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineTab w={w} onPlot={plotted} onSplit={split} tickLine={tickLine} onEditing={edited} /> }], right: [{ id: 'plot', title: 'Plot', Icon: OutlineIcon, body: () => <p>The plot</p> }] }}
         draft={() => <p>The page</p>} onTab={() => {}} onWidth={() => {}} onWide={(side, to) => setWide(a => ({ ...a, [side]: to }))} onDrawer={() => {}}
       />
     </AssignProvider>
   )
 }
-async function open(levels = ['series', 'arc', 'scene', 'moment'], outline = OUTLINE, pick: string | null = 'b1') {
+async function open(levels = ['series', 'arc', 'scene', 'moment'], outline = OUTLINE, pick: string | null = 'b1', plot: PlotNode[] = []) {
   const index = projectIndex('p1', 'First')
-  standInBackend({ p1: { index: { ...index, settings: { ...index.settings, outlineLevels: levels as never } }, outline } }, path => (path.startsWith('/projects/p1/analytics') ? { perChapter: [], perBook: [], nodeWordCounts: { b1: 4200, c1: 1800, c2: 2400, s1: 2400, m1: 2400, l1: 310 } } : undefined))
+  standInBackend({ p1: { index: { ...index, settings: { ...index.settings, outlineLevels: levels as never } }, outline, plot } }, path => (path.startsWith('/projects/p1/analytics') ? { perChapter: [], perBook: [], nodeWordCounts: { b1: 4200, c1: 1800, c2: 2400, s1: 2400, m1: 2400, l1: 310 } } : undefined))
   render(<Harness />)
   await waitFor(() => expect(w.projects).toHaveLength(1))
   await act(async () => { await w.openProject('p1') })
@@ -53,7 +65,7 @@ const node = (id: string) => w.outlineNodes.find(n => n.id === id)!
 const listed = (name: string) => [...within(screen.getByRole('list', { name })).getAllByRole('listitem')].map(li => li.querySelector<HTMLElement>('[data-row]')!.dataset.row)
 const left = () => screen.getByRole('region', { name: 'Project and Outline' })
 
-beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); split.mockClear() })
+beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); split.mockClear(); plotted.mockClear(); edited.mockClear(); tickLine = null })
 
 describe('the desk’s Outline tab', () => {
   it('lists the chosen book’s arcs and chapters, and nothing lower', async () => {
@@ -199,5 +211,97 @@ describe('the desk’s Outline tab', () => {
     await open(['scene'], [], null)
     expect(screen.getByText(/^No books yet\./)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Add a loose scene' })).toBeNull()
+  })
+})
+
+describe('assigning by checkboxes, in the Outline', () => {
+  const tick = (place: string) => screen.getByRole('checkbox', { name: `The vault job: relevant to ${place}` })
+  const state = (place: string) => tick(place).getAttribute('aria-checked')
+  const ALL = ['Low Water', 'Arc 1', 'Chapter 1', 'Chapter 2', 'Arc 2', 'Chapter 3', 'Chapter 4']
+
+  it('has a tick on the book, its arcs and its chapters for the plotline whose editor is open in the Plot', async () => {
+    tickLine = 'heist'
+    const user = await open(undefined, ASSIGNED, 'b1', PLOT)
+    expect(screen.getByText(/is relevant/).textContent).toBe('Where The vault job is relevant: tick the book, its arcs or its chapters.')
+    // It is in chapter 2 only: the arc and the book above are ticked in part.
+    expect(ALL.map(state)).toEqual(['mixed', 'mixed', 'false', 'true', 'false', 'false', 'false'])
+    // (A loose scene is in no chapter yet: nothing to tick.)
+    expect(within(document.querySelector<HTMLElement>('[data-row="l1"]')!).queryByRole('checkbox')).toBeNull()
+    // An arc ticked is ticked with all that is inside; the chapter no longer says it again.
+    await user.click(tick('Arc 1'))
+    expect([node('a1').plotlineIds, node('c2').plotlineIds]).toEqual([['heist'], []])
+    expect(ALL.slice(0, 4).map(state)).toEqual(['mixed', 'true', 'true', 'true'])
+    // One unticked inside: the arc is in part again.
+    await user.click(tick('Chapter 1'))
+    expect(node('c1').plotlineOffIds).toEqual(['heist'])
+    expect(ALL.slice(0, 4).map(state)).toEqual(['mixed', 'mixed', 'false', 'true'])
+    // The whole book.
+    await user.click(tick('Low Water'))
+    expect([node('b1').plotlineIds, node('a1').plotlineIds, node('c1').plotlineOffIds]).toEqual([['heist'], [], []])
+    expect(ALL.map(state)).toEqual(ALL.map(() => 'true'))
+    // And off again, everywhere.
+    await user.click(tick('Low Water'))
+    expect(ALL.map(state)).toEqual(ALL.map(() => 'false'))
+    // One step of Undo brings the ticks back.
+    act(() => { w.history.undo('outline') })
+    expect(ALL.map(state)).toEqual(ALL.map(() => 'true'))
+  })
+
+  it('has no ticks while no plotline is edited, and tells the Plot of the book, arc or chapter edited here', async () => {
+    const user = await open(undefined, ASSIGNED, 'b1', PLOT)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Edit Chapter 2' }))
+    await waitFor(() => expect(edited).toHaveBeenLastCalledWith('c2'))
+    await user.click(screen.getByRole('button', { name: 'Edit Arc 2' }))
+    await waitFor(() => expect(edited).toHaveBeenLastCalledWith('a2'))
+    await user.click(screen.getByRole('button', { name: 'Close the editor' }))
+    await waitFor(() => expect(edited).toHaveBeenLastCalledWith(null))
+  })
+})
+
+describe('the Grid', () => {
+  const grid = () => within(screen.getByRole('region', { name: 'The Grid of Low Water' }))
+  const rowOf = (chapter: string) => within(grid().getByRole('button', { name: chapter }).closest('tr')!)
+
+  it('lays the book out, its chapters down under their arcs and its plotlines across', async () => {
+    const user = await open(undefined, ASSIGNED, 'b1', PLOT)
+    await user.click(screen.getByRole('button', { name: 'The Grid of Low Water' }))
+    // It has the Draft's whole room.
+    expect(parseFloat(left().style.width)).toBeGreaterThan(700)
+    expect([...document.querySelectorAll('.dkGrid thead th')].map(th => th.textContent)).toEqual(['A fire', 'The vault job'])
+    expect([...document.querySelectorAll('.dkGrid tbody tr')].map(tr => tr.querySelector('th')!.textContent)).toEqual(['The way in', '1The ferry', '2The vault', 'The way out', '3After', '4Coda'])
+    // A cell holds the plotpoints placed in the chapter: hollow where the reader does not know yet.
+    expect(rowOf('Chapter 2: The vault').getByRole('button', { name: 'The rope is cut' }).className).not.toContain('hollow')
+    expect(rowOf('Chapter 2: The vault').getByRole('button', { name: 'The alarm rings' }).className).toContain('dkGridPoint--hollow')
+    // Meant to be there with nothing yet: a ring. Not meant: nothing.
+    expect(rowOf('Chapter 3: After').getByRole('img', { name: 'A fire is meant to be here: no plotpoint yet' })).toBeTruthy()
+    expect(rowOf('Chapter 2: The vault').queryByRole('img')).toBeNull()
+    expect(rowOf('Chapter 1: The ferry').queryByRole('img')).toBeNull()
+    expect(document.querySelectorAll('.dkGrid td.dkGridOn')).toHaveLength(2)
+    // A chapter unfolds to its scenes.
+    await user.click(grid().getByRole('button', { name: 'Unfold chapter 2' }))
+    expect(within(grid().getByRole('button', { name: 'The door' }).closest('tr')!).getByRole('button', { name: 'The alarm rings' })).toBeTruthy()
+    await user.click(grid().getByRole('button', { name: 'Fold chapter 2' }))
+    expect(grid().queryByRole('button', { name: 'The door' })).toBeNull()
+    // A plotline's name, or a plotpoint, shows it in the Plot; a chapter's name shows it in the Draft.
+    await user.click(grid().getByRole('button', { name: 'The vault job' }))
+    expect(plotted).toHaveBeenLastCalledWith('heist')
+    await user.click(grid().getByRole('button', { name: 'The alarm rings' }))
+    expect(plotted).toHaveBeenLastCalledWith('p2')
+    await user.click(grid().getByRole('button', { name: 'Chapter 3: After' }))
+    expect(w.pickedId).toBe('c3')
+    // An editor opened meanwhile lies over it, and it is there again after.
+    await user.click(screen.getByRole('button', { name: 'Edit Chapter 2' }))
+    expect(screen.queryByRole('region', { name: 'The Grid of Low Water' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Close the editor' }))
+    await user.click(grid().getByRole('button', { name: 'Close the Grid' }))
+    expect(screen.queryByRole('region', { name: 'The Grid of Low Water' })).toBeNull()
+    expect(parseFloat(left().style.width)).toBe(292)
+  })
+
+  it('says so while nothing is assigned in the book', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('button', { name: 'The Grid of Low Water' }))
+    expect(grid().getByText(/No plotline is assigned in this book yet/)).toBeTruthy()
   })
 })

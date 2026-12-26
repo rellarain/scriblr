@@ -1,4 +1,5 @@
 import type { Awareness, OutlineNode, PlotNode, PlotPlacement } from '../../../api/types'
+import { setKnows } from '../../../lib/desk/knows'
 import { DEFAULT_AWARENESS, awarenessNext } from './awareness'
 import { levelOfTarget, type PlacedPoint } from './plotTree'
 
@@ -104,6 +105,18 @@ export function cycleAwareness(nodes: PlotNode[], pointId: string, placementId: 
     if (!placement?.awareness) return point
     const awareness = awarenessNext(placement.awareness)
     return { ...point, placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, awareness } : p)) }
+  })
+}
+
+// Who knows of a placed plotpoint (the desk, D7; lib/desk/knows.ts): a switch set, or the characters who know picked (their plotlines' ids).
+export function setPlacementKnows(nodes: PlotNode[], pointId: string, placementId: string, to: { reader?: boolean; characters?: boolean; knownBy?: string[] }): PlotNode[] {
+  return changePoint(nodes, pointId, point => {
+    if (!placementsOf(point).some(p => p.id === placementId)) return point
+    return { ...point, placements: placementsOf(point).map(p => {
+      if (p.id !== placementId) return p
+      const next = setKnows(p, { ...(to.reader !== undefined ? { reader: to.reader } : {}), ...(to.characters !== undefined ? { characters: to.characters } : {}) })
+      return to.knownBy && next.charactersKnow ? { ...next, knownBy: to.knownBy } : next
+    }) }
   })
 }
 
