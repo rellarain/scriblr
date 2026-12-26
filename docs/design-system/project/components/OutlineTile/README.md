@@ -1,18 +1,30 @@
-# Outline: spines, rows and their forms
+# The Outline tab
 
-The Outline tile carries the books as spines along its top. A book chosen opens **the book outline** under them: rows for its arcs and chapters. A chapter chosen narrows it and opens **the chapter outline** beside it: rows for its acts, scenes and moments. In a narrow tile the chapter outline is under the book's, each scrolling on its own; narrower still, a row's numbers and tools go under its name. The tile is the same at every size: every row opens to change it.
+The left section's second tab: the structure and order the story is delivered in. It goes between books and chapters only; a chapter's acts, scenes and moments are in the [Draft](../DraftPage/README.md), as containers.
 
-Code: `writer/bookcase/outline/`: `OutlineTile.tsx`, `OutlineSpines.tsx`, `OutlineRow.tsx`, `NodeForm.tsx`, `chapterStatus.ts`, `settingsUp.ts`, `levels.ts`, `StatusMark.tsx`, `outline.scss`; `lib/wordGoals.ts`.
+Code: `writer/desk/outline/`: `OutlineTab.tsx`, `ChapterCards.tsx`, `Grid.tsx`, `deskStatus.ts`, `UnitStatusMark.tsx`, `outlineTab.scss`; `writer/desk/guides/` (the guide's picker and markers); `bookcase/outline/`: `OutlineSpines.tsx`, `NodeForm.tsx`, `useOutlineDesk.ts`; `lib/wordGoals.ts`, `lib/desk/unitStatus.ts`, `lib/desk/guides.ts`.
 
 ## The spines `.bkStrip`
 
 A series is a divider with its name down its side; its settings open beside it. A book is its [spine](../Shelf/README.md), as wide as its goal, and its cover when it is chosen. They are put in order by dragging or with the arrow keys, also into and out of a series. + Series and + Book are at the end.
 
-## A row `.bkORow`
+## The list `.dkoList`
 
-One line: the fold, *Chapter 4* and its working title, its status ring, its words and goal, **+** for what can go in it, and its grip. Plotpoints assigned to it are chips under it. A row opens to its form where it stands (`.bkForm`).
+Under the spines, the chosen book: its name (it shows the whole book in the Draft), its words and goal, the **Grid** button and its editor's pencil; then its arcs as rows that fold, and its chapters.
 
-**The status ring** fills as a chapter comes along: *idea, outlined, drafted, revised*. It is worked out (a plotpoint or a lower level; its word goal reached; every revision on it resolved since), or said by hand until that is cleared.
+- **A chapter's row** `.dkoRow`: its status mark, its number and title, a flag when it has an open note, its words, the cards button, the pencil and its grip. The row chosen has the accent at its left.
+- **The status mark** (`UnitStatusMark`) is the desk's five: *empty, sketched, drafted, revised, done*. It is read from the work (a summary or a plotpoint; words; every note on it resolved), or said by hand in the editor until that is cleared.
+- **Loose scenes** `.dkoLoose`: scenes written before they have a chapter, each with a button that puts it into one.
+- **The guide** `.dkGuidePick`: one structure guide for the project, chosen under the book's name. Its beats are **markers** above the chapters they fall in (`.dkBeat`: a small label on a wash with an edge at its left; a stretch is underlined as well), by share of the book's words. They are only to look at.
+- **Ticks**: while a plotline's editor is open in the Plot, every book, arc and chapter here has a checkbox for where it is relevant (`TickBox`: on, in part, off).
+
+## Beside the list
+
+The section widens over the Draft for one of three things, the list staying at its left:
+
+- **A node's editor** `.dkoPane`: the form below, with the status and, for a book, an arc or a chapter, the Plot tab turned into ticks for the plotlines relevant to it.
+- **A chapter's cards** `.dkCards`: its acts, scenes and moments as stacked and nested cards, one chapter at a time. A card is the container's head, the same as in the Draft, with no text.
+- **The Grid** `.dkGrid`: the book's chapters down (a row unfolds to its scenes), its plotlines across. A cell where a plotline is intended has a ring (`.dkGridMeant`) until a plotpoint is there; a plotpoint the reader does not know is hollow. The guide has a column of its own.
 
 ## The form
 
@@ -26,13 +38,10 @@ The working title; the colour (series to chapters); the description (a chapter a
 
 ## Levels
 
-Series, arcs, acts, scenes and moments are switched on in Project settings. Only those in use are offered by a **+**. Adding a first lower level under something that is written in asks where to cut its text.
-
-## Timeline
-
-The view buttons over the tile (*Shelf*, *Timeline*) switch to the chapters as they happen (`shelf/TimelineTile.tsx`: story or reading order, a lane a book, flashbacks marked). Beside them, in the Timeline view, **The Timeline element** (the calendar icon) opens the Plot's Timeline on its lanes, where everything with a time is (ST10); its Scenes lane links back here.
+Series, arcs, acts, scenes and moments are switched on where they are first used; the Project tab's Levels lists them and switches one off. Adding a first lower level under something written offers to cut its text into it (the splitter).
 
 ## Don't
 
-- Don't edit the text of a scene here, or the outline in the Draft.
+- Don't list acts, scenes or moments here: they are the Draft's containers, and a chapter's cards.
+- Don't make a guide's marker something to press or to fill.
 - Don't show a setting that comes from below as if it could be changed: it has no X, and its tooltip says where it is from.

@@ -1,27 +1,35 @@
-# Plot: the tree, the node and the square
+# The Plot and Notes tabs
 
-The Plot tile is the plot tree on the left and the chosen node, open to change, on the right; in a narrow tile the node is under the tree, each scrolling on its own. It is the same at every size: there is no mini or max.
+The right section. **Plot** is how the story's content is organised: the plot tree, with what matters to the chapter being written first. **Notes** is every note of the project in one list.
 
-Code: `writer/bookcase/plot/`: `PlotTile.tsx`, `PlotTree.tsx`, `NodePane.tsx`, `assignTool.tsx`, `assigning.ts` (the rules), `Threads.tsx`, `plot.scss`; the node's fields are the Writer's own editors (`writer/FieldBlocks.tsx`, `PlotChipField.tsx`).
+Code: `writer/desk/plot/`: `PlotTab.tsx`, `PlotHere.tsx`, `ShortCard.tsx`, `addEntry.ts`, `ticks.ts`, `TickBox.tsx`, `KnowsList.tsx`, `plotTab.scss`; `writer/desk/notes/`: `NotesTab.tsx`, `notes.ts`, `usePasses.ts`, `notesTab.scss`; `bookcase/plot/`: `PlotTree.tsx`, `NodePane.tsx`, `assigning.ts` (the rules), `plot.scss`; the node's fields in `writer/` (`FieldBlocks.tsx` and the rest).
 
 ## The tree `.bkTree`
 
 The writer's own categories come first, in a part with no name that never folds; the six elements (Character, Items, Setting, Style, Conflict, Theme) are under them, or over them by the swap button. Each element keeps the levels of the plot under it: its categories (the admin's, locked, then the writer's own), their subcategories, clusters and plotlines. An element's **+** adds a category of the writer's own to it. **Setting** is a tree of **places** instead (ST3, [setting-timeline-v1.md](../../../../requirements/setting-timeline-v1.md)): its top places stand where another element's categories do, each place's row shows its **level** after its name (`.bkPLevel`: *Continental*, *Local* ...), takes the assign square as a plotline does, and holds the places in it and its plotpoints; Setting's **+** adds a top place, a place's **+** a place in it or a plotpoint. A place's colour is its own hue, else its parent place's, else its level's, at the quietest tier for a top place, the middle one inside it and the loudest deeper down, with a stripe for each place above it (the last three). A character's, an item's or a place's plotline that sits on an admin's category or subcategory with the admin's lower levels under it says so (`.bkPSay`) until it is dragged into one of them or kept there. A row is its node's colour with a stripe for each level above it, its **+** (what can go under it), its grip, and, on a plotline or a plotpoint, its square.
 
-Above the tree: search, + Category, + Preset, *All / Assigned / Not assigned*, then switches for what matters here only, descriptions, keywords and links, plotpoints, and the order; and a dot for each level that folds it.
+Above the tree: search, **+** (an entry named first and filed at the first open spot), and one **View** menu with what the tree shows: all, assigned or not assigned, descriptions, keywords and links, plotpoints.
 
-## The square `.bkSq`
+## Here, and a short card
 
-A plotline's and a plotpoint's square says how many places it is assigned to: a solid edge with a number, a dashed one with 0.
+- **Here** (`PlotHere.tsx`, under the heading `.dkPHead`) comes first: the plotlines assigned to the chapter being written, and the entries named in its text. The rest of the tree is folded beneath.
+- **A short card** (`ShortCard.tsx`) opens under the row chosen: the name, the description, keywords, its plotpoints and its picture, with **Edit**, which widens the section over the Draft for the full editor (the node below).
+- **Made from words**: the Draft's menu on highlighted words makes a character, a place, an item or a plotline from them; it is assigned to that chapter and shown here.
 
-- **Dragged** onto the Outline, a spine or a sentence of the Draft, it assigns the node there. Places that take it are outlined as it passes (`.bkDrop`, `.bkDropOver`).
-- **Pressed**, it turns the alert colour, lights every place it is in (`.bkLit`), and lists them, each with an X, with *Assign to…* for the keyboard.
+## Ticks
 
-Plotlines go on books, arcs and chapters, and reach what is inside them; a lower node can switch one off. Plotpoints go on a chapter or its lowest used level, and follow when a level is added or taken away.
+Assigning is by checkboxes, both ways (`TickBox`: on, in part, off). With a plotline's editor open, the Outline tab has a tick on every book, arc and chapter for where it is relevant. With a book's, arc's or chapter's editor open in the Outline, the plotlines here have a tick for it. A book ticked ticks what is inside; one unticked below shows it in part.
 
-## Threads `.bkThreads`
+Plotlines go on books, arcs and chapters, and reach what is inside them; a lower node can switch one off. Plotpoints go on a chapter or its lowest used level, added from a container's head in the Draft.
 
-The tile can show the plotlines as rows across the chosen book's chapters, a dot for each plotpoint. Two or more chapters in a row without one, after the first, are hatched as quiet. With an element chosen it is that element's grid, so *Character* is the cast by chapter. **Setting** (ST10) is its places by chapter (`.bkThreads--places`, `placeThreads.ts`): a row for each place in the order of the tree, indented by its depth, with a chevron; in a chapter a **square** (`.bkSet`, it opens the scene) where a scene there is set at the place, a **line** where the place is assigned (`td.bkOn`, the thread line at full strength; elsewhere none), a **dot** for each of its plotpoints. **Down to** (`.bkThreadsLevel`, a select of the levels its places are at) shows the places to that level, a top place always; a row whose places are folded away, by the level or its chevron, counts how many of them are in each chapter (`.bkInside`, *+2* on the wash). Each row ends *In 3 of 12 chapters* or *Not in this book yet*.
+## Notes `.dkNotes`
+
+- **A box to jot in** at the top: a line, Enter. It is a Review on the whole project, and can be made into something else.
+- **Passes** `.dkNPasses`: a chip for each, with how many of its scenes are done. A pass is a named filter with a done mark for each scene.
+- **The filter**: phase (All, Draft, Outline, Plot, Project), flag type, where, Resolved.
+- **A note** `.dkNote` is four things: its flag type (a menu: review, add, remove, merge, change, simplify, expand), its phase, where it is (a button that opens it there), and a message that may be empty. A tick resolves it; the bin deletes it, with *Put it back*.
+- **To fill**: every placeholder still in the text, with its words and where it is.
+- **Reactions** are four hearts (`FourHeartIcon`): like an outline, love filled, dislike an outline with one line down its centre, hate filled and split down its centre.
 
 ## The node
 
@@ -68,11 +76,10 @@ Code: `writer/timeline/` (`LanesView.tsx`, `lanes.ts`, `timelineItems.ts`, `Mome
 - **Eras**: in their row a band of the era's **accent colour** with the accent's ink (`.tlEra`, its name bold, ellipsed; 6px ends that drag, `.tlEdge`, the resize cursor), and down every lane a wash of it (`.tlBand`, 16%, its edges 55%). A drag draws one (a dashed ghost while it goes, `.tlEra--ghost`), then its name field takes the cursor. Under the lanes, **Eras** in time order (`.tlEraRow` on the inner fill): a colour slider (`.tlHue`), the name, its start *to* its end in the selector (*Still* when it has none) and a delete.
 - **A moment** (`.tlMoment` on the inner fill): *A moment* in small capitals over its id written out (`.tlMomentTitle`, 15px bold), chevrons to the moment before and after, and what is at it (`.tlMomentList`: the kind in small capitals, 104px, then its words as a link-like button). Under the lanes once a dot is chosen, and alone on its tab.
 - **The tree**: under the Timeline's row (folded until asked for) its moments, by calendar when there are several, then by year and month (`.bkPRow--time` on the inner fill, bold, folded at first), each moment (`.bkPRow--moment`, small) with how many things are at it.
-- **The Outline's link**: the Outline's Timeline view has **The Timeline element** (the calendar icon, `.bkTimelineLink`) at the right of its view buttons.
 
-## Awareness
+## Who knows
 
-On a plotpoint at the lowest level in use, an eye says who knows of it there: *Front-stage* (the audience and the characters), *Back-stage* (the audience only), *Mid-stage* (the characters only) or *Off-stage* (neither) (`AwarenessEye.tsx`, `awareness.ts`); a press goes to the next. A whole chapter has none.
+A placed plotpoint has two switches, *the reader knows* and *the characters know*, and a pick of **which characters**, from those named in the scene. One the reader does not know is drawn hollow (`.dkcPoint--hollow`, `.dkGridPoint--hollow`: its edge in the ink, no fill). A character's editor lists what they know, chapter by chapter (`KnowsList`).
 
 ## Tokens
 
@@ -82,6 +89,7 @@ A category, a subcategory and a cluster are the level fill of their hue at the t
 
 - Don't show a plotline that does not matter to the chosen chapter in colour: it is drawn without it.
 - Don't put a plotpoint on a book or an arc: it has no place in the text there.
-- Don't give a node a window: it is beside the tree, or under it when the tile is narrow.
+- Don't give a node a window: its short card is under its row, and its editor widens the section.
+- Don't ask for a category before an entry can be made: it is named first and filed after.
 - Don't open a map in Editable: a place's map always opens to be read.
 - Don't make a shape that is not a place answer the pointer when the map is read: only places have popups.
