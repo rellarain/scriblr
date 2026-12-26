@@ -1,0 +1,49 @@
+// The desk's Plot tab (desk/plot/): one line of tools, Here, the rest of the plot, a short card under the open row, and the node's editor beside the list
+// in the widened side. On the shelf's own fills, as the Plot tile is (bookcase/plot/plot.scss, whose rows and node it draws).
+
+.wr .bk {
+  .dkPlot { position: relative; min-width: 0; }
+  .dkPlot--editing { display: grid; grid-template-rows: minmax(0, 1fr); }
+  .dkPList { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .dkPTools { flex: 0 0 auto; flex-wrap: nowrap; padding: 8px 10px 6px; .bkFind { flex: 1 1 100px; min-width: 0; input { min-width: 0; width: 100%; } } .bkBtn { flex: 0 0 auto; } .wrPresetPickerRoot { position: static; width: 0; } .wrPresetPicker { left: 8px; right: 8px; top: 44px; width: auto; } }
+  .dkPScroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 10px 12px; animation: bkIn 0.18s both; }
+  // A heading of the tab: Here (with where that is), and the rest of the plot, which folds.
+  .dkPHead {
+    display: flex; align-items: baseline; gap: 6px; margin: 6px 0 2px;
+    > span { font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 0.92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    > button { display: inline-flex; align-items: center; gap: 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; &:hover { text-decoration: underline; } }
+  }
+  .dkPHere { display: flex; flex-direction: column; min-width: 0; }
+
+  // What is being added: its name first.
+  .dkPAdd {
+    flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; margin: 0 10px 6px; padding: 8px; background: var(--bk-card); box-shadow: inset 3px 0 0 var(--bk-ring); animation: bkIn 0.15s both;
+    input { flex: 1 1 auto; min-width: 0; }
+    p { margin: 0; font-size: var(--text-small); line-height: 16px; }
+  }
+
+  // A node's short card, under its own row: on the shelf's card fill, with the node's colour down its left edge.
+  .dkPCard {
+    display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-bottom: 4px; padding: 8px 8px 8px 11px; color: var(--on-accent); background: var(--bk-card);
+    box-shadow: inset 3px 0 0 var(--c, var(--bk-ring)); animation: bkIn 0.15s both;
+    input, textarea { width: 100%; }
+    .bkSerif { margin: 0; }
+    .bkBtn { min-height: 26px; padding: 0 9px; }
+  }
+  .dkPCardIn { font-size: var(--text-small); line-height: 16px; overflow-wrap: anywhere; }
+  .dkPCardTop { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+  .dkPCardText { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .dkPArt { flex: 0 0 52px; width: 52px; height: 52px; &--map { flex-basis: 44px; width: 44px; height: 44px; path { fill: color-mix(in srgb, currentColor 22%, transparent); stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; } } }
+  .dkPPoints { display: flex; flex-direction: column; gap: 2px; }
+  .dkPPoint {
+    display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 3px 2px 8px; font-size: var(--text-small); line-height: 16px; background: var(--bk-inner);
+    > button:first-child { text-align: left; padding: 3px 0; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
+    > .bkSoft { flex: 0 0 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bkSq { width: 22px; height: 22px; }
+  }
+
+  // The node's editor, beside the list.
+  .dkPEdit { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bk-card); animation: bkIn 0.18s both; }
+  .dkPEditBar { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 6px 0 12px; }
+  .dkPEdit > .bkPane { animation: none; }
+}

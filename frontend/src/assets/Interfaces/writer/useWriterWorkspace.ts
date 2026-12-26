@@ -962,10 +962,11 @@ export function useWriterWorkspace() {
 
   // A character made from the Plot (SL5a): the character first (it is the cast's), then its plotline under `parentId`, titled with its name. Undo takes
   // the plotline back; the character stays, and its plotline comes back under Character the next time the plot is read. Returns the plotline's id.
-  async function addCharacter(parentId: string): Promise<string | null> {
+  // (`name`: the desk makes one already named, from a line typed in the Plot tab or from words of the text.)
+  async function addCharacter(parentId: string, name = 'New character'): Promise<string | null> {
     const projectId = activeProjectIdRef.current
     if (!projectId) return null
-    const doc = await createCharacter(projectId, { name: 'New character' })
+    const doc = await createCharacter(projectId, { name: name.trim() || 'New character' })
     notifyCastChanged()
     if (activeProjectIdRef.current !== projectId) return null
     const id = newId('plot')
@@ -979,10 +980,10 @@ export function useWriterWorkspace() {
   }
 
   // An item made from the Plot (SL5b), the same way: the item first, then its plotline under `parentId`. Returns the plotline's id.
-  async function addItem(parentId: string): Promise<string | null> {
+  async function addItem(parentId: string, name = 'New item'): Promise<string | null> {
     const projectId = activeProjectIdRef.current
     if (!projectId) return null
-    const doc = await createItem(projectId, { name: 'New item' })
+    const doc = await createItem(projectId, { name: name.trim() || 'New item' })
     notifyItemsChanged()
     if (activeProjectIdRef.current !== projectId) return null
     const id = newId('plot')

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import type { PlaceOutline, PlotElement, PlotNode, PlotNodeKind } from '../../../../../api/types'
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, FlagIcon, GripIcon, LinkIcon, ListIcon, PinIcon, PlusIcon, SearchIcon, SortAzIcon, SwapIcon, type IconProps } from '../../../../icons'
 import { PlotLinkChips } from '../../PlotChipField'
@@ -30,10 +30,33 @@ const THING: Partial<Record<PlotElement, string>> = { character: 'character', it
 const LEVELS: Array<[PlotNodeKind, string]> = [['category', 'categories'], ['subcategory', 'subcategories'], ['cluster', 'clusters'], ['place', 'places'], ['plotline', 'plotlines']]
 const DEPTH = 12
 
+// What the tree keeps of how it shows (for the writer; what is folded, for each project). The desk's Plot tab (desk/plot/PlotTab.tsx) has the same
+// switches in its View menu: both read them here, and a change in one is seen by the other.
+export const PLOT_VIEW = {
+  descs: 'scriblr.writer.plotNavDescriptions', keys: 'scriblr.writer.plotNavKeywords', points: 'scriblr.writer.bookcase.plotPoints', shown: 'scriblr.writer.bookcase.plotShown',
+  onlyHere: 'scriblr.writer.bookcase.plotHere', byHand: 'scriblr.writer.bookcase.plotByHand', elementsFirst: 'scriblr.writer.bookcase.plotElementsFirst',
+  folds: (projectId: string | null) => `scriblr.writer.bookcase.plotFolds.${projectId ?? ''}`,
+} as const
+export type PlotShown = Shown
+// The levels that fold whole, and the nodes of one that have something under them to fold.
+export const FOLD_LEVELS = LEVELS
+export function foldable(nodes: readonly PlotNode[], children: Map<string | null, PlotNode[]>, kind: PlotNodeKind, points: boolean): PlotNode[] {
+  const has = (n: PlotNode) => (children.get(n.id) ?? []).some(c => (c.kind === 'plotpoint' ? points && (n.kind === 'plotline' || n.kind === 'place') : n.kind !== 'plotline'))
+  return nodes.filter(n => n.kind === kind && has(n))
+}
+
+// The tree in the desk's Plot tab: its bars are the tab's (the search, Add, the View menu), so it is given what is searched for; the node that is open
+// has its short card under its row; and what is added is asked of the tab, which asks for its name first (true: the tab took it).
+export interface TreeDesk {
+  find: string
+  card?: (node: PlotNode, depth: number) => ReactNode
+  onAdd?: (parent: PlotNode | null, kind: PlotNodeKind, element?: PlotElement) => boolean
+}
+
 // The plot as a tree: the writer's own categories first, in a part without a name, and under them (or above, by the swap button) the six elements, each with
 // its categories (the admin's, then the writer's own), their subcategories, clusters and plotlines. A name opens its node; a plotline's and a plotpoint's square
 // assigns it; the + on a row adds what can go under it (on an element, a category of the writer's own); a row is moved by its grip.
-export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
+export default function PlotTree({ w, ix, here, flagged, onPick, onPoint, desk }: {
   w: WriterWorkspace
   ix: OutlineIndex
   // The outline node chosen: what does not touch it is drawn without its colour, and "Only here" leaves it out.
@@ -44,19 +67,21 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   onPick: (id: string, fresh?: boolean) => void
   // A plotpoint just added to a plotline.
   onPoint: (lineId: string, pointId: string) => void
+  desk?: TreeDesk
 }) {
-  const [find, setFind] = useState('')
+  const [typed, setFind] = useState('')
+  const find = desk ? desk.find : typed
   // A place's row at a glance (ST4): its outline on the map it is in, the places in it, and what is set there.
   const outlines = useOutlines(w.activeProjectId, settingPlaces(w.plotNodes).map(n => `${n.id}:${n.mapId ?? ''}:${n.parentId ?? ''}`).join(','))
   const setAt = useMemo(() => setHere(w.outlineNodes, w.plotNodeById), [w.outlineNodes, w.plotNodeById])
-  const [folded, setFolded] = useStoredState<string[]>(`scriblr.writer.bookcase.plotFolds.${w.activeProjectId ?? ''}`, [])
-  const [descs, setDescs] = useStoredState<boolean>('scriblr.writer.plotNavDescriptions', false)
-  const [keys, setKeys] = useStoredState<boolean>('scriblr.writer.plotNavKeywords', false)
-  const [points, setPoints] = useStoredState<boolean>('scriblr.writer.bookcase.plotPoints', true)
-  const [shown, setShown] = useStoredState<Shown>('scriblr.writer.bookcase.plotShown', 'all')
-  const [onlyHere, setOnlyHere] = useStoredState<boolean>('scriblr.writer.bookcase.plotHere', false)
-  const [byHand, setByHand] = useStoredState<boolean>('scriblr.writer.bookcase.plotByHand', false)
-  const [elementsFirst, setElementsFirst] = useStoredState<boolean>('scriblr.writer.bookcase.plotElementsFirst', false)
+  const [folded, setFolded] = useStoredState<string[]>(PLOT_VIEW.folds(w.activeProjectId), [])
+  const [descs, setDescs] = useStoredState<boolean>(PLOT_VIEW.descs, false)
+  const [keys, setKeys] = useStoredState<boolean>(PLOT_VIEW.keys, false)
+  const [points, setPoints] = useStoredState<boolean>(PLOT_VIEW.points, true)
+  const [shown, setShown] = useStoredState<Shown>(PLOT_VIEW.shown, 'all')
+  const [onlyHere, setOnlyHere] = useStoredState<boolean>(PLOT_VIEW.onlyHere, false)
+  const [byHand, setByHand] = useStoredState<boolean>(PLOT_VIEW.byHand, false)
+  const [elementsFirst, setElementsFirst] = useStoredState<boolean>(PLOT_VIEW.elementsFirst, false)
   // A character's, an item's or a place's plotline put on an admin's category or subcategory with levels under it when it was made, which the writer keeps there.
   // The Timeline's moments (ST10), folded until asked for (they are read from the maps, the cast and the items).
   const [timeRows, setTimeRows] = useStoredState<boolean>('scriblr.writer.bookcase.timelineRows', false)
@@ -126,6 +151,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
     setAdding(null)
     setFailed(false)
     if (parent) setFolded(prev => prev.filter(x => x !== parent.id))
+    if (desk?.onAdd?.(parent, kind)) return
     if (kind === 'plotpoint' && parent) {
       const groups = fieldGroups(parent, byId)
       const first = [...groups.plotline, ...groups.cluster, ...groups.subcategory, ...groups.category, ...groups.element].find(f => !isChoice(f.def) && !isScrapField(f.def))
@@ -229,6 +255,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
           {offers.map(k => <button key={k} type="button" className="bkBtn" onClick={() => add(node, k)}><PlusIcon size={12} /> {(k === 'plotline' ? THING[elementOf(node, byId)] : undefined) ?? k}</button>)}
         </div>,
       ] : []),
+      ...(desk?.card && node.id === focused ? [<Fragment key={`${node.id}:card`}>{desk.card(node, depth)}</Fragment>] : []),
       ...(open ? kids.flatMap(k => row(k, depth + 1)) : []),
     ]
   }
@@ -254,9 +281,10 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
         {byId.has(id) ? <button type="button" className="bkPName bkGrow" aria-current={id === focused || undefined} onClick={() => onPick(id)}>{ELEMENT_LABEL[e]}</button> : <span className="bkPName bkGrow">{ELEMENT_LABEL[e]}</span>}
         {e === 'timeline' ? null : e === 'setting'
           ? <button type="button" className="bkIcon bkPTool" aria-label="Add a place to Setting" title="Add a place" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); add(null, 'place') }}><PlusIcon size={14} /></button>
-          : <button type="button" className="bkIcon bkPTool" aria-label={`Add a category to ${ELEMENT_LABEL[e]}`} title="Add a category of your own" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); onPick(w.addElementCategory(e), true) }}><PlusIcon size={14} /></button>}
+          : <button type="button" className="bkIcon bkPTool" aria-label={`Add a category to ${ELEMENT_LABEL[e]}`} title="Add a category of your own" onClick={() => { setFolded(prev => prev.filter(x => x !== id)); if (!desk?.onAdd?.(null, 'category', e)) onPick(w.addElementCategory(e), true) }}><PlusIcon size={14} /></button>}
         <span className="bkPCount" title={`${lines} ${lines === 1 ? word[0] : word[1]}`}>{lines}</span>
       </div>,
+      ...(desk?.card && id === focused && byId.has(id) ? [<Fragment key={`${id}:card`}>{desk.card(byId.get(id)!, 0)}</Fragment>] : []),
       ...(e === 'timeline' || !shut.has(id) || words !== '' ? list : []),
     ]
   })
@@ -266,6 +294,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
   const hereKind = here ? ix.byId.get(here)?.kind : undefined
   return (
     <div className="bkPTree" data-plottree="">
+      {!desk && <>
       <div className="bkTools">
         <label className="bkFind"><SearchIcon size={14} /><input aria-label="Search the plot" placeholder="Search the plot" value={find} onChange={e => setFind(e.target.value)} /></label>
         <button type="button" className="bkBtn" onClick={() => add(null, 'category')}><PlusIcon size={13} /> Category</button>
@@ -296,12 +325,13 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint }: {
           })}
         </span>
       </div>
+      </>}
       {failed && <p role="alert">It could not be made. Try again.</p>}
       <div ref={rows} className="bkPRows">
         {elementsFirst && elements}
         {elementsFirst && elements.length > 0 && <div className="bkPBreak" />}
         {mine}
-        {mine.length === 0 && !filtering && <p className="bkSoft">No plots of your own yet. Start with a category, or a preset.</p>}
+        {mine.length === 0 && !filtering && <p className="bkSoft">{desk ? 'No plots of your own yet. The plus above adds a plotline, a category to keep some in, or a preset.' : 'No plots of your own yet. Start with a category, or a preset.'}</p>}
         {!elementsFirst && elements.length > 0 && <div className="bkPBreak" />}
         {!elementsFirst && elements}
         {filtering && mine.length === 0 && elements.length === 0 && <p>Nothing matches.</p>}

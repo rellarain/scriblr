@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { DESK } from '../../../../../deskSwitch'
 import { requestTimeline } from '../../../../../schedule/global/openRequest'
 import { CalendarIcon, GanttIcon } from '../../../../icons'
 import { elementNodeId } from '../../plotElements'
@@ -127,7 +128,8 @@ export default function SettingsTile({ w, onGone, onPlot }: {
     <div className="bkSettings bkEdit">
       <Details w={w} />
       <Levels w={w} />
-      <SettingLevels w={w} />
+      {/* (As a desk the Setting levels are the Setting element's, in the Plot tab.) */}
+      {!DESK && <SettingLevels w={w} />}
       <PlanPointer />
       <Formatting w={w} />
       <TimePointer onPlot={onPlot} />

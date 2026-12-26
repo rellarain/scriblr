@@ -16,6 +16,7 @@ vi.mock('../../../../deskSwitch', () => ({ DESK: true }))
 vi.mock('./settings/SettingsTile', () => ({ default: () => null }))
 vi.mock('../desk/outline/OutlineTab', () => ({ default: () => null }))
 vi.mock('./plot/PlotTile', () => ({ default: () => null }))
+vi.mock('../desk/plot/PlotTab', () => ({ default: () => null }))
 vi.mock('./scratch/ScratchTile', () => ({ default: () => null }))
 const EXERCISE = { id: 'ex1', title: 'A cold morning', exercise: { prompt: ' The ferry is late. ', minutes: 25 } }
 vi.mock('../../../../schedule/global/ScheduleTile', () => ({

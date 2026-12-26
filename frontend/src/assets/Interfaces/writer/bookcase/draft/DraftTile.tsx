@@ -13,6 +13,7 @@ import { boxesOf, everyBox, isBox, type Box } from '../../desk/draft/containers'
 import MenuButton, { Menu, MenuRoot, type MenuItem } from '../../desk/draft/DeskMenu'
 import { AssignOffer, SIT_MINUTES, SitClock, secondsLeft, type Sitting } from '../../desk/draft/Sitting'
 import StatusLine from '../../desk/draft/StatusLine'
+import { ENTRY_KINDS, ENTRY_NAME, type EntryKind } from '../../desk/plot/addEntry'
 import { useDraftView, useFolds, VIEW_PARTS } from '../../desk/draft/useDraftView'
 import { useTreeKeys } from '../../desk/draft/useTreeKeys'
 import { useBoxDrag, useHeads } from '../../desk/draft/useHeads'
@@ -70,7 +71,7 @@ interface Said { text: string; undo?: { label: string; run: () => void } }
 // The Draft tile: the text of what the Outline has chosen, on one page. A book has its chapters as headings, a chapter its acts, scenes and moments as rows, and
 // the words are in the lowest of them; before there is a book it is the project's own text. Beside the rows are their plotlines and plotpoints. `ask`: a text to
 // be cut into rows (asked for here, or by the Outline when a level is added to a node already written in).
-export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show, onPlace, onEdit, next, onNext, sitAsk, onSitTaken, onSat }: {
+export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show, onPlace, onEdit, next, onNext, sitAsk, onSitTaken, onSat, onMake }: {
   w: WriterWorkspace
   onPlot: (id: string) => void
   ask: CutAsk | null
@@ -92,6 +93,8 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   sitAsk?: { prompt: string; minutes: number; item: NonNullable<Sitting['item']>; n: number } | null
   onSitTaken?: () => void
   onSat?: (item: NonNullable<Sitting['item']>, kept: boolean) => void
+  // The desk (D6): an entry of the plot made from words of the text, named by them (`chapterId`: the chapter they are in, to which it is assigned).
+  onMake?: (kind: EntryKind, title: string, chapterId: string | null) => Promise<string | null>
 }) {
   const assign = useAssigning()!, ix = assign.index
   const drafts = useDraftsHere(), hold = useDraftsHold()
@@ -665,8 +668,17 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       { label: 'Set-up', checked: tag('setup'), disabled: !any && !tag('setup'), onPick: () => tagWords(m, 'setup') }, { label: 'Payoff', checked: tag('payoff'), disabled: !any && !tag('payoff'), onPick: () => tagWords(m, 'payoff') },
       { label: 'Footnote\u2026', disabled: !any, onPick: () => { setPopFirst('footnote'); setPop(m) } },
       { head: true, label: 'A reaction' }, { row: [heart('Like', 1), heart('Love', 2), heart('Dislike', -1), heart('Hate', -2)] },
+      // (Words highlighted that are not an entry's name already, and short enough to be one.)
+      ...(onMake && !m.caret && !name && m.text.trim().length > 0 && m.text.length <= 80 && !m.text.includes('\n') ? [{ rule: true }, { head: true, label: 'Make from these words' }, ...ENTRY_KINDS.map((kind): MenuItem => ({ label: ENTRY_NAME[kind], onPick: () => makeFrom(m, kind) }))] : []),
       ...(name ? [{ rule: true }, { label: `Show ${name.title} in the Plot`, onPick: () => onPlot(name.id) }, ...(name.assigned ? [] : [{ label: `Assign ${name.title} to ${(names.get(name.root.id) ?? 'this chapter').toLowerCase()}`, onPick: () => w.assignPlot(name.id, name.root.id) }])] : []),
     ]
+  }
+  // Words made an entry of the plot: named by them (without their bold or italic), filed at the first open spot, assigned to the chapter they are in.
+  const makeFrom = (m: Words, kind: EntryKind) => {
+    const title = plain(m.text).replace(/\s+/g, ' ').trim(), row = rowOf(m.key), chapter = row?.node && !row.loose ? ix.chain(row.node.id).find(n => n.kind === 'chapter') : undefined
+    const failed = () => setSaid({ text: 'It could not be made. Try again.' })
+    if (!title || !onMake) return
+    void onMake(kind, title, chapter?.id ?? null).then(id => { if (id) setSaid({ text: `${title} is ${kind === 'item' ? 'an' : 'a'} ${ENTRY_NAME[kind].toLowerCase()} now${chapter ? `, assigned to ${(names.get(chapter.id) ?? 'this chapter').toLowerCase()}` : ''}. It is in the Plot.` }); else failed() }, failed)
   }
   // Right-clicked: the menu, for what is highlighted, or for where the press was.
   const onContext = (e: React.MouseEvent) => {

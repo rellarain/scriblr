@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../../../deskSwitch', () => ({ DESK: true }))
 // (The other tabs of the desk are not what is looked at here.)
 vi.mock('../../bookcase/plot/PlotTile', () => ({ default: () => null }))
+vi.mock('../plot/PlotTab', () => ({ default: () => null }))
 vi.mock('../../bookcase/settings/SettingsTile', () => ({ default: () => null }))
 vi.mock('../../bookcase/scratch/ScratchTile', () => ({ default: () => null }))
 
@@ -80,6 +81,23 @@ function caretIn(el: HTMLElement, words: string) {
   }
   throw new Error(`no "${words}" in the text`)
 }
+// Some words of a text highlighted.
+function selectIn(el: HTMLElement, words: string) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const at = n.textContent?.indexOf(words) ?? -1
+    if (at < 0) continue
+    const range = document.createRange()
+    range.setStart(n, at)
+    range.setEnd(n, at + words.length)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+    act(() => { document.dispatchEvent(new Event('selectionchange')) })
+    return
+  }
+  throw new Error(`no "${words}" in the text`)
+}
 const openMark = (el: HTMLElement, words: string) => { el.focus(); caretIn(el, words); fireEvent.keyDown(el, { key: '.', ctrlKey: true }) }
 
 beforeEach(() => { window.localStorage.clear(); __resetSettingsForTests(); quiet.mockClear(); taken.mockClear(); sat.mockClear() })
@@ -130,6 +148,30 @@ describe('the menu on the words', () => {
     await user.click((await menu()).getByRole('menuitem', { name: /^Footnote/ }))
     const pop = within(await screen.findByRole('dialog', { name: 'Notes on these words' }))
     expect(pop.getByRole('button', { name: /Add footnote/ })).toBeTruthy()
+  })
+})
+
+describe('an entry of the plot made from the words', () => {
+  it('is named by them, filed at the first open spot, assigned to their chapter, and found in the text from then on', async () => {
+    const { user } = await open('c2')
+    const two = await text(/^Scene 2/)
+    two.focus()
+    // With nothing highlighted there is nothing to make one from.
+    await user.click(page().getByRole('button', { name: 'The menu for these words' }))
+    expect((await menu()).queryByText('Make from these words')).toBeNull()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    two.focus()
+    selectIn(two, 'went down')
+    await user.click(page().getByRole('button', { name: 'The menu for these words' }))
+    const m = await menu()
+    expect(['Character', 'Place', 'Item', 'Plotline'].map(name => !!m.getByRole('menuitem', { name }))).toEqual([true, true, true, true])
+    await user.click(m.getByRole('menuitem', { name: 'Plotline' }))
+    await waitFor(() => expect(w.plotNodes.find(n => n.title === 'went down')).toMatchObject({ kind: 'plotline', parentId: 'cast' }))
+    const made = w.plotNodes.find(n => n.title === 'went down')!
+    expect(w.outlineNodes.find(n => n.id === 'c2')?.plotlineIds).toContain(made.id)
+    await waitFor(() => expect(said()).toBe('went down is a plotline now, assigned to chapter 2. It is in the Plot.'))
+    expect(w.focusedPlotNodeId).toBe(made.id)
+    await waitFor(() => expect(marked('bkKnown')).toContain('went down'))
   })
 })
 

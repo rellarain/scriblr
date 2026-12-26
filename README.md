@@ -883,6 +883,14 @@ mounted it; it remains in git history.
     `Sitting` state in the Draft with `SitClock`: it turns Only the page on, can be written to a prompt in a loose scene, and is what a
     writing exercise of the Schedule starts as a desk (`Bookcase.tsx` hands it down as `sitAsk`). Draft only and Hide the counts are
     switches of `useDraftView.ts`; while typing in a sitting the bar and the status line dim (`.bkDraft--typing`).
+    The Plot tab (D6) is `desk/plot/PlotTab.tsx` in place of `PlotTile`: the search, Add and the View menu in one line; `PlotHere.tsx` (the
+    plotlines assigned to what the Outline has chosen, and the entries named in its text, found with `lib/desk/recognise.ts`); and under it
+    `PlotTree` drawn for the desk (its `desk` prop: no bars of its own, searched from outside, the open node's card under its row, an addition
+    asked of the tab). The tree's switches are stored under `PLOT_VIEW`, read by both. `ShortCard.tsx` is a node under its row; its Edit opens
+    `NodePane` beside the list, the side widened through `useDeskSide` (by `EDITOR_W`, or to the Draft's whole room for a node with tools:
+    `hasTools`). `addEntry.ts` says where an entry goes when no category is chosen (`spotFor`, over `plotlineHome`) and makes it named
+    (`makeEntry`; `addCharacter` and `addItem` of the workspace take a name); the Draft's menu on highlighted words uses it too (`onMake`).
+    The Setting levels (`settings/SettingLevels.tsx`) are under the Setting element's editor as a desk, and not in the Project tab.
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
   - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,

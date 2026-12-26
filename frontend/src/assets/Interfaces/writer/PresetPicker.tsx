@@ -12,9 +12,12 @@ export const HIDDEN_PRESET_IDS = new Set(['preset-characters', 'preset-settings'
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; presets: PublishedPresetOut[] }
 
-export function PresetPicker({ onChoose }: {
+export function PresetPicker({ onChoose, ask, bare = false }: {
   // Add this preset to the project; the picker closes.
   onChoose: (preset: PresetContent) => void
+  // The desk: the list is asked for from the Plot tab's Add menu (`ask` goes up each time), and the picker has no button of its own.
+  ask?: number
+  bare?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [load, setLoad] = useState<Load>({ status: 'loading' })
@@ -40,6 +43,8 @@ export function PresetPicker({ onChoose }: {
     request.current += 1
     if (refocus) button.current?.focus()
   }
+
+  useEffect(() => { if (ask) show() }, [ask]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return
@@ -70,12 +75,12 @@ export function PresetPicker({ onChoose }: {
 
   return (
     <div className="wrPresetPickerRoot" ref={root} onKeyDown={onKeyDown}>
-      <button
+      {!bare && <button
         ref={button} type="button" className="wrSmallBtn wrPlotNavAdd" aria-haspopup="menu" aria-expanded={open}
         onClick={() => (open ? close(false) : show())}
       >
         <PlusIcon size={13} /> Preset
-      </button>
+      </button>}
       {open && (
         <div className="wrPresetPicker" role="menu" aria-label="Add a preset">
           <div className="wrPresetPickerHead">Add a preset</div>

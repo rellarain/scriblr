@@ -1,0 +1,89 @@
+import type { PlotNode } from '../../../../../api/types'
+import { ChevronRightIcon, PlusIcon } from '../../../../icons'
+import { CharacterArt } from '../../characters/CharacterArt'
+import { useCast } from '../../characters/castStore'
+import { ELEMENT_LABEL, elementNodeOf, elementOfCategory } from '../../plotElements'
+import { fieldIndex, textOf } from '../../plotFields'
+import { isChoice } from '../../plotKinds'
+import { nodeLabel, plotTrail, shownKeywords } from '../../plotTree'
+import { thumbPath, type useOutlines } from '../../maps/placeOutlines'
+import { isLine as takesLines, placeLevelName } from '../../settingLevels'
+import { AutoTextarea } from '../../shared'
+import type { WriterWorkspace } from '../../useWriterWorkspace'
+import type { OutlineIndex } from '../../bookcase/plot/assigning'
+import { AssignSquare } from '../../bookcase/plot/assignTool'
+import { hasTools, whereSay } from '../../bookcase/plot/NodePane'
+import { nodeLook } from '../../bookcase/plot/plotLook'
+
+const kindOf = (n: PlotNode): string => (n.kind === 'place' ? `${placeLevelName(n)} place` : n.kind === 'element' ? 'Element' : n.characterId ? 'Character' : n.itemId ? 'Item' : `${n.kind[0].toUpperCase()}${n.kind.slice(1)}`)
+
+// A node of the plot as a short card, under its own row in the Plot tab (the Writer as a desk, D6): what it is and where it is filed, its picture, its
+// name and its description (typed here), its keywords, its plotpoints with where each is, and Edit, which opens everything else about it in the
+// widened side. A character's, an item's and a place's name is its own thing's (given in its tools), so it is not typed here.
+export default function ShortCard({ w, ix, node, depth = 0, outlines, onEdit, onAddPoint }: {
+  w: WriterWorkspace
+  ix: OutlineIndex
+  node: PlotNode
+  // How far in its row is, in the tree.
+  depth?: number
+  outlines?: ReturnType<typeof useOutlines>
+  // Its whole editor (`pointId`: with that plotpoint pointed at).
+  onEdit: (pointId?: string) => void
+  onAddPoint: () => void
+}) {
+  const byId = w.plotNodeById
+  const cast = useCast(node.characterId ? w.activeProjectId : null)
+  const them = node.characterId ? cast.cast.find(c => c.id === node.characterId) : undefined
+  const isLine = takesLines(node), isElement = node.kind === 'element', thing = hasTools(node)
+  const label = isElement ? ELEMENT_LABEL[elementOfCategory(node)] : nodeLabel(node)
+  const top = node.kind === 'category' || (node.kind === 'place' && !node.parentId) ? node : plotTrail(node, byId)[0]
+  const element = top && !isElement && elementOfCategory(top) !== 'custom' ? elementNodeOf(top, byId) : undefined
+  // (A character, an item or a place says its element by what it is.)
+  const trail = [...(element && !(thing && isLine) ? [ELEMENT_LABEL[elementOfCategory(element)]] : []), ...plotTrail(node, byId).map(nodeLabel)]
+  const fields = fieldIndex(w.plotNodes)
+  // (An answer to a choice or a short-text field describes its plotline; it is not a beat.)
+  const beats = isLine ? (w.plotChildrenByParentId.get(node.id) ?? []).filter(p => p.kind === 'plotpoint' && !(p.fieldId && isChoice(fields.get(p.fieldId)?.def ?? {}))).sort((a, b) => a.order - b.order) : []
+  const own = shownKeywords(node).own
+  const admin = node.adminBody?.trim()
+  const outline = node.kind === 'place' && node.mapId ? outlines?.ofPlace.get(node.mapId) : undefined
+  const thumb = outline ? thumbPath(outline, 44) : ''
+  return (
+    <div className="dkPCard" role="group" aria-label={`${label}: its card`} data-card={node.id} style={{ ...nodeLook(node, byId, w.projectHue), marginLeft: depth * 12 }}>
+      <span className="dkPCardIn"><b>{kindOf(node)}</b>{trail.length > 0 && <> in {trail.join(' \u203a ')}</>}</span>
+      <div className="dkPCardTop">
+        {them && <CharacterArt portrait={them.portrait} look={them.creatorLook} crop="bust" label={`${label}, portrait`} className="dkPArt" />}
+        {thumb && <svg className="dkPArt dkPArt--map" viewBox="0 0 44 44" role="img" aria-label={`The outline of ${label}`}><path d={thumb} /></svg>}
+        <div className="dkPCardText">
+          {!node.locked && !isElement && !thing && (
+            <input data-kf="" value={node.title} maxLength={200} placeholder={`${node.kind[0].toUpperCase()}${node.kind.slice(1)} title`} aria-label={`Title of ${label}`} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} />
+          )}
+          {admin && !node.locked && <p className="bkSerif">{admin}</p>}
+          {node.locked
+            ? (textOf(node, byId).body.trim() !== '' ? <p className="bkSerif">{textOf(node, byId).body}</p> : <p className="bkSoft">The admin&rsquo;s: it is read, not changed.</p>)
+            : <AutoTextarea className="bkSerif" rows={2} placeholder={admin ? 'Your notes' : 'A description'} value={node.body} aria-label={`Description of ${label}`} onChange={v => w.updatePlotNodeField(node.id, 'body', v)} />}
+        </div>
+      </div>
+      {own.length > 0 && <div className="bkChips"><span className="bkLab">Keywords</span>{own.map(k => <span key={k} className="bkChip">{k}</span>)}</div>}
+      {isLine && (
+        <div className="dkPPoints" role="list" aria-label={`Plotpoints of ${label}`}>
+          {beats.map(p => {
+            const said = textOf(p, byId).title.trim() || 'Untitled'
+            return (
+              <div key={p.id} role="listitem" className={`dkPPoint${p.id === w.highlightedPointId ? ' bkLit' : ''}`} data-point={p.id}>
+                <button type="button" className="bkGrow" title="Open it in the editor" onClick={() => onEdit(p.id)}>{said}</button>
+                <span className="bkSoft">{whereSay(ix, p)}</span>
+                <AssignSquare node={p} title={said} />
+              </div>
+            )
+          })}
+          {beats.length === 0 && <span className="bkSoft">No plotpoints yet.</span>}
+        </div>
+      )}
+      <div className="bkRow">
+        {isLine && !node.locked && <button type="button" className="bkBtn" onClick={onAddPoint}><PlusIcon size={13} /> Plotpoint</button>}
+        <span className="bkGrow" />
+        <button type="button" className="bkBtn bkBtn--main" aria-label={`Edit ${label}`} title="Everything about it, in the widened side" onClick={() => onEdit()}>Edit <ChevronRightIcon size={13} /></button>
+      </div>
+    </div>
+  )
+}

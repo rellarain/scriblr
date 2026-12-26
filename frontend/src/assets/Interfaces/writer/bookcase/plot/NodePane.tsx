@@ -35,6 +35,7 @@ export const isTimeline = (n: PlotNode): boolean => n.kind === 'element' && n.el
 // A node with tools of its own beside its plotpoints: a character's, an item's or a place's plotline, the Setting element's map, or the Timeline's
 // time systems.
 const thingOf = (n: PlotNode): boolean => (takesLines(n) && !!(n.characterId ?? n.itemId ?? n.mapId)) || hasMap(n) || isTimeline(n)
+export const hasTools = thingOf
 // Where a plotpoint or a plotline is, in words.
 export function whereSay(ix: OutlineIndex, node: PlotNode): string {
   const places = placesOf(ix, node)
@@ -43,7 +44,7 @@ export function whereSay(ix: OutlineIndex, node: PlotNode): string {
 
 // A node of the plot: what it is in, its name with its assign square, then everything about it to change. A character's, an item's or a place's tools
 // are in it too, beside its plotpoints.
-export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false, onWide }: {
+export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false, onWide, extra }: {
   w: WriterWorkspace
   ix: OutlineIndex
   node: PlotNode
@@ -53,6 +54,8 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
   // A map shown wide (the tree folded to a strip, ST4), and how to change it.
   wide?: boolean
   onWide?: (wide: boolean) => void
+  // What the desk puts under a node's editor (the Setting element's levels).
+  extra?: ReactNode
 }) {
   const byId = w.plotNodeById
   const [worldTab, setWorldTab] = useStoredState<'tools' | 'beats'>('scriblr.writer.bookcase.worldTab', 'tools')
@@ -89,6 +92,7 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
         ? <PlaceMap w={w} node={node} wide={wide} onWide={v => onWide?.(v)} onPick={onPick} renderEdit={n => <Edit key={n.id} w={w} ix={ix} node={n} ui={ui} thing={thingOf(n)} onPick={onPick} />} />
         : tools ? <div className="wrCharLineTiles bkWorldTools"><WorldConsole w={w} node={node} /></div>
         : <div className="bkEdit"><Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} /></div>}
+      {!tools && !isTimeline(node) && extra}
       {!tools && !isElement && <NodeFlags key={node.id} flags={flags} tree="plot" nodeId={node.id} label={label} />}
     </div>
   )
