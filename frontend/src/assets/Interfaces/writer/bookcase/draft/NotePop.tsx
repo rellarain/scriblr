@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type RefObject } from 'react'
 import type { DraftMark } from '../../../../../api/marksApi'
 import type { FlagType } from '../../../../../api/types'
-import { CheckIcon, CloseIcon, PlusIcon, ReactionHeartIcon, TrashIcon } from '../../../../icons'
+import { CheckIcon, CloseIcon, FourHeartIcon, PlusIcon, REACTION_NAME, ReactionHeartIcon, TrashIcon, type Reaction } from '../../../../icons'
 import { FLAG_HINT, FLAG_TYPES } from '../../review/flagKinds'
 import type { RowPoint } from './DraftRow'
 import type { Passage } from './passages'
@@ -22,7 +22,7 @@ const DESK_KINDS = KINDS.filter(k => k.key !== 'note' && k.key !== 'footnote').c
 const HEARTS = [3, 2, 1, -1, -2, -3]
 const WIDE = 300
 
-export default function NotePop({ at, root, pins, free, here, numbers, first = 'note', desk = false, onPin, onUnpin, onAdd, onResolve, onDelete, onReact, onClose }: {
+export default function NotePop({ at, root, pins, free, here, numbers, first = 'note', desk = false, hearts = false, onPin, onUnpin, onAdd, onResolve, onDelete, onReact, onClose }: {
   at: PoppedWords
   root: RefObject<HTMLElement>
   pins: PinHere[]
@@ -34,6 +34,8 @@ export default function NotePop({ at, root, pins, free, here, numbers, first = '
   first?: AddKind
   // The desk's popup: the seven flag types and a footnote; what is pinned and how the words are liked are in the menu on the words.
   desk?: boolean
+  // In the desk's Read: how the words are liked is said here too, with the desk's four hearts.
+  hearts?: boolean
   onPin: (point: RowPoint) => void
   onUnpin: (markId: string) => void
   onAdd: (kind: AddKind, words: string) => void
@@ -74,6 +76,9 @@ export default function NotePop({ at, root, pins, free, here, numbers, first = '
           const level = Math.abs(v) as 1 | 2 | 3, label = `${v > 0 ? 'Like' : 'Dislike'}, ${level} of 3`
           return <button key={v} type="button" className="bkIcon bkHeart" aria-pressed={reaction?.value === v} aria-label={label} title={label} onClick={() => onReact(reaction?.value === v ? 0 : v)}><ReactionHeartIcon kind={v > 0 ? 'like' : 'dislike'} level={level} size={18} /></button>
         })}
+      </div>}
+      {desk && hearts && <div className="bkChips" role="group" aria-label="How these words are">
+        {([1, 2, -1, -2] as Reaction[]).map(v => { const now = reaction ? Math.sign(reaction.value) * Math.min(2, Math.abs(reaction.value)) : 0; return <button key={v} type="button" className="bkIcon bkHeart" aria-pressed={now === v} aria-label={REACTION_NAME[v]} title={REACTION_NAME[v]} onClick={() => onReact(now === v ? 0 : v)}><FourHeartIcon value={v} size={18} /></button> })}
       </div>}
       <form className="bkStack bkStack--close" onSubmit={e => { e.preventDefault(); add() }}>
         <div className="bkChips" role="group" aria-label={desk ? 'The flag type of the note, or a footnote' : 'What to add'}>{kinds.map(k => <button key={k.key} type="button" className="bkBtn" aria-pressed={kind === k.key} title={k.hint} onClick={() => setKind(k.key)}>{k.label}</button>)}</div>

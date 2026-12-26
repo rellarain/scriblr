@@ -40,7 +40,7 @@ def export(
     scope: Literal["project", "book", "chapter"] = "book",
     target: Optional[str] = Query(default=None, alias="id"),
     fmt: Literal["pdf", "epub", "json"] = Query(default="pdf", alias="format"),
-    pageSize: Literal["6x9", "a5", "letter", "a4"] = "6x9",
+    pageSize: Literal["6x9", "a5", "letter", "a4", "book"] = "6x9",
     titlePage: bool = True,
     contents: bool = True,
     footnotes: bool = True,

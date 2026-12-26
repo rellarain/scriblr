@@ -131,11 +131,11 @@ export default function SettingsTile({ w, onGone, onPlot }: {
       {/* (As a desk the Setting levels are the Setting element's, in the Plot tab.) */}
       {!DESK && <SettingLevels w={w} />}
       <PlanPointer />
-      <Formatting w={w} />
+      {!DESK && <Formatting w={w} />}
       <TimePointer onPlot={onPlot} />
       <Section name="Analytics"><Later>{() => <Analytics w={w} />}</Later></Section>
       <Section name="History"><Later>{() => <HistoryTab w={w} onRestored={() => { void Promise.all([marks.reload(), flags.reload()]); for (const n of w.outlineNodes) if (n.kind === 'chapter' && drafts.current.status(n.id) === 'ready') drafts.current.reload(n.id) }} />}</Later></Section>
-      <Exporting w={w} />
+      {!DESK && <Exporting w={w} />}
       <DeleteProject w={w} onGone={onGone} />
     </div>
   )

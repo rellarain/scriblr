@@ -76,20 +76,23 @@ export default forwardRef<ReadHandle, {
   spoken: Spoken
   onWords: (at: PoppedWords) => void
   onResolve: (p: Passage) => void
-}>(function ReadPage({ rows, look, notes, numbers, found, spoken, onWords, onResolve }, handle) {
+  // The desk's pages (D9): what is gone to is not scrolled to, it is said, and its page is turned to.
+  onReveal?: (el: HTMLElement) => void
+}>(function ReadPage({ rows, look, notes, numbers, found, spoken, onWords, onResolve, onReveal }, handle) {
   const root = useRef<HTMLDivElement>(null)
   const [here, setHere] = useState<{ key: string; start: number } | null>(null)
   const texts = rows.flatMap(r => (r.text ? [r.text] : []))
   const passage = (key: string) => [...(root.current?.querySelectorAll<HTMLElement>('[data-read]') ?? [])].find(el => el.dataset.read === key)
   const sentenceEl = (key: string, start: number) => [...(passage(key)?.querySelectorAll<HTMLElement>('[data-sentence]') ?? [])].filter(s => Number(s.dataset.sentence) <= start).pop() ?? passage(key)
+  const bring = (el: HTMLElement | null | undefined, block: 'center' | 'nearest') => { if (!el) return; if (onReveal) onReveal(el); else el.scrollIntoView?.({ block }) }
   const show = useCallback((key: string, start: number) => {
     const el = sentenceEl(key, start)
-    el?.scrollIntoView?.({ block: 'center' })
+    bring(el, 'center')
     if (el?.dataset.sentence) setHere({ key, start: Number(el.dataset.sentence) })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [onReveal]) // eslint-disable-line react-hooks/exhaustive-deps
   useImperativeHandle(handle, () => ({ show }), [show])
   // What is being read stays in view.
-  useLayoutEffect(() => { if (spoken) sentenceEl(spoken.key, spoken.start)?.scrollIntoView?.({ block: 'nearest' }) }, [spoken]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (spoken) bring(sentenceEl(spoken.key, spoken.start), 'nearest') }, [spoken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = (key: string, start: number, end: number, box: DOMRect) => {
     const body = texts.find(t => t.name === key)?.body ?? ''
@@ -121,7 +124,7 @@ export default forwardRef<ReadHandle, {
     setHere(next)
     const el = sentenceEl(next.key, next.start)
     el?.focus({ preventScroll: true })
-    el?.scrollIntoView?.({ block: 'nearest' })
+    bring(el, 'nearest')
   }
   return (
     <div ref={root} className={`bkSheet bkRead bkRead--${look === 'manuscript' ? 'manuscript' : 'book'}`} role="document" aria-label="The page to read. The up and down keys go through its sentences, Enter opens the notes on one" tabIndex={0}

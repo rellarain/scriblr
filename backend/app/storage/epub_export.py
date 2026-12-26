@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import colorsys
 import io
+import re
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ from datetime import datetime, timezone
 from html import escape
 
 from .export_content import Chapter, ExportDoc
+from .inline_marks import runs
 from .schema import SPACE_EM, PreviewFormat
 
 GENERIC = {"serif": "serif", "sans": "sans-serif", "mono": "monospace"}
@@ -101,18 +103,42 @@ def _cover_svg(title: str, subtitle: str, hue: int | None) -> str:
     )
 
 
-def _chapter_body(chapter: Chapter, footnotes: bool) -> str:
+# A footnote's number, kept through the reading of a paragraph's bold and italic as one character of the private use area for each note.
+_NOTE_BASE = 0xE000
+
+
+def _styled(text: str, footnotes: bool) -> str:
+    """A paragraph's words as XHTML: its bold and italic runs (inline_marks.py) as <strong> and <em>, its footnotes' numbers as links."""
+    out: list[str] = []
+    for run in runs(text):
+        words = _x(run.text)
+        if run.italic:
+            words = f"<em>{words}</em>"
+        if run.bold:
+            words = f"<strong>{words}</strong>"
+        out.append(words)
+
+    def ref(match: re.Match[str]) -> str:
+        n = ord(match.group(0)) - _NOTE_BASE
+        return f'<a class="noteref" epub:type="noteref" href="#note-{n}" id="ref-{n}"><sup>{n}</sup></a>' if footnotes else ""
+
+    return re.sub("[\ue000-\uf8ff]", ref, "".join(out))
+
+
+def _chapter_body(chapter: Chapter, footnotes: bool, head: str = "number-title") -> str:
     heading = f"Chapter {chapter.number}"
-    out = [f'<section epub:type="chapter" aria-label="{_x(heading)}">', f'<h1><span class="kicker">{_x(heading)}</span>{_x(chapter.title)}</h1>']
+    # What the heading says is the page's set-up (the desk's Read): its number and its title, or one of them.
+    kicker = "" if head == "title" and chapter.title else f'<span class="kicker">{_x(heading)}</span>'
+    title = "" if head == "number" else _x(chapter.title)
+    out = [f'<section epub:type="chapter" aria-label="{_x(heading)}">', f"<h1>{kicker}{title}</h1>"]
     for paragraph in chapter.paragraphs:
         parts: list[str] = []
         for sentence, notes in paragraph.sentences:
             words = sentence.rstrip()
-            parts.append(_x(words))
-            if footnotes:
-                parts += [f'<a class="noteref" epub:type="noteref" href="#note-{n}" id="ref-{n}"><sup>{n}</sup></a>' for n in notes]
-            parts.append(_x(sentence[len(words):]))
-        words = "".join(parts).strip()
+            parts.append(words)
+            parts += [chr(_NOTE_BASE + n) for n in notes if n < 0x18FF]
+            parts.append(sentence[len(words):])
+        words = _styled("".join(parts).strip(), footnotes)
         out.append({
             "body": f"<p>{words}</p>", "heading": f'<h2 class="within">{words}</h2>', "quote": f"<blockquote><p>{words}</p></blockquote>",
             "break": '<p class="break">* * *</p>',
@@ -152,6 +178,21 @@ def build_epub(doc: ExportDoc, options: EpubOptions | None = None, lang: str = "
     )
     files.append(("titlepage", "title.xhtml", "application/xhtml+xml", _page(doc.title or "Untitled", title_body, lang)))
     spine.append("titlepage")
+    # A book's front pages (the desk's Read, `PreviewFormat.matter`): the copyright page and the dedication, each a page of words.
+    matter = doc.books[0].format.matter if doc.books else None
+
+    def words_of(text: str) -> str:
+        return "".join(f"<p>{_x(' '.join(p.split()))}</p>" for p in text.split("\n\n") if p.strip())
+
+    if matter is not None and matter.copyright:
+        said = matter.copyrightText.strip() or f"Copyright \u00a9 {stamp[:4]}{' ' + doc.author if doc.author else ''}"
+        body = f'<section epub:type="copyright-page" class="copyright">{words_of(said)}</section>'
+        files.append(("copyright", "copyright.xhtml", "application/xhtml+xml", _page("Copyright", body, lang)))
+        spine.append("copyright")
+    if matter is not None and matter.dedication and matter.dedicationText.strip():
+        body = f'<section epub:type="dedication" class="dedication">{words_of(matter.dedicationText)}</section>'
+        files.append(("dedication", "dedication.xhtml", "application/xhtml+xml", _page("Dedication", body, lang)))
+        spine.append("dedication")
     about_page = None
     if doc.about is not None and doc.about_at in ("front", "end"):
         links = "".join(f"<li>{_x(f'{n}: {u}' if n else u)}</li>" for n, u in doc.about.links)
@@ -178,12 +219,18 @@ def build_epub(doc: ExportDoc, options: EpubOptions | None = None, lang: str = "
         for chapter in book.chapters:
             href = f"book-{bi + 1}-chapter-{chapter.number}.xhtml"
             label = f"Chapter {chapter.number}" + (f": {chapter.title}" if chapter.title else "")
-            files.append((f"b{bi + 1}c{chapter.number}", href, "application/xhtml+xml", _page(label, _chapter_body(chapter, opts.footnotes), lang, f"b{bi}")))
+            files.append((f"b{bi + 1}c{chapter.number}", href, "application/xhtml+xml", _page(label, _chapter_body(chapter, opts.footnotes, book.format.page.chapterHead if book.format.page else "number-title"), lang, f"b{bi}")))
             spine.append(f"b{bi + 1}c{chapter.number}")
             toc.append((level, label, href))
 
     if about_page is not None and doc.about_at == "end":
         files.append(about_page)
+        spine.append("about")
+        toc.append((0, "About the author", "about.xhtml"))
+    elif about_page is None and matter is not None and matter.about and matter.aboutText.strip():
+        # (The book's own words for the page, when the author's profile gives none.)
+        body = f'<section epub:type="appendix" class="about"><h2>About the author</h2>{words_of(matter.aboutText)}</section>'
+        files.append(("about", "about.xhtml", "application/xhtml+xml", _page("About the author", body, lang)))
         spine.append("about")
         toc.append((0, "About the author", "about.xhtml"))
     nav_items = _nav_list(toc)

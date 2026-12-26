@@ -1,6 +1,11 @@
 """A project, a book or a chapter as a PDF, laid out as the Preview lays it out (the book's preview formatting: font, size, style, alignment, line
 spacing, indent and paragraph spacing), with a title page, a contents page that links to each chapter, page numbers and the author's footnotes.
 
+The desk (roadmap D9). Bold and italic in the text (`inline_marks.py`) are set as such. Asked for on the book's own page (`page_size` "book"),
+the PDF follows the page the writer set up in Read (`PreviewFormat.page`): its size and margins (one margin for both sides, the mean of the
+inside and the outside, since a paragraph that runs over a page keeps its left edge), how a chapter opens, the running heads and where the page
+number is. A book's front and back pages (`PreviewFormat.matter`: copyright, dedication, about the author) are set whenever it has them.
+
 Any script prints: the text is set in fonts that come with the app (`app/fonts`, Noto under the SIL Open Font License; see its README), fpdf2
 embeds only the glyphs used, takes what the book's font lacks from the symbol, emoji and script fonts in turn, and shapes Arabic, Hebrew and Indic
 text with HarfBuzz (uharfbuzz)."""
@@ -10,13 +15,15 @@ from __future__ import annotations
 import colorsys
 import math
 import sys
+from datetime import date
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from .export_content import AboutAuthor, Chapter, ExportDoc, MarginFlag, OutlineNodeNotFoundError, collect
-from .schema import PreviewFormat
+from .inline_marks import Run, runs
+from .schema import BookMatter, PageSetup, PreviewFormat
 
 if TYPE_CHECKING:  # fpdf2 (with its font and image libraries) takes about 300 ms to import: only an export needs it
     from fpdf import FPDF
@@ -27,9 +34,17 @@ __all__ = ["PdfOptions", "build_pdf", "build_book_pdf", "build_chapter_pdf", "Ou
 # Next to the app's code, or in the packaged app (scriblr.spec bundles them as app/fonts).
 FONT_DIR = (Path(sys._MEIPASS) / "app" if hasattr(sys, "_MEIPASS") else Path(__file__).resolve().parent.parent) / "fonts"  # type: ignore[attr-defined]
 
-PageSize = Literal["6x9", "a5", "letter", "a4"]
-PAGE_SIZES: dict[str, tuple[float, float]] = {"6x9": (152.4, 228.6), "a5": (148.0, 210.0), "letter": (215.9, 279.4), "a4": (210.0, 297.0)}
+# "book": the page the writer set up in Read (the first book's), with all that goes with it.
+PageSize = Literal["6x9", "a5", "letter", "a4", "book"]
+PAGE_SIZES: dict[str, tuple[float, float]] = {
+    "6x9": (152.4, 228.6), "a5": (148.0, 210.0), "letter": (215.9, 279.4), "a4": (210.0, 297.0),
+    "5x8": (127.0, 203.2), "5.25x8": (133.35, 203.2), "5.5x8.5": (139.7, 215.9),
+}
 MARGINS: dict[str, float] = {"6x9": 16.0, "a5": 16.0, "letter": 25.4, "a4": 25.0}
+# The margins a set-up page has when none is said, in inches (as the Read view's: frontend lib/desk/readPages.ts `marginsOf`).
+SHEET_MARGINS = {"inside": 1.0, "outside": 1.0, "top": 1.0, "bottom": 1.0}
+TRADE_MARGINS = {"inside": 0.8, "outside": 0.6, "top": 0.7, "bottom": 0.8}
+MM_PER_IN = 25.4
 MM_PER_PT = 25.4 / 72
 PT_PER_PX = 0.75  # the preview's sizes are CSS pixels
 SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
@@ -78,13 +93,51 @@ def _pdf_class() -> type:
         body_family = "serif"
         numbered_from = 0
         numbering = False
+        # The desk's page (none: the plain one, a number in the middle of the foot): what a running head can say, and whether the page being
+        # started is one a chapter opens on (it has no running head, and a number set at the head is at its foot).
+        setup: PageSetup | None = None
+        head_author = ""
+        head_title = ""
+        head_chapter = ""
+        opening = False
+        opened: set[int] = set()
+
+        def _number(self) -> str:
+            return str(self.page_no() - self.numbered_from) if self.numbering and self.page_no() > self.numbered_from else ""
+
+        def header(self) -> None:
+            if self.opening:
+                self.opened = self.opened | {self.page_no()}
+                self.opening = False
+            setup, number = self.setup, self._number()
+            if setup is None or not number or self.page_no() in self.opened:
+                return
+            right = (self.page_no() - self.numbered_from) % 2 == 1  # page 1 is a right-hand page
+            which = setup.runningRight if right else setup.runningLeft
+            said = {"author": self.head_author, "title": self.head_title, "chapter": self.head_chapter}.get(which, "")
+            at = self.get_y()
+            self.set_y(self.t_margin * 0.45)
+            self.set_font(self.body_family, "I", 8.5)
+            if said:
+                self.cell(0, 4, _fit(self, LRM + said, self.epw - 24), align="C")
+            if setup.pageNumber == "head-outside":
+                self.set_x(self.l_margin)
+                self.set_font(self.body_family, "", 8.5)
+                self.cell(0, 4, number, align="R" if right else "L")
+            self.set_y(at)
 
         def footer(self) -> None:
-            if not self.numbering or self.page_no() <= self.numbered_from:
+            number = self._number()
+            if not number:
                 return
+            setup = self.setup
+            where = "foot-centre" if setup is None else setup.pageNumber
+            if where == "none" or (where == "head-outside" and self.page_no() not in self.opened):
+                return
+            right = (self.page_no() - self.numbered_from) % 2 == 1
             self.set_y(-self.b_margin * 0.75)
             self.set_font(self.body_family, size=9)
-            self.cell(0, 5, str(self.page_no() - self.numbered_from), align="C")
+            self.cell(0, 5, number, align="C" if where != "foot-outside" else "R" if right else "L")
 
     return _BookPdf
 
@@ -229,19 +282,70 @@ def _style(fmt: PreviewFormat) -> str:
     return ("B" if fmt.fontWeight == "bold" else "") + ("I" if fmt.fontStyle == "italic" else "")
 
 
+_MARKERS = ("**", "__", "~~", "--")
+
+
+def _escaped(text: str) -> str:
+    """Words as fpdf2's markdown takes them literally: what it would read as a marker is escaped."""
+    for marker in _MARKERS:
+        text = text.replace(marker, "\\" + marker)
+    return text
+
+
+def _markdown(parts: list[Run]) -> str:
+    """A paragraph's runs (inline_marks.py) in fpdf2's own markup: `**bold**`, `__italic__`. A switch flips the style the paragraph is set in, so
+    italic words in an italic quotation come out upright, as they are printed."""
+    out: list[str] = []
+    for run in parts:
+        words = _escaped(run.text)
+        if run.italic:
+            words = f"__{words}__"
+        if run.bold:
+            words = f"**{words}**"
+        out.append(words)
+    return "".join(out)
+
+
+def _styled(text: str) -> tuple[str, str | None]:
+    """A paragraph's words as a reader sees them, and, when some are bold or italic, the same in fpdf2's markup (else none)."""
+    if "*" not in text:
+        return text, None
+    parts = runs(text)
+    words = "".join(run.text for run in parts)
+    return words, _markdown(parts) if any(run.bold or run.italic for run in parts) else None
+
+
 def _chapter(pdf: FPDF, chapter: Chapter, fmt: PreviewFormat, level: int, footnotes: bool, flags: bool = False, hue: int | None = None) -> None:
     family = fmt.fontFamily
     size = fmt.fontSize * PT_PER_PX
     heading = f"Chapter {chapter.number}"
     pdf.start_section(f"{heading}: {chapter.title}" if chapter.title else heading, level=level)
-    pdf.ln(14)
-    pdf.set_font(family, "", size * 0.75)
-    pdf.set_char_spacing(1)
-    pdf.cell(0, 6, heading.upper(), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_char_spacing(0)
-    if chapter.title:
-        pdf.set_font(family, "B", 30 * PT_PER_PX)
-        pdf.multi_cell(0, 30 * PT_PER_PX * MM_PER_PT * 1.25, LRM + chapter.title, new_x="LMARGIN", new_y="NEXT")
+    setup: PageSetup | None = pdf.setup
+    if setup is None:
+        pdf.ln(14)
+        pdf.set_font(family, "", size * 0.75)
+        pdf.set_char_spacing(1)
+        pdf.cell(0, 6, heading.upper(), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_char_spacing(0)
+        if chapter.title:
+            pdf.set_font(family, "B", 30 * PT_PER_PX)
+            pdf.multi_cell(0, 30 * PT_PER_PX * MM_PER_PT * 1.25, LRM + chapter.title, new_x="LMARGIN", new_y="NEXT")
+    else:
+        # The page as it is set up: how far down the heading sits (on a page the chapter opens), and what it says, in the middle.
+        text_height = pdf.h - pdf.t_margin - pdf.b_margin
+        if setup.chapterNewPage and setup.chapterSink != "top":
+            pdf.set_y(pdf.t_margin + text_height / (2 if setup.chapterSink == "half" else 3))
+        else:
+            pdf.ln(10)
+        only_number = setup.chapterHead == "number" or not chapter.title
+        if setup.chapterHead != "title" or not chapter.title:
+            pdf.set_font(family, "", size * (1.2 if only_number else 0.75))
+            pdf.set_char_spacing(1)
+            pdf.cell(0, 8 if only_number else 6, heading.upper(), align="C", new_x="LMARGIN", new_y="NEXT")
+            pdf.set_char_spacing(0)
+        if chapter.title and setup.chapterHead != "number":
+            pdf.set_font(family, "B", 24 * PT_PER_PX)
+            pdf.multi_cell(0, 24 * PT_PER_PX * MM_PER_PT * 1.3, LRM + chapter.title, align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(8)
     if not chapter.paragraphs:
         return
@@ -279,6 +383,10 @@ def _chapter(pdf: FPDF, chapter: Chapter, fmt: PreviewFormat, level: int, footno
                 parts.append(",".join(str(n) for n in notes).translate(SUPERSCRIPT))
             parts.append(sentence[len(words):])
         text = indent + "".join(parts).strip()
+        # Bold and italic words (the desk): the paragraph is set from its runs. A heading in the text is bold already: its words alone.
+        text, styled = _styled(text)
+        if paragraph.kind == "heading":
+            styled = None
         marks: list[tuple[int, float, MarginFlag]] = []
         if flags and paragraph.flags:
             from fpdf.enums import MethodReturnValue
@@ -287,7 +395,10 @@ def _chapter(pdf: FPDF, chapter: Chapter, fmt: PreviewFormat, level: int, footno
             for flag in paragraph.flags:
                 offset = starts[flag.sentence] if flag.sentence < len(starts) else 0
                 marks.append((*_place(pdf, pdf.page, pdf.y, line, _line_of(lines, text, offset)), flag))
-        pdf.multi_cell(pdf.epw - 2 * inset, line, text, align="L" if paragraph.kind == "heading" else align, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(
+            pdf.epw - 2 * inset, line, styled if styled is not None else text, align="L" if paragraph.kind == "heading" else align,
+            new_x="LMARGIN", new_y="NEXT", markdown=styled is not None,
+        )
         if paragraph.kind != "body":
             pdf.set_font(family, _style(fmt), size)
         if marks:
@@ -319,11 +430,25 @@ def _chapter(pdf: FPDF, chapter: Chapter, fmt: PreviewFormat, level: int, footno
 
 def build_pdf(doc: ExportDoc, options: PdfOptions | None = None) -> bytes:
     opts = options or PdfOptions()
-    pdf = _pdf_class()(unit="mm", format=PAGE_SIZES[opts.page_size])
-    margin = MARGINS[opts.page_size]
-    pdf.set_margins(margin, margin, margin)
-    pdf.set_auto_page_break(True, margin)
     first = doc.books[0].format if doc.books else PreviewFormat()
+    setup: PageSetup | None = (first.page or PageSetup()) if opts.page_size == "book" else None
+    matter: BookMatter | None = first.matter
+    if setup is None:
+        pdf = _pdf_class()(unit="mm", format=PAGE_SIZES[opts.page_size])
+        margin = MARGINS[opts.page_size]
+        pdf.set_margins(margin, margin, margin)
+        pdf.set_auto_page_break(True, margin)
+    else:
+        pdf = _pdf_class()(unit="mm", format=PAGE_SIZES[setup.size])
+        given = SHEET_MARGINS if setup.size in ("a4", "letter") else TRADE_MARGINS
+        inside, outside = (setup.marginInside or given["inside"]) * MM_PER_IN, (setup.marginOutside or given["outside"]) * MM_PER_IN
+        top, bottom = (setup.marginTop or given["top"]) * MM_PER_IN, (setup.marginBottom or given["bottom"]) * MM_PER_IN
+        margin = (inside + outside) / 2
+        pdf.set_margins(margin, top, margin)
+        pdf.set_auto_page_break(True, bottom)
+        pdf.setup = setup
+        pdf.head_author = doc.author
+        pdf.head_title = doc.title or "Untitled"
     pdf.body_family = first.fontFamily
     _add_fonts(pdf, doc, opts.flags)
     pdf.set_title(doc.title or "Untitled")
@@ -346,6 +471,10 @@ def build_pdf(doc: ExportDoc, options: PdfOptions | None = None) -> bytes:
             pdf.ln(14)
             pdf.set_font(pdf.body_family, "", 13)
             pdf.multi_cell(0, 8, doc.author, align="C", new_x="LMARGIN", new_y="NEXT")
+    if matter is not None and matter.copyright:
+        _words_page(pdf, matter.copyrightText.strip() or f"Copyright \u00a9 {date.today().year}{' ' + doc.author if doc.author else ''}", at="foot", size=8.5)
+    if matter is not None and matter.dedication and matter.dedicationText.strip():
+        _words_page(pdf, matter.dedicationText.strip(), at="third", size=12, style="I", align="C")
     if doc.about is not None and doc.about_at == "front":
         _about_page(pdf, doc.about)
 
@@ -373,16 +502,41 @@ def build_pdf(doc: ExportDoc, options: PdfOptions | None = None) -> bytes:
             pdf.multi_cell(0, 10, book.title or "Untitled", align="C", new_x="LMARGIN", new_y="NEXT")
             level = 1
         for chapter in book.chapters:
-            if not fresh:
+            pdf.head_chapter = chapter.title or f"Chapter {chapter.number}"
+            # (A chapter that does not open a page goes on under the one before, when the page is set up so.)
+            if not fresh and (setup is None or setup.chapterNewPage or pdf.page == 0 or pdf.page <= pdf.numbered_from):
+                pdf.opening = True
                 pdf.add_page()
+            elif not fresh:
+                pdf.ln(12)
+            else:
+                pdf.opened = pdf.opened | {pdf.page}
             fresh = False
             pdf.body_family = book.format.fontFamily
             _chapter(pdf, chapter, book.format, level, opts.footnotes, opts.flags, book.hue)
     if doc.about is not None and doc.about_at == "end":
         _about_page(pdf, doc.about)
+    elif matter is not None and matter.about and matter.aboutText.strip():
+        # (Its own words for the page, when the author's profile gives none.)
+        _about_page(pdf, AboutAuthor(name=doc.author, bio=matter.aboutText.strip(), links=[]))
     if pdf.page == 0:
         pdf.add_page()
     return bytes(pdf.output())
+
+
+def _words_page(pdf, words: str, at: str, size: float, style: str = "", align: str = "L") -> None:
+    """A front page of words alone (the copyright page at the foot, the dedication a third of the way down)."""
+    pdf.add_page()
+    paragraphs = [p.strip() for p in words.split("\n\n") if p.strip()]
+    line = size * 1.5 * MM_PER_PT
+    pdf.set_font(pdf.body_family, style, size)
+    if at == "foot":
+        pdf.set_y(max(pdf.t_margin, pdf.h - pdf.b_margin - len(paragraphs) * line * 2.5))
+    else:
+        pdf.set_y(pdf.h / 3)
+    for paragraph in paragraphs:
+        pdf.multi_cell(0, line, LRM + " ".join(paragraph.split("\n")), align=align, new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(line * 0.6)
 
 
 def _about_page(pdf, about: AboutAuthor) -> None:
@@ -392,8 +546,9 @@ def _about_page(pdf, about: AboutAuthor) -> None:
     pdf.set_font(pdf.body_family, "B", 16)
     pdf.multi_cell(0, 9, "About the author", align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(6)
-    pdf.set_font(pdf.body_family, "B", 12)
-    pdf.multi_cell(0, 7, about.name, align="C", new_x="LMARGIN", new_y="NEXT")
+    if about.name:
+        pdf.set_font(pdf.body_family, "B", 12)
+        pdf.multi_cell(0, 7, about.name, align="C", new_x="LMARGIN", new_y="NEXT")
     if about.bio:
         pdf.ln(4)
         pdf.set_font(pdf.body_family, "", 11)

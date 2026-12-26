@@ -6,7 +6,7 @@ import type { OutlineNodeKind, PlotNode } from '../../../../../api/types'
 import { DESK } from '../../../../../deskSwitch'
 import { plain } from '../../../../../lib/desk/inlineMarks'
 import { chapterGoal, wordGoals } from '../../../../../lib/wordGoals'
-import { BookOpenIcon, ChevronDownIcon, ClockIcon, CloseIcon, DraftIcon, NoteIcon, PinIcon, FourHeartIcon, FocusIcon, HighlighterIcon, MoonIcon, PageIcon, PauseIcon, PlayIcon, PlotIcon, SceneBreakIcon, SearchIcon, SpeakIcon, SplitParagraphIcon, SunIcon, type Reaction } from '../../../../icons'
+import { BookOpenIcon, ChevronDownIcon, ClockIcon, CloseIcon, DraftIcon, NoteIcon, PinIcon, FourHeartIcon, FocusIcon, HighlighterIcon, MoonIcon, PageIcon, PauseIcon, PlayIcon, PlotIcon, SceneBreakIcon, SearchIcon, SpeakIcon, SplitParagraphIcon, SunIcon, ExportIcon, ListIcon, type Reaction } from '../../../../icons'
 import BookScope from '../../BookScope'
 import Container, { AddInto, type ContainerActs } from '../../desk/draft/Container'
 import { boxesOf, everyBox, isBox, type Box } from '../../desk/draft/containers'
@@ -42,6 +42,11 @@ import FindBar from './FindBar'
 import { replaceAll } from './findText'
 import { sentencesOf } from './MarkedText'
 import NotePop, { type AddKind, type PoppedWords } from './NotePop'
+import { READ_LOOKS, type ReadLook } from '../../../../../lib/desk/readPages'
+import ExportTool from '../../draft/ExportTool'
+import DeskRead, { READ_FACES, type ReadFace, type ReadPlace } from '../../desk/draft/DeskRead'
+import { Findings, PageSetupCol, ReadCol, type FoundAt } from '../../desk/draft/ReadCols'
+import '../../desk/draft/deskRead.scss'
 import { pageFormat } from './pageFormat'
 import { useRecordRead } from '../../schedule/useRecordRead'
 import { footnoteNumbers, touches, wholeWords, type Passage } from './passages'
@@ -64,6 +69,9 @@ const why = (err: unknown, otherwise: string) => (err instanceof Error && err.me
 // How the draft shows: to be written, or read as a page of a book, as a manuscript, or aloud.
 export type DraftView = 'write' | 'book' | 'manuscript' | 'aloud'
 const VIEWS: Array<[DraftView, string, typeof DraftIcon]> = [['write', 'Write', DraftIcon], ['book', 'Book page', BookOpenIcon], ['manuscript', 'Manuscript', PageIcon], ['aloud', 'Read aloud', SpeakIcon]]
+// As a desk the Draft is written or read (D9): how the page read looks, and whether it is read aloud, are Read's own.
+const DESK_VIEWS: Array<[DraftView, string, typeof DraftIcon]> = [['write', 'Write', DraftIcon], ['book', 'Read', BookOpenIcon]]
+type ReadColumn = 'setup' | 'findings' | 'export'
 const SPEEDS = [0.75, 1, 1.25, 1.5]
 // Words asked for from elsewhere (a revision, the search): the text's key on the page and where in it. `n` goes up with each asking.
 export interface ShowWords { key: string; start: number; end: number; n: number }
@@ -72,7 +80,7 @@ interface Said { text: string; undo?: { label: string; run: () => void } }
 // The Draft tile: the text of what the Outline has chosen, on one page. A book has its chapters as headings, a chapter its acts, scenes and moments as rows, and
 // the words are in the lowest of them; before there is a book it is the project's own text. Beside the rows are their plotlines and plotpoints. `ask`: a text to
 // be cut into rows (asked for here, or by the Outline when a level is added to a node already written in).
-export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, show, onPlace, onEdit, next, onNext, sitAsk, onSitTaken, onSat, onMake }: {
+export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view: chosenView, onView, pen, show, onPlace, onEdit, next, onNext, sitAsk, onSitTaken, onSat, onMake }: {
   w: WriterWorkspace
   onPlot: (id: string) => void
   ask: CutAsk | null
@@ -82,6 +90,8 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   onQuiet: (on: boolean) => void
   view: DraftView
   onView: (view: DraftView) => void
+  // The writer's pen name: the author at the head of a page, as a desk.
+  pen?: string
   show: ShowWords | null
   // The desk (D2): told where the caret is (the text's key and how far into it), so that the project opens where the writing stopped.
   onPlace?: (key: string, offset: number) => void
@@ -354,6 +364,13 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
 
   // ---- reading: the page as it is, aloud if asked
   const [nightPage, setNightPage] = useStoredState('scriblr.writer.bookcase.nightPage', false)
+  // The desk's Read (D9): its look and its typeface, kept for the writer; the column open beside the page; and where the reading stopped, kept
+  // for each project and apart from where the writing did.
+  const [readLook, setReadLook] = useStoredState<ReadLook>('scriblr.writer.desk.read.look', 'book')
+  const [readFace, setReadFace] = useStoredState<ReadFace>('scriblr.writer.desk.read.face', 'own')
+  const [readCol, setReadCol] = useState<ReadColumn | null>(null)
+  const [readAt, setReadAt] = useStoredState<Record<string, ReadPlace>>(`scriblr.writer.desk.read.place.${w.activeProjectId ?? ''}`, {})
+  const readKey = w.pickedId ?? 'project'
   const [speed, setSpeed] = useStoredState('scriblr.writer.bookcase.aloudSpeed', 1)
   const readRows = useMemo<ReadRow[]>(() => (reading ? rows : []).flatMap(r => {
     const head = r.loose ? null : r.node?.kind === 'chapter' ? 'chapter' as const : r.node?.kind === 'act' ? 'act' as const : null
@@ -376,6 +393,16 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   const bodies = () => texts.map(r => drafts.body(r.text!.momentId))
   const analyse = () => { const all = bodies(); setAnalysis({ of: page, bodies: all, found: analyseDraft(all, ownWords(titles.split('\n'), [])) }); setTell(null) }
   const [notThese, setNotThese] = useStoredState<string[]>(`scriblr.writer.bookcase.notLines.${w.activeProjectId ?? ''}`, [])
+  // The desk's Read: a finding made a note on its sentence; and what the export form is told of (the book and the chapter chosen).
+  const noteFound = (at: FoundAt, message: string) => { void onWordsAt(at, a => flags.add({ scope: 'passage', type: 'review', note: message.slice(0, 1000), ...a })); setSaid({ text: 'Noted. It is in Notes.' }) }
+  const exportOf = useMemo(() => {
+    const books = ix.nodes.filter(n => n.kind === 'book'), chain = ix.chain(w.pickedId), b = chain.find(n => n.kind === 'book'), c = chain.find(n => n.kind === 'chapter'), all = b ? chaptersOf(ix, b.id) : []
+    return {
+      books: books.length,
+      book: b ? { id: b.id, title: b.title.trim() || 'Untitled book', number: books.findIndex(n => n.id === b.id) + 1, chapterCount: all.length } : null,
+      chapter: c ? { id: c.id, title: c.title.trim() || 'Untitled chapter', number: all.findIndex(n => n.id === c.id) + 1 } : null,
+    }
+  }, [ix, w.pickedId])
   const hints = useMemo<HintLine[]>(() => {
     if (!analysed || !chapter) return []
     const have = new Set(relevantLines(ix, chapter.id))
@@ -741,14 +768,29 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
     <div ref={root} className={`bkDraft${quiet ? ' bkDraft--quiet' : ''}${DESK && dview.plain ? ' bkDraft--plain' : ''}${DESK && !counted ? ' bkDraft--nocounts' : ''}`} onPointerMove={DESK ? e => { const el = e.currentTarget; if (el.classList.contains('bkDraft--typing')) el.classList.remove('bkDraft--typing') } : undefined}>
       {!ask && page.kind !== 'none' && (
         <div className="bkDTools bkTools" role="group" aria-label="The draft">
-          <div className="bkSeg" role="group" aria-label="How the draft shows">{VIEWS.map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={view === id} aria-label={label} title={label} onClick={() => onView(id)}><Icon size={14} /></button>)}</div>
+          <div className="bkSeg" role="group" aria-label="How the draft shows">{(DESK ? DESK_VIEWS : VIEWS).map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={DESK ? (id === 'write') === !reading : view === id} aria-label={label} title={label} onClick={() => onView(id)}><Icon size={14} /></button>)}</div>
+          {DESK && reading && (
+            <>
+              <div className="bkSeg" role="group" aria-label="How the page looks">{READ_LOOKS.map(l => <button key={l.key} type="button" aria-pressed={readLook === l.key} title={l.hint} onClick={() => setReadLook(l.key)}>{l.label}</button>)}</div>
+              <select className="dkReadFace" aria-label="Typeface" title="Read it in another typeface" value={readFace} onChange={e => setReadFace(e.target.value as ReadFace)}>{READ_FACES.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select>
+              <button type="button" className="bkIcon" aria-pressed={view === 'aloud'} aria-label="Read aloud" title="Read aloud" onClick={() => onView(view === 'aloud' ? 'book' : 'aloud')}><SpeakIcon size={14} /></button>
+            </>
+          )}
           {view === 'aloud' && (
             <>
               <button type="button" className="bkBtn bkBtn--main" disabled={!aloud.can || spokenList.length === 0} title={aloud.can ? undefined : 'This computer has no voice to read with'} onClick={aloud.toggle}>{aloud.on ? <PauseIcon size={14} /> : <PlayIcon size={14} />} {aloud.on ? 'Pause' : aloud.at !== null ? 'Go on' : 'Read from the start'}</button>
               <select aria-label="How fast" title="How fast" value={speed} onChange={e => setSpeed(Number(e.target.value))}>{SPEEDS.map(s => <option key={s} value={s}>{s === 1 ? 'Normal speed' : `${s} times`}</option>)}</select>
             </>
           )}
-          {reading && <><span className="bkGrow" /><button type="button" className="bkIcon" aria-pressed={nightPage} aria-label="Night page" title={nightPage ? 'Use the day page' : 'Use the night page'} onClick={() => setNightPage(!nightPage)}>{nightPage ? <MoonIcon size={14} /> : <SunIcon size={14} />}</button></>}
+          {reading && <><span className="bkGrow" />
+            {DESK && (
+              <>
+                <button type="button" className="bkIcon" aria-pressed={readCol === 'setup'} aria-label="The page’s set-up" title={'The page: its size, how a chapter opens, running heads, front and back pages'} onClick={() => setReadCol(readCol === 'setup' ? null : 'setup')}><PageIcon size={14} /></button>
+                <button type="button" className="bkIcon" aria-pressed={readCol === 'findings'} aria-label="Findings" title="Findings: read this text over" onClick={() => setReadCol(readCol === 'findings' ? null : 'findings')}><ListIcon size={14} /></button>
+                <button type="button" className="bkIcon" aria-pressed={readCol === 'export'} aria-label="Export" title="Export: a PDF, an EPUB or JSON" onClick={() => setReadCol(readCol === 'export' ? null : 'export')}><ExportIcon size={14} /></button>
+              </>
+            )}
+            <button type="button" className="bkIcon" aria-pressed={nightPage} aria-label="Night page" title={nightPage ? 'Use the day page' : 'Use the night page'} onClick={() => setNightPage(!nightPage)}>{nightPage ? <MoonIcon size={14} /> : <SunIcon size={14} />}</button></>}
           {!reading && <><select aria-label="What this paragraph is" title="What this paragraph is" value={style ?? 'body'} disabled={style === null} onChange={e => editor()?.setStyle(e.target.value as ParagraphStyle)}>{STYLES.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select>
           {DESK && <><button type="button" className="bkIcon dkStyle" aria-pressed={!!inline?.bold} aria-label="Bold" title="Bold (Ctrl+B)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={() => { editor()?.toggle('bold'); setInline(editor()?.inline() ?? null) }}><b>B</b></button>
           <button type="button" className="bkIcon dkStyle" aria-pressed={!!inline?.italic} aria-label="Italic" title="Italic (Ctrl+I)" disabled={style === null} onMouseDown={e => e.preventDefault()} onClick={() => { editor()?.toggle('italic'); setInline(editor()?.inline() ?? null) }}><i>I</i></button></>}
@@ -782,7 +824,31 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
             />
           )}
           {ask && !(cutReady && cutAt) && <div className="bkSheet"><p role="status">{drafts.error ?? 'Reading the text\u2026'}</p><div><button type="button" className="bkBtn" onClick={() => onAsk(null)}><CloseIcon size={14} /> Not now</button></div></div>}
-          {!ask && reading && (page.kind === 'none' ? <div className="bkSheet">{choose}</div> : (
+          {!ask && reading && DESK && page.kind !== 'none' && (
+            <div className="dkReadWrap">
+              <DeskRead
+                key={readKey} ref={reader} rows={readRows} look={readLook} face={readFace} format={pageFormat(settings, book)} title={(book?.title.trim() || w.activeProject?.title.trim()) ?? ''} author={pen ?? ''}
+                place={readAt[readKey] ?? null} onPlace={at => setReadAt(prev => (prev[readKey]?.key === at.key && prev[readKey]?.start === at.start ? prev : { ...prev, [readKey]: at }))}
+                notes={key => byText.get(keyMoment(key)) ?? NO_NOTES} numbers={numbers} found={key => find.drawn(key)?.ranges} spoken={spoken}
+                onWords={at => { if (view === 'aloud' && aloud.on) return; const body = drafts.body(rowOf(at.key)?.text?.momentId ?? null), s = wholeWords(body, at.start, at.end); setPop({ ...at, ...s, text: body.slice(s.start, s.end) }) }} onResolve={resolve}
+              />
+              {readCol === 'setup' && <PageSetupCol format={pageFormat(settings, undefined)} onChange={draftFormat => w.setDraftSettings({ draftFormat })} onClose={() => setReadCol(null)} />}
+              {readCol === 'findings' && (
+                <Findings
+                  texts={texts.map(r => ({ key: textKey(r.text!), body: drafts.body(r.text!.momentId) }))} found={analysed?.found ?? null} stale={!!analysed && analysed.bodies.some((b, i) => b !== drafts.body(texts[i]?.text?.momentId ?? null))} hints={hints}
+                  where={chapter ? 'in this chapter' : 'in this text'} onRun={analyse} onGo={at => reader.current?.show(at.key, at.start)} onNote={noteFound}
+                  onHint={id => chapter && w.assignPlot(id, chapter.id)} onDismiss={id => chapter && setNotThese(prev => [...prev, `${chapter.id}:${id}`])} onClose={() => setReadCol(null)}
+                />
+              )}
+              {readCol === 'export' && w.activeProjectId && (
+                <ReadCol name="Export" onClose={() => setReadCol(null)}>
+                  <ExportTool projectId={w.activeProjectId} projectTitle={w.activeProject?.title ?? ''} bookCount={exportOf.books} book={exportOf.book} chapter={exportOf.chapter} />
+                  {exportOf.books > 0 && !exportOf.book && <span className="bkSoft">Choose a book or a chapter in the Outline to export it by itself.</span>}
+                </ReadCol>
+              )}
+            </div>
+          )}
+          {!ask && reading && !(DESK && page.kind !== 'none') && (page.kind === 'none' ? <div className="bkSheet">{choose}</div> : (
             <ReadPage
               ref={reader} rows={readRows} look={view as 'book' | 'manuscript' | 'aloud'} notes={key => byText.get(keyMoment(key)) ?? NO_NOTES} numbers={numbers} found={key => find.drawn(key)?.ranges} spoken={spoken}
               onWords={at => { if (view === 'aloud' && aloud.on) return; const body = drafts.body(rowOf(at.key)?.text?.momentId ?? null), s = wholeWords(body, at.start, at.end); setPop({ ...at, ...s, text: body.slice(s.start, s.end) }) }} onResolve={resolve}
@@ -793,7 +859,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
               {page.kind === 'none' && choose}
               {drafts.error && <div role="alert"><p>{drafts.error}</p><button type="button" className="bkBtn" onClick={() => needs.split(' ').forEach(id => drafts.reload(id))}>Try again</button></div>}
               {DESK ? tops.map(t => (isBox(t) ? box(t, true) : rowEl(t))) : rows.map(r => rowEl(r))}
-              {!quiet && page.kind !== 'none' && words > 0 && (
+              {!DESK && !quiet && page.kind !== 'none' && words > 0 && (
                 <Analysis
                   found={analysed?.found ?? null} stale={!!analysed && analysed.bodies.some((b, i) => b !== drafts.body(texts[i]?.text?.momentId ?? null))} shown={tell} hints={hints} where={chapter ? 'this chapter' : 'this text'} onRun={analyse} onShow={setTell}
                   onHint={id => chapter && w.assignPlot(id, chapter.id)} onDismiss={id => chapter && setNotThese(prev => [...prev, `${chapter.id}:${id}`])}
@@ -822,7 +888,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       )}
       {pop && popMoment && (
         <NotePop
-          key={`${pop.key}:${pop.start}:${pop.end}:${popFirst}`} at={pop} root={root} numbers={numbers} here={popNotes} first={popFirst} desk={DESK} onAdd={addNote} onReact={react} onResolve={resolve} onDelete={erase} onClose={() => { setPop(null); setPopFirst(FIRST) }}
+          key={`${pop.key}:${pop.start}:${pop.end}:${popFirst}`} at={pop} root={root} numbers={numbers} here={popNotes} first={popFirst} desk={DESK} hearts={DESK && reading} onAdd={addNote} onReact={react} onResolve={resolve} onDelete={erase} onClose={() => { setPop(null); setPopFirst(FIRST) }}
           pins={popPins.map(m => { const p = popPoints.find(x => x.point.id === m.plotpointId); return { mark: m, title: p?.title ?? 'A plotpoint not assigned here', look: p?.look ?? {} } })}
           free={popPoints.filter(p => !popPins.some(m => m.plotpointId === p.point.id))} onPin={p => void pinAt(p.point, pop.key, pop.start)} onUnpin={id => void marks.remove(id)}
         />

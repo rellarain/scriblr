@@ -2,7 +2,8 @@ import { ApiError } from './client'
 
 export type ExportScope = 'project' | 'book' | 'chapter'
 export type ExportFormat = 'pdf' | 'epub' | 'json'
-export type PageSize = '6x9' | 'a5' | 'letter' | 'a4'
+// (`book`: the page as it is set up in the desk's Read, with its margins, chapter openings, running heads and numbers.)
+export type PageSize = '6x9' | 'a5' | 'letter' | 'a4' | 'book'
 // Whose name a PDF or EPUB carries (the pen name, else the name; the name; or none), and where its About the author page goes (UUI U2).
 export type ExportAuthor = 'pen' | 'name' | 'none'
 export type AboutAt = 'end' | 'front' | 'none'

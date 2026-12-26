@@ -4,6 +4,7 @@ import type { AboutAt, ExportAuthor, ExportFormat, ExportOptions, ExportScope, P
 import type { AccountView } from '../../../../api/types'
 import { useAccount } from '../../../../account/accountStore'
 import { ExportIcon } from '../../../icons'
+import { DESK } from '../../../../deskSwitch'
 import { useStoredState } from '../shared'
 
 // The Export tool (Project settings, Export): the project, this book
@@ -34,7 +35,8 @@ const DEFAULTS: Choices = {
   cover: true, split: true, plot: true, flags: true, revisions: false, author: 'pen',
 }
 
-const PAGE_SIZES: Array<[PageSize, string]> = [['6x9', '6 × 9 in'], ['a5', 'A5'], ['letter', 'US Letter'], ['a4', 'A4']]
+// (As a desk: the book's own page first, as it is set up in Read.)
+const PAGE_SIZES: Array<[PageSize, string]> = [...(DESK ? [['book', 'The page as it is set up'] as [PageSize, string]] : []), ['6x9', '6 × 9 in'], ['a5', 'A5'], ['letter', 'US Letter'], ['a4', 'A4']]
 
 const FORMATS: Array<{ key: ExportFormat; name: string; detail: string }> = [
   { key: 'pdf', name: 'PDF', detail: 'To print or share, laid out as the page is.' },
