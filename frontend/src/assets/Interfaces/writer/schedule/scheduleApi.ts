@@ -36,6 +36,9 @@ export interface RevisionFlag {
   outcome: string
   tree?: 'plot' | 'outline' | null
   nodeId?: string | null
+  // The desk (D1): a note on the project that was a jotting keeps its title and what it was made into.
+  title?: string
+  became?: string
 }
 export const getRevisionFlags = (projectId: string, includeResolved = false) =>
   api.get<RevisionFlag[]>(`/projects/${p(projectId)}/revision-flags${includeResolved ? '?includeResolved=true' : ''}`)

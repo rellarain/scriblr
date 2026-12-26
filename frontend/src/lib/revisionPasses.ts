@@ -9,7 +9,13 @@ import type { ActivityEvent, DayTotals } from './facets'
 export type PassGoalKind = 'flags' | 'words' | 'read'
 // `words` is a word goal's change: negative to cut that many, positive to add them.
 export interface PassGoal { id: string; kind: PassGoalKind; words: number | null }
-export interface RevisionPass { id: string; name: string; start: string; end: string | null; kinds: FlagType[]; goals: PassGoal[] }
+// The desk (D1): a pass is a named filter with a done mark for each scene: the phases its notes are on (none = every one), plotlines or characters
+// (plot node ids), and the outline nodes ticked off (lib/desk/whatIsLeft.ts).
+export type NotePhase = 'plot' | 'outline' | 'draft' | 'project'
+export interface RevisionPass {
+  id: string; name: string; start: string; end: string | null; kinds: FlagType[]; goals: PassGoal[]
+  phases?: NotePhase[]; plotIds?: string[]; doneIds?: string[]
+}
 
 export type PassState = 'upcoming' | 'running' | 'done'
 

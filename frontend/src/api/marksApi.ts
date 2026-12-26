@@ -2,7 +2,8 @@ import { api } from './client'
 
 // The marks on a project's draft (backend api/marks.py): plotpoints pinned to sentences, notes, footnotes and reactions. Each is on the characters
 // [start, end) of a moment's text and follows it as it is edited; `stale` says the text is gone (its words are in `snippet`).
-export type MarkKind = 'pin' | 'note' | 'footnote' | 'reaction'
+// The desk (D1) adds a placeholder (words to come back to), and a set-up and its payoff (each with the other's id in `pairId`); nothing makes them yet.
+export type MarkKind = 'pin' | 'note' | 'footnote' | 'reaction' | 'placeholder' | 'setup' | 'payoff'
 export interface DraftMark {
   id: string
   kind: MarkKind
@@ -16,6 +17,7 @@ export interface DraftMark {
   // A reaction: 1 to 3 liked, -1 to -3 disliked.
   value: number
   plotpointId: string | null
+  pairId?: string | null
   published: boolean
   createdAt: string
   resolvedAt: string | null

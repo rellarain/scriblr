@@ -25,6 +25,7 @@ from .schema import (
     MapBiome,
     ChapterAuthorNotes,
     DailyActivityLog,
+    DeskState,
     DraftChapter,
     DraftChapterMoment,
     DraftMark,
@@ -638,6 +639,7 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
     outline_default, plot_default = OutlineTree(), PlotTree()
     activity_default, schedule_default, scrap_default = DailyActivityLog(), ScheduleCompletionLog(), ScrapRegistry()
     facets_default, planner_default, plan_default = FacetActivity(), Planner(), SchedulePlan()
+    desk_default = DeskState()
     pf = ProjectFile(
         schemaVersion=raw.get("schemaVersion", SCHEMA_VERSION),
         hueScheme=raw.get("hueScheme", HUE_SCHEME),
@@ -666,12 +668,13 @@ def _load_project_file_locked(root: Path, project_id: str) -> tuple[ProjectFile,
         mapBiomes=_parse_list_section(raw, "mapBiomes", MapBiome, project_dir, path, errors),
         scrap=_parse_section_default(raw, "scrap", ScrapRegistry, project_dir, path, errors, scrap_default),
         settingsLog=_parse_list_section(raw, "settingsLog", SettingsLogEntry, project_dir, path, errors),
+        desk=_parse_section_default(raw, "desk", DeskState, project_dir, path, errors, desk_default),
     )
     # Maps from before levels are traced into biome shapes (once: the caller writes the result back).
     map_trace.upgrade_project(pf)
     for key, placeholder in (
         ("outline", outline_default), ("plot", plot_default), ("activity", activity_default), ("schedule", schedule_default), ("scrap", scrap_default),
-        ("facets", facets_default), ("planner", planner_default), ("plan", plan_default),
+        ("facets", facets_default), ("planner", planner_default), ("plan", plan_default), ("desk", desk_default),
     ):
         if key in errors:
             pf._unreadable[key] = (raw.get(key), placeholder)

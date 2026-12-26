@@ -31,10 +31,46 @@ export interface PreviewFormat {
   // The width of this many spaces in the book's font (it was `paragraphIndent`, in em, before project format 5).
   paragraphIndentSpaces: number
   paragraphSpacing: number
+  // The desk's Read view (D1; nothing reads them yet): the page, and a book's front and back pages.
+  page?: PageSetup | null
+  matter?: BookMatter | null
+}
+// The page a text is set on in Read (backend PageSetup). Margins are in inches; none = what the size gives.
+export const PAGE_SIZES = ['5x8', '5.25x8', '5.5x8.5', '6x9', 'a5', 'a4', 'letter'] as const
+export type PageSize = typeof PAGE_SIZES[number]
+export type RunningHead = 'none' | 'author' | 'title' | 'chapter'
+export interface PageSetup {
+  size: PageSize
+  marginInside: number | null
+  marginOutside: number | null
+  marginTop: number | null
+  marginBottom: number | null
+  chapterNewPage: boolean
+  chapterSink: 'top' | 'third' | 'half'
+  chapterHead: 'number-title' | 'number' | 'title'
+  dropCap: boolean
+  runningLeft: RunningHead
+  runningRight: RunningHead
+  pageNumber: 'none' | 'foot-centre' | 'foot-outside' | 'head-outside'
+}
+// A book's front and back pages (backend BookMatter): each switched on and, where it has words of its own, filled in.
+export interface BookMatter {
+  titlePage: boolean
+  copyright: boolean
+  copyrightText: string
+  dedication: boolean
+  dedicationText: string
+  contents: boolean
+  about: boolean
+  aboutText: string
 }
 
 // How far a chapter has come, in order.
 export type ChapterStatus = 'idea' | 'outlined' | 'drafted' | 'revised'
+// The desk's (D1; the bookcase keeps ChapterStatus until the desk is turned on): how far a unit has come, read from the work; Done is only ever said
+// by the writer. The desk's upgrade reads an idea as empty and outlined as sketched (backend desk_rules.py; lib/desk/unitStatus.ts).
+export const UNIT_STATUSES = ['empty', 'sketched', 'drafted', 'revised', 'done'] as const
+export type UnitStatus = typeof UNIT_STATUSES[number]
 
 export interface OutlineNode {
   id: string
@@ -61,6 +97,8 @@ export interface OutlineNode {
   wordCountGoal: number | null
   // How far a chapter has come, when said by hand (none = worked out).
   status?: ChapterStatus | null
+  // The desk (D1): a scene written before it has a chapter: of the project, out of numbering, goals and exports until it is placed.
+  loose?: boolean
   // Book-only: the outline to fill besides the chapters, and whether the book's goals have dates (Book details: "Deadlines").
   sceneCountTarget?: number | null
   momentCountTarget?: number | null
@@ -190,6 +228,11 @@ export interface PlotPlacement {
   paragraphIndex: number | null
   sentenceIndex?: number | null
   awareness: Awareness | null
+  // The desk (D1): two plain switches in place of `awareness` (none = it is known), and which characters know (character plotline ids, of those
+  // named in the scene). lib/desk/knows.ts reads either.
+  readerKnows?: boolean | null
+  charactersKnow?: boolean | null
+  knownBy?: string[]
 }
 export interface PlotTree {
   schemaVersion: number
@@ -303,7 +346,14 @@ export interface ProjectSettings {
   // The Setting element's levels in use (ST3: the levels a new place is offered at) and the hue each starts a new place with (none: the default).
   settingLevels?: MapLevel[]
   settingLevelHues?: Partial<Record<MapLevel, number>>
+  // The desk (D1): the structure guide laid over each of the project's books (lib/desk/guides.ts); none = no guide.
+  guideId?: string | null
 }
+
+// The desk's own memory of a project (backend DeskState; D1), so that it opens where the writing stopped: the node whose text the cursor was in
+// (none: the project's own text) and how far into it, and the line the writer left for next time.
+export interface StoppedAt { nodeId: string | null; offset: number; at: string }
+export interface DeskState { stoppedAt: StoppedAt | null; next: string }
 
 export interface ProjectIndex {
   schemaVersion: number

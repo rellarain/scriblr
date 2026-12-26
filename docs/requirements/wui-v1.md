@@ -456,6 +456,7 @@ The user's own set was the start ("shift enter a new moment node ... control tab
 | **Plotpoints** | Always on a plotline. Typed into a scene's head, one starts by picking its plotline from those assigned to the chapter. A pin on a sentence stays. |
 | **Awareness** | Two switches on a placed plotpoint, the reader knows and the characters know, with a pick of which characters from those named in the scene. One the reader does not know is drawn hollow. A character has a list of what they know by each chapter. The four-state eye goes. |
 | **Set-ups and payoffs** | A passage marked as one or the other, and paired; set-ups with no payoff are listed in What is left. |
+| **The tree's levels** | Unchanged: element, category, subcategory, cluster, plotline, plotpoint, with subcategories and clusters optional, a plotline at any level, the writer's own categories beside the admin's, and a + on each node for what can go in it. Adding without a category is one more way in, not a replacement (the user, 2026-12-26: "make sure that plot categories, subcategories, and clusters weren't removed from the functionality"). The Add menu offers Category, Subcategory and Cluster beside Character, Place, Item, Plotline and Plotpoint; the checkbox trees and the View menu's fold switches show every level. |
 | **Kept as they are** | Moments, inherited field groups, the admin's locked elements, the character, item, map and Timeline tools. |
 | **Setting levels** | They and their colours move here, to the Setting element. |
 

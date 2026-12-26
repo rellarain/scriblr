@@ -25,7 +25,8 @@ export interface Passage {
 
 const LABEL = { note: 'Note', footnote: 'Footnote', reaction: 'Reaction' } as const
 export function passagesOf(marks: DraftMark[], flags: RevisionFlag[]): Passage[] {
-  const out: Passage[] = marks.flatMap(m => (m.kind === 'pin' ? [] : [{
+  // The desk's kinds (placeholder, set-up, payoff: D1) are not passages of the bookcase's: nothing makes them yet.
+  const out: Passage[] = marks.flatMap(m => (m.kind !== 'note' && m.kind !== 'footnote' && m.kind !== 'reaction' ? [] : [{
     id: m.id, kind: m.kind, label: LABEL[m.kind], chapterId: m.chapterId, momentId: m.momentId, start: m.start, end: m.end, text: m.text, snippet: m.snippet, value: m.value, resolved: !!m.resolvedAt, stale: m.stale, createdAt: m.createdAt,
   }]))
   for (const f of flags) {

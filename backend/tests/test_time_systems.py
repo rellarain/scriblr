@@ -145,7 +145,7 @@ def test_book_preview_format_round_trips_and_is_bounded(client: TestClient) -> N
     nodes = [_node("b1", "book", None, 0, previewFormat=fmt), _node("b2", "book", None, 1)]
     assert client.put(f"/api/projects/{project_id}/outline", json={"schemaVersion": 2, "nodes": nodes}).status_code == 200
     saved = {n["id"]: n for n in client.get(f"/api/projects/{project_id}/outline").json()["nodes"]}
-    assert saved["b1"]["previewFormat"] == fmt
+    assert saved["b1"]["previewFormat"] == {**fmt, "page": None, "matter": None}  # the desk's page (D1): none until Read sets one
     assert saved["b2"]["previewFormat"] is None  # none = the preview's own look
 
     # A partial format fills in the defaults.

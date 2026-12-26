@@ -214,6 +214,14 @@ which Portfolio calls when the course is complete).
     in the order of the story (`storage/map_versions.py`: new shapes built, missing gone, reshaped changed, `chg_v…`), the version maps removed and
     the first map's `notice` set; kept as `project.json.v16.bak`. A place's span is its `span-start` (built) and `span-end` (gone) changes on its
     outline, kept by `storage/setting_places.py` (`span_into` on every plot read and save, `keep_span_changes` on a map save).
+    The Writer as a desk (D1, 2026-12-26; `docs/requirements/wui-v1.md`): the fields the desk will use are in the schema, optional and unread by
+    the bookcase, and the file is still written as version 17: a node's `loose`, a placement's `readerKnows`, `charactersKnow` and `knownBy`, mark
+    kinds `placeholder`, `setup` and `payoff` (with `pairId`), a flag's `title` and `became`, a pass's `phases`, `plotIds` and `doneIds`,
+    `settings.guideId`, a format's `page` (`PageSetup`) and `matter` (`BookMatter`), and the `desk` section (`DeskState`: `stoppedAt`, `next`).
+    Version 18 (`DESK_FILE_VERSION`) is the desk's: `storage/desk_rules.py` `upgrade_project` (statuses said as empty and sketched, awareness as who
+    knows, reactions of four, notes and Scratchpad jottings as flags) is written and tested and **not run** until the desk is turned on (D12).
+    `storage/inline_marks.py` reads bold and italic (`*italic*`, `**bold**`) as `frontend/src/lib/desk/inlineMarks.ts` does; the desk's other rules
+    are in `frontend/src/lib/desk/` (`unitStatus`, `knows`, `recognise`, `whatIsLeft`, `guides`).
     A file from a *newer* build is read but never written over
     (`NewerSchemaError` → HTTP 409); an older one is brought up to date on its
     next write.

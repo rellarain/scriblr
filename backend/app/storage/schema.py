@@ -48,7 +48,14 @@ SCHEMA_VERSION = 2
 #     character's state, arc stage, relationship change or life event, an item's holding or state) can be at a moment instead (`time`); whole-map
 #     versions are folded into the changes of their first map's shapes at their points and removed; a place's span is its outline's Built and Gone
 #     changes. The file as it was is kept beside it, project.json.v16.bak.
+# 18, not written yet: the Writer as a desk (2026-12-26; docs/requirements/wui-v1.md, The Writer as a desk; desk_rules.py). Its fields are here from
+#     roadmap D1, optional and unread by the bookcase: a level's status in the desk's words, a loose scene, who knows of a placed plotpoint, the
+#     placeholder, set-up and payoff marks, a note's title, a pass's filter and done marks, the guide, the page's parts, and where the writing stopped.
+#     The upgrade (a hand-set status in the new words, awareness as who knows, four reactions, notes on passages and the Scratchpad's jottings as
+#     flags) is written and tested, and runs when the desk is turned on (D12), which is when this number goes up.
 PROJECT_FILE_VERSION = 17
+# The version the desk's rules bring in (desk_rules.py), once they are turned on.
+DESK_FILE_VERSION = 18
 # The version that brought the bookcase's rules in (bookcase_rules.py).
 BOOKCASE_FILE_VERSION = 12
 # The version that brought the global Schedule's plan in (schedule_rules.py).
@@ -112,7 +119,12 @@ OutlineNodeKind = Literal["series", "book", "arc", "chapter", "act", "scene", "m
 OUTLINE_KIND_ORDER: list[OutlineNodeKind] = ["series", "book", "arc", "chapter", "act", "scene", "moment"]
 REQUIRED_OUTLINE_LEVELS: list[OutlineNodeKind] = ["book", "chapter"]
 # How far a chapter has come, in order.
-ChapterStatus = Literal["idea", "outlined", "drafted", "revised"]
+# How far a chapter has come, said by hand. The bookcase says idea, outlined, drafted, revised (a chapter's). The desk says it of any level that
+# holds text, in its own words: empty, sketched, drafted, revised, done. Both read until the desk is turned on, when desk_rules.py turns the first
+# two into the desk's (LEGACY_UNIT_STATUS).
+ChapterStatus = Literal["idea", "outlined", "drafted", "revised", "empty", "sketched", "done"]
+UNIT_STATUSES: tuple[str, ...] = ("empty", "sketched", "drafted", "revised", "done")
+LEGACY_UNIT_STATUS = {"idea": "empty", "outlined": "sketched"}
 
 # Plot tree: (element) -> category -> subcategory -> cluster -> plotline -> plotpoint, mirroring the
 # outline tree's flat-list-with-parentId shape. Plotpoints are the leaf/
@@ -179,6 +191,42 @@ SPACE_EM = {"serif": 0.25, "sans": 0.28, "mono": 0.6}
 MAX_INDENT_SPACES = 16
 
 
+PageSize = Literal["5x8", "5.25x8", "5.5x8.5", "6x9", "a5", "a4", "letter"]
+RunningHead = Literal["none", "author", "title", "chapter"]
+
+
+class PageSetup(BaseModel):
+    """The desk's Read view: the page a text is set on. Margins are in inches; none = what the size gives."""
+
+    size: PageSize = "5.5x8.5"
+    marginInside: Optional[float] = Field(default=None, ge=0.25, le=2.5)
+    marginOutside: Optional[float] = Field(default=None, ge=0.25, le=2.5)
+    marginTop: Optional[float] = Field(default=None, ge=0.25, le=2.5)
+    marginBottom: Optional[float] = Field(default=None, ge=0.25, le=2.5)
+    # How a chapter opens.
+    chapterNewPage: bool = True
+    chapterSink: Literal["top", "third", "half"] = "third"
+    chapterHead: Literal["number-title", "number", "title"] = "number-title"
+    dropCap: bool = False
+    # The line at the top of a left and a right page, and where the page number goes.
+    runningLeft: RunningHead = "author"
+    runningRight: RunningHead = "title"
+    pageNumber: Literal["none", "foot-centre", "foot-outside", "head-outside"] = "foot-centre"
+
+
+class BookMatter(BaseModel):
+    """The desk's Read view: a book's front and back pages, each switched on and, where it has words of its own, filled in."""
+
+    titlePage: bool = False
+    copyright: bool = False
+    copyrightText: str = Field(default="", max_length=2000)
+    dedication: bool = False
+    dedicationText: str = Field(default="", max_length=2000)
+    contents: bool = False
+    about: bool = False
+    aboutText: str = Field(default="", max_length=4000)
+
+
 class PreviewFormat(BaseModel):
     """How a book's chapters are laid out in the Draft level's preview (all optional: the defaults
     are the preview's own look). Sizes are bounded so a bad value cannot make the page unreadable."""
@@ -191,6 +239,9 @@ class PreviewFormat(BaseModel):
     lineSpacing: float = Field(default=1.65, ge=1.0, le=3.0)  # multiple of the font size
     paragraphIndentSpaces: int = Field(default=0, ge=0, le=MAX_INDENT_SPACES)  # the width of this many spaces in the font
     paragraphSpacing: float = Field(default=0.0, ge=0.0, le=3.0)  # em between paragraphs
+    # The desk's Read view: the page and the front and back pages; none = the defaults (and no front or back pages).
+    page: Optional[PageSetup] = None
+    matter: Optional[BookMatter] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -464,6 +515,8 @@ class ProjectSettings(BaseModel):
     settingLevels: list[MapLevel] = Field(default_factory=lambda: list(MAP_LEVELS))
     # The hue a level's new place starts with, where the project has its own (none: SETTING_LEVEL_HUES).
     settingLevelHues: dict[str, int] = Field(default_factory=dict)
+    # The desk: the structure guide laid over the project's books (a built-in one's id, one of the writer's own, or an admin's); none = no guide.
+    guideId: Optional[str] = Field(default=None, max_length=80)
 
     @field_validator("hueRange")
     @classmethod
@@ -633,6 +686,9 @@ class OutlineNode(BaseModel):
     # (an act's or a scene's is keyed by the chapter's id). Once its parent has
     # lower levels of its own, what is left in it is loose text to place.
     freeDraft: bool = False
+    # The desk: a scene (or the lowest level in use) written with no place in a book yet. It sits at the root or under its book, is listed under
+    # Loose scenes, and is left out of numbering, word goals and exports until it is put into a chapter.
+    loose: bool = False
 
     @model_validator(mode="after")
     def _no_plotlines_on_a_series(self) -> "OutlineNode":
@@ -766,6 +822,12 @@ class PlotPlacement(BaseModel):
     # Set only on a placement on a moment: what the audience and the characters know of it. front = both, back = the audience only, mid =
     # the characters only, off = neither.
     awareness: Optional[PlotAwareness] = None
+    # The desk: awareness as two plain answers, on a placement at the lowest level in use. None = not said yet, read from `awareness` (front and
+    # back: the reader knows; front and mid: the characters know; none of it said: both know). `knownBy` is which characters (their plot node ids),
+    # picked from those named in the scene; empty with `charactersKnow` = the characters, none picked out.
+    readerKnows: Optional[bool] = None
+    charactersKnow: Optional[bool] = None
+    knownBy: list[str] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def _pin_on_a_sentence(self) -> "PlotPlacement":
@@ -1841,9 +1903,15 @@ class RevisionFlag(BaseModel):
     createdAt: datetime = Field(default_factory=utcnow)
     resolvedAt: Optional[datetime] = None
     outcome: str = ""
+    # The desk: a flag is a note (its phase is `scope` and `tree`, its node `nodeId` or the passage, its flag type `type`, its message `note`).
+    # A note on the project jotted in the Notes tab may have a title, and says what it was made into when it was kept (a Scratchpad note's).
+    title: str = Field(default="", max_length=300)
+    became: str = Field(default="", max_length=200)
 
 
-MarkKind = Literal["pin", "note", "footnote", "reaction"]
+# The desk adds three: a placeholder (something to fill in later, listed until it is resolved), and a set-up and its payoff (each names the other
+# in `pairId` once they are paired; a set-up with none is listed in What is left).
+MarkKind = Literal["pin", "note", "footnote", "reaction", "placeholder", "setup", "payoff"]
 
 
 class DraftMark(BaseModel):
@@ -1864,6 +1932,8 @@ class DraftMark(BaseModel):
     value: int = Field(default=0, ge=-3, le=3)
     # A pin: the plotpoint.
     plotpointId: Optional[str] = None
+    # A set-up's payoff, or a payoff's set-up: the other mark's id.
+    pairId: Optional[str] = Field(default=None, max_length=80)
     # A footnote readers may see (WUI v2).
     published: bool = True
     createdAt: datetime = Field(default_factory=utcnow)
@@ -2219,6 +2289,11 @@ class RevisionPass(BaseModel):
     end: Optional[str] = None
     kinds: list[FlagType] = Field(default_factory=list, max_length=7)
     goals: list[PassGoal] = Field(default_factory=list, max_length=12)
+    # The desk: a pass is a named filter with a done mark for each scene. Besides `kinds`, what it looks at: the phases its notes are on (none =
+    # every one), and plotlines or characters (plot node ids); `doneIds` are the outline nodes ticked off.
+    phases: list[Literal["plot", "outline", "draft", "project"]] = Field(default_factory=list, max_length=4)
+    plotIds: list[str] = Field(default_factory=list, max_length=200)
+    doneIds: list[str] = Field(default_factory=list, max_length=20_000)
 
 
 class Planner(BaseModel):
@@ -5210,6 +5285,21 @@ class WorldLink(BaseModel):
         return self
 
 
+class StoppedAt(BaseModel):
+    """Where the writing stopped: the outline node whose text the cursor was in (none: the project's own text) and how far into it."""
+
+    nodeId: Optional[str] = Field(default=None, max_length=200)
+    offset: int = Field(default=0, ge=0)
+    at: datetime = Field(default_factory=utcnow)
+
+
+class DeskState(BaseModel):
+    """The desk's own memory of a project, so that it opens where the writing stopped: the place, and the line the writer left for next time."""
+
+    stoppedAt: Optional[StoppedAt] = None
+    next: str = Field(default="", max_length=500)
+
+
 class ProjectFile(BaseModel):
     schemaVersion: int = PROJECT_FILE_VERSION
     # Which scheme the stored level colours use (HUE_SCHEME); a file without it is scheme 1.
@@ -5247,6 +5337,8 @@ class ProjectFile(BaseModel):
     scrap: ScrapRegistry = Field(default_factory=ScrapRegistry)
     # Changes to the project's settings (time systems, colour), newest last; see SettingsLogEntry.
     settingsLog: list[SettingsLogEntry] = Field(default_factory=list)
+    # The desk's memory of the project (where the writing stopped, the "next" line). Empty until the desk writes it.
+    desk: DeskState = Field(default_factory=DeskState)
     # Sections that could not be read, as they were stored: key -> (raw value, the default put in their place). Not persisted by itself: the
     # store writes the raw value back unless the section was replaced, so an unreadable section is kept for a build that can read it.
     _unreadable: dict[str, tuple[Any, Any]] = PrivateAttr(default_factory=dict)
@@ -5261,6 +5353,8 @@ class ProjectFile(BaseModel):
     # ST9: reading made its time systems calendars (time_rules.py).
     _time_upgraded: bool = PrivateAttr(default=False)
     _versions_upgraded: bool = PrivateAttr(default=False)
+    # Set when the desk's rules were applied to it (desk_rules.py): the store writes it back once. Nothing sets it until the desk is turned on.
+    _desk_upgraded: bool = PrivateAttr(default=False)
 
     @field_validator("mapBiomes", mode="before")
     @classmethod
