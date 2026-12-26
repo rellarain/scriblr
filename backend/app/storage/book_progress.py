@@ -74,7 +74,8 @@ def progress_of(pf: ProjectFile) -> dict[str, BookProgress]:
         current = by_id.get(moment_id)
         while current is not None:
             words_by_node[current.id] = words_by_node.get(current.id, 0) + moment.wordCount
-            current = by_id.get(current.parentId) if current.parentId else None
+            # (A loose scene keeps its words to itself: they are not its book's until it is put into a chapter.)
+            current = by_id.get(current.parentId) if current.parentId and not current.loose else None
 
     result: dict[str, BookProgress] = {}
     for book in (n for n in nodes if n.kind == "book"):

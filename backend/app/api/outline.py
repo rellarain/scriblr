@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from ..deps import get_storage_root
 from ..models import OutlineRevertResponse, OutlineSnapshotDetail
-from ..storage import activity, facet_activity, outline_levels, project_store as store, scrap, tree_history
+from ..storage import activity, draft_homes, facet_activity, outline_levels, project_store as store, scrap, tree_history
 from ..storage.schema import DraftChapter, OutlineNode, OutlineNodeKind, OutlineTree, PlotTree, ProjectIndex, TreeDiffResponse, TreeSnapshotSummary
 
 router = APIRouter(prefix="/api/projects/{project_id}/outline", tags=["outline"])
@@ -24,6 +24,8 @@ def put_outline(
         old_outline = store.load_outline(root, project_id)
         store.save_outline(root, project_id, body)
         scrap.detect_and_record_orphans(root, project_id, old_outline.nodes, body.nodes)
+        # A node moved to another chapter takes its texts, and what is marked on them, along.
+        draft_homes.settle_project(root, project_id)
         node_dicts = [n.model_dump() for n in body.nodes]
         facet_activity.record_tree_changes(root, project_id, "outline", [n.model_dump() for n in old_outline.nodes], node_dicts)
         snapshot = tree_history.maybe_create_snapshot(root, project_id, "outline", node_dicts)

@@ -6,6 +6,7 @@
 //   (idea 0, outlined 1, drafted 2, revised 3: as set by hand, else worked out roughly from the plotpoints and the words). Open revisions and
 //   chapters read are not read here yet: they count as none.
 
+import { toChapterStatus } from '../../lib/desk/unitStatus'
 import { getOutline } from '../../api/outlineApi'
 import { getPlot } from '../../api/plotApi'
 import { getWordCounts, type WordCounts } from '../../api/draftFetch'
@@ -71,7 +72,7 @@ export function factsFrom(plot: PlotTree, outline: OutlineTree, words: WordCount
       id: n.id, title: n.title, bookId: bookOf(n.id)?.id ?? null, wordGoal: goal,
       values: {
         description: n.synopsis.trim() ? 1 : 0, plotpoints: pts, place: (n.placeIds?.length ?? 0) + (n.location?.trim() ? 1 : 0), words: w,
-        status: n.status ? STATUS[n.status] : worked, revisions: 0, read: 0,
+        status: toChapterStatus(n.status) ? STATUS[toChapterStatus(n.status)!] : worked, revisions: 0, read: 0,
       },
     }
   })

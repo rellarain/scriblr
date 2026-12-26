@@ -53,6 +53,9 @@ backend/
 │       ├── word_goals.py                # a chapter's estimate from its book's goal (the same rules as frontend lib/wordGoals.ts)
 │       ├── outline_levels.py            # an outline level switched off: what is in it goes up, its text with it
 │       ├── draft_arrange.py             # texts cut, joined and moved between moments, with the marks and flags on them
+│       ├── draft_homes.py               # where a text is filed (its chapter; else what it is written in), and every text kept there when its node moves
+│       ├── desk_rules.py                # the Writer as a desk: version 18's upgrade, written and not run until the desk is turned on
+│       ├── inline_marks.py              # bold and italic in a draft's plain text (*italic*, **bold**)
 │       ├── project_templates.py         # a project kept as a template (project-templates.json) and a project made from one
 │       ├── dictionary_store.py          # the install's dictionary (dictionary.json; dictionary_seed.py the starter English set): parts of speech, words, phrases, clauses
 │       ├── export_content.py           # what an export holds: books, chapters, paragraphs and sentences as the formatted copy splits them, footnotes, open flags
@@ -352,7 +355,14 @@ which Portfolio calls when the course is complete).
 - **Drafts** — `DraftChapter`: a per-chapter map of `momentId → { body,
   wordCount, updatedAt }`. Body format is always `"markdown"` (a plain
   textarea over markdown text, no rich-text conversion layer). A book's free draft is a shard under the book's id, the project's under its
-  free-draft moment's own id (see the outline tree above).
+  free-draft moment's own id (see the outline tree above). The key a text is filed under follows from where its moment is in the outline
+  (`storage/draft_homes.py` `home_of`: its chapter's id; with no chapter above it, what it is written in; the frontend's `textOf` in
+  `bookcase/draft/pages.ts` is the same rule). A node moved to another chapter takes its texts along, with the `chapterId` of the marks and
+  passage flags on them: `settle` runs when the outline is saved and before texts are read or one is saved, so a text stranded by a move made
+  before 2026-12-26 (it showed empty after the project was opened again, its words still in the file under the old chapter) comes back by
+  itself. Nothing is overwritten: where its home already holds words, a stray text is left where it is. A **loose scene** (the desk, D3:
+  `OutlineNode.loose`, a scene under its book with no chapter yet) is filed under its own id and keeps its words to itself: they are not in its
+  book's count (`analytics`, `book_progress`) nor in an export until it is put into a chapter; the project's total has everything written.
 - **Marks** — `DraftMark` (`marks`): something on the characters `[start, end)` of a moment's saved text that is not a revision flag: a `pin` (a plotpoint on a
   sentence), a `note`, a `footnote` or a `reaction` (-3 to 3). It follows its text as a flag does, also when a text is cut or joined
   (`storage/draft_arrange.py`), and is `stale` when the text is gone. **Notes** (`notes`) are the Scratchpad's.
@@ -849,6 +859,10 @@ mounted it; it remains in git history.
     page); `deskLayout.ts` and `useDeskLayout.ts` keep each project's tabs and widths; `useDeskState.ts` is how a part is asked for;
     `useStoppedAt.ts` keeps where the caret is (`api/deskApi.ts`) so that the project opens there, and `Bookcase.tsx` reopens the project that was
     open when the Writer was left. In a sitting (Only the page) the shell steps back: `shell/sittingStore.ts`, `.uiShell--sitting` in `shell.scss`.
+    The Outline tab (D3) is `desk/outline/OutlineTab.tsx`: the spines, the chosen book's arcs (folding) and chapters and nothing lower, the loose
+    scenes under them (added, put into a chapter), and a node's editor beside the list, its side widening for it (`useDeskSide` in `Desk.tsx`).
+    A level is switched on where it is first used. A status is the desk's (`desk/outline/deskStatus.ts` over `lib/desk/unitStatus.ts`: empty,
+    sketched, drafted, revised, done; `OutlineNode.status` takes either set of words and each mode reads the other's).
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
   - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,

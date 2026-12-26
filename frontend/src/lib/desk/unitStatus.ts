@@ -15,6 +15,13 @@ export function fromLegacy(status: ChapterStatus | UnitStatus | null | undefined
   return isUnitStatus(status) ? status : LEGACY[status] ?? null
 }
 
+// The other way, for the bookcase while both are built: a status said in the desk's words as the bookcase reads it (done is revised).
+const BOOKCASE: Record<UnitStatus, ChapterStatus> = { empty: 'idea', sketched: 'outlined', drafted: 'drafted', revised: 'revised', done: 'revised' }
+export function toChapterStatus(status: ChapterStatus | UnitStatus | null | undefined): ChapterStatus | null {
+  if (!status) return null
+  return status === 'idea' || status === 'outlined' ? status : isUnitStatus(status) ? BOOKCASE[status] : null
+}
+
 export interface UnitWork {
   // What the writer said by hand (the node's `status`), if anything.
   byHand?: ChapterStatus | UnitStatus | null

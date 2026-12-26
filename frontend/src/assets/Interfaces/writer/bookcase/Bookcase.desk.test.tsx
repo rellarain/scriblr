@@ -15,6 +15,7 @@ import Bookcase from './Bookcase'
 vi.mock('../../../../deskSwitch', () => ({ DESK: true }))
 vi.mock('./settings/SettingsTile', () => ({ default: () => <p>The settings</p> }))
 vi.mock('./outline/OutlineTile', () => ({ default: () => <p>The outline</p> }))
+vi.mock('../desk/outline/OutlineTab', () => ({ default: () => <p>The outline</p> }))
 vi.mock('./plot/PlotTile', () => ({ default: () => <p>The plot</p> }))
 vi.mock('./scratch/ScratchTile', () => ({ default: () => <p>The notes</p> }))
 vi.mock('./draft/DraftTile', () => ({

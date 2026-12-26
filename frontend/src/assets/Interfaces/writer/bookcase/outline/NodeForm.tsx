@@ -174,7 +174,9 @@ function Fold({ name, children }: { name: string; children: () => ReactNode }) {
 
 // Everything about a node of the outline, to change where it is in its list: its working title, its colour, description, setting, plotlines, word goal and status,
 // as its level has them.
-export default function NodeForm({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
+// `desk` (the Writer as a desk, D3): every level has a one-line summary, and the status is the desk's (read from the work, of any level that holds
+// text), given by the Outline tab.
+export default function NodeForm({ d, node, desk }: { d: OutlineDesk; node: OutlineNode; desk?: { status: ReactNode } }) {
   const { w, ix } = d
   const set = (patch: Partial<OutlineNode>) => w.updateOutlineNode(node.id, patch)
   const name = KIND_NAME[node.kind]
@@ -187,12 +189,13 @@ export default function NodeForm({ d, node }: { d: OutlineDesk; node: OutlineNod
       <label className="bkField"><span>{name} working title</span><input data-kf="" value={node.title} maxLength={200} placeholder="Untitled" onChange={e => set({ title: e.target.value })} /></label>
       {HUED.includes(node.kind) && <HueSlider label={`${name} colour`} {...w.hueSliderOf(node)} />}
       {node.kind !== 'scene' && node.kind !== 'moment' && <Field name="Description"><AutoTextarea className="bkSerif" rows={2} value={node.synopsis} placeholder="What happens, in a few lines" aria-label={`Description of ${label}`} onChange={synopsis => set({ synopsis })} /></Field>}
+      {desk && (node.kind === 'scene' || node.kind === 'moment') && <label className="bkField"><span>Summary</span><input value={node.synopsis} maxLength={300} placeholder="What happens, in a line" onChange={e => set({ synopsis: e.target.value })} /></label>}
       {SET.includes(node.kind) && <SettingField d={d} node={node} />}
       {LINE_LEVELS.includes(node.kind) && <PlotlinesField d={d} node={node} />}
       {node.kind !== 'series' && node.kind !== 'book' && node.kind !== 'arc' && <CastField d={d} node={node} />}
       {LINE_LEVELS.includes(node.kind) && <WordsField d={d} node={node} />}
       {node.kind === 'series' && <div className="bkFields"><GoalInput label="Number of books" value={node.bookCountTarget} onChange={bookCountTarget => set({ bookCountTarget })} /></div>}
-      {node.kind === 'chapter' && <StatusField d={d} node={node} />}
+      {desk ? node.kind !== 'series' && node.kind !== 'book' && node.kind !== 'arc' && desk.status : node.kind === 'chapter' && <StatusField d={d} node={node} />}
       {V2_FEATURES && node.kind === 'chapter' && <ChapterPublish d={d} node={node} />}
       {node.kind === 'book' && (
         <>

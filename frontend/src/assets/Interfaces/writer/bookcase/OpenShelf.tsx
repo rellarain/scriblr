@@ -3,6 +3,7 @@ import { CloseIcon, DraftIcon, GearIcon, NoteIcon, OutlineIcon, PlotIcon, Search
 import { DESK } from '../../../../deskSwitch'
 import Desk, { type DeskTab } from '../desk/Desk'
 import { TILE_OF, type DeskTabId } from '../desk/deskLayout'
+import OutlineTab from '../desk/outline/OutlineTab'
 import { useDeskState } from '../desk/useDeskState'
 import { useStoppedAt } from '../desk/useStoppedAt'
 import type { HistoryScope, WriterWorkspace } from '../useWriterWorkspace'
@@ -40,8 +41,10 @@ const SCOPE: Partial<Record<ShelfTileId, HistoryScope | 'draft'>> = { settings: 
 // The Outline beside the texts: a first lower level put under a node that is written in is not added empty, its text is offered to be cut into it.
 function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { onCut: (ask: CutAsk) => void }) {
   const drafts = useDraftsHold(), { w } = rest
+  // (As a desk, the Outline is its tab: desk/outline/OutlineTab.tsx.)
+  const Outline = DESK ? OutlineTab : OutlineTile
   return (
-    <OutlineTile
+    <Outline
       {...rest}
       onSplit={(parentId, kind, counted, seriesId) => {
         const ix = outlineIndex(w.outlineNodes), node = parentId ? ix.byId.get(parentId) : undefined

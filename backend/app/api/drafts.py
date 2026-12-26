@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..deps import get_storage_root
-from ..storage import draft_arrange, project_store as store
+from ..storage import draft_arrange, draft_homes, project_store as store
 from ..storage.schema import DraftChapter, utcnow
 
 router = APIRouter(prefix="/api/projects/{project_id}/drafts", tags=["draft"])
@@ -34,7 +34,10 @@ class ArrangeRequest(BaseModel):
 @router.get("", response_model=list[DraftChapter])
 def get_drafts(project_id: str, chapter: list[str] = Query(default=[], max_length=500), root: Path = Depends(get_storage_root)) -> list[DraftChapter]:
     """The drafts of the chapters named (`chapter=` once for each), in that order; one with no text yet is empty."""
-    return store.read_project(root, project_id, lambda pf: [pf.drafts.get(c) or DraftChapter(chapterId=c, updatedAt=utcnow()) for c in chapter])
+    with store.transaction(root, project_id):
+        # (A text stranded under a chapter its node has left comes home before it is asked for there.)
+        draft_homes.settle_project(root, project_id)
+        return store.read_project(root, project_id, lambda pf: [pf.drafts.get(c) or DraftChapter(chapterId=c, updatedAt=utcnow()) for c in chapter])
 
 
 @router.post("/arrange", response_model=list[DraftChapter])

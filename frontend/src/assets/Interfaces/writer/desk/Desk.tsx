@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { Fragment, createContext, useContext, useEffect, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { CloseIcon, ExpandIcon, ShrinkIcon, type IconProps } from '../../../icons'
 import { followPointer } from '../bookcase/followPointer'
-import { deskFrame, dragSide, type Box, type Side, type Wide } from './deskFrame'
+import { deskFrame, dragSide, type Box, type Side, type SideState, type Wide } from './deskFrame'
 import './desk.scss'
 
 export interface DeskTab {
@@ -11,6 +11,12 @@ export interface DeskTab {
   // What is in it: it lays itself out for the room it has.
   body: () => ReactNode
 }
+
+// What a tab can know of the side it is in, and ask of it: its own column's width, whether it is widened, and widening it (to so many pixels,
+// for an editor of its own that opens beside its list) or bringing it back. Outside a desk there is none.
+export interface DeskSideHandle { side: Side; own: number; state: SideState; wide: Wide; setWide: (to: Wide) => void }
+const SideContext = createContext<DeskSideHandle | null>(null)
+export const useDeskSide = (): DeskSideHandle | null => useContext(SideContext)
 
 const NAME: Record<Side, string> = { left: 'Project and Outline', right: 'Plot and Notes' }
 const SIDES: readonly Side[] = ['left', 'right']
@@ -138,6 +144,7 @@ export default function Desk({ width, height, tabs, active, lw, rw, wide, fold, 
                   </button>
                   {s.state === 'drawer' && <button type="button" className="bkIcon" aria-label={`Close ${shown.title}`} title="Close (Escape)" onClick={() => closeDrawer(side)}><CloseIcon size={14} /></button>}
                 </div>
+                <SideContext.Provider value={{ side, own: side === 'left' ? frame.lw : frame.rw, state: s.state, wide: wide[side], setWide: to => onWide(side, to) }}>
                 {list.map(t => (seen.current.has(t.id) ? (
                   <div
                     key={t.id} role="tabpanel" aria-label={t.title} hidden={t.id !== shown.id} className="dkPanel bkTileBody" data-desk-panel={t.id}
@@ -146,6 +153,7 @@ export default function Desk({ width, height, tabs, active, lw, rw, wide, fold, 
                     {t.body()}
                   </div>
                 ) : null))}
+                </SideContext.Provider>
               </div>
             </section>
             {divider && (

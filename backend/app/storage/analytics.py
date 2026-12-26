@@ -4,7 +4,7 @@ task items = goal deltas + flagged nodes) and the Analytics panel."""
 
 from pathlib import Path
 
-from . import project_store as store
+from . import draft_homes, project_store as store
 from .schema import (
     BookWordCount,
     ChapterWordCount,
@@ -29,8 +29,8 @@ def _ancestor_of_kind(nodes_by_id: dict[str, OutlineNode], node_id: str, kind: s
 
 
 def draft_home(nodes_by_id, moment_id: str) -> str:
-    """The key a text is kept under: its chapter's id; the book's for what is written in a book outside its chapters, its own for the project's."""
-    return _ancestor_of_kind(nodes_by_id, moment_id, "chapter") or nodes_by_id[moment_id].parentId or moment_id
+    """The key a text is kept under (storage/draft_homes.py has the rule, and keeps every text there)."""
+    return draft_homes.home_of(nodes_by_id, moment_id)
 
 
 def get_analytics(root: Path, project_id: str) -> ProjectAnalytics:
@@ -51,12 +51,13 @@ def get_analytics(root: Path, project_id: str) -> ProjectAnalytics:
                 continue
             moment_word_counts[moment_id] = draft.wordCount
 
-        # Roll each moment's word count up to every ancestor (book, chapter, etc).
+        # Roll each moment's word count up to every ancestor (book, chapter, etc). A loose scene (the desk: written before it has a chapter) keeps
+        # its words to itself: its book's count, and so its goal, is of what is in its chapters.
         rollup: dict[str, int] = {}
         for moment_id, word_count in moment_word_counts.items():
             rollup[moment_id] = rollup.get(moment_id, 0) + word_count
             current = nodes_by_id.get(moment_id)
-            while current is not None and current.parentId:
+            while current is not None and current.parentId and not current.loose:
                 rollup[current.parentId] = rollup.get(current.parentId, 0) + word_count
                 current = nodes_by_id.get(current.parentId)
 

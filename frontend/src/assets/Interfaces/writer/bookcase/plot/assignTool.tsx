@@ -49,6 +49,8 @@ export function placeName(ix: OutlineIndex, node: OutlineNode): string {
   }
   const chapter = ix.chain(node.id).find(n => n.kind === 'chapter')
   const name = node.title.trim()
+  // (A loose scene has no number until it is put into a chapter.)
+  if (node.loose) return name ? `Loose ${node.kind}: ${name}` : `Loose ${node.kind}`
   const where = node.kind === 'book' || node.kind === 'series' || node.kind === 'arc' ? KIND[node.kind] : node.kind === 'chapter' ? `Chapter ${number(node)}` : `${chapter ? `Chapter ${number(chapter)}, ` : ''}${node.kind} ${number(node)}`
   return name ? `${where}: ${name}` : where
 }

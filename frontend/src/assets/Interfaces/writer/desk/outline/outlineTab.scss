@@ -1,0 +1,42 @@
+// The desk's Outline tab (OutlineTab.tsx; the Writer as a desk, D3): the books' spines, the chosen book's arcs and chapters as short rows, the loose
+// scenes under them, and a node's editor beside the list when the side is widened for it. The shelf's own tokens (bookcase.scss): a row is a card of
+// the fill with its level's stripe; what is chosen wears the ring.
+
+.wr .bk {
+  .dko { flex: 1 1 auto; min-height: 0; display: flex; }
+  .dkoList { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  // With an editor open the list keeps the side's own width, and the editor has the rest.
+  .dko--editing .dkoList { flex: 0 0 var(--dko-own, 292px); }
+  .dkoBody { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+  .dkoHeadRow { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-height: 26px; }
+  .dkoHead { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &:hover { text-decoration: underline; } &[aria-current='true'] { box-shadow: inset 0 -2px 0 var(--bk-ring); } }
+
+  .dkoRows { display: flex; flex-direction: column; gap: 2px; .dkoRows { margin-top: 2px; } }
+  .dkoRow {
+    position: relative; display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 2px 4px 2px 2px; border-left: 5px solid var(--level-wash-hi); background: var(--bk-card);
+    &--arc { background: var(--bk-inner); font-weight: 700; }
+    &--head { border-left-color: var(--level-wash-hi); background: none; font-weight: 700; }
+    &--on { background: var(--bk-lift); box-shadow: inset 0 0 0 2px var(--bk-ring); }
+    &.bkDragged { opacity: 0.6; }
+    &.bkInto { outline: 2px dashed var(--bk-ring); outline-offset: -2px; }
+    &.bkBefore::before, &.bkAfter::after { content: ''; position: absolute; left: -4px; right: 0; height: 3px; background: var(--bk-ring); }
+    &.bkBefore::before { top: -3px; } &.bkAfter::after { bottom: -3px; }
+    &.bkDrop { box-shadow: inset 0 0 0 1.5px var(--bk-ring); } &.bkDropOver { box-shadow: inset 0 0 0 3px var(--bk-ring); } &.bkLit { box-shadow: inset 0 0 0 3px var(--bk-hot); }
+    .bkPTool { width: 24px; height: 24px; opacity: 0; &:focus-visible, &[aria-pressed='true'], &[aria-expanded='true'] { opacity: 1; } }
+    &:hover .bkPTool { opacity: 1; }
+  }
+  @media (hover: none) { .dkoRow .bkPTool { opacity: 1; } }
+  .dkoLead { flex: 0 0 22px; width: 22px; height: 26px; display: grid; place-items: center; }
+  .dkoName {
+    flex: 1 1 auto; min-width: 0; padding: 4px 2px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    b { margin-right: 6px; font-size: var(--text-small); }
+    &:hover { text-decoration: underline; }
+  }
+  .dkoWords { flex: 0 0 auto; padding: 0 2px; font-size: var(--text-small); white-space: nowrap; }
+  .dkoLoose { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+  .dkoLooseNone { padding: 2px 4px 2px 28px; }
+  .dkoPlace { margin: 2px 0 2px 19px; width: calc(100% - 19px); }
+
+  // The editor beside the list: a step deeper, its own cards deeper again.
+  .dkoPane { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 8px 10px 12px; background: var(--wr-fill-3); --bk-card: var(--wr-fill-4); container-type: inline-size; animation: bkIn 0.18s both; }
+}

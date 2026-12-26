@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from ..deps import get_storage_root
 from ..models import UpsertDraftRequest
-from ..storage import activity, draft_sessions, facet_activity, project_store as store, revision_flags
+from ..storage import activity, draft_homes, draft_sessions, facet_activity, project_store as store, revision_flags
 from ..storage.schema import DraftChapter, DraftMoment, utcnow
 from ..storage.word_count import count_words
 
@@ -37,6 +37,12 @@ def put_draft(
 ) -> DraftMoment:
     # One load and one write for the whole save (the draft, the day's activity, the session's revision).
     with store.transaction(root, project_id):
+        # A text is filed where its place in the outline says (storage/draft_homes.py), whatever chapter the request names: one saved just after its
+        # node was moved would otherwise be filed under the chapter it left.
+        draft_homes.settle_project(root, project_id)
+        nodes_by_id = {n.id: n for n in store.load_outline(root, project_id).nodes}
+        if moment_id in nodes_by_id:
+            chapter_id = draft_homes.home_of(nodes_by_id, moment_id)
         try:
             previous = store.load_draft(root, project_id, chapter_id, moment_id)
             previous_word_count, previous_body = previous.wordCount, previous.body

@@ -95,8 +95,9 @@ export interface OutlineNode {
   plotlineOffIds?: string[]
   // A book's word goal, or a chapter's own (none = an estimate from its book's, lib/wordGoals.ts).
   wordCountGoal: number | null
-  // How far a chapter has come, when said by hand (none = worked out).
-  status?: ChapterStatus | null
+  // How far a chapter has come, when said by hand (none = worked out). The desk says it of any level that holds text, in its own words
+  // (lib/desk/unitStatus.ts reads either as the other).
+  status?: ChapterStatus | UnitStatus | null
   // The desk (D1): a scene written before it has a chapter: of the project, out of numbering, goals and exports until it is placed.
   loose?: boolean
   // Book-only: the outline to fill besides the chapters, and whether the book's goals have dates (Book details: "Deadlines").

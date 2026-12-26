@@ -885,10 +885,11 @@ export function useWriterWorkspace() {
   }
 
   // Drag and drop: place a node under `parentId`, before its child `beforeId` (last when null).
-  function moveOutlineNodeInto(nodeId: string, parentId: string | null, beforeId: string | null) {
+  // `patch`: changed in the same step (a loose scene put into a chapter is loose no more).
+  function moveOutlineNodeInto(nodeId: string, parentId: string | null, beforeId: string | null, patch?: Partial<OutlineNode>) {
     const next = moveNodeTo(outlineNodesRef.current, nodeId, parentId, beforeId)
     // A free draft dropped among the outline becomes an ordinary moment.
-    if (next) commitOutline(next.map(n => (n.id === nodeId && n.freeDraft ? { ...n, freeDraft: false } : n)), true)
+    if (next) commitOutline(next.map(n => (n.id === nodeId ? { ...n, ...(n.freeDraft ? { freeDraft: false } : {}), ...patch } : n)), true)
   }
 
   // Delete a series but keep its books (they stay where the series was, no longer grouped).

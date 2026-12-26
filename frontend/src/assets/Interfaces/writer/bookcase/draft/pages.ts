@@ -21,7 +21,8 @@ const freeUnder = (ix: OutlineIndex, id: string | null): OutlineNode | undefined
 
 // The text of a node that has nothing under it (or the loose one of a node that has).
 export function textOf(ix: OutlineIndex, node: OutlineNode): TextAt {
-  if (node.kind === 'moment') return { ownerId: node.id, chapterId: chapterOf(ix, node.id)?.id ?? node.id, momentId: node.id }
+  // (The same rule as the backend's, storage/draft_homes.py: its chapter; with none above it, what it is in; else itself.)
+  if (node.kind === 'moment') return { ownerId: node.id, chapterId: chapterOf(ix, node.id)?.id ?? node.parentId ?? node.id, momentId: node.id }
   return { ownerId: node.id, chapterId: chapterOf(ix, node.id)?.id ?? node.id, momentId: freeUnder(ix, node.id)?.id ?? null }
 }
 // The project's own text: kept under its own id.
@@ -51,6 +52,9 @@ export function draftPage(ix: OutlineIndex, pickedId: string | null): DraftPage 
   const chain = ix.chain(pickedId)
   const chapter = chain.find(n => n.kind === 'chapter')
   if (chapter) return { kind: 'chapter', of: chapter, rows: chapterRows(ix, chapter), chapterIds: [chapter.id], loose }
+  // A loose scene (the desk: written before it has a chapter) is a page of its own, kept under itself.
+  const apart = chain.find(n => n.loose)
+  if (apart) return { kind: 'part', of: apart, rows: chapterRows(ix, apart), chapterIds: [apart.id], loose }
   const part = chain.find(n => n.kind === 'arc' || n.kind === 'book')
   if (!part) return { ...none, loose, chapterIds: loose ? [loose.chapterId] : [] }
   const chapters = chaptersOf(ix, part.id), own = freeUnder(ix, part.id)
@@ -67,6 +71,7 @@ export function rowNames(ix: OutlineIndex, rows: DraftRow[]): Map<string, string
   for (const { node } of rows) {
     if (!node || out.has(node.id)) continue
     const name = node.kind.charAt(0).toUpperCase() + node.kind.slice(1)
+    if (node.loose) { out.set(node.id, `Loose ${node.kind}`); continue }
     if (node.kind === 'chapter') {
       const book = ix.chain(node.id).find(n => n.kind === 'book')?.id ?? null
       if (!books.has(book)) books.set(book, chaptersOf(ix, book).map(n => n.id))
