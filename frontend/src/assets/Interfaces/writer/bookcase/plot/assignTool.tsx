@@ -2,9 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { OutlineNode, PlotNode } from '../../../../../api/types'
 import { dragJustEnded } from '../../../../../components/tiles/tileDragBus'
 import { CloseIcon, PlusIcon } from '../../../../icons'
-import { AwarenessEye } from '../../AwarenessEye'
 import { textOf } from '../../plotFields'
-import { placementsOf } from '../../plotPlacement'
 import { nodeLabel } from '../../plotTree'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { followPointer } from '../followPointer'
@@ -12,9 +10,10 @@ import { underPointer } from '../underPointer'
 import { chaptersOf, outlineIndex, placesOf, takes, type OutlineIndex } from './assigning'
 import { nodeLook } from './plotLook'
 
-// Assigning the plot to the outline: the square of a plotline or a plotpoint is dragged onto a book, a chapter or a row (anything with `data-drop`, the outline
-// node's id), wherever on the shelf it is drawn. Pressed instead, it lights every place it is on and lists them, each with an X, with a list to choose another
-// (which is the way with the keyboard). One of these is over the whole open shelf, so every tile shares what is being dragged and what is lit.
+// Assigning the plot to the outline. A plotline is assigned by ticks (desk/plot/ticks.ts); a plotpoint has a square, dragged onto a chapter or a head of
+// the Draft (anything with `data-drop`, the outline node's id), wherever in the desk it is drawn. Pressed instead, it lights every place it is on and
+// lists them, each with an X, with a list to choose another (which is the way with the keyboard). One of these is over the whole open project, so
+// every section shares the outline's index, what is being dragged and what is lit.
 
 // The text of the Draft's page, where a plotpoint may be dropped on a sentence: `over` hears where it is held (null: no longer) and says whether it may go there,
 // `drop` where it was let go, and says whether it took it.
@@ -148,7 +147,6 @@ function Places({ w, tool, node, at, places, onClose }: { w: WriterWorkspace; to
   }, [index, node, places])
   const found = open.map(n => ({ n, name: placeName(index, n) })).filter(x => x.name.toLowerCase().includes(find.trim().toLowerCase()))
   const title = textOf(node, w.plotNodeById).title || nodeLabel(node)
-  const eyeOf = (placementId: string | null) => placementsOf(node).find(p => p.id === placementId)?.awareness
   return (
     <div ref={box} className="bkPop" role="dialog" aria-label={`Where ${title} is assigned`} tabIndex={-1} style={spot} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
       <div className="bkRow"><b className="bkGrow bkClip">{title}</b><button type="button" className="bkIcon" aria-label="Close" title="Close" onClick={close}><CloseIcon size={14} /></button></div>
@@ -157,7 +155,6 @@ function Places({ w, tool, node, at, places, onClose }: { w: WriterWorkspace; to
         const name = placeName(index, p.node)
         return (
           <div key={p.node.id} className="bkPlace"><button type="button" className="bkGrow" onClick={() => w.pickOutline(p.node.id)}>{name}</button>
-            {eyeOf(p.placementId) && <AwarenessEye state={eyeOf(p.placementId)!} size={14} onCycle={() => w.cyclePlotAwareness(node.id, p.placementId!)} />}
             <button type="button" className="bkIcon" aria-label={`Take it off ${name}`} title="Take it off" onClick={() => { w.unassignPlot(node.id, p.node.id); box.current?.focus({ preventScroll: true }) }}><CloseIcon size={14} /></button></div>
         )
       })}
@@ -173,7 +170,7 @@ function Places({ w, tool, node, at, places, onClose }: { w: WriterWorkspace; to
   )
 }
 
-// The square at the top right of a plotline or a plotpoint: how many places it is on. Dragged onto the outline it is assigned; pressed, its places are lit and listed.
+// A plotpoint's square: how many places it is on. Dragged onto the outline it is placed there; pressed, its places are lit and listed.
 export function AssignSquare({ node, title }: { node: PlotNode; title: string }) {
   const tool = useAssigning()
   if (!tool) return null

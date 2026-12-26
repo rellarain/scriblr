@@ -1,4 +1,4 @@
-// The Plot tile of the open shelf (bookcase/plot/): the tree, the node beside it, Threads, the assign square with the list of its places, and what is dragged.
+// The plot's parts (bookcase/plot/), drawn by the desk's Plot tab: the tree, a node's editor, a plotpoint's square with the list of its places, and what is dragged.
 // Everything is on a shelf's own fills (bookcase.scss): white ink, the user's accent for what is pressed, the alert colour for what is lit.
 
 .wr .bk {
@@ -13,23 +13,11 @@
   .bkChips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; .bkChip { max-width: 100%; } button.bkChip:hover { filter: brightness(1.15); } }
   .bkTools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; .bkIcon:not([aria-pressed='true']) { background: var(--bk-wash); &:hover:not(:disabled) { background: var(--bk-lift); } } }
   .bkFind { display: flex; align-items: center; gap: 6px; flex: 1 1 130px; padding: 0 8px; background: var(--bk-field); input { padding: 6px 0; background: none; outline: none; } &:focus-within { outline: 2px solid var(--bk-ring); outline-offset: -2px; } }
-  .bkDots {
-    display: inline-flex; gap: 2px; button { width: 20px; height: 24px; display: grid; place-items: center; }
-    i { width: 11px; height: 11px; border-radius: 6px; border: 1.5px solid currentColor; }
-    [aria-pressed='true'] i { background: var(--bk-ring); }
-  }
 
-  // ---------------------------------------------------------------- the tile
+  // ---------------------------------------------------------------- the tab's panes
   .bkPlot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .bkPlotHead { flex: 0 0 auto; display: flex; padding: 6px 8px; }
-  // The tree and the node: side by side, or, in a narrow tile, the node under the tree, each scrolling on its own.
-  .bkPlotParts { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(220px, 42%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  // (Each part keeps some height: a short tile scrolls as a whole.)
-  @container (max-width: 560px) { .bkPlotParts { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(170px, 1fr) minmax(220px, 1.25fr); } }
   .bkPane { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; animation: bkIn 0.18s both; &--node { background: var(--bk-card); } }
-  // A map gone wide (ST4): the tree folded to a strip at the left, its button to bring it back.
-  .bkPlotParts--wide { grid-template-columns: 40px minmax(0, 1fr); }
-  @container (max-width: 560px) { .bkPlotParts--wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr); } }
+  // A map gone wide (ST4): the list folded to a strip at the left, its button to bring it back.
   .bkPane--strip { align-items: center; padding: 8px 4px; background: var(--bk-inner); }
 
   // ---------------------------------------------------------------- the tree
@@ -79,7 +67,6 @@
   .bkGhost { position: absolute; left: 0; top: 0; z-index: 40; pointer-events: none; display: flex; align-items: center; gap: 8px; max-width: 280px; padding: 6px 10px 6px 6px; font-size: var(--text-small); line-height: 16px; color: var(--on-accent); background: var(--c, var(--bk-inner)); box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.45 * var(--shade-k))); }
   .bkPop {
     position: absolute; z-index: 30; display: flex; flex-direction: column; gap: 6px; max-height: min(420px, 90%); overflow: auto; padding: 8px 10px 10px; background: var(--wr-fill-4); box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.45 * var(--shade-k))); animation: bkIn 0.12s both;
-    .wrEye { color: inherit; }
   }
   .bkPlace { display: flex; align-items: center; gap: 4px; padding: 2px 2px 2px 8px; background: var(--bk-wash); > button:first-child { min-width: 0; padding: 4px 0; &:hover { text-decoration: underline; } } }
   .bkPopList { display: flex; flex-direction: column; gap: 2px; max-height: 190px; overflow: auto; > button { padding: 5px 8px; background: var(--bk-wash); &:hover { background: var(--bk-lift); } } }
@@ -120,34 +107,6 @@
     .wrHint, .wrMuted { opacity: 1; color: inherit; }
   }
   .bkWorldTools { color: var(--ink); background: var(--surface-base); padding: 8px; .charSheet { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); } }
-
-  // ---------------------------------------------------------------- Threads
-  .bkThreadsBox { overflow: auto; min-height: 0; }
-  .bkThreads {
-    border-collapse: separate; border-spacing: 0 3px; width: 100%;
-    td, th { padding: 0; font-weight: inherit; text-align: left; }
-    thead th { position: sticky; top: 0; z-index: 1; min-width: 56px; background: var(--wr-fill-2);
-      button { display: flex; flex-direction: column; align-items: center; width: calc(100% - 3px); padding: 4px 3px; background: var(--bk-card); font-size: var(--text-small); text-align: center; &:hover { background: var(--bk-inner); } &[aria-pressed='true'] { background: var(--user-accent); color: var(--user-on-accent); } .bkClip { max-width: 84px; } } }
-    thead td:first-child { min-width: 130px; }
-    tbody th { position: sticky; left: 0; z-index: 1; width: 170px; height: 1px; button { width: 100%; height: 100%; min-height: 34px; padding-block: 6px; padding-right: 8px; padding-left: calc(var(--wr-edge-w, 0px) + 8px); font-size: var(--text-ui); &:hover { text-decoration: underline; } } }
-    tbody td:not(.bkThreadSay) { position: relative; background: var(--bk-inner);
-      &::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--bk-ring); opacity: 0.5; }
-      > div { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; min-height: 34px; padding: 4px 2px; }
-      button { width: 18px; height: 18px; border: 2px solid var(--on-accent); border-radius: 9px; background: var(--c, var(--user-accent)); &:hover { background: var(--bk-hot); } } }
-    tbody td.bkQuiet { background: repeating-linear-gradient(135deg, var(--bk-inner) 0 6px, var(--bk-lift) 6px 12px); &::before { opacity: 0; } }
-    .bkThreadSay { padding: 0 8px; font-size: var(--text-small); white-space: nowrap; }
-  }
-  // Setting's Threads (ST10): a place's row has its chevron and is indented by its depth; the line runs only where the place is assigned, a square is a
-  // scene set there, a count the places inside it (folded away) that are there.
-  .bkThreadsLevel { .bkLab { white-space: nowrap; } select { width: auto; } }
-  .bkThreads--places {
-    tbody td:not(.bkThreadSay)::before { opacity: 0; }
-    tbody td.bkOn::before { opacity: 1; height: 4px; top: calc(50% - 1px); }
-    .bkPlaceHead { display: flex; align-items: center; gap: 2px; height: 100%; min-height: 34px; padding-right: 8px;
-      button:not(.bkChev) { flex: 1 1 auto; width: auto; min-height: 30px; padding: 6px 0; text-align: left; } .bkChev { flex: 0 0 20px; width: 20px; min-height: 0; padding: 0; } }
-    tbody td:not(.bkThreadSay) button.bkSet { border-radius: 3px; }
-    .bkInside { position: relative; padding: 0 4px; font-size: var(--text-small); font-weight: 700; line-height: 16px; background: var(--bk-wash); border-radius: var(--radius-button); }
-  }
 
   // ---------------------------------------------------------------- a place's map (ST4)
   // It fills the node pane: the head (level and size, go wide, details, Scrollable or Editable), then the map, with the pinned popups at its top left and

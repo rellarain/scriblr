@@ -34,7 +34,7 @@ import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, setTimeAnswer, setFieldMany, toggleOption,
 } from './plotAnswers'
 import { linkNodes, syncLinks, unlinkNodes } from './plotLinks'
-import { cycleAwareness, isPlaced, placeValue, placementsOf, setPlacementKnows, unplace } from './plotPlacement'
+import { isPlaced, placeValue, placementsOf, setPlacementKnows, unplace } from './plotPlacement'
 import { pressTick } from './desk/plot/ticks'
 import { firstLevelUnder, isLine, levelsInUse, settingLevelHue, shownPlaceHue } from './settingLevels'
 import { nodesFromPreset } from './plotPreset'
@@ -1288,12 +1288,6 @@ export function useWriterWorkspace() {
     if (next !== outlineNodesRef.current) commitOutline(next, true)
   }
 
-  // One placement's awareness, stepped to the next (a placement on a moment has one).
-  function cyclePlotAwareness(pointId: string, placementId: string) {
-    const next = cycleAwareness(plotNodesRef.current, pointId, placementId)
-    if (next !== plotNodesRef.current) commitPlot(next, true)
-  }
-
   function unplacePlotpoint(pointId: string, placementId: string) {
     const next = unplace(plotNodesRef.current, pointId, placementId)
     if (next !== plotNodesRef.current) commitPlot(next, true)
@@ -1450,7 +1444,7 @@ export function useWriterWorkspace() {
     addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, setPlotTimeAnswer, setPlotFieldMany, setPlotTime, setTimelineEras, removePlotAnswer,
     addPlotFieldset, renamePlotFieldset, movePlotFieldset, removePlotFieldset, setPlotFieldSet,
-    addPlotValue, updatePlotValue, removePlotValue, movePlotValue, cyclePlotAwareness, setPlotKnows, tickPlot,
+    addPlotValue, updatePlotValue, removePlotValue, movePlotValue, setPlotKnows, tickPlot,
     assignPlot, unassignPlot, movePlotNode, unplacePlotpoint, highlightedPointId, highlightPlotpoint, plotDragId, setPlotDragId,
   }
 }

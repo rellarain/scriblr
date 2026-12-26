@@ -14,7 +14,6 @@ import { AssignProvider } from '../../bookcase/plot/assignTool'
 import ProjectTab from './ProjectTab'
 
 // The desk's Project tab (D10) on the real workspace, with a stand-in for the server: Next, What is left, Goal and pace, Today, and the parts folded beneath.
-vi.mock('../../../../../deskSwitch', () => ({ DESK: true }))
 vi.mock('../../history/HistoryTab', () => ({ default: () => <p>The history</p>, HistoryTab: () => <p>The history</p> }))
 vi.mock('../../shelf/ShelfAnalytics', () => ({ default: () => <p>The analytics</p> }))
 

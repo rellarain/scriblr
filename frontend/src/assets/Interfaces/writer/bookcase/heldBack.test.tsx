@@ -6,7 +6,7 @@ import { draftBackend } from '../../../../test/draftBackend'
 import { outlineNode, projectIndex, standInBackend } from '../../../../test/workspaceBackend'
 import { useWriterWorkspace, type WriterWorkspace } from '../useWriterWorkspace'
 import { DraftsProvider } from './draft/DraftsProvider'
-import OutlineTile from './outline/OutlineTile'
+import OutlineTab from '../desk/outline/OutlineTab'
 import { AssignProvider } from './plot/assignTool'
 import { useTemplates } from './useTemplates'
 import WriterSettings from './WriterSettings'
@@ -21,7 +21,7 @@ const OUTLINE = [outlineNode('b1', 'book', null, 'Low Water'), outlineNode('c1',
 let w: WriterWorkspace
 function Outline() {
   w = useWriterWorkspace()
-  return w.hasOpenProject ? <DraftsProvider w={w}><AssignProvider w={w}><OutlineTile w={w} onPlot={() => {}} /></AssignProvider></DraftsProvider> : null
+  return w.hasOpenProject ? <DraftsProvider w={w}><AssignProvider w={w}><OutlineTab w={w} onPlot={() => {}} /></AssignProvider></DraftsProvider> : null
 }
 
 describe('publishing, when it is on', () => {
@@ -55,7 +55,7 @@ describe('publishing, when it is on', () => {
     await user.click(publish)
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText(/^Last published /)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Edit Book' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Low Water' }))
     await user.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('Publish the book', { selector: '.wrCardTitle' })).toBeTruthy()
   })

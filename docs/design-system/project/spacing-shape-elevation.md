@@ -33,7 +33,7 @@ Gaps are small and come from a short list (`space-*`): 2, 4, 6, 8, 10, 12, 14, 1
 | the Schedule beside a project, a side console | 258, 300 wide |
 | one of Learning's levels: header, body, tile | min height 40 and padding 6 / 14, 8 / 12 / 12, 10 |
 | a step in the plot tree | 12 |
-| the paper page | padding 24 / 34, at most 760 wide (1010 with the plot beside it) |
+| the paper page | padding 24 / 34, at most 760 wide |
 
 ## The split grid
 
@@ -41,18 +41,15 @@ Tiles on a split grid (`SplitArea`) always fill their area exactly: a tree of sp
 
 ## Breakpoints
 
-The Writer answers to the width of the **element** it is in, not the window, because its tiles are resized by their neighbours. The widths that change a layout:
+The Writer answers to the width of the **element** it is in, not the window, because its sections are resized by their neighbours. The widths that change a layout:
 
 | Width | Of | What changes |
 |---|---|---|
-| 240px (`TILE_MIN`) | a column of tiles | the narrowest it is drawn; a shelf with no room for its columns at that puts the narrowest pair over one another |
-| under 560px | the Plot or the Outline tile | its second part (the node, the chapter) goes under the first, each scrolling on its own |
-| under 380px | the Outline tile | a row's numbers and tools go under its name |
-| under 660px | the Draft tile | the plot beside a row goes under it |
+| 240px to 520px (`SIDE_MIN`, `SIDE_MAX`) | a side of the desk | the range its edge is dragged in (the left starts at 292px, the right at 332px); an editor widens it over the Draft |
+| under 976px (`NARROW_UNDER`) | the desk | the sides fold to their tab strips and slide over the Draft as drawers; the Draft keeps 480px (`DRAFT_MIN`) |
+| under 660px | the Draft | a closer page: less padding at its sides |
 | under 700px (`SLIM_UNDER`) | an open shelf | its tools go on a second line, so the title and Close always show |
-| under 640px (`SHELF_NEEDS`) left for the shelf | the bookcase with a project open | the Schedule steps aside while Help or the writer's settings are open |
 | under 760px | a page to read | the notes go under the passage they are on |
-| under 660px | the Draft | the plot beside the text goes under each row |
 | 200px to 60% | Learning's side column | the range its drag handle holds it in (`SIDE_MIN_W`, `SIDE_MAX_FRACTION`) |
 | 160px to 40% | the cast list | the range its drag handle holds it in (`LIST_MIN_W`, `LIST_MAX_FRACTION`, never over 420px; 200px by default). Only a console of 860px and up has the list beside the page |
 | under 400px | a split grid | the tiles stack in one column |

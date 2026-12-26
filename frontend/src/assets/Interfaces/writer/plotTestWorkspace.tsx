@@ -5,7 +5,7 @@ import type { MapLevel, OutlineNode, PlotFieldKind, PlotNode, PlotPlacement, Pre
 import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setFieldMany, setTextAnswer, setTimeAnswer, toggleOption,
 } from './plotAnswers'
-import { cycleAwareness, unplace } from './plotPlacement'
+import { unplace } from './plotPlacement'
 import { nodesFromPreset } from './plotPreset'
 import {
   addField, addFieldset, addValue, deleteField, deleteFieldset, deleteValue, moveFieldset, moveValue, randomId, renameField,
@@ -97,7 +97,6 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
     updatePlotValue: (id: string, patch: { title?: string; body?: string }) => commit(updateValue(ref.current, id, patch)),
     removePlotValue: (id: string) => commit(deleteValue(ref.current, id, outlineById)),
     movePlotValue: (id: string, to: string) => commit(moveValue(ref.current, id, to, outlineById)),
-    cyclePlotAwareness: (id: string, placementId: string) => commit(cycleAwareness(ref.current, id, placementId)),
     unplacePlotpoint: (id: string, placementId: string) => commit(unplace(ref.current, id, placementId)),
     addPlotNode: (parent: string | null, kind: PlotNode['kind'], _title?: string, after?: string) => {
       const id = randomId('plot')

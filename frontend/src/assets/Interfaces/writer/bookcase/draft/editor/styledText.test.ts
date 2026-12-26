@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../../../../../deskSwitch', () => ({ DESK: true }))
 
 import { createEditor, type EditorHandle, type EditorHost, type NodeKey } from './createEditor'
 import { bodyOf, layoutOf, offsetOf, parseBody, posOf, shownBlocks } from './text'

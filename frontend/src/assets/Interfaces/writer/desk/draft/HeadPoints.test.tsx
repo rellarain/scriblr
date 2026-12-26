@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../../../../deskSwitch', () => ({ DESK: true }))
 // (The other tabs of the desk are not what is looked at here.)
 vi.mock('../../bookcase/plot/PlotTile', () => ({ default: () => null }))
 vi.mock('../plot/PlotTab', () => ({ default: () => null }))

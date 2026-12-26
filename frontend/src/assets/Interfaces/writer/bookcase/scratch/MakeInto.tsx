@@ -37,10 +37,9 @@ export function textsOf(ix: OutlineIndex): Array<{ key: string; name: string; at
   return out
 }
 
-export default function MakeInto({ w, note, desk = false, onDone, onClose }: {
+// (The note is a note on the project already, in the Notes tab: so its last choice is a note on what the Outline has chosen.)
+export default function MakeInto({ w, note, onDone, onClose }: {
   w: WriterWorkspace; note: ProjectNote
-  // The desk's Notes tab (D8): the note is a note on the project already, so its last choice is a note on what the Outline has chosen.
-  desk?: boolean
   onDone: (became: string, keep: boolean) => void; onClose: () => void
 }) {
   const ix = useAssigning()!.index
@@ -112,19 +111,19 @@ export default function MakeInto({ w, note, desk = false, onDone, onClose }: {
     } else {
       const words = [parts.title, parts.rest].filter(Boolean).join('\n')
       void flags.add(onWhat === 'node' && picked ? { scope: 'node', tree: 'outline', nodeId: picked.id, type: kind, note: words } : { scope: 'project', type: kind, note: words })
-      onDone(`${desk ? 'A note on' : 'A revision of'} ${onWhat === 'node' && picked ? placeName(ix, picked) : 'the project'}`, stays)
+      onDone(`A note on ${onWhat === 'node' && picked ? placeName(ix, picked) : 'the project'}`, stays)
     }
   }
   return (
     <form className="bkStack bkMake" aria-label={`Make ${name} into something else`} onSubmit={e => { e.preventDefault(); make() }}>
-      <div className="bkChips" role="group" aria-label="Make it into">{TARGETS.filter(([key]) => !desk || key !== 'revision' || !!picked).map(([key, label]) => <button key={key} type="button" className="bkBtn" aria-pressed={to === key} onClick={() => setTo(key)}>{desk && key === 'revision' ? 'Note on a node' : label}</button>)}</div>
+      <div className="bkChips" role="group" aria-label="Make it into">{TARGETS.filter(([key]) => key !== 'revision' || !!picked).map(([key, label]) => <button key={key} type="button" className="bkBtn" aria-pressed={to === key} onClick={() => setTo(key)}>{key === 'revision' ? 'Note on a node' : label}</button>)}</div>
       {to === 'item' && <select aria-label="Where in the plan" value={list} onChange={e => setList(e.target.value)}><option value="">A task of its own</option>{lists.map(l => <option key={l.id} value={l.id}>A task of {l.title}</option>)}</select>}
       {to === 'node' && <select aria-label="Where in the outline" value={spot} onChange={e => setSpot(e.target.value)}>{spots.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select>}
       {to === 'point' && (fields.length ? <select aria-label="Which field of the plot" value={field} onChange={e => setField(e.target.value)}><option value="">Choose a field{'\u2026'}</option>{fields.map(f => <option key={`${f.holderId}:${f.fieldId}`} value={`${f.holderId}:${f.fieldId}`}>{f.label}</option>)}</select> : <p>The plot has no fields to put it in yet. Give a plotline one first.</p>)}
       {to === 'text' && (texts.length ? <select aria-label="At the end of which text" value={text} onChange={e => setText(e.target.value)}>{texts.map(t => <option key={t.key} value={t.key}>At the end of {t.name}</option>)}</select> : <p>There is nothing to write in yet.</p>)}
       {to === 'revision' && (
         <div className="bkRow bkRow--wrap"><select className="bkShort" aria-label="What to do" value={kind} onChange={e => setKind(e.target.value as FlagType)}>{FLAG_TYPES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
-          <select className="bkGrow" aria-label="Of what" value={onWhat} onChange={e => setOnWhat(e.target.value as 'node' | 'project')}>{picked && <option value="node">{placeName(ix, picked)}</option>}{!desk && <option value="project">The whole project</option>}</select></div>
+          <select className="bkGrow" aria-label="Of what" value={onWhat} onChange={e => setOnWhat(e.target.value as 'node' | 'project')}>{picked && <option value="node">{placeName(ix, picked)}</option>}</select></div>
       )}
       <div className="bkRow bkRow--wrap">
         <label className="bkRow bkGrow"><input type="checkbox" checked={stays} disabled={!whole} onChange={e => setKeep(e.target.checked)} /> {whole ? 'Keep the note too' : 'The note stays: not all of it fits there'}</label>

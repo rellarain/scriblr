@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import type { OutlineNode, OutlineNodeKind, UnitStatus } from '../../../../../api/types'
+import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { focusNodeField } from '../../../../../lib/nodeKeys'
 import { stripeColorCss } from '../../../../../theme/bookColors'
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon, FlagIcon, GridViewIcon, GripIcon, MoveToIcon, PencilIcon, PlusIcon, StackIcon } from '../../../../icons'
@@ -7,14 +8,12 @@ import { shelfGroups } from '../../outlineTree'
 import { useStoredState } from '../../storage'
 import { KIND_NAME, goesInto } from '../../bookcase/outline/levels'
 import NodeForm from '../../bookcase/outline/NodeForm'
-import { rowLabel } from '../../bookcase/outline/OutlineRow'
 import OutlineSpines from '../../bookcase/outline/OutlineSpines'
-import type { OutlineTileProps } from '../../bookcase/outline/OutlineTile'
-import { useOutlineDesk } from '../../bookcase/outline/useOutlineDesk'
+import { useOutlineDesk, type OutlineDesk } from '../../bookcase/outline/useOutlineDesk'
 import { LINE_LEVELS, chaptersOf } from '../../bookcase/plot/assigning'
 import TickBox from '../plot/TickBox'
 import { tickOf } from '../plot/ticks'
-import { dropClass, useAssigning } from '../../bookcase/plot/assignTool'
+import { dropClass, placeName, useAssigning } from '../../bookcase/plot/assignTool'
 import { useRowDrag } from '../../bookcase/rowDrag'
 import { useDeskSide } from '../Desk'
 import ChapterCards, { CARDS_W } from './ChapterCards'
@@ -30,13 +29,33 @@ import './outlineTab.scss'
 // How much wider the side is while an editor is open beside the list.
 export const EDITOR_W = 360
 const nf = (n: number) => n.toLocaleString('en-US')
+// "Chapter 4", "Scene 2": what a node is called beside its title.
+export const rowLabel = (d: OutlineDesk, node: OutlineNode) => {
+  const whole = placeName(d.ix, { ...node, title: '' } as OutlineNode)
+  const last = whole.includes(', ') ? whole.slice(whole.lastIndexOf(', ') + 2) : whole
+  return node.kind === 'arc' ? `Arc ${d.ix.kids(node.parentId).filter(n => n.kind === 'arc').findIndex(n => n.id === node.id) + 1}` : last.charAt(0).toUpperCase() + last.slice(1)
+}
+
+export interface OutlineTabProps {
+  w: WriterWorkspace
+  onPlot: (id: string) => void
+  // A first lower level is about to go under a node (null: the project gets its first book) that has `words` of its own. Says whether the text is to be cut into it
+  // instead, and then nothing is added here.
+  onSplit?: (parentId: string | null, kind: OutlineNodeKind, words: number, seriesId?: string | null) => boolean
+  // A node whose editor is asked for from elsewhere (the Draft); `n` goes up with each asking.
+  edit?: { id: string; n: number } | null
+  // Assigning by checkboxes (D7): the plotline whose editor is open in the Plot (every book, arc and chapter here has a tick for it), and the Plot told
+  // of the book, arc or chapter whose editor is open here.
+  tickLine?: string | null
+  onEditing?: (id: string | null) => void
+}
 
 // The desk's Outline tab (the Writer as a desk, D3): the structure and order. The project's books along the top; under them the book chosen, its
 // arcs (each folding) and its chapters, and nothing lower: acts, scenes and moments are in the Draft, which the outline is the container of. A press
 // on a chapter (or on the book's own line) shows it in the Draft. A node's pencil opens its editor beside the list, the side widening over the Draft
 // for it. A chapter's cards (ChapterCards.tsx: its acts, scenes and moments, without their text) open there too. Under the chapters wait the loose scenes:
 // scenes written before they have a chapter, put into one from here.
-export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, onEditing }: OutlineTileProps) {
+export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, onEditing }: OutlineTabProps) {
   const assign = useAssigning()!
   const ix = assign.index
   const d = useOutlineDesk(w, ix, onPlot)
@@ -215,7 +234,7 @@ export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, 
     <div className={editingNode || cardsNode || (grid && book) ? 'dko dko--editing' : 'dko'} data-outline="" style={side ? ({ '--dko-own': `${side.own}px` } as CSSProperties) : undefined}>
       <div className="dkoList">
         <OutlineSpines
-          d={d} desk={{ onLevel: ensureLevel }} onAdded={id => openEditor(id, true)}
+          d={d} onLevel={ensureLevel} onAdded={id => openEditor(id, true)}
           onFirst={seriesId0 => !books && !!onSplit?.(null, 'chapter', d.words(w.outlineNodes.find(n => n.freeDraft && n.parentId === null)?.id ?? ''), seriesId0)}
         />
         {!book && <p className="bkNote">{books ? 'Choose a book to see its arcs and chapters.' : 'No books yet. Add one when you are ready: what you have written so far can be cut into its chapters.'}</p>}
@@ -263,7 +282,7 @@ export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, 
           </div>
           <NodeForm
             key={editingNode.id} d={d} node={editingNode}
-            desk={{ status: status && <UnitStatusField node={editingNode} status={status.status} byHand={status.byHand} onSet={next => w.updateOutlineNode(editingNode.id, { status: next })} /> }}
+            status={status && <UnitStatusField node={editingNode} status={status.status} byHand={status.byHand} onSet={next => w.updateOutlineNode(editingNode.id, { status: next })} />}
           />
         </section>
       )}

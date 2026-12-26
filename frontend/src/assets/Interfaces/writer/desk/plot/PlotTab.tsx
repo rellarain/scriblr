@@ -38,7 +38,7 @@ interface Adding { kind: AddKind; parentId?: string | null; element?: PlotElemen
 const ADD_NAME: Record<AddKind, string> = { ...ENTRY_NAME, plotpoint: 'Plotpoint', category: 'Category', subcategory: 'Subcategory', cluster: 'Cluster' }
 
 // The desk's Plot tab (the Writer as a desk, D6): how the story's content is organised. One line of tools (the search, Add, the View menu); Here,
-// what of the plot is where the writing is; and under it the rest of the plot, the tree as it was (elements, categories, subcategories, clusters,
+// what of the plot is where the writing is; and under it the rest of the plot, the tree (elements, categories, subcategories, clusters,
 // plotlines, plotpoints). The node that is open has a short card under its own row; its Edit opens everything else about it beside the list, the side
 // widening over the Draft for it. Something added is named first, in one line, and goes where it is said, or to the first open spot.
 export default function PlotTab({ w, tickNode = null, onLine }: {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode, PlotNode, PlotPlacement } from '../../../api/types'
-import { MAX_PLACEMENTS, allPlacements, cycleAwareness, isPlaced, livePlacements, placedCount, placeValue, pointsByTarget, repairPlacements, setPlacementKnows, unplace } from './plotPlacement'
+import { MAX_PLACEMENTS, allPlacements, isPlaced, livePlacements, placedCount, placeValue, pointsByTarget, repairPlacements, setPlacementKnows, unplace } from './plotPlacement'
 
 const out = (id: string, kind: OutlineNode['kind'], parentId: string | null, order = 0): OutlineNode =>
   ({ id, kind, parentId, order, title: id, synopsis: '', draftRef: null } as OutlineNode)
@@ -38,9 +38,9 @@ describe('placing a plotpoint', () => {
     expect(new Set((find(nodes, 'p').placements ?? []).map(p => p.id)).size).toBe(4)
   })
 
-  it('gives a placement below a chapter the front-stage awareness, and one on a chapter none', () => {
+  it('gives a new placement no awareness, below a chapter or on one: who knows is said by the switches', () => {
     const nodes = placeValue(placeValue([point('p')], 'p', 'm1', outlineById, makeId), 'p', 'ch1', outlineById, makeId)
-    expect((find(nodes, 'p').placements ?? []).map(p => [p.targetId, p.awareness, p.paragraphIndex])).toEqual([['m1', 'front', null], ['ch1', null, null]])
+    expect((find(nodes, 'p').placements ?? []).map(p => [p.targetId, p.awareness, p.paragraphIndex])).toEqual([['m1', null, null], ['ch1', null, null]])
   })
 
   it('stops at the limit', () => {
@@ -60,14 +60,6 @@ describe('taking away and stepping a placement', () => {
     expect(targets(unplace(nodes, 'p', 'at-ch1'), 'other')).toEqual(['ch1'])
   })
 
-  it('steps one placement through the four awareness states and round again, only on a moment', () => {
-    let nodes = placed()
-    const seen = []
-    for (let i = 0; i < 5; i += 1) { nodes = cycleAwareness(nodes, 'p', 'at-m1'); seen.push(find(nodes, 'p').placements?.[1].awareness) }
-    expect(seen).toEqual(['mid', 'off', 'front', 'back', 'mid'])
-    expect(find(nodes, 'p').placements?.[2].awareness).toBe('off') // the other placement is not touched
-    expect(cycleAwareness(nodes, 'p', 'at-ch1')).toBe(nodes) // a chapter has none
-  })
 })
 
 describe('what is placed', () => {

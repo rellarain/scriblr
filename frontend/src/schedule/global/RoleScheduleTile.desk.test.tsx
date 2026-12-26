@@ -8,7 +8,6 @@ import RoleScheduleTile from './RoleScheduleTile'
 
 // The Schedule in the User UI as a desk (D10): the Writer has no Schedule of its own, so the writer's pledge and library are in this one's
 // settings, and a writing exercise started here is asked of the Writer.
-vi.mock('../../deskSwitch', () => ({ DESK: true }))
 vi.mock('../../assets/Interfaces/writer/bookcase/WriterSchedule', () => ({ default: () => <p>The pledge and the library</p> }))
 const ITEM = { id: 'ex1', title: 'A cold morning', kind: 'exercise' }
 vi.mock('./ScheduleTile', () => ({

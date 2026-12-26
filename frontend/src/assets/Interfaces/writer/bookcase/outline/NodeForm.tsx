@@ -18,11 +18,9 @@ import PlacePicker from './PlacePicker'
 import { LINE_LEVELS, chaptersOf, linesAt } from '../plot/assigning'
 import { placeName } from '../plot/assignTool'
 import { nodeLook } from '../plot/plotLook'
-import { STATUSES, STATUS_NAME } from './chapterStatus'
 import { KIND_NAME } from './levels'
 import { useDraftsHold } from '../draft/DraftsProvider'
 import { castIn, insideOf, placeLines, placesBelow, pointsIn, timesBelow } from './settingsUp'
-import StatusMark from './StatusMark'
 import type { OutlineDesk } from './useOutlineDesk'
 
 const HUED = ['series', 'book', 'arc', 'chapter']
@@ -59,7 +57,7 @@ function SettingField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
         {own.map(id => (
           <span key={id} className="bkChip bkChip--own"><MapIcon size={12} /><button type="button" title="Open it in the Plot" onClick={() => d.openPlot(id)}>{name(id)}</button><button type="button" aria-label={`Remove ${name(id)}`} title="Remove" onClick={() => set({ placeIds: own.filter(x => x !== id) })}><CloseIcon size={12} /></button></span>
         ))}
-        {typed && <span className="bkChip" title="Typed before. Choose a place for it here, or sort them all in Project settings"><MapIcon size={12} />{typed}</span>}
+        {typed && <span className="bkChip" title="Typed before. Choose a place for it here"><MapIcon size={12} />{typed}</span>}
         {!one && placesBelow(ix, node).map(p => <span key={p.value} className="bkChip bkChip--up" title={`From ${placeName(ix, p.from)}`}><MapIcon size={12} />{name(p.value)}</span>)}
         {!(one && own.length > 0) && <button type="button" className="bkChip" aria-expanded={choosing} onClick={() => setChoosing(c => !c)}><PlusIcon size={12} />Place</button>}
       </div>
@@ -92,7 +90,7 @@ function PlotlinesField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
   return (
     <Field name="Relevant plotlines">
       <div className="bkChips">
-        {lines.length === 0 && <span className="bkSoft">None yet: drop a plotline&rsquo;s square here.</span>}
+        {lines.length === 0 && <span className="bkSoft">None yet: they are ticked in the Plot while this editor is open.</span>}
         {lines.map(({ line, from, off }) => {
           const name = nodeLabel(line)
           const say = from ? (off ? `Switch ${name} back on here` : `Switch ${name} off here`) : `Remove ${name}`
@@ -142,16 +140,6 @@ function WordsField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
   )
 }
 
-function StatusField({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
-  const { status, byHand } = d.status(node)
-  return (
-    <Field name="Status">
-      <div className="bkSeg bkSeg--wrap" role="group" aria-label="Status">{STATUSES.map(s => <button key={s} type="button" aria-pressed={s === status} onClick={() => d.w.updateOutlineNode(node.id, { status: s })}><StatusMark status={s} size={14} />{STATUS_NAME[s]}</button>)}</div>
-      <div className="bkRow"><span className="bkSoft bkGrow">{byHand ? 'Set by you.' : 'Worked out from the chapter. Choose one to set it yourself.'}</span>{byHand && <button type="button" className="bkBtn" onClick={() => d.w.updateOutlineNode(node.id, { status: null })}>Work it out</button>}</div>
-    </Field>
-  )
-}
-
 // Publishing a chapter (held back: features.ts): its text is saved first, and a dated copy of it kept.
 function ChapterPublish({ d, node }: { d: OutlineDesk; node: OutlineNode }) {
   const drafts = useDraftsHold(), p = usePublications(d.w.activeProjectId, node.id), last = p.publications[0]
@@ -172,30 +160,28 @@ function Fold({ name, children }: { name: string; children: () => ReactNode }) {
   return <div className="bkStack bkStack--close"><div><button type="button" className="bkBtn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}>{name}</button></div>{open && <div id={id} className="bkEdit">{children()}</div>}</div>
 }
 
-// Everything about a node of the outline, to change where it is in its list: its working title, its colour, description, setting, plotlines, word goal and status,
-// as its level has them.
-// `desk` (the Writer as a desk, D3): every level has a one-line summary, and the status is the desk's (read from the work, of any level that holds
-// text), given by the Outline tab.
-export default function NodeForm({ d, node, desk }: { d: OutlineDesk; node: OutlineNode; desk?: { status: ReactNode } }) {
+// Everything about a node of the outline, in the Outline's editor: its working title, its colour, description (a one-line summary on a scene or a moment),
+// setting, plotlines, word goal and status, as its level has them. The status is given by the Outline tab: how far it has come, read from the work, of
+// any level that holds text.
+export default function NodeForm({ d, node, status }: { d: OutlineDesk; node: OutlineNode; status: ReactNode }) {
   const { w, ix } = d
   const set = (patch: Partial<OutlineNode>) => w.updateOutlineNode(node.id, patch)
   const name = KIND_NAME[node.kind]
   const label = node.title.trim() || `this ${node.kind}`
   const inside = insideOf(ix, node.id)
-  const systems = w.activeProject?.settings.timeSystems ?? []
   const words = d.words(node.id)
   return (
     <div className="bkForm">
       <label className="bkField"><span>{name} working title</span><input data-kf="" value={node.title} maxLength={200} placeholder="Untitled" onChange={e => set({ title: e.target.value })} /></label>
       {HUED.includes(node.kind) && <HueSlider label={`${name} colour`} {...w.hueSliderOf(node)} />}
       {node.kind !== 'scene' && node.kind !== 'moment' && <Field name="Description"><AutoTextarea className="bkSerif" rows={2} value={node.synopsis} placeholder="What happens, in a few lines" aria-label={`Description of ${label}`} onChange={synopsis => set({ synopsis })} /></Field>}
-      {desk && (node.kind === 'scene' || node.kind === 'moment') && <label className="bkField"><span>Summary</span><input value={node.synopsis} maxLength={300} placeholder="What happens, in a line" onChange={e => set({ synopsis: e.target.value })} /></label>}
+      {(node.kind === 'scene' || node.kind === 'moment') && <label className="bkField"><span>Summary</span><input value={node.synopsis} maxLength={300} placeholder="What happens, in a line" onChange={e => set({ synopsis: e.target.value })} /></label>}
       {SET.includes(node.kind) && <SettingField d={d} node={node} />}
       {LINE_LEVELS.includes(node.kind) && <PlotlinesField d={d} node={node} />}
       {node.kind !== 'series' && node.kind !== 'book' && node.kind !== 'arc' && <CastField d={d} node={node} />}
       {LINE_LEVELS.includes(node.kind) && <WordsField d={d} node={node} />}
       {node.kind === 'series' && <div className="bkFields"><GoalInput label="Number of books" value={node.bookCountTarget} onChange={bookCountTarget => set({ bookCountTarget })} /></div>}
-      {desk ? node.kind !== 'series' && node.kind !== 'book' && node.kind !== 'arc' && desk.status : node.kind === 'chapter' && <StatusField d={d} node={node} />}
+      {node.kind !== 'series' && node.kind !== 'book' && node.kind !== 'arc' && status}
       {V2_FEATURES && node.kind === 'chapter' && <ChapterPublish d={d} node={node} />}
       {node.kind === 'book' && (
         <>
@@ -208,7 +194,7 @@ export default function NodeForm({ d, node, desk }: { d: OutlineDesk; node: Outl
         <div className="bkGrow">{node.kind !== 'series' && <NodeFlags flags={d.flags} tree="outline" nodeId={node.id} label={label} />}</div>
         <DeleteControl
           tone="dark" onConfirm={() => (node.kind === 'series' ? w.deleteSeries(node.id) : w.deleteOutlineNode(node.id))}
-          message={node.kind === 'series' ? `Delete ${label}? Its books stay on the shelf.` : `Delete ${label}${inside.length ? ` and the ${inside.length} ${inside.length === 1 ? 'part' : 'parts'} in it` : ''}?${words > 0 ? ` Its ${nf(words)} words go to the Scratchpad.` : ''}`}
+          message={node.kind === 'series' ? `Delete ${label}? Its books stay on the shelf.` : `Delete ${label}${inside.length ? ` and the ${inside.length} ${inside.length === 1 ? 'part' : 'parts'} in it` : ''}?${words > 0 ? ` Its ${nf(words)} words are kept with the removed texts, in the Project tab\u2019s History.` : ''}`}
         />
       </div>
     </div>

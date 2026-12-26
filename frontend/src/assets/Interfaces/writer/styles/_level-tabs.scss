@@ -74,7 +74,6 @@
     .wrBarTrack { background: var(--ov-sink-3); border-radius: var(--radius-none); }
     .wrBarFill { background: var(--user-accent, var(--accent)); }
     .wrMuted, .wrHint, .wrOutlineMeta { opacity: 0.9; }
-    .wrEyeLegend, .wrEyeLegend li, .wrEyeLegend span { color: var(--on-accent); opacity: 1; }
   }
   // An editor's tab: a light surface of the level's hue with the ink colour.
   .wrTabPane--surface, .wrTabTileBody--surface { color: var(--ink); background: var(--surface-side); padding: var(--space-4); }

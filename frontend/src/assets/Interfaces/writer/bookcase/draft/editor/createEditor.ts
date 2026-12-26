@@ -5,7 +5,6 @@ import { keymap } from 'prosemirror-keymap'
 import { Fragment, Slice, type Node as PMNode } from 'prosemirror-model'
 import { EditorState, Plugin, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
-import { DESK } from '../../../../../../deskSwitch'
 import { layerMeta, layerPlugins, layerRanges, type LayerName, type TextRange } from './layers'
 import { bodyOf, layoutOf, offsetOf, parseBody, pastedBlocks, posOf, schema, type Layout, type ParagraphStyle } from './text'
 
@@ -147,7 +146,7 @@ export function createEditor(place: HTMLElement, body: string, host: EditorHost,
       keymap({
         Enter: chainCommands(node('blank', isBlank), enter), 'Shift-Enter': chainCommands(node('after'), newline), 'Mod-Enter': node('parent'), 'Shift-Mod-Enter': node('break'),
         'Alt-ArrowUp': node('up'), 'Alt-ArrowDown': node('down'), 'Alt-ArrowLeft': node('out'), 'Alt-ArrowRight': node('in'), F2: node('head'),
-        ...(DESK ? { 'Mod-b': toggleMark(schema.marks.strong), 'Mod-i': toggleMark(schema.marks.em) } : {}),
+        'Mod-b': toggleMark(schema.marks.strong), 'Mod-i': toggleMark(schema.marks.em),
         Tab: leave(1), 'Shift-Tab': leave(-1), ArrowDown: edge(1), ArrowUp: edge(-1),
         'Mod-z': undo, 'Mod-y': redo, 'Shift-Mod-z': redo, 'Mod-.': (_state, _dispatch, v) => { const el = v ? markAt(v) : null; if (!el || !host.onMark) return false; host.onMark(el.dataset.mark!, el.getBoundingClientRect()); return true },
         'Mod-f': () => { if (!host.onFind) return false; host.onFind(); return true },

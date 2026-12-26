@@ -181,15 +181,15 @@ describe('useWriterWorkspace: placing plotpoints in the outline', () => {
   const placements = (get: (id: string) => PlotNode | undefined, id: string) => (get(id)?.placements ?? []).map(p => [p.targetId, p.awareness])
 
   // (Where a plotpoint may go, and how it follows the outline: useWriterWorkspace.bookcase.test.tsx.)
-  it('places a plotpoint on the chapter and on a moment (front-stage), once on each, and takes one placement away at a time', async () => {
+  it('places a plotpoint on the chapter and on a moment, once on each, and takes one placement away at a time', async () => {
     const { result, get } = await opened()
     act(() => { result.current.assignPlot('free', 'c1') })
     expect(placements(get, 'free')).toEqual([['c1', null]])
     act(() => { result.current.assignPlot('free', 'm1') })
     act(() => { result.current.assignPlot('free', 'm1') })
-    expect(placements(get, 'free')).toEqual([['c1', null], ['m1', 'front']])
+    expect(placements(get, 'free')).toEqual([['c1', null], ['m1', null]])
     act(() => { result.current.unplacePlotpoint('free', get('free')!.placements![0].id) })
-    expect(placements(get, 'free')).toEqual([['m1', 'front']])
+    expect(placements(get, 'free')).toEqual([['m1', null]])
     act(() => { result.current.history.undo('plot') })
     act(() => { result.current.history.undo('plot') })
     act(() => { result.current.history.undo('plot') })
@@ -201,19 +201,6 @@ describe('useWriterWorkspace: placing plotpoints in the outline', () => {
     const before = result.current.plotNodes
     for (const id of ['b1', 'nowhere']) act(() => { result.current.assignPlot('free', id) })
     expect(result.current.plotNodes).toBe(before)
-  })
-
-  it('steps one placement through the four awareness states and round again, and leaves the others', async () => {
-    const { result, get } = await opened()
-    act(() => { result.current.assignPlot('placed', 'c1') })
-    const seen: Array<string | null | undefined> = []
-    for (let i = 0; i < 4; i += 1) {
-      act(() => { result.current.cyclePlotAwareness('placed', 'at-m1') })
-      seen.push(get('placed')?.placements?.[0].awareness)
-    }
-    expect(seen).toEqual(['back', 'mid', 'off', 'front'])
-    act(() => { result.current.cyclePlotAwareness('placed', get('placed')!.placements![1].id) }) // none on a chapter
-    expect(get('placed')?.placements?.[1]).toMatchObject({ targetId: 'c1', awareness: null })
   })
 
   it('points at a plotpoint for a few seconds', async () => {

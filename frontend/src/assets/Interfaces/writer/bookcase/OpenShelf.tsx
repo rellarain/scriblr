@@ -22,7 +22,7 @@ import NotesTab, { type NoteAt } from '../desk/notes/NotesTab'
 import PlotTab from '../desk/plot/PlotTab'
 import { makeEntry, type EntryKind } from '../desk/plot/addEntry'
 import ProjectTab from '../desk/project/ProjectTab'
-import type { OutlineTileProps } from './outline/OutlineTile'
+import type { OutlineTabProps } from '../desk/outline/OutlineTab'
 import ShelfSave from './ShelfSave'
 import { plotlineBars, type ShelfBars } from './shelfBars'
 import { useShelfRequests } from './shelfRequests'
@@ -35,7 +35,7 @@ const WARN_H = 40
 const SCOPE: Partial<Record<ShelfTileId, HistoryScope | 'draft'>> = { settings: 'settings', outline: 'outline', plot: 'plot', draft: 'draft' }
 
 // The Outline beside the texts: a first lower level put under a node that is written in is not added empty, its text is offered to be cut into it.
-function OutlineHere({ onCut, ...rest }: Omit<OutlineTileProps, 'onSplit'> & { onCut: (ask: CutAsk) => void }) {
+function OutlineHere({ onCut, ...rest }: Omit<OutlineTabProps, 'onSplit'> & { onCut: (ask: CutAsk) => void }) {
   const drafts = useDraftsHold(), { w } = rest
   return (
     <OutlineTab

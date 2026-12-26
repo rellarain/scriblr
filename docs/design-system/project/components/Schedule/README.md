@@ -29,7 +29,7 @@ A round of a repeating phase that may not be needed (back to back, or until a go
 - Dragging on the timeline moves and resizes phases, moves items between phases, links a phase after a milestone and, sideways onto the next lane, shares a milestone. Every drag has keys (Alt and the arrows). A drag that would break the plan is refused in words, in a toast (`.sgToast`).
 - Dragging across a stretch of a day opens the **creator**: the kind first, then a template from the library or something new; its project and phase default to the phase running then.
 - A reminder before a timed item shows in the top bar, to the left of the Clock's toggle, with **Open** and a dismiss button.
-- The plan is set up here only: *Show the plan* in Project settings brings the timeline into focus, and the Schedule back if it was hidden.
+- The plan is set up here only: *Show the plan*, with the writer's pledge and library in its settings, brings the timeline into focus, and the Schedule back if it was hidden.
 
 ## Don't
 

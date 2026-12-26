@@ -156,7 +156,7 @@ export default function NotesTab({ w, onOpen, show }: {
         {n.resolved ? n.message && <p className="bkSerif">{n.message}</p> : <Message note={n} onSay={text => say(n, text)} />}
         {n.became && <p className="bkSoft">Became: {n.became}</p>}
         {project && !n.resolved && (making === n.id
-          ? <MakeInto w={w} note={{ id: n.id, title: n.title, body: n.message, order: 0, createdAt: n.createdAt, updatedAt: n.createdAt, became: n.became }} desk onClose={() => setMaking(null)} onDone={(what, keep) => became(n, what, keep)} />
+          ? <MakeInto w={w} note={{ id: n.id, title: n.title, body: n.message, order: 0, createdAt: n.createdAt, updatedAt: n.createdAt, became: n.became }} onClose={() => setMaking(null)} onDone={(what, keep) => became(n, what, keep)} />
           : <div><button type="button" className="bkBtn" disabled={!n.message.trim() && !n.title.trim()} aria-label={`Make this note into something else: ${n.message || n.title}`} onClick={() => setMaking(n.id)}><SwapIcon size={13} /> Make it into{'\u2026'}</button></div>)}
       </div>
     )

@@ -5,10 +5,8 @@ import { V2_FEATURES } from '../../../../features'
 import { CalendarIcon, CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from '../../../icons'
 import ReadersPanel from '../ReadersPanel'
 import type { TemplatesTool } from './useTemplates'
-import WriterSchedule from './WriterSchedule'
 import GuideEditor from '../desk/guides/GuideEditor'
 import { saveWriterGuides, useGuides } from '../desk/guides/useGuides'
-import { DESK } from '../../../../deskSwitch'
 import { requestSchedule } from '../../../../schedule/global/openRequest'
 
 const label = (id: TemplatePart) => TEMPLATE_PARTS.find(p => p.id === id)!.label
@@ -100,22 +98,19 @@ function YourGuides() {
   )
 }
 
-// The writer's own settings, from the rail at the far right: the pen name, the pledge and the library (the global Schedule's; roadmap GS9), and the
-// templates a project can start from.
+// The writer's own settings, from the rail at the far right: the pen name, the writer's own structure guides, and the templates a project can start
+// from (`open`: the project that is open, which a new template starts from). The pledge and the library are the Schedule's own settings, in the top bar.
 export default function WriterSettings({ tool, projects, open }: { tool: TemplatesTool; projects: Array<{ id: string; title: string }>; open: string | null }) {
   const [making, setMaking] = useState(false)
   return (
     <div className="bkScroll bkCaseBody">
       <PenName />
-      {/* (As a desk the pledge and the library are the Schedule's own settings, in the top bar.) */}
-      {DESK ? (
-        <section className="bkCard" aria-label="Your pledge and library">
-          <h3 className="bkLab">Your pledge and library</h3>
-          <span className="bkSoft">They are in the Schedule&rsquo;s settings now: open the Schedule from the top bar, then its gear.</span>
-          <div><button type="button" className="bkBtn" onClick={requestSchedule}><CalendarIcon size={14} /> Open the Schedule</button></div>
-        </section>
-      ) : <WriterSchedule projects={projects} open={open} />}
-      {DESK && <YourGuides />}
+      <section className="bkCard" aria-label="Your pledge and library">
+        <h3 className="bkLab">Your pledge and library</h3>
+        <span className="bkSoft">They are in the Schedule&rsquo;s settings now: open the Schedule from the top bar, then its gear.</span>
+        <div><button type="button" className="bkBtn" onClick={requestSchedule}><CalendarIcon size={14} /> Open the Schedule</button></div>
+      </section>
+      <YourGuides />
       <section className="bkCard" aria-label="Project templates">
         <h3 className="bkLab">Project templates</h3>
         {tool.list.length === 0 && !making && <p className="bkSoft">None yet. Save a project as one, and start the next from it: its plan, plot tree, outline shape, formatting and settings, without its story.</p>}

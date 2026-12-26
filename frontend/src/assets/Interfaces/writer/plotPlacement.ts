@@ -1,6 +1,5 @@
 import type { Awareness, OutlineNode, PlotNode, PlotPlacement } from '../../../api/types'
 import { setKnows } from '../../../lib/desk/knows'
-import { DEFAULT_AWARENESS, awarenessNext } from './awareness'
 import { levelOfTarget, type PlacedPoint } from './plotTree'
 
 // Where plotpoints (the values of fields) are placed in the outline. A plotpoint can be placed on many outline nodes (a chapter, act, scene
@@ -55,26 +54,26 @@ function changePoint(nodes: PlotNode[], pointId: string, change: (point: PlotNod
   return next === point ? nodes : nodes.map(n => (n.id === pointId ? next : n))
 }
 
-// What is below a chapter has an awareness (a plotpoint is there only on the lowest level used): front-stage at first, or the one it had before.
+// Who knows of a placed plotpoint is said by two switches (lib/desk/knows.ts: nothing said is known to everyone). A placement from before the desk said it
+// as an `awareness`: below a chapter it keeps the one it had, until a switch is set; a new placement has none, and a chapter never had one.
 const awarenessOn = (target: OutlineNode | undefined, was: Awareness | null | undefined): Awareness | null =>
-  target?.kind === 'moment' || target?.kind === 'scene' || target?.kind === 'act' ? was ?? DEFAULT_AWARENESS : null
+  target?.kind === 'moment' || target?.kind === 'scene' || target?.kind === 'act' ? was ?? null : null
 
 // Place a plotpoint on a chapter, act, scene or moment. Nothing happens for anything else, for a target it is already on, or at the limit.
 export function placeValue(
   nodes: PlotNode[], pointId: string, targetId: string, outlineById: Map<string, OutlineNode>, makeId: () => string = newPlacementId,
 ): PlotNode[] {
-  const target = outlineById.get(targetId)
   if (levelOfTarget(targetId, outlineById) === 'none') return nodes
   return changePoint(nodes, pointId, point => {
     const have = placementsOf(point)
     if (have.some(p => p.targetId === targetId) || have.length >= MAX_PLACEMENTS) return point
-    const placement: PlotPlacement = { id: makeId(), targetId, paragraphIndex: null, sentenceIndex: null, awareness: awarenessOn(target, null) }
+    const placement: PlotPlacement = { id: makeId(), targetId, paragraphIndex: null, sentenceIndex: null, awareness: null }
     return { ...point, placements: [...have, placement] }
   })
 }
 
 // Put one placement on another target. A plotpoint already on that target keeps the one it has there, and this one goes (they were the same
-// place); a target that takes no plotpoints changes nothing. Moved onto a moment it keeps the awareness it had, else front-stage.
+// place); a target that takes no plotpoints changes nothing. Moved below a chapter it keeps the awareness it had, if any.
 export function movePlacement(
   nodes: PlotNode[], pointId: string, placementId: string, targetId: string, outlineById: Map<string, OutlineNode>,
 ): PlotNode[] {
@@ -98,16 +97,6 @@ export function unplace(nodes: PlotNode[], pointId: string, placementId: string)
   ))
 }
 
-// Step one placement's awareness to the next of the four. It has none on a chapter.
-export function cycleAwareness(nodes: PlotNode[], pointId: string, placementId: string): PlotNode[] {
-  return changePoint(nodes, pointId, point => {
-    const placement = placementsOf(point).find(p => p.id === placementId)
-    if (!placement?.awareness) return point
-    const awareness = awarenessNext(placement.awareness)
-    return { ...point, placements: placementsOf(point).map(p => (p.id === placementId ? { ...p, awareness } : p)) }
-  })
-}
-
 // Who knows of a placed plotpoint (the desk, D7; lib/desk/knows.ts): a switch set, or the characters who know picked (their plotlines' ids).
 export function setPlacementKnows(nodes: PlotNode[], pointId: string, placementId: string, to: { reader?: boolean; characters?: boolean; knownBy?: string[] }): PlotNode[] {
   return changePoint(nodes, pointId, point => {
@@ -123,7 +112,7 @@ export function setPlacementKnows(nodes: PlotNode[], pointId: string, placementI
 // ---- migration ----
 
 // The placements a plot node should hold: the old single place read in as the first (when it is not already one), and then one to a target
-// (the first wins), within the limit, none on a target that takes no plotpoints, and the awareness only on a moment (front-stage when it has none). Returns the node it was given when
+// (the first wins), within the limit, none on a target that takes no plotpoints, and an awareness from before the desk only below a chapter. Returns the node it was given when
 // nothing changes. An outline that has not loaded (`outlineById` empty) leaves the placements as they are.
 export function repairPlacements(point: PlotNode, outlineById: Map<string, OutlineNode>, makeId: () => string = newPlacementId): PlotNode {
   const old = point.assignedMomentId

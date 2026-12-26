@@ -5,24 +5,24 @@ export interface CardMeta { id: string; dir: string; title: string; group: strin
 
 export const CARD_META: CardMeta[] = [
   {
-    id: 'bookcase', dir: 'Bookcase', title: 'Bookcase: the Schedule, the shelves and the open shelf', group: 'Writer', height: 760,
-    summary: 'The whole Writer: the Schedule with every project a shelf beside it (its draft bar, its plot bar, its books as spines), Help and the writer’s settings in the rail at the right, and a project open over the bookcase: its bars and its tiles to drag, resize and put away, each the same at every size.',
+    id: 'bookcase', dir: 'Bookcase', title: 'Bookcase and desk: the shelves, a look inside and an open project', group: 'Writer', height: 760,
+    summary: 'The whole Writer: every project a shelf at the right (its draft bar, its plot bar, its books as spines, where it stopped), a look inside the one pointed at, Help and the writer’s settings in the rail, and a project open over the bookcase as a desk: Project and Outline at the left, the Draft in the centre, Plot and Notes at the right.',
   },
   {
-    id: 'plot-tile', dir: 'PlotTile', title: 'Plot: the tree, the node and the threads', group: 'Writer', height: 720,
-    summary: 'The Plot tile: the tree of elements, categories and plotlines beside the node that is open, with the assign square that is dragged onto the outline; narrow, the node under the tree; and the Threads of a book, with its quiet stretches.',
+    id: 'plot-tile', dir: 'PlotTile', title: 'Plot and Notes: the tree, a node and the notes', group: 'Writer', height: 720,
+    summary: 'The right of the desk. The Plot tab: what is where the writing is first, then the tree of elements, categories and plotlines, a short card under the open row and its editor beside the list, with a place’s map; and the Notes tab: every note in one list, the placeholders and the passes.',
   },
   {
-    id: 'outline-tile', dir: 'OutlineTile', title: 'Outline: the spines and the rows', group: 'Writer', height: 720,
-    summary: 'The Outline tile: the books as spines, a book’s arcs and chapters as compact rows that open to be changed in place, a chapter’s own rows beside them, with word goals, settings that come up from the scenes, and how far each chapter has come.',
+    id: 'outline-tile', dir: 'OutlineTile', title: 'Outline: the spines and the chapters', group: 'Writer', height: 720,
+    summary: 'The Outline tab: the books as spines, the chosen book’s arcs and chapters with how far each has come, a node’s editor beside the list with word goals and settings that come up from the scenes, the loose scenes, and a structure guide’s markers.',
   },
   {
-    id: 'project-settings', dir: 'ProjectSettings', title: 'Project settings', group: 'Writer', height: 720,
-    summary: 'One page for everything about a project: its title, colour and description, the levels its outline uses, its plan, how the draft looks, time systems, revision passes, analytics, history, export and delete.',
+    id: 'project-settings', dir: 'ProjectSettings', title: 'The Project tab', group: 'Writer', height: 720,
+    summary: 'The left of the desk, beside the Outline: Next, What is left, Goal and pace and Today; and folded beneath, a project’s details, the levels its outline uses, analytics, history with the removed texts, and delete.',
   },
   {
     id: 'schedule', dir: 'Schedule', title: 'Schedule: the grid, the timeline and the banner', group: 'Writer', height: 720,
-    summary: 'The global Schedule: a day, a week or a month, with the pledged times brought forward, beside the timeline of lanes, phases, milestones and cards; one in focus and the other a narrow banner, the pledge meter between them; and, beside an open project, a column with the banner across its top.',
+    summary: 'The global Schedule: a day, a week or a month, with the pledged times brought forward, beside the timeline of lanes, phases, milestones and cards; one in focus and the other a narrow banner, the pledge meter between them.',
   },
   {
     id: 'learning', dir: 'LearningLevels', title: 'Learning: five stacked levels', group: 'Layout', height: 640,
@@ -93,8 +93,8 @@ export const CARD_META: CardMeta[] = [
     summary: 'Spines on a board, grouped by series; the selected book swivels into its cover.',
   },
   {
-    id: 'draft-page', dir: 'DraftPage', title: 'Draft: the page, its notes and reading it', group: 'Writer', height: 720,
-    summary: 'The Draft tile: a book, an arc or a chapter as one page, its rows named in the sans and written in the serif, with the plotpoints beside it and their dots in the margin; then the page to read, on paper by day or night or as a manuscript, with the notes beside the text.',
+    id: 'draft-page', dir: 'DraftPage', title: 'Draft: writing and reading', group: 'Writer', height: 720,
+    summary: 'The Draft: a chapter as nested containers (its acts, scenes and moments), each with its head and its text in the serif, the menu on the words and the status line; then Read: the text set in real pages by day or night, with the page’s set-up, the findings and the export beside it.',
   },
   {
     id: 'controls', dir: 'Controls', title: 'Buttons, inputs and alerts', group: 'Controls', height: 620,

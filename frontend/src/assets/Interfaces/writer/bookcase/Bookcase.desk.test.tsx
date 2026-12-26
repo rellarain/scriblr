@@ -12,11 +12,8 @@ import { __resetOpenProjectRequestForTests, requestOpenProject } from '../openPr
 import Bookcase from './Bookcase'
 
 // The Writer as a desk (D2): with the switch on, an open project is three sections in place of the tiles. What is in each has its own tests.
-vi.mock('../../../../deskSwitch', () => ({ DESK: true }))
 vi.mock('../desk/project/ProjectTab', () => ({ default: () => <p>The settings</p> }))
-vi.mock('./outline/OutlineTile', () => ({ default: () => <p>The outline</p> }))
 vi.mock('../desk/outline/OutlineTab', () => ({ default: () => <p>The outline</p> }))
-vi.mock('./plot/PlotTile', () => ({ default: () => <p>The plot</p> }))
 vi.mock('../desk/plot/PlotTab', () => ({ default: () => <p>The plot</p> }))
 vi.mock('./draft/DraftTile', () => ({
   default: ({ show, quiet, onQuiet, onPlace }: { show: { key: string; start: number } | null; quiet: boolean; onQuiet: (on: boolean) => void; onPlace?: (key: string, offset: number) => void }) => (

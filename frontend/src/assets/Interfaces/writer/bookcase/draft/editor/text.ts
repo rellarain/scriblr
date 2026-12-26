@@ -1,17 +1,16 @@
 import { Fragment, Schema, type Mark, type MarkSpec, type Node as PMNode } from 'prosemirror-model'
-import { DESK } from '../../../../../../deskSwitch'
 import { markup, spans, type Run } from '../../../../../../lib/desk/inlineMarks'
 
 // The Draft's text as the editor has it, and as it is saved: plain text, its paragraphs parted by blank lines. A paragraph can be a heading ("# " before it) or a
-// quotation ("> "), and three stars on a line of their own are a scene break. As a desk (deskSwitch.ts, D4) words can be bold or italic, kept in the saved text as
-// markup (lib/desk/inlineMarks.ts: `*italic*`, `**bold**`); with the desk off nothing in the text is bold, slanted or a link. A mark on the text (a pin, a note, a
+// quotation ("> "), and three stars on a line of their own are a scene break. Words can be bold or italic (D4), kept in the saved text as
+// markup (lib/desk/inlineMarks.ts: `*italic*`, `**bold**`); nothing in the text is a link. A mark on the text (a pin, a note, a
 // flag) is kept by characters of the saved text, so a place in one is found exactly in the other, markup or not.
 
 export type ParagraphStyle = 'body' | 'quote' | 'heading'
-const MARKS: Record<string, MarkSpec> = DESK ? {
+const MARKS: Record<string, MarkSpec> = {
   strong: { parseDOM: [{ tag: 'strong' }, { tag: 'b', getAttrs: el => (el as HTMLElement).style.fontWeight !== 'normal' && null }, { style: 'font-weight', getAttrs: v => /^(bold(er)?|[5-9]\d{2})$/.test(v as string) && null }], toDOM: () => ['strong', 0] },
   em: { parseDOM: [{ tag: 'em' }, { tag: 'i', getAttrs: el => (el as HTMLElement).style.fontStyle !== 'normal' && null }, { style: 'font-style=italic' }], toDOM: () => ['em', 0] },
-} : {}
+}
 export const schema = new Schema({
   nodes: {
     doc: { content: '(paragraph | scene_break)+' },
@@ -46,7 +45,7 @@ const segsOf = (text: string): Seg[] | undefined => {
 
 const lines = (text: string, marks?: readonly Mark[]): PMNode[] => text.split('\n').flatMap((line, i) => [...(i > 0 ? [schema.nodes.hard_break.create(null, null, marks)] : []), ...(line ? [schema.text(line, marks)] : [])])
 function inline(text: string): { nodes: PMNode[]; segs?: Seg[] } {
-  if (!DESK || !text.includes('*')) return { nodes: lines(text) }
+  if (!text.includes('*')) return { nodes: lines(text) }
   const nodes = spans(text).flatMap(s => lines(text.slice(s.start, s.end), [...(s.bold ? [schema.marks.strong.create()] : []), ...(s.italic ? [schema.marks.em.create()] : [])]))
   return { nodes, segs: segsOf(text) }
 }
@@ -90,7 +89,6 @@ export function parseBody(body: string): Parsed {
 // A paragraph's words as they are saved. (Kept by paragraph: one that is not typed in is the same one from keystroke to keystroke.)
 const written = new WeakMap<PMNode, { text: string; segs?: Seg[] }>()
 function wordsIn(node: PMNode): { text: string; segs?: Seg[] } {
-  if (!DESK) return { text: node.textContent }
   const had = written.get(node)
   if (had) return had
   const list: Run[] = []
@@ -167,7 +165,7 @@ export function shownBlocks(body: string): Array<{ style: string; runs: Run[] } 
   parseBody(body).doc.forEach(node => {
     if (node.type === schema.nodes.scene_break) { out.push(null); return }
     const list: Run[] = []
-    node.forEach(child => list.push({ text: child.isText ? child.text ?? '' : '\n', bold: DESK && !!schema.marks.strong.isInSet(child.marks), italic: DESK && !!schema.marks.em.isInSet(child.marks) }))
+    node.forEach(child => list.push({ text: child.isText ? child.text ?? '' : '\n', bold: !!schema.marks.strong.isInSet(child.marks), italic: !!schema.marks.em.isInSet(child.marks) }))
     out.push({ style: node.attrs.style as string, runs: list })
   })
   return out

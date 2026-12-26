@@ -2,10 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import type { PlotNode, TimeEra, TimeMoment, TimeSystem } from '../../../../api/types'
 import { TIMELINE_MAX_ERAS } from '../../../../api/types'
 import { formatMoment, positionOf } from '../../../../lib/calendar'
-import { setKv } from '../../../../settings/settingsStore'
 import { accentColorCss, stripeColorCss } from '../../../../theme/bookColors'
-import { OutlineIcon, PlusIcon } from '../../../icons'
-import { requestShelf } from '../bookcase/shelfRequests'
+import { PlusIcon } from '../../../icons'
 import { ELEMENT_LABEL } from '../plotElements'
 import { nodeLabel } from '../plotTree'
 import { settingPlaces } from '../settingLevels'
@@ -33,7 +31,6 @@ const ERAS_H = 30
 const MAX_WIDTH = 3_000_000
 export const TIMELINE_ZOOM = 'scriblr.writer.bookcase.timelineZoom'
 export const TIMELINE_FILTER = 'scriblr.writer.bookcase.timelineFilter'
-export const OUTLINE_VIEW = 'scriblr.writer.bookcase.outlineView'
 
 // Each group's colour (the dots are the lifted stripe colour, which reads on the shelf's ground for every hue).
 const GROUP_HUE: Record<TimeGroup, number> = { scenes: 210, character: 0, items: 40, setting: 120, timeline: 240, style: 280, conflict: 330, theme: 180, custom: 60 }
@@ -267,9 +264,6 @@ export default function LanesView({ w, items, chosen, onMoment, onPick }: {
                 {ticks.map(t => <span key={t.at} className={`tlTick${t.major ? ' tlTick--major' : ''}`} style={{ left: x(t.at) }}><span>{t.label}</span></span>)}
                 <span className="tlLaneName">
                   {lane.name}
-                  {lane.id === 'scenes' && (
-                    <button type="button" className="bkIcon" aria-label="The chapters in story order, in the Outline" title="The chapters in story order, in the Outline" onClick={() => { setKv(OUTLINE_VIEW, 'time'); requestShelf({ tile: 'outline' }) }}><OutlineIcon size={13} /></button>
-                  )}
                 </span>
                 {laid.bars.map(b => (
                   <button

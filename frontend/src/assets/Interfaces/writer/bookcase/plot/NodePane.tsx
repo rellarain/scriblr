@@ -23,8 +23,8 @@ import { TimePicker } from '../../TimePicker'
 import { compareMoments } from '../../../../../lib/calendar'
 import { hasTime } from '../../timeSystem'
 
-// The Timeline element's tab (its lanes, time systems, a moment, or the element), kept apart from the other tools' tab so Project settings and the
-// Outline's Timeline can open it.
+// The Timeline element's tab (its lanes, time systems, a moment, or the element), kept apart from the other tools' tab so it can be opened on one of
+// them from elsewhere.
 export { TIMELINE_TAB } from '../../timeline/TimelinePane'
 
 const kindOf = (n: PlotNode): string => (n.kind === 'place' ? `${placeLevelName(n)} place` : n.kind === 'element' ? 'element' : n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
@@ -42,8 +42,8 @@ export function whereSay(ix: OutlineIndex, node: PlotNode): string {
   return places.length === 0 ? 'Not assigned yet' : `${placeName(ix, places[0].node)}${places.length > 1 ? `, and ${places.length - 1} more` : ''}`
 }
 
-// A node of the plot: what it is in, its name with its assign square, then everything about it to change. A character's, an item's or a place's tools
-// are in it too, beside its plotpoints.
+// A node of the plot: what it is in, its name, then everything about it to change. A character's, an item's or a place's tools are in it too, beside
+// its plotpoints (each with its square, to place it).
 export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false, onWide, extra }: {
   w: WriterWorkspace
   ix: OutlineIndex
@@ -51,16 +51,16 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
   ui: PlotUi
   flags: Flags
   onPick: (id: string, fresh?: boolean) => void
-  // A map shown wide (the tree folded to a strip, ST4), and how to change it.
+  // A map shown wide (the Plot tab's list folded to a strip, ST4), and how to change it.
   wide?: boolean
   onWide?: (wide: boolean) => void
-  // What the desk puts under a node's editor (the Setting element's levels).
+  // What the Plot tab puts under a node's editor (the Setting element's levels, what a character knows).
   extra?: ReactNode
 }) {
   const byId = w.plotNodeById
   const [worldTab, setWorldTab] = useStoredState<'tools' | 'beats'>('scriblr.writer.bookcase.worldTab', 'tools')
   const [tab, setTab] = [worldTab, setWorldTab]
-  const isLine = takesLines(node), isElement = node.kind === 'element'
+  const isElement = node.kind === 'element'
   const thing = thingOf(node)
   const label = nodeLabel(node)
   const top = node.kind === 'category' || (node.kind === 'place' && !node.parentId) ? node : plotTrail(node, byId)[0]
@@ -76,7 +76,6 @@ export default function NodePane({ w, ix, node, ui, flags, onPick, wide = false,
       )}
       <div className="bkNodeHead bkHued">
         <div className="bkGrow"><span className="bkLab">{kindOf(node)}</span><h4>{isElement ? ELEMENT_LABEL[elementOfCategory(node)] : label}</h4></div>
-        {isLine && <AssignSquare node={node} title={label} />}
       </div>
       {isTimeline(node) && <TimelinePane w={w} onPick={onPick} element={<Edit w={w} ix={ix} node={node} ui={ui} thing={thing} onPick={onPick} />} />}
       {thing && !isTimeline(node) && (

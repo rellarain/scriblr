@@ -14,7 +14,7 @@ It is **derived from the code**, not drawn beside it. `tokens.json`, `contrast.m
 
 ## Content fundamentals
 
-The app speaks in short labels and plain verbs. A control says what it does: **Save**, **Find and replace**, **Cut it into rows**, **Delete**. An empty area says what is missing and the one thing to do: "No plots of your own yet. Start with a category, or a preset." "No sessions planned. Plan them in Project settings." Counts are plain: "231 of 3,000 words", "1 of 3 done". Names are the writer's own terms (series, book, arc, chapter, act, scene, moment, plotpoint), never the system's. There are no exclamation marks and no emoji. [content-voice](content-voice.md) has the strings.
+The app speaks in short labels and plain verbs. A control says what it does: **Save**, **Find and replace**, **Cut it into rows**, **Delete**. An empty area says what is missing and the one thing to do: "No plots of your own yet. The plus above adds a plotline, a category to keep some in, or a preset." "A scene written before it has a chapter waits here." Counts are plain: "231 of 3,000 words", "1 of 3 done". Names are the writer's own terms (series, book, arc, chapter, act, scene, moment, plotpoint), never the system's. There are no exclamation marks and no emoji. [content-voice](content-voice.md) has the strings.
 
 ## Visual foundations
 

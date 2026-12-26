@@ -22,7 +22,7 @@ An icon is never smaller than 13 (the grip) and never coloured on its own: it ta
 | Header tabs | `calendar`, `checkbox`, `bar-chart`, `list`, `clock`, `gear`, `help`, `info`, `layout-mini`, `layout-midi`, `layout-max`, `book-open` |
 | Actions | `plus`, `close`, `search`, `trash`, `grip`, `swap`, `expand`, `chevron-right`, `chevron-down`, `chevron-left`, `check` |
 | Time of day | `sunrise`, `sun`, `sunset`, `moon` |
-| Reading the plot | `eye`, `eye-forward`, `eye-left`, `eye-right`, `eye-closed` (a plotpoint's awareness) |
+| Showing and hiding | `eye`, `eye-closed` (a layer of a map, a book kept from the shelf). `eye-forward`, `eye-left` and `eye-right` were a plotpoint's awareness: they are in the set and not in use, since who knows of a plotpoint is two switches |
 | People and shell | `user`, `people`, `team`, `building`, `library`, `briefcase`, `graduation-cap`, `shield`, `globe`, `lock`, `unlock`, `wrench`, `configuration`, `inbox`, `envelope`, `chat-bubbles`, `question` |
 | Feedback pipeline | `toning`, `sorting`, `explicating`, `voting`, `integrating`, `frown`, `mixed-face`, `neutral-face`, `queue` |
 

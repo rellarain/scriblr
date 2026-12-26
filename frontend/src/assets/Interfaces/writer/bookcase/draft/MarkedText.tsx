@@ -1,5 +1,4 @@
 import { memo, useMemo } from 'react'
-import { DESK } from '../../../../../deskSwitch'
 import { spans } from '../../../../../lib/desk/inlineMarks'
 import { sentenceRanges } from '../../sentences'
 import type { TextRange } from './editor/layers'
@@ -21,8 +20,8 @@ export function blocksOf(body: string, ranges: TextRange[]): Block[] {
   doc.forEach((node, _pos, i) => {
     const place = layout.places[i], end = place.end
     if (place.atom) { out.push({ kind: 'break' }); return }
-    // The desk: bold and italic are markup in the saved text. Only the words are shown, each piece set as its words are.
-    const styled = DESK && place.segs ? spans(body.slice(place.start, end)).map(s => ({ ...s, start: s.start + place.start, end: s.end + place.start })) : null
+    // Bold and italic are markup in the saved text. Only the words are shown, each piece set as its words are.
+    const styled = place.segs ? spans(body.slice(place.start, end)).map(s => ({ ...s, start: s.start + place.start, end: s.end + place.start })) : null
     const shown = (piece: Piece): Piece[] => (!styled ? [piece] : styled.filter(s => s.start < piece.end && s.end > piece.start).map(s => ({ ...piece, start: Math.max(s.start, piece.start), end: Math.min(s.end, piece.end), bold: s.bold, italic: s.italic })))
     const mine = all.filter(s => s.end > place.start && s.start < end).map(s => ({ start: Math.max(s.start, place.start), end: Math.min(s.end, end) }))
     const sentences = mine.map((s, k): Sentence => {

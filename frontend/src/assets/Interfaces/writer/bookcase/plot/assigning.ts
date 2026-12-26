@@ -1,5 +1,4 @@
 import type { OutlineNode, OutlineNodeKind, PlotNode } from '../../../../../api/types'
-import { DEFAULT_AWARENESS } from '../../awareness'
 import { placementsOf } from '../../plotPlacement'
 
 // What of the plot may be assigned to what of the outline (the Writer as a bookcase; the server's bookcase_rules.py has the same rules):
@@ -138,12 +137,12 @@ export function settlePlacements(plot: PlotNode[], before: OutlineIndex, after: 
         const left = before.chain(p.targetId).map(n => after.byId.get(n.id)).find(n => n !== undefined)
         node = takesPlotpoint(after, left) ? left : chapterOf(after, left?.id)
         if (before.byId.has(p.targetId)) moved = true
-        return node ? { ...p, targetId: node.id, paragraphIndex: null, sentenceIndex: null, awareness: node.kind === 'chapter' ? null : p.awareness ?? DEFAULT_AWARENESS } : before.byId.has(p.targetId) ? null : p
+        return node ? { ...p, targetId: node.id, paragraphIndex: null, sentenceIndex: null, awareness: node.kind === 'chapter' ? null : p.awareness ?? null } : before.byId.has(p.targetId) ? null : p
       }
       const grew = before.byId.has(node.id) && before.kids(node.id).length === 0 && after.kids(node.id).length > 0
       if (node.kind === 'chapter' ? !grew : !INNER.includes(node.kind) || after.kids(node.id).length === 0) return p
       moved = true
-      return { ...p, targetId: lowestOf(after, node).id, paragraphIndex: null, sentenceIndex: null, awareness: p.awareness ?? DEFAULT_AWARENESS }
+      return { ...p, targetId: lowestOf(after, node).id, paragraphIndex: null, sentenceIndex: null, awareness: p.awareness ?? null }
     }).filter((p): p is NonNullable<typeof p> => p !== null)
     if (!moved) return point
     changed = true

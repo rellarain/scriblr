@@ -45,11 +45,11 @@ describe('assigning', () => {
     act(() => { result.current.assignPlot('p2', 'c1') })
     expect(lines('c1')).toEqual(['line2'])
     act(() => { result.current.assignPlot('p1', 'a1') })
-    expect(where('p1')).toEqual([['c1', null], ['a1', 'front']])
+    expect(where('p1')).toEqual([['c1', null], ['a1', null]])
     act(() => { result.current.assignPlot('p1', 'b1') })
     expect(where('p1')).toHaveLength(2)
     act(() => { result.current.unassignPlot('p1', 'c1') })
-    expect(where('p1')).toEqual([['a1', 'front']])
+    expect(where('p1')).toEqual([['a1', null]])
   })
 
   it('puts a plotline on a book, an arc or a chapter, and takes it away', async () => {
@@ -69,7 +69,7 @@ describe('following the outline', () => {
     act(() => { result.current.assignPlot('p1', 'c1') })
     let act1 = ''
     act(() => { act1 = result.current.addOutlineNode('c1', 'act') })
-    expect(where('p1')).toEqual([[act1, 'front']])
+    expect(where('p1')).toEqual([[act1, null]])
     act(() => { result.current.deleteOutlineNode(act1) })
     expect(where('p1')).toEqual([['c1', null]])
     act(() => { result.current.deleteOutlineNode('c2') })

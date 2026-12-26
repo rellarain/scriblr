@@ -1,4 +1,3 @@
-import { DESK } from '../../deskSwitch'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAccount } from '../../account/accountStore'
@@ -8,7 +7,6 @@ import { BellIcon, CloseIcon } from '../../assets/icons'
 import { useStoredState } from '../../assets/Interfaces/writer/storage'
 import { MAIN_PATH } from '../../shell/routes'
 import { requestOpen } from './openRequest'
-import { roleOf } from './rolePlans'
 import { useEverySchedule } from './useEverySchedule'
 import { duration } from './words'
 import './schedule.scss'
@@ -52,7 +50,7 @@ export default function ScheduleReminder({ today: fixedToday, now: fixedNow, onS
       <BellIcon size={14} />
       <span className="sgRemindTitle">{next.title}</span>
       <span className="sgRemindWhen">{when}</span>
-      <button type="button" className="sgRemindBtn" onClick={() => { requestOpen({ projectId: next.projectId, key: next.key, day: today }); setDismissed(next.key); if ((DESK || roleOf(next.projectId)) && onSchedule) onSchedule(); else navigate(MAIN_PATH.writer) }}>Open</button>
+      <button type="button" className="sgRemindBtn" onClick={() => { requestOpen({ projectId: next.projectId, key: next.key, day: today }); setDismissed(next.key); if (onSchedule) onSchedule(); else navigate(MAIN_PATH.writer) }}>Open</button>
       <button type="button" className="sgRemindX" aria-label={`Dismiss the reminder for ${next.title}`} title="Dismiss" onClick={() => setDismissed(next.key)}><CloseIcon size={12} /></button>
     </div>
   )

@@ -32,7 +32,7 @@ const SPELL_AFTER = 500
 
 // One text of the page. Until it comes near what is seen it is only its paragraphs; then it is an editor, and stays one. `version` says that the text was changed
 // from elsewhere. `own`: the words that are right though no dictionary has them (null: nothing is spelled).
-export default function DraftText({ at, name, label, version, awake, desk, marks, found, look, own, names, onHandle, onTyped }: {
+export default function DraftText({ at, name, label, version, awake, desk, marks, found, own, names, onHandle, onTyped }: {
   at: TextAt
   // Its key on the page (textKey).
   name: string
@@ -42,7 +42,6 @@ export default function DraftText({ at, name, label, version, awake, desk, marks
   desk: TextDesk
   marks: Drawn
   found: Drawn | null
-  look: Drawn | null
   own: ReadonlySet<string> | null
   // The desk: the plot's entries named in a text, to be drawn on it (none: nothing is).
   names?: ((body: string) => TextRange[]) | null
@@ -86,7 +85,6 @@ export default function DraftText({ at, name, label, version, awake, desk, marks
   const draw = (layer: LayerName, drawn: Drawn | null) => { if (handle && !handle.view.isDestroyed) handle.draw(layer, drawn?.ranges ?? [], drawn?.ranges.length ? drawn.body : undefined) }
   useEffect(() => draw('marks', marks), [handle, marks]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => draw('find', found), [handle, found]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => draw('look', look), [handle, look]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- spelling: a moment after the typing stops
   const spell = useRef<() => void>(() => {})

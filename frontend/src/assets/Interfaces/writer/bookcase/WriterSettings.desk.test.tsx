@@ -11,7 +11,6 @@ import WriterSettings from './WriterSettings'
 
 // The writer's settings as a desk (D10, D11): the pledge and the library are the Schedule's, in the top bar, and the writer's own structure
 // guides are here.
-vi.mock('../../../../deskSwitch', () => ({ DESK: true }))
 
 const account = { name: 'Jordan Ellis', email: 'j@example.com', penName: '', displayName: 'Jordan Ellis', bio: '', links: [] } as unknown as AccountView
 let puts: Array<{ guides: Array<{ name: string; beats: unknown[] }> }> = []

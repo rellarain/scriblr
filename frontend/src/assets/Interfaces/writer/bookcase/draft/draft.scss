@@ -17,7 +17,7 @@
     // (The book's own scope says what reads on its accent; the plot's cards and chips keep the shelf's white.)
     --on-accent: white;
     position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; color: var(--paper-ink); background: var(--paper);
-    .bkSheet { display: flex; flex-direction: column; gap: 6px; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 24px 34px 40vh; &--side { max-width: 1010px; } }
+    .bkSheet { display: flex; flex-direction: column; gap: 6px; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 24px 34px 40vh; }
     select { width: auto; }
   }
   .bkDKick { display: block; font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--paper-label); }
@@ -28,7 +28,7 @@
   .bkDWait { color: var(--paper-label); }
   .bkDRow--text { padding-bottom: 12px; }
 
-  .bkDRow { position: relative; min-width: 0; scroll-margin-top: 16px; &--side { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 0 28px; align-items: start; } }
+  .bkDRow { position: relative; min-width: 0; scroll-margin-top: 16px; }
   .bkDRow:is(.bkDrop, .bkDropOver, .bkLit) { outline-offset: 4px; }
   .bkDMain { position: relative; min-width: 0; }
   .bkDWrite { position: relative; &[data-empty]::before { content: attr(data-empty); position: absolute; inset: 0 0 auto; pointer-events: none; font-family: var(--wr-pv-font); font-size: var(--wr-pv-size); line-height: var(--wr-pv-line); text-indent: var(--wr-pv-indent); color: var(--paper-label); } &:focus-within::before { opacity: 0.6; } }
@@ -56,19 +56,9 @@
   // A pin in the margin, in its plotline's own colour.
   .bkDot { position: absolute; right: calc(-16px - 12px * var(--n, 0)); width: 12px; height: 12px; margin-top: 0.45em; padding: 0; border-radius: 6px; background: var(--c, var(--accent)); box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 2.5px var(--paper-ink); &:hover { transform: scale(1.2); } }
 
-  // ---------------------------------------------------------------- the plot beside it
-  .bkDSide { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 8px; &:empty { display: none; } font-size: var(--text-small); line-height: 16px; }
-  .bkDPoint {
-    --bk-ring: color-mix(in srgb, var(--user-accent) 35%, white); --bk-wash: var(--level-wash-lo); --bk-lift: var(--level-wash);
-    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block: 5px; padding-right: 5px; cursor: grab; touch-action: none; user-select: none;
-    .wrEye { color: inherit; } .bkSq { width: 22px; height: 22px; }
-  }
-  .bkDPointName { flex: 1 1 90px; min-width: 0; overflow-wrap: anywhere; &:hover { text-decoration: underline; } }
-  .bkDPin { flex: 1 0 100%; display: flex; align-items: center; gap: 4px; min-width: 0; .bkGrow { min-width: 0; overflow-wrap: anywhere; } .bkIcon { width: 24px; height: 24px; } .bkSerif { font-size: var(--text-small); line-height: 16px; font-style: italic; } &--apart { padding: 5px 5px 5px 9px; background: var(--bk-wash); } }
-  // Narrow: beside becomes under.
+  // Narrow: a closer page.
   @container (max-width: 660px) {
     .bkPaper .bkSheet { padding-inline: 20px 30px; }
-    .bkDRow--side { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .bkDHint { display: none; }
   }
   // Very narrow: a closer page, and the words a little smaller.
@@ -80,7 +70,6 @@
   .bkFlagged { background: color-mix(in srgb, var(--alert) 14%, transparent); box-shadow: inset 0 -2px 0 var(--alert); }
   .bkFootMark { padding: 0 2px; font: 700 0.66em/1 system-ui, 'Segoe UI', sans-serif; vertical-align: super; color: var(--paper-ink); cursor: pointer; }
   .bkNotePop { q { font-style: italic; } textarea { resize: vertical; } .bkBtn { min-height: 26px; padding: 0 8px; } }
-  .bkPopPin { padding-block: 3px; padding-right: 3px; .bkIcon { width: 24px; height: 24px; } }
   .bkPopNote { padding: 5px 4px 5px 8px; overflow-wrap: anywhere; }
   .bkHeart { width: 34px; height: 30px; background: var(--bk-wash); &:hover { background: var(--bk-lift); } }
 
@@ -103,10 +92,6 @@
   .bkFeet { width: 70%; margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid var(--paper-line); p { font: 400 14px/1.45 Georgia, 'Times New Roman', serif; } sup { font: 700 11px/1 system-ui, 'Segoe UI', sans-serif; } }
   @container (max-width: 760px) { .bkReadRow { grid-template-columns: 30px minmax(0, 1fr); gap: 6px 10px; } .bkReadSide { grid-column: 2; } .bkReadSide:empty { display: none; } }
 
-  // ---------------------------------------------------------------- the analysis
-  .bkAnalysis { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; padding: 14px; background: var(--ov-sink-1); }
-  .bkAnalysisGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
-  .bkBars { display: flex; align-items: flex-end; gap: 1px; height: 46px; i { flex: 1 1 0; min-width: 1px; background: var(--accent); } }
   .bkBig { font-size: 18px; line-height: 24px; }
 
   // ---------------------------------------------------------------- cutting

@@ -16,7 +16,7 @@ A tile of the open shelf is out or *hidden* ([Bookcase](components/Bookcase/READ
 | arrows | a line between tiles, or between the shelves and the Schedule | move the line |
 | up, down | a shelf's grip, a row's grip in the Plot and the Outline | move it in its order |
 | left, right | a spine | move the book |
-| Enter | an assign square | light its places and list them, with *Assign to…* |
+| Enter | a plotpoint's square | light its places and list them, with *Assign to…* |
 | Ctrl+Shift+F | the open shelf | search the project |
 | Ctrl+F, Ctrl+M | the Draft | find and replace; the notes on the chosen words |
 | Escape | anywhere | close what is open in front: a popup, a form, the page alone |

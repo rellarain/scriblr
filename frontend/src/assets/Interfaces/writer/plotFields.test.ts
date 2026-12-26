@@ -311,11 +311,11 @@ describe('migration from the old shape', () => {
     expect(find(nodes, 'line').customFieldValues).toEqual({})
   })
 
-  it('reads the old single place as the first placement: none on a book, front-stage on an act and a moment, and the old fields left empty', () => {
+  it('reads the old single place as the first placement: none on a book, with no awareness where the old place had none, and the old fields left empty', () => {
     const nodes = migratePlot(old(), outline, makeId)
     expect(find(nodes, 'book1').placements).toEqual([])
-    expect(find(nodes, 'act1').placements).toEqual([{ id: expect.any(String), targetId: 'act', paragraphIndex: null, awareness: 'front' }])
-    expect(find(nodes, 'placed').placements?.map(p => [p.targetId, p.awareness])).toEqual([['m1', 'front']])
+    expect(find(nodes, 'act1').placements).toEqual([{ id: expect.any(String), targetId: 'act', paragraphIndex: null, awareness: null }])
+    expect(find(nodes, 'placed').placements?.map(p => [p.targetId, p.awareness])).toEqual([['m1', null]])
     for (const id of ['book1', 'act1', 'placed']) {
       expect([find(nodes, id).assignedMomentId, find(nodes, id).assignedParagraphIndex, find(nodes, id).awareness]).toEqual([null, null, null])
     }
@@ -339,7 +339,7 @@ describe('migration from the old shape', () => {
       node('p', 'plotpoint', 'line', { fieldId: 'f', placements: [at('ch1'), { ...at('ch1'), id: 'dup' }, at('book'), at('act', 'back'), at('m1')] }),
       node('q', 'plotpoint', 'line', { fieldId: 'f', placements: many }),
     ], outline, makeId)
-    expect(find(nodes, 'p').placements?.map(p => [p.targetId, p.awareness])).toEqual([['ch1', null], ['act', 'back'], ['m1', 'front']])
+    expect(find(nodes, 'p').placements?.map(p => [p.targetId, p.awareness])).toEqual([['ch1', null], ['act', 'back'], ['m1', null]])
     expect(find(nodes, 'q').placements).toHaveLength(100)
   })
 

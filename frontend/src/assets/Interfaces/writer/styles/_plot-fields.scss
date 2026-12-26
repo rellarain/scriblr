@@ -133,12 +133,6 @@
   .wrPointTitle, .wrPointBody { width: 100%; box-sizing: border-box; background: transparent; border: 0; outline: none; color: inherit; padding: 0; &::placeholder { color: color-mix(in srgb, currentColor 70%, transparent); } }
   .wrPointTitle { font-size: var(--text-field); font-weight: 700; }
   .wrPointBody { font-size: var(--text-small); resize: none; overflow: hidden; font-family: inherit; line-height: 1.35; display: block; }
-  .wrEye { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--radius-button); color: inherit; &:hover:not(&--static) { background: var(--ov-lift-2); } &--static { cursor: help; } }
-  .wrEyeLegend {
-    list-style: none; margin: var(--space-2) 0 0; padding: var(--space-base) 0 0; border-top: 1px solid var(--wr-page-line); display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) 8px; font-size: var(--text-small); color: var(--wr-page-muted);
-    li { display: flex; align-items: center; gap: var(--space-3); cursor: help; }
-    .wrEye { width: 16px; height: 16px; }
-  }
 
   // Project Editor: time systems.
   .wrTimeSystems { display: flex; flex-direction: column; gap: var(--space-6); max-width: 760px; }

@@ -854,10 +854,10 @@ mounted it; it remains in git history.
   (`WriterSchedule.tsx`), and the project templates), each a one-column console beside the shelves. `frame.ts` works out where everything stands; a project opens by its shelf growing over the
   bookcase while the others slide away. The workspace hook `useWriterWorkspace.ts` holds the projects, the open project's outline, plot and settings,
   their autosave and their Undo; what is chosen in the outline (`pickedId`) is kept per project.
-  - **The desk** (the Writer as a desk, `docs/requirements/wui-v1.md`; turned on for everyone by roadmap D12, 2026-12-26: `src/deskSwitch.ts` is a
-    constant `true`, the tiles' arranging and the Project settings, Scratchpad and Schedule tiles are gone, and the checks of `DESK` left in the
-    shared parts are folded away by D13, with `PlotTile.tsx` and `OutlineTile.tsx`, which the app no longer draws):
-    with the switch on `OpenShelf.tsx` draws `writer/desk/Desk.tsx` in place of the tiles: three sections that do not move, Project and Outline at the
+  - **The desk** (the Writer as a desk, `docs/requirements/wui-v1.md`; turned on for everyone by roadmap D12, 2026-12-26, which took away the
+    tiles' arranging and the Project settings, Scratchpad and Schedule tiles; D13 removed the switch it was built behind and what was written
+    both ways, with the old Plot and Outline tiles, Threads, the Outline's Timeline view and the awareness eye):
+    `OpenShelf.tsx` draws `writer/desk/Desk.tsx`: three sections that do not move, Project and Outline at the
     left, the Draft in the centre, Plot and Notes at the right, holding the same five tiles until each is reshaped. `deskFrame.ts` is the geometry
     (a side dragged at its inner edge, widened over the Draft, folded to its strip and slid back as a drawer in a narrow window or for only the
     page); `deskLayout.ts` and `useDeskLayout.ts` keep each project's tabs and widths; `useDeskState.ts` is how a part is asked for;
@@ -934,22 +934,20 @@ mounted it; it remains in git history.
     in `WriterSettings`, the admin's (with Published) in `admin/guides/GuidesConsole.tsx` (AUI Configuration > Guides).
   - **A mini shelf** (`MiniShelf.tsx`, `ShelfSpines.tsx`, `Meters.tsx` over `GET /projects/{id}/shelf`): the draft's bar, the plot's bar (a segment for each
     plotline, filling as its plotpoints are assigned), the title, the series dividers and the books' spines. Each opens its own component.
-  - **The open shelf** (`OpenShelf.tsx`): the two bars, the title (its tiles' arrangement kept per project as it was left: `arrangements.ts`,
-    `useArrangement.ts`), search, Save with Undo and Redo of what was last worked in (`ShelfSave.tsx`), Close, and the stage with five tiles
-    (`ShelfTiles.tsx` over `columns.ts`): out or hidden (a button in the left rail). A tile has everything it has at any width (no mini or max): a column is at
-    least 240 wide, and narrow, a tile's two parts go one under the other (container queries on `.bkTileBody`).
-  - **Schedule**: the global Schedule's tile (`schedule/global/ScheduleTile.tsx`, below): every project's plan with none open, the open project's in a
-    column beside it. The **writer's settings** hold the **pledge** (hours a day, a week or a month, pledged times, each project's share) and the
+  - **The open shelf** (`OpenShelf.tsx`): the two bars, the title, search, Save with Undo and Redo of what was last worked in (`ShelfSave.tsx`),
+    Close, and the desk (above). What follows is what the desk's tabs are made of, in `bookcase/`.
+  - **Schedule**: the global Schedule (`schedule/global/ScheduleTile.tsx`, below) is in the top bar only. Its settings hold the writer's **pledge**
+    (`WriterSchedule.tsx`: hours a day, a week or a month, pledged times, each project's share) and the
     **library** (processes and checklists, routines and exercises, eventual tasks, phases; kept from the Schedule with the library button on an opened
     item or phase, renamed, taken out, or copied into a project's plan: `libraryEdits.ts`). Both copies of the data follow each other's saves
-    (`useScheduleData(…, follow)`). **Timed writing exercises** (`Exercise.tsx`): a clean page with the prompt, a countdown and a word count; the text
-    becomes a Scratchpad note, and one started from the Schedule is marked done there when it is kept. The bookcase's cards and fields are styled in
-    `cards.scss` (it was the old Schedule's sheet). A Scratchpad note made into a task goes into the project's plan, on its own or into one of its
+    (`useScheduleData(…, follow)`). A **timed writing exercise** is a sitting of the Draft (`desk/draft/Sitting.tsx`, its prompts from
+    `exercisePrompts.ts`): one started from the Schedule is marked done there when something was written. The bookcase's cards and fields are styled in
+    `cards.scss` (it was the old Schedule's sheet). A note made into a task goes into the project's plan, on its own or into one of its
     checklists or processes (`scratch/MakeInto.tsx`).
   - **Plot** (`plot/`): the tree (the writer's own categories first, then the six elements, each with the admin's categories and the writer's own, their
-    subcategories, clusters and plotlines), the chosen node open to change beside it (under it when narrow), and **Threads**, the
-    plotlines as rows across a book's chapters, with the quiet stretches marked. The **square** on a plotline or a plotpoint says how many places it is
-    assigned to; it is dragged onto the Outline, a spine or a sentence of the Draft, or pressed to light its places and list them (`assignTool.tsx`; the
+    subcategories, clusters and plotlines: `PlotTree.tsx`) and a node's editor (`NodePane.tsx`), drawn by the desk's Plot tab. A plotline is assigned
+    by ticks (`desk/plot/ticks.ts`); the **square** on a plotpoint says how many places it is on: it is dragged onto a chapter, a head or a sentence of
+    the Draft, or pressed to light its places and list them (`assignTool.tsx`, which also holds the outline's index for every section; the
     rules are in `assigning.ts`: plotlines on books, arcs and chapters, reaching what is inside them unless switched off; plotpoints on a chapter or its
     lowest used level, following when a level appears or goes). A character's, an item's or a place's plotline has its own tools beside its fields (the
     Characters, Items or Maps console for that one, below); one made outside the tree goes to the first open spot of its element, down the admin's
@@ -986,26 +984,25 @@ mounted it; it remains in git history.
     both have one, else by the story; `PointSelect.tsx` is the point picker with *A moment…*); a map at a moment is `maps/TimeBar.tsx` (play, a slider
     through its changes and scenes). The Timeline element's views are in `writer/timeline/`: `timelineItems.ts` (everything with a time, the moments,
     the filters), `lanes.ts` (zoom levels, ticks, the moment at a place on the line), `LanesView.tsx` (the lanes, eras, filters), `MomentPane.tsx`,
-    `TimelineRows.tsx` (the moments under it in the plot tree) and `TimelinePane.tsx` (its tabs); `bookcase/shelfRequests.ts` lets a tile ask the
-    shelf to show another. Threads with Setting is places by chapter (`plot/placeThreads.ts`).
-  - **Outline** (`outline/`): the spines along the top, then rows of arcs and chapters, then the chosen chapter's acts, scenes and moments; a row opens to its
-    form where it stands (`NodeForm.tsx`). Places and times go up from scenes to their chapter and book (`settingsUp.ts`), the cast and the items are read
-    from the plotpoints, a chapter's status is worked out or said by hand (`chapterStatus.ts`), and **word goals** add up (`lib/wordGoals.ts`, the same
-    rules as the backend's `word_goals.py`). A toggle shows the **Timeline** (`writer/shelf/TimelineTile.tsx`).
+    `TimelineRows.tsx` (the moments under it in the plot tree) and `TimelinePane.tsx` (its tabs); `bookcase/shelfRequests.ts` lets a part ask the
+    desk to show another.
+  - **Outline** (`outline/`): the spines along the top (`OutlineSpines.tsx`) and a node's form (`NodeForm.tsx`), drawn by the desk's Outline tab.
+    Places and times go up from scenes to their chapter and book (`settingsUp.ts`), the cast and the items are read
+    from the plotpoints, and **word goals** add up (`lib/wordGoals.ts`, the same rules as the backend's `word_goals.py`). How far a node has come is
+    the desk's (`lib/desk/unitStatus.ts`); `chapterStatus.ts` is the bookcase's four states, which Analytics still count by.
   - **Draft** (`draft/`): what the Outline has chosen on one page (`pages.ts`): the project's text until there is a book, a book with its chapters as
     headings, or a chapter with its rows. The text is on the lowest used level: a moment's is its own, anything else's is kept in a hidden `freeDraft`
     moment under it. The editor is ProseMirror on plain text (`draft/editor/`; paragraphs parted by a blank line, `# ` a heading, `> ` a quotation, `***` a
     scene break); US English spelling runs in a worker (`draft/spell/`), with every plotline's title in its dictionary. Adding a level over written text
     opens the **splitter** (`Splitter.tsx`, `cutText.ts` over `POST /drafts/arrange`: no word is lost, and what is on the text goes with its words). Pins,
-    notes, footnotes and reactions are **marks** on the characters of the saved text (`useMarks.ts`, `/marks`); choosing words opens the popup that shows
-    and adds them (`NotePop.tsx`). It is read as a book page, as a manuscript, or aloud (`ReadPage.tsx`, `useAloud.ts`), and the **analysis** at the foot
-    of the text is worked out when asked for (`lib/draftAnalysis.ts`).
-  - **Scratchpad** (`scratch/`): notes (`/notes`), the revisions still to do on the text, the plot and the outline, and the texts whose row was taken out
-    of the outline; a note is made into a checklist item, an outline node, a plotpoint, text or a revision (`MakeInto.tsx`).
-  - **Project settings** (`settings/`): one page: details, the outline's levels (`Levels.tsx` over `POST /outline/levels/{kind}/off`, which moves what is in
-    a level up), places to sort, the plan (a pointer: the plan is set up on the Schedule's timeline, and **Show the plan** brings it into focus),
-    formatting, a pointer to the time systems (on the Timeline element since ST9), analytics
-    (`writer/shelf/ShelfAnalytics.tsx`), history (`writer/history/HistoryTab.tsx`), export (`writer/draft/ExportTool.tsx`) and delete.
+    notes, footnotes and reactions are **marks** on the characters of the saved text (`useMarks.ts`, `/marks`); the menu on the words and the popup show
+    and add them (`desk/draft/DeskMenu.tsx`, `NotePop.tsx`). It is read in pages or aloud (`desk/draft/DeskRead.tsx` around `ReadPage.tsx`, `useAloud.ts`),
+    and the **findings** beside the page are worked out when asked for (`lib/draftAnalysis.ts`).
+  - **`scratch/`** (it was the Scratchpad's): what the Notes tab and History use of it: a note made into a checklist item, an outline node, a plotpoint,
+    text or a note on a node (`MakeInto.tsx`), and the texts whose row was taken out of the outline (`RemovedTexts.tsx`, under History).
+  - **`settings/`** (it was Project settings'): the outline's levels (`Levels.tsx` over `POST /outline/levels/{kind}/off`, which moves what is in a level
+    up) and Setting's levels (`SettingLevels.tsx`, in the Setting element's editor). The Project tab folds them with the details, analytics
+    (`writer/shelf/ShelfAnalytics.tsx`) and history (`writer/history/HistoryTab.tsx`); the export (`writer/draft/ExportTool.tsx`) is beside Read.
   - **Search** (`search/`, Ctrl+Shift+F): the plot, the outline, the text and the notes in one box.
   - **Held back** until readers are real (`V2_FEATURES` in `features.ts`): publishing a book or a chapter (`writer/outline/BookPublish.tsx`,
     `writer/PublishControl.tsx`: in the Outline's forms) and the readers of the writer's books (`writer/ReadersPanel.tsx`: in the writer's settings).
