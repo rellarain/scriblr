@@ -1,10 +1,11 @@
 import type { DraftPiece, DraftTarget } from '../api/draftFetch'
 import type { DraftMark, NewMark } from '../api/marksApi'
+import type { RevisionFlag } from '../assets/Interfaces/writer/schedule/scheduleApi'
 
 // The draft's routes for `standInBackend` (its `answer`): the texts of chapters, read together, saved one by one and cut or joined, and the marks on them, which
-// follow their text when it is cut. `texts` is by chapter, then by moment.
-export function draftBackend(texts: Record<string, Record<string, string>>, marks: DraftMark[] = []) {
-  const server = { texts: structuredClone(texts), marks: structuredClone(marks), asked: [] as string[] }
+// follow their text when it is cut. `texts` is by chapter, then by moment. The project's notes (revision flags) are kept too: made, changed, resolved, deleted.
+export function draftBackend(texts: Record<string, Record<string, string>>, marks: DraftMark[] = [], flags: RevisionFlag[] = []) {
+  const server = { texts: structuredClone(texts), marks: structuredClone(marks), flags: structuredClone(flags), asked: [] as string[] }
   const chapter = (id: string) => ({ chapterId: id, updatedAt: '', moments: Object.fromEntries(Object.entries(server.texts[id] ?? {}).map(([m, body]) => [m, { body, wordCount: body.split(/\s+/).filter(Boolean).length, updatedAt: '' }])) })
   const arrange = (targets: DraftTarget[], leftOut: DraftPiece[]) => {
     const pieces = [...targets.flatMap(t => t.pieces), ...leftOut]
@@ -48,7 +49,23 @@ export function draftBackend(texts: Record<string, Record<string, string>>, mark
       return server.marks.find(m => m.id === id) ?? null
     }
     if (path.includes('/analytics')) return { perChapter: [], perBook: [], nodeWordCounts: Object.fromEntries(Object.values(server.texts).flatMap(t => Object.entries(t).map(([m, text]) => [m, text.split(/\s+/).filter(Boolean).length]))) }
-    if (path.includes('/flags') || path.includes('/revision-flags')) return []
+    const flag = /\/revision-flags(?:\/([^/?]+))?(?:\/(resolve|reopen))?(?:\?.*)?$/.exec(path)
+    if (flag) {
+      const [, id, act] = flag
+      if (!id && method === 'GET') return path.includes('includeResolved=true') ? server.flags : server.flags.filter(f => !f.resolvedAt)
+      if (!id) {
+        const made = {
+          id: `flag-${server.flags.length + 1}`, note: '', chapterId: null, momentId: null, start: 0, end: 0, stale: false, mergeWith: null, resolvedAt: null, outcome: '', tree: null, nodeId: null, title: '', became: '',
+          snippet: body.scope === 'passage' ? (server.texts[body.chapterId]?.[body.momentId] ?? '').slice(body.start, body.end) : '', createdAt: new Date(Date.UTC(2026, 0, 2, 0, 0, server.flags.length)).toISOString(), ...body,
+        } as RevisionFlag
+        server.flags = [...server.flags, made]
+        return made
+      }
+      if (method === 'DELETE') { server.flags = server.flags.filter(f => f.id !== id); return null }
+      server.flags = server.flags.map(f => (f.id !== id ? f : act ? { ...f, resolvedAt: act === 'resolve' ? '2026-01-03T00:00:00Z' : null, outcome: act === 'resolve' ? body?.outcome ?? '' : '' } : { ...f, ...body }))
+      return server.flags.find(f => f.id === id) ?? null
+    }
+    if (path.includes('/flags')) return []
     return undefined
   }
   return { server, answer }

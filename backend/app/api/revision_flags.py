@@ -31,11 +31,16 @@ class CreateRevisionFlagRequest(BaseModel):
     # A node flag (the four consoles, R1): the plot or outline node it is on.
     tree: Optional[Literal["plot", "outline"]] = None
     nodeId: Optional[str] = None
+    # The desk: a note jotted on the project may have a title of its own.
+    title: str = Field(default="", max_length=300)
 
 
 class UpdateRevisionFlagRequest(BaseModel):
     type: Optional[FlagType] = None
     note: Optional[str] = Field(default=None, max_length=1000)
+    # The desk: a jotted note's title, and what it was made into when it is kept after that.
+    title: Optional[str] = Field(default=None, max_length=300)
+    became: Optional[str] = Field(default=None, max_length=200)
     # Review's Undo and Redo (the four consoles): a merge's second passage put back with its kind, and the resolution set as it was (resolvedAt
     # null opens the flag again). Each only when sent.
     mergeWith: Optional[FlagPassage] = None
@@ -107,6 +112,7 @@ def create_revision_flag(
         id=store.new_id("flag"), scope=body.scope, type=body.type, note=body.note, chapterId=body.chapterId,
         momentId=body.momentId, start=body.start, end=body.end, snippet=snippet, mergeWith=merge_with,
         tree=body.tree if body.scope == "node" else None, nodeId=body.nodeId if body.scope == "node" else None,
+        title=body.title,
     )
     with store.transaction(root, project_id):
         def _do(pf: ProjectFile) -> None:
@@ -135,6 +141,10 @@ def update_revision_flag(
                 flag.mergeWith = None
         if body.note is not None:
             flag.note = body.note
+        if body.title is not None:
+            flag.title = body.title
+        if body.became is not None:
+            flag.became = body.became
         if "mergeWith" in sent:
             if body.mergeWith is not None and (flag.scope != "passage" or flag.type != "merge"):
                 raise HTTPException(status_code=422, detail="only a merge flag on a passage has a passage to merge with")

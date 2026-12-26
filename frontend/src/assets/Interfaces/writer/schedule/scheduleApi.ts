@@ -48,11 +48,13 @@ export interface NewRevisionFlag {
   scope: RevisionFlagScope; type: RevisionFlagType; note?: string; chapterId?: string; momentId?: string; start?: number; end?: number
   tree?: 'plot' | 'outline'; nodeId?: string
   mergeWith?: { momentId: string; start: number; end: number }
+  // The desk: a note jotted on the project may have a title.
+  title?: string
 }
 export const createRevisionFlag = (projectId: string, body: NewRevisionFlag) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags`, body)
 // An edit of a flag: its kind and note; for Review's Undo and Redo also a merge's second passage and the resolution as they were (resolvedAt null
 // opens it again).
-export interface FlagPatch { type?: RevisionFlagType; note?: string; mergeWith?: FlagPassage | null; resolvedAt?: string | null; outcome?: string }
+export interface FlagPatch { type?: RevisionFlagType; note?: string; mergeWith?: FlagPassage | null; resolvedAt?: string | null; outcome?: string; title?: string; became?: string }
 export const updateRevisionFlag = (projectId: string, id: string, body: FlagPatch) => api.patch<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}`, body)
 export const resolveRevisionFlag = (projectId: string, id: string, outcome: string) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}/resolve`, { outcome })
 export const reopenRevisionFlag = (projectId: string, id: string) => api.post<RevisionFlag>(`/projects/${p(projectId)}/revision-flags/${p(id)}/reopen`)

@@ -591,6 +591,25 @@ export function ReactionHeartIcon({ kind, level, ...props }: IconProps & { kind:
   </IconBase>
 }
 
+// The desk's four reactions (the Writer as a desk, D8), one heart each: like is the outline, love the heart filled, dislike the outline with one
+// line straight down its centre, hate the filled heart split evenly down its centre.
+const HEART_SIDE_LEFT = 'M12 20.4C5.6 15.7 3 12.6 3 9.2A4.7 4.7 0 0 1 7.7 4.5c1.8 0 3.4 1 4.3 2.6z'
+const HEART_SIDE_RIGHT = 'M12 7.1c.9-1.6 2.5-2.6 4.3-2.6A4.7 4.7 0 0 1 21 9.2c0 3.4-2.6 6.5-9 11.2z'
+export type Reaction = 1 | 2 | -1 | -2
+export const REACTION_NAME: Record<Reaction, string> = { 1: 'Like', 2: 'Love', [-1]: 'Dislike', [-2]: 'Hate' }
+export function FourHeartIcon({ value, ...props }: IconProps & { value: Reaction }) {
+  if (value === -2) {
+    return <IconBase {...props}>
+      <path d={HEART_SIDE_LEFT} transform="translate(-1.5 0)" fill="currentColor" />
+      <path d={HEART_SIDE_RIGHT} transform="translate(1.5 0)" fill="currentColor" />
+    </IconBase>
+  }
+  return <IconBase {...props}>
+    <path d={HEART} fill={value === 2 ? 'currentColor' : 'none'} />
+    {value === -1 && <path d="M12 7.1V20.4" />}
+  </IconBase>
+}
+
 export function ClockIcon(props: IconProps) {
   return <IconBase {...props}>
     <circle cx="12" cy="12" r="9" />

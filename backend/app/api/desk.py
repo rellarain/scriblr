@@ -1,6 +1,9 @@
 """The desk's memory of a project (the Writer as a desk, roadmap D2): where the writing stopped, and the line the writer left for next time. Kept in
 the project's file (`desk`), so it follows the project. A change names only what it changes, and is not an edit of the project: its `updatedAt`
-stays, and nothing is recorded as activity."""
+stays, and nothing is recorded as activity.
+
+The desk's passes are here too (roadmap D8): a pass is a named filter over the project's notes with a done mark for each scene. They are the
+project's revision passes (`planner.passes`), read and replaced on their own so that nothing else of the planner is touched."""
 from pathlib import Path
 from typing import Optional
 
@@ -9,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from ..deps import get_storage_root
 from ..storage import project_store as store
-from ..storage.schema import DeskState, ProjectFile, StoppedAt
+from ..storage.schema import DeskState, ProjectFile, RevisionPass, StoppedAt
 
 router = APIRouter(prefix="/api/projects/{project_id}/desk", tags=["desk"])
 
@@ -43,3 +46,30 @@ def patch_desk(project_id: str, body: DeskChange, root: Path = Depends(get_stora
 
     store.mutate(root, project_id, _do)
     return store.read_project(root, project_id, lambda pf: pf.desk.model_copy(deep=True))
+
+
+class Passes(BaseModel):
+    passes: list[RevisionPass] = Field(default_factory=list, max_length=50)
+
+
+@router.get("/passes", response_model=list[RevisionPass])
+def get_passes(project_id: str, root: Path = Depends(get_storage_root)) -> list[RevisionPass]:
+    return store.read_project(root, project_id, lambda pf: [p.model_copy(deep=True) for p in pf.planner.passes])
+
+
+@router.put("/passes", response_model=list[RevisionPass])
+def put_passes(project_id: str, body: Passes, root: Path = Depends(get_storage_root)) -> list[RevisionPass]:
+    """Replace the passes (the desk changes the whole list). A pass's ticks for nodes no longer in the outline are let go."""
+
+    def _do(pf: ProjectFile) -> None:
+        nodes = {n.id for n in pf.outline.nodes}
+        plot = {n.id for n in pf.plot.nodes}
+        kept: list[RevisionPass] = []
+        for one in body.passes:
+            one.doneIds = [i for i in dict.fromkeys(one.doneIds) if i in nodes]
+            one.plotIds = [i for i in dict.fromkeys(one.plotIds) if i in plot]
+            kept.append(one)
+        pf.planner.passes = kept
+
+    store.mutate(root, project_id, _do)
+    return store.read_project(root, project_id, lambda pf: [p.model_copy(deep=True) for p in pf.planner.passes])

@@ -1,0 +1,45 @@
+// The desk's Notes tab (desk/notes/NotesTab.tsx): a box to jot in, the passes, the filter, the notes, and the placeholders to fill. On the shelf's
+// own fills, as the Scratchpad is (bookcase/scratch/scratch.scss, whose box and cards it draws).
+
+.wr .bk {
+  .dkNotes { position: relative; }
+  .dkNotes > input { flex: 0 0 auto; }
+  .dkNSmall { margin: 0; font-size: var(--text-small); line-height: 16px; overflow-wrap: anywhere; }
+
+  // The passes: a chip for each, with how many of its scenes are done, and a plus.
+  .dkNPasses { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .dkNChip { min-height: 26px; padding: 0 8px; gap: 6px; max-width: 100%; .bkNum { opacity: 0.9; font-weight: 400; } }
+  .dkNForm {
+    flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--bk-card); box-shadow: inset 3px 0 0 var(--bk-ring); animation: bkIn 0.15s both;
+    input { min-width: 0; }
+  }
+  // The pass that is chosen: its name, what it goes through, and its scenes to tick off.
+  .dkPass { flex: 0 0 auto; gap: 6px; box-shadow: inset 3px 0 0 var(--user-accent); animation: bkIn 0.15s both; input[type='text'], input:not([type]) { min-width: 0; } }
+  .dkNFold { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; &:hover { text-decoration: underline; } }
+  .dkPassScenes { display: flex; flex-direction: column; gap: 1px; max-height: 240px; overflow: auto; }
+  .dkPassScene {
+    display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: var(--text-small); line-height: 16px;
+    input { flex: 0 0 auto; width: 14px; height: 14px; margin: 0; accent-color: var(--user-accent); }
+    button { min-width: 0; text-align: left; &:hover { text-decoration: underline; } }
+    &--done button { opacity: 0.8; text-decoration: line-through; }
+  }
+
+  // Which notes show.
+  .dkNFilter { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; .bkSeg { align-self: flex-start; } .bkBtn { flex: 0 0 auto; min-height: 28px; max-width: 46%; overflow: hidden; white-space: nowrap; } .bkRow { flex-wrap: nowrap; gap: 4px; } }
+  .dkNFilter select.dkNWhere { flex: 1 1 0; width: auto; min-width: 0; height: 28px; }
+  .dkNCount { flex: 0 0 auto; margin-top: 2px; .bkNum { font-weight: 400; letter-spacing: 0; } }
+  .dkNHead { flex: 0 0 auto; display: flex; align-items: baseline; gap: 6px; margin: 8px 0 0; > button { display: inline-flex; align-items: center; gap: 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; &:hover { text-decoration: underline; } } .bkNum { font-weight: 400; } }
+
+  // A note: its flag type (pressed to change it), its phase, where it is (pressed to open it), then its words and its message.
+  .dkNList { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
+  .dkNote { gap: 5px; padding: 8px; p, q { margin: 0; overflow-wrap: anywhere; } &--done { opacity: 0.9; } }
+  .dkNoteTop { gap: 6px; min-width: 0; .bkIcon { flex: 0 0 auto; width: 24px; height: 24px; } }
+  .dkNType { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; min-height: 22px; padding: 0 6px; font-size: var(--text-small); font-weight: 700; background: var(--bk-lift); }
+  button.dkNType:hover { background: var(--level-wash-hi); }
+  .dkNPhase { flex: 0 0 auto; font-size: 11px; line-height: 14px; letter-spacing: 0.6px; text-transform: uppercase; opacity: 0.92; }
+  .dkNSay { width: 100%; min-height: 26px; resize: none; }
+
+  // A placeholder to fill: its words and where they are (pressed to go there), and a tick when it is filled.
+  .dkNFill { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 4px 2px 8px; background: var(--bk-card); .bkIcon { flex: 0 0 auto; width: 24px; height: 24px; } }
+  .dkNFillAt { display: flex; align-items: baseline; gap: 8px; min-width: 0; text-align: left; q { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } span { flex: 1 1 0; min-width: 0; font-size: var(--text-small); } &:hover q { text-decoration: underline; } }
+}

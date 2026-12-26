@@ -149,6 +149,26 @@ describe('the menu on the words', () => {
     const pop = within(await screen.findByRole('dialog', { name: 'Notes on these words' }))
     expect(pop.getByRole('button', { name: /Add footnote/ })).toBeTruthy()
   })
+
+  it('makes a note of a flag type with a message or none: Review is the plain one', async () => {
+    const { server, user } = await open('c2')
+    const one = await text(/^Scene 1/)
+    one.focus()
+    await user.click(page().getByRole('button', { name: 'The menu for these words' }))
+    await user.click((await menu()).getByRole('menuitem', { name: /^Note/ }))
+    const pop = within(await screen.findByRole('dialog', { name: 'Notes on these words' }))
+    // The seven flag types, then a footnote, which is not a note but text for the reader. What is pinned and how the words are liked are the menu's.
+    const kinds = within(pop.getByRole('group', { name: 'The flag type of the note, or a footnote' })).getAllByRole('button')
+    expect(kinds.map(b => `${b.textContent}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`)).toEqual(['Review*', 'Add', 'Remove', 'Merge', 'Change', 'Simplify', 'Expand', 'Footnote'])
+    expect(pop.queryByRole('group', { name: 'How these words are' })).toBeNull()
+    expect(pop.queryByText('Pinned here')).toBeNull()
+    await user.click(pop.getByRole('button', { name: 'Change' }))
+    // No message is asked for.
+    await user.click(pop.getByRole('button', { name: /Add note/ }))
+    await waitFor(() => expect(server.flags.map(f => [f.scope, f.type, f.note, f.momentId, f.snippet])).toEqual([['passage', 'change', '', 'f1', 'The door was brass.']]))
+    expect(said()).toBe('Added. It is in Notes.')
+    await waitFor(() => expect(marked('bkFlagged')).toEqual(['The door was brass.']))
+  })
 })
 
 describe('an entry of the plot made from the words', () => {
@@ -342,13 +362,15 @@ describe('the status line', () => {
   })
 
   it('Ctrl+J keeps a note to self, and goes back to the text', async () => {
-    const { user } = await open('c2')
+    const { server, user } = await open('c2')
     const one = await text(/^Scene 1/)
     one.focus()
     fireEvent.keyDown(one, { key: 'j', ctrlKey: true })
     const jot = within(await screen.findByRole('dialog', { name: 'A note to self' }))
     await user.type(jot.getByRole('textbox', { name: 'A note to self' }), 'check the lock{Enter}')
     expect(said()).toBe('Kept. It is in Notes.')
+    // It is a note on the project: a Review, to be made into something else later.
+    await waitFor(() => expect(server.flags.map(f => [f.scope, f.type, f.note])).toEqual([['project', 'review', 'check the lock']]))
     expect(screen.queryByRole('dialog', { name: 'A note to self' })).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(one))
   })

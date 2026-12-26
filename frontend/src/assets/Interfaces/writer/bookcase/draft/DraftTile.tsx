@@ -6,7 +6,7 @@ import type { OutlineNodeKind, PlotNode } from '../../../../../api/types'
 import { DESK } from '../../../../../deskSwitch'
 import { plain } from '../../../../../lib/desk/inlineMarks'
 import { chapterGoal, wordGoals } from '../../../../../lib/wordGoals'
-import { BookOpenIcon, ChevronDownIcon, ClockIcon, CloseIcon, DraftIcon, NoteIcon, PinIcon, ReactionHeartIcon, FocusIcon, HighlighterIcon, MoonIcon, PageIcon, PauseIcon, PlayIcon, PlotIcon, SceneBreakIcon, SearchIcon, SpeakIcon, SplitParagraphIcon, SunIcon } from '../../../../icons'
+import { BookOpenIcon, ChevronDownIcon, ClockIcon, CloseIcon, DraftIcon, NoteIcon, PinIcon, FourHeartIcon, FocusIcon, HighlighterIcon, MoonIcon, PageIcon, PauseIcon, PlayIcon, PlotIcon, SceneBreakIcon, SearchIcon, SpeakIcon, SplitParagraphIcon, SunIcon, type Reaction } from '../../../../icons'
 import BookScope from '../../BookScope'
 import Container, { AddInto, type ContainerActs } from '../../desk/draft/Container'
 import { boxesOf, everyBox, isBox, type Box } from '../../desk/draft/containers'
@@ -31,7 +31,7 @@ import { nodeLook } from '../plot/plotLook'
 import { underPointer } from '../underPointer'
 import { cutLevels, cutText, putBack, type Cut, type CutAsk } from './cutText'
 import Analysis, { type HintLine, type TellAt } from './Analysis'
-import { useDraftsHere, useDraftsHold, useNotesHere, useShelfMarks } from './DraftsProvider'
+import { useDraftsHere, useDraftsHold, useShelfMarks } from './DraftsProvider'
 import DraftRow, { type RowDesk, type RowLine, type RowPoint } from './DraftRow'
 import type { Chosen, EditorHandle, InlineStyle } from './editor/createEditor'
 import type { TextRange } from './editor/layers'
@@ -187,8 +187,9 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   const [here, setHere] = useState<string | null>(null)
   const [nextAsked, setNextAsked] = useState(0)
   const [jotAsked, setJotAsked] = useState(0)
-  const [popFirst, setPopFirst] = useState<AddKind>('note')
-  const jots = useNotesHere()
+  // (As a desk a note is a flag type: Review is the plain one.)
+  const FIRST: AddKind = DESK ? 'review' : 'note'
+  const [popFirst, setPopFirst] = useState<AddKind>(FIRST)
   useEffect(() => { if (!said) return undefined; const t = setTimeout(() => setSaid(null), said.undo ? 20_000 : 6000); return () => clearTimeout(t) }, [said])
 
   // ---- find and replace
@@ -240,7 +241,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
   const addNote = (kind: AddKind, words: string) => {
     void onWords(at => (kind === 'note' || kind === 'footnote' ? marks.add({ kind, ...at, text: words }) : flags.add({ scope: 'passage', type: kind, note: words, ...at })))
     setPop(null)
-    setSaid({ text: kind === 'footnote' ? 'Footnote added. Its words are at the foot when the page is read, and in exports.' : 'Added. It is in the Scratchpad too.' })
+    setSaid({ text: kind === 'footnote' ? 'Footnote added. Its words are at the foot when the page is read, and in exports.' : DESK ? 'Added. It is in Notes.' : 'Added. It is in the Scratchpad too.' })
   }
   const react = (value: number) => {
     const old = popNotes.find(p => p.kind === 'reaction')
@@ -684,9 +685,11 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
     const h = handles.current.get(m.key), row = rowOf(m.key), momentId = row?.text?.momentId ?? null, set = h?.inline(), any = m.end > m.start
     const tags = tagsAt(m.caret ? { key: m.key, start: m.offset, end: m.offset } : m), tag = (kind: string) => tags.some(x => x.kind === kind)
     const mine = (row?.node && !row.loose && points.get(row.node.id)) || NO_POINTS, pinned = (momentId && marksOf.get(momentId)?.filter(x => x.kind === 'pin' && !x.stale && touches(x, m.start, m.end))) || NO_MARKS
-    const felt = momentId ? (byText.get(momentId) ?? []).find(p => p.kind === 'reaction' && touches(p, m.start, m.end))?.value ?? 0 : 0
+    const was = momentId ? (byText.get(momentId) ?? []).find(p => p.kind === 'reaction' && touches(p, m.start, m.end))?.value ?? 0 : 0
+    // (The desk's reactions are four: one of the bookcase's strongest reads as the stronger of its two.)
+    const felt = Math.sign(was) * Math.min(2, Math.abs(was))
     const name = nameAt(m)
-    const heart = (label: string, value: number): MenuItem => ({ label, checked: felt === value, icon: <ReactionHeartIcon kind={value > 0 ? 'like' : 'dislike'} level={Math.abs(value) as 1 | 2} size={15} />, disabled: !any, onPick: () => reactAt(m, value) })
+    const heart = (label: string, value: number): MenuItem => ({ label, checked: felt === value, icon: <FourHeartIcon value={value as Reaction} size={15} />, disabled: !any, onPick: () => reactAt(m, value) })
     return [
       { label: 'Bold', keys: 'Ctrl+B', checked: !!set?.bold, onPick: () => h?.toggle('bold') }, { label: 'Italic', keys: 'Ctrl+I', checked: !!set?.italic, onPick: () => h?.toggle('italic') },
       { rule: true }, { label: 'Note\u2026', keys: 'Ctrl+M', icon: <NoteIcon size={13} />, disabled: !any, onPick: () => setPop(m) },
@@ -806,7 +809,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
         <StatusLine
           where={whereNow} words={hereNode ? heads.words(hereNode.id) : words} total={goal ? `${fmt(words)} of ${fmt(goal)} words on this page` : `${fmt(words)} ${words === 1 ? 'word' : 'words'} on this page`} session={drafts.session}
           counts={counted} hidden={sit?.hide ? 'Counts hidden until the sitting ends' : 'Counts hidden'} toFill={toFill.length} onFill={nextFill}
-          next={next ?? ''} onNext={text => onNext?.(text)} nextAsked={nextAsked} jotAsked={jotAsked} onJot={text => { jots.add(text); setSaid({ text: 'Kept. It is in Notes.' }) }}
+          next={next ?? ''} onNext={text => onNext?.(text)} nextAsked={nextAsked} jotAsked={jotAsked} onJot={text => { void flags.add({ scope: 'project', type: 'review', note: text }); setSaid({ text: 'Kept. It is in Notes.' }) }}
           onBack={() => { const key = last.current?.key, h = key ? handles.current.get(key) : undefined; if (h && !h.view.isDestroyed) h.view.focus() }}
         />
       )}
@@ -819,7 +822,7 @@ export default function DraftTile({ w, onPlot, ask, onAsk, quiet, onQuiet, view:
       )}
       {pop && popMoment && (
         <NotePop
-          key={`${pop.key}:${pop.start}:${pop.end}:${popFirst}`} at={pop} root={root} numbers={numbers} here={popNotes} first={popFirst} onAdd={addNote} onReact={react} onResolve={resolve} onDelete={erase} onClose={() => { setPop(null); setPopFirst('note') }}
+          key={`${pop.key}:${pop.start}:${pop.end}:${popFirst}`} at={pop} root={root} numbers={numbers} here={popNotes} first={popFirst} desk={DESK} onAdd={addNote} onReact={react} onResolve={resolve} onDelete={erase} onClose={() => { setPop(null); setPopFirst(FIRST) }}
           pins={popPins.map(m => { const p = popPoints.find(x => x.point.id === m.plotpointId); return { mark: m, title: p?.title ?? 'A plotpoint not assigned here', look: p?.look ?? {} } })}
           free={popPoints.filter(p => !popPins.some(m => m.plotpointId === p.point.id))} onPin={p => void pinAt(p.point, pop.key, pop.start)} onUnpin={id => void marks.remove(id)}
         />

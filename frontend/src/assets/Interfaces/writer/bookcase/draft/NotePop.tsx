@@ -17,10 +17,12 @@ const KINDS: Array<{ key: AddKind; label: string; hint: string }> = [
   { key: 'note', label: 'Note', hint: 'A note to yourself.' }, { key: 'footnote', label: 'Footnote', hint: 'For the reader: its number follows the sentence, its words are at the foot.' },
   ...FLAG_TYPES.map(t => ({ key: t.key, label: t.label, hint: FLAG_HINT[t.key] })),
 ]
+// The desk (D8): a note is its flag type, Review the plain one, with a message or none; a footnote is not a note but text for the reader.
+const DESK_KINDS = KINDS.filter(k => k.key !== 'note' && k.key !== 'footnote').concat(KINDS.filter(k => k.key === 'footnote'))
 const HEARTS = [3, 2, 1, -1, -2, -3]
 const WIDE = 300
 
-export default function NotePop({ at, root, pins, free, here, numbers, first = 'note', onPin, onUnpin, onAdd, onResolve, onDelete, onReact, onClose }: {
+export default function NotePop({ at, root, pins, free, here, numbers, first = 'note', desk = false, onPin, onUnpin, onAdd, onResolve, onDelete, onReact, onClose }: {
   at: PoppedWords
   root: RefObject<HTMLElement>
   pins: PinHere[]
@@ -30,6 +32,8 @@ export default function NotePop({ at, root, pins, free, here, numbers, first = '
   numbers: Map<string, number>
   // What is to be added, to start with (the desk's menu asks for a footnote).
   first?: AddKind
+  // The desk's popup: the seven flag types and a footnote; what is pinned and how the words are liked are in the menu on the words.
+  desk?: boolean
   onPin: (point: RowPoint) => void
   onUnpin: (markId: string) => void
   onAdd: (kind: AddKind, words: string) => void
@@ -41,6 +45,7 @@ export default function NotePop({ at, root, pins, free, here, numbers, first = '
   const { box, spot } = usePopover(at.rect, root, WIDE, onClose)
   const [kind, setKind] = useState<AddKind>(first)
   const [words, setWords] = useState('')
+  const kinds = desk ? DESK_KINDS : KINDS
   const needs = kind === 'note' || kind === 'footnote'
   const reaction = here.find(p => p.kind === 'reaction')
   const notes = here.filter(p => p.kind !== 'reaction')
@@ -49,7 +54,7 @@ export default function NotePop({ at, root, pins, free, here, numbers, first = '
   return (
     <div ref={box} className="bkPop bkNotePop" style={spot} role="dialog" aria-label="Notes on these words">
       <div className="bkRow bkRow--top"><q className="bkSerif bkGrow">{quoted}</q><button type="button" className="bkIcon" aria-label="Close" title="Close" onClick={onClose}><CloseIcon size={14} /></button></div>
-      {(pins.length > 0 || free.length > 0) && (
+      {!desk && (pins.length > 0 || free.length > 0) && (
         <div className="bkStack bkStack--close"><span className="bkLab">Pinned here</span>
           {pins.map(p => <div key={p.mark.id} className="bkRow bkHued bkPopPin" style={p.look}><span className="bkGrow">{p.title}</span><button type="button" className="bkIcon" aria-label={`Take the pin of ${p.title} off`} title="Take the pin off" onClick={() => onUnpin(p.mark.id)}><CloseIcon size={12} /></button></div>)}
           {free.length > 0 && <select aria-label="Pin a plotpoint here" value="" onChange={e => { const point = free.find(p => p.point.id === e.target.value); if (point) onPin(point) }}><option value="">Pin a plotpoint{'\u2026'}</option>{free.map(p => <option key={p.point.id} value={p.point.id}>{p.title}</option>)}</select>}
@@ -64,19 +69,19 @@ export default function NotePop({ at, root, pins, free, here, numbers, first = '
           ))}
         </div>
       )}
-      <div className="bkChips" role="group" aria-label="How these words are">
+      {!desk && <div className="bkChips" role="group" aria-label="How these words are">
         {HEARTS.map(v => {
           const level = Math.abs(v) as 1 | 2 | 3, label = `${v > 0 ? 'Like' : 'Dislike'}, ${level} of 3`
           return <button key={v} type="button" className="bkIcon bkHeart" aria-pressed={reaction?.value === v} aria-label={label} title={label} onClick={() => onReact(reaction?.value === v ? 0 : v)}><ReactionHeartIcon kind={v > 0 ? 'like' : 'dislike'} level={level} size={18} /></button>
         })}
-      </div>
+      </div>}
       <form className="bkStack bkStack--close" onSubmit={e => { e.preventDefault(); add() }}>
-        <div className="bkChips" role="group" aria-label="What to add">{KINDS.map(k => <button key={k.key} type="button" className="bkBtn" aria-pressed={kind === k.key} title={k.hint} onClick={() => setKind(k.key)}>{k.label}</button>)}</div>
+        <div className="bkChips" role="group" aria-label={desk ? 'The flag type of the note, or a footnote' : 'What to add'}>{kinds.map(k => <button key={k.key} type="button" className="bkBtn" aria-pressed={kind === k.key} title={k.hint} onClick={() => setKind(k.key)}>{k.label}</button>)}</div>
         <textarea
-          rows={2} aria-label={KINDS.find(k => k.key === kind)!.label} placeholder={KINDS.find(k => k.key === kind)!.hint} maxLength={2000} value={words} onChange={e => setWords(e.target.value)}
+          rows={2} aria-label={desk && !needs ? `${KINDS.find(k => k.key === kind)!.label}: a message, if any` : KINDS.find(k => k.key === kind)!.label} placeholder={desk && !needs ? `${KINDS.find(k => k.key === kind)!.hint} A message, if any.` : KINDS.find(k => k.key === kind)!.hint} maxLength={2000} value={words} onChange={e => setWords(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } }}
         />
-        <div><button type="submit" className="bkBtn bkBtn--main" disabled={needs && !words.trim()}><PlusIcon size={13} /> {kind === 'note' ? 'Add note' : kind === 'footnote' ? 'Add footnote' : 'Add revision'}</button></div>
+        <div><button type="submit" className="bkBtn bkBtn--main" disabled={needs && !words.trim()}><PlusIcon size={13} /> {kind === 'footnote' ? 'Add footnote' : desk || kind === 'note' ? 'Add note' : 'Add revision'}</button></div>
       </form>
     </div>
   )

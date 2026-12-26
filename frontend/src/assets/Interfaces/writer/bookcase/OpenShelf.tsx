@@ -23,6 +23,7 @@ import Meters from './Meters'
 import { outlineIndex } from './plot/assigning'
 import { AssignProvider } from './plot/assignTool'
 import PlotTile from './plot/PlotTile'
+import NotesTab, { type NoteAt } from '../desk/notes/NotesTab'
 import PlotTab from '../desk/plot/PlotTab'
 import { makeEntry, type EntryKind } from '../desk/plot/addEntry'
 import OutlineTile, { type OutlineTileProps } from './outline/OutlineTile'
@@ -154,6 +155,12 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     else if (r.plotId) openPlot(r.plotId)
     else if (r.outlineId) { w.pickOutline(r.outlineId); reveal(r.on === 'text' ? 'draft' : 'outline') }
   }
+  // A note of the desk, opened where it is.
+  const openNote = (n: NoteAt) => {
+    if (n.words) openWords(n.words)
+    else if (n.plotId) openPlot(n.plotId)
+    else if (n.outlineId) { w.pickOutline(n.outlineId); reveal(n.phase === 'draft' ? 'draft' : 'outline') }
+  }
   const openFound = (found: Found) => {
     setSearching(false)
     if (found.to === 'plot') openPlot(found.id)
@@ -183,7 +190,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     { id: 'outline', title: 'Outline', Icon: OutlineIcon, body: () => <OutlineHere w={shelf} onPlot={openPlot} edit={editing} tickLine={ticking.line} onEditing={tickNode} onCut={next => { setAsk(next); if (DESK || !draftShown) show('draft') }} /> },
     { id: 'plot', title: 'Plot', Icon: PlotIcon, body: () => (DESK ? <PlotTab w={shelf} tickNode={ticking.node} onLine={tickLine} /> : <PlotTile w={shelf} />) },
     { id: 'draft', title: 'Draft', Icon: DraftIcon, body: () => <DraftTile w={shelf} onPlot={openPlot} ask={ask} onAsk={setAsk} quiet={quiet} onQuiet={setQuiet} view={view} onView={setView} show={words} onPlace={DESK ? (key, offset) => place.note(key === 'project' ? null : key, offset) : undefined} onEdit={DESK ? id => { show('outline'); setEditing(prev => ({ id, n: (prev?.n ?? 0) + 1 })) } : undefined} next={place.next} onNext={place.setNext} sitAsk={sitAsk} onSitTaken={onSitTaken} onSat={onSat} onMake={DESK ? makeFromWords : undefined} /> },
-    { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => <ScratchTile w={shelf} onOpen={openRevision} show={jotted} /> },
+    { id: 'scratch', title: 'Scratchpad', Icon: NoteIcon, body: () => (DESK ? <NotesTab w={shelf} onOpen={openNote} show={jotted} /> : <ScratchTile w={shelf} onOpen={openRevision} show={jotted} />) },
   ]
   const away = tiles.filter(t => !isShown(arrange.value, t.id))
   // The desk's tabs are the same tiles under the desk's names.

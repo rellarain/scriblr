@@ -37,7 +37,7 @@ export function useRevisionFlags(projectId: string | null, active: boolean) {
   return {
     flags, error, reload,
     add: (body: NewRevisionFlag) => saved(id => createRevisionFlag(id, body)),
-    update: (flagId: string, body: { type?: RevisionFlagType; note?: string }) => saved(id => updateRevisionFlag(id, flagId, body)),
+    update: (flagId: string, body: { type?: RevisionFlagType; note?: string; title?: string; became?: string }) => saved(id => updateRevisionFlag(id, flagId, body)),
     resolve: (flagId: string, outcome: string) => saved(id => resolveRevisionFlag(id, flagId, outcome)),
     reopen: (flagId: string) => saved(id => reopenRevisionFlag(id, flagId)),
     remove: (flagId: string) => change(async id => {
