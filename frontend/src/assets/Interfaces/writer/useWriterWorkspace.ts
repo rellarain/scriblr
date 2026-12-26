@@ -749,6 +749,21 @@ export function useWriterWorkspace() {
     setProjects(prev => prev.map(p => (p.projectId === projectId ? index : p)))
   }
 
+  // The desk: the structure guide laid over the project's books (null: none). Shown at once, kept by the server.
+  async function setGuide(guideId: string | null) {
+    const projectId = activeProjectIdRef.current, project = activeProjectRef.current
+    if (!projectId || !project) return
+    const shown = { ...project, settings: { ...project.settings, guideId } }
+    activeProjectRef.current = shown
+    setActiveProject(shown)
+    setProjects(prev => prev.map(p => (p.projectId === projectId ? shown : p)))
+    const index = await apiUpdateProject(projectId, { guideId: guideId ?? '' })
+    if (activeProjectIdRef.current !== projectId) return
+    activeProjectRef.current = index
+    setActiveProject(index)
+    setProjects(prev => prev.map(p => (p.projectId === projectId ? index : p)))
+  }
+
   // Project settings: a level of the outline switched on, or off with what is in it going up into what it was in. The server moves it, in
   // one change of the project, so everything waiting is saved first; Undo does not go back past it. Gives back the chapters whose texts were joined or moved.
   async function switchLevel(kind: OutlineNodeKind, on: boolean): Promise<DraftChapter[]> {
@@ -1422,7 +1437,7 @@ export function useWriterWorkspace() {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars, savedAt,
     activeProjectId, activeProject, hasOpenProject,
     outlineNodes, outlineStatus, outlineError, warnings,
-    saveStatus, saveCountdown, saveNow, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel, setSettingLevels,
+    saveStatus, saveCountdown, saveNow, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel, setSettingLevels, setGuide,
     books, activeChapterId, pickedId, pickOutline, openChapter,
     projectHue, projectHueOf, appHue, levelHueOf, levelFillOf, hueSliderOf, plotHueSliderOf, projectHueSlider,
     loadProjects, createProject, openProject, backToShelves, deleteProject,

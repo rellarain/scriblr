@@ -15,6 +15,8 @@ import MenuButton, { MenuRoot, type MenuItem } from '../draft/DeskMenu'
 import { useDraftView, useFolds, VIEW_PARTS } from '../draft/useDraftView'
 import { useBoxDrag, useHeads } from '../draft/useHeads'
 import { useTreeKeys } from '../draft/useTreeKeys'
+import BeatMarks from '../guides/BeatMarks'
+import type { BookGuide } from '../guides/useGuides'
 import '../draft/deskDraft.scss'
 
 // How much wider the side is while a chapter's cards are open beside the list.
@@ -23,11 +25,13 @@ export const CARDS_W = 500
 // A chapter's cards (the Writer as a desk, D4): its acts, scenes and moments as stacked and nested cards, one chapter at a time, in the Outline's side widened
 // over the Draft. A card is the node's head, the same as over its text in the Draft (the same parts, chosen by the same View menu), with no text: titles
 // and summaries are typed here, cards are moved by their grips, and the grip's menu holds what the keys do in the Draft.
-export default function ChapterCards({ w, chapter, name, onPlot, onEdit, onClose }: {
+export default function ChapterCards({ w, chapter, name, guide = null, onPlot, onEdit, onClose }: {
   w: WriterWorkspace
   chapter: OutlineNode
   // "Chapter 2".
   name: string
+  // The project's guide laid over the chapter's book (D11): the beats that begin in this chapter and the stretches it is inside.
+  guide?: BookGuide | null
   onPlot: (id: string) => void
   // A card's own editor (its place, its time, its notes): it takes the cards' place until it is closed.
   onEdit: (id: string) => void
@@ -80,6 +84,7 @@ export default function ChapterCards({ w, chapter, name, onPlot, onEdit, onClose
     { rule: true }, { label: 'Fold every card', checked: allFolded, disabled: inner.length === 0, onPick: () => folds.all(inner, !allFolded) },
   ]
   const title = chapter.title.trim()
+  const beats = guide?.at(chapter.id) ?? null
   return (
     <MenuRoot.Provider value={root}>
       <section ref={root} className="dkCards" data-cards="" aria-label={`${name}: cards`} onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onClose() } }}>
@@ -88,6 +93,7 @@ export default function ChapterCards({ w, chapter, name, onPlot, onEdit, onClose
           <MenuButton className="bkBtn" label="View" title="What a card shows" items={viewMenu} wide={230}>View <ChevronDownIcon size={12} /></MenuButton>
           <button type="button" className="bkIcon" aria-label="Close the cards" title="Back to the list (Escape)" onClick={onClose}><CloseIcon size={14} /></button>
         </div>
+        {beats && beats.starts.length + beats.inside.length > 0 && <div className="dkCardsBeats"><span className="bkLab">{guide!.guide.name}</span><BeatMarks guide={guide} chapterId={chapter.id} name={name} inside /></div>}
         {tops.map(t => (isBox(t) ? box(t, true) : null))}
         {said && <p className="dkCardsSaid" role="status"><span className="bkGrow">{said.text}</span>{said.undo && <button type="button" className="bkBtn" onClick={() => { const { undo } = said; setSaid(null); undo!.run() }}>{said.undo.label}</button>}</p>}
       </section>

@@ -131,6 +131,8 @@ def update_project(
             index.settings.settingLevels = ProjectSettings(settingLevels=body.settingLevels).settingLevels
         if body.settingLevelHues is not None:
             index.settings.settingLevelHues = ProjectSettings(settingLevelHues=body.settingLevelHues).settingLevelHues
+        if body.guideId is not None:
+            index.settings.guideId = body.guideId.strip() or None
         after = {
             "timeSystems": [t.model_dump(mode="json") for t in index.settings.timeSystems],
             "themeHue": index.settings.themeHue,

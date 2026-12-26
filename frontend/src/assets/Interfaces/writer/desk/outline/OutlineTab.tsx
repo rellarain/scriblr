@@ -20,6 +20,9 @@ import { useDeskSide } from '../Desk'
 import ChapterCards, { CARDS_W } from './ChapterCards'
 import Grid from './Grid'
 import { nodeStatus, type StatusFacts } from './deskStatus'
+import BeatMarks from '../guides/BeatMarks'
+import GuidePicker from '../guides/GuidePicker'
+import { useBookGuide, useGuides } from '../guides/useGuides'
 import UnitStatusMark, { UnitStatusField, unitStatusLabel } from './UnitStatusMark'
 import '../../bookcase/outline/outline.scss'
 import './outlineTab.scss'
@@ -149,6 +152,9 @@ export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, 
   const inBook = book ? ix.kids(book.id) : []
   const parts = inBook.filter(n => !n.loose), loose = inBook.filter(n => n.loose)
   const chapters = book ? chaptersOf(ix, book.id) : []
+  // The project's guide laid over this book: a chapter weighs the words it is to have, or its words once they pass that (or when it has no goal).
+  const guides = useGuides(), guideId = w.activeProject?.settings.guideId || null
+  const bookGuide = useBookGuide(guideId, chapters.map(c => ({ id: c.id, weight: Math.max(d.words(c.id), d.goalOf(c)) })))
   const bookNumber = book ? shelfGroups(w.outlineNodes).flatMap(g => g.books).findIndex(b => b.id === book.id) + 1 : 0
   const fold = (id: string) => setShut(prev => ({ ...prev, [id]: !prev[id] }))
   const tools = (node: OutlineNode, label: string) => (
@@ -183,6 +189,7 @@ export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, 
     const number = node.kind === 'chapter' ? String(chapters.findIndex(c => c.id === node.id) + 1) : ''
     return (
       <div key={node.id} role="listitem">
+        {node.kind === 'chapter' && <div style={{ marginLeft: depth * 14 }}><BeatMarks guide={bookGuide} chapterId={node.id} name={label} className="dkoBeats" /></div>}
         <div className={classes} data-row={node.id} data-drop={node.id} style={style}>
           <span className="dkoLead"><UnitStatusMark status={status} label={unitStatusLabel(status, byHand)} /></span>
           <button type="button" className="dkoName" aria-current={on || undefined} aria-label={title ? `${label}: ${title}` : label} title={title || undefined} onClick={() => w.pickOutline(node.id)}>{number && <b>{number}</b>}{title || <i>Untitled</i>}</button>
@@ -222,6 +229,8 @@ export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, 
               <button type="button" className="bkIcon" aria-pressed={grid} aria-label={`The Grid of ${bookTitle}`} title="The Grid: its chapters down, its plotlines across" onClick={() => (grid ? closeGrid() : openGrid())}><GridViewIcon size={13} /></button>
               <button type="button" className="bkIcon" aria-pressed={editing === book.id} aria-label={`Edit ${bookTitle}`} title="Edit the book" onClick={() => (editing === book.id ? closeEditor() : openEditor(book.id))}><PencilIcon size={13} /></button>
             </div>
+            <GuidePicker guides={guides} value={guideId} onChange={id => void w.setGuide(id)} />
+            {bookGuide?.guide.about && <p className="dkGuideSays">{bookGuide.guide.about}</p>}
             {parts.length > 0 ? <div className="dkoRows" role="list" aria-label="Arcs and chapters">{parts.map(n => row(n, 0))}</div> : <p className="bkSoft">No chapters yet.</p>}
             <div className="bkRow">
               <button type="button" className="bkBtn" onClick={addChapter}><PlusIcon size={13} /> {KIND_NAME.chapter}</button>
@@ -241,8 +250,8 @@ export default function OutlineTab({ w, onPlot, onSplit, edit, tickLine = null, 
           </div>
         )}
       </div>
-      {grid && book && !cardsNode && !editingNode && <Grid w={w} ix={ix} book={book} onPlot={onPlot} onClose={closeGrid} />}
-      {cardsNode && !editingNode && <ChapterCards key={cardsNode.id} w={w} chapter={cardsNode} name={rowLabel(d, cardsNode)} onPlot={onPlot} onEdit={id => openEditor(id)} onClose={closeCards} />}
+      {grid && book && !cardsNode && !editingNode && <Grid w={w} ix={ix} book={book} guide={bookGuide} onPlot={onPlot} onClose={closeGrid} />}
+      {cardsNode && !editingNode && <ChapterCards key={cardsNode.id} w={w} chapter={cardsNode} name={rowLabel(d, cardsNode)} guide={bookGuide} onPlot={onPlot} onEdit={id => openEditor(id)} onClose={closeCards} />}
       {editingNode && (
         <section
           className="dkoPane" aria-label={`${rowLabel(d, editingNode)}: editor`} data-knode={editingNode.id}

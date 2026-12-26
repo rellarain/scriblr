@@ -6,6 +6,8 @@ import { CalendarIcon, CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, 
 import ReadersPanel from '../ReadersPanel'
 import type { TemplatesTool } from './useTemplates'
 import WriterSchedule from './WriterSchedule'
+import GuideEditor from '../desk/guides/GuideEditor'
+import { saveWriterGuides, useGuides } from '../desk/guides/useGuides'
 import { DESK } from '../../../../deskSwitch'
 import { requestSchedule } from '../../../../schedule/global/openRequest'
 
@@ -86,6 +88,18 @@ function NewTemplate({ tool, projects, start, onClose }: { tool: TemplatesTool; 
   )
 }
 
+// The writer's own structure guides (the desk, D11): a project chooses one in its Outline, beside the built-in set and the admin's.
+function YourGuides() {
+  const guides = useGuides()
+  return (
+    <section className="bkCard" aria-label="Your structure guides">
+      <h3 className="bkLab">Your structure guides</h3>
+      <span className="bkSoft">A guide lays its beats over a book&rsquo;s chapters as markers, by share of the book&rsquo;s words. It is only to look at: nothing is made from it. A project chooses its guide in the Outline.</span>
+      <GuideEditor guides={guides.writer} source="writer" copyFrom={[...guides.builtIn, ...guides.admin]} none="None of your own yet. Start one, or start from one there is and change it." onChange={list => void saveWriterGuides(list)} />
+    </section>
+  )
+}
+
 // The writer's own settings, from the rail at the far right: the pen name, the pledge and the library (the global Schedule's; roadmap GS9), and the
 // templates a project can start from.
 export default function WriterSettings({ tool, projects, open }: { tool: TemplatesTool; projects: Array<{ id: string; title: string }>; open: string | null }) {
@@ -101,6 +115,7 @@ export default function WriterSettings({ tool, projects, open }: { tool: Templat
           <div><button type="button" className="bkBtn" onClick={requestSchedule}><CalendarIcon size={14} /> Open the Schedule</button></div>
         </section>
       ) : <WriterSchedule projects={projects} open={open} />}
+      {DESK && <YourGuides />}
       <section className="bkCard" aria-label="Project templates">
         <h3 className="bkLab">Project templates</h3>
         {tool.list.length === 0 && !making && <p className="bkSoft">None yet. Save a project as one, and start the next from it: its plan, plot tree, outline shape, formatting and settings, without its story.</p>}

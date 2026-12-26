@@ -54,6 +54,8 @@ class UpdateProjectRequest(BaseModel):
     # The Setting element's levels in use and their hues (ST3), read as ProjectSettings reads them.
     settingLevels: Optional[list[str]] = None
     settingLevelHues: Optional[dict[str, int]] = None
+    # The desk: the structure guide laid over the project's books (empty: none).
+    guideId: Optional[str] = Field(default=None, max_length=80)
 
     @field_validator("hueRange")
     @classmethod

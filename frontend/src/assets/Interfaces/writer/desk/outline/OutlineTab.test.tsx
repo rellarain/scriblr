@@ -305,3 +305,36 @@ describe('the Grid', () => {
     expect(grid().getByText(/No plotline is assigned in this book yet/)).toBeTruthy()
   })
 })
+
+// Structure guides (D11): the project's guide is chosen in the Outline and laid over the book as markers. The book is to have 90,000 words in
+// four chapters, none of them past its share yet, so each chapter is a quarter of the book.
+describe('a structure guide in the Outline', () => {
+  const beatsAt = (n: number) => { const el = within(left()).queryByRole('group', { name: `Three acts at Chapter ${n}` }); return el ? [...el.querySelectorAll('.dkBeat')].map(b => b.textContent) : [] }
+
+  it('is chosen for the project, and marks the chapters its beats fall in', async () => {
+    const user = await open()
+    const pick = within(left()).getByRole('combobox', { name: 'Structure guide' })
+    expect(pick).toHaveValue('')
+    expect(document.querySelectorAll('.dkBeat')).toHaveLength(0)
+    await user.selectOptions(pick, 'three-acts')
+    await waitFor(() => expect(w.activeProject?.settings.guideId).toBe('three-acts'))
+    expect(within(left()).getByText('A beginning, a middle twice as long, and an end.')).toBeTruthy()
+    expect([1, 2, 3, 4].map(beatsAt)).toEqual([['Act one', 'Something happens'], ['First turn', 'Act two'], ['Midpoint'], ['Second turn', 'Act three', 'Climax']])
+    // Taken off, the markers go.
+    await user.selectOptions(pick, '')
+    await waitFor(() => expect(w.activeProject?.settings.guideId || null).toBeNull())
+    expect(document.querySelectorAll('.dkBeat')).toHaveLength(0)
+  })
+
+  it('has a column of its own in the Grid', async () => {
+    const user = await open(undefined, ASSIGNED, 'b1', PLOT)
+    await user.selectOptions(within(left()).getByRole('combobox', { name: 'Structure guide' }), 'three-acts')
+    await user.click(screen.getByRole('button', { name: 'The Grid of Low Water' }))
+    const table = within(screen.getByRole('region', { name: 'The Grid of Low Water' }))
+    expect(table.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Three acts', 'A fire', 'The vault job'])
+    // Chapter 3 is inside act two, which began before it.
+    const third = within(table.getByRole('group', { name: 'Three acts at chapter 3' }))
+    expect([...third.getByText('Act two').classList]).toContain('dkBeat--in')
+    expect(third.getByText('Midpoint')).toBeTruthy()
+  })
+})

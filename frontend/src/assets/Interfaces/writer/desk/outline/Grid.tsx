@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import BeatMarks from '../guides/BeatMarks'
+import type { BookGuide } from '../guides/useGuides'
 import type { OutlineNode, PlotElement, PlotNode } from '../../../../../api/types'
 import { hollow } from '../../../../../lib/desk/knows'
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon } from '../../../../icons'
@@ -21,7 +23,15 @@ import { nodeLook } from '../../bookcase/plot/plotLook'
 type Shown = PlotElement | 'all'
 interface Cell { points: Array<{ node: PlotNode; hollow: boolean }> }
 
-export default function Grid({ w, ix, book, onPlot, onClose }: { w: WriterWorkspace; ix: OutlineIndex; book: OutlineNode; onPlot: (id: string) => void; onClose: () => void }) {
+export default function Grid({ w, ix, book, guide = null, onPlot, onClose }: {
+  w: WriterWorkspace
+  ix: OutlineIndex
+  book: OutlineNode
+  // The project's guide laid over this book (D11): a column of its own, the beats beside the chapters they fall in.
+  guide?: BookGuide | null
+  onPlot: (id: string) => void
+  onClose: () => void
+}) {
   const projectId = w.activeProjectId ?? ''
   const [element, setElement] = useStoredState<Shown>('scriblr.writer.desk.grid.element', 'all')
   const [open, setOpen] = useStoredState<string[]>(`scriblr.writer.desk.grid.open.${projectId}`, [])
@@ -90,11 +100,13 @@ export default function Grid({ w, ix, book, onPlot, onClose }: { w: WriterWorksp
             : <span className="dkGridFold" />}
           <button type="button" className="dkGridName" aria-label={`Chapter ${n}: ${title}`} title="Show it in the Draft" onClick={() => w.pickOutline(c.id)}><b>{n}</b>{title}</button>
         </th>
+        {guide && <td className="dkGridBeats"><BeatMarks guide={guide} chapterId={c.id} name={`chapter ${n}`} inside /></td>}
         {cells(c, c, true)}
       </tr>,
       ...(isOpen ? rows.map(r => (
         <tr key={r.id} className={`dkGridRow dkGridRow--in dkGridRow--${r.kind}`}>
           <th scope="row"><span className="dkGridFold" /><button type="button" className="dkGridName" title="Show it in the Draft" onClick={() => w.pickOutline(r.id)}>{r.title.trim() || <i>{`Untitled ${r.kind}`}</i>}</button></th>
+          {guide && <td />}
           {cells(r, c, false)}
         </tr>
       )) : []),
@@ -115,17 +127,18 @@ export default function Grid({ w, ix, book, onPlot, onClose }: { w: WriterWorksp
         <button type="button" className="bkIcon" aria-label="Close the Grid" title="Close the Grid" onClick={onClose}><CloseIcon size={14} /></button>
       </div>
       {chapters.length === 0 ? <p className="bkSoft">Nothing to lay out yet: the book has no chapters.</p>
-        : cols.length === 0 ? <p className="bkSoft">No plotline is assigned in this book yet. Open a plotline&rsquo;s editor in the Plot: the Outline then has a tick for it on the book, its arcs and its chapters.</p>
+        : cols.length === 0 && !guide ? <p className="bkSoft">No plotline is assigned in this book yet. Open a plotline&rsquo;s editor in the Plot: the Outline then has a tick for it on the book, its arcs and its chapters.</p>
         : (
           <div className="dkGridBox">
             <table>
               <thead><tr>
                 <td />
+                {guide && <th scope="col" className="dkGridGuide" title="The guide's beats, by share of the book's words">{guide.guide.name}</th>}
                 {cols.map(line => <th key={line.id} scope="col" style={nodeLook(line, byId, w.projectHue)}><button type="button" className="bkHued" title={`${nameOf(line)}: show it in the Plot`} onClick={() => onPlot(line.id)}>{nameOf(line)}</button></th>)}
               </tr></thead>
               <tbody>
                 {ix.kids(book.id).filter(n => !n.loose).flatMap(n => (n.kind === 'arc'
-                  ? [<tr key={n.id} className="dkGridArc"><th scope="rowgroup" colSpan={cols.length + 1}>{n.title.trim() || 'Untitled arc'}</th></tr>, ...ix.kids(n.id).filter(c => c.kind === 'chapter').flatMap(chapterRow)]
+                  ? [<tr key={n.id} className="dkGridArc"><th scope="rowgroup" colSpan={cols.length + 1 + (guide ? 1 : 0)}>{n.title.trim() || 'Untitled arc'}</th></tr>, ...ix.kids(n.id).filter(c => c.kind === 'chapter').flatMap(chapterRow)]
                   : n.kind === 'chapter' ? chapterRow(n) : []))}
               </tbody>
             </table>

@@ -21,6 +21,8 @@ export interface ProjectPatch {
   outlineLevels?: OutlineNodeKind[]; draftFormat?: PreviewFormat; smartTyping?: boolean; spelling?: boolean
   // The Setting element's levels in use and the hue each starts a new place with (ST3).
   settingLevels?: MapLevel[]; settingLevelHues?: Partial<Record<MapLevel, number>>
+  // The desk's structure guide (empty: none).
+  guideId?: string
 }
 export function updateProject(projectId: string, patch: ProjectPatch): Promise<ProjectIndex> {
   return api.patch<ProjectIndex>(`/projects/${encodeURIComponent(projectId)}`, patch)
