@@ -58,10 +58,13 @@
   }
   .rdLevelRight .rdIconBtn { background: var(--rd-wash-lo); }
   .rdLevelRight .rdIconBtn:hover { background: var(--rd-wash); }
+  // (A filled button keeps its fill under the pointer, wherever it stands: the wash above took the ground and left the accent's ink on it.)
+  .rdIconBtn--full:hover, .rdLevelRight .rdIconBtn--full:hover { background: var(--accent-hover); }
   .rdPill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; background: var(--rd-wash-lo); font-size: 12px; white-space: nowrap; &:hover { background: var(--rd-wash); } }
   .rdBtn {
     display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 4px; background: var(--rd-wash); font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--rd-ink);
-    &:hover:not(:disabled) { background: var(--rd-wash-hi); }
+    // (Under the pointer a washed button deepens to a recess: the lighter wash, --rd-wash-hi, left the level's white at 3.5:1.)
+    &:hover:not(:disabled) { background: var(--ov-sink-2); }
     &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
     &:disabled { opacity: 0.6; }
     &--pri { background: var(--accent); color: var(--zone-on-accent, #fff); &:hover:not(:disabled) { background: var(--accent-hover); } }
@@ -95,7 +98,7 @@
   .rdLevel .gtScroll { min-height: 520px; padding: 2px 8px 8px; }
   .rdCon { container-type: inline-size; container-name: rdcon; }
   .rdConBody { padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .rdBar { background: var(--rd-wash-lo); .tileTabBar { padding: 2px; gap: 2px; background: transparent; } .tileTabBtn { width: 40px; height: 40px; border-radius: 4px; opacity: 1; &:hover { background: var(--rd-wash); } &--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); } } }
+  .rdBar { background: var(--rd-wash-lo); .tileTabBar { padding: 2px; gap: 2px; background: transparent; } .tileTabBtn { width: 40px; height: 40px; border-radius: 4px; opacity: 1; &:hover { background: var(--rd-wash); } &--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); &:hover { background: var(--user-accent, var(--accent)); } } } }
   .rdEmpty { margin: 0; padding: 18px; font-size: 14px; }
   .rdCard { background: var(--rd-f2); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .rdCardTitle { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
@@ -195,9 +198,10 @@
   .rdEdgeTab {
     width: 34px; height: 34px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--rd-ink);
     background: color-mix(in srgb, var(--rd-f) calc(60% + var(--rd-tab, 0%)), black); border-radius: 0 4px 4px 0; box-shadow: inset -6px 0 0 var(--ov-sink-2);
-    &:hover { background: color-mix(in srgb, var(--rd-f) calc(60% + var(--rd-tab, 0%)), white); }
+    // (Under the pointer a tab is the level's own fill, which its white reads on by the fill's rule: a mix toward white left it at 2.8:1.)
+    &:hover { background: var(--rd-f); }
     &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
-    &--on { width: 40px; background: var(--accent); color: var(--zone-on-accent, #fff); box-shadow: inset -6px 0 0 var(--ov-sink-3); }
+    &--on { width: 40px; background: var(--accent); color: var(--zone-on-accent, #fff); box-shadow: inset -6px 0 0 var(--ov-sink-3); &:hover { background: var(--accent-hover); } }
   }
 
   // ---------------------------------------------------------------- the e-reader (PAGES): one column, tracks and crease at the left, notes in the right margin
@@ -213,8 +217,9 @@
     &--hc { --rd-pmuted: var(--rd-pink); --rd-pline: var(--rd-pink); font-weight: 600; .rdSn:hover, .rdSn--sel { outline: 2px solid var(--rd-pink); } }
     &--easy .rdParagraph { letter-spacing: 0.04em; word-spacing: 0.16em; }
     // The page's own controls are the page's ink on its line colour, not the level's white.
-    .rdBtn { background: var(--rd-pline); color: var(--rd-pink); &:hover:not(:disabled) { background: var(--rd-phl); } &--pri, &--on { background: var(--accent); color: var(--zone-on-accent, #fff); } }
-    .rdBtn[aria-pressed='true'] { background: var(--accent); color: var(--zone-on-accent, #fff); }
+    // (A filled or switched-on button keeps its fill under the pointer: the page's highlight took the ground and left the accent's ink on it.)
+    .rdBtn { background: var(--rd-pline); color: var(--rd-pink); &:hover:not(:disabled) { background: var(--rd-phl); } &--pri, &--on { background: var(--accent); color: var(--zone-on-accent, #fff); &:hover:not(:disabled) { background: var(--accent-hover); } } }
+    .rdBtn[aria-pressed='true'] { background: var(--accent); color: var(--zone-on-accent, #fff); &:hover:not(:disabled) { background: var(--accent-hover); } }
     .rdIconBtn { color: var(--rd-pink); &:hover { background: var(--rd-pline); } }
     .rdField { background: var(--rd-page); color: var(--rd-pink); border: 1px solid var(--rd-pline); &::placeholder { color: var(--rd-pmuted); } }
     .rdMuted { color: var(--rd-pmuted); opacity: 1; }
@@ -289,7 +294,7 @@
   .rdModalBody { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px; }
   .rdModal {
     .rdBtn, .rdIconBtn { background: var(--paper-line); color: var(--paper-ink); &:hover:not(:disabled) { background: var(--paper-soft); } }
-    .rdBtn--pri { background: var(--accent); color: var(--zone-on-accent, #fff); }
+    .rdBtn--pri { background: var(--accent); color: var(--zone-on-accent, #fff); &:hover:not(:disabled) { background: var(--accent-hover); } }
     .rdCard { background: var(--paper-soft); border: 1px solid var(--paper-line); color: var(--paper-ink); }
     .rdChip { background: var(--paper-line); color: var(--paper-ink); &--on { background: var(--accent); color: var(--zone-on-accent, #fff); } }
     .rdField { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); }
@@ -301,11 +306,11 @@
     display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; background: var(--paper-line); color: var(--paper-ink); font-size: 13px; font-weight: 700; border-radius: 6px 6px 0 0;
     &:hover:not(:disabled) { background: var(--paper-soft); }
     &:disabled { opacity: 0.6; }
-    &--on { background: var(--accent); color: var(--zone-on-accent, #fff); }
+    &--on { background: var(--accent); color: var(--zone-on-accent, #fff); &:hover:not(:disabled) { background: var(--accent-hover); } }
   }
   .rdModal .rdFieldLabel { color: var(--paper-muted); }
   .rdModal .rdText { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); }
-  .rdModal .rdBtn--small.rdBtn--pri, .rdModal .rdBtn--on { background: var(--accent); color: var(--zone-on-accent, #fff); }
+  .rdModal .rdBtn--small.rdBtn--pri, .rdModal .rdBtn--on { background: var(--accent); color: var(--zone-on-accent, #fff); &:hover:not(:disabled) { background: var(--accent-hover); } }
   .rdBorrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; }
   .rdBorrowBody { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 }
@@ -338,6 +343,8 @@
   &:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
   &--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); &:hover { background: var(--user-accent, var(--accent)); } }
 }
+// (With the element and both classes: the button reset the Reader shares with the Writer strips a one-class rule, components/tiles/tiles.scss.)
+button.rdBandBtn.rdBandBtn--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); }
 .rdSideSplit > .rdSideCol { margin: 0 12px 8px 0; }
 .rdSideCol { background: var(--rd-f2); color: var(--rd-ink);
   > .sideColHead { background: var(--rd-f3); } }

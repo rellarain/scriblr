@@ -59,7 +59,7 @@
   .bkSq {
     flex: 0 0 auto; width: 24px; height: 24px; display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 6px; font-size: var(--text-small); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
     color: inherit; background: var(--bk-lift); cursor: grab; touch-action: none; user-select: none;
-    &:hover { background: var(--level-wash-hi); }
+    &:hover { background: var(--level-wash-over, var(--ov-sink-2)); }
     &--none { background: none; border-style: dashed; }
     &--on, &--on:hover { color: var(--bk-on-hot); background: var(--bk-hot); border-color: var(--bk-hot); }
     &--ghost { display: inline-block; }

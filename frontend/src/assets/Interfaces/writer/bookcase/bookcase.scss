@@ -128,7 +128,7 @@
   // The Save component on the bar, as in a level's header: 30 by 30 buttons on the bar's wash; unsaved work wears the user's accent.
   .bkBar .saveCluster {
     --pill-fill: var(--user-accent); --pill-track: var(--level-wash); flex: 0 0 auto; font-size: var(--text-small);
-    .saveIconBtn { color: var(--on-accent); background: var(--level-wash); border-radius: var(--radius-button); height: 30px; &:hover:not(:disabled) { background: var(--level-wash-hi); } }
+    .saveIconBtn { color: var(--on-accent); background: var(--level-wash); border-radius: var(--radius-button); height: 30px; &:hover:not(:disabled) { background: var(--level-wash-over, var(--ov-sink-2)); } }
     .saveIconBtn:not(.saveBtnWithTime) { width: 30px; padding: 0; }
     .saveBtnWithTime { width: auto; min-width: 30px; padding: 0 var(--space-base); }
     .saveBtnState--unsaved { color: var(--user-on-accent); background: var(--user-accent); &:hover:not(:disabled) { background: var(--user-accent); filter: brightness(1.08); } }

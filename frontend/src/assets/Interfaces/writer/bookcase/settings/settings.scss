@@ -25,7 +25,6 @@
     .bkSession { background: var(--bk-inner); }
     .wrChoice button { color: inherit; border-color: transparent; background: var(--bk-wash); &:hover { background: var(--bk-lift); } &.on { background: var(--user-accent); color: var(--user-on-accent); } }
     .wrField { width: auto; background: var(--bk-field); color: inherit; border: 0; border-radius: var(--radius-none); }
-    select option { color: CanvasText; background: Canvas; }
   }
   .bkLater { min-height: 160px; }
   .bkOpener { width: 100%; padding: 4px 6px; background: var(--bk-wash); &:hover { background: var(--bk-lift); } > .bkGrow { display: flex; flex-direction: column; overflow-wrap: anywhere; } }

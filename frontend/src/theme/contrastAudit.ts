@@ -43,6 +43,8 @@ export const MARK_SOFT_INK = 0.64
 /** The share of an item's fill in the base surface where the timeline steps it back (schedule.scss): a fresh card and the head of a later round's or a
  *  finished phase (in the zone's ink), and a loose card (still under a level's white). */
 export const STEPPED_BACK = { soft: 45, loose: 88 }
+/** How much of the ink an option that cannot be chosen keeps, in the list a dropdown opens (theme.scss: the rest is the list's ground). */
+export const LIST_OFF_INK = 0.55
 /** The banner's cards and squares (schedule.scss, .sgBnCard, .sgBnSq--on): a phase's colour's share in the surface, and in the ink. */
 const BANNER_MIX = { card: 50, todo: 45 }
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
@@ -72,6 +74,14 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
       add(`ink-muted/${name}${suffix ? '/sunk' : ''}`, 'Theme surfaces', `Muted ink on surface-${name}${suffix}`, 'text', over(ink, strength.muted / 100, bg), bg)
       add(`ink-faint/${name}${suffix ? '/sunk' : ''}`, 'Theme surfaces', `Faint ink on surface-${name}${suffix}`, 'text', over(ink, strength.faint / 100, bg), bg)
     }
+  }
+
+  // ---- the list a dropdown opens (theme.scss): the system draws it apart from the page, from an option's own two colours, so every list is the
+  // zone's ink on its base surface, whatever the dropdown itself stands on; an option that cannot be chosen keeps LIST_OFF_INK of the ink.
+  {
+    const base = rgbOf(surfaceAt(colors.theme, 0))
+    add('list/option', 'Dropdown lists', 'An option in the list a dropdown opens (the ink on the base surface)', 'text', ink, base)
+    add('list/option-off', 'Dropdown lists', 'An option that cannot be chosen (the ink at 55% in the base surface)', 'ui', over(ink, LIST_OFF_INK, base), base)
   }
 
   // ---- the Schedule console's role stripes and dots (UUI U5, schedule/roleSchedule.scss): each role's colour on a block (the base surface under the

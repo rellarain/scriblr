@@ -163,5 +163,5 @@
   .wrPlotValueTime { margin-top: var(--space-2); .wrTimeBtn { font-size: var(--text-small); padding: 2px var(--space-3); min-width: 0; } }
   .wrAnswerTimes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .wrTimeMany { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-small); }
-  .wrIconBtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--radius-button); background: var(--ov-sink-2); color: white; &:hover { background: var(--wr-accent-light); } }
+  .wrIconBtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--radius-button); background: var(--ov-sink-2); color: white; &:hover { background: var(--ov-sink-3); } }
 }

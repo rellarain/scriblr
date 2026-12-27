@@ -11,6 +11,7 @@
     --wr-page: var(--page-night); --wr-ink: var(--page-night-ink); --wr-page-line: var(--page-night-line); --wr-page-muted: var(--page-night-muted);
     --wr-hl: var(--page-night-highlight); --wr-hl-selected: var(--page-night-highlight-selected);
   }
-  // A select on the page: the page ink on the chapter's highlight, so it reads on the day and the night page alike.
-  .wrPreviewSelect { background: var(--wr-hl); color: var(--wr-ink); border: 0; border-radius: var(--radius-button); padding: var(--space-2) 8px; font-size: var(--text-small); font-weight: 700; option { color: var(--wr-ink); background: var(--wr-page); } }
+  // A select on the page: the page ink on the chapter's highlight, so it reads on the day and the night page alike. (The list it opens is the
+  // zone's, as every list is: theme.scss. Its own pair here, the page's ink on the page, came apart in Read's column, where the ink is the shelf's.)
+  .wrPreviewSelect { background: var(--wr-hl); color: var(--wr-ink); border: 0; border-radius: var(--radius-button); padding: var(--space-2) 8px; font-size: var(--text-small); font-weight: 700; }
 }

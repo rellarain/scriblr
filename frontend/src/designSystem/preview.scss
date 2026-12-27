@@ -38,6 +38,8 @@ html, html body, html #root { background: var(--pv-bg); }
 
 .uiPvStage { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; min-width: 0; }
 .uiPvFigure { margin: 0; flex: 0 0 auto; max-width: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+// A frame is a zone of its own, so the list a dropdown opens in it is that zone's (theme.scss reads the pair at the root).
+.uiPreviewFrame { --list-ground: var(--surface-base); --list-ink: var(--ink); }
 .uiPvFigure > figcaption { font-size: var(--text-small, 11px); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--pv-muted); }
 // A frame is as wide as the screen it stands for.
 .uiPvBox { border: 1px solid var(--pv-line); }

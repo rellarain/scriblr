@@ -11,16 +11,18 @@ Code: `writer/styles/` (`.wrSmallBtn`, `.wrChip`, `.wrField` and `.wrError` in `
 | Small button | `.wrSmallBtn` | 11px bold, padding 4 / 10, a black wash at 30%; hover takes the accent's light shade |
 | Accent button | `.wrSmallBtn--accent` | the accent fill with `on-accent` text |
 | On paper | `.wrSmallBtn--light` | a wash a step off the sheet, `paper-ink` |
-| Icon button | `.wrIconBtn` | 28 x 28, icon 16 |
+| Icon button | `.wrIconBtn` | 28 x 28, icon 16; white on a recess (`ov-sink-2`), a deeper one under the pointer (`ov-sink-3`) |
 | Tab | `.wrTabBtn` | 30 x 30, icon 18; pressed = a darker wash |
 | Segmented | `.wrSegmented` + `.wrSegBtn` | two or three options on a recess (`--wr-field`); the selected one expands to show its name; hover deepens the recess (`ov-sink-1`) |
 | Trash | `.wrTrashBtn` | a quiet 24 x 24 icon; on click, the question and *Confirm* / *Cancel* replace it |
 
-Inside a level's body the buttons take `on-accent` text on `level-wash` (the ink at 16%, 28% on hover), except in a light tile inside it, where a small button is the surface's own: the ink on a recess. A disabled control is 60% opaque.
+Inside a level's body the buttons take `on-accent` text on `level-wash` (the ink at 16%); under the pointer a button deepens to a recess (`level-wash-over`), since a lighter wash would take the level's white under 4.5:1; except in a light tile inside it, where a small button is the surface's own: the ink on a recess. A disabled control is 60% opaque.
 
 ## Inputs
 
 `.wrField`: a black wash at 25%, 13px, padding 8 / 10, focus = a 1px inset accent. `::placeholder` is `ink-faint`. On a level inputs are a **recess of the fill** (`level-input`, which is `ov-sink-2`, with `level-input-ink`, the level's white, and `level-input-hint` for the placeholder; never a light box: no background is black or white, [colour-zones](../../colour-zones.md)); on paper they are `paper-field` with `paper-ink`, a 1px `paper-line` and a 4px radius. A title input is serif, 13px. A chip (`.wrChip`) is a flat, square tag with an optional x.
+
+A dropdown (`select`) is a field like any other while it is closed. **The list it opens** is the system's, drawn apart from the page: every list in the app is the zone's base surface with the zone's ink (`list-ground`, `list-ink`), whatever the dropdown stands on (a level, a shelf, the paper, a panel), with the system's own highlight on the row under the pointer and the chosen row. Nothing is set on a `select` or an `option` for it ([colour-zones](../../colour-zones.md), Do and don't).
 
 ## For times and repeats
 
@@ -43,10 +45,11 @@ One rounded container (`.saveCluster`, `radius-button`) of 30 x 30 buttons: **Un
 
 ## Tokens
 
-`accent`, `accent-hover`, `on-accent`, `alert`, `on-alert`, `ink`, `ink-faint`, `paper-field`, `paper-line`, `paper-ink`, `level-wash`.
+`accent`, `accent-hover`, `on-accent`, `alert`, `on-alert`, `ink`, `ink-faint`, `paper-field`, `paper-line`, `paper-ink`, `level-wash`, `level-wash-over`, `list-ground`, `list-ink`.
 
 ## Don't
 
 - Don't set a button's colour directly; take the level's.
 - Don't use red for an error: the alert hue is the user's.
 - Don't put an alert text in a colour other than `on-alert`.
+- Don't give a control that is on a hover that takes its fill away, and don't lighten a wash under a level's white: on a level, hover deepens.

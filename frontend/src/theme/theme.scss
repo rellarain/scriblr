@@ -184,3 +184,12 @@ html[data-theme-pending] #root {
   --paper-muted: hsl(var(--color-theme-h), 8%, var(--paper-muted-l));
   --paper-placeholder: hsl(var(--color-theme-h), 6%, var(--paper-placeholder-l));
 }
+
+// The list a dropdown opens is drawn by the system, apart from the page, from the dropdown's own two colours: its ink on its ground,
+// laid over the system's white. A field's ground is a wash here, so the list's was near white; and a field's ink is white at dusk and
+// night and on a level's fill: white words on near white. Every list is the zone's base surface with the zone's ink instead, read at
+// the root so that no scope's own ink reaches it (a level's white, the paper's ink, a panel's). The row under the pointer and the
+// chosen one keep the system's own pair. An option that cannot be chosen steps back into the ground.
+:root { --list-ground: var(--surface-base); --list-ink: var(--ink); }
+option, optgroup { background-color: var(--list-ground); color: var(--list-ink); }
+option:disabled { color: color-mix(in srgb, var(--list-ink) 55%, var(--list-ground)); }

@@ -139,7 +139,7 @@
     cursor: pointer;
     &:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
     // The range that is chosen: the user's accent under its own ink (a wash of the ink under the ink itself fell to 4.2:1 on a level).
-    &--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); }
+    &--on { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); &:hover { background: var(--user-accent, var(--accent)); } }
     &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: -2px; }
   }
 }

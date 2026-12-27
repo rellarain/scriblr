@@ -59,6 +59,14 @@ describe('the cards', () => {
     await act(async () => { await new Promise(r => setTimeout(r, 30)) })
     for (const f of frames) expect(f.textContent?.length ?? 0).toBeGreaterThan(0)
   }, 20000)
+
+  // The Office's plan has a colon in its id (`office:plan`): the banner beside the week kept reading it back out of a key and broke the page.
+  it('draws the Project Plan\'s Timeline: the Office\'s plan as lanes in the banner beside the week', async () => {
+    const card = CARDS.find(c => c.id === 'project-plan')!
+    render(<Preview card={{ ...card, defaults: { ...card.defaults, zones: ['day'], width: 1200, view: 'timeline' } }} />)
+    await waitFor(() => expect(document.querySelectorAll('.sgBnHead').length).toBeGreaterThan(1), { timeout: 8000 })
+    expect(Array.from(document.querySelectorAll('.sgBnHead')).map(h => h.textContent)).toContain('Not assigned')
+  }, 20000)
 })
 
 describe('the preview frame', () => {

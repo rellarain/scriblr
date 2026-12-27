@@ -69,7 +69,7 @@
     color: var(--on-accent);
     .wrCard { background: var(--wr-fill-3); box-shadow: none; border-radius: var(--radius-none); }
     // Not in a light tile nested inside the pane (an editor's): there the button is the surface's own, a recess in the ink.
-    .wrSmallBtn:where(:not(.wrTabPane--surface *, .wrTabTileBody--surface *)) { @include wrLevelWash; &:hover:not(:disabled) { background: var(--level-wash-hi); } }
+    .wrSmallBtn:where(:not(.wrTabPane--surface *, .wrTabTileBody--surface *)) { @include wrLevelWash; &:hover:not(:disabled) { background: var(--level-wash-over, var(--ov-sink-2)); } }
     // The fill is the user's accent: a white wash may not sit on the track's black recess, nor the white ink itself (colour-zones.md, Surfaces and ink).
     .wrBarTrack { background: var(--ov-sink-3); border-radius: var(--radius-none); }
     .wrBarFill { background: var(--user-accent, var(--accent)); }

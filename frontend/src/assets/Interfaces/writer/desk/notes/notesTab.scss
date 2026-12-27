@@ -35,7 +35,7 @@
   .dkNote { gap: 5px; padding: 8px; p, q { margin: 0; overflow-wrap: anywhere; } &--done { opacity: 0.9; } }
   .dkNoteTop { gap: 6px; min-width: 0; .bkIcon { flex: 0 0 auto; width: 24px; height: 24px; } }
   .dkNType { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; min-height: 22px; padding: 0 6px; font-size: var(--text-small); font-weight: 700; background: var(--bk-lift); }
-  button.dkNType:hover { background: var(--level-wash-hi); }
+  button.dkNType:hover { background: var(--level-wash-over, var(--ov-sink-2)); }
   .dkNPhase { flex: 0 0 auto; font-size: 11px; line-height: 14px; letter-spacing: 0.6px; text-transform: uppercase; opacity: 0.92; }
   .dkNSay { width: 100%; min-height: 26px; resize: none; }
 

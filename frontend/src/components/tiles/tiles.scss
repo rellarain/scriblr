@@ -101,7 +101,7 @@
 // The rail of a console's tiles in the console tile's own title bar: small icons on the bar, no plate of their own.
 .gtTitle .tileTabBar {
   background: transparent; padding: 0; align-self: center; flex-wrap: nowrap;
-  .tileTabBtn { width: 24px; height: 24px; opacity: 0.8; &:hover { background: color-mix(in srgb, currentColor 14%, transparent); } &--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); } }
+  .tileTabBtn { width: 24px; height: 24px; opacity: 0.8; &:hover { background: color-mix(in srgb, currentColor 14%, transparent); } &--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); &:hover { background: var(--user-accent, var(--accent)); } } }
 }
 
 // A console tile that holds an area of tiles: the area fills its body, and the rail of those tiles is in the title bar.
@@ -116,6 +116,10 @@
   border-bottom: 2px solid color-mix(in srgb, currentColor 24%, transparent);
 }
 .gtTitleBtn--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); &:hover { background: var(--user-accent, var(--accent)); } }
+// (Written again with the element and both classes. The Writer's button reset, `.wr :where(button)` at two classes, is the Reader's and
+// Learning's too, and strips a one-class rule: there a control that was on had no fill, and under the pointer took the fill without its ink,
+// white on a pale accent at dusk and night. No hover of its own here: a rail's and a title bar's keep theirs.)
+button.gtTitleBtn.gtTitleBtn--on, button.tileTabBtn.tileTabBtn--on { opacity: 1; background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--zone-on-accent, #fff)); }
 // ... framed (the Admin consoles): the body round the tiles is the title bar's colour, so the console is one frame, and each tile in it is one colour,
 // its title bar as its body
 .gtBody--framed { background: var(--gt-title-fill, color-mix(in srgb, var(--ink) 10%, var(--surface-raised))); }

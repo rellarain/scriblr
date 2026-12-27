@@ -41,7 +41,7 @@ div.sg {
     display: inline-flex; align-items: center; gap: var(--space-3, 6px); min-height: 26px; padding: 0 var(--space-4, 8px); font-weight: 700; font-size: var(--text-small, 11px);
     background: var(--ov-lift-1); border-radius: var(--radius-button, 4px); white-space: nowrap;
     &:hover { background: var(--ov-lift-2); }
-    &[aria-pressed='true'], &--main { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); }
+    &[aria-pressed='true'], &--main { background: var(--user-accent, var(--accent)); color: var(--user-on-accent, var(--on-accent)); &:hover { background: var(--user-accent, var(--accent)); filter: brightness(1.08); } }
   }
   .sgSeg {
     display: inline-flex; gap: 2px; padding: 2px; background: var(--ov-lift-1); border-radius: var(--radius-button, 4px); flex: 0 0 auto;

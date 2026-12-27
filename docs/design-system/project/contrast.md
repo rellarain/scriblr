@@ -274,6 +274,13 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Time and date on the sky, locked | 4.5:1 | 4.6 (4.6) | 4.6 (4.6) | 4.6 (4.6) | 6.1 (4.6) |
 | Name and time on the sky of a time of day that is off | 4.5:1 | 4.7 (4.6) | 5.6 (4.6) | 4.6 (4.6) | 5.9 (5.4) |
 
+## Dropdown lists
+
+| Pair | Needs | Dawn | Day | Dusk | Night |
+|---|---|---|---|---|---|
+| An option in the list a dropdown opens (the ink on the base surface) | 4.5:1 | 12.6 (12.4) | 13.9 (13.7) | 9.7 (9.7) | 10.7 (9.9) |
+| An option that cannot be chosen (the ink at 55% in the base surface) | 3:1 | 3.9 (3.9) | 4.1 (4.0) | 4.2 (4.2) | 4.5 (4.3) |
+
 ## Schedule
 
 | Pair | Needs | Dawn | Day | Dusk | Night |

@@ -7,6 +7,5 @@
 
   // Fields on the Outline panel's own (dark) colour.
   .wrLevel--outline .wrField { color: var(--on-accent); background: var(--ov-sink-2); &::placeholder { color: color-mix(in srgb, var(--on-accent) 55%, transparent); } }
-  .wrLevel--outline .wrField option { color: black; }
   .wrDraftStats { background: var(--wr-frame-1); }
 }

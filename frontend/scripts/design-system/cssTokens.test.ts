@@ -104,4 +104,26 @@ describe('the Writer stylesheets use the tokens', () => {
     }
     expect(small.slice(0, 20)).toEqual([])
   })
+
+  // The list a dropdown opens is drawn by the system from the dropdown's own colours: a field's white ink (dusk, night, a level's fill) on its wash
+  // over the system's white, which is white on near white. theme.scss gives every list the zone's base surface and ink, read at the root. A sheet
+  // that colours an option itself names both the ink and the ground (one without the other reads in one sky and not in the next), and neither is a
+  // literal or a system colour.
+  it('give every dropdown list the theme\'s own pair, and colour an option only as a pair of tokens', () => {
+    const theme = readFileSync(path.join(SRC, 'theme/theme.scss'), 'utf-8')
+    expect(theme).toContain(':root { --list-ground: var(--surface-base); --list-ink: var(--ink); }')
+    expect(theme).toContain('option, optgroup { background-color: var(--list-ground); color: var(--list-ink); }')
+    const odd: string[] = []
+    for (const { name, text } of everySheet(SRC)) {
+      if (name === 'theme/theme.scss') continue
+      text.split('\n').forEach((line, i) => {
+        for (const m of line.matchAll(/(?<![\w"'=.#-])(?:option|optgroup)\b[^{};]*\{([^}]*)\}/g)) {
+          const ink = /(?<![\w-])color:/.test(m[1])
+          const ground = /(?<![\w-])background(?:-color)?:/.test(m[1])
+          if (ink !== ground || /\b(?:black|white|Canvas|CanvasText|Field|FieldText)\b|#[0-9a-f]{3,8}\b/i.test(m[1])) odd.push(`${name}:${i + 1}: ${m[0].trim()}`)
+        }
+      })
+    }
+    expect(odd).toEqual([])
+  })
 })

@@ -35,6 +35,9 @@
     --level-wash-lo: color-mix(in srgb, var(--on-accent) 10%, transparent);
     --level-wash: color-mix(in srgb, var(--on-accent) 16%, transparent);
     --level-wash-hi: color-mix(in srgb, var(--on-accent) 28%, transparent);
+    // Under the pointer a washed button deepens to a recess. A lighter wash (--level-wash-hi, as it was) took the level's white to 3.5:1: a fill is
+    // only as dark as its 16% wash needs (theme/levelContrast.ts), so nothing lighter than that sits under words.
+    --level-wash-over: var(--ov-sink-2);
     --level-line: color-mix(in srgb, var(--on-accent) 18%, transparent);
     // An input on a level (its field, quick search, inline add) is a recess of the fill it sits on, in the level's ink: no light box, which would be
     // white (the user, 2026-12-06). Where it sits in a wash (a milestone section) it is a wash instead (_schedule.scss), never black on white.

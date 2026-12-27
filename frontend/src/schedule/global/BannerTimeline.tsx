@@ -15,7 +15,8 @@ interface Props {
 }
 
 interface Run { p: BoardPhase; start: string; end: string; len: number; ms: MilestoneSpan[]; round: RoundSpan | null; span: PhaseSpan }
-interface Slot { key: string; lane: string; laneTitle: string; group: string; hue: number; first: boolean; runs: Run[]; loose: Item[] }
+// `projectId` is kept beside the key: an id can hold a colon itself (the Office's plan, a role's plan), so it is never read back out of the key.
+interface Slot { key: string; projectId: string; lane: string; laneTitle: string; group: string; hue: number; first: boolean; runs: Run[]; loose: Item[] }
 interface Square { on: boolean }
 
 const WEEK_DOWN = 84
@@ -56,7 +57,7 @@ export default function BannerTimeline({ board, down }: Props) {
         if (!stacks.length && !loose.length) continue
         if (!stacks.length) stacks.push(-1)
         stacks.forEach((s, k) => out.push({
-          key: `${project.id}:${lane.id}:${s}`, lane: lane.id, laneTitle: lane.title, group: many ? project.title : '', hue: lane.hue ?? project.hue, first: k === 0,
+          key: `${project.id}:${lane.id}:${s}`, projectId: project.id, lane: lane.id, laneTitle: lane.title, group: many ? project.title : '', hue: lane.hue ?? project.hue, first: k === 0,
           runs: mine.filter(p => p.phase.stack === s).flatMap(p => [
             { p, start: p.span.start, end: p.span.end, len: p.span.len, ms: p.span.ms, round: null, span: p.span },
             ...p.span.rounds.map(r => ({ p, start: r.start, end: r.end, len: r.len, ms: r.ms, round: r, span: p.span })),
@@ -101,7 +102,7 @@ export default function BannerTimeline({ board, down }: Props) {
       }
       if (sl.loose.length) { if (segs.length) segs[0].loose = true; else segs.push({ run: null, a: tp(d), z: tp(d) + wk, loose: true }) }
       for (const sg of segs) {
-        const projectId = sl.key.split(':')[0]
+        const projectId = sl.projectId
         const fresh = !!sg.run?.round
         const plan = board.plans[projectId]
         const items = [...(sg.run ? plan.items.filter(i => i.phaseId === sg.run!.p.phase.id) : []), ...(sg.loose ? sl.loose : [])]
@@ -202,12 +203,12 @@ export default function BannerTimeline({ board, down }: Props) {
           {slots.map((sl, k) => {
             if (!sl.first) return null
             let e = k
-            while (e + 1 < slots.length && slots[e + 1].lane === sl.lane && slots[e + 1].key.split(':')[0] === sl.key.split(':')[0]) e += 1
+            while (e + 1 < slots.length && slots[e + 1].lane === sl.lane && slots[e + 1].projectId === sl.projectId) e += 1
             const a = pos(k), b = pos(e) + size
             return <span key={sl.key} className="sgBnHead" style={{ ...(down ? { left: a, top: many ? 17 : 1, width: b - a, height: 16 } : { top: a, left: 2, width: 86, height: b - a }), ...hue(sl.hue) }} title={`${sl.laneTitle}${sl.group ? `, ${sl.group}` : ''}`}>{sl.laneTitle}</span>
           })}
           {down && many && board.projects.map(project => {
-            const ks = slots.map((sl, k) => (sl.key.startsWith(`${project.id}:`) ? k : -1)).filter(k => k >= 0)
+            const ks = slots.map((sl, k) => (sl.projectId === project.id ? k : -1)).filter(k => k >= 0)
             if (!ks.length) return null
             const a = pos(ks[0]), b = pos(ks[ks.length - 1]) + size
             return <span key={project.id} className="sgBnHead sgBnHead--group" style={{ left: a, top: 1, width: b - a, height: 15, ...hue(project.hue) }} title={project.title}>{project.title}</span>

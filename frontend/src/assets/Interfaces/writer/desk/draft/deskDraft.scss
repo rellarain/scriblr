@@ -98,7 +98,7 @@
   .dkMenuKeys { flex: 0 0 auto; opacity: 0.8; font-size: 11px; white-space: nowrap; }
   // Choices side by side, as icons (the reactions).
   .dkMenuRow { display: flex; gap: 4px; padding: 2px 8px 4px; }
-  .dkMenuSq { flex: 0 0 auto; width: 34px; height: 28px; display: inline-grid; place-items: center; background: var(--bk-wash); &:hover:not(:disabled), &:focus-visible { background: var(--bk-lift); } &[aria-checked='true'] { background: var(--user-accent); color: var(--user-on-accent); } &:disabled { opacity: 0.5; } }
+  .dkMenuSq { flex: 0 0 auto; width: 34px; height: 28px; display: inline-grid; place-items: center; background: var(--bk-wash); &:hover:not(:disabled), &:focus-visible { background: var(--bk-lift); } &[aria-checked='true'] { background: var(--user-accent); color: var(--user-on-accent); &:hover:not(:disabled), &:focus-visible { background: var(--user-accent); filter: brightness(1.08); } } &:disabled { opacity: 0.5; } }
 
   // The Draft's bar as a desk: bold and italic beside what the paragraph is.
   .dkStyle { font-family: Georgia, 'Times New Roman', serif; font-size: 15px; line-height: 1; }

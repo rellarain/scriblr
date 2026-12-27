@@ -27,7 +27,8 @@ textarea.fbField { resize: vertical; min-height: 64px; line-height: 1.4; }
   &:hover:not(:disabled) { background: var(--ov-sink-3); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  &[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+  // (On, and under the pointer: the fill stays under its ink. The hover's recess took its place and left the accent's ink on it.)
+  &[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); &:hover:not(:disabled) { background: var(--accent-hover); } }
   &--primary { background: var(--accent); color: var(--on-accent); &:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); } }
 }
 .fbSelect { padding: 5px 6px; border: 0; background: var(--field-bg, var(--ov-sink-2)); color: var(--ink); font: inherit; font-size: 12.5px; max-width: 100%; }
@@ -48,7 +49,7 @@ textarea.fbField { resize: vertical; min-height: 64px; line-height: 1.4; }
 .fbVerbChip {
   padding: 4px 8px; border: 0; background: var(--ov-sink-2); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer;
   &:hover:not(:disabled) { background: var(--ov-sink-3); }
-  &[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+  &[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); &:hover:not(:disabled) { background: var(--accent-hover); } }
   &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 }
 
