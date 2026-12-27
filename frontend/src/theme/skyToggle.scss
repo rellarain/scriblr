@@ -126,7 +126,7 @@
   font-variant-numeric: tabular-nums;
 }
 .skyTime { font-size: 12px; font-weight: 600; }
-.skyDate { font-size: 9px; font-weight: 600; letter-spacing: 0.6px; }
+.skyDate { font-size: var(--text-small); font-weight: 600; letter-spacing: 0.4px; }
 // The Clock in the UUI bar (the shell round): the time steps left to make room for the schedule toggle at the right end, which opens the
 // Schedule drawer (pressed while it is open: a ring in the sky's text colour).
 .skyToggle--sched {

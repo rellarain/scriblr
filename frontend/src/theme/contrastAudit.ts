@@ -38,6 +38,11 @@ const hsl = (h: number, s: number, l: number): HSL => ({ h, s, l })
 const PLEDGED_INK = 0.09
 /** The ink's share in its strong marks (schedule.scss, --sg-mark). */
 const MARK_INK = 0.8
+/** The ink's share in the same mark stepped back: a milestone that is reached, or a later round's (schedule.scss, --sg-mark-soft). */
+export const MARK_SOFT_INK = 0.64
+/** The share of an item's fill in the base surface where the timeline steps it back (schedule.scss): a fresh card and the head of a later round's or a
+ *  finished phase (in the zone's ink), and a loose card (still under a level's white). */
+export const STEPPED_BACK = { soft: 45, loose: 88 }
 /** The banner's cards and squares (schedule.scss, .sgBnCard, .sgBnSq--on): a phase's colour's share in the surface, and in the ink. */
 const BANNER_MIX = { card: 50, todo: 45 }
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
@@ -94,8 +99,18 @@ export function paletteRatios(zone: ZoneKey, hues: AuditHues = DEFAULT_HUES): Pa
     // tile's head, surface-raised-b).
     const mark = over(ink, MARK_INK, base)
     add('schedule/milestone-key', 'Schedule', "A milestone's key (the base surface) on its mark", 'text', base, mark)
+    add('schedule/milestone-key-soft', 'Schedule', "A reached milestone's key (the base surface) on its softer mark", 'text', base, over(ink, MARK_SOFT_INK, base))
     const track = over(BLACK, SINK_ALPHAS[2] * shadeK(look.mode), rgbOf(surfaceAt(colors.theme, SURFACE_OFFSETS[6])))
     add('schedule/meter-end', 'Schedule', "The pledge meter's ends (the mark) on its track", 'ui', mark, track)
+    // The timeline's fills that are stepped back into the surface (STEPPED_BACK), the worst item hue: the ink on the soft one, white on a loose card.
+    let [softInk, looseWhite] = [Infinity, Infinity]
+    for (let h = 0; h < 360; h += 5) {
+      const fill = rgbOf(fillHsl(h, colors.accent))
+      softInk = Math.min(softInk, ratioOfRgb(ink, mixRgb(fill, STEPPED_BACK.soft, base)))
+      looseWhite = Math.min(looseWhite, ratioOfRgb(WHITE, mixRgb(fill, STEPPED_BACK.loose, base)))
+    }
+    out.push({ id: 'schedule/stepped-back', group: 'Schedule', label: "Ink on a fresh card or the head of a finished phase (the item's fill at 45% in the surface), the worst hue", kind: 'text', ratio: softInk })
+    out.push({ id: 'schedule/loose-card', group: 'Schedule', label: "White on a loose card (the item's fill at 88% in the surface), the worst hue", kind: 'text', ratio: looseWhite })
     // The top bar's strip as Now and next (shell.scss .scheduleStrip--nn; GS10): the ink on surface-raised-b, and on it hovered (the ink at 6%).
     const strip = rgbOf(surfaceAt(colors.theme, SURFACE_OFFSETS[6]))
     add('schedule/now-next', 'Schedule', 'Now and next in the top bar (the ink on its raised ground, hovered)', 'text', ink, over(ink, 0.06, strip))

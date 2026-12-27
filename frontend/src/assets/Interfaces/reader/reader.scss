@@ -157,7 +157,7 @@
   .rdBooks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
   .rdBookCard { background: var(--rd-f2); padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .rdBookCardOpen { display: flex; flex-direction: column; gap: 4px; text-align: left; &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; } }
-  .rdCover { display: flex; flex-direction: column; justify-content: space-between; padding: 10px; color: #fff; font-family: Georgia, 'Times New Roman', serif; b { font-size: 15px; line-height: 1.15; } span { font: 700 10px/1.2 'Segoe UI', system-ui, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; } }
+  .rdCover { display: flex; flex-direction: column; justify-content: space-between; padding: 10px; color: #fff; font-family: Georgia, 'Times New Roman', serif; b { font-size: 15px; line-height: 1.15; } span { font: 700 11px/1.2 'Segoe UI', system-ui, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; } }
 
   // ---------------------------------------------------------------- a book: the Writer's cover, with a spine edge and page edges
   .rdBookHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
@@ -167,14 +167,14 @@
   .rdHeroBody { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .rdBook3d { position: relative; display: flex; width: 170px; aspect-ratio: 2 / 3; box-shadow: 0 8px 0 -4px var(--ov-sink-3); }
   .rdBookSpine { flex: 0 0 14px; background: color-mix(in srgb, var(--rd-book) 62%, black); box-shadow: inset -3px 0 0 var(--ov-sink-2); }
-  .rdBookFace { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 10px; background: var(--rd-book); color: #fff; font-family: Georgia, 'Times New Roman', serif; box-shadow: inset 4px 0 0 var(--ov-sink-3); b { font-family: inherit; font-size: 20px; line-height: 1.1; } span { font: 700 10px/1.2 'Segoe UI', system-ui, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; } }
+  .rdBookFace { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 10px; background: var(--rd-book); color: #fff; font-family: Georgia, 'Times New Roman', serif; box-shadow: inset 4px 0 0 var(--ov-sink-3); b { font-family: inherit; font-size: 20px; line-height: 1.1; } span { font: 700 11px/1.2 'Segoe UI', system-ui, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; } }
   .rdBookPages { flex: 0 0 12px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(180deg, #f3ead8 0 2px, #d3c6ab 2px 3px); box-shadow: inset 3px 0 0 var(--ov-sink-2); }
 
   // ---------------------------------------------------------------- the Book page's community: avatars, reviews, clubs, tabs
   .rdAv { flex: 0 0 auto; display: inline-grid; place-items: center; width: 32px; height: 32px; background: var(--ov-sink-3); font-size: 12px; font-weight: 700; }
   .rdBadge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; background: var(--accent); color: var(--zone-on-accent, #fff); font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
   .rdNotice { padding: 0 18px 8px; }
-  .rdDot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; display: grid; place-items: center; background: var(--alert); color: var(--on-alert); font-size: 10px; font-weight: 700; }
+  .rdDot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; display: grid; place-items: center; background: var(--alert); color: var(--on-alert); font-size: 11px; font-weight: 700; }
   .rdIconBtn { position: relative; }
   .rdBtn--on { background: var(--accent); color: var(--zone-on-accent, #fff); &:hover:not(:disabled) { background: var(--accent-hover); } }
   .rdItem--review { align-items: flex-start; }
@@ -267,7 +267,7 @@
     &--flag { border-bottom: 2px solid var(--rd-pink); }
   }
   .rdFlagMark { margin-left: 2px; vertical-align: super; }
-  .rdFn, .rdNt { font: 700 10px 'Segoe UI', system-ui, sans-serif; margin-left: 2px; padding: 0 4px; }
+  .rdFn, .rdNt { font: 700 11px 'Segoe UI', system-ui, sans-serif; margin-left: 2px; padding: 0 4px; }
   .rdFn { color: var(--rd-pink); border: 1px solid var(--rd-pink); }
   .rdNt { background: var(--accent); color: var(--zone-on-accent, #fff); }
   .rdHiddenSn, .rdFhid { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0; padding: 2px 10px; background: var(--rd-pline); color: var(--rd-pink); font: 700 12px 'Segoe UI', system-ui, sans-serif; }
@@ -276,7 +276,7 @@
   .rdMarginCard { display: flex; flex-direction: column; gap: 8px; h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rd-pmuted); } }
   .rdPnote {
     display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; border-left: 4px solid var(--st, var(--accent)); outline: 1px solid var(--rd-pline); background: var(--rd-page); color: var(--rd-pink); font-size: 13px;
-    small { font-size: 10px; color: var(--rd-pmuted); }
+    small { font-size: 11px; color: var(--rd-pmuted); }
     &--mine { --st: var(--rd-pink); }
   }
   .rdTurn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; color: var(--rd-pmuted); .rdGrow { min-width: 120px; } }

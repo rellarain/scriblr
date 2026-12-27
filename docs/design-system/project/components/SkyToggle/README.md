@@ -13,7 +13,7 @@ Code: `theme/SkyToggle.tsx`, `SkyScene.tsx`, `skyLook.ts`, `sky.ts`, `skyToggle.
 
 ## Tokens
 
-The sky uses `accent` (Day), the theme hue's shades (Dawn, Dusk, Night) and white clouds at 30 to 55%. The time text is the accent hue, moved from the lightness the zone wants until it reads (4.5:1) against every colour of the sky behind it; if a bright accent leaves no such colour, the dusk sky is held darker until one does. The audit covers it (`sky-text`). The same sky is the header of each card in the [theme settings panel](../ThemeSettings/README.md), scaled up to the card's width; a time of day that is off there is painted from the theme hue alone at 45% of the saturation, and its text is fitted to that sky (`sky-text-off`).
+The sky uses `accent` (Day), the theme hue's shades (Dawn, Dusk, Night) and white clouds at 30 to 55%. The time text is the accent hue, moved from the lightness the zone wants until it reads (4.5:1) against every colour of the sky behind it, on the rows the two lines are drawn on (4 to 26 of the 30: `TEXT_TOP` and `TEXT_BOTTOM` in `skyLook.ts`; the date is 11px, the floor); if a bright accent leaves no such colour, the dusk sky is held darker until one does. The audit covers it (`sky-text`). The same sky is the header of each card in the [theme settings panel](../ThemeSettings/README.md), scaled up to the card's width; a time of day that is off there is painted from the theme hue alone at 45% of the saturation, and its text is fitted to that sky (`sky-text-off`).
 
 ## Don't
 

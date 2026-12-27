@@ -270,9 +270,9 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 
 | Pair | Needs | Dawn | Day | Dusk | Night |
 |---|---|---|---|---|---|
-| Time and date on the sky | 4.5:1 | 4.7 (4.6) | 4.6 (4.6) | 4.6 (4.6) | 7.5 (4.6) |
-| Time and date on the sky, locked | 4.5:1 | 4.7 (4.6) | 4.6 (4.6) | 4.6 (4.6) | 6.1 (4.6) |
-| Name and time on the sky of a time of day that is off | 4.5:1 | 4.7 (4.6) | 5.6 (4.6) | 4.7 (4.6) | 5.9 (5.4) |
+| Time and date on the sky | 4.5:1 | 4.6 (4.6) | 4.6 (4.6) | 4.6 (4.6) | 7.5 (4.6) |
+| Time and date on the sky, locked | 4.5:1 | 4.6 (4.6) | 4.6 (4.6) | 4.6 (4.6) | 6.1 (4.6) |
+| Name and time on the sky of a time of day that is off | 4.5:1 | 4.7 (4.6) | 5.6 (4.6) | 4.6 (4.6) | 5.9 (5.4) |
 
 ## Schedule
 
@@ -282,7 +282,10 @@ Each cell is the ratio at the default hues (theme 330, accent 32, alert 200) and
 | Ink on the pledged hours (a missed item, the hours) | 4.5:1 | 10.4 (10.3) | 11.5 (11.3) | 7.5 (7.5) | 8.2 (7.6) |
 | Ink on the stretch being dragged out (the accent at 22% over the pledged hours) | 4.5:1 | 8.7 (7.6) | 9.4 (7.7) | 5.5 (4.7) | 6.0 (5.2) |
 | A milestone's key (the base surface) on its mark | 4.5:1 | 8.4 (8.3) | 9.0 (8.9) | 6.9 (6.9) | 7.5 (7.0) |
+| A reached milestone's key (the base surface) on its softer mark | 4.5:1 | 5.2 (5.1) | 5.4 (5.4) | 5.0 (5.0) | 5.5 (5.2) |
 | The pledge meter's ends (the mark) on its track | 3:1 | 5.0 (5.0) | 5.3 (5.2) | 10.8 (10.7) | 11.4 (11.3) |
+| Ink on a fresh card or the head of a finished phase (the item's fill at 45% in the surface), the worst hue | 4.5:1 | 6.1 (5.5) | 5.8 (5.8) | 8.2 (8.2) | 8.7 (8.4) |
+| White on a loose card (the item's fill at 88% in the surface), the worst hue | 4.5:1 | 5.8 (5.7) | 5.4 (5.3) | 7.0 (7.0) | 7.2 (7.1) |
 | Now and next in the top bar (the ink on its raised ground, hovered) | 4.5:1 | 8.9 (8.8) | 9.7 (9.4) | 10.7 (10.6) | 11.8 (11.3) |
 | The lowest shade of an activity-grid day (the accent hue in OKLCH) on the console's tile, the worst hue | 3:1 | 3.4 (3.3) | 3.2 (3.1) | 3.2 (3.1) | 3.4 (3.2) |
 | A facet's line, dot, icon or bar on the console's tile, the worst facet hue | 3:1 | 5.0 (4.8) | 4.7 (4.6) | 4.7 (4.6) | 5.0 (4.7) |

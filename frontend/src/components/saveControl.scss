@@ -105,7 +105,7 @@
   font-size: 11px;
   white-space: nowrap;
 }
-.autosaveToggleLabel { padding: 0 4px 0 2px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 10px; color: var(--ink-muted); }
+.autosaveToggleLabel { padding: 0 4px 0 2px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: var(--text-small); color: var(--ink-muted); }
 .autosaveOpt {
   border: 0;
   padding: 4px 8px;

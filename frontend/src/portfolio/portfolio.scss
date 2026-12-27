@@ -41,7 +41,7 @@
 .pfWeek {
   display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px; min-width: 0;
   i { display: block; min-height: 2px; background: var(--rs-role); }
-  span { font-size: 10px; line-height: 12px; text-align: center; color: var(--ink-muted); white-space: nowrap; overflow: hidden; }
+  span { font-size: var(--text-small); line-height: 13px; text-align: center; color: var(--ink-muted); white-space: nowrap; overflow: hidden; }
 }
 
 // The dialogs (the course shelf, a certificate): over the Portfolio, the dialog kept in view as it scrolls.

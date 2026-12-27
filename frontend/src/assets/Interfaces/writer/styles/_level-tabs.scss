@@ -83,6 +83,9 @@
   .wrHelpText { margin: 0; font-size: var(--text-ui); line-height: 1.5; white-space: pre-wrap; }
   // The tile has no padding: the books row scrolls, and the board runs, the full width of the shelf.
   .wrProjectTile {
+    // Its ink is a level's own, white (the fill is held dark for it, theme/bookColors.ts), wherever the tile is drawn: outside a level --on-accent is
+    // the sky's accent ink, which is dark at dusk and at night (the small shelves on All Interfaces).
+    --on-accent: white;
     flex: 0 0 auto; background: var(--wr-fill); color: var(--on-accent); padding: 0;
     .wrShelfName { color: color-mix(in srgb, var(--on-accent) 80%, transparent); &--selected { color: var(--on-accent); } }
     // The series title sits on a wash of the ink over the fill, so it is the full ink (the 80% fell to 4.1:1 there).

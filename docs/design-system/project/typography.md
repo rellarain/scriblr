@@ -7,11 +7,11 @@ Two roles, both system fonts: there are no font files to load.
 | Interface | `system-ui, -apple-system, 'Segoe UI', sans-serif` | everything you operate: labels, buttons, fields, tabs, tiles, headers |
 | Writing | `Georgia, 'Times New Roman', serif` | what you write and read: chapter titles, the draft, the page to read, descriptions, a book's title on its cover |
 
-Buttons, inputs and selects inherit the family (`font-family: inherit`); the app has no global button reset, so `:where(button)` in `writer/styles/_base.scss` zeroes them at no extra specificity.
+The reset in `App.scss` names the interface family on every element, so a piece of text has it wherever it is drawn (until 2026-12-27 it named plain `sans-serif`, and the interface was in the browser's default face). Buttons, inputs and selects inherit the family (`font-family: inherit`); the app has no global button reset, so `:where(button)` in `writer/styles/_base.scss` zeroes them at no extra specificity.
 
 ## The scale
 
-The scale is small: most of the app is 11 to 13px, and **11px is the floor**: nothing in the Writer, the helper or the admin screens is set smaller (a test fails on a smaller size). The sizes are CSS custom properties (`--text-small` 11, `--text-ui` 12, `--text-field` 13, `--text-title` 15, `--text-heading` 18, `--text-draft` 16, `--text-preview` 17, `--text-chapter` 22, `--text-display` 30 in `frontend/src/theme/_tokens.scss`), and a `font-size` in the Writer's stylesheets that is one of them is written as the token. All styles are in `tokens.json` (`type.groups`).
+The scale is small: most of the app is 11 to 13px, and **11px is the floor**: nothing in the app is set smaller, whichever interface it is for (a test reads every stylesheet and fails on a smaller size). The sizes are CSS custom properties (`--text-small` 11, `--text-ui` 12, `--text-field` 13, `--text-title` 15, `--text-heading` 18, `--text-draft` 16, `--text-preview` 17, `--text-chapter` 22, `--text-display` 30 in `frontend/src/theme/_tokens.scss`), and a `font-size` in the Writer's stylesheets that is one of them is written as the token. All styles are in `tokens.json` (`type.groups`).
 
 | Style | Size / line | Weight | Notes |
 |---|---|---|---|

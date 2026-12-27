@@ -17,7 +17,7 @@ Code: `schedule/global/`: `ScheduleTile.tsx` (the tile), `DayGrid.tsx` and `Mont
 
 ## Look
 
-Flat and square on the theme's own surfaces: the tile on `--surface-raised`, its head on `--surface-raised-b`, inputs a recess (`--ov-sink-1`). Buttons, banner cards and squares have a 4px radius. What is chosen is the user's accent. An item is a level fill (its project's or its phase's hue) with white text. A strong mark (the meter's ends, a milestone) is `--sg-mark`: the ink stepped back into the surface, never the ink as a ground.
+Flat and square on the theme's own surfaces: the tile on `--surface-raised`, its head on `--surface-raised-b`, inputs a recess (`--ov-sink-1`). Buttons, banner cards and squares have a 4px radius. What is chosen is the user's accent. An item is a level fill (its project's or its phase's hue) with white text. A strong mark (the meter's ends, a milestone) is `--sg-mark`: the ink stepped back into the surface, never the ink as a ground. A milestone that is reached, or a later round's, is `--sg-mark-soft` (the ink at 64%: its key still reads on it for every theme hue). What is **now** (this week's label, the month's tick) is the user's accent as a fill under its own ink (`sg-now`). In the timeline a fill that is stepped back into the surface (a fresh card, the head of a finished phase or of a later round) is the item's fill at 45% under the **zone's ink**, since it is light by day and dark by night; a loose card steps back only to 88% and keeps its white; a group's head is the fill a shade deeper. No text is under 11px.
 
 **Emphasis** follows the zone ([colour zones](../../colour-zones.md), Emphasised and de-emphasised): the pledged hours, and a task square still to do, are emphasised (darker by Dawn and Day, lighter by Dusk and Night); the rest of the day, and a finished square, step back toward the surface. Every ink on these steps is in the [contrast audit](../../contrast.md) (*schedule/…*).
 
@@ -35,4 +35,6 @@ A round of a repeating phase that may not be needed (back to back, or until a go
 
 - Don't make a second calendar: an interface's times go on this tile, in a lane of their own.
 - Don't draw a mark in the ink or in black or white: use `--sg-mark` or the accent.
+- Don't colour words with the accent: on a light surface it is under 3:1. Fill with it and write in its ink.
+- Don't put a level's white on a fill that is mixed into the surface past 88%: use the zone's ink on one at 45% or less.
 - Don't show a scrollbar: the grid, the timeline and the banner scroll without one.

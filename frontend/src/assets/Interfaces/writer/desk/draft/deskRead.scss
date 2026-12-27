@@ -55,6 +55,10 @@
   // A column beside the page, on the shelf's fill: the page's set-up, the findings, the export.
   .dkReadCol {
     flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; color: var(--on-accent); background: var(--wr-fill-3); --bk-card: var(--wr-fill-4); animation: bkIn 0.18s both;
+    // The Export form was made for the page and takes the page's inks (styles/_export.scss); here it is on the shelf's fill, so its ink, lines and
+    // washes are the column's own (as the Project tab's older parts are given theirs, bookcase/settings/settings.scss).
+    --wr-ink: var(--on-accent); --wr-page-muted: var(--on-accent); --wr-page-line: var(--bk-lift); --wr-hl: var(--bk-wash); --wr-hl-selected: var(--bk-lift);
+    .wrPreviewSelect { color: inherit; background: var(--bk-field); }
     select, textarea, input[type='number'] { width: 100%; min-width: 0; }
     p { margin: 0; }
   }

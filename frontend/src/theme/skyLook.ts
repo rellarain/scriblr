@@ -30,8 +30,11 @@ export interface SkyLook {
 }
 
 const SKY_HEIGHT = 30
-const TEXT_TOP = 7
-const TEXT_BOTTOM = 23
+// The rows of the sky the time and the date are drawn on: the time's 12px line and the date's 11px line, 2px apart, centred in the 30px (the tops of
+// the time's figures are at about row 4, the feet of the date's capitals at about row 26). The text is fitted to read on every row of that band: it
+// was 7 to 23, which left the edges of both lines on rows it was not fitted for (4.2:1 at dusk and at dawn).
+const TEXT_TOP = 4
+const TEXT_BOTTOM = 26
 
 const LIGHTEST = 95
 const LIGHT = 88
@@ -44,7 +47,7 @@ const DAWN_SKY = { top: 58, bottom: 92 }
 const DUSK_SKY = { bottom: 54, top: 20 }
 const LOCKED_SHIFT = 8
 // The most the dusk sky is darkened (points) to make its text readable.
-const DUSK_DARKEN_MAX = 24
+const DUSK_DARKEN_MAX = 26
 
 const hsl = (h: number, s: number, l: number) => `hsl(${h}, ${s}%, ${l}%)`
 const ceil1 = (n: number) => Math.ceil(n * 10 - 1e-9) / 10

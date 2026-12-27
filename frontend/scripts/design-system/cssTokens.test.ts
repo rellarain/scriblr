@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { readStyleFiles } from '../../src/test/readStyles'
@@ -6,6 +6,7 @@ import { RADIUS, SANS_STYLES, SERIF_STYLES, SPACING } from './tokens'
 
 // The space, radius and type-size tokens exist twice: as the lists the design system publishes (tokens.ts, which becomes tokens.json) and as
 // CSS custom properties the stylesheets use (src/theme/_tokens.scss). They must agree, or the page describes a scale the app does not draw.
+const SRC = path.resolve(__dirname, '../../src')
 function cssTokens(): Record<string, string> {
   const css = readFileSync(path.resolve(__dirname, '../../src/theme/_tokens.scss'), 'utf-8')
   return Object.fromEntries([...css.matchAll(/^\s*--([\w-]+):\s*([^;]+);/gm)].map(m => [m[1], m[2].trim()]))
@@ -81,12 +82,19 @@ describe('the Writer stylesheets use the tokens', () => {
     expect(offences.slice(0, 20)).toEqual([])
   })
 
-  // The system's floor for text is 11px (the `label` and `button` styles): nothing in the Writer, the app shell (the helper's and admin's
-  // screens) or the admin Resources and Plot presets sheets is set smaller. (The sky toggle's date, the Reader's markers and the theme timeline are still
-  // under it, see known-drift.)
+  // The system's floor for text is 11px (the `label` and `button` styles): no stylesheet of the app sets text smaller, whichever interface it is for
+  // (the readability audit of 2026-12-27 found 44 rules under it in sheets this test did not read: the Schedule, the shell, the Reader, the sky toggle).
+  const everySheet = (dir: string): Array<{ name: string; text: string }> => readdirSync(dir).flatMap(entry => {
+    const full = path.join(dir, entry)
+    if (statSync(full).isDirectory()) return entry === 'node_modules' ? [] : everySheet(full)
+    return /\.(scss|css)$/.test(entry) ? [{ name: path.relative(SRC, full).replace(/\\/g, '/'), text: readFileSync(full, 'utf-8') }] : []
+  })
   it('set no text under 11px', () => {
     const small: string[] = []
-    for (const { name, text } of [...files, ...readStyleFiles('App.scss'), ...readStyleFiles('assets/Interfaces/admin/resources/resources.scss'), ...readStyleFiles('assets/Interfaces/admin/plot/plotPresets.scss'), ...readStyleFiles('assets/Interfaces/admin/instructor/instructor.scss'), ...readStyleFiles('assets/Interfaces/writer/maps/maps.scss'), ...readStyleFiles('assets/Interfaces/writer/characters/characters.scss')]) {
+    const sheets = everySheet(SRC)
+    // The scan reads the app, not a handful of files.
+    expect(sheets.length).toBeGreaterThan(60)
+    for (const { name, text } of sheets) {
       text.split('\n').forEach((line, i) => {
         for (const m of line.matchAll(/(?<![\w-])font-size:\s*(\d+(?:\.\d+)?)px|(?<![\w-])font:\s*[\w ]*?(\d+(?:\.\d+)?)px/g)) {
           const size = Number(m[1] ?? m[2])

@@ -20,7 +20,7 @@ span.plTreeFold { cursor: default; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 }
-.plCount { flex: 0 0 auto; min-width: 16px; padding: 0 4px; box-sizing: border-box; font-size: 10.5px; font-weight: 700; text-align: center; background: var(--ov-sink-2); color: var(--ink);
+.plCount { flex: 0 0 auto; min-width: 16px; padding: 0 4px; box-sizing: border-box; font-size: var(--text-small); font-weight: 700; text-align: center; background: var(--ov-sink-2); color: var(--ink);
   &--statements { background: var(--accent); color: var(--on-accent); }
 }
 .plNode { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -38,7 +38,7 @@ span.plTreeFold { cursor: default; }
   &--task, &--routine { background: var(--ov-sink-1); box-shadow: none; }
 }
 .plItemHead { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.plKind { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
+.plKind { flex: 0 0 auto; font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
 .plTitle { min-width: 0; }
 .plProgress { flex: 0 0 auto; font-size: 11.5px; color: var(--ink-muted); }
 .plItemFields { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

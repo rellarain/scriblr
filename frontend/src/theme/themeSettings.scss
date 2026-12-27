@@ -46,7 +46,8 @@
   &:disabled { opacity: 0.6; cursor: default; }
   &:focus-visible { outline: 2px solid var(--user-accent, var(--accent)); outline-offset: 2px; }
 }
-@mixin theme-btn-primary { color: var(--on-accent); background: var(--accent); &:hover:not(:disabled) { background: var(--accent-hover); } }
+// The user's own accent with its own ink: on a level --on-accent is the level's white, which does not read on a light accent (dusk, night).
+@mixin theme-btn-primary { color: var(--user-on-accent, var(--on-accent)); background: var(--user-accent, var(--accent)); &:hover:not(:disabled) { background: var(--accent-hover); } }
 .themeBtn { @include theme-btn; &--primary { @include theme-btn-primary; } }
 .themeSettings button.themeBtn { @include theme-btn; &.themeBtn--primary { @include theme-btn-primary; } }
 
@@ -74,7 +75,7 @@
   // When one zone is selected the others are a little dimmer.
   &--dim { opacity: 0.62; }
 }
-.themeTimelineTicks { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-faint); }
+.themeTimelineTicks { display: flex; justify-content: space-between; font-size: var(--text-small); color: var(--ink-faint); }
 
 // ---- the list of hues
 

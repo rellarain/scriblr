@@ -197,8 +197,11 @@ function ControlsCard() {
           </span>
         </div>
         <span className="wrLabel">Inputs</span>
-        <input className="wrField" aria-label="Field" placeholder="Field placeholder" defaultValue="" />
-        <textarea className="wrField" aria-label="Notes" rows={2} defaultValue={LOREM} />
+        {/* A plain field is drawn in the ink, on a surface (an editor's tab); on a level's own fill the app dresses it as the level's recess. */}
+        <div className="wrTabPane wrTabPane--surface" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <input className="wrField" aria-label="Field" placeholder="Field placeholder" defaultValue="" />
+          <textarea className="wrField" aria-label="Notes" rows={2} defaultValue={LOREM} />
+        </div>
         <div className="wrChipRow"><span className="wrChip">Chip lorem</span><span className="wrChip wrChip--small">Chip ipsum</span></div>
         <span className="wrLabel">Alerts and hints</span>
         <p className="wrError">Save failed. Lorem ipsum dolor sit amet.</p>
@@ -271,7 +274,11 @@ function ShelfCard() {
   const [active, setActive] = useState<string | null>(FIXTURE_IDS.book)
   return (
     <LevelFrame level="dash" title="Book shelf">
-      <Shelf label="Lorem ipsum project" meta="2 books" groups={shelfGroups(nodes)} progress={SHELF_PROGRESS} activeBookId={active} onOpenBook={setActive} onOpen={() => {}} />
+      {/* The board as the app shows it: in a project's tile (the small shelves on All Interfaces), which is a level's fill with the level's ink. Bare on a
+          level's body its name took the zone's ink, dark by dawn and day. */}
+      <div className="wrProjectTile" style={{ '--wr-fill': fillColorCss('var(--color-theme-h)') } as CSSProperties}>
+        <Shelf label="Lorem ipsum project" meta="2 books" groups={shelfGroups(nodes)} progress={SHELF_PROGRESS} activeBookId={active} onOpenBook={setActive} onOpen={() => {}} />
+      </div>
     </LevelFrame>
   )
 }

@@ -8,7 +8,7 @@
 
   // The passes: a chip for each, with how many of its scenes are done, and a plus.
   .dkNPasses { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .dkNChip { min-height: 26px; padding: 0 8px; gap: 6px; max-width: 100%; .bkNum { opacity: 0.9; font-weight: 400; } }
+  .dkNChip { min-height: 26px; padding: 0 8px; gap: 6px; max-width: 100%; .bkNum { opacity: 1; font-weight: 400; } }
   .dkNForm {
     flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--bk-card); box-shadow: inset 3px 0 0 var(--bk-ring); animation: bkIn 0.15s both;
     input { min-width: 0; }

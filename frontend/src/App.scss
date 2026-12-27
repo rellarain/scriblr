@@ -5,7 +5,7 @@ html, body, div, span, object, figure, h1, h2, h3, h4, h5, h6, p, blockquote, pr
   border: 0;
   font-size: 100%;
   font: inherit;
-  font-family: sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   vertical-align: baseline;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -912,12 +912,14 @@ button {border: none; cursor: pointer; border-radius: 4px;}
   &:disabled { opacity: 0.6; cursor: not-allowed; }
   &--pleasant { color: var(--tone-yes-mark); &.toneFace--on { background: var(--tone-yes); color: var(--tone-yes-ink); } }
   &--unpleasant { color: var(--tone-no-mark); &.toneFace--on { background: var(--tone-no); color: var(--tone-no-ink); } }
-  &--mixed { color: color-mix(in srgb, var(--tone-yes-mark) 50%, var(--tone-no-mark)); &.toneFace--on { background: linear-gradient(90deg, var(--tone-yes) 50%, var(--tone-no) 50%); color: var(--ink); } }
+  // Chosen, the mixed face keeps its field and wears the two tones as a band along its foot, with a ring in the ink: no one ink reads on both tones at once.
+  &--mixed { color: color-mix(in srgb, var(--tone-yes-mark) 50%, var(--tone-no-mark)); &.toneFace--on { background: linear-gradient(90deg, var(--tone-yes) 50%, var(--tone-no) 50%) bottom / 100% 6px no-repeat, var(--field-bg); color: var(--ink); border-color: currentColor; } }
   &--neutral { color: var(--tone-mid-mark); &.toneFace--on { background: var(--tone-mid); color: var(--tone-mid-ink); } }
   &:hover:not(:disabled):not(.toneFace--on) { border-color: currentColor; }
 }
 
-.kwMark { background: hsl(45 90% 55% / 0.35); color: inherit; border-radius: 2px; padding: 0 1px; }
+// A keyword found in a message is marked in the words' own ink (heavier, underlined): a wash under it, of any colour, took from their contrast.
+.kwMark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .caseNav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
 .caseNavLabel { font-size: 12px; opacity: 0.8; }
 .caseStage { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ov-lift-1); }

@@ -247,7 +247,7 @@
 }
 .shellRailBadge {
   position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
-  background: var(--alert); color: var(--on-alert); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; pointer-events: none;
+  background: var(--alert); color: var(--on-alert); font-size: var(--text-small); font-weight: 700; line-height: 16px; text-align: center; pointer-events: none;
 }
 .shellRailChats { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 // A chat head: the initials of whom the chat is with, ringed in the rail's ink on the rail itself (the audited text on the accent).
@@ -302,7 +302,7 @@
   position: absolute; left: 0; right: 0; bottom: 0; display: block; background: var(--user-accent, var(--accent)); transition: height 0.4s;
   &--over { background: repeating-linear-gradient(0deg, var(--user-accent, var(--accent)) 0 3px, transparent 3px 6px); }
 }
-.workMeterLabel { font-size: 8px; font-weight: 700; line-height: 10px; }
+.workMeterLabel { font-size: var(--text-small); font-weight: 700; line-height: 12px; }
 
 // AUI's console tabs, drawn in its rail (its TileArea's tab bar): a column of 32px buttons.
 // AUI's rail: its console tabs fill it, Settings at the foot after a gap (SH4).
@@ -363,7 +363,7 @@
   span { font-size: 11px; color: var(--ink-muted); }
 }
 .miniShelf { min-width: 0; }
-.miniLabel { margin: 4px 0 0; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-muted); }
+.miniLabel { margin: 4px 0 0; font-size: var(--text-small); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-muted); }
 .miniRows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .miniRow {
   width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 0; text-align: left; cursor: pointer;

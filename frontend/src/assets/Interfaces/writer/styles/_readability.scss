@@ -6,7 +6,8 @@
   // Muted text, labels and buttons on the paper (the Draft's page) and in the tabs, held to a readable contrast.
   .wrPage--chapter { --wr-page-muted: color-mix(in srgb, var(--wr-ink) 88%, transparent); }
   .wrLevel--outline .wrPage--chapter { --wr-page-muted: color-mix(in srgb, var(--on-accent) 85%, transparent); }
-  .wrSegBtn--active { color: var(--on-accent); }
+  // (The user's accent under its own ink: a level's white does not read on a light accent.)
+  .wrSegBtn--active { color: var(--user-on-accent, var(--on-accent)); }
   .wrTabPane:not(.wrTabPane--surface) .wrKv span:first-child, .wrTabTileBody:not(.wrTabTileBody--surface) .wrKv span:first-child { opacity: 0.9; }
   .wrTabPane .wrLabel, .wrTabTileBody .wrLabel { opacity: 0.95; }
 }

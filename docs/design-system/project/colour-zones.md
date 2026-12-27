@@ -71,6 +71,8 @@ A page to read (the Draft's reading modes, the Reader) has its own **day and nig
 
 - Take colours by token name; inside a book they are re-derived for the book's hue.
 - Don't use a literal white or black for text on a themed ground; use `ink`, `on-accent`, `on-alert` or a level's white.
+- Don't colour words with the accent, and don't lay a wash under the ink it is mixed from: the accent as text is under 3:1 on a light surface, and a wash of the ink under the ink takes from its own contrast. A fill with its own ink, or the words' own ink made heavier or underlined, says the same.
+- Don't rely on a scope for a level's ink: a level's fill drawn outside a level (a project's tile on All Interfaces) sets `--on-accent` to the level's white itself, and what is stepped back into the surface (light by day, dark by night) is written in the zone's ink, not a level's white.
 - Don't set a lightness for a new colour by eye. Add its pair to `contrastAudit.ts` and let the test tell you.
 - Don't stack a white overlay on a black one or a black on a white: black on black, white on white, or either on an opaque colour.
 - Don't fill a background with black, white, the ink or `currentColor`, hovered or not: a chosen or filled control is `var(--user-accent, var(--accent))` with `var(--user-on-accent, var(--zone-on-accent))` on it, and an input is a recess.
