@@ -1,7 +1,7 @@
 import type { CreatorBody, CreatorPart, CreatorPin, CreatorPoint, CreatorShape } from '../../../../../api/types'
 import { BASE_RIG } from './baseRig'
 import { clamp, lerp } from './geometry'
-import { clipU, limbHalf, limbOutline, limbShadow, pt, shape, torsoGeo, torsoShadow, type LimbId, type TorsoGeo } from './starterGeo'
+import { chainShadow, clipU, limbHalf, limbOutline, limbShadow, pt, shape, torsoGeo, torsoShadow, type LimbId, type TorsoGeo } from './starterGeo'
 
 // The clothes and accessories of the character creator's starter set (C2c), drawn as the C1 prototype drew them, on the base body. A garment is one part whose shapes
 // lie in several areas: a top on the torso and both upper arms, trousers on the hips and both legs. Garments are paired: a torso shape is the garment's right half (just
@@ -81,8 +81,9 @@ function sleeveShapes(body: CreatorBody, t: number, fore: number, e: number, z: 
   const up = (v: number) => e * (0.45 + 0.55 * Math.min(1, v * 5)), down = (v: number) => e + v * 1.5
   const out: CreatorShape[] = [inArea(shape(limbOutline(body, 'upperArm', up, 0, t, true, t >= 1), 'base', { z }), 'upperArm')]
   if (fore > 0) out.push(inArea(shape(limbOutline(body, 'foreArm', down, 0, fore, true, false), 'base', { z }), 'foreArm'))
-  out.push(...limbShadow(body, 'upperArm', up, 0, t, z + 0.05).map(s => inArea(s, 'upperArm')))
-  if (fore > 0) out.push(...limbShadow(body, 'foreArm', down, 0, fore, z + 0.05).map(s => inArea(s, 'foreArm')))
+  // (FG1) A sleeve that goes past the elbow has one shadow through it.
+  if (fore > 0) out.push(...chainShadow(body, { limb: 'upperArm', ease: up, from: 0 }, { limb: 'foreArm', ease: down, to: fore }, z + 0.05).map(s => inArea(s, 'upperArm')))
+  else out.push(...limbShadow(body, 'upperArm', up, 0, t, z + 0.05).map(s => inArea(s, 'upperArm')))
   return out
 }
 const SLEEVES: Record<Sleeve, { t: number; fore: number } | null> = { none: null, cap: { t: 0.22, fore: 0 }, short: { t: 0.46, fore: 0 }, elbow: { t: 1, fore: 0.12 }, long: { t: 1, fore: 0.95 } }
@@ -136,19 +137,21 @@ function trousers(body: CreatorBody, T: TorsoGeo, s: TrouserSpec): CreatorPart {
   const hips: XY[] = [[MID, wb, true], [T.halfAt(wb) + e * 0.4, wb, true], [T.halfAt(mid) + e * 0.8, mid], [T.hipW + e, T.hipY], [T.hipW + e - 3, T.crotch], [T.hipJx, T.crotch + 12], [MID, T.crotch + 10, true]]
   const thighE = (v: number) => e + v * 2, shinE = (v: number) => e + 1 + v * (3 + fl * 10)
   const thighTo = s.leg === 'shorts' ? 0.5 : 1, shinTo = s.leg === 'knee' ? 0.3 : 0.97
-  const leg = (limb: LimbId, ease: (v: number) => number, to: number, capB: boolean, shadowFrom: number) => [
+  const leg = (limb: LimbId, ease: (v: number) => number, to: number, capB: boolean, shadowFrom: number | null) => [
     inArea(shape(limbOutline(body, limb, ease, 0, to, true, capB), 'base', { z: CLOTHES_Z.legs }), limb),
-    ...limbShadow(body, limb, ease, shadowFrom, to, CLOTHES_Z.legs + 0.05).map(sh => inArea(sh, limb)),
+    ...(shadowFrom === null ? [] : limbShadow(body, limb, ease, shadowFrom, to, CLOTHES_Z.legs + 0.05).map(sh => inArea(sh, limb))),
   ]
+  // (FG1) A leg that goes past the knee has one shadow through it.
+  const through = s.leg !== 'shorts'
   const shapes: CreatorShape[] = [
     shape(asP(T, hips)),
     shape(torsoShadow(T, wb, T.crotch - 2, () => e * 0.7), 'shadow', { side: 'R' }),
     // The waistband's seam, and the fly (on the right of the middle only).
     shape(asP(T, rect(MID, wb + 6.4, T.halfAt(wb) + e * 0.4 - 1, wb + 7.6)), 'shadow'),
     shape(asP(T, bandXY([[3, wb + 8], [3.5, wb + 34], [0.5, wb + 40]], 1, 0.8)), 'shadow', { side: 'R' }),
-    ...leg('thigh', thighE, thighTo, s.leg !== 'shorts', 0.2),
+    ...leg('thigh', thighE, thighTo, s.leg !== 'shorts', through ? null : 0.2),
   ]
-  if (s.leg !== 'shorts') shapes.push(...leg('shin', shinE, shinTo, false, 0))
+  if (through) shapes.push(...leg('shin', shinE, shinTo, false, null), ...chainShadow(body, { limb: 'thigh', ease: thighE, from: 0.2 }, { limb: 'shin', ease: shinE, to: shinTo }, CLOTHES_Z.legs + 0.05).map(sh => inArea(sh, 'thigh')))
   if (s.cargo) {
     // A patch pocket on the outside of each thigh, with its flap.
     const half = limbHalf(body, 'thigh'), len = body.limbs.thigh.length, v = 0.55, w = half(v) + thighE(v), c = (half(0) * 0.55) / w

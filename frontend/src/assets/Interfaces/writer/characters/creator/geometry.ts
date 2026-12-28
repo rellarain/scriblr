@@ -24,6 +24,36 @@ export function outline(pts: OutlinePoint[]): string {
   return `${d}Z`
 }
 
+// The same outline as close points along it (`per` to each stretch between two of its points): for cutting a shape, which a curve cannot be.
+export function outlinePoints(pts: OutlinePoint[], per = 6): Pt[] {
+  const n = pts.length
+  const out: Pt[] = []
+  if (n < 2) return out
+  for (let i = 0; i < n; i += 1) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n]
+    const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
+    const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+    for (let j = 0; j < per; j += 1) {
+      const t = j / per, s = 1 - t
+      out.push([s * s * s * p1[0] + 3 * s * s * t * c1[0] + 3 * s * t * t * c2[0] + t * t * t * p2[0], s * s * s * p1[1] + 3 * s * s * t * c1[1] + 3 * s * t * t * c2[1] + t * t * t * p2[1]])
+    }
+  }
+  return out
+}
+// The part of a shape (its close points) on one side of the line from `a` to `b`: the side `keep` is on. As a path, or none when nothing of it is there.
+export function cutBy(pts: Pt[], a: Pt, b: Pt, keep: Pt): string | null {
+  const side = (p: Pt) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+  const want = Math.sign(side(keep)) || 1
+  const out: Pt[] = []
+  for (let i = 0; i < pts.length; i += 1) {
+    const p = pts[i], q = pts[(i + 1) % pts.length], sp = side(p) * want, sq = side(q) * want
+    if (sp >= 0) out.push(p)
+    if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) }
+  }
+  if (out.length < 3) return null
+  return `M${out.map(pt).join('L')}Z`
+}
+
 // ---- colour ----
 function hexRgb(h: string): number[] {
   const s = /^#[0-9a-f]{6}$/i.test(h) ? h.slice(1) : '808080'

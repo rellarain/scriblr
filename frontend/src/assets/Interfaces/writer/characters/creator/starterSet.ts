@@ -2,7 +2,7 @@ import type { CharacterLibrary, CreatorBody, CreatorItemPicture, CreatorPalette,
 import { BASE_RIG } from './baseRig'
 import { figureOf, torsoWidth } from './figure'
 import { lerp, type Pt } from './geometry'
-import { clipU, limbOutline, limbShadow, pt, round, shape, torsoGeo, torsoShadow } from './starterGeo'
+import { chainShadow, clipU, limbOutline, pt, round, shape, torsoGeo, torsoShadow } from './starterGeo'
 import faceJson from './starterFace.json?raw'
 import itemsJson from './starterItems.json?raw'
 import { clothesParts } from './starterClothes'
@@ -14,7 +14,7 @@ import { rigFace, starterExpressions } from './starterRig'
 // portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C5b: the face rigged to the landmarks and the eight expressions. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
 // `npm run creator-items` from scripts/creator-seed/itemArt.ts).
 
-export const SEED_VERSION = 5
+export const SEED_VERSION = 6
 
 type P = CreatorPoint
 
@@ -34,6 +34,7 @@ export function baseBody(): CreatorBody {
   const shJx = S - armW * 0.95, shJy = sy + armW * 0.8
   const hipJx = hipW * 0.5, hipJy = crotch - thighW * 0.45
   const land = (x: number, y: number): [number, number] => [round((x - 100) / g.W), round((y - g.top) / H)]
+  const two = (id: string, v: number, half: number, outer: number, inner: number) => ({ id, v, half: round(half), ...(outer !== 1 || inner !== 1 ? { outer: round(half * outer), inner: round(half * inner) } : {}) })
   const eyeY = g.eyeY, eyeX = 100 + g.eyeCX, eyeHW = g.eyeHW
   return {
     head: { top: round(g.top), chin: round(g.chin), half: round(g.W) },
@@ -52,11 +53,16 @@ export function baseBody(): CreatorBody {
     shoulder: { u: round(shJx / (S - 6)), f: f(shJy) },
     hip: { u: round(hipJx / hipW), f: f(hipJy) },
     limbs: {
-      upperArm: { length: round(at(0.293) - shJy), widths: [{ id: 'arm', v: 0, half: round(armW * 0.86) }, { id: 'arm', v: 0.14, half: round(armW) }, { id: 'arm', v: 0.3, half: round(armW * 0.95) }, { id: 'arm', v: 0.62, half: round(armW * 0.84) }, { id: 'elbow', v: 1, half: round(elbowW) }] },
-      foreArm: { length: round(below * 0.153), widths: [{ id: 'elbow', v: 0, half: round(elbowW * 1.02) }, { id: 'fore', v: 0.25, half: round(foreW) }, { id: 'wrist', v: 0.72, half: round(wristW * 1.15) }, { id: 'wrist', v: 1, half: round(wristW) }] },
+      // (FG1) A limb's two sides have their own widths, because a limb is masses, not a tube: the high point of one side is never level with the other's. The
+      // upper arm: the shoulder's muscle full on the outside near the top and running out halfway down, the biceps fuller on the inside lower down. The forearm:
+      // its ridge high on the outside, the inner mass lower. `two` gives a station its outer and inner half widths as shares of its own.
+      upperArm: { length: round(at(0.293) - shJy), widths: [two('arm', 0, armW * 0.86, 1.04, 0.92), two('arm', 0.14, armW, 1.07, 0.9), two('arm', 0.3, armW * 0.95, 1.07, 0.93), two('arm', 0.5, armW * 0.88, 0.93, 1.05), two('arm', 0.7, armW * 0.83, 0.94, 1.04), two('elbow', 1, elbowW, 1, 1.04)] },
+      foreArm: { length: round(below * 0.153), widths: [two('elbow', 0, elbowW * 1.02, 1.03, 1), two('fore', 0.17, foreW * 0.99, 1.09, 0.9), two('fore', 0.34, foreW * 0.98, 0.96, 1.07), two('wrist', 0.72, wristW * 1.15, 0.96, 1.05), two('wrist', 1, wristW, 1, 1)] },
       hand: { length: round(below * 0.121), widths: [{ id: 'hand', v: 0, half: round(wristW) }, { id: 'hand', v: 1, half: round(wristW) }] },
-      thigh: { length: round(knee - hipJy), widths: [{ id: 'thigh', v: 0, half: round(thighW) }, { id: 'thigh', v: 0.4, half: round(thighW * 0.9) }, { id: 'knee', v: 0.85, half: round(kneeW * 1.08) }, { id: 'knee', v: 1, half: round(kneeW) }] },
-      shin: { length: round(ankle - knee), widths: [{ id: 'knee', v: 0, half: round(kneeW) }, { id: 'calf', v: 0.22, half: round(calfW) }, { id: 'calf', v: 0.55, half: round(calfW * 0.78) }, { id: 'ankle', v: 0.9, half: round(ankleW * 1.02) }, { id: 'ankle', v: 1, half: round(ankleW) }] },
+      // The thigh: its outer mass high, its inner mass coming down full to just over the knee. The shin: the calf's outer head high and its inner head lower and
+      // fuller; the inner ankle bone higher than the outer. The knee and the ankle stay narrow and bony between them.
+      thigh: { length: round(knee - hipJy), widths: [two('thigh', 0, thighW, 1, 1), two('thigh', 0.4, thighW * 0.9, 1.05, 0.94), two('thigh', 0.7, thighW * 0.69, 0.94, 1.07), two('knee', 0.85, kneeW * 1.08, 0.97, 1.05), two('knee', 1, kneeW, 1, 1)] },
+      shin: { length: round(ankle - knee), widths: [two('knee', 0, kneeW, 1, 1), two('calf', 0.2, calfW * 0.99, 1.06, 0.92), two('calf', 0.33, calfW * 0.96, 0.95, 1.07), two('calf', 0.55, calfW * 0.78, 0.97, 1.03), two('ankle', 0.9, ankleW * 1.02, 0.95, 1.1), two('ankle', 0.97, ankleW * 1.01, 1.08, 0.97), two('ankle', 1, ankleW, 1, 1)] },
       foot: { length: 31, widths: [{ id: 'foot', v: 0, half: round(ankleW) }, { id: 'foot', v: 1, half: round(ankleW) }] },
     },
     landmarks: {
@@ -96,8 +102,14 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
 
   const part = (id: string, name: string, area: CreatorPart['area'], z: number, shapes: CreatorShape[], paired = false): CreatorPart => ({ id, name, category: 'body', area, paired, z, slot: 'skin', shapes })
   return [
-    part('body.thigh', 'Thigh', 'thigh', 2, [shape(limbOutline(body, 'thigh', bare)), ...limbShadow(body, 'thigh', bare, 0.2, 1, 2.5)], true),
-    part('body.shin', 'Shin', 'shin', 2, [shape(limbOutline(body, 'shin', bare)), ...limbShadow(body, 'shin', bare, 0, 1, 2.5)], true),
+    // (FG1) A limb bends in one piece, so one shadow runs down it through its joint; and where one mass passes in front of another a short line marks it: under
+    // the kneecap, and where the shoulder's muscle runs into the outside of the arm.
+    part('body.thigh', 'Thigh', 'thigh', 2, [
+      shape(limbOutline(body, 'thigh', bare)),
+      ...chainShadow(body, { limb: 'thigh', ease: bare, from: 0.2 }, { limb: 'shin', ease: bare, to: 1 }, 2.5),
+      shape([pt(-0.62, 0.972), pt(-0.2, 1.004), pt(0.25, 1.004), pt(0.62, 0.972), pt(0.25, 1.013), pt(-0.2, 1.013)], 'shadow', { z: 2.6, name: 'Under the kneecap' }),
+    ], true),
+    part('body.shin', 'Shin', 'shin', 2, [shape(limbOutline(body, 'shin', bare))], true),
     part('body.foot', 'Foot', 'foot', 3, [shape(foot), shape(clipU(foot, 0.45, 1), 'shadow', { side: 'R' }), shape(clipU(foot, -0.45, -1), 'shadow', { side: 'L' })], true),
     part('body.neck', 'Neck', 'neck', 9, [
       shape([pt(-1, 0, true), pt(1, 0, true), pt(1.02, 1.12), pt(-1.02, 1.12)]),
@@ -109,8 +121,12 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
       shape(torsoShadow(T, armpit - 18, crotch - 4), 'shadow'),
       shape([pt(-navelU, navelV), pt(navelU, navelV), pt(navelU * 0.9, navelV + navelH), pt(-navelU * 0.9, navelV + navelH)], 'shadow'),
     ]),
-    part('body.upperArm', 'Upper arm', 'upperArm', 12, [shape(limbOutline(body, 'upperArm', bare)), ...limbShadow(body, 'upperArm', bare, 0, 1, 12.5)], true),
-    part('body.foreArm', 'Forearm', 'foreArm', 12, [shape(limbOutline(body, 'foreArm', bare)), ...limbShadow(body, 'foreArm', bare, 0, 1, 12.5)], true),
+    part('body.upperArm', 'Upper arm', 'upperArm', 12, [
+      shape(limbOutline(body, 'upperArm', bare)),
+      ...chainShadow(body, { limb: 'upperArm', ease: bare, from: 0 }, { limb: 'foreArm', ease: bare, to: 1 }, 12.5),
+      shape([pt(1, 0.5), pt(0.7, 0.385), pt(0.42, 0.3), pt(0.72, 0.415)], 'shadow', { z: 12.6, name: 'The shoulder\'s end' }),
+    ], true),
+    part('body.foreArm', 'Forearm', 'foreArm', 12, [shape(limbOutline(body, 'foreArm', bare))], true),
     part('body.hand', 'Hand', 'hand', 14, [
       shape(thumbShadow, 'shadow'), shape(hand),
       shape(clipU(hand, 6.4 / 10.5, 1), 'shadow', { side: 'R' }), shape(clipU(hand, -6.4 / 10.5, -1), 'shadow', { side: 'L' }),
@@ -145,8 +161,10 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
   const hp = (k: number): Pt => [100 + k * (F.hip[0] - 100), F.hip[1]]
   const S = (k: number) => (k === 1 ? 'R' : 'L')
   type Angles = NonNullable<CreatorPose['angles']>
-  const pose = (id: string, name: string, angles: Record<string, number>, reach: Record<string, number> = {}): CreatorPose =>
-    ({ id, name, angles: angles as Angles, ...(Object.keys(reach).length > 0 ? { reach: reach as Angles } : {}) })
+  const pose = (id: string, name: string, angles: Record<string, number>, reach: Record<string, number> = {}, front?: CreatorPose['front']): CreatorPose =>
+    ({ id, name, angles: angles as Angles, ...(Object.keys(reach).length > 0 ? { reach: reach as Angles } : {}), ...(front ? { front } : {}) })
+  // (FG1) An arm is drawn beside the body unless its pose brings it in front: where the arms cross the body, they are.
+  const arms = { armR: true, armL: true }
 
   // Sitting, seen from the front: the thighs come toward the viewer, the hands rest near the knees.
   const sit: Record<string, number> = {}, sitReach: Record<string, number> = {}
@@ -179,11 +197,11 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
   }
   return [
     pose('standing', 'Standing', {}),
-    pose('sitting', 'Sitting', sit, sitReach),
+    pose('sitting', 'Sitting', sit, sitReach, arms),
     pose('walking', 'Walking',
       { shoulderL: 2, elbowL: -14, wristL: -10, shoulderR: 13, elbowR: 12, wristR: 10, hipL: -1.5, kneeL: -0.5, hipR: 1, kneeR: -7 },
       { shoulderL: 0.94, elbowL: 0.8, shoulderR: 0.97, elbowR: 0.9, kneeL: 1.03, hipR: 0.97, kneeR: 0.86, ankleR: 0.75 }),
-    pose('crossed', 'Arms crossed', crossed, crossedReach),
+    pose('crossed', 'Arms crossed', crossed, crossedReach, arms),
     pose('hips', 'Hands on hips', hips, hipsReach),
     pose('pointing', 'Pointing', { shoulderR: 86, elbowR: 84, wristR: 84, hipR: -4.5, kneeR: -1.5 }),
   ]

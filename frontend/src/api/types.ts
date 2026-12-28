@@ -1040,12 +1040,27 @@ export const CREATOR_JOINTS = ['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ank
 export type CreatorJoint = typeof CREATOR_JOINTS[number]
 // A pose: how far each segment swings out from hanging straight down, in degrees (positive away from the middle), for the right side (R) and the left (L); and how long it
 // looks (1, or less where it comes toward the viewer).
-export interface CreatorPose { id: string; name: string; angles: Partial<Record<`${CreatorJoint}${'L' | 'R'}`, number>>; reach?: Partial<Record<`${CreatorJoint}${'L' | 'R'}`, number>> }
+// How a pose moves the trunk (FG1): the line of the shoulders and the line of the hips (degrees; positive: the picture's right side lower), the trunk's lean above the
+// waist (degrees), the body's shift to a side (the figure's units), and the head's own tilt (else it follows the shoulders and the lean).
+export const CREATOR_TORSO_MOVES = ['shoulders', 'hips', 'lean', 'shift', 'head'] as const
+export type CreatorTorsoMove = typeof CREATOR_TORSO_MOVES[number]
+// The limbs a pose can bring in front of the body (an arm is drawn beside the body unless its pose says it is in front).
+export const CREATOR_FRONT_LIMBS = ['armL', 'armR', 'legL', 'legR'] as const
+export type CreatorFrontLimb = typeof CREATOR_FRONT_LIMBS[number]
+export interface CreatorPose {
+  id: string
+  name: string
+  angles: Partial<Record<`${CreatorJoint}${'L' | 'R'}`, number>>
+  reach?: Partial<Record<`${CreatorJoint}${'L' | 'R'}`, number>>
+  torso?: Partial<Record<CreatorTorsoMove, number>>
+  front?: Partial<Record<CreatorFrontLimb, boolean>>
+}
 // An expression: how far each face landmark moves, in the head's frame.
 export interface CreatorExpression { id: string; name: string; moves: Record<string, [number, number]> }
 // A width of the body at a height: `f` the height as a share of the body below the chin (torso), or `v` along a limb; `half` the half width of the average adult.
 export interface CreatorStation { id: string; f: number; half: number }
-export interface CreatorLimbWidth { id: string; v: number; half: number }
+// (`outer` and `inner`: a side's own half width where the limb's two sides differ; else both are `half`.)
+export interface CreatorLimbWidth { id: string; v: number; half: number; outer?: number | null; inner?: number | null }
 export interface CreatorLimb { length: number; widths: CreatorLimbWidth[] }
 export interface CreatorBody {
   // The head's frame (it does not stretch), and the body below the chin (`below`, the average adult's).

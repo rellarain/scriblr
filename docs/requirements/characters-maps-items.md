@@ -315,3 +315,21 @@ Sources: en.wikipedia.org/wiki/Andre_Walker_Hair_Typing_System; curlcentric.com/
 ### 10.6 The board's second pass (2026-12-28)
 
 The board was drawn again from these studies and waits for the user's approval: a first section on what changed (today, the first board, now), the limbs as masses, the trunk as rib cage and pelvis, the hand as a skeleton that closes on what it holds (a sword, a cup, a book, a staff; alone and on a figure), cloth by the fold rules, and the hair proposal. It is `docs/design-system/mockups/figure-board/index.html`, built by `prototype/main.ts` (run from `frontend` with `npx vite-node`); neither is tracked by git (the page is about 10 MB). No figure code (FG1 to FG6) is written before the approval.
+
+### 10.7 The user's answer on the second board (2026-12-28)
+
+"the hair still needs a lot of work, but you can start step 1". So: the figure code starts (FG1 below); the hair proposal is **not approved** and is not built. It needs another pass of its own before it is put to the user again (what the board itself named: long curly hair parts into two bands, no accessories, facial hair is still the drawn one; the user has not yet said what else reads wrong).
+
+## 11. As built: R1
+
+### FG1 The renderer (2026-12-28, seed 6)
+
+- **A limb is one frame that bends** (`creator/render.ts` `limbFrames`): straight along each segment, turning smoothly about a joint within about the limb's half width of it. No gap and no ball at any bend from 0 to 150 degrees (tested); a shape past the end of its segment carries on along the next. Every part on a limb takes it, the admin's own too. Finding a place in a frame that bends (the Designer's pointer) is stepped from the straight frame's answer (`back`).
+- **A limb's two sides have their own widths**: a width of the body's limbs has optional `outer` and `inner` beside `half` (`api/types.ts` `CreatorLimbWidth`, `character_library_schema.py`). The starter body's arms and legs have them, with the high points of the two sides at different heights.
+- **An arm lies beside the body**: what is on the upper arm and the forearm is drawn behind the torso, in its own order (`layerOf`); the shoulder's muscle (the outer top of the upper arm to about halfway down) is drawn again over the end of the chest at the library's own layer (`SHOULDER`, a `DrawnShape` marked `shoulder`). A pose's `front` (`armL`, `armR`, `legL`, `legR`) brings a limb over everything; Sitting and Arms crossed have both arms in front.
+- **A pose moves the trunk** (`torso`: `shoulders`, `hips`, `lean`, `shift`, `head`; `creator/figure.ts` `trunkOf`): the head, the neck and the torso follow, clothes with them. A shoulder rides up with a raised arm and the torso's end with it.
+- **The light, whichever way a limb points** (`shadowSide`): a raised limb is shaded underneath. One band of shadow runs down an arm and a leg through its joint (`starterGeo.ts` `chainShadow`: its points past the joint are pinned to the next segment), and down a long sleeve and a full trouser leg.
+- **Marks**: under the kneecap, and the shoulder's end.
+- No change to the project file. The library's seed is version 6; the admin's own changes lie over it as before.
+
+**Not in FG1** (later slices of R1): the bodies (FG2: height in the legs, weight and where it sits, muscle, frame, age, the fourteen starting bodies); the hand with fingers (FG3); garments made from a few points with folds by rule (FG4); the Designer's controls for a pose's trunk and limbs in front, and the starter clothes made again (FG5); the writer's Body area (FG6). The board's overlapping masses drawn as their own shapes (the biceps rounding with the bend, the forearm's ridge as a piece over the elbow) are not drawn yet: FG1 gives the limbs their two-sided widths and the two marks.

@@ -239,11 +239,21 @@ def _angles(value: Any, lo: float, hi: float) -> dict[str, float]:
     return out
 
 
+# How a pose moves the trunk (FG1), each with its range: the tilt of the shoulders' line and of the hips' line, the lean above the waist and the head's own tilt
+# in degrees, the body's shift to a side in the figure's units.
+CREATOR_TORSO_MOVES = {"shoulders": 30.0, "hips": 30.0, "lean": 40.0, "shift": 60.0, "head": 45.0}
+# The limbs a pose can bring in front of the body.
+CREATOR_FRONT_LIMBS = ("armL", "armR", "legL", "legR")
+
+
 class CreatorPose(BaseModel):
     id: str = Field(pattern=CREATOR_ID.pattern)
     name: str = "Pose"
     angles: dict[str, float] = Field(default_factory=dict)
     reach: dict[str, float] = Field(default_factory=dict)
+    # The trunk's moves, and the limbs in front of the body; a pose from before has neither and draws as it did.
+    torso: dict[str, float] = Field(default_factory=dict)
+    front: dict[str, bool] = Field(default_factory=dict)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -259,6 +269,22 @@ class CreatorPose(BaseModel):
     @classmethod
     def _reach(cls, value: Any) -> Any:
         return _angles(value, 0, 2)
+
+    @field_validator("torso", mode="before")
+    @classmethod
+    def _torso(cls, value: Any) -> Any:
+        out: dict[str, float] = {}
+        for key, n in (value or {}).items() if isinstance(value, dict) else []:
+            if key in CREATOR_TORSO_MOVES:
+                amount = _num(n, 0, -CREATOR_TORSO_MOVES[key], CREATOR_TORSO_MOVES[key])
+                if amount != 0:
+                    out[key] = amount
+        return out
+
+    @field_validator("front", mode="before")
+    @classmethod
+    def _front(cls, value: Any) -> Any:
+        return {key: True for key, on in (value or {}).items() if key in CREATOR_FRONT_LIMBS and on is True} if isinstance(value, dict) else {}
 
 
 class CreatorExpression(BaseModel):
@@ -291,6 +317,9 @@ class CreatorLimbWidth(BaseModel):
     id: str = Field(pattern=CREATOR_ID.pattern)
     v: float
     half: float
+    # A side's own half width where the limb's two sides differ (FG1); else both are `half`.
+    outer: Optional[float] = None
+    inner: Optional[float] = None
 
 
 class CreatorLimb(BaseModel):

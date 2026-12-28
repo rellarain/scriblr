@@ -80,6 +80,41 @@ export function limbShadow(body: CreatorBody, limb: LimbId, ease: (v: number) =>
   return [shape(band(1), 'shadow', { side: 'R', z }), shape(band(-1), 'shadow', { side: 'L', z })]
 }
 
+// One band of shadow down two segments of a limb, through the joint between them (FG1: a limb bends in one piece, so its shadow is not cut at the joint): down
+// `a` from `a.from` to its end, and on down `b` to `b.to`, tapering off only at the band's two ends. Its points on `b` are pinned to `b`'s frame, so they keep to
+// that segment whatever the body's sliders and the pose's reach make of it. On the side away from the light, as `limbShadow`.
+export function chainShadow(
+  body: CreatorBody, a: { limb: LimbId; ease: (v: number) => number; from: number }, b: { limb: LimbId; ease: (v: number) => number; to: number }, z: number, frac = 0.34,
+): CreatorShape[] {
+  const lenA = body.limbs[a.limb].length, lenB = body.limbs[b.limb].length
+  const la = lenA * (1 - a.from), lb = lenB * b.to, total = la + lb
+  const uOf = (limb: LimbId, ease: (v: number) => number, v: number) => { const h = limbHalf(body, limb)(v); return (h + ease(v)) / h }
+  const depth = (t: number) => Math.min(1, t / 0.12, (1 - t) / 0.08)
+  const n = 9
+  const band = (s: 1 | -1) => {
+    type At = { p: CreatorPoint; pin?: { area: LimbId; u: number; v: number } }
+    const edge: At[] = [], inner: At[] = []
+    for (let i = 0; i <= n; i += 1) {
+      const v = lerp(a.from, 1, i / n), u = s * uOf(a.limb, a.ease, v), t = (la * i) / n / total
+      edge.push({ p: pt(u, v) })
+      if (i > 0) inner.push({ p: pt(u * (1 - 2 * frac * depth(t)), v) })
+    }
+    for (let i = 1; i <= n; i += 1) {
+      const v = lerp(0, b.to, i / n), u = s * uOf(b.limb, b.ease, v), t = (la + (lb * i) / n) / total
+      // (Where the point would be on `a`, carried on past its end; the pin is where it is drawn.)
+      const on = (uu: number): At => ({ p: pt(uu, 1 + (v * lenB) / lenA), pin: { area: b.limb, u: round(uu), v: round(v) } })
+      edge.push(on(u))
+      if (i < n) inner.push(on(u * (1 - 2 * frac * depth(t))))
+    }
+    const all = [...edge, ...inner.reverse()]
+    const pins: Record<string, { area: LimbId; u: number; v: number }> = {}
+    all.forEach((x, i) => { if (x.pin) pins[String(i)] = x.pin })
+    return { points: all.map(x => x.p), pins }
+  }
+  const R = band(1), L = band(-1)
+  return [shape(R.points, 'shadow', { side: 'R', z, pins: R.pins }), shape(L.points, 'shadow', { side: 'L', z, pins: L.pins })]
+}
+
 // The band of shadow down the right edge of the torso (or of a garment `ease` units wider), from `top` to `bottom`, tapering off at both ends.
 export function torsoShadow(T: TorsoGeo, top: number, bottom: number, ease: (y: number) => number = () => 0, frac = 0.32): CreatorPoint[] {
   const ys = Array.from({ length: 13 }, (_, i) => lerp(top, bottom, i / 12))

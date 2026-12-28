@@ -75,21 +75,24 @@ describe('the renderer', () => {
     expect(top[1]).toBeCloseTo(F.neck.base)
     const arm = renderLook(lib([part('a', { area: 'upperArm', paired: true, shapes: [{ points: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], tone: 'base' }] })]), look())
     const sk = skeletonOf(F)
-    expect(arm.shapes).toHaveLength(2)
-    near(nums(arm.shapes[0].d)[0], sk.R.shoulder[0], sk.R.shoulder[1])
+    // (Each is drawn once beside the body; the shoulder's muscle is drawn again over the chest: see limbs.test.ts.)
+    const whole = arm.shapes.filter(s => !s.shoulder)
+    expect(whole).toHaveLength(2)
+    near(nums(whole[0].d)[0], sk.R.shoulder[0], sk.R.shoulder[1])
     // The left one is mirrored: its first point is the left shoulder.
-    expect(nums(arm.shapes[1].d)[0][0]).toBeCloseTo(sk.L.shoulder[0], 1)
+    expect(nums(whole[1].d)[0][0]).toBeCloseTo(sk.L.shoulder[0], 1)
   })
 
   it('draws a shape in its own area when it names one (a garment\'s sleeve on the arm, its body on the torso)', () => {
     const F = figureOf(BODY)
     const sk = skeletonOf(F)
-    const garment = part('g', { paired: true, shapes: [{ points: square(0.5, 0, 0.5), tone: 'base' }, { points: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], tone: 'base', area: 'upperArm' }] })
-    const d = renderLook(lib([garment]), look())
+    const garment = part('g', { paired: true, z: 11, shapes: [{ points: square(0.5, 0, 0.5), tone: 'base' }, { points: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], tone: 'base', area: 'upperArm' }] })
+    const d = { shapes: renderLook(lib([garment]), look()).shapes.filter(s => !s.shoulder) }
     expect(d.shapes).toHaveLength(4)
-    expect(nums(d.shapes[0].d)[0][1]).toBeCloseTo(F.neck.base)
-    near(nums(d.shapes[1].d)[0], sk.R.shoulder[0], sk.R.shoulder[1])
-    expect(nums(d.shapes[3].d)[0][0]).toBeCloseTo(sk.L.shoulder[0], 1)
+    // (The sleeves are drawn first: an arm lies beside the body, behind the torso.)
+    near(nums(d.shapes[0].d)[0], sk.R.shoulder[0], sk.R.shoulder[1])
+    expect(nums(d.shapes[1].d)[0][0]).toBeCloseTo(sk.L.shoulder[0], 1)
+    expect(nums(d.shapes[2].d)[0][1]).toBeCloseTo(F.neck.base)
   })
 
   it('draws a base or its one shadow tone, in the slot\'s colour from the look, the palette or a plain one', () => {

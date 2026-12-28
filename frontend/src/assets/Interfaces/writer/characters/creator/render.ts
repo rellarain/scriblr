@@ -1,16 +1,19 @@
-import type { CharacterLibrary, CreatorArea, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorSlot } from '../../../../../api/types'
-import { figureOf, skeletonOf, torsoWidth, widthAt, type Figure, type Side, type Skeleton, type Width } from './figure'
-import { lerp, naturalLips, outline, shade, type OutlinePoint, type Pt } from './geometry'
+import type { CharacterLibrary, CreatorArea, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorSlot } from '../../../../../api/types'
+import { figureOf, skeletonOf, torsoWidth, trunkOf, widthAt, type Figure, type Side, type Skeleton, type Trunk, type Width } from './figure'
+import { cutBy, lerp, naturalLips, outline, outlinePoints, shade, type OutlinePoint, type Pt } from './geometry'
 
 // The renderer: a look and the library in, flat shapes out (a path and a fill each, in the order they are drawn), the box the figure fills and its portrait crop. Pure, so
 // the figure, the portrait, a tile and the character sheet all come from the same shapes.
 //
 // Each point of a part is in the frame of its area: the head's (across from the middle, down from the crown to the chin), the neck's, the torso's (its half width at each
 // height) or a limb segment's (along it from joint to joint, across by its half width there). So a part follows the body when the sliders stretch it and when a pose moves it.
+// A limb is one frame that bends (FG1): its segments are straight, and round a joint the frame turns smoothly from one to the next, so what is drawn on a limb goes
+// through its joints in one piece. An arm is drawn beside the body, behind the torso, unless its pose brings it in front.
 // A paired part is drawn on both sides (the left mirrored). A shape may be in another area than its part's (a garment's sleeves and legs). A pinned point follows another
 // area, or a face landmark that the expression moves.
 
-export interface DrawnShape { d: string; fill: string; z: number; part: string; tone: 'base' | 'shadow' }
+// (`shoulder`: the outer top of a shape on the upper arm, drawn a second time over the end of the chest.)
+export interface DrawnShape { d: string; fill: string; z: number; part: string; tone: 'base' | 'shadow'; shoulder?: true }
 export interface Box { x: number; y: number; w: number; h: number }
 export interface Drawing { shapes: DrawnShape[]; box: Box; portrait: Box; figure: Figure; skeleton: Skeleton }
 
@@ -51,25 +54,60 @@ export function partsOf(lib: Pick<CharacterLibrary, 'parts'>, look: Pick<Creator
 
 export type Mapper = (u: number, v: number) => Pt
 
-function segment(a: Pt, b: Pt, widths: Width[], k: 1 | -1): Mapper {
-  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1
-  const nx = (k * dy) / len, ny = (-k * dx) / len
-  return (u, v) => { const w = widthAt(widths, v) * u; return [a[0] + dx * v + nx * w, a[1] + dy * v + ny * w] }
+// A limb's frames, one for each of its segments (`joints` from the body outward, a list of widths for each segment). Away from a joint a segment's frame is
+// straight: along it from joint to joint, across by its half width there (each side's own, where they differ). Within a short way of a joint (about the limb's
+// half width there) the frame turns from the one segment's direction to the next one's, about the joint: the outside of a bend goes round the joint, the inside
+// folds to a crease, and a shape that runs past the end of its segment carries on along the next.
+export function limbFrames(joints: Pt[], widths: Width[][], k: 1 | -1): Mapper[] {
+  const n = joints.length - 1
+  const len: number[] = [], ang: number[] = []
+  for (let i = 0; i < n; i += 1) {
+    const dx = joints[i + 1][0] - joints[i][0], dy = joints[i + 1][1] - joints[i][1]
+    len.push(Math.hypot(dx, dy) || 1)
+    ang.push(Math.atan2(dy, dx))
+  }
+  // How far each way from a joint the frame turns (none at the limb's root).
+  const turn: number[] = [0]
+  for (let j = 1; j < n; j += 1) turn.push(Math.min(TURN * widthAt(widths[j], 0), 0.45 * len[j - 1], 0.45 * len[j]))
+  const at = (o: Pt, a: number, along: number, across: number): Pt => {
+    const c = Math.cos(a), s = Math.sin(a)
+    return [o[0] + c * along + k * s * across, o[1] + s * along - k * c * across]
+  }
+  // Round the joint `j`: `d` is how far past it along the limb (before it: under zero).
+  const round = (j: number, d: number, across: number): Pt => {
+    let by = ang[j] - ang[j - 1]
+    while (by > Math.PI) by -= 2 * Math.PI
+    while (by < -Math.PI) by += 2 * Math.PI
+    const t = Math.max(0, Math.min(1, (d + turn[j]) / (2 * turn[j] || 1)))
+    return at(joints[j], ang[j - 1] + by * t * t * (3 - 2 * t), d, across)
+  }
+  return Array.from({ length: n }, (_, i): Mapper => (u, v) => {
+    const along = v * len[i], across = widthAt(widths[i], v, u >= 0 ? 1 : -1) * u
+    if (i > 0 && along < turn[i]) return round(i, along, across)
+    if (i < n - 1 && along > len[i] - turn[i + 1]) return round(i + 1, along - len[i], across)
+    return at(joints[i], ang[i], along, across)
+  })
 }
+// How far from a joint a limb's frame turns, as a share of the limb's half width at the joint.
+const TURN = 0.9
 
-// The frames of the areas on one side (k: 1 the right, the side with x over 100; -1 the left, mirrored).
-function framesOf(F: Figure, s: Side, k: 1 | -1): Record<CreatorArea, Mapper> {
+// The frames of the areas on one side (k: 1 the right, the side with x over 100; -1 the left, mirrored). The head, the neck and the torso follow the trunk as the
+// pose moves it: the neck runs from the head to the shoulders.
+function framesOf(F: Figure, s: Side, k: 1 | -1, T: Trunk): Record<CreatorArea, Mapper> {
   const L = F.limbs
+  const arm = limbFrames([s.shoulder, s.elbow, s.wrist, s.fingertips], [L.upperArm.widths, L.foreArm.widths, L.hand.widths], k)
+  const leg = limbFrames([s.hip, s.knee, s.ankle, s.toe], [L.thigh.widths, L.shin.widths, L.foot.widths], k)
   return {
-    head: (u, v) => [100 + k * u * F.head.half, lerp(F.head.top, F.head.chin, v)],
-    neck: (u, v) => [100 + k * u * F.neck.half, lerp(F.neck.top, F.neck.base, v)],
-    torso: (u, v) => { const y = lerp(F.neck.base, F.crotch, v); return [100 + k * u * torsoWidth(F, y), y] },
-    upperArm: segment(s.shoulder, s.elbow, L.upperArm.widths, k),
-    foreArm: segment(s.elbow, s.wrist, L.foreArm.widths, k),
-    hand: segment(s.wrist, s.fingertips, L.hand.widths, k),
-    thigh: segment(s.hip, s.knee, L.thigh.widths, k),
-    shin: segment(s.knee, s.ankle, L.shin.widths, k),
-    foot: segment(s.ankle, s.toe, L.foot.widths, k),
+    head: (u, v) => T.head([100 + k * u * F.head.half, lerp(F.head.top, F.head.chin, v)]),
+    neck: (u, v) => {
+      const x = k * u * F.neck.half, y = lerp(F.neck.top, F.neck.base, v)
+      if (!T.moved) return [100 + x, y]
+      const a = T.head([100 + x, y]), b = T.at(x, y), t = Math.max(0, Math.min(1, v))
+      return [lerp(a[0], b[0], t * t * (3 - 2 * t)), lerp(a[1], b[1], t * t * (3 - 2 * t))]
+    },
+    torso: (u, v) => { const y = lerp(F.neck.base, F.crotch, v); return T.at(k * u * torsoWidth(F, y), y) },
+    upperArm: arm[0], foreArm: arm[1], hand: arm[2],
+    thigh: leg[0], shin: leg[1], foot: leg[2],
   }
 }
 
@@ -84,11 +122,29 @@ function unsegment(a: Pt, b: Pt, widths: Width[], k: 1 | -1): Unmapper {
     return [w / (widthAt(widths, v) || 1), v]
   }
 }
-function unframesOf(F: Figure, s: Side, k: 1 | -1): Record<CreatorArea, Unmapper> {
+// The place in a frame that draws at (x, y): from a first guess (the straight frame's answer), stepped until the frame puts it there. A frame that bends or that
+// the trunk moves has no simple way back, so this finds it.
+function back(frame: Mapper, guess: Unmapper): Unmapper {
+  return (x, y) => {
+    let [u, v] = guess(x, y)
+    for (let i = 0; i < 16; i += 1) {
+      const p = frame(u, v), ex = x - p[0], ey = y - p[1]
+      if (ex * ex + ey * ey < 1e-8) break
+      const h = 1e-4, pu = frame(u + h, v), pv = frame(u, v + h)
+      const a = (pu[0] - p[0]) / h, b = (pv[0] - p[0]) / h, c = (pu[1] - p[1]) / h, d = (pv[1] - p[1]) / h
+      const det = a * d - b * c
+      if (Math.abs(det) < 1e-9) break
+      u += (d * ex - b * ey) / det
+      v += (a * ey - c * ex) / det
+    }
+    return [u, v]
+  }
+}
+function unframesOf(F: Figure, s: Side, k: 1 | -1, frames: Record<CreatorArea, Mapper>, T: Trunk): Record<CreatorArea, Unmapper> {
   const L = F.limbs
   const across = (x: number, half: number) => (x - 100) / (k * (half || 1))
   const along = (y: number, a: number, b: number) => (y - a) / ((b - a) || 1)
-  return {
+  const straight: Record<CreatorArea, Unmapper> = {
     head: (x, y) => [across(x, F.head.half), along(y, F.head.top, F.head.chin)],
     neck: (x, y) => [across(x, F.neck.half), along(y, F.neck.top, F.neck.base)],
     torso: (x, y) => [across(x, torsoWidth(F, y)), along(y, F.neck.base, F.crotch)],
@@ -99,6 +155,12 @@ function unframesOf(F: Figure, s: Side, k: 1 | -1): Record<CreatorArea, Unmapper
     shin: unsegment(s.knee, s.ankle, L.shin.widths, k),
     foot: unsegment(s.ankle, s.toe, L.foot.widths, k),
   }
+  const out = {} as Record<CreatorArea, Unmapper>
+  for (const area of Object.keys(straight) as CreatorArea[]) {
+    const limb = area !== 'head' && area !== 'neck' && area !== 'torso'
+    out[area] = limb || T.moved ? back(frames[area], straight[area]) : straight[area]
+  }
+  return out
 }
 
 // Where a landmark is on one side, with the expression's move (keyed by the landmark, or by it and the side: "mouthCorner.L").
@@ -118,6 +180,9 @@ function moveOf(moves: Record<string, [number, number]>, id: string, k: 1 | -1):
 export interface Layout {
   figure: Figure
   skeleton: Skeleton
+  // How the pose moves the trunk, and the limbs it brings in front of the body.
+  trunk: Trunk
+  front: NonNullable<CreatorPose['front']>
   frame: (area: CreatorArea, k: 1 | -1) => Mapper
   // The other way: a place on the figure in an area's frame on one side (the admin's editor draws with it).
   unframe: (area: CreatorArea, k: 1 | -1) => (x: number, y: number) => Pt
@@ -127,13 +192,16 @@ export interface Layout {
 }
 export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' | 'pose' | 'expression'>): Layout {
   const F = figureOf(lib.body, look.body)
-  const sk = skeletonOf(F, lib.poses.find(p => p.id === look.pose))
+  const pose = lib.poses.find(p => p.id === look.pose)
+  const T = trunkOf(F, pose)
+  const sk = skeletonOf(F, pose, T)
   const moves = lib.expressions.find(e => e.id === look.expression)?.moves ?? {}
-  const sides = { 1: framesOf(F, sk.R, 1), [-1]: framesOf(F, sk.L, -1) } as Record<1 | -1, Record<CreatorArea, Mapper>>
+  const sides = { 1: framesOf(F, sk.R, 1, T), [-1]: framesOf(F, sk.L, -1, T) } as Record<1 | -1, Record<CreatorArea, Mapper>>
+  const tiltSin = Math.sin((T.headTilt * Math.PI) / 180), tiltCos = Math.cos((T.headTilt * Math.PI) / 180)
   return {
-    figure: F, skeleton: sk,
+    figure: F, skeleton: sk, trunk: T, front: pose?.front ?? {},
     frame: (area, k) => sides[k][area],
-    unframe: (area, k) => unframesOf(F, k === 1 ? sk.R : sk.L, k)[area],
+    unframe: (area, k) => unframesOf(F, k === 1 ? sk.R : sk.L, k, sides[k], T)[area],
     landmark: (id, k) => landmarkAt(F, moves, id, k),
     place: (p, pin, area, k) => {
       const fr = sides[k]
@@ -148,7 +216,9 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
           du += w * m[0] * s
           dv += w * m[1]
         }
-        return [at[0] + k * du * F.head.half, at[1] + dv * (F.head.chin - F.head.top)]
+        // (The move is in the head's frame, so it tilts with the head.)
+        const mx = k * du * F.head.half, my = dv * (F.head.chin - F.head.top)
+        return [at[0] + mx * tiltCos - my * tiltSin, at[1] + mx * tiltSin + my * tiltCos]
       }
       if (pin && 'landmark' in pin) {
         const lm = landmarkAt(F, moves, pin.landmark, k)
@@ -158,6 +228,38 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
       return fr[area](p[0], p[1])
     },
   }
+}
+
+// The layer a shape is drawn at. An arm lies beside the body: whatever is on the upper arm and the forearm (the arm, a sleeve over it, a cuff over that) keeps its
+// own order but is drawn behind the torso, so the chest's side is in front of the arm and never the other way. Only the shoulder's muscle lies over the end of the
+// chest: the outer top of the upper arm (`SHOULDER`) is drawn a second time at the layer the library gives it. A pose that brings a limb in front of the body
+// lifts all of it (the hand and the foot too) over everything else. A hand stays where the library puts it.
+const BESIDE = 4, BESIDE_STEP = 0.045, IN_FRONT = 100
+// The shoulder's muscle, in the upper arm's frame: what is on the outer side of the line from inside the top of the arm (`inU` across, at the joint) down to its
+// outer edge at `toV` along it: a wedge that ends about halfway down the outside of the arm. (`z`: the layer of the arm itself in the starter set.)
+export const SHOULDER = { inU: -0.45, toV: 0.52, z: 12 }
+export function layerOf(z: number, area: CreatorArea, k: 1 | -1, front: NonNullable<CreatorPose['front']>): number {
+  const S = k === 1 ? 'R' : 'L'
+  if (area === 'upperArm' || area === 'foreArm') return front[`arm${S}`] ? IN_FRONT + z : BESIDE + Math.max(0, Math.min(100, z)) * BESIDE_STEP
+  if (area === 'hand') return front[`arm${S}`] ? IN_FRONT + z : z
+  if (area === 'thigh' || area === 'shin' || area === 'foot') return front[`leg${S}`] ? IN_FRONT + z : z
+  return z
+}
+
+// Which of a part's side-only shapes an instance draws. The light comes from the upper left, so a shadow keeps to the side away from it: on the head, the neck and
+// the torso that is the right of the picture, so the right instance draws the R shapes and the left the L ones. On a limb it depends on which way the limb points:
+// hanging, a right limb's outer side is away from the light (its R shapes) and a left limb's inner side (its L shapes); raised, it is the side underneath, whichever
+// that is. So an arm held out is shaded underneath, not on top.
+const LIMB_ENDS: Partial<Record<CreatorArea, [keyof Side, keyof Side]>> = {
+  upperArm: ['shoulder', 'elbow'], foreArm: ['elbow', 'wrist'], hand: ['wrist', 'fingertips'], thigh: ['hip', 'knee'], shin: ['knee', 'ankle'], foot: ['ankle', 'toe'],
+}
+export function shadowSide(area: CreatorArea, k: 1 | -1, s: Side): 'R' | 'L' {
+  const ends = LIMB_ENDS[area]
+  if (!ends) return k === 1 ? 'R' : 'L'
+  const a = s[ends[0]], b = s[ends[1]]
+  // The limb's outer side faces (k * dy, -k * dx); the light is up and to the left.
+  const lit = k * (b[1] - a[1]) * -0.6 + -k * (b[0] - a[0]) * -0.8
+  return lit > 0 ? 'L' : 'R'
 }
 
 export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
@@ -175,12 +277,22 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
         return p[2] ? [at[0], at[1], 1] : at
       }
       for (const shape of part.shapes) {
-        if (shape.points.length < 3 || (shape.side && shape.side !== (k === 1 ? 'R' : 'L'))) continue
-        const pts = shape.points.map((p, i) => place(p, shape.pins?.[String(i)], shape.area ?? part.area))
+        const area = shape.area ?? part.area
+        if (shape.points.length < 3 || (shape.side && shape.side !== shadowSide(area, k, k === 1 ? sk.R : sk.L))) continue
+        const pts = shape.points.map((p, i) => place(p, shape.pins?.[String(i)], area))
         // A shape in the part's own slot takes the part's own colour when the look gives it one (a garment's); a shape in another slot (a buckle's metal) keeps that slot's.
         const own = !shape.slot || shape.slot === part.slot ? look.partColours?.[part.id] : undefined
         const colour = own ?? colourOf(lib, look, shape.slot ?? part.slot)
-        drawn.push({ d: outline(pts), fill: shape.tone === 'shadow' ? shade(colour) : colour, z: shape.z ?? part.z, part: part.id, tone: shape.tone, order: order++ })
+        const fill = shape.tone === 'shadow' ? shade(colour) : colour, z = shape.z ?? part.z
+        drawn.push({ d: outline(pts), fill, z: layerOf(z, area, k, layout.front), part: part.id, tone: shape.tone, order: order++ })
+        if (area === 'upperArm' && !layout.front[k === 1 ? 'armR' : 'armL']) {
+          // (What is higher on the arm is cut a little further in, so its edge covers the edge of what is under it and no hairline of the skin shows at the cut.)
+          const arm = layout.frame('upperArm', k), a = arm(SHOULDER.inU, 0), b = arm(1, SHOULDER.toV), keep = arm(2, 0)
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len
+          const off = Math.max(0, Math.min(4, (z - SHOULDER.z) * 1.5)) * (nx * (keep[0] - a[0]) + ny * (keep[1] - a[1]) > 0 ? -1 : 1)
+          const cap = cutBy(outlinePoints(pts), [a[0] + nx * off, a[1] + ny * off], [b[0] + nx * off, b[1] + ny * off], keep)
+          if (cap) drawn.push({ d: cap, fill, z, part: part.id, tone: shape.tone, shoulder: true, order: order++ })
+        }
       }
     }
   }
@@ -190,7 +302,8 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   return {
     shapes: drawn.map(({ order: _o, ...s }) => s),
     box: Number.isFinite(x0) ? { x: x0 - 4, y: y0 - 4, w: x1 - x0 + 8, h: y1 - y0 + 8 } : { x: 0, y: 0, w: 200, h: 200 },
-    portrait: { x: 100 - side / 2, y: F.head.top - H * 0.18, w: side, h: side },
+    // (The portrait stays on the head when a pose moves it.)
+    portrait: (() => { const c = layout.trunk.head([100, F.head.top + H * 0.5]); return { x: c[0] - side / 2, y: c[1] - H * 0.68, w: side, h: side } })(),
     figure: F, skeleton: sk,
   }
 }

@@ -83,7 +83,7 @@ export function reachBone(pose: CreatorPose, bone: Bone, side: BoneSide, reach: 
 }
 
 // Standing again: every bone as it hangs.
-export const standing = (pose: CreatorPose): CreatorPose => ({ ...pose, angles: {}, reach: {} })
+export const standing = (pose: CreatorPose): CreatorPose => ({ ...pose, angles: {}, reach: {}, torso: {}, front: {} })
 
 // What a pose moves from standing, in words: "Both upper arms, the right forearm" (the right and the left as the picture shows them). A bone is moved when its own
 // bend differs from standing (one that only turns with the bone above it is not), or it looks shorter or longer.

@@ -198,3 +198,28 @@ def test_the_admin_draft_of_poses_and_expressions_is_published_by_kind(client: T
     assert editor["draft"] == EMPTY_LAYER
     writers = client.get("/api/character-library").json()
     assert [e["id"] for e in writers["expressions"]][-1] == "smirk"
+
+
+def test_a_pose_moves_the_trunk_and_brings_limbs_in_front(client: TestClient) -> None:
+    """FG1: a pose keeps the trunk's moves it knows, each within its range, and the limbs it names; a pose from before has neither."""
+    seed = character_library_store.seed_library()
+    assert seed.seedVersion >= 6
+    assert {p.id for p in seed.poses if p.front == {"armR": True, "armL": True}} == {"sitting", "crossed"}
+    assert next(p for p in seed.poses if p.id == "standing").torso == {}
+    draft = client.put("/api/character-library/draft", json={"poses": [{
+        "id": "onefoot", "name": "Weight on one foot", "angles": {"hipR": 11},
+        "torso": {"hips": 6, "shoulders": -5, "shift": -400, "lean": 0, "spin": 3, "head": "left"},
+        "front": {"armR": True, "armL": False, "tail": True, "legL": 1},
+    }]}).json()
+    pose = draft["poses"][0]
+    assert pose["torso"] == {"hips": 6.0, "shoulders": -5.0, "shift": -60.0}
+    assert pose["front"] == {"armR": True}
+
+
+def test_a_limb_keeps_its_two_sides_widths() -> None:
+    """FG1: a limb's two sides can have their own half widths; without them both are the limb's own."""
+    body = character_library_store.seed_library().body
+    fore = body.limbs["foreArm"].widths
+    assert any(w.outer is not None and w.inner is not None and w.outer != w.inner for w in fore)
+    hand = body.limbs["hand"].widths
+    assert all(w.outer is None and w.inner is None for w in hand)
