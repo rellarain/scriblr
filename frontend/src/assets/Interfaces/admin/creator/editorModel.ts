@@ -1,6 +1,6 @@
 import type { CharacterLibrary, CreatorArea, CreatorCategory, CreatorLayer, CreatorLook, CreatorPart, CreatorSlot, LibraryPick } from '../../../../api/types'
 import { AVERAGE_BODY } from '../../writer/characters/creator/figure'
-import { BODY_PRESETS, choose, defaultLook } from '../../writer/characters/creator/look'
+import { BODY_PRESETS, choose, defaultLook, presetBody } from '../../writer/characters/creator/look'
 
 // The admin's editor of the character creator's library (AUI > Designer, C4): the pure part. The library as published, with the draft (the admin's changes not
 // published yet) over it; the tree of the library; the names of the layers, the colour slots and the areas; and the looks the stage, the fit check and the
@@ -177,12 +177,12 @@ export function copyOf(library: CharacterLibrary, part: CreatorPart): CreatorPar
 export interface PreviewBody { id: string; name: string; body: CreatorLook['body'] }
 export const PREVIEW_BODIES: PreviewBody[] = [
   { id: 'average', name: 'Average', body: { ...AVERAGE_BODY } },
-  ...BODY_PRESETS.filter(p => p.id !== 'average').map(p => ({ id: p.id, name: p.name, body: { ...AVERAGE_BODY, ...p.body } })),
+  ...BODY_PRESETS.map(p => ({ id: p.id, name: p.name, body: { ...AVERAGE_BODY, ...presetBody(p, AVERAGE_BODY) } })),
   { id: 'child', name: 'Child', body: { ...AVERAGE_BODY, age: 'child' } },
   { id: 'elderly', name: 'Elderly', body: { ...AVERAGE_BODY, age: 'elderly' } },
 ]
-// The fit check: the part on a slim, a heavy and a child's body.
-export const FITS: PreviewBody[] = ['slim', 'heavy', 'child'].map(id => PREVIEW_BODIES.find(b => b.id === id) as PreviewBody)
+// The fit check: the part on a slight, a heavy and a child's body.
+export const FITS: PreviewBody[] = ['slight', 'heavy', 'child'].map(id => PREVIEW_BODIES.find(b => b.id === id) as PreviewBody)
 
 // The face categories a bare base body leaves out (the first head shape stays: the base body has a head).
 const FACE: CreatorCategory[] = ['ears', 'eyes', 'brows', 'nose', 'mouth']

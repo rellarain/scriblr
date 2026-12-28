@@ -598,13 +598,27 @@ def _hex_or_none(value: Any) -> Optional[str]:
     return value.lower() if isinstance(value, str) and _HEX.match(value) else None
 
 
+# Where a body carries its weight, and its stature (FG2).
+CREATOR_SITS = ("even", "middle", "hips", "chestHips", "top")
+CREATOR_STATURES = ("average", "shortLimbed", "small")
+
+
 class CreatorBodySliders(BaseModel):
-    """The writer's sliders: height, build and chest from -1 to 1, an age of the list, and each width from 0.7 to 1.3 of the average."""
+    """The writer's sliders: height, build and chest from -1 to 1, an age of the list, and each width from 0.7 to 1.3 of the average. FG2 adds the body's real
+    lines: its height in centimetres and its weight from -1 to 2 (a look from before has neither: its `height` and `build` are read in their place), where the
+    weight sits, the muscle from 0 to 1, the legs for the height, how far along a pregnancy is, and the stature."""
 
     height: float = 0.0
     build: float = 0.0
     chest: float = 0.0
     age: str = "adult"
+    cm: Optional[float] = None
+    weight: Optional[float] = None
+    sits: str = "even"
+    muscle: float = 0.0
+    legs: float = 1.0
+    pregnant: float = 0.0
+    stature: str = "average"
     neck: float = 1.0
     shoulders: float = 1.0
     waist: float = 1.0
@@ -626,6 +640,36 @@ class CreatorBodySliders(BaseModel):
     @classmethod
     def _age(cls, value: Any) -> Any:
         return value if value in CREATOR_AGES else "adult"
+
+    @field_validator("cm", mode="before")
+    @classmethod
+    def _cm(cls, value: Any) -> Any:
+        return None if value is None or isinstance(value, bool) or not isinstance(value, (int, float)) else _num(value, 170.0, 40, 260)
+
+    @field_validator("weight", mode="before")
+    @classmethod
+    def _weight(cls, value: Any) -> Any:
+        return None if value is None or isinstance(value, bool) or not isinstance(value, (int, float)) else _num(value, 0.0, -1, 2)
+
+    @field_validator("sits", mode="before")
+    @classmethod
+    def _sits(cls, value: Any) -> Any:
+        return value if value in CREATOR_SITS else "even"
+
+    @field_validator("stature", mode="before")
+    @classmethod
+    def _stature(cls, value: Any) -> Any:
+        return value if value in CREATOR_STATURES else "average"
+
+    @field_validator("muscle", "pregnant", mode="before")
+    @classmethod
+    def _share(cls, value: Any) -> Any:
+        return _num(value, 0.0, 0, 1)
+
+    @field_validator("legs", mode="before")
+    @classmethod
+    def _legs(cls, value: Any) -> Any:
+        return _num(value, 1.0, 0.9, 1.1)
 
 
 class CreatorLook(BaseModel):

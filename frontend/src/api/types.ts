@@ -1104,9 +1104,19 @@ export interface LibraryEditor { library: CharacterLibrary; kinds?: ItemKind[]; 
 export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[]; kinds?: boolean }
 // A character's look from the creator: the sliders, the part chosen in each category (several for accessories and marks; an empty list is none, a category left out its
 // default), the colour of each slot and a colour of their own for some parts (a garment's), the card's tile, the pose and the expression.
+// Where a body carries its weight (FG2).
+export const CREATOR_SITS = ['even', 'middle', 'hips', 'chestHips', 'top'] as const
+export type CreatorSits = typeof CREATOR_SITS[number]
+// Short stature, drawn as an adult: short-limbed, or small in every measure.
+export const CREATOR_STATURES = ['average', 'shortLimbed', 'small'] as const
+export type CreatorStature = typeof CREATOR_STATURES[number]
 export interface CreatorBodySliders {
-  // -1 to 1: shorter to taller, slighter to heavier; flatter to fuller (-1 to 1).
+  // -1 to 1: shorter to taller, slighter to heavier; flatter to fuller (-1 to 1). (`height` and `build` are a look's from before FG2: `cm` and `weight` take their
+  // place when they are there.)
   height: number; build: number; chest: number
+  // FG2, the body's real lines: its height in centimetres; its weight from -1 (very slight) to 2 (very heavy) and where it sits; its muscle from 0 to 1; its legs
+  // for its height (0.9 to 1.1); how far along a pregnancy is (0 to 1); and its stature.
+  cm?: number | null; weight?: number | null; sits?: CreatorSits; muscle?: number; legs?: number; pregnant?: number; stature?: CreatorStature
   // An age of the list (adult when none).
   age: string
   // 0.7 to 1.3 of the average.

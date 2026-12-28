@@ -223,3 +223,17 @@ def test_a_limb_keeps_its_two_sides_widths() -> None:
     assert any(w.outer is not None and w.inner is not None and w.outer != w.inner for w in fore)
     hand = body.limbs["hand"].widths
     assert all(w.outer is None and w.inner is None for w in hand)
+
+
+def test_a_looks_body_keeps_its_real_lines() -> None:
+    """FG2: a look's body has its height in centimetres, its weight and where it sits, its muscle, its legs, a pregnancy and its stature, each within its range;
+    a look from before has none of them and is read as it was."""
+    from app.storage.character_library_schema import CreatorBodySliders
+
+    before = CreatorBodySliders.model_validate({"height": 0.4, "build": 0.8, "age": "older"})
+    assert before.cm is None and before.weight is None and before.sits == "even" and before.muscle == 0 and before.legs == 1 and before.stature == "average"
+    body = CreatorBodySliders.model_validate({"cm": 183, "weight": 1.9, "sits": "chestHips", "muscle": 0.3, "legs": 1.03, "pregnant": 0.5, "stature": "shortLimbed"})
+    assert (body.cm, body.weight, body.sits, body.muscle, body.legs, body.pregnant, body.stature) == (183, 1.9, "chestHips", 0.3, 1.03, 0.5, "shortLimbed")
+    odd = CreatorBodySliders.model_validate({"cm": 900, "weight": 7, "sits": "elsewhere", "muscle": -2, "legs": 3, "pregnant": "yes", "stature": "giant"})
+    assert (odd.cm, odd.weight, odd.sits, odd.muscle, odd.legs, odd.pregnant, odd.stature) == (260, 2, "even", 0, 1.1, 0, "average")
+    assert CreatorBodySliders.model_validate({"cm": "tall", "weight": True}).cm is None

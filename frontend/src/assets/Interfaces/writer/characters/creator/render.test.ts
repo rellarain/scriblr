@@ -29,22 +29,25 @@ const nums = (d: string) => { const n = d.match(/-?\d+(\.\d+)?/g)!.map(Number); 
 const near = (p: number[], x: number, y: number) => { expect(p[0]).toBeCloseTo(x, 1); expect(p[1]).toBeCloseTo(y, 1) }
 
 describe('the figure', () => {
-  it('keeps the head and stretches the body below the chin with the age and the height', () => {
+  it('keeps the head, and draws the average adult as the base body is (the bodies: bodies.test.ts)', () => {
     const adult = figureOf(BODY)
     expect(adult.head).toEqual(BODY.head)
-    expect(adult.below).toBe(650)
+    expect(adult.below).toBeCloseTo(650)
     expect(adult.crotch).toBeCloseTo(100 + 650 * 0.45)
+    expect(adult.torso.map(t => t.half)).toEqual([80, 50, 60])
+    // A look from before FG2: its height slider is half a head either way.
     expect(figureOf(BODY, { height: 1 }).below).toBeCloseTo(650 * 7 / 6.5)
     const child = figureOf(BODY, { age: 'child' })
-    expect(child.below).toBeCloseTo(650 * 4.9 / 6.5)
+    expect(child.below).toBeLessThan(adult.below)
     expect(child.torso[0].half).toBeLessThan(adult.torso[0].half)
   })
 
-  it('widens each width by its slider and the build', () => {
-    const wide = figureOf(BODY, { shoulders: 1.2, waist: 0.8, build: 1 })
-    expect(wide.torso.find(t => t.id === 'shoulders')!.half).toBeCloseTo(80 * 1.2 * 1.06)
-    expect(wide.torso.find(t => t.id === 'waist')!.half).toBeCloseTo(50 * 0.8 * 1.24)
-    expect(wide.shoulder[0]).toBeCloseTo(100 + 80 * 1.2 * 1.06 * 0.8)
+  it('widens the shoulders and the hips by their sliders (the frame), and a width by its own', () => {
+    const wide = figureOf(BODY, { shoulders: 1.2, waist: 0.8 })
+    expect(wide.torso.find(t => t.id === 'shoulders')!.half).toBeCloseTo(80 * 1.2)
+    // (The waist takes a little of the frame, and its own slider.)
+    expect(wide.torso.find(t => t.id === 'waist')!.half).toBeCloseTo(50 * 1.06 * 0.8)
+    expect(wide.shoulder[0]).toBeCloseTo(100 + 80 * 1.2 * 0.8)
   })
 
   it('eases between widths', () => {

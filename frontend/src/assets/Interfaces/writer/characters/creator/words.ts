@@ -3,8 +3,9 @@ import {
   AGE_WORDS, EXPRESSION_WORDS, FRONT_WORDS, HAIRLINE_WORDS, LENGTH_WORDS, STYLE_WORDS, TEXTURE_WORDS, article, cap, colourName, listed, lower, metalName,
   type AppearanceField, type AppearanceKey,
 } from '../describe'
+import { cmOf, heightRange, weightOf } from './figure'
 import { HAIRSTYLES } from './hairstyles'
-import { ageText, bodyOf, buildText, chestText, chosenIn, heightText, slotColour, widthText, WIDTHS, WIDTH_NAMES } from './look'
+import { ageText, bodyOf, chestText, chosenIn, heightText, slotColour, weightText, widthText, WIDTHS, WIDTH_NAMES } from './look'
 
 // A look in words: a first draft of the Appearance fields (`describeLook`), and what differs between two looks, as lines (`lookDiff`: "Hair: Shoulder curls > Short
 // crop"). Pure. The part names are the library's; the colours are named as an author would (`colourName`). No pronoun is guessed: the paragraph starts with the name.
@@ -33,8 +34,10 @@ const markWords = (name: string) => (/s$|feet$/.test(lower(name)) ? lower(name) 
 
 export function heightWords(look: CreatorLook): string {
   const b = bodyOf(look)
-  const cm = heightText(b).split(' · ')[0]
-  const tall = b.height > 0.6 ? 'Tall' : b.height > 0.2 ? 'A little taller than most' : b.height < -0.6 ? 'Short' : b.height < -0.2 ? 'A little shorter than most' : 'Of average height'
+  const cm = heightText(b).split(' (')[0]
+  // (How tall for its age: about a head's half either way is tall or short.)
+  const by = (cmOf(b) - heightRange(b).typical) / (heightRange(b).typical * 0.067)
+  const tall = by > 0.6 ? 'Tall' : by > 0.2 ? 'A little taller than most' : by < -0.6 ? 'Short' : by < -0.2 ? 'A little shorter than most' : 'Of average height'
   return `${tall}, about ${cm}`
 }
 
@@ -82,7 +85,8 @@ export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<App
     b.hips > 1.1 ? 'wide hips' : '', b.waist < 0.9 ? 'a narrow waist' : '',
     b.neck > 1.12 ? 'a thick neck' : b.neck < 0.88 ? 'a slender neck' : '',
   ].filter(Boolean)
-  const build = `${cap(lower(buildText(b.build)))} build${extras.length > 0 ? `, with ${listed(extras)}` : ''}`
+  const weight = weightText(weightOf(b)), strong = (b.muscle ?? 0) >= 0.45 ? ', muscular' : ''
+  const build = `${cap(lower(weight))} build${strong}${extras.length > 0 ? `, with ${listed(extras)}` : ''}`
   const marks = chosenIn(lib, look, 'marks').map(id => markWords(nameOf(lib, id)))
   const parts: Record<AppearanceKey, string> = {
     height: heightWords(look),
@@ -97,7 +101,7 @@ export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<App
     marks: marks.length > 0 ? cap(listed(marks)) : '',
   }
   const who = name.trim() ? `${name.trim()} is ${AGE_WORDS[b.age] ?? 'an adult'}` : cap(AGE_WORDS[b.age] ?? 'an adult')
-  const shape = [lower(buildText(b.build)) === 'average' ? '' : lower(buildText(b.build)), b.height > 0.2 || b.height < -0.2 ? lower(parts.height.split(',')[0]) : ''].filter(Boolean)
+  const shape = [lower(weight) === 'average' ? '' : lower(weight), /average/.test(parts.height) ? '' : lower(parts.height.split(',')[0])].filter(Boolean)
   const first1 = `${who}${shape.length > 0 ? `, ${shape.join(' and ')}` : ''}, with ${lower(parts.skin.split(',')[0])}, ${lower(eyes)} and ${lower(parts.hair.split(';')[0])}.`
   const appearance = [first1, parts.style ? `${parts.style}.` : '', parts.marks ? `${parts.marks}.` : ''].filter(Boolean).join(' ')
   return { appearance, ...parts }
@@ -118,8 +122,8 @@ export function lookDiff(lib: Lib, a: CreatorLook, b: CreatorLook): string[] {
   const lines: string[] = []
   const x = bodyOf(a), y = bodyOf(b)
   if (x.age !== y.age) lines.push(`Age: ${ageText(x.age)} > ${ageText(y.age)}`)
-  if (Math.abs(x.height - y.height) >= 0.1 || x.age !== y.age && heightText(x) !== heightText(y)) lines.push(`Height: ${heightText(x)} > ${heightText(y)}`)
-  if (Math.abs(x.build - y.build) >= 0.1) lines.push(`Build: ${buildText(x.build)} > ${buildText(y.build)}`)
+  if (heightText(x) !== heightText(y)) lines.push(`Height: ${heightText(x)} > ${heightText(y)}`)
+  if (Math.abs(weightOf(x) - weightOf(y)) >= 0.1) lines.push(`Build: ${weightText(weightOf(x))} > ${weightText(weightOf(y))}`)
   for (const k of WIDTHS) if (Math.abs(x[k] - y[k]) >= 0.05) lines.push(`${WIDTH_NAMES[k]}: ${widthText(x[k])} > ${widthText(y[k])}`)
   if (Math.abs(x.chest - y.chest) >= 0.1) lines.push(`Chest: ${chestText(x.chest)} > ${chestText(y.chest)}`)
   for (const [cat, label] of CATEGORY_LABELS) {

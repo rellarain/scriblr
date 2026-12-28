@@ -52,7 +52,7 @@ describe('a look in words', () => {
     const broad: CreatorLook = { ...defaultLook(), body: { ...defaultLook().body, shoulders: 1.2, neck: 1.2, build: 0.4 } }
     expect(describeLook(lib, broad).build).toBe('Solid build, with wide shoulders and a thick neck')
     expect(heightWords({ ...defaultLook(), body: { ...defaultLook().body, height: 1 } })).toBe('Tall, about 182 cm')
-    expect(heightWords({ ...defaultLook(), body: { ...defaultLook().body, height: -1 } })).toBe('Short, about 158 cm')
+    expect(heightWords({ ...defaultLook(), body: { ...defaultLook().body, height: -1 } })).toBe('Short, about 159 cm')
   })
 })
 

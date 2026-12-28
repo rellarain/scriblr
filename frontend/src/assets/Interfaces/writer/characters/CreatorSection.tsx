@@ -7,12 +7,12 @@ import { useItemWorld } from '../items/useItemWorld'
 import { useStoredState } from '../storage'
 import { Colour, Slider } from './CharFields'
 import { CreatorArt } from './creator/CreatorArt'
-import { AGES } from './creator/figure'
+import { AGES, cmOf, heightRange, weightOf } from './creator/figure'
 import { describeLook } from './creator/words'
 import { useCharacterLibrary } from './creator/libraryStore'
 import {
-  BODY_PRESETS, DEFAULT_TILE, MULTI, OPTIONAL, TILES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, heightText, naturalLips,
-  partsIn, presetOf, rollLook, setColour, setPartColour, slotColour, swatchesOf, widthText, withPreset, withWorn,
+  BODY_PRESETS, DEFAULT_TILE, MULTI, OPTIONAL, TILES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, chestText, choose, chosenIn, clothesSwatches, heightText, naturalLips,
+  partsIn, presetOf, rollLook, setColour, setPartColour, slotColour, swatchesOf, weightText, widthText, withAge, withPreset, withWorn,
 } from './creator/look'
 import type { CreatorCrop } from './creator/render'
 import { tileCropOf, tileLook } from './creator/tiles'
@@ -212,17 +212,18 @@ function Tiles({ library, look, category, crop, onPick, none = OPTIONAL.includes
   )
 }
 
-// ---- Body: a preset to start from, the size (height, build, age), the widths and the chest ----
+// ---- Body: a body to start from, the size (height, weight, age), the widths and the chest ----
 function BodyTab({ library, look, change }: TabProps) {
   const b = bodyOf(look)
   const preset = presetOf(look)
   const tile = look.tile || DEFAULT_TILE
   const ageIndex = Math.max(0, AGES.findIndex(a => a.id === b.age))
+  const tall = heightRange(b)
   const setBody = (patch: Partial<typeof b>, group: string) => change(l => ({ ...l, body: { ...bodyOf(l), ...patch } }), group)
   const presetLooks = useMemo(() => BODY_PRESETS.map(p => ({ p, look: withPreset(look, p.id) })), [look])
   return (
     <>
-      <Sec title="Start from" note="Sets the build and the widths">
+      <Sec title="Start from" note="Sets the height, the weight, the frame and the chest">
         <div className="charTiles charTiles--tall" role="group" aria-label="Body to start from">
           {presetLooks.map(({ p, look: l }) => (
             <button key={p.id} type="button" className="charTile" aria-pressed={preset === p.id} onClick={() => change(x => withPreset(x, p.id))}>
@@ -233,10 +234,10 @@ function BodyTab({ library, look, change }: TabProps) {
         </div>
       </Sec>
       <Sec title="Size">
-        <Slider label="Height" value={b.height} min={-1} max={1} step={0.05} format={() => heightText(b)} onChange={v => setBody({ height: v }, 'creator.height')} />
-        <Slider label="Build" value={b.build} min={-1} max={1} step={0.05} format={buildText} onChange={v => setBody({ build: v }, 'creator.build')} />
-        <Slider label="Age" value={ageIndex} min={0} max={AGES.length - 1} step={1} format={i => ageText(AGES[i]?.id ?? 'adult')} onChange={i => setBody({ age: AGES[i]?.id ?? 'adult' }, 'creator.age')} />
-        <p className="charHint">Age moves through the ages from infant to elderly: the body's proportions follow (a child is fewer heads tall).</p>
+        <Slider label="Height" value={Math.round(cmOf(b))} min={tall.min} max={tall.max} step={1} format={v => heightText({ ...b, cm: v })} onChange={v => setBody({ cm: v }, 'creator.height')} />
+        <Slider label="Weight" value={weightOf(b)} min={-1} max={2} step={0.05} format={weightText} onChange={v => setBody({ weight: v }, 'creator.build')} />
+        <Slider label="Age" value={ageIndex} min={0} max={AGES.length - 1} step={1} format={i => ageText(AGES[i]?.id ?? 'adult')} onChange={i => setBody(withAge(b, AGES[i]?.id ?? 'adult'), 'creator.age')} />
+        <p className="charHint">A body's height is mostly in its legs, and its weight fills the face, the arms and the legs as well as the middle. Age moves from infant to elderly: a child has a child's own proportions, and an old body is shorter in the trunk and bent.</p>
       </Sec>
       <Sec
         title="Widths"

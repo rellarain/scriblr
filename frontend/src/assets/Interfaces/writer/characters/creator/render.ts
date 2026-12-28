@@ -90,6 +90,7 @@ export function limbFrames(joints: Pt[], widths: Width[][], k: 1 | -1): Mapper[]
 }
 // How far from a joint a limb's frame turns, as a share of the limb's half width at the joint.
 const TURN = 0.9
+const ease = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
 
 // The frames of the areas on one side (k: 1 the right, the side with x over 100; -1 the left, mirrored). The head, the neck and the torso follow the trunk as the
 // pose moves it: the neck runs from the head to the shoulders.
@@ -98,7 +99,12 @@ function framesOf(F: Figure, s: Side, k: 1 | -1, T: Trunk): Record<CreatorArea, 
   const arm = limbFrames([s.shoulder, s.elbow, s.wrist, s.fingertips], [L.upperArm.widths, L.foreArm.widths, L.hand.widths], k)
   const leg = limbFrames([s.hip, s.knee, s.ankle, s.toe], [L.thigh.widths, L.shin.widths, L.foot.widths], k)
   return {
-    head: (u, v) => T.head([100 + k * u * F.head.half, lerp(F.head.top, F.head.chin, v)]),
+    head: (u, v) => {
+      // Weight fills the face (FG2): the lower face is wider, most at the jaw, and the chin a little lower; everything on the head goes with it.
+      if (!F.jaw) return T.head([100 + k * u * F.head.half, lerp(F.head.top, F.head.chin, v)])
+      const full = ease((v - 0.42) / 0.44) * (1 - 0.45 * ease((v - 0.88) / 0.15))
+      return T.head([100 + k * u * F.head.half * (1 + F.jaw * 0.13 * full), lerp(F.head.top, F.head.chin, v + F.jaw * 0.028 * ease((v - 0.75) / 0.24))])
+    },
     neck: (u, v) => {
       const x = k * u * F.neck.half, y = lerp(F.neck.top, F.neck.base, v)
       if (!T.moved) return [100 + x, y]
@@ -158,7 +164,7 @@ function unframesOf(F: Figure, s: Side, k: 1 | -1, frames: Record<CreatorArea, M
   const out = {} as Record<CreatorArea, Unmapper>
   for (const area of Object.keys(straight) as CreatorArea[]) {
     const limb = area !== 'head' && area !== 'neck' && area !== 'torso'
-    out[area] = limb || T.moved ? back(frames[area], straight[area]) : straight[area]
+    out[area] = limb || T.moved || (area === 'head' && F.jaw > 0) ? back(frames[area], straight[area]) : straight[area]
   }
   return out
 }

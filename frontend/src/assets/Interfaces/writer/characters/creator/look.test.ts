@@ -4,7 +4,7 @@ import { AGES } from './figure'
 import { HAIRSTYLES } from './hairstyles'
 import {
   BODY_PRESETS, DEFAULT_TILE, OLD_PORTRAIT, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, defaultLook, hairOfPortrait, heightText, lookOfPortrait, presetOf,
-  readOldPortrait, rollLook, setColour, setPartColour, widthText, withPreset, withWorn,
+  readOldPortrait, rollLook, setColour, setPartColour, startingLook, weightText, widthText, withAge, withPreset, withWorn,
 } from './look'
 import { starterLibrary } from './starterSet'
 
@@ -74,21 +74,40 @@ describe('choosing a part', () => {
 })
 
 describe('the body', () => {
-  it('starts from a preset that sets the build and the widths and keeps the height, the age and the chest', () => {
-    const look: CreatorLook = { ...defaultLook(), body: { ...defaultLook().body, height: 0.4, age: 'older', chest: 0.5 } }
-    expect(presetOf(look)).toBe('average')
+  it('starts from one of fourteen bodies, none of them the default: it sets the height, the weight, the frame and the chest, and keeps the age', () => {
+    const look: CreatorLook = { ...defaultLook(), body: { ...defaultLook().body, age: 'older' } }
+    expect(BODY_PRESETS).toHaveLength(14)
+    expect(BODY_PRESETS.map(p => p.name)).toEqual(['Slight', 'Lean', 'Wiry', 'Athletic', 'Sturdy', 'Soft', 'Curvy', 'Full hips', 'Round middle', 'Broad top', 'Heavy', 'Very heavy', 'Stocky', 'Tall'])
+    expect(presetOf(defaultLook())).toBeNull()
     for (const p of BODY_PRESETS) {
       const next = withPreset(look, p.id)
       expect(presetOf(next)).toBe(p.id)
-      expect(bodyOf(next)).toMatchObject({ height: 0.4, age: 'older', chest: 0.5, ...p.body })
+      expect(bodyOf(next)).toMatchObject({ age: 'older', weight: p.weight, sits: p.sits ?? 'even', muscle: p.muscle ?? 0, shoulders: p.shoulders ?? 1, chest: p.chest ?? 0 })
     }
-    expect(presetOf({ ...look, body: { ...look.body, waist: 1.27 } })).toBeNull()
+    // Its height is an adult's; a child takes it as a share of its own.
+    expect(bodyOf(withPreset(defaultLook(), 'tall')).cm).toBe(194)
+    expect(bodyOf(withPreset(defaultLook(), 'slight')).cm).toBe(158)
+    const child = bodyOf(withPreset({ ...defaultLook(), body: { ...defaultLook().body, age: 'child' } }, 'tall')).cm!
+    expect(child).toBeGreaterThan(127)
+    expect(child).toBeLessThan(160)
+    const curvy = withPreset(look, 'curvy')
+    expect(presetOf({ ...curvy, body: { ...bodyOf(curvy), waist: 1.27 } })).toBeNull()
+    // A new character starts on any one of them.
+    expect(presetOf(startingLook(() => 0))).toBe('slight')
+    expect(presetOf(startingLook(() => 0.999))).toBe('tall')
+    expect(startingLook(() => 0.5).parts).toEqual(defaultLook().parts)
+    // Another age keeps how tall the body is for its age.
+    const tall = bodyOf(withPreset(defaultLook(), 'tall'))
+    expect(withAge(tall, 'child').cm).toBe(Math.round(127 * 194 / 170.25))
+    expect(withAge(tall, 'child').weight).toBe(tall.weight)
   })
 
   it('says the sliders in words', () => {
-    expect(heightText(bodyOf(defaultLook()))).toBe('170 cm · 5′7″')
-    expect(heightText({ ...bodyOf(defaultLook()), height: 1 })).toBe('182 cm · 6′0″')
-    expect(heightText({ ...bodyOf(defaultLook()), age: 'infant' })).toBe('70 cm · 2′4″')
+    expect(heightText(bodyOf(defaultLook()))).toBe('170 cm (5 ft 7 in)')
+    expect(heightText({ ...bodyOf(defaultLook()), height: 1 })).toBe('182 cm (6 ft 0 in)')
+    expect(heightText({ ...bodyOf(defaultLook()), cm: 158 })).toBe('158 cm (5 ft 2 in)')
+    expect(heightText({ ...bodyOf(defaultLook()), age: 'infant' })).toBe('70 cm (2 ft 4 in)')
+    expect([weightText(-1), weightText(-0.4), weightText(0), weightText(0.5), weightText(1), weightText(1.9)]).toEqual(['Very slight', 'Slim', 'Average', 'Solid', 'Heavy', 'Very heavy'])
     expect([buildText(-1), buildText(-0.4), buildText(0), buildText(0.4), buildText(1)]).toEqual(['Very slight', 'Slim', 'Average', 'Solid', 'Heavy'])
     expect([widthText(1), widthText(1.04), widthText(0.9)]).toEqual(['Average', '+4 %', '−10 %'])
     expect([chestText(-1), chestText(-0.3), chestText(0), chestText(0.3), chestText(0.6), chestText(1)]).toEqual(['Pecs', 'Light pecs', 'Flat', 'Small breasts', 'Breasts', 'Full breasts'])

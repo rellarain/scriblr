@@ -328,10 +328,13 @@ describe('the look: the character creator', () => {
     expect(look.partColours).toMatchObject({ 'top.turtleneck': '#2f4a5a' })
   })
 
-  it('Body: a preset sets the build and the widths, and many moves of a slider are one undo step', async () => {
+  it('Body: a starting body sets the weight and the frame, and many moves of a slider are one undo step', async () => {
     const { backend, user } = await open()
     const presets = within(screen.getByRole('group', { name: 'Body to start from' }))
-    expect(presets.getByRole('button', { name: 'Average' })).toHaveAttribute('aria-pressed', 'true')
+    // Fourteen bodies to start from, none of them the default.
+    expect(presets.getAllByRole('button')).toHaveLength(14)
+    expect(presets.queryByRole('button', { name: 'Average' })).toBeNull()
+    expect(presets.queryByRole('button', { pressed: true })).toBeNull()
     await user.click(presets.getByRole('button', { name: 'Curvy' }))
     expect(presets.getByRole('button', { name: 'Curvy' })).toHaveAttribute('aria-pressed', 'true')
     const hips = screen.getByRole('slider', { name: 'Hips' })
@@ -340,21 +343,24 @@ describe('the look: the character creator', () => {
     expect(presets.getByRole('button', { name: 'Curvy' })).toHaveAttribute('aria-pressed', 'false')
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).creatorLook?.body).toMatchObject({ hips: 1.25, waist: 0.92, build: 0.2 })
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ hips: 1.25, weight: 0.55, sits: 'chestHips', cm: 166 })
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(2))
-    expect(lastPut(backend).creatorLook?.body).toMatchObject({ hips: 1.18 })
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ hips: 1.08 })
   })
 
   it('Body: the sliders say what they are in words, and Reset puts the widths back', async () => {
     const { backend, user } = await open()
     const value = (name: string) => screen.getByRole('slider', { name }).closest('label')!.querySelector('.charValue')!.textContent
-    expect(value('Height')).toBe('170 cm · 5′7″')
+    expect(value('Height')).toBe('170 cm (5 ft 7 in)')
+    expect(value('Weight')).toBe('Average')
     expect(value('Age')).toBe('Adult')
     fireEvent.change(screen.getByRole('slider', { name: 'Age' }), { target: { value: '2' } })
     expect(value('Age')).toBe('Child')
-    expect(value('Height')).toBe('125 cm · 4′1″')
+    expect(value('Height')).toBe('127 cm (4 ft 2 in)')
+    fireEvent.change(screen.getByRole('slider', { name: 'Weight' }), { target: { value: '1.9' } })
+    expect(value('Weight')).toBe('Very heavy')
     fireEvent.change(screen.getByRole('slider', { name: 'Waist' }), { target: { value: '0.9' } })
     expect(value('Waist')).toBe('−10 %')
     await user.click(screen.getByRole('button', { name: 'Reset' }))

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter } from '../../../../api/charactersApi'
 import type { CharacterDoc, CharacterSummary, CreatorLook, LegacyLook, LegacyPortrait } from '../../../../api/types'
-import { defaultLook, lookOf } from './creator/look'
+import { lookOf, startingLook } from './creator/look'
 import { notifyCastChanged } from './castStore'
 import { buildCharacterFile, importCharacters, type CharacterChoice, type CharacterFile, type CharacterImportResult } from './charFile'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
@@ -101,7 +101,7 @@ export function useCharacters(projectId: string | null) {
     setNotice(undefined)
     try {
       await autosaveRef.current.flush()
-      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look, creatorLook: start?.creatorLook ?? defaultLook() })
+      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look, creatorLook: start?.creatorLook ?? startingLook() })
       setCast(list => [...list, summaryOf(d)])
       const mine = ++token.current
       const session = startSession(d)

@@ -61,7 +61,7 @@ describe('AUI > Designer > Parts (the character creator’s editor, C4)', () => 
     // Writers already have it as it is.
     expect((screen.getByRole('button', { name: 'Publish to writers' }) as HTMLButtonElement).disabled).toBe(true)
     // The fit on three bodies, and the tile writers see.
-    for (const body of ['slim', 'heavy', 'child']) expect(panel().getByRole('img', { name: `Blazer on a ${body} body` })).toBeTruthy()
+    for (const body of ['slight', 'heavy', 'child']) expect(panel().getByRole('img', { name: `Blazer on a ${body} body` })).toBeTruthy()
     expect(panel().getByRole('img', { name: 'Blazer, as writers see its tile' })).toBeTruthy()
     expect(panel().getByText(/writers’ Clothes and accessories tab/)).toBeTruthy()
     // The base body is grey (a token), the part in its own colours; widths and joints are shown.

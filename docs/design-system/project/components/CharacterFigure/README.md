@@ -13,7 +13,7 @@ Code: `writer/characters/creator/` (`render.ts` the renderer, `figure.ts` the bo
 ## How it draws
 
 - **One base body** (the average adult standing, measured from the portrait builder's adult with the C1 prototype's proportions): the head's frame (it never stretches), the body below the chin, widths down the torso (shoulders, chest, bust, ribs, waist, belly, hips, crotch) and along each limb, the shoulder and hip joints, and the face's landmarks.
-- **The sliders** stretch it: the age (the body below the chin is as many heads tall as the age says, and narrower for a child), the height (half a head either way), the build (each width by its own share) and the widths (neck, shoulders, waist, hips, thighs, calves, 0.7 to 1.3), and the chest.
+- **A look's body** makes it another body (see The bodies): its height, its weight and where it sits, its muscle, its frame, its age, its chest, and the widths (neck, waist, thighs, calves, 0.7 to 1.3).
 - **A pose** swings each segment from hanging down (shoulder, elbow, wrist, hip, knee, ankle, each side), with a reach for one that comes toward the viewer; it can also move the trunk and bring a limb in front of the body (see Limbs, the trunk and layers). **An expression** moves face landmarks.
 - **Parts** are shapes in a body area's frame (the head, the neck, the torso, or a limb segment from joint to joint): across (*u*, 1 its edge) and along (*v*). So a part follows the body when it stretches or moves. A shape may name its own area: a garment is one part with shapes on the torso, the arms and the legs. A paired part is drawn on both sides; a shape can be kept to the right or the left side (a shadow). A point can be **pinned** to another area (the torso's neck points to the neck, so the shoulders slider never moves them) or to a **landmark** (moved by the expression). Shapes are layered by `z`; a limb's shadows lie a half layer over its bases so the next segment's round end never covers them.
 - **A look with no part named** in a category draws the bare body and the first head shape, ears, eyes, brows, nose and mouth (a whole face); an empty list is a choice of none (no brows). Hair, facial hair and marks are drawn only when named.
@@ -33,6 +33,21 @@ The first round of characters, maps and items (`docs/requirements/characters-map
 - **Marks where one mass passes in front of another**: under the kneecap, and where the shoulder's muscle runs into the outside of the arm.
 
 The Designer's Poses tab does not set a pose's trunk or its limbs in front yet (FG5); a pose keeps them when it is edited there.
+
+## The bodies (FG2, 2026-12-28)
+
+One Build slider drew every body as the thin adult made a little wider. A body now varies along its real lines (`figureOf` in `figure.ts`):
+
+- **Height** is in centimetres (`cm`), and mostly in the legs: the head keeps its size, so a tall body is more heads tall; the trunk grows about a third as much as the body, and the bones are a little broader, less than in step. A figure knows its height and how many centimetres one of its units is (`cm`, `unit`), so figures side by side stand at their true heights.
+- **Weight** (`weight`, from -1 very slight to 2 very heavy) fills the face, the neck, the upper arms and the thighs as well as the middle, and **sits** where the body carries it (`sits`: evenly, the middle, the hips, the chest and hips, up top); a very heavy body is heavy everywhere. The thighs do not pass through each other, and the arms hang far enough out to lie beside the body (`hang`): a pose set on the average body is carried out by as much where a limb hangs.
+- **Muscle** (`muscle`) is its own line: the shoulders, the chest and the limbs, little at the waist. **The frame** is the shoulders' and the hips' breadth (their sliders). **The legs** can be longer or shorter for the height (`legs`).
+- **Age**: a child has a child's own proportions at each age (an infant, a toddler, a child and a teen each have their height, their head's size, their legs' share of the height and their own widths: short legs, a long trunk with no waist, narrow shoulders); an old body is shorter in the trunk and bent (the head lower on narrower shoulders), its weight in the middle and its limbs thinner.
+- **Short stature** (`stature`) is drawn as an adult: short-limbed (the trunk and the head of nearly full size, the limbs short, the upper arm and the thigh most), or small in every measure. **A pregnancy** (`pregnant`) is carried in front: the belly and the waist full.
+- **A look from before** has none of these and is read as the new body: its build as a weight, its height slider as the centimetres it drew (half a head either way), its widths as they were.
+
+**Fourteen bodies to start from** (`BODY_PRESETS` in `look.ts`): Slight, Lean, Wiry, Athletic, Sturdy, Soft, Curvy, Full hips, Round middle, Broad top, Heavy, Very heavy, Stocky, Tall. None is the default: a new character starts on any one of them.
+
+Where the weight sits, the muscle, the legs, a pregnancy and the stature have no control in the Look yet (FG6): the starting bodies set the first three.
 
 ## The starter set's face, hair and poses (C2b)
 

@@ -1,5 +1,5 @@
 import type { CharacterLibrary, CreatorBodySliders, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot, LegacyPortrait } from '../../../../../api/types'
-import { AGES, AVERAGE_BODY } from './figure'
+import { AGES, AVERAGE_BODY, cmOf, heightRange, weightOf } from './figure'
 import { clamp, naturalLips } from './geometry'
 import { HAIRSTYLES } from './hairstyles'
 
@@ -70,14 +70,34 @@ export function choose(look: CreatorLook, category: CreatorCategory, id: string 
 }
 
 // ---- the body ----
-export const BODY_PRESETS: Array<{ id: string; name: string; body: Omit<CreatorBodySliders, 'height' | 'age' | 'chest'> }> = [
-  { id: 'slim', name: 'Slim', body: { build: -0.6, neck: 0.95, shoulders: 0.95, waist: 0.92, hips: 0.95, thighs: 0.92, calves: 0.95 } },
-  { id: 'average', name: 'Average', body: { build: 0, neck: 1, shoulders: 1, waist: 1, hips: 1, thighs: 1, calves: 1 } },
-  { id: 'athletic', name: 'Athletic', body: { build: 0.1, neck: 1.08, shoulders: 1.12, waist: 0.95, hips: 0.98, thighs: 1.06, calves: 1.06 } },
-  { id: 'curvy', name: 'Curvy', body: { build: 0.2, neck: 1, shoulders: 0.98, waist: 0.92, hips: 1.18, thighs: 1.12, calves: 1.02 } },
-  { id: 'heavy', name: 'Heavy', body: { build: 0.8, neck: 1.1, shoulders: 1.05, waist: 1.1, hips: 1.08, thighs: 1.05, calves: 1.05 } },
-  { id: 'broad', name: 'Broad', body: { build: 0.3, neck: 1.15, shoulders: 1.2, waist: 1.05, hips: 1, thighs: 1.05, calves: 1.05 } },
+// The bodies to start from (FG2): fourteen, along the lines a body really varies by: its height (an adult's, in centimetres), its weight and where it sits, its
+// muscle, its frame (the shoulders' and the hips' breadth), its chest and its legs for its height. None is the default: a new character starts on any one of them.
+export interface BodyPreset { id: string; name: string; cm: number; weight: number; sits?: CreatorBodySliders['sits']; muscle?: number; shoulders?: number; hips?: number; chest?: number; legs?: number }
+export const BODY_PRESETS: BodyPreset[] = [
+  { id: 'slight', name: 'Slight', cm: 158, weight: -0.7, shoulders: 0.94, hips: 0.95 },
+  { id: 'lean', name: 'Lean', cm: 178, weight: -0.5, muscle: 0.15 },
+  { id: 'wiry', name: 'Wiry', cm: 170, weight: -0.35, muscle: 0.45 },
+  { id: 'athletic', name: 'Athletic', cm: 180, weight: -0.1, muscle: 0.8, shoulders: 1.1, hips: 0.95 },
+  { id: 'sturdy', name: 'Sturdy', cm: 172, weight: 0.35, muscle: 0.5, shoulders: 1.08, hips: 1.04 },
+  { id: 'soft', name: 'Soft', cm: 165, weight: 0.45, chest: 0.4 },
+  { id: 'curvy', name: 'Curvy', cm: 166, weight: 0.55, sits: 'chestHips', chest: 0.8, shoulders: 0.97, hips: 1.08 },
+  { id: 'fullHips', name: 'Full hips', cm: 163, weight: 0.6, sits: 'hips', shoulders: 0.93, hips: 1.1, chest: 0.3 },
+  { id: 'roundMiddle', name: 'Round middle', cm: 172, weight: 0.9, sits: 'middle' },
+  { id: 'broadTop', name: 'Broad top', cm: 183, weight: 0.6, sits: 'top', shoulders: 1.1, muscle: 0.3 },
+  { id: 'heavy', name: 'Heavy', cm: 175, weight: 1.25, chest: 0.3 },
+  { id: 'veryHeavy', name: 'Very heavy', cm: 168, weight: 1.9, sits: 'middle', chest: 0.5 },
+  { id: 'stocky', name: 'Stocky', cm: 160, weight: 0.5, muscle: 0.6, shoulders: 1.1, hips: 1.05, legs: 0.96 },
+  { id: 'tall', name: 'Tall', cm: 194, weight: -0.15, legs: 1.03 },
 ]
+// What a starting body sets, whole: everything of the body but its age, its stature and a pregnancy. Its height is an adult's: a child, or a body of short stature,
+// takes it as a share of its own.
+export function presetBody(p: BodyPreset, at: Pick<CreatorBodySliders, 'age' | 'stature'>): Partial<CreatorBodySliders> {
+  const { min, max, typical } = heightRange(at)
+  return {
+    cm: Math.round(clamp(typical * (p.cm / 170), min, max)), weight: p.weight, sits: p.sits ?? 'even', muscle: p.muscle ?? 0, legs: p.legs ?? 1,
+    shoulders: p.shoulders ?? 1, hips: p.hips ?? 1, chest: p.chest ?? 0, neck: 1, waist: 1, thighs: 1, calves: 1,
+  }
+}
 export const WIDTHS = ['neck', 'shoulders', 'waist', 'hips', 'thighs', 'calves'] as const
 export type WidthKey = typeof WIDTHS[number]
 export const WIDTH_NAMES: Record<WidthKey, string> = { neck: 'Neck', shoulders: 'Shoulders', waist: 'Waist', hips: 'Hips', thighs: 'Thighs', calves: 'Calves' }
@@ -85,25 +105,43 @@ export const WIDTH_NAMES: Record<WidthKey, string> = { neck: 'Neck', shoulders: 
 // The body's sliders, whole.
 export const bodyOf = (look: CreatorLook): CreatorBodySliders => ({ ...AVERAGE_BODY, ...look.body })
 
-// The preset the body is (each of its sliders the same), if any.
+// A new character's look: the default one on any one of the starting bodies, since none of them is the default (`rnd` gives a number from 0 to 1).
+export function startingLook(rnd: () => number = Math.random): CreatorLook {
+  const look = defaultLook()
+  const p = BODY_PRESETS[Math.min(BODY_PRESETS.length - 1, Math.floor(rnd() * BODY_PRESETS.length))]
+  return { ...look, body: { ...look.body, ...presetBody(p, look.body) } }
+}
+
+// The starting body the body is (each thing it sets the same), if any.
 export function presetOf(look: CreatorLook): string | null {
   const b = bodyOf(look)
-  return BODY_PRESETS.find(p => (Object.keys(p.body) as Array<keyof typeof p.body>).every(k => Math.abs(b[k] - p.body[k]) < 0.005))?.id ?? null
+  const same = (p: BodyPreset) => Object.entries(presetBody(p, b)).every(([k, v]) => {
+    const have = k === 'cm' ? Math.round(cmOf(b)) : k === 'weight' ? weightOf(b) : k === 'sits' ? b.sits ?? 'even' : k === 'muscle' ? b.muscle ?? 0 : k === 'legs' ? b.legs ?? 1 : b[k as 'neck']
+    return typeof v === 'number' ? Math.abs((have as number) - v) < 0.005 : have === v
+  })
+  return BODY_PRESETS.find(same)?.id ?? null
 }
 
-// Start from a preset: it sets the build and the widths; the height, the age and the chest stay.
+// Start from a body: it sets the height, the weight and where it sits, the muscle, the frame, the chest and the legs; the age stays (and a stature, a pregnancy).
 export function withPreset(look: CreatorLook, id: string): CreatorLook {
   const p = BODY_PRESETS.find(x => x.id === id)
-  return p ? { ...look, body: { ...bodyOf(look), ...p.body } } : look
+  return p ? { ...look, body: { ...bodyOf(look), ...presetBody(p, bodyOf(look)) } } : look
+}
+// Another age: the body keeps how tall it is for its age (a tall adult made a child is a tall child).
+export function withAge(body: CreatorBodySliders, age: string): CreatorBodySliders {
+  const was = heightRange(body), next = heightRange({ age, stature: body.stature })
+  return { ...body, age, cm: Math.round(clamp(next.typical * (cmOf(body) / was.typical), next.min, next.max)) }
 }
 
-// How tall the character is, about (an adult of average height is 170 cm; a child is as tall as one of that age).
-const HEIGHT_CM: Record<string, number> = { infant: 70, toddler: 90, child: 125, teen: 163, young: 170, adult: 170, middle: 169, older: 167, elderly: 164 }
+// How tall the character is, in centimetres and in feet and inches.
 export function heightText(body: CreatorBodySliders): string {
-  const base = HEIGHT_CM[body.age] ?? 170
-  const cm = Math.round(base + clamp(body.height, -1, 1) * 12 * (base / 170))
+  const cm = Math.round(cmOf(body))
   const inches = Math.round(cm / 2.54)
-  return `${cm} cm · ${Math.floor(inches / 12)}′${inches % 12}″`
+  return `${cm} cm (${Math.floor(inches / 12)} ft ${inches % 12} in)`
+}
+// A body's weight in a word.
+export function weightText(v: number): string {
+  return v < -0.6 ? 'Very slight' : v < -0.2 ? 'Slim' : v <= 0.25 ? 'Average' : v <= 0.7 ? 'Solid' : v <= 1.4 ? 'Heavy' : 'Very heavy'
 }
 export function buildText(v: number): string {
   return v < -0.6 ? 'Very slight' : v < -0.2 ? 'Slim' : v <= 0.2 ? 'Average' : v <= 0.6 ? 'Solid' : 'Heavy'
@@ -191,7 +229,11 @@ export function rollLook(lib: CharacterLibrary, look: CreatorLook, rnd: () => nu
   }
   return {
     ...look,
-    body: { ...bodyOf(look), ...preset.body, height: Math.round((rnd() * 1.4 - 0.7) * 100) / 100, chest: Math.round((rnd() * 1.6 - 0.8) * 100) / 100 },
+    // (One of the starting bodies, a little taller or shorter than it, with a chest of its own.)
+    body: (() => {
+      const from = presetBody(preset, bodyOf(look)), by = 1 + (rnd() * 0.08 - 0.04)
+      return { ...bodyOf(look), ...from, cm: Math.round((from.cm ?? 170) * by), chest: Math.round((rnd() * 1.6 - 0.8) * 100) / 100 }
+    })(),
     parts,
     colours: { ...withoutLips(look.colours), skin, hair: swatch('hair') ?? look.colours.hair ?? '#3a2a20', eyes: swatch('eyes') ?? look.colours.eyes ?? '#5a3a24' },
     partColours,
