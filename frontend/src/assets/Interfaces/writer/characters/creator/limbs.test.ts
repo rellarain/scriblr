@@ -83,7 +83,7 @@ const BODY: CreatorBody = {
 }
 const part = (id: string, extra: Partial<CreatorPart>): CreatorPart => ({ id, name: id, category: 'body', area: 'torso', paired: false, z: 0, slot: 'skin', shapes: [], ...extra })
 const square: CreatorPart['shapes'][number]['points'] = [[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1]]
-const lib = (parts: CreatorPart[], poses: CreatorPose[] = []): CharacterLibrary => ({ schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [], poses, expressions: [], items: [] })
+const lib = (parts: CreatorPart[], poses: CreatorPose[] = []): CharacterLibrary => ({ schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [], poses, hands: [], expressions: [], items: [] })
 const look = (pose = 'standing'): CreatorLook => ({ body: AVERAGE_BODY, parts: {}, colours: {}, pose, expression: 'neutral' })
 const pose = (extra: Partial<CreatorPose>): CreatorPose => ({ id: 'p', name: 'P', angles: {}, ...extra })
 
@@ -215,7 +215,7 @@ describe('a pose that moves the trunk', () => {
 describe('the starter set, drawn again for the limbs (seed 6)', () => {
   const body = baseBody(), set = starterLibrary()
   it('gives each limb its masses: the two sides have their own widths, and their high points are not level', () => {
-    expect(SEED_VERSION).toBe(6)
+    expect(SEED_VERSION).toBeGreaterThanOrEqual(6)
     for (const limb of ['upperArm', 'foreArm', 'thigh', 'shin'] as const) expect(body.limbs[limb].widths.some(w => w.outer != null && w.inner != null && w.outer !== w.inner)).toBe(true)
     // Where each side is widest along the forearm and the calf: the outside high, the inside lower.
     const peak = (limb: 'foreArm' | 'shin', side: 'outer' | 'inner') => body.limbs[limb].widths.slice(1).reduce((a, w) => ((w[side] ?? w.half) > (a[side] ?? a.half) ? w : a)).v

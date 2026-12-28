@@ -49,13 +49,27 @@ One Build slider drew every body as the thin adult made a little wider. A body n
 
 Where the weight sits, the muscle, the legs, a pregnancy and the stature have no control in the Look yet (FG6): the starting bodies set the first three.
 
+## The hands (FG3, 2026-12-28)
+
+The hand was one mitten outline with a thumb. It is now **a palm and five fingers**, and it is the one part that is made, not drawn point by point (`hand.ts`): the library's Hand part has no shapes of its own and is marked `made: 'hand'`.
+
+- **A small skeleton.** Each finger has a knuckle that bends and spreads and two hinges after it; the thumb swings out of the palm and turns to face the fingers; the palm cups. A **hand shape** (`CreatorHandShape`) says how far each joint is bent, in degrees. The bones are an adult hand's measured lengths.
+- **Turned to the viewer, then laid flat.** A hand is seen as its pose says: its `turn` about its own length (0 the back of the hand, 90 the thumb's side, 180 the palm, -90 the little finger's side) and its `tip` (the fingertips toward the viewer). So one hand shape draws from any side, and a curled finger is curled, not drawn shorter. With no turn given a hand turns as its arm lies (`handTurn`): hanging at the side it is seen from the thumb's side with some of its back; held out or raised, from the back.
+- **Flat shapes like the rest**, with no outlines and no clip paths. The palm (with the ball of the thumb and the web to the first finger) and each digit are one form each: all of it in the shadow tone, and over that the base tone on what the light reaches, so the shadow is one rim down the side away from the light with no line at a joint. What is farther from the viewer is drawn first. A **nail** (the skin's colour, paler) shows on a fingertip whose back faces the viewer. There are no knuckle marks.
+- **On every body.** The hand keeps its own length whatever its pose's reach, and is as broad for its length as this body's hand is beside the base body's (`handViewOf`): a child's and a heavy body's are broader.
+- **A pose carries its hands** (`CreatorPose.hands`: for each hand a shape's id, a `turn`, a `tip`, and `under` for a hand tucked under the arms its pose brings in front). A hand a pose leaves out is at rest. A writer never sets a hand.
+
+**Eight hand shapes to start from** (`starterHands`): Relaxed, Open, Fist, Pointing, Gripping (closed round a handle), and three for a hand that rests on something: Flat, Curled and Fingers spread. The six poses use them: sitting, the hands curled on the thighs; arms crossed, one hand tucked under and the other lying over the other arm; hands on hips, flat with the fingertips coming forward; pointing, the first finger out.
+
+Not yet: nothing is held (things to hold come with the items; Gripping is a hand ready to hold one); the Designer has no controls for a hand shape or for a pose's hands (FG5), so a pose the admin makes has its hands at rest.
+
 ## The starter set's face, hair and poses (C2b)
 
 - **Taken from the portrait builder**, whose look the user preferred: each of its options was drawn by the portrait's own code and turned into a part in the head's frame (by a converter taken out with the portrait builder in C3c: `starterFace.json` is data now, and the measurements of the builder's adult the starter set is drawn against are frozen in `baseRig.ts`): 13 head shapes, 12 ears, 14 eyes, 12 brows, 14 noses, 13 mouths, 13 kinds of facial hair, 7 marks (freckles, a mole, a scar, forehead lines, crow's feet, lines under the eyes, smile lines) and 45 hairstyles (lengths from buzzed to the hip, the four textures, buns, tails, braids, locs, twists, cornrows and the shaved styles).
 - **Colours to slots**: each colour the portrait draws goes to the slot it follows (skin, hair, eyes, lips) as its base or its one shadow (the portrait's several shades become the one); the white of the eye and the teeth are the white slot, the pupils and lashes the dark one; the brows are the hair's shadow; a faint wash over the skin (stubble) and the scalp under buzzed or shaved hair are the skin's shadow; the portrait's highlights are left out, as the flat style has none.
 - **Layers**: hair behind the body (1), the ears (19), the head (20), marks (21), brows (22), eyes (23), nose (24), beard (25), mouth (26), moustache (27), hair in front (30). The ears, eyes and brows are paired: drawn once and mirrored, except a shape that differs (the catch light keeps to the same side of each eye, as the light comes from the upper left).
 - **Long hair** is drawn whole down the body, in the head's frame (it never stretches with the body).
-- **The six poses** (standing, sitting, walking, arms crossed, hands on hips, pointing) are the C1 prototype's, as each segment's angle and reach. The eight expressions come with C5, with the landmark pins the eyes, brows and mouth need to follow them.
+- **The six poses** (standing, sitting, walking, arms crossed, hands on hips, pointing) are the C1 prototype's, as each segment's angle and reach (their hands: FG3, above). The eight expressions come with C5, with the landmark pins the eyes, brows and mouth need to follow them.
 
 ## The starter set's clothes (C2c)
 

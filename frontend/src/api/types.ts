@@ -1028,6 +1028,8 @@ export interface CreatorShape {
 }
 export interface CreatorPart {
   id: string; name: string; category: CreatorCategory; area: CreatorArea
+  // (FG3) A part the renderer makes itself, with or without shapes of its own: `hand`, a palm and five fingers bent as the pose's hand shape says.
+  made?: 'hand' | null
   // Drawn on both sides: an arm's or a leg's on the left and the right, a head part mirrored across the middle.
   paired: boolean
   z: number
@@ -1047,6 +1049,19 @@ export type CreatorTorsoMove = typeof CREATOR_TORSO_MOVES[number]
 // The limbs a pose can bring in front of the body (an arm is drawn beside the body unless its pose says it is in front).
 export const CREATOR_FRONT_LIMBS = ['armL', 'armR', 'legL', 'legR'] as const
 export type CreatorFrontLimb = typeof CREATOR_FRONT_LIMBS[number]
+// A hand shape (FG3): how far each joint of a hand is bent, in degrees. A finger: its knuckle (`mcp`), the two hinges after it (`pip`, `dip`), and how far it is
+// spread from where it lies when the hand is flat (toward the little finger; under zero: toward the thumb). The thumb: how far it is swung out sideways from the
+// first finger (`out`) and out of the palm (`fwd`), its two joints (`mcp`, `ip`), and how far its bend is turned on to face the fingers (`twist`). `cup`: how far
+// the palm is cupped (0 to 1). Made once in the library; a pose names one for each hand, and a writer never sets a hand.
+export const CREATOR_FINGERS = ['index', 'middle', 'ring', 'little'] as const
+export type CreatorFingerId = typeof CREATOR_FINGERS[number]
+export interface CreatorFinger { mcp: number; pip: number; dip: number; spread?: number }
+export interface CreatorThumb { out: number; fwd: number; mcp: number; ip: number; twist?: number }
+export interface CreatorHandShape { id: string; name: string; thumb: CreatorThumb; index: CreatorFinger; middle: CreatorFinger; ring: CreatorFinger; little: CreatorFinger; cup?: number }
+// A pose's hand: its shape (a hand shape's id), and how it is turned to the viewer: `turn` about its own length (0 the back of the hand, 90 its thumb's side, 180
+// the palm, -90 its little finger's side) and `tip` (the fingertips toward the viewer; away: under zero). With no turn it turns as its arm lies: hanging, it is
+// seen from the thumb's side. `under`: drawn under the arms a pose brings in front (a hand tucked under the other arm).
+export interface CreatorPoseHand { shape: string; turn?: number | null; tip?: number | null; under?: boolean }
 export interface CreatorPose {
   id: string
   name: string
@@ -1054,6 +1069,8 @@ export interface CreatorPose {
   reach?: Partial<Record<`${CreatorJoint}${'L' | 'R'}`, number>>
   torso?: Partial<Record<CreatorTorsoMove, number>>
   front?: Partial<Record<CreatorFrontLimb, boolean>>
+  // (FG3) Each hand's shape; a hand left out is at rest.
+  hands?: Partial<Record<'L' | 'R', CreatorPoseHand>>
 }
 // An expression: how far each face landmark moves, in the head's frame.
 export interface CreatorExpression { id: string; name: string; moves: Record<string, [number, number]> }
@@ -1087,6 +1104,8 @@ export interface CharacterLibrary {
   parts: CreatorPart[]
   palettes: CreatorPalette[]
   poses: CreatorPose[]
+  // (FG3) The hand shapes poses choose from.
+  hands: CreatorHandShape[]
   expressions: CreatorExpression[]
   items: CreatorItemPicture[]
 }

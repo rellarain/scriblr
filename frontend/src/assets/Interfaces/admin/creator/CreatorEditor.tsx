@@ -291,6 +291,7 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
           ) : <button type="button" className="crEdBtn" onClick={() => setConfirming(true)}><TrashIcon size={14} />Take out</button>}
           {status === 'changed' && <button type="button" className="crEdBtn" disabled={editor.busy} title="Forget the changes: as published" onClick={() => void editor.discard({ parts: [part.id] })}>Put back</button>}
         </div>
+        {part.made === 'hand' && <p className="crEdMuted">The hand is made, not drawn: a palm and five fingers, bent as each pose’s hand shape says. A shape drawn here goes over it.</p>}
       </section>
       {shape !== null && part.shapes[shape] && (
         <ShapeSection part={part} index={shape} layout={layout} point={point} onPoint={onPoint} onShape={onShape} change={p => editor.editPart(p)} rename={p => editor.editPart(p, true)} />

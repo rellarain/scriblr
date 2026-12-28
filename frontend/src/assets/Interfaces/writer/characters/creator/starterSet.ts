@@ -1,7 +1,8 @@
-import type { CharacterLibrary, CreatorBody, CreatorItemPicture, CreatorPalette, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorShape } from '../../../../../api/types'
+import type { CharacterLibrary, CreatorBody, CreatorItemPicture, CreatorPalette, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorPoseHand, CreatorShape } from '../../../../../api/types'
 import { BASE_RIG } from './baseRig'
 import { figureOf, torsoWidth } from './figure'
 import { lerp, type Pt } from './geometry'
+import { starterHands } from './hand'
 import { chainShadow, clipU, limbOutline, pt, round, shape, torsoGeo, torsoShadow } from './starterGeo'
 import faceJson from './starterFace.json?raw'
 import itemsJson from './starterItems.json?raw'
@@ -14,7 +15,7 @@ import { rigFace, starterExpressions } from './starterRig'
 // portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C5b: the face rigged to the landmarks and the eight expressions. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
 // `npm run creator-items` from scripts/creator-seed/itemArt.ts).
 
-export const SEED_VERSION = 6
+export const SEED_VERSION = 7
 
 type P = CreatorPoint
 
@@ -78,8 +79,6 @@ export function baseBody(): CreatorBody {
 }
 
 // ---- the bare body ----
-const HAND: Array<[number, number]> = [[-9.5, -2], [9.5, -2], [11.5, 12], [12.2, 28], [11.2, 42], [8.6, 56], [5, 66], [0.5, 71], [-3.5, 69], [-6.8, 60], [-9, 47], [-10.6, 32], [-10.5, 14]]
-const THUMB: Array<[number, number]> = [[-7, 10], [-12.5, 21], [-14.2, 33], [-12.4, 43], [-8.6, 48], [-6.2, 44], [-6.4, 33], [-5.2, 21]]
 const FOOT: Array<[number, number, number?]> = [[-0.95, -0.1], [0.95, -0.1], [1.15, 0.42], [1.5, 0.74], [1.45, 0.97, 1], [-1.05, 1, 1], [-1.22, 0.74], [-1.1, 0.34]]
 
 export function bareBody(body: CreatorBody): CreatorPart[] {
@@ -95,9 +94,6 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
   const chinV = nv(body.head.chin)
   const bare = () => 0
 
-  const hand = HAND.map(([u, v]) => pt(u / 10.5, v / 72))
-  const thumb = THUMB.map(([u, v]) => pt(u / 10.5, v / 72))
-  const thumbShadow = THUMB.map(([u, v]) => pt((u + 1.8) / 10.5, (v + 2.2) / 72))
   const foot = FOOT.map(([u, v, c]) => pt(u, v, c === 1))
 
   const part = (id: string, name: string, area: CreatorPart['area'], z: number, shapes: CreatorShape[], paired = false): CreatorPart => ({ id, name, category: 'body', area, paired, z, slot: 'skin', shapes })
@@ -127,11 +123,8 @@ export function bareBody(body: CreatorBody): CreatorPart[] {
       shape([pt(1, 0.5), pt(0.7, 0.385), pt(0.42, 0.3), pt(0.72, 0.415)], 'shadow', { z: 12.6, name: 'The shoulder\'s end' }),
     ], true),
     part('body.foreArm', 'Forearm', 'foreArm', 12, [shape(limbOutline(body, 'foreArm', bare))], true),
-    part('body.hand', 'Hand', 'hand', 14, [
-      shape(thumbShadow, 'shadow'), shape(hand),
-      shape(clipU(hand, 6.4 / 10.5, 1), 'shadow', { side: 'R' }), shape(clipU(hand, -6.4 / 10.5, -1), 'shadow', { side: 'L' }),
-      shape(thumb),
-    ], true),
+    // (FG3) The hand has no shapes of its own: the renderer makes it, a palm and five fingers, from the hand shape its pose names (hand.ts).
+    { ...part('body.hand', 'Hand', 'hand', 14, [], true), made: 'hand' },
   ]
 }
 
@@ -161,8 +154,10 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
   const hp = (k: number): Pt => [100 + k * (F.hip[0] - 100), F.hip[1]]
   const S = (k: number) => (k === 1 ? 'R' : 'L')
   type Angles = NonNullable<CreatorPose['angles']>
-  const pose = (id: string, name: string, angles: Record<string, number>, reach: Record<string, number> = {}, front?: CreatorPose['front']): CreatorPose =>
-    ({ id, name, angles: angles as Angles, ...(Object.keys(reach).length > 0 ? { reach: reach as Angles } : {}), ...(front ? { front } : {}) })
+  const pose = (id: string, name: string, angles: Record<string, number>, reach: Record<string, number> = {}, front?: CreatorPose['front'], hands?: CreatorPose['hands']): CreatorPose =>
+    ({ id, name, angles: angles as Angles, ...(Object.keys(reach).length > 0 ? { reach: reach as Angles } : {}), ...(front ? { front } : {}), ...(hands ? { hands } : {}) })
+  // (FG3) A pose carries its hands: a hand shape for each, and how it is turned to the viewer. A hand it leaves out is at rest.
+  const hand = (shape: string, turn?: number, tip?: number, under?: boolean): CreatorPoseHand => ({ shape, ...(turn !== undefined ? { turn } : {}), ...(tip ? { tip } : {}), ...(under ? { under } : {}) })
   // (FG1) An arm is drawn beside the body unless its pose brings it in front: where the arms cross the body, they are.
   const arms = { armR: true, armL: true }
 
@@ -172,8 +167,8 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
     const knee = go(hp(k), L.thigh.length * 0.3, 14, k)
     const elbow = go(sh(k), L.upperArm.length * 0.88, 4, k)
     const wrist: Pt = [lerp(elbow[0], knee[0], 0.55), Math.min(elbow[1] + L.foreArm.length * 0.62, knee[1] - L.hand.length * 0.55)]
-    const fore = aim(elbow, wrist, L.foreArm.length, k), hand = aim(wrist, [knee[0] + k * 2, knee[1] + 20], 1, k)
-    Object.assign(sit, { [`hip${S(k)}`]: 14, [`knee${S(k)}`]: -2, [`shoulder${S(k)}`]: 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: hand.angle })
+    const fore = aim(elbow, wrist, L.foreArm.length, k), to = aim(wrist, [knee[0] + k * 2, knee[1] + 20], 1, k)
+    Object.assign(sit, { [`hip${S(k)}`]: 14, [`knee${S(k)}`]: -2, [`shoulder${S(k)}`]: 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: to.angle })
     Object.assign(sitReach, { [`hip${S(k)}`]: 0.3, [`shoulder${S(k)}`]: 0.88, [`elbow${S(k)}`]: fore.reach })
   }
   // Arms crossed: each forearm across the body to the other arm's elbow, the hands half hidden.
@@ -182,8 +177,9 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
     const elbow = go(sh(k), L.upperArm.length * 0.8, k === 1 ? 5 : 4, k)
     const wrist: Pt = [elbow[0] - k * L.foreArm.length * 0.98, elbow[1] - (k === 1 ? 10 : 22)]
     const fore = aim(elbow, wrist, L.foreArm.length, k)
-    Object.assign(crossed, { [`shoulder${S(k)}`]: k === 1 ? 5 : 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: fore.angle })
-    Object.assign(crossedReach, { [`shoulder${S(k)}`]: 0.8, [`elbow${S(k)}`]: fore.reach, [`wrist${S(k)}`]: 0.6 })
+    // (FG3) The hand on top droops over the other arm; the one underneath is tucked behind it.
+    Object.assign(crossed, { [`shoulder${S(k)}`]: k === 1 ? 5 : 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: k === 1 ? fore.angle : r(fore.angle + 16) })
+    Object.assign(crossedReach, { [`shoulder${S(k)}`]: 0.8, [`elbow${S(k)}`]: fore.reach })
   }
   // Hands on hips: the elbows out, each hand on the side of the waist.
   const hips: Record<string, number> = { hipR: -6, hipL: -6, kneeR: -2, kneeL: -2 }, hipsReach: Record<string, number> = {}
@@ -191,19 +187,19 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
   for (const k of [1, -1]) {
     const elbow = go(sh(k), L.upperArm.length * 0.96, 31, k)
     const wrist: Pt = [100 + k * (torsoWidth(F, waist + 18) + 4), waist + 22]
-    const fore = aim(elbow, wrist, L.foreArm.length, k), hand = aim(wrist, [wrist[0] - k * 6, wrist[1] + 30], 1, k)
-    Object.assign(hips, { [`shoulder${S(k)}`]: 31, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: hand.angle })
+    const fore = aim(elbow, wrist, L.foreArm.length, k), to = aim(wrist, [wrist[0] - k * 20, wrist[1] + 24], 1, k)
+    Object.assign(hips, { [`shoulder${S(k)}`]: 31, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: to.angle })
     Object.assign(hipsReach, { [`shoulder${S(k)}`]: 0.96, [`elbow${S(k)}`]: fore.reach })
   }
   return [
     pose('standing', 'Standing', {}),
-    pose('sitting', 'Sitting', sit, sitReach, arms),
+    pose('sitting', 'Sitting', sit, sitReach, arms, { R: hand('curled', 8, 20), L: hand('curled', 8, 20) }),
     pose('walking', 'Walking',
       { shoulderL: 2, elbowL: -14, wristL: -10, shoulderR: 13, elbowR: 12, wristR: 10, hipL: -1.5, kneeL: -0.5, hipR: 1, kneeR: -7 },
       { shoulderL: 0.94, elbowL: 0.8, shoulderR: 0.97, elbowR: 0.9, kneeL: 1.03, hipR: 0.97, kneeR: 0.86, ankleR: 0.75 }),
-    pose('crossed', 'Arms crossed', crossed, crossedReach, arms),
-    pose('hips', 'Hands on hips', hips, hipsReach),
-    pose('pointing', 'Pointing', { shoulderR: 86, elbowR: 84, wristR: 84, hipR: -4.5, kneeR: -1.5 }),
+    pose('crossed', 'Arms crossed', crossed, crossedReach, arms, { R: hand('fist', 10, -30, true), L: hand('curled', 6) }),
+    pose('hips', 'Hands on hips', hips, hipsReach, undefined, { R: hand('flat', -28, 32), L: hand('flat', -28, 32) }),
+    pose('pointing', 'Pointing', { shoulderR: 86, elbowR: 84, wristR: 84, hipR: -4.5, kneeR: -1.5 }, {}, undefined, { R: hand('pointing', 24) }),
   ]
 }
 
@@ -233,6 +229,7 @@ export function starterLibrary(): CharacterLibrary {
     parts: [...bareBody(body), ...faceParts(body.landmarks), ...clothesParts(body)],
     palettes: starterPalettes(),
     poses: starterPoses(body),
+    hands: starterHands(),
     expressions: starterExpressions(),
     items: starterItems(),
   }

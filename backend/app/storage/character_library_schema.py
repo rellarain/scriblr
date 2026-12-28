@@ -23,6 +23,8 @@ CREATOR_MAX_SHAPES = 400
 CREATOR_MAX_POINTS = 600
 CREATOR_MAX_SWATCHES = 60
 CREATOR_MAX_ITEMS = 2000
+# The parts the renderer makes itself (FG3).
+CREATOR_MADE = ("hand",)
 # An item kind id, as the admin's list keeps them (storage/schema.py, ItemKind).
 _ITEM_KIND = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 CREATOR_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
@@ -155,6 +157,13 @@ class CreatorPart(BaseModel):
     z: float = 0
     slot: str = "skin"
     shapes: list[CreatorShape] = Field(default_factory=list)
+    # (FG3) A part the renderer makes itself, with or without shapes of its own: "hand", a palm and five fingers bent as the pose's hand shape says.
+    made: Optional[str] = None
+
+    @field_validator("made", mode="before")
+    @classmethod
+    def _made(cls, value: Any) -> Any:
+        return value if value in CREATOR_MADE else None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -246,6 +255,79 @@ CREATOR_TORSO_MOVES = {"shoulders": 30.0, "hips": 30.0, "lean": 40.0, "shift": 6
 CREATOR_FRONT_LIMBS = ("armL", "armR", "legL", "legR")
 
 
+# A hand shape (FG3): how far each joint of a hand is bent, in degrees, each within what a hand can do. A finger: its knuckle (`mcp`), the two hinges after it
+# (`pip`, `dip`) and its spread. The thumb: swung out sideways (`out`) and out of the palm (`fwd`), its two joints (`mcp`, `ip`), and its bend turned on to face
+# the fingers (`twist`). `cup`: how far the palm is cupped (0 to 1).
+CREATOR_FINGERS = ("index", "middle", "ring", "little")
+CREATOR_FINGER_JOINTS = {"mcp": (-30.0, 100.0), "pip": (-10.0, 120.0), "dip": (-10.0, 90.0), "spread": (-30.0, 30.0)}
+CREATOR_THUMB_JOINTS = {"out": (-20.0, 90.0), "fwd": (-20.0, 100.0), "mcp": (-20.0, 80.0), "ip": (-30.0, 100.0), "twist": (-180.0, 180.0)}
+CREATOR_MAX_HANDS = 200
+# How a pose turns a hand to the viewer: about its own length, and its fingertips toward the viewer (degrees each way).
+CREATOR_HAND_TURN = 180.0
+CREATOR_HAND_TIP = 85.0
+
+
+def _joints(value: Any, ranges: dict[str, tuple[float, float]]) -> dict[str, float]:
+    given = value if isinstance(value, dict) else {}
+    return {key: _num(given.get(key), 0, lo, hi) for key, (lo, hi) in ranges.items()}
+
+
+class CreatorHandShape(BaseModel):
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    name: str = "Hand"
+    # (A digit left out is one with every joint straight, so a hand shape is always whole.)
+    thumb: dict[str, float] = Field(default_factory=dict, validate_default=True)
+    index: dict[str, float] = Field(default_factory=dict, validate_default=True)
+    middle: dict[str, float] = Field(default_factory=dict, validate_default=True)
+    ring: dict[str, float] = Field(default_factory=dict, validate_default=True)
+    little: dict[str, float] = Field(default_factory=dict, validate_default=True)
+    cup: float = 0
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return _name(value, "Hand")
+
+    @field_validator("thumb", mode="before")
+    @classmethod
+    def _thumb(cls, value: Any) -> Any:
+        return _joints(value, CREATOR_THUMB_JOINTS)
+
+    @field_validator(*CREATOR_FINGERS, mode="before")
+    @classmethod
+    def _finger(cls, value: Any) -> Any:
+        return _joints(value, CREATOR_FINGER_JOINTS)
+
+    @field_validator("cup", mode="before")
+    @classmethod
+    def _cup(cls, value: Any) -> Any:
+        return _num(value, 0, 0, 1)
+
+
+class CreatorPoseHand(BaseModel):
+    """A pose's hand: its shape (a hand shape's id), how it is turned to the viewer (none: as its arm lies), and whether it is tucked under the arms in front."""
+
+    shape: str = Field(pattern=CREATOR_ID.pattern)
+    turn: Optional[float] = None
+    tip: Optional[float] = None
+    under: bool = False
+
+    @field_validator("turn", mode="before")
+    @classmethod
+    def _turn(cls, value: Any) -> Any:
+        return None if value is None else _num(value, 0, -CREATOR_HAND_TURN, CREATOR_HAND_TURN)
+
+    @field_validator("tip", mode="before")
+    @classmethod
+    def _tip(cls, value: Any) -> Any:
+        return None if value is None else _num(value, 0, -CREATOR_HAND_TIP, CREATOR_HAND_TIP)
+
+    @field_validator("under", mode="before")
+    @classmethod
+    def _under(cls, value: Any) -> Any:
+        return value is True
+
+
 class CreatorPose(BaseModel):
     id: str = Field(pattern=CREATOR_ID.pattern)
     name: str = "Pose"
@@ -254,6 +336,21 @@ class CreatorPose(BaseModel):
     # The trunk's moves, and the limbs in front of the body; a pose from before has neither and draws as it did.
     torso: dict[str, float] = Field(default_factory=dict)
     front: dict[str, bool] = Field(default_factory=dict)
+    # (FG3) Each hand's shape ("L", "R"); a hand left out is at rest.
+    hands: dict[str, CreatorPoseHand] = Field(default_factory=dict)
+
+    @field_validator("hands", mode="before")
+    @classmethod
+    def _hands(cls, value: Any) -> Any:
+        out: dict[str, CreatorPoseHand] = {}
+        for side, raw in (value or {}).items() if isinstance(value, dict) else []:
+            if side not in ("L", "R"):
+                continue
+            try:
+                out[side] = CreatorPoseHand.model_validate(raw)
+            except Exception:  # noqa: BLE001 - one bad hand never sets the pose aside
+                continue
+        return out
 
     @field_validator("name", mode="before")
     @classmethod
@@ -446,8 +543,15 @@ class CharacterLibrary(BaseModel):
     parts: list[CreatorPart] = Field(default_factory=list)
     palettes: list[CreatorPalette] = Field(default_factory=list)
     poses: list[CreatorPose] = Field(default_factory=list)
+    # (FG3) The hand shapes poses choose from.
+    hands: list[CreatorHandShape] = Field(default_factory=list)
     expressions: list[CreatorExpression] = Field(default_factory=list)
     items: list[CreatorItemPicture] = Field(default_factory=list)
+
+    @field_validator("hands", mode="before")
+    @classmethod
+    def _hands(cls, value: Any) -> Any:
+        return _models(value, CreatorHandShape, CREATOR_MAX_HANDS)
 
     @field_validator("items", mode="before")
     @classmethod

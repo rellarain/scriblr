@@ -216,6 +216,41 @@ def test_a_pose_moves_the_trunk_and_brings_limbs_in_front(client: TestClient) ->
     assert pose["front"] == {"armR": True}
 
 
+def test_a_pose_carries_its_hands_and_the_library_its_hand_shapes(client: TestClient) -> None:
+    """FG3: the library has hand shapes, a pose names one for each hand with how it is turned, and the hand part is made by the renderer; what is not a hand's
+    is left out, and every bend is kept within what a hand can do."""
+    from app.storage.character_library_schema import CreatorHandShape
+
+    seed = character_library_store.seed_library()
+    assert seed.seedVersion >= 7
+    ids = [h.id for h in seed.hands]
+    assert ids == ["relaxed", "open", "fist", "pointing", "gripping", "flat", "curled", "spread"]
+    assert all(h.shape in ids for p in seed.poses for h in p.hands.values())
+    assert next(p for p in seed.poses if p.id == "standing").hands == {}
+    assert next(p for p in seed.poses if p.id == "crossed").hands["R"].under is True
+    hand = next(p for p in seed.parts if p.id == "body.hand")
+    assert hand.made == "hand" and hand.shapes == []
+    assert [h["id"] for h in client.get("/api/character-library").json()["hands"]] == ids
+
+    draft = client.put("/api/character-library/draft", json={
+        "poses": [{
+            "id": "wave", "name": "Waving", "angles": {"shoulderR": 150},
+            "hands": {"R": {"shape": "open", "turn": 400, "tip": -200, "under": 1}, "L": {"shape": "fist"}, "third": {"shape": "open"}, "X": 3},
+        }, {"id": "odd", "name": "Odd", "hands": {"R": {"shape": "not an id!"}, "L": "fist"}}],
+        "parts": [{"id": "claw", "name": "Claw", "category": "body", "area": "hand", "made": "paw", "shapes": []}],
+    }).json()
+    wave, odd = draft["poses"]
+    assert wave["hands"] == {"R": {"shape": "open", "turn": 180.0, "tip": -85.0, "under": False}, "L": {"shape": "fist", "turn": None, "tip": None, "under": False}}
+    assert odd["hands"] == {}
+    assert draft["parts"][0]["made"] is None
+
+    bent = CreatorHandShape.model_validate({"id": "bent", "thumb": {"out": 300, "twist": "far"}, "index": {"mcp": 500, "pip": -90, "bend": 3}, "cup": 4})
+    assert bent.name == "Hand" and bent.cup == 1
+    assert bent.thumb == {"out": 90.0, "fwd": 0.0, "mcp": 0.0, "ip": 0.0, "twist": 0.0}
+    assert bent.index == {"mcp": 100.0, "pip": -10.0, "dip": 0.0, "spread": 0.0}
+    assert bent.little == {"mcp": 0.0, "pip": 0.0, "dip": 0.0, "spread": 0.0}
+
+
 def test_a_limb_keeps_its_two_sides_widths() -> None:
     """FG1: a limb's two sides can have their own half widths; without them both are the limb's own."""
     body = character_library_store.seed_library().body

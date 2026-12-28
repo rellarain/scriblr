@@ -1,6 +1,7 @@
-import type { CharacterLibrary, CreatorArea, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorSlot } from '../../../../../api/types'
+import type { CharacterLibrary, CreatorArea, CreatorBody, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorPoseHand, CreatorSlot } from '../../../../../api/types'
 import { figureOf, skeletonOf, torsoWidth, trunkOf, widthAt, type Figure, type Side, type Skeleton, type Trunk, type Width } from './figure'
-import { cutBy, lerp, naturalLips, outline, outlinePoints, shade, type OutlinePoint, type Pt } from './geometry'
+import { clamp, cutBy, lerp, mix, naturalLips, outline, outlinePoints, shade, type OutlinePoint, type Pt } from './geometry'
+import { drawHand, handShapeOf, handTurn, HAND_CM, type HandView } from './hand'
 
 // The renderer: a look and the library in, flat shapes out (a path and a fill each, in the order they are drawn), the box the figure fills and its portrait crop. Pure, so
 // the figure, the portrait, a tile and the character sheet all come from the same shapes.
@@ -10,7 +11,8 @@ import { cutBy, lerp, naturalLips, outline, outlinePoints, shade, type OutlinePo
 // A limb is one frame that bends (FG1): its segments are straight, and round a joint the frame turns smoothly from one to the next, so what is drawn on a limb goes
 // through its joints in one piece. An arm is drawn beside the body, behind the torso, unless its pose brings it in front.
 // A paired part is drawn on both sides (the left mirrored). A shape may be in another area than its part's (a garment's sleeves and legs). A pinned point follows another
-// area, or a face landmark that the expression moves.
+// area, or a face landmark that the expression moves. The hand is made, not drawn point by point (FG3, hand.ts): a palm and five fingers, bent as the pose's hand
+// shape says.
 
 // (`shoulder`: the outer top of a shape on the upper arm, drawn a second time over the end of the chest.)
 export interface DrawnShape { d: string; fill: string; z: number; part: string; tone: 'base' | 'shadow'; shoulder?: true }
@@ -186,9 +188,10 @@ function moveOf(moves: Record<string, [number, number]>, id: string, k: 1 | -1):
 export interface Layout {
   figure: Figure
   skeleton: Skeleton
-  // How the pose moves the trunk, and the limbs it brings in front of the body.
+  // How the pose moves the trunk, the limbs it brings in front of the body, and its hands.
   trunk: Trunk
   front: NonNullable<CreatorPose['front']>
+  hands: NonNullable<CreatorPose['hands']>
   frame: (area: CreatorArea, k: 1 | -1) => Mapper
   // The other way: a place on the figure in an area's frame on one side (the admin's editor draws with it).
   unframe: (area: CreatorArea, k: 1 | -1) => (x: number, y: number) => Pt
@@ -205,7 +208,7 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
   const sides = { 1: framesOf(F, sk.R, 1, T), [-1]: framesOf(F, sk.L, -1, T) } as Record<1 | -1, Record<CreatorArea, Mapper>>
   const tiltSin = Math.sin((T.headTilt * Math.PI) / 180), tiltCos = Math.cos((T.headTilt * Math.PI) / 180)
   return {
-    figure: F, skeleton: sk, trunk: T, front: pose?.front ?? {},
+    figure: F, skeleton: sk, trunk: T, front: pose?.front ?? {}, hands: pose?.hands ?? {},
     frame: (area, k) => sides[k][area],
     unframe: (area, k) => unframesOf(F, k === 1 ? sk.R : sk.L, k, sides[k], T)[area],
     landmark: (id, k) => landmarkAt(F, moves, id, k),
@@ -241,6 +244,8 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
 // chest: the outer top of the upper arm (`SHOULDER`) is drawn a second time at the layer the library gives it. A pose that brings a limb in front of the body
 // lifts all of it (the hand and the foot too) over everything else. A hand stays where the library puts it.
 const BESIDE = 4, BESIDE_STEP = 0.045, IN_FRONT = 100
+// A hand tucked under the arms its pose brings in front: over everything else, under them.
+const TUCKED = IN_FRONT - 1
 // The shoulder's muscle, in the upper arm's frame: what is on the outer side of the line from inside the top of the arm (`inU` across, at the joint) down to its
 // outer edge at `toV` along it: a wedge that ends about halfway down the outside of the arm. (`z`: the layer of the arm itself in the starter set.)
 export const SHOULDER = { inU: -0.45, toV: 0.52, z: 12 }
@@ -268,6 +273,16 @@ export function shadowSide(area: CreatorArea, k: 1 | -1, s: Side): 'R' | 'L' {
   return lit > 0 ? 'L' : 'R'
 }
 
+// How the hand on one side is seen (FG3): on its own length, whatever the pose's reach makes of the way to the fingertips (a hand comes toward the viewer by its
+// `tip`, not by being drawn smaller), and as broad for its length as this body's hand is beside the base body's (a child's, a heavy one, a short-limbed one).
+export function handViewOf(base: CreatorBody, F: Figure, s: Side, k: 1 | -1, hand?: CreatorPoseHand): HandView {
+  const L = F.limbs.hand, B = base.limbs.hand
+  const broad = (widthAt(L.widths, 0) / (L.length || 1)) / ((B.widths[0]?.half ?? 1) / (B.length || 1) || 1)
+  return { wrist: s.wrist, toward: s.fingertips, k, scale: L.length / HAND_CM, wide: clamp(broad, 0.8, 1.4), turn: hand?.turn ?? handTurn(s.wrist, s.fingertips), tip: hand?.tip ?? 0 }
+}
+// A nail's colour: the skin's, paler.
+const nailOf = (skin: string) => mix(skin, '#f6e0d6', 0.5)
+
 export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   const layout = layoutOf(lib, look)
   const F = layout.figure, sk = layout.skeleton
@@ -281,6 +296,14 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
         const at = layout.place(p, pin, area, k)
         x0 = Math.min(x0, at[0]); x1 = Math.max(x1, at[0]); y0 = Math.min(y0, at[1]); y1 = Math.max(y1, at[1])
         return p[2] ? [at[0], at[1], 1] : at
+      }
+      if (part.made === 'hand') {
+        const S = k === 1 ? 'R' : 'L', given = layout.hands[S]
+        const hand = drawHand(handShapeOf(lib.hands, given), handViewOf(lib.body, F, k === 1 ? sk.R : sk.L, k, given))
+        const colour = look.partColours?.[part.id] ?? colourOf(lib, look, part.slot)
+        const z = given?.under && layout.front[`arm${S}`] ? TUCKED : layerOf(part.z, 'hand', k, layout.front)
+        for (const p of hand.pieces) drawn.push({ d: p.d, fill: p.nail ? nailOf(colour) : p.tone === 'shadow' ? shade(colour) : colour, z, part: part.id, tone: p.tone, order: order++ })
+        x0 = Math.min(x0, hand.box[0]); y0 = Math.min(y0, hand.box[1]); x1 = Math.max(x1, hand.box[2]); y1 = Math.max(y1, hand.box[3])
       }
       for (const shape of part.shapes) {
         const area = shape.area ?? part.area
