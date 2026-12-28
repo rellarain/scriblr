@@ -209,3 +209,108 @@ An emotion (excited, scared, happy, anxious, pensive, curious and more) has leve
 - **From the world down (FX3).** `settingLevels.ts`: `NEW_PROJECT_LEVELS` (the backend's `NEW_PROJECT_SETTING_LEVELS`, set when a project is made; the schema's own default stays every level, so a file from before reads as it did), `LEVEL_PLAIN`, `worldLevel`, `worldOf`, and `firstLevelUnder` gives a world at the top. `desk/plot/addEntry.ts`: `spotFor` puts a place with no place open inside the world, and `placeSpot` puts a place of a said level inside the nearest larger place from the open one upward. `desk/plot/LevelChips.tsx` on the add line (`PlotTab.tsx`) and on a place's card (`ShortCard.tsx`). A place is at its map's level (the map is the master), so the card sets the map: `PUT /api/projects/{id}/maps/{mapId}/level` (`setting_places.at_level`, `is_blank`), then the place follows as an edit (`useWriterWorkspace.ts` `setPlaceLevel`); a place whose map is not made yet only says its level. Settled by me: the plain words (Universe, Star cluster, Star system, World, Continent, Nation, Region, Town, Building, Room); what was pressed on the add line stays for the next place; a place's level is said in its plain word in the tree, the node's head, the map's head and the place picker too, with the level's own name in the title (the map editor and the Setting element's switches keep the level names, the switches with the plain word beside each).
 - **One Save and one Undo (FX5).** `lib/toolSaves.ts`: a registry the open shelf holds (`OpenShelf.tsx`, a context); `CharactersConsole`, `ItemsConsole` and `MapsConsole` tell it how their save stands (`useToolSave`) and leave their own cluster out when there is one; `ShelfSave.tsx` folds their state into the bar's Save, saves them with the rest, and gives Undo and Redo to the tool in use (the pointer or the focus was last in it; a press on a Save cluster does not end that). Outside a desk (the design system's page, a console on its own) a tool keeps its own cluster. Each tool still saves when it closes.
 - **Tests.** `lib/toolSaves.test.tsx`, `CharactersConsole.test.tsx` (where a character opens, the figure kept in view, a character on the desk), `PlotTab.test.tsx` (a place, from the world down), `PlotTools.test.tsx` (Editable goes wide), `addEntry.test.ts`, `settingLevels.test.ts`, the backend's `test_setting_places.py`.
+
+## 10. Studies and reviews after the first board (2026-12-28)
+
+The user looked at the figure's first picture board and asked for more study before any of it is built: how figure drawing builds a body (the first board's limbs and trunk still read as doll parts), how a hand's digits move and wrap round a thing, how fabric is drawn and behaves, and how hair is styled and drawn (for a system that can make a wide variety of hair). The user also asked for a review of Google Maps for what could make the map builder more realistic and easier to use. Each is recorded here with its sources; what is taken from each is decided by the user.
+
+### 10.1 Google Maps, reviewed for the map builder (R5)
+
+How it was done: a web review of Google's own help pages, developer documentation and product posts (support.google.com/maps and /mymaps, developers.google.com/maps, blog.google, design.google), set against the builder as built. Not opened: the product itself in a signed-in browser. Where Google's sources do not say something it is marked "not verified".
+
+**What Google Maps does to look real (and still read at a glance)**
+
+| What it does | Source | The builder today | What could be taken |
+|---|---|---|---|
+| A small, disciplined palette: an earlier redesign cut 700 colours to 25 tones and four forest greens to one; the 2023 redesign made roads grey and water teal. | design.google "Exploring color on Google Maps"; blog.google, October 2023 | Every biome and shape has a colour of its own; nothing limits how many are on one map. | A map style is a short palette (land, water, wood, sand, ice, built, road, label), each ground a tint of it. |
+| Land cover as tints: dense forest dark green, shrub lighter, sand tan, ice white, from seven classes. | blog.google "A more detailed, colorful map"; the styling taxonomy | Biome colours and height shading (M1, M2). | Already there; hold it to the palette above. |
+| Terrain is hillshading and contour lines with vegetation tints (the direction of the light is not stated). | developers.google.com, terrain tiles | Contours, spot heights, height shading (ST8). | The light from one side that MP4's board is to show; this is Google's Terrain layer. |
+| Roads in classes (highway, arterial, local, trail), each with a fill, an outline and a width that changes with zoom; close in, a road is drawn to its true width with its pavements. | styling taxonomy and style reference; blog.google 2020 | Roads are one kind of line (ST7). | Road classes, drawn wider by class and by the map's level; a street has real width on a town's map. |
+| Detail by zoom: world at 1, continent at 5, city at 10, streets at 15, buildings at 20; few features show at every zoom. | developers.google.com, zoom levels | Ten levels, each a map of its own, opened one at a time. | One map to the eye: zooming into a place on its parent's map goes on into the place's own map, and out again. |
+| Buildings are footprints, raised a little from zoom 17 ("3D style" or flat "footprints"). | building style documentation | A house is a shape or a building with floors (M5; R5's MP5). | On a town's map buildings stand a little raised with one shadow; flat in the blueprint view. |
+| Labels have a fill and a halo; a label that collides with a more important one is hidden. (Size by rank and labels curved along a street or river: not verified in Google's sources, but standard in cartography.) | style reference; marker collision behaviour | A Labels layer; every label is drawn. | Labels ranked by the place's level, with a halo, the less important hidden where they collide; a river's and a road's name along its line. |
+| Indoor maps: zoom into a building and a floor picker appears at the bottom right. | support.google.com/maps/answer/2803784 | Floors, walls, doors, rooms (M5, ST6). | A floor picker on the map when a building is zoomed into. |
+| A dark scheme, chosen or following the device. | support.google.com/maps/answer/10189433 | The app has four skies; the map's colours do not follow them. | The map's style follows the sky (night is a dark map). |
+| Icons for kinds of place, and illustrated landmarks. | blog.google 2017; Maps Platform blog | None, by the user's decision (no symbols; landmarks standing out was not ticked). | Not proposed. |
+
+**What it does to be easy to use**
+
+| What it does | Source | The builder today | What could be taken |
+|---|---|---|---|
+| Search: type a place, suggestions under the box, the map goes to the result. | support.google.com/maps/answer/3092445 | A place is found in the Plot's tree. | A search box on the map that goes to any place at any level. |
+| A place card: choosing a place opens a card beside the map (save to a list, add a label). | answers 3184808, 6257830 | Right-click for a place's details. | A click opens the place's short card: what it is, the scenes set there, who is there at the time shown, and Open its map. |
+| One Layers button: the map type, then overlays (terrain, traffic, transit and so on). | support.google.com/maps/answer/3092439 | Layers, views (Nations, heights) and the time bar are in different places. | One Layers button: Land, Built and Labels, and the overlays (heights, nations, who is here). |
+| Measure distance: right-click, Measure distance; click to add points, drag one to move it, click one to remove it; the total at the bottom. My Maps also measures areas. | support.google.com/maps/answer/1628031; mymaps answer 3502610 | Routes and travel, which the Setting round decided should go; a height profile. | In their place a measure that is not kept: a path's length in the map's units, and a shape's area. (How long a journey takes at a pace is the user's to decide.) |
+| A scale bar at the bottom right. | third-party note | The grid's unit is in the map's settings. | A scale bar always in view. |
+| Keys: arrows pan, plus and minus zoom, a list of shortcuts; double-click zooms; an embedded map does not take the page's scrolling. | support.google.com/maps/answer/6396990; developers.google.com interaction | A map opens Scrollable, which is the same idea as the last. | The same keys, and a list of them. |
+| "My location" recentres the map. | support.google.com/maps/answer/2839911 | None. | "Where the scene is": the map goes to the place of the scene open in the Draft. |
+| Share, embed, and print (documented for directions). | support.google.com/maps/answer/144361 | Maps are published for readers (version 2). | Save the map as it is shown as a picture, for a book's front matter. |
+| A time slider (Immersive View's time of day; Street View's past dates). | blog.google 2022; answer 3093484 | A time bar on the map (ST10). | Already there. |
+| My Maps: up to ten layers with a tick each; "style by data column" (one style, a sequence, by category or by ranges of a number); a table of the data; import from a sheet; a base map picked from thumbnails. | support.google.com/mymaps answers 3024933, 3433053, 3024836, 3024454 | Three fixed layers (the user's decision). Places carry fields in the Plot. | Colour places by one of their fields (who rules, a faith, a danger); a table of a map's places; map styles picked from thumbnails. |
+
+What the user takes from this is asked in one set of questions and added to R5's tasks.
+
+### 10.2 Why the first board read as a doll, and how a body is drawn (R1)
+
+The first board (drawn 2026-12-28) joined the limbs, but the user found the figure still made of doll parts. Figure drawing was studied for the cause. Each limb had been one tube with an even taper, its two sides mirroring each other, its joints as wide as the limb, and the trunk one stiff block: parts shaped like parts read as parts however well they join.
+
+What the board's second pass draws from the study:
+
+- **Masses, not tubes.** A mass runs into the next and lies over it: the shoulder's muscle is a wedge that ends about halfway down the outside of the arm; the forearm's ridge starts a third of the way up the upper arm and crosses the elbow; the calf starts above the back of the knee; the thigh's inner mass comes down over the knee. A short line is drawn where one mass passes in front of another.
+- **The two sides of a limb are never level** (high outside, low inside on the calf; the inner ankle higher than the outer), which gives a limb its rhythm.
+- **Joints are narrow and bony between full masses** (the knee a box, the elbow with a point). Weight fills and softens the masses; the bony points stay.
+- **The trunk is a rib cage and a pelvis with a soft waist between.** Bent, one side pinches and the other stretches. The shoulder rides on the rib cage and rises with the arm (about one degree for every two after the first thirty). Collar-bones, the pit of the neck and the neck's cords are drawn.
+- **Proportions** follow Richer's figure of seven and a half heads (chin 1, nipples 2, navel 3, crotch 4, the knee at 5.5).
+- A rig drawn flat avoids the paper-doll look by letting one drawing cover a joint, not by hiding the joint under a disc.
+
+Sources: Bridgman, Constructive Anatomy (archive.org/stream/constructiveanat00brid) and gutenberg.org/files/14264; Hampton, Figure Drawing: Design and Invention; Loomis, Figure Drawing for All It's Worth; proko.com (the bean, landmarks, overlapping forms, the shoulder's bones, deltoids, biceps, forearms, pecs, the neck, the quads, the calf, the lower leg, proportions); anatomy4sculptors.com (fat and bone); ouhsc.edu/bserdac/dthompso/web/namics/scapryme.htm (the shoulder's rhythm). Prototype: `docs/design-system/mockups/figure-board/prototype/body2.ts`.
+
+### 10.3 Hands: how the digits move and close on a thing (R1, FG3)
+
+The user asked for the hand to be analysed, since holding had not read. The first board drew a hand flat, in its own plane. The second pass makes it a small skeleton in three dimensions, drawn flat:
+
+- **Measured bones.** Bone lengths from Buryanov and Kotiuk (2010); a hand of 18.7 cm, its breadth about 0.45 of its length.
+- **Each joint's own range.** A finger's knuckle bends about 85 degrees and also spreads; its middle joint about 105; its last about 68, following the middle one at about two thirds. The thumb swings out of the palm (about 45), bends about 55 at its knuckle and 80 at its tip, and turns to face the fingers. The fourth and fifth knuckles cup the palm. At rest the fingers curl more toward the little finger. Bent fingers lean toward the base of the thumb.
+- **A grip closes until it touches.** Each digit bends, knuckle first, until a bone meets the thing; so the hand fits what it holds, and the thing lies between the fingers behind it and those in front. The grips drawn: a power grip (a staff), the slanted "handshake" grip of a sword's handle, a wide grip round a cup, a flat clamp on a book.
+- **A hand at the side** is seen from the thumb's side with some of its back.
+
+Sources: scielo.cl/pdf/ijmorphol/v28n3/art15.pdf (bone lengths); eatonhand.com (joint ranges); pmc.ncbi.nlm.nih.gov/articles/PMC4372184 and PMC6339738; kenhub.com (the thumb's base joint, the anatomy of grip); eng.yale.edu/grablab/pubs/Feix_THMS2016.pdf (the grasp taxonomy); ergo.human.cornell.edu grips; cs.ucdavis.edu/~neff/papers/amdo_06_NeffSeidel.pdf (a hand model for animation); Bridgman on the hand (chestofbooks.com); proko.com hand bones. Prototype: `hand3d.ts`, `hands.ts`.
+
+### 10.4 Cloth: how it folds and hangs (R1, FG4)
+
+- **Folds have kinds** (pipe, zigzag, spiral, half-lock, diaper, drop, inert), and each comes from one of three things: cloth **pulled** from a point (the armpit, the crotch, a shoulder, a knee), cloth **pushed together** (inside a bent elbow, behind a knee, on the shoe), cloth **hanging free** (cones from the widest place above, to a hem that dips between them). Where cloth lies on the body there are few folds.
+- **Weight:** thin cloth makes many small folds, heavy cloth a few large ones.
+- **Ease** is the room between body and garment; a garment hangs plumb from the widest place above it. A sleeve set low drags the garment up when the arm is raised.
+- **A flat drawing wants fewer, stronger folds**, only at those three places.
+
+The board draws: pulls from the armpit and the crotch, a break on the shoe, cones down a loose garment to a scalloped hem (more of them for thin cloth), the garment's shoulder and side rising with a raised arm, a sleeve creasing at a bent elbow.
+
+Sources: proko.com/lesson/a-review-of-the-7-folds; Hogarth, Dynamic Wrinkles and Drapery; nma.art (the anatomy of folds on the costumed figure); tips.clip-studio.com/en-us/articles/6809 and 1676; en.wikipedia.org/wiki/Ease_(sewing); pubs.nmsu.edu/_c/C211 (fit); nathantailors.com (why a jacket pulls when the arms are raised); heddels.com and gentlemansgazette.com (trouser breaks, whiskers, honeycombs); cs.columbia.edu/cg/ESIC and davis.wpi.edu/~matt/courses/cloth (cloth as geometry). Prototype: `clothes.ts`.
+
+### 10.5 Hair: a system for a wide variety (a proposal; not in R1)
+
+The user asked for hair styling and hair illustration to be analysed "to come up with a system to create a wide variety of hair". Today a hairstyle is one whole drawing (45 in the library), drawn again for each length and texture.
+
+**What the study found.** A stylist describes hair by the head's sections (fringe, top, crown, sides, back, nape), its parting, its hairline, its length (named by where it ends), how it is cut (one length, graduated, layered; tapered, faded or undercut at the sides), its fringe, and how it is worn (down, back, up, tied, braided). Texture runs from straight to tightly coiled (the 1A to 4C chart; a curl is about 24 mm across at 3A and 4 mm at 4A), and coily hair shrinks and grows outward, so its length is how far it stands. An illustrator draws the skull first, then a few big masses, locks as tapering ribbons with gaps between their ends, the flow from the parting or the crown, and puts the texture in the silhouette's edge. Other makers either draw each style whole (Avataaars 34, Open Peeps 48), stack a front and a back layer (Picrew), or make hair from measures (VRoid: count, length, position, hairline, parting, flow). Afro-textured hair is where makers most often fall short (Code My Crown; the Open Source Afro Hair Library).
+
+**The system proposed** (drawn on the board's section 7, on the app's own head):
+
+| Choice | Values |
+|---|---|
+| Length | none, shadow, short, to the ear, the chin, the shoulder, the chest, the waist (loose coily hair: how far it stands) |
+| Texture | straight, wavy, curly, coily, tightly coiled |
+| Front | a parting (none, centre, side, deep side) and a fringe (none, cut straight, short, side, curtain) |
+| Sides | the same, short, faded, shaved |
+| Worn | down, back, up off the face, half up, a high or low tail, a bun, two buns, two tails, one braid, two braids (coily hair: puffs) |
+| Strands | loose, braids, locs, twists, cornrows |
+| More | the hairline (rounded, straight, widow's peak, receding at the temples, high), volume, the ends (cut straight, in layers, thinned) |
+
+A head of hair is made from these, not drawn: a cap on the skull (off it by the volume, or all round by the length for loose coils), a hanging mass behind and a horseshoe in front for hair worn down, tails, buns and braids as bands round a middle line, ropes one by one for braids, locs and twists, rows with the scalp between them for cornrows. The texture is in the edge (a wave; scallops one curl wide), ends are locks with gaps, and a few lines follow the flow. One flat colour and one shadow tone.
+
+**Open:** whether to take it (in place of the drawn styles or beside them); which choices a writer sees first; accessories (bands, clips, wraps, hats over hair) and facial hair made the same way. If taken it is a round of its own, with its own board.
+
+Sources: en.wikipedia.org/wiki/Andre_Walker_Hair_Typing_System; curlcentric.com/hair-typing-system; hairfinder.com/info/hair-lengths.htm; open-exam-prep.com (the head's reference points); greatclips.com and styleseat.com (taper, fade, undercut); stylecraze.com (partings); en.wikipedia.org/wiki/List_of_hairstyles; dazeddigital.com (a glossary of Black hair); proko.com/course-lesson/how-to-draw-hair; tips.clip-studio.com/en-us/articles/5994; design.tutsplus.com (drawing natural afro-textured hair and hairstyles); dicebear.com/styles (avataaars, open-peeps); support.picrew.me; pmc.ncbi.nlm.nih.gov/articles/PMC1462764. Prototype: `hair.ts`, `hairboard.ts`.
+
+### 10.6 The board's second pass (2026-12-28)
+
+The board was drawn again from these studies and waits for the user's approval: a first section on what changed (today, the first board, now), the limbs as masses, the trunk as rib cage and pelvis, the hand as a skeleton that closes on what it holds (a sword, a cup, a book, a staff; alone and on a figure), cloth by the fold rules, and the hair proposal. It is `docs/design-system/mockups/figure-board/index.html`, built by `prototype/main.ts` (run from `frontend` with `npx vite-node`); neither is tracked by git (the page is about 10 MB). No figure code (FG1 to FG6) is written before the approval.
