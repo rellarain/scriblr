@@ -5,8 +5,8 @@ import { defaultLook } from '../../writer/characters/creator/look'
 import { layoutOf } from '../../writer/characters/creator/render'
 import { starterLibrary } from '../../writer/characters/creator/starterSet'
 import {
-  addShape, followArea, insertPoint, moveShape, movePoint, moveToArea, moveWhole, pinGroups, pinPoints, removePoint, removeShape, shapeFrom, toggleCorner, unpinGroup,
-  unpinPoints,
+  addShape, byHand, clothFlag, followArea, insertPoint, moveShape, movePoint, moveToArea, moveWhole, pinGroups, pinPoints, recloth, removePoint, removeShape, setWhen, shapeFrom,
+  toggleCorner, unpinGroup, unpinPoints,
 } from './drawModel'
 
 const lib = starterLibrary()
@@ -133,5 +133,61 @@ describe("the Designer's drawing (C4b)", () => {
     expect(dragged.shapes[si].pins?.['5']).toMatchObject({ area: 'foreArm' })
     near(at(dragged, si, 5), [cuff[0] + 4, cuff[1] - 6])
     near(at(unpinPoints(sleeve, si, [5], layout), si, 5), cuff)
+  })
+})
+
+describe("a shape's cloth in the Designer (FG5)", () => {
+  const at = (p: CreatorPart, si: number, i: number) => layout.place(p.shapes[si].points[i], p.shapes[si].pins?.[String(i)], p.shapes[si].area ?? p.area, 1, p.shapes[si])
+  const coat = () => part({ shapes: [{ points: [[0, 0.2, 1], [1.15, 0.2, 1], [1.2, 1.4, 1], [0, 1.4, 1]], tone: 'base' }] })
+
+  it('makes a shape run along the body, hang, flare and hang from the hips, each point staying where it is drawn', () => {
+    const plain = coat()
+    const before = [0, 1, 2, 3].map(i => at(plain, 0, i))
+    const hug = recloth(plain, 0, { hug: true }, layout)
+    expect(hug.shapes[0].hug).toBe(true)
+    before.forEach((b, i) => near(at(hug, 0, i), b))
+    // Its outline now follows the body between its points, where the plain one cut straight across.
+    expect(layout.trace(hug.shapes[0], 'torso', 1)?.d).not.toBe(layout.trace(plain.shapes[0], 'torso', 1)?.d)
+    const hangs = recloth(hug, 0, { hang: 0.8 }, layout)
+    expect(hangs.shapes[0]).toMatchObject({ hug: true, hang: 0.8 })
+    before.forEach((b, i) => near(at(hangs, 0, i), b))
+    const flared = recloth(recloth(hangs, 0, { hangFrom: 'hips' }, layout), 0, { flare: 0.3 }, layout)
+    expect(flared.shapes[0]).toMatchObject({ hang: 0.8, hangFrom: 'hips', flare: 0.3 })
+    before.forEach((b, i) => near(at(flared, 0, i), b))
+    // From the bust again, no hang and no flare: said by leaving them out. And plain again: nothing of cloth is left, the points still where they were.
+    const back = recloth(recloth(recloth(flared, 0, { hangFrom: null }, layout), 0, { hang: 0 }, layout), 0, { flare: 0 }, layout)
+    expect(Object.keys(back.shapes[0]).sort()).toEqual(['hug', 'points', 'tone'])
+    const off = recloth(clothFlag(flared, 0, 'shaded', true), 0, { hug: false }, layout)
+    expect(Object.keys(off.shapes[0]).sort()).toEqual(['points', 'tone'])
+    before.forEach((b, i) => near(at(off, 0, i), b))
+  })
+
+  it('switches a made shadow on a base shape and a hanging fold on a shadow shape, and says when a shape is drawn', () => {
+    const hug = recloth(coat(), 0, { hug: true }, layout)
+    expect(clothFlag(hug, 0, 'shaded', true).shapes[0].shaded).toBe(true)
+    expect('shaded' in clothFlag(clothFlag(hug, 0, 'shaded', true), 0, 'shaded', false).shapes[0]).toBe(false)
+    // (A fold is a shadow shape; a base shape is not one, and a shape that does not hug has neither.)
+    expect('drape' in clothFlag(hug, 0, 'drape', true).shapes[0]).toBe(false)
+    const fold = part({ shapes: [{ ...hug.shapes[0], tone: 'shadow' }] })
+    expect(clothFlag(fold, 0, 'drape', true).shapes[0].drape).toBe(true)
+    expect('shaded' in clothFlag(coat(), 0, 'shaded', true).shapes[0]).toBe(false)
+    // Drawn only while a joint is turned so far: either end may be left out; with neither it starts as "while lifted".
+    expect(setWhen(hug, 0, { joint: 'shoulder', from: 45 }).shapes[0].when).toEqual({ joint: 'shoulder', from: 45 })
+    expect(setWhen(hug, 0, { joint: 'shoulder', from: null, to: 44.6 }).shapes[0].when).toEqual({ joint: 'shoulder', to: 45 })
+    expect(setWhen(hug, 0, { joint: 'knee', from: 300, to: -5 }).shapes[0].when).toEqual({ joint: 'knee', from: 180, to: 0 })
+    expect(setWhen(hug, 0, { joint: 'hip' }).shapes[0].when).toEqual({ joint: 'hip', from: 45 })
+    expect('when' in setWhen(setWhen(hug, 0, { joint: 'hip' }), 0, null).shapes[0]).toBe(false)
+  })
+
+  it('ends a garment’s kept choices when its shapes are changed by hand, and at nothing else', () => {
+    const tee = lib.parts.find(p => p.id === 'top.tee')!
+    expect(tee.garment).toMatchObject({ kind: 'top' })
+    expect(byHand({ ...tee, name: 'Tee' }, tee).garment).toEqual(tee.garment)
+    const moved = movePoint(tee, 0, 2, [150, 220], layout)
+    expect('garment' in byHand(moved, tee)).toBe(false)
+    expect(byHand(moved, tee).shapes).toBe(moved.shapes)
+    expect('garment' in byHand(addShape(tee, tri()), tee)).toBe(false)
+    const drawn = part({ shapes: [tri()] })
+    expect(byHand(movePoint(drawn, 0, 0, [120, 200], layout), drawn).garment).toBeUndefined()
   })
 })

@@ -1046,12 +1046,25 @@ export interface CreatorShape {
 // (FG4) How heavy a garment's cloth is: thin cloth has more, smaller folds and shows the body's lines under it; heavy cloth has a few broad folds and shows none.
 export const CREATOR_CLOTHS = ['thin', 'medium', 'heavy'] as const
 export type CreatorCloth = typeof CREATOR_CLOTHS[number]
+// (FG5) What a garment made from what it covers was made from: its kind and its choices, each by name (`creator/garment.ts` has the lists: a neckline, a
+// sleeve, a top's hem, a skirt's, a dress's or a jacket's length, a trouser leg, the fit, a jacket's collar), how far a skirt flares (0 to 1), a top's hood
+// and a pair of trousers' pockets.
+export const CREATOR_GARMENT_KINDS = ['top', 'trousers', 'skirt', 'dress', 'outer'] as const
+export type CreatorGarmentKind = typeof CREATOR_GARMENT_KINDS[number]
+export interface CreatorGarment {
+  kind: CreatorGarmentKind
+  neck?: string; sleeve?: string; hem?: string; len?: string; leg?: string; fit?: string; collar?: string
+  flare?: number; hood?: boolean; cargo?: boolean
+}
 export interface CreatorPart {
   id: string; name: string; category: CreatorCategory; area: CreatorArea
   // (FG3) A part the renderer makes itself, with or without shapes of its own: `hand`, a palm and five fingers bent as the pose's hand shape says.
   made?: 'hand' | null
   // (FG4) A garment's cloth, by its weight; none for what is not cloth. Close cloth shows the body's lines under it (the curve under a chest, a belly's).
   cloth?: CreatorCloth | null
+  // (FG5) A garment's choices, kept while its shapes are as the makers left them: the admin's editor makes the garment again when one is changed, and
+  // forgets them when a shape is changed by hand.
+  garment?: CreatorGarment | null
   // Drawn on both sides: an arm's or a leg's on the left and the right, a head part mirrored across the middle.
   paired: boolean
   z: number
@@ -1131,18 +1144,18 @@ export interface CharacterLibrary {
   expressions: CreatorExpression[]
   items: CreatorItemPicture[]
 }
-// The admin's changes over the starter set (C4, C5; `CreatorLayer` in schema.py): parts, item pictures, poses and expressions added or changed (each whole, by id)
+// The admin's changes over the starter set (C4, C5; `CreatorLayer` in schema.py): parts, item pictures, poses, hand shapes (FG5) and expressions added or changed (each whole, by id)
 // and the ids of the ones taken out; and the list of item kinds writers choose from, in order (C4d; none: as it was). The editor's view is the library as
 // published with the draft (the changes not published yet) over it.
 export interface CreatorLayer {
-  parts: CreatorPart[]; items: CreatorItemPicture[]; poses: CreatorPose[]; expressions: CreatorExpression[]
-  removedParts: string[]; removedItems: string[]; removedPoses: string[]; removedExpressions: string[]
+  parts: CreatorPart[]; items: CreatorItemPicture[]; poses: CreatorPose[]; expressions: CreatorExpression[]; hands: CreatorHandShape[]
+  removedParts: string[]; removedItems: string[]; removedPoses: string[]; removedExpressions: string[]; removedHands: string[]
   kinds?: ItemKind[] | null
 }
 // `kinds`: the item kinds as published (the draft's replace them).
 export interface LibraryEditor { library: CharacterLibrary; kinds?: ItemKind[]; draft: CreatorLayer; publishedAt?: string | null }
 // What to publish or put back, by id (and whether the list of item kinds): a kind not named is none of it, and nothing named is all of them.
-export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[]; kinds?: boolean }
+export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[]; hands?: string[]; kinds?: boolean }
 // A character's look from the creator: the sliders, the part chosen in each category (several for accessories and marks; an empty list is none, a category left out its
 // default), the colour of each slot and a colour of their own for some parts (a garment's), the card's tile, the pose and the expression.
 // Where a body carries its weight (FG2).

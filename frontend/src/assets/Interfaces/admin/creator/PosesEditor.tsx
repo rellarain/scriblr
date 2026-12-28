@@ -1,16 +1,19 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import type { CharacterLibrary, CreatorLook, CreatorPose } from '../../../../api/types'
+import type { CharacterLibrary, CreatorHandShape, CreatorLook, CreatorPose } from '../../../../api/types'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
 import { CheckIcon, CloseIcon, CopyIcon, ExportIcon, FlipAcrossIcon, PlusIcon, RestoreIcon, TrashIcon } from '../../../icons'
 import { CreatorArt } from '../../writer/characters/creator/CreatorArt'
+import { figureOf } from '../../writer/characters/creator/figure'
 import type { Pt } from '../../writer/characters/creator/geometry'
 import { defaultLook } from '../../writer/characters/creator/look'
 import { renderLook, type Box } from '../../writer/characters/creator/render'
 import { FITS, PREVIEW_BODIES, STATUS_NAMES, baseIds, changeCount, changedIds, pickOf, stageLook, statusIn, statusText } from './editorModel'
+import { HandPic } from './HandsEditor'
 import {
-  BONES, BONE_INFO, REACH, aimBone, bendBone, bendOf, copyOfPose, movedText, newPose, reachBone, reachOf, standing, type Bone, type BoneSide,
+  BONES, BONE_INFO, FRONT_LIMBS, HAND_TIP, HAND_TURN, REACH, TRUNK_MOVES, aimBone, bendBone, bendOf, copyOfPose, dragTrunk, handOf, headFollows, inFront, movedText, newPose,
+  reachBone, reachOf, setFront, setHand, setTrunk, squareTrunk, standOn, standing, trunkHandles, trunkMove, type Bone, type BoneSide, type TrunkHandle,
 } from './poseModel'
 import type { CreatorEditorState } from './useCreatorEditor'
 import './creatorEditor.scss'
@@ -20,6 +23,9 @@ import './creatorEditor.scss'
 // the bone turns about the joint it starts at, keeping its length, the bones below it turning with it and bending only as far as a body can; with the mirror on,
 // both sides at once. The pose on the right: its name, what it moves, the bone picked (its bend, and how long it looks where it comes toward the viewer), standing
 // again, and the pose on the starter character with three bodies. Saved in the Designer's one draft, and published pose by pose.
+// (FG5) The trunk moves too: by its sliders in the panel, or dragged on the figure by its square handles (a shoulder's end, a hip's end, the pit of the neck,
+// the crown); the legs are aimed again so the feet stay on the ground (on both, or with the weight on one leg). A limb can be brought in front of the body, and
+// each hand has its shape (picked from the hand shapes' pictures), its turn to the viewer and its tip.
 
 const SIDE_WORD: Record<BoneSide, string> = { R: 'right', L: 'left' }
 type Picked = { bone: Bone; side: BoneSide }
@@ -131,6 +137,17 @@ export function PosesEditor({ editor }: { editor: CreatorEditorState }) {
               </div>
             </section>
             {bone && <BoneSection pose={pose} picked={bone} mirror={mirror} edit={edit} onClose={() => setBone(null)} />}
+            <TrunkSection pose={pose} library={library} edit={edit} />
+            <section className="crEdSec" aria-label="In front of the body">
+              <h4 className="crEdSecT">In front of the body</h4>
+              <div className="crEdChips" role="group" aria-label="Limbs in front of the body">
+                {FRONT_LIMBS.map(l => (
+                  <button key={l.id} type="button" className="crEdChip" aria-pressed={inFront(pose, l.id)} onClick={() => edit(setFront(pose, l.id, !inFront(pose, l.id)))}>{l.name}</button>
+                ))}
+              </div>
+              <p className="crEdMuted">An arm is drawn beside the body, behind the torso, and a leg under it. One brought in front is drawn over everything: arms crossed, a knee toward the viewer. (Right and left as the picture shows them.)</p>
+            </section>
+            <HandsSection pose={pose} hands={library.hands} mirror={mirror} edit={edit} />
             <section className="crEdSec" aria-label="On the starter character">
               <h4 className="crEdSecT">On the starter character</h4>
               <div className="crEdFits">
@@ -199,6 +216,80 @@ function BoneSection({ pose, picked, mirror, edit, onClose }: { pose: CreatorPos
   )
 }
 
+// ---- the trunk: its moves, and the legs aimed again so the feet stay on the ground ----
+function TrunkSection({ pose, library, edit }: { pose: CreatorPose; library: CharacterLibrary; edit: (p: CreatorPose, text?: boolean) => void }) {
+  // (A pose's angles are set on the average body, so the legs are worked out on it.)
+  const average = useMemo(() => figureOf(library.body), [library.body])
+  const follows = headFollows(pose)
+  return (
+    <section className="crEdSec" aria-label="Trunk">
+      <h4 className="crEdSecT">Trunk</h4>
+      {TRUNK_MOVES.map(m => {
+        const v = trunkMove(pose, m.id)
+        return (
+          <label key={m.id} className="crEdRow" title={m.says}><span className="crEdLabel">{m.name}</span>
+            <span className="crEdSlide">
+              <input type="range" aria-label={`Trunk: ${m.name.toLowerCase()}`} min={-m.max} max={m.max} step={0.5} value={v} onChange={e => edit(setTrunk(pose, m.id, Number(e.target.value)), true)} />
+              <span className="crEdMuted">{m.id === 'head' && follows ? 'follows' : `${Math.round(v * 10) / 10}${m.units}`}</span>
+            </span>
+          </label>
+        )
+      })}
+      <div className="crEdTools">
+        <button type="button" className="crEdChip" aria-pressed={follows} title="The head goes with the shoulders and the lean, with no tilt of its own" onClick={() => edit(setTrunk(pose, 'head', follows ? 0 : null))}>The head follows</button>
+        <button type="button" className="crEdBtn" title="No tilt, lean or shift: the trunk square again" onClick={() => edit(squareTrunk(pose))}><RestoreIcon size={14} />Square</button>
+      </div>
+      <p className="crEdMuted">Or drag the square handles on the figure: a shoulder, a hip, the pit of the neck, the crown. Tilted hips lift a foot off the ground: aim the legs again.</p>
+      <div className="crEdTools" role="group" aria-label="Feet on the ground">
+        <button type="button" className="crEdBtn" title="The weight on the right leg (as the picture shows it): that leg straight under the body, the other loose" onClick={() => edit(standOn(pose, average, 'R'))}>Stand on the right leg</button>
+        <button type="button" className="crEdBtn" title="The weight on the left leg (as the picture shows it): that leg straight under the body, the other loose" onClick={() => edit(standOn(pose, average, 'L'))}>Stand on the left leg</button>
+        <button type="button" className="crEdBtn" title="Each leg straight from its hip to where its foot stands" onClick={() => edit(standOn(pose, average, 'both'))}>Both feet down</button>
+      </div>
+    </section>
+  )
+}
+
+// ---- the hands: for each, its shape (picked from the pictures), its turn to the viewer and its tip ----
+function HandsSection({ pose, hands, mirror, edit }: { pose: CreatorPose; hands: CreatorHandShape[]; mirror: boolean; edit: (p: CreatorPose, text?: boolean) => void }) {
+  return (
+    <section className="crEdSec" aria-label="Hands">
+      <h4 className="crEdSecT">Hands</h4>
+      {(['R', 'L'] as const).map(side => {
+        const h = handOf(pose, side), word = SIDE_WORD[side], auto = h.turn === undefined || h.turn === null
+        return (
+          <div key={side} className="crEdHand" role="group" aria-label={`The ${word} hand`}>
+            <span className="crEdLabel">The {word} hand{mirror ? ' (and the other)' : ''}</span>
+            <div className="crEdHandTiles" role="group" aria-label={`The ${word} hand’s shape`}>
+              {hands.map(s => (
+                <button key={s.id} type="button" className="crEdHandTile" aria-pressed={h.shape === s.id} aria-label={s.name} title={s.name} onClick={() => edit(setHand(pose, side, { shape: s.id }, mirror))}>
+                  <HandPic shape={s} turn={0} className="crEdHandTilePic" />
+                </button>
+              ))}
+            </div>
+            <label className="crEdRow"><span className="crEdLabel">Turn</span>
+              <span className="crEdSlide">
+                <input type="range" aria-label={`The ${word} hand’s turn`} min={-HAND_TURN} max={HAND_TURN} step={1} value={h.turn ?? 0} onChange={e => edit(setHand(pose, side, { turn: Number(e.target.value) }, mirror), true)} />
+                <span className="crEdMuted">{auto ? 'as the arm' : `${Math.round(h.turn ?? 0)}°`}</span>
+              </span>
+            </label>
+            <label className="crEdRow"><span className="crEdLabel">Tip</span>
+              <span className="crEdSlide">
+                <input type="range" aria-label={`The ${word} hand’s tip`} min={-HAND_TIP} max={HAND_TIP} step={1} value={h.tip ?? 0} onChange={e => edit(setHand(pose, side, { tip: Number(e.target.value) }, mirror), true)} />
+                <span className="crEdMuted">{Math.round(h.tip ?? 0)}°</span>
+              </span>
+            </label>
+            <div className="crEdChips">
+              <button type="button" className="crEdChip" aria-pressed={auto} title="It turns as its arm lies: hanging, it is seen from the thumb’s side" onClick={() => edit(setHand(pose, side, { turn: auto ? 0 : null }, mirror))}>Turns as the arm lies</button>
+              <button type="button" className="crEdChip" aria-pressed={!!h.under} title="Drawn under the arms the pose brings in front: a hand tucked under the other arm" onClick={() => edit(setHand(pose, side, { under: !h.under }, mirror))}>Tucked under</button>
+            </div>
+          </div>
+        )
+      })}
+      <p className="crEdMuted">Turn: 0° the back of the hand to the viewer, 90° its thumb’s side, 180° the palm. Tip: the fingertips toward the viewer. The shapes are made on the Hands tab.</p>
+    </section>
+  )
+}
+
 // ---- the stage: the body in the pose, its bones and its joints ----
 const PoseStage = memo(function PoseStage({ library, pose, body, on, mirror, picked, onPick, onChange }: {
   library: CharacterLibrary; pose: CreatorPose; body: CreatorLook['body']; on: 'base' | 'starter'; mirror: boolean
@@ -206,7 +297,7 @@ const PoseStage = memo(function PoseStage({ library, pose, body, on, mirror, pic
 }) {
   const svg = useRef<SVGSVGElement | null>(null)
   const [moving, setMoving] = useState<CreatorPose | null>(null)
-  const drag = useRef<{ bone: Bone; side: BoneSide; moved: boolean } | null>(null)
+  const drag = useRef<{ bone: Bone; side: BoneSide; moved: boolean } | { trunk: TrunkHandle; moved: boolean } | null>(null)
   const shown = moving ?? pose
   const withPose = (p: CreatorPose) => ({ ...library, poses: library.poses.some(x => x.id === p.id) ? library.poses.map(x => (x.id === p.id ? p : x)) : [...library.poses, p] })
   const look = useMemo<CreatorLook>(() => {
@@ -233,7 +324,7 @@ const PoseStage = memo(function PoseStage({ library, pose, body, on, mirror, pic
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     const d = drag.current
     if (!d) return
-    setMoving(aimBone(pose, steady.skeleton, d.bone, d.side, at(e), mirror))
+    setMoving('trunk' in d ? dragTrunk(pose, steady.figure, d.trunk, at(e)) : aimBone(pose, steady.skeleton, d.bone, d.side, at(e), mirror))
     d.moved = true
   }
   const onUp = () => {
@@ -273,8 +364,22 @@ const PoseStage = memo(function PoseStage({ library, pose, body, on, mirror, pic
             line(s.hip, s.knee, `t${side}`), line(s.knee, s.ankle, `s${side}`), line(s.ankle, s.toe, `o${side}`)]
         })}
         {line(sk.R.hip, sk.L.hip, 'hips')}
-        {(['R', 'L'] as const).flatMap(side => [<circle key={`s${side}`} cx={sk[side].shoulder[0]} cy={sk[side].shoulder[1]} r={unit * 4} className="crEdBoneRoot" strokeWidth={unit * 1.4} />,
-          <circle key={`p${side}`} cx={sk[side].hip[0]} cy={sk[side].hip[1]} r={unit * 4} className="crEdBoneRoot" strokeWidth={unit * 1.4} />])}
+      </g>
+      <g className="crEdTrunkHandles">
+        {trunkHandles(shown, drawing.figure).map(h => (
+          // (A square: it moves the trunk, where a round handle turns a bone.)
+          <rect
+            key={h.name} x={h.at[0] - unit * 4.5} y={h.at[1] - unit * 4.5} width={unit * 9} height={unit * 9} strokeWidth={unit * 1.6} role="button" aria-label={h.name}
+            className="crEdTrunkHandle"
+            onPointerDown={e => {
+              e.stopPropagation()
+              svg.current?.focus({ preventScroll: true })
+              onPick(null)
+              drag.current = { trunk: h.handle, moved: false }
+              svg.current?.setPointerCapture?.(e.pointerId)
+            }}
+          ><title>{h.name}</title></rect>
+        ))}
       </g>
       <g className="crEdJointHandles">
         {(['R', 'L'] as const).flatMap(side => BONES.map(b => {

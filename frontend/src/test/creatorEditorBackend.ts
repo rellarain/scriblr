@@ -13,7 +13,7 @@ export function creatorEditorBackend() {
   const calls: string[] = []
   const bodies: Array<{ call: string; body: unknown }> = []
   // As the server: a kind named is those ids, a kind not named is none of it, and nothing named is all of them.
-  const all = (pick: LibraryPick) => !pick.parts && !pick.items && !pick.poses && !pick.expressions && pick.kinds === undefined
+  const all = (pick: LibraryPick) => !pick.parts && !pick.items && !pick.poses && !pick.expressions && !pick.hands && pick.kinds === undefined
   const ids = (pick: LibraryPick, kind: LayerKind) => new Set(all(pick) ? changedIds(kind, draft) : pick[kind] ?? [])
   const keep = (pick: LibraryPick, kind: LayerKind) => {
     const chosen = ids(pick, kind)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { CreatorArea, CreatorCategory, CreatorPart, CreatorSlot } from '../../../../api/types'
-import { CREATOR_AREAS, CREATOR_SLOTS } from '../../../../api/types'
+import type { CreatorArea, CreatorBody, CreatorCategory, CreatorCloth, CreatorGarment, CreatorGarmentKind, CreatorJoint, CreatorPart, CreatorShape, CreatorSlot } from '../../../../api/types'
+import { CREATOR_AREAS, CREATOR_CLOTHS, CREATOR_JOINTS, CREATOR_SLOTS } from '../../../../api/types'
 import { SaveCluster } from '../../../../components/SaveCluster'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
@@ -9,19 +9,23 @@ import {
   PolygonIcon, SearchIcon, TrashIcon,
 } from '../../../icons'
 import { CreatorArt } from '../../writer/characters/creator/CreatorArt'
-import { pointsOf } from '../../writer/characters/creator/garment'
+import {
+  FOLDS_TO_ADD, FOLD_NAMES, GARMENT_FIELDS, GARMENT_KINDS_OF, GARMENT_NAMES, PIECES, PIECE_FIELDS, PIECE_NAMES, PIECE_START, foldShapes, garmentOf, madeGarment, pieceShapes, pointsOf,
+  type GarmentField, type Piece,
+} from '../../writer/characters/creator/garment'
 import { DEFAULT_TILE } from '../../writer/characters/creator/look'
 import { layoutOf, type Layout } from '../../writer/characters/creator/render'
 import { HEAD_CROPS, partTileLook, tileCropOf } from '../../writer/characters/creator/tiles'
 import {
-  LANDMARK_NAMES, followArea, landmarkName, moveShape, moveToArea, pinGroups, pinPoints, removePoint, removeShape, setShape, toggleCorner, unpinGroup, unpinPoints,
-  type PinTarget,
+  LANDMARK_NAMES, byHand, clothFlag, followArea, landmarkName, moveShape, moveToArea, pinGroups, pinPoints, recloth, removePoint, removeShape, setShape, setWhen, toggleCorner,
+  unpinGroup, unpinPoints, type PinTarget,
 } from './drawModel'
 import { EditorStage, type StageTool, type StageView } from './EditorStage'
 import {
   AREA_NAMES, FITS, GROUPS, LAYERS, PREVIEW_BODIES, SLOT_NAMES, STATUS_NAMES, categoryName, changeCount, copyOf, fitLook, followsText, layerName, newPart,
   changedIds, partsByCategory, pickOf, slotNote, stageLook, statusOf, statusText, writerTab,
 } from './editorModel'
+import { BONE_INFO } from './poseModel'
 import type { CreatorEditorState } from './useCreatorEditor'
 import './creatorEditor.scss'
 
@@ -31,6 +35,9 @@ import './creatorEditor.scss'
 // changes) and Put back forgets a part's changes. The stage's tools (C4b): Select, Draw, Points and Shadow, and Mirror; a shape picked shows its own section
 // (name, tone, the area it is drawn in, its colour, its order, its points). The Pin tool (C4c) chooses points of the shape picked, and the Pinning section pins them
 // to another area or a face landmark, or lets them go.
+// Cloth (FG5): a garment is started from what it covers (a top, trousers, a skirt, a dress, a jacket: its choices are kept and changing one makes it again,
+// until a shape is changed by hand); a single piece (a sleeve, a trouser leg, a torso) and folds are added to any part; and a shape has its cloth's switches:
+// along the body, how it hangs, its shadow made, a fold of hanging cloth, and drawn only while a joint is turned. The part has its cloth's weight.
 
 const TOOLS: Array<{ id: StageTool; name: string; title: string; Icon: typeof CursorIcon }> = [
   { id: 'select', name: 'Select', title: 'Select: pick a shape of the part, and drag it to move it', Icon: CursorIcon },
@@ -51,8 +58,11 @@ export function PartsEditor({ editor, startAt = null }: { editor: CreatorEditorS
   const [drawOn, setDrawOn] = useState<CreatorArea | ''>('')
   const [view, setView] = useState<StageView>({ widths: true, joints: true, others: false, closeUp: false })
   const [bodyId, setBodyId] = useState('average')
+  // Whether a shape drawn runs along the body (none said: a garment's does).
+  const [hugNew, setHugNew] = useState<boolean | null>(null)
   const { library, published, draft } = editor
   const part = library?.parts.find(p => p.id === picked) ?? null
+  const drawHug = hugNew ?? !!part?.cloth
   const body = (PREVIEW_BODIES.find(b => b.id === bodyId) ?? PREVIEW_BODIES[0]).body
   const look = useMemo(() => (library ? stageLook(library, part, body, view.others) : null), [library, part, body, view.others])
   const layout = useMemo(() => (library && look ? layoutOf(library, look) : null), [library, look])
@@ -72,6 +82,7 @@ export function PartsEditor({ editor, startAt = null }: { editor: CreatorEditorS
     setPicked(id)
     pickShape(null)
     setDrawOn('')
+    setHugNew(null)
     const p = library.parts.find(x => x.id === id)
     // A part of the head is drawn close up; the rest on the whole body.
     setView(v => ({ ...v, closeUp: !!p && p.area === 'head' }))
@@ -79,6 +90,8 @@ export function PartsEditor({ editor, startAt = null }: { editor: CreatorEditorS
   const status = part ? statusOf(draft, published, part.id) : null
   const changes = changeCount(draft, ['parts'])
   const edit = (change: Partial<CreatorPart>, text = false) => { if (part) editor.editPart({ ...part, ...change }, text) }
+  // A change to the part's shapes made by hand (on the stage, in the shape's section): it ends a garment's kept choices.
+  const draw = (p: CreatorPart, text = false) => editor.editPart(part ? byHand(p, part) : p, text)
 
   return (
     <div className="crEd">
@@ -102,16 +115,16 @@ export function PartsEditor({ editor, startAt = null }: { editor: CreatorEditorS
         <LibraryTree editor={editor} picked={picked} onPick={pick} changes={changes} />
         <div className="crEdStage">
           <EditorStage
-            library={library} look={look} part={part} view={view} tool={tool} drawOn={drawOn || undefined}
+            library={library} look={look} part={part} view={view} tool={tool} drawOn={drawOn || undefined} drawHug={drawHug}
             selectedShape={shape} onSelectShape={pickShape} selectedPoint={point} onSelectPoint={setPoint} chosen={chosen} onChoose={setChosen}
-            onChange={p => editor.editPart(p)}
+            onChange={p => draw(p)}
           />
           {!part && <p className="crEdCallout">Pick a part in the library to see it on the base body, or make a new one with + in its category.</p>}
         </div>
         <aside className="crEdPanel" aria-label="Part">
           {part ? (
             <PartPanel
-              editor={editor} part={part} status={status ?? 'published'} shape={shape} onShape={pickShape} edit={edit} onPick={pick}
+              editor={editor} part={part} status={status ?? 'published'} shape={shape} onShape={pickShape} edit={edit} draw={draw} onPick={pick}
               layout={layout} point={point} onPoint={setPoint} onDraw={t => { setTool(t); pickShape(null) }} tool={tool} chosen={chosen} onChoose={setChosen}
             />
           ) : <p className="crEdMuted crEdPad">No part picked.</p>}
@@ -136,6 +149,9 @@ export function PartsEditor({ editor, startAt = null }: { editor: CreatorEditorS
               {CREATOR_AREAS.map(a => <option key={a} value={a}>{AREA_NAMES[a]}{a === part.area ? ' (the part’s)' : ''}</option>)}
             </select>
           </label>
+        )}
+        {part && (tool === 'draw' || tool === 'shadow') && (
+          <button type="button" className="crEdChip" aria-pressed={drawHug} title="The line between two points of the new shape runs along the body, so it needs a point only where the cloth turns" onClick={() => setHugNew(!drawHug)}>Along the body</button>
         )}
         <span className="crEdGap" />
         <span className="crEdMuted">Show</span>
@@ -239,13 +255,15 @@ function LibraryTree({ editor, picked, onPick, changes }: { editor: CreatorEdito
 }
 
 // ---- the part: what it is, its colour, its shadow, its pinning, how it fits and its tile ----
-function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout, point, onPoint, onDraw, tool, chosen, onChoose }: {
+function PartPanel({ editor, part, status, shape, onShape, edit, draw, onPick, layout, point, onPoint, onDraw, tool, chosen, onChoose }: {
   editor: CreatorEditorState
   part: CreatorPart
   status: ReturnType<typeof statusOf>
   shape: number | null
   onShape: (i: number | null) => void
   edit: (change: Partial<CreatorPart>, text?: boolean) => void
+  // A change to the part's shapes made by hand.
+  draw: (p: CreatorPart, text?: boolean) => void
   onPick: (id: string | null) => void
   layout: Layout
   point: number | null
@@ -264,6 +282,12 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
   const fitCrop = HEAD_CROPS.includes(crop) ? crop : 'figure'
   const layers = LAYERS.some(l => l.z === part.z) ? LAYERS : [...LAYERS, { z: part.z, name: layerName(part.z) }].sort((a, b) => a.z - b.z)
   const copy = () => { const c = copyOf(library, part); editor.editPart(c); onPick(c.id) }
+  const clothes = CLOTH_CATEGORIES.includes(part.category)
+  // The cloth's weight: a garment that keeps its choices is made again with it (its folds are the weight's); one that is no cloth keeps none.
+  const setCloth = (cloth: CreatorCloth | null) => {
+    if (cloth && part.garment) editor.editPart(madeGarment(library.body, part, part.garment, cloth))
+    else { const { cloth: _c, garment: _g, ...rest } = part; editor.editPart(cloth ? { ...rest, cloth } : rest) }
+  }
   return (
     <div className="crEdPanelBody">
       <section className="crEdSec" aria-label="The part">
@@ -281,6 +305,14 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
             {layers.map(l => <option key={l.z} value={String(l.z)}>{l.name}</option>)}
           </select>
         </label>
+        {clothes && (
+          <label className="crEdRow"><span className="crEdLabel">Cloth</span>
+            <select className="crEdSelect" aria-label="Cloth" value={part.cloth ?? ''} onChange={e => setCloth((e.target.value || null) as CreatorCloth | null)}>
+              <option value="">Not cloth</option>
+              {CREATOR_CLOTHS.map(c => <option key={c} value={c}>{CLOTH_NAMES[c]}</option>)}
+            </select>
+          </label>
+        )}
         <div className="crEdTools">
           <button type="button" className="crEdBtn" onClick={copy}><CopyIcon size={14} />Duplicate</button>
           {confirming ? (
@@ -299,10 +331,13 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
             {part.cloth ? ` Its cloth is ${part.cloth}.` : ''}
           </p>
         )}
+        {clothes && part.cloth && <p className="crEdMuted">{CLOTH_SAYS[part.cloth]}</p>}
       </section>
       {shape !== null && part.shapes[shape] && (
-        <ShapeSection part={part} index={shape} layout={layout} point={point} onPoint={onPoint} onShape={onShape} change={p => editor.editPart(p)} rename={p => editor.editPart(p, true)} />
+        <ShapeSection part={part} index={shape} layout={layout} point={point} onPoint={onPoint} onShape={onShape} change={p => draw(p)} rename={p => draw(p, true)} />
       )}
+      {GARMENT_KINDS_OF[part.category] && <GarmentSection part={part} body={library.body} apply={(p, text) => editor.editPart(p, text)} />}
+      {clothes && <AddSection part={part} body={library.body} apply={p => draw(p)} />}
       <section className="crEdSec" aria-label="Colour">
         <h4 className="crEdSecT">Colour</h4>
         <label className="crEdRow"><span className="crEdLabel">Colour slot</span>
@@ -325,7 +360,7 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
       <section className="crEdSec" aria-label="Pinning">
         <h4 className="crEdSecT">Pinning</h4>
         <label className="crEdRow"><span className="crEdLabel">Follows</span>
-          <select className="crEdSelect" value={part.area} onChange={e => editor.editPart(followArea(part, e.target.value as CreatorArea, layout))}>
+          <select className="crEdSelect" value={part.area} onChange={e => draw(followArea(part, e.target.value as CreatorArea, layout))}>
             {CREATOR_AREAS.map(a => <option key={a} value={a}>{AREA_NAMES[a]}</option>)}
           </select>
         </label>
@@ -334,10 +369,10 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
           <div key={g.key} className="crEdCard">
             <span>{g.points.length === 1 ? '1 point' : `${g.points.length} points`}</span>
             <span className="crEdMuted crEdGap">→ {g.name}</span>
-            <button type="button" className="crEdBtn" aria-label={`Unpin the points pinned to ${g.name}`} title="Let them go: they stay where they are, following the part" onClick={() => editor.editPart(unpinGroup(part, g, layout))}>Unpin</button>
+            <button type="button" className="crEdBtn" aria-label={`Unpin the points pinned to ${g.name}`} title="Let them go: they stay where they are, following the part" onClick={() => draw(unpinGroup(part, g, layout))}>Unpin</button>
           </div>
         ))}
-        {tool === 'pin' && <PinRow part={part} shape={shape} chosen={chosen} onChoose={onChoose} layout={layout} change={p => editor.editPart(p)} />}
+        {tool === 'pin' && <PinRow part={part} shape={shape} chosen={chosen} onChoose={onChoose} layout={layout} change={p => draw(p)} />}
         <p className="crEdMuted">A part follows one body area; chosen points can be pinned to another where needed{tool === 'pin' ? '' : ' (the Pin tool)'}.</p>
       </section>
       <section className="crEdSec" aria-label="Check the fit">
@@ -361,6 +396,117 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
         )}
       </section>
     </div>
+  )
+}
+
+// The categories that are clothes or worn (a piece or folds can be added to any of them), and a cloth's weights in words.
+const CLOTH_CATEGORIES: CreatorCategory[] = ['top', 'bottom', 'dress', 'outer', 'shoes', 'accessory']
+const CLOTH_NAMES: Record<CreatorCloth, string> = { thin: 'Thin', medium: 'Medium', heavy: 'Heavy' }
+const CLOTH_SAYS: Record<CreatorCloth, string> = {
+  thin: 'Thin cloth: more and narrower hanging folds, and close on the body it shows the body’s lines.',
+  medium: 'Medium cloth: a few hanging folds, and close on the body it shows the body’s lines.',
+  heavy: 'Heavy cloth: one broad fold a side, and none of the body’s lines.',
+}
+
+// One choice of a garment or of a piece: from a list, an amount, or a switch.
+function ChoiceField({ field, value, onChange, label }: { field: GarmentField; value: unknown; onChange: (v: string | number | boolean, text?: boolean) => void; label: string }) {
+  if (field.options) {
+    return (
+      <label className="crEdRow"><span className="crEdLabel">{field.name}</span>
+        <select className="crEdSelect" aria-label={`${label}: ${field.name.toLowerCase()}`} value={typeof value === 'string' ? value : field.options[0].id} onChange={e => onChange(e.target.value)}>
+          {field.options.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </label>
+    )
+  }
+  if (field.amount) {
+    const v = typeof value === 'number' ? value : 0
+    return (
+      <label className="crEdRow"><span className="crEdLabel">{field.name}</span>
+        <span className="crEdSlide">
+          <input type="range" aria-label={`${label}: ${field.name.toLowerCase()}`} min={0} max={1} step={0.05} value={v} onChange={e => onChange(Number(e.target.value), true)} />
+          <span className="crEdMuted">{Math.round(v * 100)}%</span>
+        </span>
+      </label>
+    )
+  }
+  return <button type="button" className="crEdChip" aria-pressed={value === true} onClick={() => onChange(value !== true)}>{field.name}</button>
+}
+
+// ---- a garment made from what it covers: started as a kind, its choices changed (it is made again), until a shape is changed by hand ----
+function GarmentSection({ part, body, apply }: { part: CreatorPart; body: CreatorBody; apply: (p: CreatorPart, text?: boolean) => void }) {
+  const [confirm, setConfirm] = useState<CreatorGarmentKind | null>(null)
+  const kinds = GARMENT_KINDS_OF[part.category] ?? []
+  const g = part.garment
+  const start = (kind: CreatorGarmentKind) => { setConfirm(null); apply(madeGarment(body, part, garmentOf(kind))) }
+  if (!g) {
+    return (
+      <section className="crEdSec" aria-label="Made from what it covers">
+        <h4 className="crEdSecT">Made from what it covers</h4>
+        <p className="crEdMuted">Start it as a garment: a few points whose lines run along the body, with its shadow and its folds made. Then change its choices, or move its points.</p>
+        <div className="crEdTools">
+          {kinds.map(kind => (
+            <button key={kind} type="button" className="crEdBtn" onClick={() => (part.shapes.length > 0 ? setConfirm(kind) : start(kind))}><PlusIcon size={14} />Start as {GARMENT_NAMES[kind].toLowerCase()}</button>
+          ))}
+        </div>
+        {confirm && (
+          <span className="crEdConfirm" role="group" aria-label={`Start again as ${GARMENT_NAMES[confirm].toLowerCase()}?`}>
+            <span className="crEdMuted">{part.shapes.length === 1 ? 'Its shape is' : `Its ${part.shapes.length} shapes are`} replaced.</span>
+            <button type="button" className="crEdIconBtn" aria-label="Confirm start again" title="Replace its shapes" onClick={() => start(confirm)}><CheckIcon size={16} /></button>
+            <button type="button" className="crEdIconBtn" aria-label="Cancel start again" title="Cancel" onClick={() => setConfirm(null)}><CloseIcon size={16} /></button>
+          </span>
+        )}
+      </section>
+    )
+  }
+  const set = (key: GarmentField['key'], value: string | number | boolean, text = false) => apply(madeGarment(body, part, { ...g, [key]: value } as CreatorGarment), text)
+  return (
+    <section className="crEdSec" aria-label="Made from what it covers">
+      <h4 className="crEdSecT">Made from what it covers</h4>
+      {kinds.length > 1 && (
+        <label className="crEdRow"><span className="crEdLabel">Kind</span>
+          <select className="crEdSelect" aria-label="Garment: kind" value={g.kind} onChange={e => start(e.target.value as CreatorGarmentKind)}>
+            {kinds.map(kind => <option key={kind} value={kind}>{GARMENT_NAMES[kind]}</option>)}
+          </select>
+        </label>
+      )}
+      {GARMENT_FIELDS[g.kind].filter(f => !f.flag).map(f => <ChoiceField key={f.key} field={f} label="Garment" value={(g as unknown as Record<string, unknown>)[f.key]} onChange={(v, text) => set(f.key, v, text)} />)}
+      <div className="crEdChips">
+        {GARMENT_FIELDS[g.kind].filter(f => f.flag).map(f => <ChoiceField key={f.key} field={f} label="Garment" value={(g as unknown as Record<string, unknown>)[f.key]} onChange={v => set(f.key, v)} />)}
+      </div>
+      <p className="crEdMuted">Change a choice and it is made again, {pointsOf(part)} points. Its choices are kept until one of its shapes is changed by hand: then it is your own drawing.</p>
+    </section>
+  )
+}
+
+// ---- a single piece, or folds, added to the part as it is ----
+function AddSection({ part, body, apply }: { part: CreatorPart; body: CreatorBody; apply: (p: CreatorPart) => void }) {
+  const [piece, setPiece] = useState<Piece>('sleeve')
+  const [choices, setChoices] = useState(PIECE_START)
+  const add = (shapes: CreatorShape[]) => { if (shapes.length > 0) apply({ ...part, shapes: [...part.shapes, ...shapes] }) }
+  const hangs = part.shapes.some(s => s.hug && s.tone === 'base' && (s.hang ?? 0) > 0)
+  return (
+    <section className="crEdSec" aria-label="Add a piece or folds">
+      <h4 className="crEdSecT">Add a piece or folds</h4>
+      <label className="crEdRow"><span className="crEdLabel">Piece</span>
+        <select className="crEdSelect" aria-label="Piece" value={piece} onChange={e => setPiece(e.target.value as Piece)}>
+          {PIECES.map(p => <option key={p} value={p}>{PIECE_NAMES[p]}</option>)}
+        </select>
+      </label>
+      {PIECE_FIELDS[piece].map(f => (
+        <ChoiceField key={f.key} field={f} label="Piece" value={(choices[piece] as Record<string, unknown>)[f.key]} onChange={v => setChoices(c => ({ ...c, [piece]: { ...c[piece], [f.key]: v } }))} />
+      ))}
+      <div className="crEdTools">
+        <button type="button" className="crEdBtn" onClick={() => add(pieceShapes(body, part, piece, choices[piece]))}><PlusIcon size={14} />Add {PIECE_NAMES[piece].toLowerCase()}</button>
+      </div>
+      {!part.paired && <p className="crEdMuted">Mirror is off, so only the right side is drawn.</p>}
+      <div className="crEdChips" role="group" aria-label="Add folds">
+        {FOLDS_TO_ADD.map(f => (
+          <button key={f} type="button" className="crEdChip" title={`Add ${FOLD_NAMES[f].toLowerCase()}, fitted to the part as it is`} onClick={() => add(foldShapes(body, part, f))}><PlusIcon size={12} />{FOLD_NAMES[f]}</button>
+        ))}
+      </div>
+      <p className="crEdMuted">A piece is made from what it covers, and folds are fitted to the part as it is. {hangs ? 'Hanging folds are drawn where the cloth hangs free of the body.' : 'Hanging folds need a shape on the torso that hangs: without one they are not drawn.'}</p>
+    </section>
   )
 }
 
@@ -405,6 +551,52 @@ function ShapeSection({ part, index, layout, point, onPoint, onShape, change, re
           {CREATOR_SLOTS.filter(s => s !== part.slot).map(s => <option key={s} value={s}>{SLOT_NAMES[s]}</option>)}
         </select>
       </label>
+      <div className="crEdRow"><span className="crEdLabel">Cloth</span>
+        <div className="crEdChips" role="group" aria-label="Cloth">
+          <button type="button" className="crEdChip" aria-pressed={!!shape.hug} title="The line between two of its points runs along the body, not straight across the picture: a point outside the body’s edge keeps its room, so the shape fits every body with few points" onClick={() => change(recloth(part, index, { hug: !shape.hug }, layout))}>Along the body</button>
+          {shape.hug && shape.tone === 'base' && <button type="button" className="crEdChip" aria-pressed={!!shape.shaded} title="Its band of shadow down the side away from the light is made from its outline, not drawn" onClick={() => change(clothFlag(part, index, 'shaded', !shape.shaded))}>Shadow made</button>}
+          {shape.hug && shape.tone === 'shadow' && <button type="button" className="crEdChip" aria-pressed={!!shape.drape} title="A fold of hanging cloth: it starts no higher than where the cloth comes off the body, and is not drawn on a body the cloth lies against" onClick={() => change(clothFlag(part, index, 'drape', !shape.drape))}>Hanging fold</button>}
+        </div>
+      </div>
+      {shape.hug && area === 'torso' && (
+        <>
+          <label className="crEdRow"><span className="crEdLabel">Hangs</span>
+            <span className="crEdSlide">
+              <input type="range" aria-label="Hangs" min={0} max={1} step={0.05} value={shape.hang ?? 0} onChange={e => rename(recloth(part, index, { hang: Number(e.target.value) }, layout))} />
+              <span className="crEdMuted">{Math.round((shape.hang ?? 0) * 100)}%</span>
+            </span>
+          </label>
+          <div className="crEdRow"><span className="crEdLabel">From</span>
+            <div className="crEdChips" role="group" aria-label="Hangs from">
+              <button type="button" className="crEdChip" aria-pressed={shape.hangFrom !== 'hips'} onClick={() => change(recloth(part, index, { hangFrom: null }, layout))}>The bust</button>
+              <button type="button" className="crEdChip" aria-pressed={shape.hangFrom === 'hips'} onClick={() => change(recloth(part, index, { hangFrom: 'hips' }, layout))}>The hips</button>
+            </div>
+          </div>
+          <label className="crEdRow"><span className="crEdLabel">Flare</span>
+            <span className="crEdSlide">
+              <input type="range" aria-label="Flare" min={0} max={1} step={0.01} value={shape.flare ?? 0} onChange={e => rename(recloth(part, index, { flare: Number(e.target.value) }, layout))} />
+              <span className="crEdMuted">{Math.round((shape.flare ?? 0) * 100)}%</span>
+            </span>
+          </label>
+          <p className="crEdMuted">Hangs: at 0% it follows the body in; at 100% it falls straight from the widest place above. Flare: how much further out it stands as it falls. Below the hips it rests on the legs.</p>
+        </>
+      )}
+      <label className="crEdRow"><span className="crEdLabel">Drawn</span>
+        <select className="crEdSelect" aria-label="Drawn" value={shape.when?.joint ?? ''} onChange={e => change(setWhen(part, index, e.target.value ? { joint: e.target.value as CreatorJoint, from: shape.when?.from, to: shape.when?.to } : null))}>
+          <option value="">Always</option>
+          {CREATOR_JOINTS.map(j => <option key={j} value={j}>While the {BONE_INFO[j].name} is turned</option>)}
+        </select>
+      </label>
+      {shape.when && (
+        <div className="crEdRow"><span className="crEdLabel">Turned</span>
+          <span className="crEdSlide">
+            <input className="crEdInput crEdDeg" type="number" aria-label="Turned from, in degrees" min={0} max={180} placeholder="0" value={shape.when.from ?? ''} onChange={e => rename(setWhen(part, index, { joint: shape.when!.joint, from: e.target.value === '' ? null : Number(e.target.value), to: shape.when!.to }))} />
+            <span className="crEdMuted">° to</span>
+            <input className="crEdInput crEdDeg" type="number" aria-label="Turned to, in degrees" min={0} max={180} placeholder="180" value={shape.when.to ?? ''} onChange={e => rename(setWhen(part, index, { joint: shape.when!.joint, from: shape.when!.from, to: e.target.value === '' ? null : Number(e.target.value) }))} />
+            <span className="crEdMuted">° from hanging</span>
+          </span>
+        </div>
+      )}
       <div className="crEdTools">
         <button type="button" className="crEdBtn" disabled={index === part.shapes.length - 1} title="Draw it over the next shape" onClick={() => { change(moveShape(part, index, 1)); onShape(index + 1) }}><ChevronUpIcon size={14} />Forward</button>
         <button type="button" className="crEdBtn" disabled={index === 0} title="Draw it under the shape before" onClick={() => { change(moveShape(part, index, -1)); onShape(index - 1) }}><ChevronDownIcon size={14} />Back</button>

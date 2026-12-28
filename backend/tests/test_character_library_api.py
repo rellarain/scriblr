@@ -20,7 +20,10 @@ def test_the_library_is_the_starter_set_until_the_admin_publishes(client: TestCl
     assert len(client.get("/api/character-library").json()["parts"]) == len(seed.parts)
 
 
-EMPTY_LAYER = {"parts": [], "items": [], "poses": [], "expressions": [], "removedParts": [], "removedItems": [], "removedPoses": [], "removedExpressions": [], "kinds": None}
+EMPTY_LAYER = {
+    "parts": [], "items": [], "poses": [], "expressions": [], "hands": [], "removedParts": [], "removedItems": [], "removedPoses": [], "removedExpressions": [],
+    "removedHands": [], "kinds": None,
+}
 
 
 def _part(part_id: str, name: str, category: str = "outer") -> dict:
@@ -206,7 +209,9 @@ def test_a_pose_moves_the_trunk_and_brings_limbs_in_front(client: TestClient) ->
     """FG1: a pose keeps the trunk's moves it knows, each within its range, and the limbs it names; a pose from before has neither."""
     seed = character_library_store.seed_library()
     assert seed.seedVersion >= 6
-    assert {p.id for p in seed.poses if p.front == {"armR": True, "armL": True}} == {"sitting", "crossed"}
+    assert {p.id for p in seed.poses if p.front.get("armR") and p.front.get("armL")} == {"sitting", "crossed"}
+    # (FG5) Sitting has the legs in front too: the knees lie over the bottom of the torso.
+    assert next(p for p in seed.poses if p.id == "sitting").front == {"armR": True, "armL": True, "legR": True, "legL": True}
     assert next(p for p in seed.poses if p.id == "standing").torso == {}
     draft = client.put("/api/character-library/draft", json={"poses": [{
         "id": "onefoot", "name": "Weight on one foot", "angles": {"hipR": 11},
@@ -216,6 +221,12 @@ def test_a_pose_moves_the_trunk_and_brings_limbs_in_front(client: TestClient) ->
     pose = draft["poses"][0]
     assert pose["torso"] == {"hips": 6.0, "shoulders": -5.0, "shift": -60.0}
     assert pose["front"] == {"armR": True}
+    # (FG5) The head's own tilt of nothing is kept (it holds the head upright where it would follow the shoulders and the lean); any other move of nothing is not.
+    held = client.put("/api/character-library/draft", json={"poses": [{"id": "upright", "name": "Upright", "torso": {"shoulders": 8, "head": 0, "lean": 0, "hips": False}}]}).json()
+    assert held["poses"][0]["torso"] == {"shoulders": 8.0, "head": 0.0}
+    # The starter poses use the trunk; standing does not.
+    assert {p.id for p in seed.poses if p.torso} == {"walking", "crossed", "hips", "pointing"}
+    assert next(p for p in seed.poses if p.id == "hips").torso == {"hips": -6.5, "shoulders": 4.0, "shift": 6.0, "lean": -2.5}
 
 
 def test_a_pose_carries_its_hands_and_the_library_its_hand_shapes(client: TestClient) -> None:
@@ -304,3 +315,59 @@ def test_cloth_is_kept_with_a_garment_and_its_shapes() -> None:
     assert (plain.hug, plain.hang, plain.hangFrom, plain.flare, plain.shaded, plain.drape, plain.when) == (False, None, None, None, False, False, None)
     assert CreatorPart.model_validate({"id": "p", "category": "top", "area": "torso", "cloth": "silk"}).cloth is None
     assert CreatorPart.model_validate({"id": "p", "category": "top", "area": "torso", "cloth": "heavy"}).cloth == "heavy"
+
+
+def test_the_admin_draft_of_hand_shapes_is_published_by_kind(client: TestClient) -> None:
+    """FG5: the admin's layer keeps hand shapes added, changed and taken out, as it does parts and poses; a hand shape is repaired, never refused."""
+    seed = character_library_store.seed_library()
+    open_hand = next(h for h in seed.hands if h.id == "open").model_dump(mode="json")
+    draft = client.put("/api/character-library/draft", json={
+        "hands": [
+            {**open_hand, "index": {**open_hand["index"], "mcp": 400, "pip": 60}, "cup": 3},
+            {"id": "wave", "name": "Waving", "thumb": {"out": 50}, "index": {"spread": -99}},
+            {"id": "not an id!", "name": "Odd"},
+        ],
+        "removedHands": ["flat", "nothing", "flat"],
+    }).json()
+    assert [h["id"] for h in draft["hands"]] == ["open", "wave"] and draft["removedHands"] == ["flat"]
+    assert draft["hands"][0]["index"]["mcp"] == 100 and draft["hands"][0]["index"]["pip"] == 60 and draft["hands"][0]["cup"] == 1
+    # (A digit left out is one with every joint straight, so a hand shape is always whole.)
+    assert draft["hands"][1]["index"] == {"mcp": 0, "pip": 0, "dip": 0, "spread": -30} and draft["hands"][1]["little"]["mcp"] == 0
+    # Writers draw with the published ones until a publish; naming only hand shapes publishes those and nothing else.
+    assert [h["id"] for h in client.get("/api/character-library").json()["hands"]] == [h.id for h in seed.hands]
+    editor = client.post("/api/character-library/publish", json={"hands": ["wave", "flat"]}).json()
+    ids = [h["id"] for h in editor["library"]["hands"]]
+    assert ids[-1] == "wave" and "flat" not in ids
+    assert [h["id"] for h in editor["draft"]["hands"]] == ["open"] and editor["draft"]["removedHands"] == []
+    assert next(h for h in editor["library"]["hands"] if h["id"] == "open")["index"]["pip"] != 60
+    # Put back: the change to the open hand is forgotten. A hand shape taken out is back when its removal is not published any more.
+    editor = client.post("/api/character-library/discard", json={"hands": ["open"]}).json()
+    assert editor["draft"] == EMPTY_LAYER
+    # A hand shape the same as it is published is no change.
+    assert client.put("/api/character-library/draft", json={"hands": [next(h for h in editor["library"]["hands"] if h["id"] == "fist")]}).json()["hands"] == []
+    # A pose that names a hand shape the library no longer has keeps the name (the renderer draws a hand at rest for it).
+    assert next(p for p in client.get("/api/character-library").json()["poses"] if p["id"] == "hips")["hands"]["R"]["shape"] == "flat"
+
+
+def test_a_garment_keeps_what_it_was_made_from() -> None:
+    """FG5: a garment made from what it covers keeps its kind and its choices, so the editor can make it again; what is not a choice is dropped."""
+    seed = character_library_store.seed_library()
+    assert seed.seedVersion >= 9
+    made = [p for p in seed.parts if p.garment]
+    assert len(made) == 34 and {p.garment["kind"] for p in made} == {"top", "trousers", "skirt", "dress", "outer"}
+    assert all(p.category in ("top", "bottom", "dress", "outer") for p in made)
+    assert next(p for p in seed.parts if p.id == "top.hoodie").garment == {"kind": "top", "neck": "crew", "sleeve": "long", "hem": "hip", "fit": "loose", "hood": True}
+    assert next(p for p in seed.parts if p.id == "bottom.midiskirt").garment == {"kind": "skirt", "len": "midi", "flare": 0.5}
+    assert all(p.garment is None for p in seed.parts if p.category in ("body", "shoes", "accessory", "hair"))
+    # The shoes and the accessories are a few points too.
+    worn = [p for p in seed.parts if p.id.startswith("shoes.") or p.id in ("accessory.belt", "accessory.scarf", "accessory.bag")]
+    assert len(worn) == 7 and sum(len(s.points) for p in worn for s in p.shapes) < 160
+    part = {"id": "top.mine", "name": "Mine", "category": "top", "area": "torso", "shapes": [{"points": [[0, 0], [1, 0], [1, 1]], "tone": "base"}]}
+    kept = CreatorPart.model_validate({**part, "garment": {
+        "kind": "top", "neck": "v", "sleeve": "LONG!", "hem": 3, "fit": "loose", "flare": 9, "hood": True, "cargo": "yes", "note": "a secret", "len": "x" * 40,
+    }})
+    assert kept.garment == {"kind": "top", "neck": "v", "fit": "loose", "flare": 1, "hood": True}
+    assert CreatorPart.model_validate({**part, "garment": {"kind": "cape", "neck": "v"}}).garment is None
+    assert CreatorPart.model_validate({**part, "garment": "top"}).garment is None
+    assert CreatorPart.model_validate(part).garment is None
+

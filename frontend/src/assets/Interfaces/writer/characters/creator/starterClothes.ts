@@ -1,14 +1,16 @@
 import type { CreatorBody, CreatorPart, CreatorPoint, CreatorShape } from '../../../../../api/types'
 import { BASE_RIG } from './baseRig'
 import { lerp } from './geometry'
-import { asP, bandXY, CLOTHES_Z, dress, EASE, inArea, outer, part, rect, sampleXY, skirt, top, trousers, type DressSpec, type OuterSpec, type SkirtSpec, type TopSpec, type TrouserSpec, type XY } from './garment'
-import { clipU, limbOutline, limbShadow, pt, shape, torsoGeo, type TorsoGeo } from './starterGeo'
+import { asP, bandXY, CLOTHES_Z, dress, EASE, foldXY, inArea, outer, part, rect, sampleXY, skirt, top, trousers, type DressSpec, type OuterSpec, type SkirtSpec, type TopSpec, type TrouserSpec, type XY } from './garment'
+import { clipU, limbHalf, pt, shape, torsoGeo, type TorsoGeo } from './starterGeo'
 
 // The clothes and accessories of the character creator's starter set (C2c). A garment is one part whose shapes lie in several areas: a top on the torso and
 // both arms, trousers on the hips and both legs. Garments are paired: a torso shape is the garment's right half (just past the middle, so the two halves
 // overlap), drawn mirrored on the left; a sleeve or a trouser leg is drawn on each limb. Since FG4 a top, trousers, a skirt, a dress and a jacket are made from
-// what they cover (garment.ts): a few points of shapes that hug, so they fit every body. Here: which of them the starter set has, and what is still drawn point
-// by point: the shoes, and the accessories that are not the same on both sides (a belt's buckle, a bag across the body, a scarf's tail, glasses), single parts.
+// what they cover (garment.ts): a few points of shapes that hug, so they fit every body. Here: which of them the starter set has, and the shoes and the
+// accessories that are not the same on both sides (a belt's buckle, a bag across the body, a scarf's tail, glasses), single parts. (FG5) The shoes, the belt,
+// the scarf and the bag are a few points too: a shoe is the foot's own outline made larger and cut across, and what lies close on the body (a boot's shaft,
+// the belt, the scarf round the neck) hugs it.
 // Each garment is a fixed cut; its colour is the writer's, from its slot.
 
 export { CLOTHES_Z } from './garment'
@@ -16,18 +18,15 @@ export { CLOTHES_Z } from './garment'
 type P = CreatorPoint
 
 // ---- shoes ----
-// The bare foot's outline (u in the foot's half widths, v along it), and the same with the toes raised (a heel).
-const FOOT: XY[] = [[-0.95, -0.1], [0.95, -0.1], [1.15, 0.42], [1.5, 0.74], [1.45, 0.97, true], [-1.05, 1, true], [-1.22, 0.74], [-1.1, 0.34]]
-// Points along the smooth outline through the points (Catmull-Rom), so a shoe can be cut across where the foot's outline curves.
-function dense(pts: XY[], per = 6): Array<[number, number]> {
-  const out: Array<[number, number]> = [], n = pts.length
+// The bare foot's outline (u in the foot's half widths, v along it).
+const FOOT: XY[] = [[-0.95, -0.1], [0.95, -0.1], [1.15, 0.42], [1.5, 0.74], [1.45, 0.97], [-1.05, 1], [-1.22, 0.74], [-1.1, 0.34]]
+// An outline's part at or beyond `cut` along the foot, closed straight across there: where it crosses the cut it gets a corner, and its other points stay.
+function cutAcross(pts: XY[], cut: number): P[] {
+  const out: P[] = [], n = pts.length
   for (let i = 0; i < n; i += 1) {
-    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n]
-    for (let s = 0; s < per; s += 1) {
-      const t = s / per, t2 = t * t, t3 = t2 * t
-      const f = (d: 0 | 1) => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)
-      out.push([f(0), f(1)])
-    }
+    const a = pts[i], b = pts[(i + 1) % n]
+    if (a[1] >= cut) out.push(pt(a[0], a[1], a[1] === cut))
+    if ((a[1] > cut) !== (b[1] > cut) && a[1] !== cut && b[1] !== cut) out.push(pt(a[0] + ((b[0] - a[0]) * (cut - a[1])) / (b[1] - a[1]), cut, true))
   }
   return out
 }
@@ -36,38 +35,43 @@ function shoes(body: CreatorBody, s: ShoeSpec): CreatorPart {
   const aw = body.limbs.foot.widths[0].half, len = body.limbs.foot.length
   const e = s.style === 'flat' ? EASE.tight : 2.6
   // The foot made larger by the shoe, cut across above the toes (a low shoe) or not at all (a boot).
-  const big = dense(FOOT.map(([u, v, c]) => [u * (1 + e / aw), v + (v > 0.5 ? e * 0.6 : -e * 0.3) / len, c] as XY))
+  const big: XY[] = FOOT.map(([u, v]) => [u * (1 + e / aw), v + (v > 0.5 ? e * 0.6 : -e * 0.3) / len])
   const cut = s.style === 'flat' || s.style === 'heel' ? 0.42 : s.style === 'sneaker' ? 0.18 : -0.2
-  const shoe: P[] = big.filter(([, v]) => v >= cut - 2 / len).map(([u, v]) => pt(u, Math.max(v, cut)))
+  const shoe = cut < big[0][1] ? big.map(([u, v]) => pt(u, v)) : cutAcross(big, cut)
   const shapes: CreatorShape[] = [shape(shoe), shape(clipU(shoe, 0.45, 1), 'shadow', { side: 'R' }), shape(clipU(shoe, -0.45, -1), 'shadow', { side: 'L' })]
-  if (s.style !== 'heel') shapes.push(shape(big.filter(([, v]) => v > 25 / len).map(([u, v]) => pt(u, Math.max(v, 26 / len))), s.style === 'sneaker' ? 'base' : 'shadow', s.style === 'sneaker' ? { slot: 'white' } : {}))
+  // The sole: the end of the shoe at the toes (a sneaker's in white).
+  if (s.style !== 'heel') shapes.push(shape(cutAcross(big, 26 / len), s.style === 'sneaker' ? 'base' : 'shadow', s.style === 'sneaker' ? { slot: 'white' } : {}))
   if (s.style === 'boot') {
-    const shaft = () => 3.5
-    shapes.push(inArea(shape(limbOutline(body, 'shin', shaft, 0.5, 1, false, true), 'base', { z: CLOTHES_Z.boots }), 'shin'))
-    shapes.push(...limbShadow(body, 'shin', shaft, 0.5, 1, CLOTHES_Z.boots + 0.05).map(sh => inArea(sh, 'shin')))
+    // The shaft up the shin: four points that hug it, its shadow made.
+    const half = limbHalf(body, 'shin'), u = (v: number) => (half(v) + 3.5) / half(v)
+    shapes.push(inArea(shape([pt(-u(0.5), 0.5, true), pt(u(0.5), 0.5, true), pt(u(1), 1.02, true), pt(-u(1), 1.02, true)], 'base', { z: CLOTHES_Z.boots, hug: true, shaded: true }), 'shin'))
   }
   return part({ id: `shoes.${s.id}`, name: s.name, category: 'shoes', area: 'foot', z: CLOTHES_Z.shoes, slot: 'cloth3', shapes })
 }
 
 // ---- accessories ----
+// A belt: a band round the hips that hugs them (so it is as much wider than any body as it is than this one), its end away from the light in shadow; the
+// buckle and its hole.
 function belt(T: TorsoGeo): CreatorPart {
   const y = lerp(T.waist, T.hipY, 0.28), w = T.halfAt(y) + EASE.regular * 0.4 + 1
   return part({
     id: 'accessory.belt', name: 'Belt', category: 'accessory', paired: false, z: CLOTHES_Z.belt, slot: 'cloth3',
     shapes: [
-      shape(asP(T, rect(-w, y - 1, w, y + 7))), shape(asP(T, rect(w * 0.7, y - 1, w, y + 7)), 'shadow'),
+      shape(asP(T, rect(-w, y - 1, w, y + 7)), 'base', { hug: true }), shape(asP(T, rect(w * 0.7, y - 1, w, y + 7)), 'shadow', { hug: true }),
       shape(asP(T, rect(-4, y - 2.5, 6, y + 8.5)), 'base', { slot: 'metal' }), shape(asP(T, rect(-1.5, y + 0.5, 3.5, y + 5.5))),
     ],
   })
 }
 
+// A bag across the body: its strap from the far shoulder to the hip (a taut band: four points, straight across the picture) and the bag at the hip.
 function bag(T: TorsoGeo): CreatorPart {
   const a: [number, number] = [-T.S + 34, T.sy - 1], z: [number, number] = [T.hipW - 2, T.hipY - 8]
   const bx = T.hipW + 2, by = T.hipY + 6
+  const dx = z[0] - a[0], dy = z[1] - a[1], len = Math.hypot(dx, dy), nx = (-dy / len) * 3, ny = (dx / len) * 3
   return part({
     id: 'accessory.bag', name: 'Shoulder bag', category: 'accessory', paired: false, z: CLOTHES_Z.bag, slot: 'cloth3',
     shapes: [
-      shape(asP(T, bandXY(sampleXY(t => [lerp(a[0], z[0], t), lerp(a[1], z[1], t) + Math.sin(t * Math.PI) * 6], 8), 6))),
+      shape(asP(T, [[a[0] + nx, a[1] + ny, true], [z[0] + nx, z[1] + ny, true], [z[0] - nx, z[1] - ny, true], [a[0] - nx, a[1] - ny, true]]), 'base', { name: 'Strap' }),
       shape(asP(T, [[bx - 22, by - 16, true], [bx + 22, by - 16, true], [bx + 24, by + 18], [bx, by + 21], [bx - 24, by + 18]])),
       shape(asP(T, [[bx + 8, by - 16, true], [bx + 22, by - 16, true], [bx + 24, by + 18], [bx + 12, by + 20]]), 'shadow'),
       shape(asP(T, [[bx - 23, by - 17, true], [bx + 23, by - 17, true], [bx + 22, by + 2], [bx, by + 5], [bx - 22, by + 2]]), 'shadow'),
@@ -77,17 +81,17 @@ function bag(T: TorsoGeo): CreatorPart {
   })
 }
 
+// A scarf: wound round the neck (it hugs the neck, its shadow made, a fold across it), one tail down the chest with its shadow.
 function scarf(T: TorsoGeo): CreatorPart {
   const { N, nb } = T, under = T.ribs - 8
   const neck = (list: XY[]) => list.map(([x, y, c]) => T.np(x, y, !!c))
   return part({
     id: 'accessory.scarf', name: 'Scarf', category: 'accessory', paired: false, area: 'neck', z: CLOTHES_Z.scarf, slot: 'accent',
     shapes: [
-      shape(neck([[-N - 7, nb - 10, true], [N + 7, nb - 10, true], [N + 10, nb + 5], [0, nb + 9], [-N - 10, nb + 5]])),
+      shape(neck([[-N - 7, nb - 10, true], [N + 7, nb - 10, true], [N + 10, nb + 5], [0, nb + 9], [-N - 10, nb + 5]]), 'base', { hug: true, shaded: true }),
       inArea(shape(asP(T, [[-4, nb + 2], [-18, nb + 4], [-22, under + 10, true], [-6, under + 12, true]])), 'torso'),
       inArea(shape(asP(T, [[-10, nb + 6], [-4, nb + 2], [-6, under + 12], [-11, under + 11.5]]), 'shadow'), 'torso'),
-      shape(neck(bandXY(sampleXY(u => [lerp(-N - 8, N + 8, u), nb - 1 + Math.sin(u * Math.PI) * 5], 10), 1.5)), 'shadow'),
-      shape(neck([[N - 2, nb - 10, true], [N + 7, nb - 10, true], [N + 10, nb + 5], [N - 1, nb + 7]]), 'shadow'),
+      shape(neck(foldXY([-N - 8, nb - 1], [0, nb + 4], [N + 8, nb - 1], 0.9)), 'shadow', { name: 'Fold' }),
     ],
   })
 }

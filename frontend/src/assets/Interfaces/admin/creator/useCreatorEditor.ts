@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { discardLibraryChanges, getLibraryEditor, publishLibrary, putLibraryDraft } from '../../../../api/characterLibraryApi'
-import type { CharacterLibrary, CreatorExpression, CreatorItemPicture, CreatorLayer, CreatorPart, CreatorPose, ItemKind, LibraryEditor, LibraryPick } from '../../../../api/types'
+import type { CharacterLibrary, CreatorExpression, CreatorHandShape, CreatorItemPicture, CreatorLayer, CreatorPart, CreatorPose, ItemKind, LibraryEditor, LibraryPick } from '../../../../api/types'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 import { useUndoHistory } from '../../../../lib/useUndoHistory'
 import { reloadCharacterLibrary } from '../../writer/characters/creator/libraryStore'
@@ -12,7 +12,7 @@ import { sameKinds } from './itemPictureModel'
 type LoadStatus = 'loading' | 'ready' | 'error'
 const message = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback)
 
-// The Designer's state, one for all its tabs (parts, poses, expressions and items), so their edits make one draft: the library as published, the draft (the
+// The Designer's state, one for all its tabs (parts, poses, hands, expressions and items), so their edits make one draft: the library as published, the draft (the
 // admin's changes not published yet) and the library the editor shows (the draft over the published one); and the list of item kinds, as published and as shown. Edits autosave as the other admin pages' do and are undone one
 // step at a time (a name typed is one step); Publish and Put back save what is waiting first, and a publish has every open creator read the library again.
 export function useCreatorEditor() {
@@ -39,7 +39,7 @@ export function useCreatorEditor() {
   const take = (editor: LibraryEditor) => {
     // Every list of the layer, even one the server left out.
     const layer: CreatorLayer = { ...EMPTY_LAYER, ...editor.draft }
-    const library: CharacterLibrary = { ...editor.library, poses: editor.library.poses ?? [], expressions: editor.library.expressions ?? [], items: editor.library.items ?? [] }
+    const library: CharacterLibrary = { ...editor.library, poses: editor.library.poses ?? [], hands: editor.library.hands ?? [], expressions: editor.library.expressions ?? [], items: editor.library.items ?? [] }
     setPublished(library)
     setPublishedKinds(editor.kinds?.length ? editor.kinds : DEFAULT_KINDS)
     setDraft(layer)
@@ -120,6 +120,7 @@ export function useCreatorEditor() {
     editPart: (part: CreatorPart, text = false) => editEntry('parts', part, text),
     removePart: (id: string) => removeEntry('parts', id),
     editPose: (pose: CreatorPose, text = false) => editEntry('poses', pose, text),
+    editHand: (hand: CreatorHandShape, text = false) => editEntry('hands', hand, text),
     editExpression: (expression: CreatorExpression, text = false) => editEntry('expressions', expression, text),
     editItem: (item: CreatorItemPicture, text = false) => editEntry('items', item, text),
     publish: (pick: LibraryPick = {}) => act(() => publishLibrary(pick), true),

@@ -125,7 +125,9 @@ describe('an arm beside the body', () => {
     expect(layerOf(12, 'upperArm', 1, {})).toBeLessThan(10)
     expect(layerOf(12, 'upperArm', 1, { armR: true })).toBeGreaterThan(100)
     expect(layerOf(12, 'upperArm', -1, { armR: true })).toBeLessThan(10)
-    expect(layerOf(2, 'shin', -1, { legL: true })).toBeGreaterThan(100)
+    // (FG5) A leg in front is over the body, under an arm in front.
+    expect(layerOf(2, 'shin', -1, { legL: true })).toBeGreaterThan(50)
+    expect(layerOf(2, 'shin', -1, { legL: true })).toBeLessThan(100)
     expect(layerOf(10, 'torso', 1, { armR: true, legR: true })).toBe(10)
   })
 })

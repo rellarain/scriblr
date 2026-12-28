@@ -29,6 +29,11 @@ CREATOR_MADE = ("hand",)
 CREATOR_CLOTHS = ("thin", "medium", "heavy")
 CREATOR_HANG_FROM = ("bust", "hips")
 CREATOR_JOINTS = ("shoulder", "elbow", "wrist", "hip", "knee", "ankle")
+# (FG5) A garment made from what it covers keeps what it was made from: its kind, and its choices by name (each a short word: the front end's
+# `creator/garment.ts` has the lists), how far it flares, and a top's hood or a pair of trousers' pockets.
+CREATOR_GARMENT_KINDS = ("top", "trousers", "skirt", "dress", "outer")
+CREATOR_GARMENT_CHOICES = ("neck", "sleeve", "hem", "len", "leg", "fit", "collar")
+_CHOICE = re.compile(r"^[a-z]{1,12}$")
 # An item kind id, as the admin's list keeps them (storage/schema.py, ItemKind).
 _ITEM_KIND = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 CREATOR_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
@@ -203,6 +208,9 @@ class CreatorPart(BaseModel):
     made: Optional[str] = None
     # (FG4) A garment's cloth, by its weight; none for what is not cloth.
     cloth: Optional[str] = None
+    # (FG5) What a garment made from what it covers was made from, while its shapes are as the makers left them (the editor makes it again when a
+    # choice changes, and forgets this when a point is moved by hand).
+    garment: Optional[dict[str, Any]] = None
 
     @field_validator("made", mode="before")
     @classmethod
@@ -213,6 +221,23 @@ class CreatorPart(BaseModel):
     @classmethod
     def _cloth(cls, value: Any) -> Any:
         return value if value in CREATOR_CLOTHS else None
+
+    @field_validator("garment", mode="before")
+    @classmethod
+    def _garment(cls, value: Any) -> Any:
+        if not isinstance(value, dict) or value.get("kind") not in CREATOR_GARMENT_KINDS:
+            return None
+        out: dict[str, Any] = {"kind": value["kind"]}
+        for key in CREATOR_GARMENT_CHOICES:
+            choice = value.get(key)
+            if isinstance(choice, str) and _CHOICE.match(choice):
+                out[key] = choice
+        if value.get("flare") is not None:
+            out["flare"] = _num(value.get("flare"), 0, 0, 1)
+        for key in ("hood", "cargo"):
+            if value.get(key) is True:
+                out[key] = True
+        return out
 
     @field_validator("name", mode="before")
     @classmethod
@@ -423,7 +448,8 @@ class CreatorPose(BaseModel):
         for key, n in (value or {}).items() if isinstance(value, dict) else []:
             if key in CREATOR_TORSO_MOVES:
                 amount = _num(n, 0, -CREATOR_TORSO_MOVES[key], CREATOR_TORSO_MOVES[key])
-                if amount != 0:
+                # (The head's own tilt of nothing is kept: it holds the head upright where it would follow the shoulders and the lean.)
+                if amount != 0 or (key == "head" and isinstance(n, (int, float)) and not isinstance(n, bool)):
                     out[key] = amount
         return out
 
@@ -671,17 +697,19 @@ def item_kind_list(value: Any) -> list[ItemKind]:
 
 
 class CreatorLayer(BaseModel):
-    """A layer of the admin's changes: parts, item pictures, poses and expressions added or changed (by id; one listed again replaces it) and the ids of those
-    taken out; and the list of item kinds writers choose from, in order (C4d; none: as it was)."""
+    """A layer of the admin's changes: parts, item pictures, poses, hand shapes (FG5) and expressions added or changed (by id; one listed again replaces it)
+    and the ids of those taken out; and the list of item kinds writers choose from, in order (C4d; none: as it was)."""
 
     parts: list[CreatorPart] = Field(default_factory=list)
     items: list[CreatorItemPicture] = Field(default_factory=list)
     poses: list[CreatorPose] = Field(default_factory=list)
     expressions: list[CreatorExpression] = Field(default_factory=list)
+    hands: list[CreatorHandShape] = Field(default_factory=list)
     removedParts: list[str] = Field(default_factory=list)
     removedItems: list[str] = Field(default_factory=list)
     removedPoses: list[str] = Field(default_factory=list)
     removedExpressions: list[str] = Field(default_factory=list)
+    removedHands: list[str] = Field(default_factory=list)
     kinds: Optional[list[ItemKind]] = None
 
     @field_validator("kinds", mode="before")
@@ -704,6 +732,16 @@ class CreatorLayer(BaseModel):
     @classmethod
     def _removed_moves(cls, value: Any) -> Any:
         return _ids(value, CREATOR_MAX_POSES)
+
+    @field_validator("hands", mode="before")
+    @classmethod
+    def _hands(cls, value: Any) -> Any:
+        return _models(value, CreatorHandShape, CREATOR_MAX_HANDS)
+
+    @field_validator("removedHands", mode="before")
+    @classmethod
+    def _removed_hands(cls, value: Any) -> Any:
+        return _ids(value, CREATOR_MAX_HANDS)
 
     @field_validator("parts", mode="before")
     @classmethod

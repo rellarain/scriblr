@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/character-library", tags=["character-library"])
 
 @router.get("", response_model=CharacterLibrary)
 def get_character_library(root: Path = Depends(get_app_data_storage_root)) -> CharacterLibrary:
-    """The base body, the parts, the palettes, the poses, the expressions and the item pictures: the starter set with the admin's published changes."""
+    """The base body, the parts, the palettes, the poses, the hand shapes, the expressions and the item pictures: the starter set with the admin's published changes."""
     return character_library_store.load_library(root)
 
 
@@ -31,13 +31,14 @@ class LibraryEditor(BaseModel):
 
 
 class LibraryPick(BaseModel):
-    """The parts, item pictures, poses and expressions to publish or put back (by id), and whether the list of item kinds is; a kind not named is none of it,
-    and nothing named is all of them."""
+    """The parts, item pictures, poses, expressions and hand shapes to publish or put back (by id), and whether the list of item kinds is; a kind not named
+    is none of it, and nothing named is all of them."""
 
     parts: Optional[list[str]] = Field(default=None, max_length=5000)
     items: Optional[list[str]] = Field(default=None, max_length=5000)
     poses: Optional[list[str]] = Field(default=None, max_length=500)
     expressions: Optional[list[str]] = Field(default=None, max_length=500)
+    hands: Optional[list[str]] = Field(default=None, max_length=500)
     kinds: Optional[bool] = None
 
 
@@ -61,9 +62,9 @@ def put_library_draft(body: CreatorLayer, root: Path = Depends(get_app_data_stor
 
 @router.post("/publish", response_model=LibraryEditor)
 def publish_library(body: LibraryPick, root: Path = Depends(get_app_data_storage_root)) -> LibraryEditor:
-    return _editor(root, character_library_store.publish(root, body.parts, body.items, body.poses, body.expressions, body.kinds))
+    return _editor(root, character_library_store.publish(root, body.parts, body.items, body.poses, body.expressions, body.kinds, body.hands))
 
 
 @router.post("/discard", response_model=LibraryEditor)
 def discard_library_changes(body: LibraryPick, root: Path = Depends(get_app_data_storage_root)) -> LibraryEditor:
-    return _editor(root, character_library_store.discard(root, body.parts, body.items, body.poses, body.expressions, body.kinds))
+    return _editor(root, character_library_store.discard(root, body.parts, body.items, body.poses, body.expressions, body.kinds, body.hands))

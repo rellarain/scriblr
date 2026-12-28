@@ -6,12 +6,14 @@ import { BODY_PRESETS, choose, defaultLook, presetBody } from '../../writer/char
 // published yet) over it; the tree of the library; the names of the layers, the colour slots and the areas; and the looks the stage, the fit check and the
 // writers' tile draw.
 
-export const EMPTY_LAYER: CreatorLayer = { parts: [], items: [], poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [], kinds: null }
+export const EMPTY_LAYER: CreatorLayer = {
+  parts: [], items: [], poses: [], expressions: [], hands: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [], removedHands: [], kinds: null,
+}
 
 // What a layer changes: each list of the library and the layer's ids taken out of it.
-export type LayerKind = 'parts' | 'items' | 'poses' | 'expressions'
-export const KINDS: LayerKind[] = ['parts', 'items', 'poses', 'expressions']
-const REMOVED = { parts: 'removedParts', items: 'removedItems', poses: 'removedPoses', expressions: 'removedExpressions' } as const
+export type LayerKind = 'parts' | 'items' | 'poses' | 'expressions' | 'hands'
+export const KINDS: LayerKind[] = ['parts', 'items', 'poses', 'expressions', 'hands']
+const REMOVED = { parts: 'removedParts', items: 'removedItems', poses: 'removedPoses', expressions: 'removedExpressions', hands: 'removedHands' } as const
 type Entry<K extends LayerKind> = CharacterLibrary[K][number]
 
 // ---- the library with a layer of changes over it (as the server does, character_library_store.apply_layer) ----

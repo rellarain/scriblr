@@ -61,8 +61,8 @@ describe('AUI > Designer > Poses (C5a)', () => {
     const elbow = s.within.getByRole('button', { name: 'Elbow, the right (turns the upper arm)' })
     const sx = Number(screen.getAllByRole('img')[0] && elbow.getAttribute('cx'))
     // Drag the right elbow straight out from the shoulder: the upper arm swings out.
-    const shoulder = s.svg.querySelectorAll('.crEdBoneRoot')[0]
-    const [shx, shy] = [Number(shoulder.getAttribute('cx')), Number(shoulder.getAttribute('cy'))]
+    const shoulder = s.within.getByRole('button', { name: 'Shoulder, the right (tilts the shoulders)' })
+    const [shx, shy] = [Number(shoulder.getAttribute('x')) + Number(shoulder.getAttribute('width')) / 2, Number(shoulder.getAttribute('y')) + Number(shoulder.getAttribute('height')) / 2]
     fireEvent.pointerDown(elbow, { ...s.client(sx, Number(elbow.getAttribute('cy'))), pointerId: 1 })
     fireEvent.pointerMove(s.svg, { ...s.client(shx + 60, shy), pointerId: 1 })
     fireEvent.pointerUp(s.svg, { ...s.client(shx + 60, shy), pointerId: 1 })
@@ -110,5 +110,65 @@ describe('AUI > Designer > Poses (C5a)', () => {
     expect(list().getAllByRole('button').filter(b => b.classList.contains('crEdPart')).map(b => b.textContent)).not.toContain('New poseDraft')
     expect((panel().getByRole('textbox', { name: 'Pose name' }) as HTMLInputElement).value).toBe('Standing')
     expect(panel().queryByRole('button', { name: 'Take out' })).toBeNull()
+  }, 20000)
+
+  it('moves the trunk by its sliders and its handles, aims the legs again, brings a limb in front and sets the hands (FG5)', async () => {
+    const backend = creatorEditorBackend()
+    const user = userEvent.setup()
+    const poses = await openPoses(user)
+    await user.click(poses.getByRole('button', { name: 'New pose' }))
+    const trunk = () => within(panel().getByRole('region', { name: 'Trunk' }))
+    const value = (name: string) => Number((trunk().getByRole('slider', { name }) as HTMLInputElement).value)
+    fireEvent.change(trunk().getByRole('slider', { name: 'Trunk: hips' }), { target: { value: '8' } })
+    expect(panel().getByText('The trunk')).toBeTruthy()
+    // The pit of the neck dragged sideways leans the trunk (one step of undo).
+    const s = stage()
+    const neck = s.within.getByRole('button', { name: 'Pit of the neck (leans the trunk)' })
+    const [nx, ny] = [Number(neck.getAttribute('x')) + Number(neck.getAttribute('width')) / 2, Number(neck.getAttribute('y')) + Number(neck.getAttribute('height')) / 2]
+    fireEvent.pointerDown(neck, { ...s.client(nx, ny), pointerId: 1 })
+    fireEvent.pointerMove(s.svg, { ...s.client(nx + 14, ny), pointerId: 1 })
+    fireEvent.pointerUp(s.svg, { ...s.client(nx + 14, ny), pointerId: 1 })
+    expect(value('Trunk: lean')).toBeGreaterThan(2)
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(value('Trunk: lean')).toBe(0)
+    expect(value('Trunk: hips')).toBe(8)
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    // The head follows the shoulders and the lean until it has a tilt of its own.
+    const follows = trunk().getByRole('button', { name: 'The head follows' })
+    expect(follows.getAttribute('aria-pressed')).toBe('true')
+    await user.click(follows)
+    expect(trunk().getByRole('button', { name: 'The head follows' }).getAttribute('aria-pressed')).toBe('false')
+    // Tilted hips lift a foot: the legs are aimed again with the weight on one.
+    await user.click(trunk().getByRole('button', { name: 'Stand on the right leg' }))
+    expect(panel().getByText(/both thighs, both shins/i)).toBeTruthy()
+    // A limb in front of the body.
+    const front = within(panel().getByRole('group', { name: 'Limbs in front of the body' }))
+    await user.click(front.getByRole('button', { name: 'Right leg' }))
+    expect(front.getByRole('button', { name: 'Right leg' }).getAttribute('aria-pressed')).toBe('true')
+    // The hands: with the mirror on both take the shape picked from the pictures; then one alone, its turn and its tip.
+    const right = () => within(panel().getByRole('group', { name: 'The right hand' }))
+    expect(within(right().getByRole('group', { name: 'The right hand’s shape' })).getAllByRole('button')).toHaveLength(8)
+    expect(right().getByRole('button', { name: 'Relaxed' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(right().getByRole('button', { name: 'Fist' }))
+    expect(within(panel().getByRole('group', { name: 'The left hand' })).getByRole('button', { name: 'Fist' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(panel().getByRole('button', { name: 'Both sides at once' }))
+    expect(right().getByRole('button', { name: 'Turns as the arm lies' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.change(right().getByRole('slider', { name: 'The right hand’s turn' }), { target: { value: '120' } })
+    expect(right().getByRole('button', { name: 'Turns as the arm lies' }).getAttribute('aria-pressed')).toBe('false')
+    fireEvent.change(right().getByRole('slider', { name: 'The right hand’s tip' }), { target: { value: '-20' } })
+    await user.click(right().getByRole('button', { name: 'Tucked under' }))
+    await user.click(screen.getByRole('button', { name: 'Publish to writers' }))
+    await waitFor(() => expect(panel().getByText('Published')).toBeTruthy())
+    const made = backend.library.poses.find(p => p.id === 'pose')
+    expect(made?.torso).toMatchObject({ hips: 8, head: 0 })
+    expect(made?.torso?.lean).toBeGreaterThan(2)
+    expect(made?.front).toEqual({ legR: true })
+    expect(made?.hands).toEqual({ R: { shape: 'fist', turn: 120, tip: -20, under: true }, L: { shape: 'fist' } })
+    expect(made?.angles.hipR).toBe(made?.angles.kneeR)
+    expect(made?.reach?.hipL).toBeLessThan(1)
+    // Square: the trunk as it stands.
+    await user.click(trunk().getByRole('button', { name: 'Square' }))
+    expect(value('Trunk: hips')).toBe(0)
+    expect(trunk().getByRole('button', { name: 'The head follows' }).getAttribute('aria-pressed')).toBe('true')
   }, 20000)
 })

@@ -493,7 +493,7 @@ function characterLibraryRoute(rest: string[], body: unknown): unknown {
     const draft: CreatorLayer = {
       parts: blazer ? [{ ...blazer, shapes: blazer.shapes.map(s => (s.tone === 'shadow' && !s.name && n < names.length ? { ...s, name: names[n++] } : s)) }] : [],
       items: lantern ? [{ ...lantern, shapes: lantern.shapes.map((s, i) => ({ ...s, name: LANTERN_NAMES[i] ?? s.name })) }] : [],
-      poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [], kinds: null,
+      poses: [], expressions: [], hands: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [], removedHands: [], kinds: null,
     }
     return { library, kinds: mockItemKinds().kinds, draft, publishedAt: '2026-12-04T12:00:00Z' }
   }

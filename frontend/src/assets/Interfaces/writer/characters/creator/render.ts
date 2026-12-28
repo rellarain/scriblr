@@ -321,7 +321,9 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
 // own order but is drawn behind the torso, so the chest's side is in front of the arm and never the other way. Only the shoulder's muscle lies over the end of the
 // chest: the outer top of the upper arm (`SHOULDER`) is drawn a second time at the layer the library gives it. A pose that brings a limb in front of the body
 // lifts all of it (the hand and the foot too) over everything else. A hand stays where the library puts it.
-const BESIDE = 4, BESIDE_STEP = 0.045, IN_FRONT = 100
+// (FG5) A leg in front (a knee toward the viewer, sitting) is over the body and what is worn close on it, under an arm in front, and under cloth that hangs
+// over the legs: see `overLegsOf`.
+const BESIDE = 4, BESIDE_STEP = 0.045, IN_FRONT = 100, LEG_FRONT = 50
 // A hand tucked under the arms its pose brings in front: over everything else, under them.
 const TUCKED = IN_FRONT - 1
 // The shoulder's muscle, in the upper arm's frame: what is on the outer side of the line from inside the top of the arm (`inU` across, at the joint) down to its
@@ -331,9 +333,23 @@ export function layerOf(z: number, area: CreatorArea, k: 1 | -1, front: NonNulla
   const S = k === 1 ? 'R' : 'L'
   if (area === 'upperArm' || area === 'foreArm') return front[`arm${S}`] ? IN_FRONT + z : BESIDE + Math.max(0, Math.min(100, z)) * BESIDE_STEP
   if (area === 'hand') return front[`arm${S}`] ? IN_FRONT + z : z
-  if (area === 'thigh' || area === 'shin' || area === 'foot') return front[`leg${S}`] ? IN_FRONT + z : z
+  if (area === 'thigh' || area === 'shin' || area === 'foot') return front[`leg${S}`] ? LEG_FRONT + z : z
   return z
 }
+// Cloth that hangs over the legs: a shape on the torso that hangs (from the bust or the hips) to below the crotch, as a skirt, a dress, a tunic and a long
+// coat do. Where a pose brings a leg in front of the body, such cloth lies over the leg, not under it; and so does everything worn over that cloth. This is
+// the lowest layer of such cloth in a look (none: nothing is).
+const HANGS_OVER = 1.08
+export function overLegsOf(parts: CreatorPart[], front: NonNullable<CreatorPose['front']>): number {
+  if (!front.legR && !front.legL) return Infinity
+  let z = Infinity
+  for (const part of parts) for (const shape of part.shapes) {
+    if ((shape.area ?? part.area) === 'torso' && shape.hug && shape.tone === 'base' && (shape.hang ?? 0) > 0 && shape.points.some(p => p[1] > HANGS_OVER)) z = Math.min(z, shape.z ?? part.z)
+  }
+  return z
+}
+// A layer with that taken in: what is at or over the hanging cloth (and not an arm beside the body, which is behind it all) goes over the legs in front.
+const overLegs = (layer: number, z: number, area: CreatorArea, from: number) => (z >= from && layer < LEG_FRONT && area !== 'upperArm' && area !== 'foreArm' ? LEG_FRONT + z : layer)
 
 // Which of a part's side-only shapes an instance draws. The light comes from the upper left, so a shadow keeps to the side away from it: on the head, the neck and
 // the torso that is the right of the picture, so the right instance draws the R shapes and the left the L ones. On a limb it depends on which way the limb points:
@@ -361,7 +377,7 @@ export function handViewOf(base: CreatorBody, F: Figure, s: Side, k: 1 | -1, han
 // How far cloth may hang and still be close enough to show the body's lines under it.
 const CLOSE = 0.5
 // A nail's colour: the skin's, paler.
-const nailOf = (skin: string) => mix(skin, '#f6e0d6', 0.5)
+export const nailOf = (skin: string) => mix(skin, '#f6e0d6', 0.5)
 
 export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   const layout = layoutOf(lib, look)
@@ -369,15 +385,16 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   const drawn: Array<DrawnShape & { order: number }> = []
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   let order = 0
+  const parts = partsOf(lib, look), hangs = overLegsOf(parts, layout.front)
 
-  for (const part of partsOf(lib, look)) {
+  for (const part of parts) {
     for (const k of (part.paired ? [1, -1] : [1]) as Array<1 | -1>) {
       const side = k === 1 ? sk.R : sk.L
       if (part.made === 'hand') {
         const S = k === 1 ? 'R' : 'L', given = layout.hands[S]
         const hand = drawHand(handShapeOf(lib.hands, given), handViewOf(lib.body, F, k === 1 ? sk.R : sk.L, k, given))
         const colour = look.partColours?.[part.id] ?? colourOf(lib, look, part.slot)
-        const z = given?.under && layout.front[`arm${S}`] ? TUCKED : layerOf(part.z, 'hand', k, layout.front)
+        const z = given?.under && layout.front[`arm${S}`] ? TUCKED : overLegs(layerOf(part.z, 'hand', k, layout.front), part.z, 'hand', hangs)
         for (const p of hand.pieces) drawn.push({ d: p.d, fill: p.nail ? nailOf(colour) : p.tone === 'shadow' ? shade(colour) : colour, z, part: part.id, tone: p.tone, order: order++ })
         x0 = Math.min(x0, hand.box[0]); y0 = Math.min(y0, hand.box[1]); x1 = Math.max(x1, hand.box[2]); y1 = Math.max(y1, hand.box[3])
       }
@@ -395,14 +412,14 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
         const draw = (d: string, close: () => Pt[], points: Pt[], tone: 'base' | 'shadow', at: number) => {
           for (const p of points) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) }
           const fill = tone === 'shadow' ? shade(colour) : colour
-          drawn.push({ d, fill, z: layerOf(at, area, k, layout.front), part: part.id, tone, order: order++ })
+          drawn.push({ d, fill, z: overLegs(layerOf(at, area, k, layout.front), at, area, hangs), part: part.id, tone, order: order++ })
           if (area === 'upperArm' && !layout.front[k === 1 ? 'armR' : 'armL']) {
             // (What is higher on the arm is cut a little further in, so its edge covers the edge of what is under it and no hairline of the skin shows at the cut.)
             const arm = layout.frame('upperArm', k), a = arm(SHOULDER.inU, 0), b = arm(1, SHOULDER.toV), keep = arm(2, 0)
             const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len
             const off = Math.max(0, Math.min(4, (at - SHOULDER.z) * 1.5)) * (nx * (keep[0] - a[0]) + ny * (keep[1] - a[1]) > 0 ? -1 : 1)
             const cap = cutBy(close(), [a[0] + nx * off, a[1] + ny * off], [b[0] + nx * off, b[1] + ny * off], keep)
-            if (cap) drawn.push({ d: cap, fill, z: at, part: part.id, tone, shoulder: true, order: order++ })
+            if (cap) drawn.push({ d: cap, fill, z: overLegs(at, at, 'torso', hangs), part: part.id, tone, shoulder: true, order: order++ })
           }
         }
         draw(traced.d, () => closeOf(traced), traced.points, shape.tone, z)

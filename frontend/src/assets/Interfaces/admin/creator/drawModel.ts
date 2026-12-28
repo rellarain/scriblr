@@ -1,4 +1,4 @@
-import type { CreatorArea, CreatorPart, CreatorPin, CreatorPoint, CreatorShape } from '../../../../api/types'
+import type { CreatorArea, CreatorJoint, CreatorPart, CreatorPin, CreatorPoint, CreatorShape } from '../../../../api/types'
 import type { Pt } from '../../writer/characters/creator/geometry'
 import type { Layout } from '../../writer/characters/creator/render'
 
@@ -248,4 +248,58 @@ export function unpinGroup(part: CreatorPart, group: PinGroup, layout: Layout): 
   for (const p of group.points) byShape.set(p.shape, [...(byShape.get(p.shape) ?? []), p.index])
   for (const [si, indices] of byShape) next = unpinPoints(next, si, indices, layout)
   return next
+}
+
+// ---- cloth (FG5) ----
+// What a shape says of how it is drawn as cloth, tidied: one that does not run along the body says nothing of hanging, of a made shadow or of a fold; a hang
+// or a flare of nothing and a hang from the bust (where cloth hangs from unless it says the hips) are left out.
+function tidyCloth(shape: CreatorShape): CreatorShape {
+  const { hug, hang, hangFrom, flare, shaded, drape, ...rest } = shape
+  if (!hug) return rest
+  const out: CreatorShape = { ...rest, hug: true }
+  const amount = (n: number | null | undefined) => (typeof n === 'number' && n > 0 ? Math.min(1, Math.round(n * 100) / 100) : 0)
+  if (amount(hang)) out.hang = amount(hang)
+  if (hangFrom === 'hips') out.hangFrom = 'hips'
+  if (amount(flare)) out.flare = amount(flare)
+  if (shaded && rest.tone === 'base') out.shaded = true
+  if (drape && rest.tone === 'shadow') out.drape = true
+  return out
+}
+// A shape made to run along the body or not, or to hang another way: each of its points stays where it is drawn (a point of a shape that hugs is kept as the
+// body's lines put it, so it is worked out again).
+export function recloth(part: CreatorPart, si: number, change: Pick<CreatorShape, 'hug' | 'hang' | 'hangFrom' | 'flare'>, layout: Layout): CreatorPart {
+  const shape = part.shapes[si]
+  if (!shape) return part
+  const k = sideOf(shape), area = areaOf(part, shape)
+  let next = tidyCloth({ ...shape, ...change })
+  shape.points.forEach((p, i) => {
+    const pin = shape.pins?.[String(i)]
+    if (pin && !('area' in pin)) return
+    // (Where it is drawn as it was, without a fold's start held to where the cloth comes off the body: that is not the point's own place.)
+    const at = layout.place(p, pin, area, k, { ...shape, drape: false })
+    next = placed(next, i, at, area, layout, k)
+  })
+  return setShape(part, si, next)
+}
+// A switch of a shape that changes no point: its band of shadow made, or a fold of hanging cloth.
+export function clothFlag(part: CreatorPart, si: number, key: 'shaded' | 'drape', on: boolean): CreatorPart {
+  const shape = part.shapes[si]
+  return shape ? setShape(part, si, tidyCloth({ ...shape, [key]: on })) : part
+}
+// A shape drawn only while a joint of its side is turned so far from hanging (degrees; either end left out), or always (`null`).
+export function setWhen(part: CreatorPart, si: number, when: { joint: CreatorJoint; from?: number | null; to?: number | null } | null): CreatorPart {
+  const shape = part.shapes[si]
+  if (!shape) return part
+  const { when: _was, ...rest } = shape
+  const deg = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(180, Math.round(n))) : undefined)
+  if (!when) return setShape(part, si, rest)
+  const from = deg(when.from), to = deg(when.to)
+  // (With neither end it would be always drawn: it starts as "while lifted".)
+  return setShape(part, si, { ...rest, when: { joint: when.joint, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : from === undefined ? { from: 45 } : {}) } })
+}
+// A change to a part's shapes made by hand ends what it was made from (a garment's choices): it is the admin's own drawing from then on.
+export function byHand(part: CreatorPart, was: CreatorPart): CreatorPart {
+  if (!part.garment || part.shapes === was.shapes) return part
+  const { garment: _made, ...rest } = part
+  return rest
 }

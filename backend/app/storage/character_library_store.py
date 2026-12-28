@@ -1,8 +1,8 @@
 """Global (not project-scoped) storage for the character creator's library: the starter set with the admin's changes over it.
 
 The starter set is `app/seed/character_library.json`, which the front end's `npm run creator-seed` writes from `writer/characters/creator/starterSet.ts`. The
-admin's editor (AUI > Designer, WUI slices C4 and C5) keeps its changes in %APPDATA%\\Scriblr\\character-library-edits.json: the parts, item pictures, poses
-and expressions they added or changed, and the ones they took out, as published (what writers draw with) and as a draft over that (not published yet). Since only the changes are kept, a
+admin's editor (AUI > Designer, WUI slices C4 and C5) keeps its changes in %APPDATA%\\Scriblr\\character-library-edits.json: the parts, item pictures, poses,
+hand shapes (FG5) and expressions they added or changed, and the ones they took out, as published (what writers draw with) and as a draft over that (not published yet). Since only the changes are kept, a
 newer starter set comes in under them. A file that cannot be read is set aside and counts as no changes, so writers can always draw a character.
 """
 
@@ -14,7 +14,9 @@ from pathlib import Path
 from typing import Optional
 
 from . import item_kinds_store, project_store
-from .character_library_schema import CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CREATOR_MAX_POSES, CharacterLibrary, CreatorEdits, CreatorLayer, ItemKind
+from .character_library_schema import (
+    CREATOR_MAX_HANDS, CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CREATOR_MAX_POSES, CharacterLibrary, CreatorEdits, CreatorLayer, ItemKind,
+)
 from .schema import utcnow
 
 _lock = threading.RLock()
@@ -47,7 +49,7 @@ def _merged(base: list, changed: list, removed: list[str], limit: int) -> list:
 
 # What a layer changes: each list of the library, the layer's ids taken out of it, and how many it may hold.
 KINDS = (("parts", "removedParts", CREATOR_MAX_PARTS), ("items", "removedItems", CREATOR_MAX_ITEMS), ("poses", "removedPoses", CREATOR_MAX_POSES),
-         ("expressions", "removedExpressions", CREATOR_MAX_POSES))
+         ("expressions", "removedExpressions", CREATOR_MAX_POSES), ("hands", "removedHands", CREATOR_MAX_HANDS))
 
 
 def apply_layer(base: CharacterLibrary, layer: CreatorLayer) -> CharacterLibrary:
@@ -128,10 +130,10 @@ def _kinds_picked(pick: Pick, kinds: Optional[bool]) -> bool:
 
 
 def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
-            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None) -> CreatorEdits:
-    """Publish the draft's changes to these parts, items, poses and expressions, and the list of item kinds (all of them when none are named): writers draw
-    and choose with them from now on."""
-    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions}
+            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None, hands: Optional[list[str]] = None) -> CreatorEdits:
+    """Publish the draft's changes to these parts, items, poses, expressions and hand shapes, and the list of item kinds (all of them when none are named):
+    writers draw and choose with them from now on."""
+    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions, "hands": hands}
     with _lock:
         edits = load_edits(root)
         d, p = edits.draft, edits.published
@@ -161,10 +163,10 @@ def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[
 
 
 def discard(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
-            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None) -> CreatorEdits:
-    """Forget the draft's changes to these parts, items, poses and expressions, and to the list of item kinds (all of them when none are named): they are as
-    published again."""
-    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions}
+            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None, hands: Optional[list[str]] = None) -> CreatorEdits:
+    """Forget the draft's changes to these parts, items, poses, expressions and hand shapes, and to the list of item kinds (all of them when none are
+    named): they are as published again."""
+    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions, "hands": hands}
     with _lock:
         edits = load_edits(root)
         d = edits.draft

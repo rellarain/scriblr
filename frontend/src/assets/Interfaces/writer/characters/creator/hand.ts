@@ -124,6 +124,15 @@ export function handTurn(wrist: Pt, fingertips: Pt): number {
   return lerp(18, 62, clamp((fingertips[1] - wrist[1]) / l, 0, 1))
 }
 
+// Where each digit's joints are drawn in a view, from where it starts to its tip (the admin's editor puts a handle on each fingertip).
+export type Digit = 'thumb' | CreatorFingerId
+export function handJoints(shape: CreatorHandShape, v: HandView): Record<Digit, Pt[]> {
+  const P = projector(v), bones = handBones(shape)
+  const out = {} as Record<Digit, Pt[]>
+  for (let d = 0; d < 5; d += 1) { const digit = bones.slice(d * 3, d * 3 + 3); out[digit[0].digit] = [P(digit[0].a).at, ...digit.map(b => P(b.b).at)] }
+  return out
+}
+
 // ---- flat shapes ----
 const SIDES = 12
 const cross = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])

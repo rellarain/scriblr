@@ -7,8 +7,8 @@ import { addShape, areaOf, insertPoint, movePoint, moveWhole, removePoint, remov
 import { baseIds } from './editorModel'
 
 // The Designer's stage: the base body in grey (the admin's, not a character), the part being drawn in its colours on it, and over them what the sliders and the
-// poses move: the widths (dashed, named down the torso) and the joints (rings). The part's points are handles: filled where a point is pinned elsewhere; a paired
-// part's other side mirrors it, dimmed. With the other parts shown, the starter character wears the part, faded around it. Close up shows where the part is.
+// poses move: the widths (dashed, named down the torso) and the joints (rings). The points of the shape picked are handles (FG5: of that shape only, so a
+// garment of many shapes is not a cloud of points): filled where a point is pinned elsewhere; a paired part's other side mirrors it, dimmed. With the other parts shown, the starter character wears the part, faded around it. Close up shows where the part is.
 //
 // The tools (C4b): Select picks a shape and drags it whole; Draw and Shadow put down the points of a new shape (Shift for a corner) and close it on its first point,
 // with Enter or a double-click (Escape lets it go, Backspace takes the last point back); Points drags the points of the shape picked (a double-click makes a
@@ -25,14 +25,15 @@ export type StageTool = 'select' | 'draw' | 'points' | 'pin' | 'shadow'
 // A drag of a whole shape or of one of its points (the shape kept by its index, so a drag that picks it goes on before the stage draws it picked).
 type Drag = { kind: 'shape'; shape: number; from: Pt; moved: boolean } | { kind: 'point'; shape: number; index: number; moved: boolean }
 
-export const EditorStage = memo(function EditorStage({ library, look, part, view, tool = 'select', drawOn, selectedShape, onSelectShape, selectedPoint = null, onSelectPoint, chosen = [], onChoose, onChange }: {
+export const EditorStage = memo(function EditorStage({ library, look, part, view, tool = 'select', drawOn, drawHug = false, selectedShape, onSelectShape, selectedPoint = null, onSelectPoint, chosen = [], onChoose, onChange }: {
   library: CharacterLibrary
   look: CreatorLook
   part: CreatorPart | null
   view: StageView
   tool?: StageTool
-  // The area a new shape is drawn in (the part's own when none).
+  // The area a new shape is drawn in (the part's own when none), and whether it runs along the body between its points (cloth).
   drawOn?: CreatorArea
+  drawHug?: boolean
   selectedShape: number | null
   onSelectShape: (index: number | null) => void
   selectedPoint?: number | null
@@ -82,7 +83,9 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
   const drawing_ = tool === 'draw' || tool === 'shadow'
   const close = () => {
     if (!part || pending.length < 3) return
-    const shape = shapeFrom(pending, drawOn ?? part.area, part, layout, tool === 'shadow' ? 'shadow' : 'base', pending[0].at[0] < 100 && part.paired ? -1 : 1)
+    const drawn = shapeFrom(pending, drawOn ?? part.area, part, layout, tool === 'shadow' ? 'shadow' : 'base', pending[0].at[0] < 100 && part.paired ? -1 : 1)
+    // (A point of a shape that hugs and does not hang is where a plain shape has it, so the clicks are its points as they are.)
+    const shape = drawHug ? { ...drawn, hug: true } : drawn
     onChange?.(addShape(part, shape))
     onSelectShape(part.shapes.length)
     setPending([])
@@ -131,11 +134,12 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
     }
   }
 
-  // The points of the part, on each side it is drawn on.
+  // The points of the shape picked, on each side it is drawn on.
   const points = useMemo(() => {
-    if (!shown) return []
+    if (!shown || selectedShape === null) return []
     const out: Array<{ at: Pt; pinned: boolean; mirror: boolean; shape: number; index: number }> = []
     shown.shapes.forEach((shape, si) => {
+      if (si !== selectedShape) return
       for (const k of (shown.paired ? [1, -1] : [1]) as Array<1 | -1>) {
         if (shape.side && shape.side !== (k === 1 ? 'R' : 'L')) continue
         shape.points.forEach((p, i) => {
@@ -145,7 +149,7 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
       }
     })
     return out
-  }, [layout, shown])
+  }, [layout, shown, selectedShape])
 
   const picked = useMemo(() => {
     const shape = shown && selectedShape !== null ? shown.shapes[selectedShape] : undefined

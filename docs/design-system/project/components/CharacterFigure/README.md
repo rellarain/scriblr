@@ -27,12 +27,12 @@ The first round of characters, maps and items (`docs/requirements/characters-map
 - **A limb is one frame that bends.** Its segments are straight; within a short way of a joint (about the limb's half width there) the frame turns smoothly from one segment's direction to the next, about the joint (`limbFrames` in `render.ts`). So the outside of a bend goes round the joint, the inside folds to a crease, and there is no gap and no ball at any angle; a shape that runs past the end of its segment carries on along the next. Every part on a limb takes this, the admin's own too: nothing in the library changed for it.
 - **A limb's two sides have their own widths** (a width's `outer` and `inner`, beside its `half`), because a limb is masses, not a tube: the high point of one side is never level with the other's. The starter body's arms and legs have them (the shoulder's muscle full on the outside near the top, the forearm's ridge high on the outside and its inner mass lower, the thigh's inner mass coming down to just over the knee, the calf's outer head high and its inner head lower, the inner ankle bone higher than the outer). A garment on a limb follows each side, since its points are shares of the side's width.
 - **An arm lies beside the body.** Whatever is on the upper arm and the forearm keeps its own order but is drawn behind the torso (`layerOf`), so the chest's side is in front of the arm. Only **the shoulder's muscle** lies over the end of the chest: the outer top of the upper arm, down to about halfway (`SHOULDER`), is drawn a second time at the layer the library gives it. A hand stays where the library puts it.
-- **A pose can bring a limb in front** (`front`: `armL`, `armR`, `legL`, `legR`): all of that limb is then drawn over everything else. Sitting and Arms crossed do, for both arms.
+- **A pose can bring a limb in front** (`front`: `armL`, `armR`, `legL`, `legR`): an arm is then drawn over everything else; a leg over the body and what is worn close on it, under an arm in front (FG5). Sitting and Arms crossed do, for both arms; Sitting for both legs too.
 - **A pose can move the trunk** (`torso`): the line of the shoulders and the line of the hips each tilt (`shoulders`, `hips`, degrees; positive: the picture's right side lower), the trunk leans above the waist (`lean`), and the body shifts over a foot (`shift`, the figure's units). The trunk is a rib cage and a pelvis with a soft waist between them: a height takes the hips' tilt at the hips, the shoulders' from the chest up. The head stays on the neck and tilts a little with the lean (or by `head`); the neck runs from the head to the shoulders. Everything drawn on the head, the neck and the torso goes with it, clothes too.
 - **A shoulder rides up with its arm**: after the first thirty degrees the shoulder does a third of the turn, and the end of the torso rises with it, so the arm stays on the body and a garment's shoulder rides up.
 - **Marks where one mass passes in front of another**: under the kneecap, and where the shoulder's muscle runs into the outside of the arm.
 
-The Designer's Poses tab does not set a pose's trunk or its limbs in front yet (FG5); a pose keeps them when it is edited there.
+The Designer's Poses tab sets a pose's trunk (sliders, and square handles on the figure) and its limbs in front (FG5).
 
 ## The bodies (FG2, 2026-12-28)
 
@@ -61,7 +61,7 @@ The hand was one mitten outline with a thumb. It is now **a palm and five finger
 
 **Eight hand shapes to start from** (`starterHands`): Relaxed, Open, Fist, Pointing, Gripping (closed round a handle), and three for a hand that rests on something: Flat, Curled and Fingers spread. The six poses use them: sitting, the hands curled on the thighs; arms crossed, one hand tucked under and the other lying over the other arm; hands on hips, flat with the fingertips coming forward; pointing, the first finger out.
 
-Not yet: nothing is held (things to hold come with the items; Gripping is a hand ready to hold one); the Designer has no controls for a hand shape or for a pose's hands (FG5), so a pose the admin makes has its hands at rest.
+The Designer's **Hands** tab makes the hand shapes (a curl and a spread for each digit, each joint under More, a fingertip dragged on the picture), and its Poses tab gives each hand of a pose its shape, turn and tip (FG5). Not yet: nothing is held (things to hold come with the items; Gripping is a hand ready to hold one).
 
 ## Cloth (FG4, 2026-12-28)
 
@@ -81,7 +81,18 @@ A line between two points of a shape curved straight across the picture, so a ga
 
 **The clothes are made from what they cover** (`garment.ts`): a top, trousers, a skirt, a dress and a jacket are each made from a few measures (the neckline, the sleeve, where it ends, its fit, its cloth), as a handful of hugging shapes. A dress is one piece, close to the hips and hanging below them; a sleeve and a trouser leg are one piece through the joint, their far ends pinned to the forearm or the shin. The starter set's 34 garments are 1,341 points where they were 4,743 (the T-shirt 29, the long coat 43), and fit the fourteen starting bodies, the children, an old body, a pregnancy and both short statures. Shoes and accessories are drawn point by point as before.
 
-Not yet: the Designer has no controls for any of this (FG5: until then it shows a garment made this way, says how many points it is, and lets its points be moved); a skirt's hem is at a height of the torso's frame, so on a very tall body a long skirt ends higher up the leg, as it did before.
+Not yet: a skirt's hem is at a height of the torso's frame, so on a very tall body a long skirt ends higher up the leg, as it did before.
+
+## The Designer's tools, the poses and the starter set (FG5, 2026-12-28)
+
+- **A garment keeps what it was made from** (`CreatorPart.garment`: its kind and its choices: neck, sleeve, hem or length, fit, flare, a jacket's collar, a top's hood, a pair of trousers' pockets). The makers take the choices (`garmentShapes`, `madeGarment`), so the Designer starts a garment from what it covers and makes it again when a choice changes; the 34 starter garments keep theirs. A single piece (a sleeve, a trouser leg, a torso: `pieceShapes`) and folds (`foldShapes`: fitted to the part's own hem, room and hang) can be added to any part. All of it is on the Designer's page.
+- **The starter poses use the trunk.** Walking: the hips drop on the side of the leg that swings forward and the shoulders go the other way. Arms crossed and Hands on hips: **the weight is on one leg**, that hip up and its shoulder down, the body shifted over the foot, the other knee loose (Hands on hips: the hip pushed out under the hand, the arms aimed at the waist where the trunk has it). Pointing: the trunk leans after the arm. Standing is square (in the lineup everyone stands alike).
+- **Feet on the ground** (`stance.ts`, `standOn`): a pose that tilts the hips lifts one hip and drops the other, so its legs are aimed again from where the trunk puts the hips: both to where the feet stand, or with the weight on one leg (that leg straight to a foot just to its side of the plumb line under the pit of the neck; the other loose, its thigh a little short as the knee comes forward, its foot out to the side and a touch off the ground).
+- **Sitting reads as sitting.** The thighs come toward the viewer, so they are short, and apart: the knees lie over the bottom of the torso and out past the hips, and the shins come back in to the feet. The legs are in front of the body (`front.legR`, `front.legL`).
+- **Cloth that hangs over the legs stays over them** (`overLegsOf`): where a pose brings a leg in front, a shape on the torso that hangs to below the crotch (a skirt, a dress, a tunic, a long coat) is drawn over the leg, and so is everything worn over that cloth (a jacket over a dress, a belt, a bag, the hands at the sides). Trousers and a top are close on the body: the legs are over them.
+- **The shoes and three accessories are a few points too**: a shoe is the foot's own outline made larger and cut across (sneakers 24 points where they were 89, boots 28 where they were 185: the shaft is four points that hug the shin, its shadow made); the belt hugs the hips; the scarf hugs the neck, its shadow made; the bag's strap is a straight band of four points. Together 148 points where they were 511. The glasses are as they were.
+
+Not yet: a hem does not stay level when the hips tilt (a long skirt's hem slants a little with them), and it does not follow the legs' length when sitting (a knee-length skirt hangs to where its hem is standing).
 
 ## The starter set's face, hair and poses (C2b)
 

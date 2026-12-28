@@ -1,12 +1,13 @@
 import type { CharacterLibrary, CreatorBody, CreatorItemPicture, CreatorPalette, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorPoseHand, CreatorShape } from '../../../../../api/types'
 import { BASE_RIG } from './baseRig'
-import { figureOf, torsoWidth } from './figure'
+import { figureOf, torsoWidth, trunkOf } from './figure'
 import { lerp, type Pt } from './geometry'
 import { starterHands } from './hand'
 import { chainShadow, clipU, limbOutline, pt, round, shape, torsoGeo, torsoShadow } from './starterGeo'
 import faceJson from './starterFace.json?raw'
 import itemsJson from './starterItems.json?raw'
 import { clothesParts } from './starterClothes'
+import { standOn } from './stance'
 import { rigFace, starterExpressions } from './starterRig'
 
 // The starter set of the character creator's library, as Claude draws it (C2): the base body measured from the portrait builder's average adult and the C1 prototype's
@@ -15,7 +16,7 @@ import { rigFace, starterExpressions } from './starterRig'
 // portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C5b: the face rigged to the landmarks and the eight expressions. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
 // `npm run creator-items` from scripts/creator-seed/itemArt.ts).
 
-export const SEED_VERSION = 8
+export const SEED_VERSION = 9
 
 type P = CreatorPoint
 
@@ -154,22 +155,26 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
   const hp = (k: number): Pt => [100 + k * (F.hip[0] - 100), F.hip[1]]
   const S = (k: number) => (k === 1 ? 'R' : 'L')
   type Angles = NonNullable<CreatorPose['angles']>
-  const pose = (id: string, name: string, angles: Record<string, number>, reach: Record<string, number> = {}, front?: CreatorPose['front'], hands?: CreatorPose['hands']): CreatorPose =>
-    ({ id, name, angles: angles as Angles, ...(Object.keys(reach).length > 0 ? { reach: reach as Angles } : {}), ...(front ? { front } : {}), ...(hands ? { hands } : {}) })
+  const pose = (id: string, name: string, angles: Record<string, number>, reach: Record<string, number> = {}, front?: CreatorPose['front'], hands?: CreatorPose['hands'], torso?: CreatorPose['torso']): CreatorPose =>
+    ({ id, name, angles: angles as Angles, ...(Object.keys(reach).length > 0 ? { reach: reach as Angles } : {}), ...(torso ? { torso } : {}), ...(front ? { front } : {}), ...(hands ? { hands } : {}) })
+  // (FG5) A pose moves the trunk too. Where it tilts the hips the weight is on one leg, so the legs are aimed again from where the hips are (stance.ts).
+  const stood = (p: CreatorPose, on: 'R' | 'L'): CreatorPose => { const s = standOn(p, F, on); return { ...p, angles: s.angles, ...(Object.keys(s.reach ?? {}).length > 0 ? { reach: s.reach } : {}) } }
   // (FG3) A pose carries its hands: a hand shape for each, and how it is turned to the viewer. A hand it leaves out is at rest.
   const hand = (shape: string, turn?: number, tip?: number, under?: boolean): CreatorPoseHand => ({ shape, ...(turn !== undefined ? { turn } : {}), ...(tip ? { tip } : {}), ...(under ? { under } : {}) })
   // (FG1) An arm is drawn beside the body unless its pose brings it in front: where the arms cross the body, they are.
   const arms = { armR: true, armL: true }
 
-  // Sitting, seen from the front: the thighs come toward the viewer, the hands rest near the knees.
+  // Sitting, seen from the front: the thighs come toward the viewer, so they are short, and apart, so the knees lie over the bottom of the torso and out past
+  // the hips (FG5: the legs are in front of the body); the shins come back in to the feet; the hands rest near the knees.
+  const SIT = 0.25, SIT_OUT = 40, SIT_SHIN = -8
   const sit: Record<string, number> = {}, sitReach: Record<string, number> = {}
   for (const k of [1, -1]) {
-    const knee = go(hp(k), L.thigh.length * 0.3, 14, k)
+    const knee = go(hp(k), L.thigh.length * SIT, SIT_OUT, k)
     const elbow = go(sh(k), L.upperArm.length * 0.88, 4, k)
     const wrist: Pt = [lerp(elbow[0], knee[0], 0.55), Math.min(elbow[1] + L.foreArm.length * 0.62, knee[1] - L.hand.length * 0.55)]
     const fore = aim(elbow, wrist, L.foreArm.length, k), to = aim(wrist, [knee[0] + k * 2, knee[1] + 20], 1, k)
-    Object.assign(sit, { [`hip${S(k)}`]: 14, [`knee${S(k)}`]: -2, [`shoulder${S(k)}`]: 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: to.angle })
-    Object.assign(sitReach, { [`hip${S(k)}`]: 0.3, [`shoulder${S(k)}`]: 0.88, [`elbow${S(k)}`]: fore.reach })
+    Object.assign(sit, { [`hip${S(k)}`]: SIT_OUT, [`knee${S(k)}`]: SIT_SHIN, [`shoulder${S(k)}`]: 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: to.angle })
+    Object.assign(sitReach, { [`hip${S(k)}`]: SIT, [`shoulder${S(k)}`]: 0.88, [`elbow${S(k)}`]: fore.reach })
   }
   // Arms crossed: each forearm across the body to the other arm's elbow, the hands half hidden.
   const crossed: Record<string, number> = {}, crossedReach: Record<string, number> = {}
@@ -181,25 +186,31 @@ export function starterPoses(body: CreatorBody): CreatorPose[] {
     Object.assign(crossed, { [`shoulder${S(k)}`]: k === 1 ? 5 : 4, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: k === 1 ? fore.angle : r(fore.angle + 16) })
     Object.assign(crossedReach, { [`shoulder${S(k)}`]: 0.8, [`elbow${S(k)}`]: fore.reach })
   }
-  // Hands on hips: the elbows out, each hand on the side of the waist.
-  const hips: Record<string, number> = { hipR: -6, hipL: -6, kneeR: -2, kneeL: -2 }, hipsReach: Record<string, number> = {}
+  // Hands on hips: the elbows out, each hand on the side of the waist. (FG5) The weight is on one leg and that hip pushed out, so the arms are aimed at the
+  // waist where the trunk has it.
+  const hips: Record<string, number> = {}, hipsReach: Record<string, number> = {}
+  const hipsTrunk = { hips: -6.5, shoulders: 4, shift: 6, lean: -2.5 }
+  const HT = trunkOf(F, { id: '', name: '', angles: { shoulderR: 31, shoulderL: 31 }, torso: hipsTrunk })
   const waist = F.torso.find(t => t.id === 'waist')?.y ?? F.crotch - 60
   for (const k of [1, -1]) {
-    const elbow = go(sh(k), L.upperArm.length * 0.96, 31, k)
-    const wrist: Pt = [100 + k * (torsoWidth(F, waist + 18) + 4), waist + 22]
+    const elbow = go(HT.at(k * (F.shoulder[0] - 100), F.shoulder[1]), L.upperArm.length * 0.96, 31, k)
+    const wrist = HT.at(k * (torsoWidth(F, waist + 18) + 4), waist + 22)
     const fore = aim(elbow, wrist, L.foreArm.length, k), to = aim(wrist, [wrist[0] - k * 20, wrist[1] + 24], 1, k)
     Object.assign(hips, { [`shoulder${S(k)}`]: 31, [`elbow${S(k)}`]: fore.angle, [`wrist${S(k)}`]: to.angle })
     Object.assign(hipsReach, { [`shoulder${S(k)}`]: 0.96, [`elbow${S(k)}`]: fore.reach })
   }
   return [
     pose('standing', 'Standing', {}),
-    pose('sitting', 'Sitting', sit, sitReach, arms, { R: hand('curled', 8, 20), L: hand('curled', 8, 20) }),
+    pose('sitting', 'Sitting', sit, sitReach, { ...arms, legR: true, legL: true }, { R: hand('curled', 8, 20), L: hand('curled', 8, 20) }),
+    // Walking: the hips drop on the side of the leg that swings forward (the picture's right), and the shoulders go the other way.
     pose('walking', 'Walking',
       { shoulderL: 2, elbowL: -14, wristL: -10, shoulderR: 13, elbowR: 12, wristR: 10, hipL: -1.5, kneeL: -0.5, hipR: 1, kneeR: -7 },
-      { shoulderL: 0.94, elbowL: 0.8, shoulderR: 0.97, elbowR: 0.9, kneeL: 1.03, hipR: 0.97, kneeR: 0.86, ankleR: 0.75 }),
-    pose('crossed', 'Arms crossed', crossed, crossedReach, arms, { R: hand('fist', 10, -30, true), L: hand('curled', 6) }),
-    pose('hips', 'Hands on hips', hips, hipsReach, undefined, { R: hand('flat', -28, 32), L: hand('flat', -28, 32) }),
-    pose('pointing', 'Pointing', { shoulderR: 86, elbowR: 84, wristR: 84, hipR: -4.5, kneeR: -1.5 }, {}, undefined, { R: hand('pointing', 24) }),
+      { shoulderL: 0.94, elbowL: 0.8, shoulderR: 0.97, elbowR: 0.9, kneeL: 1.04, hipR: 0.97, kneeR: 0.86, ankleR: 0.75 }, undefined, undefined, { hips: 3.5, shoulders: -2.5 }),
+    // Arms crossed: the weight on the picture's left leg, that hip up and its shoulder down, the other knee loose.
+    stood(pose('crossed', 'Arms crossed', crossed, crossedReach, arms, { R: hand('fist', 10, -30, true), L: hand('curled', 6) }, { hips: 5, shoulders: -3, shift: -5, lean: 2 }), 'L'),
+    stood(pose('hips', 'Hands on hips', hips, hipsReach, undefined, { R: hand('flat', -28, 32), L: hand('flat', -28, 32) }, hipsTrunk), 'R'),
+    // Pointing: the trunk leans after the arm, and the head with it.
+    pose('pointing', 'Pointing', { shoulderR: 86, elbowR: 84, wristR: 84, hipR: -4.5, kneeR: -1.5 }, {}, undefined, { R: hand('pointing', 24) }, { lean: 3.5, shoulders: -2, shift: -2 }),
   ]
 }
 
