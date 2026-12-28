@@ -153,6 +153,16 @@ describe('the cast list', () => {
     expect(narrow).toMatch(/\.charRows \{[^}]*display: grid/)
   })
 
+  it('lays nothing over a card\'s portrait at rest: the tools\' ground is drawn only while they show', async () => {
+    const { readFileSync } = await import('node:fs')
+    const path = await import('node:path')
+    const css = readFileSync(path.resolve(__dirname, 'characters.scss'), 'utf-8')
+    const tools = /\n\.charRowTools \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(tools).toMatch(/position: absolute/)
+    expect(tools).not.toMatch(/background/)
+    expect(css).toMatch(/\.charRowItem:hover \.charRowTools, \.charRowItem:focus-within \.charRowTools \{ background: var\(--cardBg\); \}/)
+  })
+
   it('leaves no literal colour in the card\'s rules (the colours are the character\'s, set on the card), and leaves the items list alone', async () => {
     const { readFileSync } = await import('node:fs')
     const path = await import('node:path')

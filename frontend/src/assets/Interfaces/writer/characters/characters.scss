@@ -104,8 +104,10 @@
   .charCardName { flex: 1 1 auto; align-self: flex-start; min-width: 0; max-width: none; padding-top: var(--space-1); text-align: right; font-weight: 400; }
 }
 .charRowItem--on .charCardName { font-weight: 700; }
-// The tools sit under the name at the card's right edge, on the card's colour, so they never take room from the name.
-.charRowTools { position: absolute; right: var(--space-1); bottom: var(--space-1); display: inline-flex; align-items: center; background: var(--cardBg); }
+// The tools sit under the name at the card's right edge, so they never take room from the name. Their ground (the card's colour) is there only while
+// they show: at rest nothing lies over the portrait (in a narrow console the tools are over its shoulders).
+.charRowTools { position: absolute; right: var(--space-1); bottom: var(--space-1); display: inline-flex; align-items: center; }
+.charRowItem:hover .charRowTools, .charRowItem:focus-within .charRowTools { background: var(--cardBg); }
 .charOverview { display: flex; flex-direction: column; gap: var(--space-3); }
 .charCaption { text-align: center; font-size: var(--text-small); color: var(--ink-muted); }
 .charSwatch:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -205,7 +207,8 @@
   // The list is above the page here, as wide as the console: no column to resize.
   .charListCol { flex: 0 0 auto; }
   .charResizer { display: none; }
-  // The cast as cards: the name above a larger portrait, as many to a row as fit; the tools lie over the bottom of the portrait (the shoulders).
+  // The cast as cards: the name above a larger portrait, as many to a row as fit; the tools lie over the bottom of the portrait (the shoulders) only
+  // while the card is pointed at or has the focus, so the whole portrait is seen at rest.
   .charRows { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-2); }
   .charRowItem--card { flex-direction: column; min-height: 0; & + & { margin-top: 0; } .charRowMain { flex: 1 1 auto; padding: var(--space-1) var(--space-1) 0; } }
   .charRowCard {
