@@ -140,7 +140,7 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
         if (shape.side && shape.side !== (k === 1 ? 'R' : 'L')) continue
         shape.points.forEach((p, i) => {
           const pin = shape.pins?.[String(i)]
-          out.push({ at: layout.place(p, pin, areaOf(shown, shape), k), pinned: !!pin, mirror: k !== sideOf(shape), shape: si, index: i })
+          out.push({ at: layout.place(p, pin, areaOf(shown, shape), k, shape), pinned: !!pin, mirror: k !== sideOf(shape), shape: si, index: i })
         })
       }
     })
@@ -152,7 +152,7 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
     if (!shown || !shape || shape.points.length < 3) return []
     return ((shown.paired ? [1, -1] : [1]) as Array<1 | -1>)
       .filter(k => !shape.side || shape.side === (k === 1 ? 'R' : 'L'))
-      .map(k => outline(shape.points.map((p, i) => { const a = layout.place(p, shape.pins?.[String(i)], areaOf(shown, shape), k); return p[2] ? [a[0], a[1], 1] as OutlinePoint : a })))
+      .map(k => layout.trace(shape, areaOf(shown, shape), k)?.d ?? '')
   }, [layout, shown, selectedShape])
 
   // Between each two points of the shape picked, where Points puts one in.
@@ -278,6 +278,6 @@ export const EditorStage = memo(function EditorStage({ library, look, part, view
 function shapePath(layout: Layout, part: CreatorPart, index: number): string {
   const shape = part.shapes[index]
   if (!shape || shape.points.length < 3) return ''
-  const k = sideOf(shape)
-  return outline(shape.points.map((p, i) => { const a = layout.place(p, shape.pins?.[String(i)], areaOf(part, shape), k); return p[2] ? [a[0], a[1], 1] as OutlinePoint : a }))
+  // (As it is drawn: a shape that hugs runs along the body between its points.)
+  return layout.trace(shape, areaOf(part, shape), sideOf(shape))?.d ?? ''
 }

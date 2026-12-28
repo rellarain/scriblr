@@ -130,8 +130,10 @@ def test_every_starter_part_reads_whole() -> None:
         assert [len(s.points) for s in kept.shapes] == [len(s["points"]) for s in part["shapes"]]
     assert {p.category for p in seed.parts} >= {"body", "head", "ears", "eyes", "brows", "nose", "mouth", "facialHair", "marks", "hair", "top", "bottom", "dress", "outer", "shoes", "accessory"}
     # A garment's shapes lie in several areas (a shirt's body on the torso, its sleeves on the arms).
+    # (FG4) A sleeve is one piece on the upper arm, its far ends pinned to the forearm.
     shirt = next(p for p in seed.parts if p.id == "top.shirt")
-    assert {s.area or shirt.area for s in shirt.shapes} == {"torso", "upperArm", "foreArm"}
+    assert {s.area or shirt.area for s in shirt.shapes} == {"torso", "upperArm"}
+    assert {pin["area"] for s in shirt.shapes if s.area == "upperArm" for pin in s.pins.values()} == {"foreArm"}
     assert [p.id for p in seed.poses] == ["standing", "sitting", "walking", "crossed", "hips", "pointing"]
     # The item pictures, each whole, of every kind of the admin's starting list.
     assert [i.id for i in seed.items] == [i["id"] for i in raw["items"]]
@@ -272,3 +274,33 @@ def test_a_looks_body_keeps_its_real_lines() -> None:
     odd = CreatorBodySliders.model_validate({"cm": 900, "weight": 7, "sits": "elsewhere", "muscle": -2, "legs": 3, "pregnant": "yes", "stature": "giant"})
     assert (odd.cm, odd.weight, odd.sits, odd.muscle, odd.legs, odd.pregnant, odd.stature) == (260, 2, "even", 0, 1.1, 0, "average")
     assert CreatorBodySliders.model_validate({"cm": "tall", "weight": True}).cm is None
+
+
+def test_cloth_is_kept_with_a_garment_and_its_shapes() -> None:
+    # (FG4) The starter clothes are made from what they cover: a few points of shapes that hug, with their cloth's weight.
+    seed = character_library_store.seed_library()
+    clothes = [p for p in seed.parts if p.category in ("top", "bottom", "dress", "outer")]
+    assert len(clothes) == 34 and all(p.cloth in ("thin", "medium", "heavy") for p in clothes)
+    assert all(any(s.hug and s.shaded for s in p.shapes) for p in clothes)
+    assert sum(len(s.points) for p in clothes for s in p.shapes) < 1500
+    assert all(p.cloth is None for p in seed.parts if p.category == "body")
+    tunic = next(p for p in seed.parts if p.id == "top.tunic")
+    assert (tunic.cloth, tunic.shapes[0].hang, tunic.shapes[0].hangFrom) == ("thin", 0.9, None)
+    assert sum(1 for s in tunic.shapes if s.drape) == 7
+    skirt = next(p for p in seed.parts if p.id == "bottom.longskirt").shapes[0]
+    assert (skirt.hang, skirt.hangFrom) == (1, "hips") and skirt.flare and 0 < skirt.flare < 1
+    pulls = [s.when for s in next(p for p in seed.parts if p.id == "top.tee").shapes if s.when]
+    assert pulls == [{"joint": "shoulder", "from": None, "to": 45}, {"joint": "shoulder", "from": 45, "to": None}, {"joint": "shoulder", "from": 45, "to": None}]
+    # A bad value is repaired or dropped, never refused.
+    shape = CreatorShape.model_validate({
+        "points": [[0, 0], [1, 0], [1, 1]], "hug": "yes", "hang": 7, "hangFrom": "knees", "flare": -2, "shaded": 1, "drape": True,
+        "when": {"joint": "shoulder", "from": 400, "to": "x"},
+    })
+    assert (shape.hug, shape.hang, shape.hangFrom, shape.flare, shape.shaded, shape.drape) == (False, 1, None, None, False, True)
+    assert shape.when == {"joint": "shoulder", "from": 180, "to": 0}
+    assert CreatorShape.model_validate({"points": [], "when": {"joint": "tail", "from": 10}}).when is None
+    assert CreatorShape.model_validate({"points": [], "when": {"joint": "knee"}}).when is None
+    plain = CreatorShape.model_validate({"points": [[0, 0], [1, 0], [1, 1]]})
+    assert (plain.hug, plain.hang, plain.hangFrom, plain.flare, plain.shaded, plain.drape, plain.when) == (False, None, None, None, False, False, None)
+    assert CreatorPart.model_validate({"id": "p", "category": "top", "area": "torso", "cloth": "silk"}).cloth is None
+    assert CreatorPart.model_validate({"id": "p", "category": "top", "area": "torso", "cloth": "heavy"}).cloth == "heavy"

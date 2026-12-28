@@ -25,6 +25,10 @@ CREATOR_MAX_SWATCHES = 60
 CREATOR_MAX_ITEMS = 2000
 # The parts the renderer makes itself (FG3).
 CREATOR_MADE = ("hand",)
+# (FG4) A garment's cloth by its weight, where hanging cloth hangs from, and the joints a shape can be drawn by the turn of.
+CREATOR_CLOTHS = ("thin", "medium", "heavy")
+CREATOR_HANG_FROM = ("bust", "hips")
+CREATOR_JOINTS = ("shoulder", "elbow", "wrist", "hip", "knee", "ankle")
 # An item kind id, as the admin's list keeps them (storage/schema.py, ItemKind).
 _ITEM_KIND = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 CREATOR_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
@@ -92,6 +96,44 @@ class CreatorShape(BaseModel):
     area: Optional[str] = None
     # What the admin calls it in the editor (a shadow "Down the right side"); none for most.
     name: Optional[str] = None
+    # (FG4) Cloth. `hug`: a line between two of its points runs along the body (across: a point outside the body's edge keeps its room, one inside its share
+    # of the width; along: through a limb's joints), so a garment is a few points on any body. `hang`: how far it hangs from the widest place above (0 to 1),
+    # from the bust or the hips; `flare`: how much further out it stands for each unit it falls below there. `shaded`: its band of shadow is made, not drawn.
+    # `drape`: a fold of hanging cloth, starting where the cloth comes off the body. `when`: drawn only while a joint is turned so far from hanging
+    # ({"joint", "from", "to"} in degrees).
+    hug: bool = False
+    hang: Optional[float] = None
+    hangFrom: Optional[str] = None
+    flare: Optional[float] = None
+    shaded: bool = False
+    drape: bool = False
+    when: Optional[dict[str, Any]] = None
+
+    @field_validator("hug", "shaded", "drape", mode="before")
+    @classmethod
+    def _flag(cls, value: Any) -> Any:
+        return value is True
+
+    @field_validator("hang", "flare", mode="before")
+    @classmethod
+    def _share(cls, value: Any) -> Any:
+        n = _num(value, 0, 0, 1)
+        return n if n > 0 else None
+
+    @field_validator("hangFrom", mode="before")
+    @classmethod
+    def _hang_from(cls, value: Any) -> Any:
+        return value if value in CREATOR_HANG_FROM else None
+
+    @field_validator("when", mode="before")
+    @classmethod
+    def _when(cls, value: Any) -> Any:
+        if not isinstance(value, dict) or value.get("joint") not in CREATOR_JOINTS:
+            return None
+        ends = {key: (None if value.get(key) is None else _num(value.get(key), 0, 0, 180)) for key in ("from", "to")}
+        if ends["from"] is None and ends["to"] is None:
+            return None
+        return {"joint": value["joint"], **ends}
 
     @field_validator("points", mode="before")
     @classmethod
@@ -159,11 +201,18 @@ class CreatorPart(BaseModel):
     shapes: list[CreatorShape] = Field(default_factory=list)
     # (FG3) A part the renderer makes itself, with or without shapes of its own: "hand", a palm and five fingers bent as the pose's hand shape says.
     made: Optional[str] = None
+    # (FG4) A garment's cloth, by its weight; none for what is not cloth.
+    cloth: Optional[str] = None
 
     @field_validator("made", mode="before")
     @classmethod
     def _made(cls, value: Any) -> Any:
         return value if value in CREATOR_MADE else None
+
+    @field_validator("cloth", mode="before")
+    @classmethod
+    def _cloth(cls, value: Any) -> Any:
+        return value if value in CREATOR_CLOTHS else None
 
     @field_validator("name", mode="before")
     @classmethod

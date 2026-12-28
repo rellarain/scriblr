@@ -15,7 +15,7 @@ import { rigFace, starterExpressions } from './starterRig'
 // portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C5b: the face rigged to the landmarks and the eight expressions. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
 // `npm run creator-items` from scripts/creator-seed/itemArt.ts).
 
-export const SEED_VERSION = 7
+export const SEED_VERSION = 8
 
 type P = CreatorPoint
 

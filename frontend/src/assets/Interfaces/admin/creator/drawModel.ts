@@ -4,6 +4,7 @@ import type { Layout } from '../../writer/characters/creator/render'
 
 // Drawing on the base body (C4b), pure: a part's shapes changed by the stage's tools. A point is kept in the frame of its shape's area (or of the area or landmark
 // it is pinned to), so the stage turns each place on the figure into that frame with the layout's inverse frames. Values are rounded to ten-thousandths (a hundredth of a unit along the longest limb).
+// A shape that hugs (FG4) keeps its points as the body's lines put them, so the layout is asked with the shape: a point is where it is drawn, and stays there when moved.
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000
 const pt = (u: number, v: number, corner: boolean): CreatorPoint => (corner ? [r4(u), r4(v), 1] : [r4(u), r4(v)])
@@ -50,10 +51,10 @@ function placed(shape: CreatorShape, i: number, at: Pt, area: CreatorArea, layou
     const [u, v] = layout.unframe('head', k)(at[0], at[1])
     if (lm) return { ...shape, pins: { ...shape.pins, [String(i)]: { landmark: pin.landmark, du: r4(u - lm[0]), dv: r4(v - lm[1]) } } }
   } else if (pin && 'area' in pin) {
-    const [u, v] = layout.unframe(pin.area, k)(at[0], at[1])
+    const [u, v] = layout.unframe(pin.area, k, shape)(at[0], at[1])
     return { ...shape, pins: { ...shape.pins, [String(i)]: { area: pin.area, u: r4(u), v: r4(v) } } }
   }
-  const [u, v] = layout.unframe(area, k)(at[0], at[1])
+  const [u, v] = layout.unframe(area, k, shape)(at[0], at[1])
   return { ...shape, points: shape.points.map((p, j) => (j === i ? pt(u, v, corner) : p)) }
 }
 export function movePoint(part: CreatorPart, si: number, i: number, at: Pt, layout: Layout): CreatorPart {
@@ -69,7 +70,7 @@ export function moveWhole(part: CreatorPart, si: number, dx: number, dy: number,
   const k = sideOf(shape), area = areaOf(part, shape)
   let next = shape
   shape.points.forEach((p, i) => {
-    const at = layout.place(p, shape.pins?.[String(i)], area, k)
+    const at = layout.place(p, shape.pins?.[String(i)], area, k, shape)
     next = placed(next, i, [at[0] + dx, at[1] + dy], area, layout, k)
   })
   return setShape(part, si, next)
@@ -118,8 +119,8 @@ export function toggleCorner(part: CreatorPart, si: number, i: number): CreatorP
 export function moveToArea(part: CreatorPart, si: number, area: CreatorArea, layout: Layout): CreatorPart {
   const shape = part.shapes[si]
   if (!shape) return part
-  const k = sideOf(shape), from = areaOf(part, shape), un = layout.unframe(area, k)
-  const points = shape.points.map(p => { const at = layout.frame(from, k)(p[0], p[1]); const [u, v] = un(at[0], at[1]); return pt(u, v, p[2] === 1) })
+  const k = sideOf(shape), from = areaOf(part, shape), un = layout.unframe(area, k, shape)
+  const points = shape.points.map(p => { const at = layout.place(p, undefined, from, k, shape); const [u, v] = un(at[0], at[1]); return pt(u, v, p[2] === 1) })
   const { area: _a, ...rest } = shape
   return setShape(part, si, area === part.area ? { ...rest, points } : { ...rest, points, area })
 }
@@ -129,8 +130,8 @@ export function followArea(part: CreatorPart, area: CreatorArea, layout: Layout)
   if (area === part.area) return part
   const shapes = part.shapes.map(shape => {
     if (shape.area && shape.area !== area) return shape
-    const k = sideOf(shape), from = areaOf(part, shape), un = layout.unframe(area, k)
-    const points = shape.points.map(p => { const at = layout.frame(from, k)(p[0], p[1]); const [u, v] = un(at[0], at[1]); return pt(u, v, p[2] === 1) })
+    const k = sideOf(shape), from = areaOf(part, shape), un = layout.unframe(area, k, shape)
+    const points = shape.points.map(p => { const at = layout.place(p, undefined, from, k, shape); const [u, v] = un(at[0], at[1]); return pt(u, v, p[2] === 1) })
     const { area: _a, ...rest } = shape
     return { ...rest, points }
   })
@@ -173,9 +174,9 @@ export function pinPoints(part: CreatorPart, si: number, indices: number[], targ
   for (const i of indices) {
     const p = shape.points[i]
     if (!p) continue
-    const at = layout.place(p, shape.pins?.[String(i)], area, k)
+    const at = layout.place(p, shape.pins?.[String(i)], area, k, shape)
     if ('area' in target) {
-      const [u, v] = layout.unframe(target.area, k)(at[0], at[1])
+      const [u, v] = layout.unframe(target.area, k, shape)(at[0], at[1])
       pins[String(i)] = { area: target.area, u: r4(u), v: r4(v) }
     } else {
       const lm = layout.landmark(target.landmark, k)
@@ -190,11 +191,11 @@ export function pinPoints(part: CreatorPart, si: number, indices: number[], targ
 // Points let go of their pins: each stays where it is, in its shape's own frame.
 function unpinned(shape: CreatorShape, indices: number[], area: CreatorArea, layout: Layout, k: 1 | -1): CreatorShape {
   if (!indices.some(i => shape.pins?.[String(i)])) return shape
-  const un = layout.unframe(area, k)
+  const un = layout.unframe(area, k, shape)
   const points = shape.points.map((p, i) => {
     const pin = shape.pins?.[String(i)]
     if (!indices.includes(i) || !pin || 'follow' in pin) return p
-    const at = layout.place(p, pin, area, k)
+    const at = layout.place(p, pin, area, k, shape)
     const [u, v] = un(at[0], at[1])
     return pt(u, v, p[2] === 1)
   })

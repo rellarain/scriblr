@@ -487,10 +487,11 @@ function characterLibraryRoute(rest: string[], body: unknown): unknown {
   if (rest[0] === 'editor' || rest[0] === 'publish' || rest[0] === 'discard') {
     const blazer = library.parts.find(p => p.id === 'outer.blazer')
     const lantern = library.items.find(i => i.id === 'item.lantern')
-    const names = ['Down the right side', 'Under the lapels']
+    // (FG4: the blazer's side shadow is made and its folds have their names; the two it draws itself are named here.)
+    const names = ['Under the lapels', 'Pocket']
     let n = 0
     const draft: CreatorLayer = {
-      parts: blazer ? [{ ...blazer, shapes: blazer.shapes.map(s => (s.tone === 'shadow' && n < names.length ? { ...s, name: names[n++] } : s)) }] : [],
+      parts: blazer ? [{ ...blazer, shapes: blazer.shapes.map(s => (s.tone === 'shadow' && !s.name && n < names.length ? { ...s, name: names[n++] } : s)) }] : [],
       items: lantern ? [{ ...lantern, shapes: lantern.shapes.map((s, i) => ({ ...s, name: LANTERN_NAMES[i] ?? s.name })) }] : [],
       poses: [], expressions: [], removedParts: [], removedItems: [], removedPoses: [], removedExpressions: [], kinds: null,
     }

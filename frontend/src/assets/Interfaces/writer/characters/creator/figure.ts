@@ -116,6 +116,8 @@ export interface Figure {
   unit: number
   // How full the weight makes the face (none for a body of no extra weight).
   jaw: number
+  // (FG4) The forms that show under close cloth: how full the chest is (0 to 1), how much extra weight the body carries (0 to 2), a pregnancy (0 to 1).
+  forms: { chest: number; fat: number; pregnant: number }
   // How the limbs hang when the body stands (degrees out from straight down): far enough out that the arms lie beside the body, not inside it.
   hang: Record<string, number>
 }
@@ -247,6 +249,7 @@ export function figureOf(body: CreatorBody, sliders: Partial<CreatorBodySliders>
     torso, crotch: torso[torso.length - 1]?.y ?? at(0.45),
     shoulder, hip, limbs, landmarks: body.landmarks,
     cm, unit, jaw: clamp(Math.max(0, w) * soft, 0, 1.6), hang,
+    forms: { chest: child ? 0 : clamp(s.chest, 0, 1), fat: Math.max(0, w) * soft, pregnant },
   }
   // ---- how the arms hang: out far enough that the elbow clears the ribs and the wrist the hips ----
   const rad = (d: number) => (d * Math.PI) / 180

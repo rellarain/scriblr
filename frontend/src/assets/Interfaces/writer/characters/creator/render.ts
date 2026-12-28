@@ -1,5 +1,6 @@
-import type { CharacterLibrary, CreatorArea, CreatorBody, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorPoseHand, CreatorSlot } from '../../../../../api/types'
+import type { CharacterLibrary, CreatorArea, CreatorBody, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorPoseHand, CreatorShape, CreatorSlot } from '../../../../../api/types'
 import { figureOf, skeletonOf, torsoWidth, trunkOf, widthAt, type Figure, type Side, type Skeleton, type Trunk, type Width } from './figure'
+import { bandOf, bodyLines, hugOutline, huggerOf, pathOf, thin, turned, type Hugger, type Mapper, type Node, type Sample } from './cloth'
 import { clamp, cutBy, lerp, mix, naturalLips, outline, outlinePoints, shade, type OutlinePoint, type Pt } from './geometry'
 import { drawHand, handShapeOf, handTurn, HAND_CM, type HandView } from './hand'
 
@@ -13,6 +14,8 @@ import { drawHand, handShapeOf, handTurn, HAND_CM, type HandView } from './hand'
 // A paired part is drawn on both sides (the left mirrored). A shape may be in another area than its part's (a garment's sleeves and legs). A pinned point follows another
 // area, or a face landmark that the expression moves. The hand is made, not drawn point by point (FG3, hand.ts): a palm and five fingers, bent as the pose's hand
 // shape says.
+// A shape that hugs (FG4, cloth.ts) is drawn along the body between its points, so a garment is a few points on any body: its band of shadow is made, it can
+// hang from the bust or the hips, and close cloth shows the body's lines under it.
 
 // (`shoulder`: the outer top of a shape on the upper arm, drawn a second time over the end of the chest.)
 export interface DrawnShape { d: string; fill: string; z: number; part: string; tone: 'base' | 'shadow'; shoulder?: true }
@@ -54,7 +57,7 @@ export function partsOf(lib: Pick<CharacterLibrary, 'parts'>, look: Pick<Creator
   return out
 }
 
-export type Mapper = (u: number, v: number) => Pt
+export type { Mapper } from './cloth'
 
 // A limb's frames, one for each of its segments (`joints` from the body outward, a list of widths for each segment). Away from a joint a segment's frame is
 // straight: along it from joint to joint, across by its half width there (each side's own, where they differ). Within a short way of a joint (about the limb's
@@ -193,12 +196,22 @@ export interface Layout {
   front: NonNullable<CreatorPose['front']>
   hands: NonNullable<CreatorPose['hands']>
   frame: (area: CreatorArea, k: 1 | -1) => Mapper
-  // The other way: a place on the figure in an area's frame on one side (the admin's editor draws with it).
-  unframe: (area: CreatorArea, k: 1 | -1) => (x: number, y: number) => Pt
-  place: (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1) => Pt
+  // The other way: a place on the figure in an area's frame on one side (the admin's editor draws with it). For a shape that hugs: as the point it keeps there.
+  unframe: (area: CreatorArea, k: 1 | -1, shape?: CreatorShape) => (x: number, y: number) => Pt
+  // Where a point is drawn. (`shape`: its shape, where that hugs: its points are placed along the body as the shape hangs.)
+  place: (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1, shape?: CreatorShape) => Pt
+  // (FG4) A shape's outline on one side, as it is drawn: its path, the close points along it, and (a shape that hugs) where each is on the body. None for a
+  // fold of hanging cloth on a body the cloth does not hang from.
+  trace: (shape: CreatorShape, area: CreatorArea, k: 1 | -1) => Trace | null
+  hug: (k: 1 | -1) => Hugger
   // A landmark on one side, in the head's frame, with the expression's move.
   landmark: (id: string, k: 1 | -1) => Pt | null
 }
+// (`placed`: a plain shape's points, which its path curves through; `samples`: a hugging shape's outline with each point's place on the body.)
+export interface Trace { d: string; points: Pt[]; placed?: OutlinePoint[]; samples?: Sample[] }
+// The close points of a traced shape (for cutting it: a curve cannot be).
+export const closeOf = (t: Trace): Pt[] => (t.placed ? outlinePoints(t.placed) : t.points)
+
 export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' | 'pose' | 'expression'>): Layout {
   const F = figureOf(lib.body, look.body)
   const pose = lib.poses.find(p => p.id === look.pose)
@@ -207,35 +220,100 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
   const moves = lib.expressions.find(e => e.id === look.expression)?.moves ?? {}
   const sides = { 1: framesOf(F, sk.R, 1, T), [-1]: framesOf(F, sk.L, -1, T) } as Record<1 | -1, Record<CreatorArea, Mapper>>
   const tiltSin = Math.sin((T.headTilt * Math.PI) / 180), tiltCos = Math.cos((T.headTilt * Math.PI) / 180)
+  // Where a point is drawn in its area's frame, or where its pin puts it.
+  const plain = (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1): Pt => {
+    const fr = sides[k]
+    if (pin && 'follow' in pin) {
+      // Where it is drawn, moved by the blend of its landmarks' moves in the head's frame. A point of a part drawn once (a mouth) takes the moves of the side
+      // of the face it is on.
+      const at = fr[area](p[0], p[1])
+      const s: 1 | -1 = p[0] < 0 && area === 'head' && k === 1 ? -1 : 1
+      let du = 0, dv = 0
+      for (const [id, w] of Object.entries(pin.follow)) {
+        const m = moveOf(moves, id, s === -1 ? -1 : k)
+        du += w * m[0] * s
+        dv += w * m[1]
+      }
+      // (The move is in the head's frame, so it tilts with the head.)
+      const mx = k * du * F.head.half, my = dv * (F.head.chin - F.head.top)
+      return [at[0] + mx * tiltCos - my * tiltSin, at[1] + mx * tiltSin + my * tiltCos]
+    }
+    if (pin && 'landmark' in pin) {
+      const lm = landmarkAt(F, moves, pin.landmark, k)
+      return lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[area](p[0], p[1])
+    }
+    if (pin) return fr[pin.area](pin.u, pin.v)
+    return fr[area](p[0], p[1])
+  }
+  // (FG4) Each side's way of drawing along the body, made when a shape that hugs first asks for it. Below the hips the body's side is the leg's: its outer
+  // edge down the thigh and the shin, in the torso's frame.
+  const huggers: Partial<Record<1 | -1, Hugger>> = {}
+  const hugOf = (k: 1 | -1): Hugger => {
+    const made = huggers[k]
+    if (made) return made
+    const s = k === 1 ? sk.R : sk.L, un = unframesOf(F, s, k, sides[k], T).torso
+    const leg: Array<[number, number]> = []
+    for (const area of ['thigh', 'shin'] as const) for (let i = area === 'thigh' ? 0 : 1; i <= 8; i += 1) {
+      const at = sides[k][area](1, i / 8), [u, v] = un(at[0], at[1])
+      leg.push([v, u * torsoWidth(F, lerp(F.neck.base, F.crotch, v))])
+    }
+    const legSide = (v: number) => {
+      // (Above the top of the thigh the leg's side is the hip's own, so the body's side has no step where the leg begins.)
+      let out = v < leg[0][0] ? leg[0][1] : 0
+      for (let i = 0; i < leg.length - 1; i += 1) {
+        const a = leg[i], b = leg[i + 1]
+        if ((a[0] - v) * (b[0] - v) <= 0 && a[0] !== b[0]) out = Math.max(out, lerp(a[1], b[1], (v - a[0]) / (b[0] - a[0])))
+      }
+      return out
+    }
+    return (huggers[k] = huggerOf(F, sides[k], s, legSide))
+  }
+  // A point of a hugging shape that is in an area's frame (its own, or the area it is pinned to), as its place on the body; a fold of hanging cloth starts
+  // no higher than where the cloth comes off the body.
+  const onOf = (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1, shape: CreatorShape) => {
+    if (pin && !('area' in pin)) return null
+    const hug = hugOf(k), on = pin ? hug.on(pin.area, pin.u, pin.v) : hug.on(area, p[0], p[1])
+    if (shape.drape && on.chain === 'torso') on.w = Math.max(on.w, hug.free(shape))
+    return on
+  }
+  const place: Layout['place'] = (p, pin, area, k, shape) => {
+    if (shape?.hug) {
+      const on = onOf(p, pin, area, k, shape)
+      if (on && Number.isFinite(on.w)) return hugOf(k).at(on.chain, on.q, on.w, shape)
+    }
+    return plain(p, pin, area, k)
+  }
+  const trace: Layout['trace'] = (shape, area, k) => {
+    if (!shape.hug) {
+      const placed = shape.points.map((p, i): OutlinePoint => { const at = plain(p, shape.pins?.[String(i)], area, k); return p[2] ? [at[0], at[1], 1] : at })
+      return { d: outline(placed), points: placed.map(p => [p[0], p[1]] as Pt), placed }
+    }
+    const hug = hugOf(k)
+    const nodes = shape.points.map((p, i): Node => {
+      const pin = shape.pins?.[String(i)], on = onOf(p, pin, area, k, shape)
+      return on && Number.isFinite(on.w) ? { at: hug.at(on.chain, on.q, on.w, shape), corner: !!p[2], on } : { at: plain(p, pin, area, k), corner: !!p[2] }
+    })
+    if (shape.drape) {
+      // (A fold with nowhere to hang, or with too little room left under where the cloth comes off the body, is not drawn.)
+      const ws = nodes.filter(n => n.on?.chain === 'torso').map(n => n.on!.w), free = hug.free(shape)
+      if (!Number.isFinite(free) || ws.length === 0 || (Math.max(...ws) - Math.min(...ws)) * hug.length('torso', 0) < 16) return null
+    }
+    const samples = hugOutline(nodes, hug, shape)
+    const points = thin(samples.map(s => s.at))
+    return { d: pathOf(points), points, samples }
+  }
   return {
     figure: F, skeleton: sk, trunk: T, front: pose?.front ?? {}, hands: pose?.hands ?? {},
     frame: (area, k) => sides[k][area],
-    unframe: (area, k) => unframesOf(F, k === 1 ? sk.R : sk.L, k, sides[k], T)[area],
-    landmark: (id, k) => landmarkAt(F, moves, id, k),
-    place: (p, pin, area, k) => {
-      const fr = sides[k]
-      if (pin && 'follow' in pin) {
-        // Where it is drawn, moved by the blend of its landmarks' moves in the head's frame. A point of a part drawn once (a mouth) takes the moves of the side
-        // of the face it is on.
-        const at = fr[area](p[0], p[1])
-        const s: 1 | -1 = p[0] < 0 && area === 'head' && k === 1 ? -1 : 1
-        let du = 0, dv = 0
-        for (const [id, w] of Object.entries(pin.follow)) {
-          const m = moveOf(moves, id, s === -1 ? -1 : k)
-          du += w * m[0] * s
-          dv += w * m[1]
-        }
-        // (The move is in the head's frame, so it tilts with the head.)
-        const mx = k * du * F.head.half, my = dv * (F.head.chin - F.head.top)
-        return [at[0] + mx * tiltCos - my * tiltSin, at[1] + mx * tiltSin + my * tiltCos]
-      }
-      if (pin && 'landmark' in pin) {
-        const lm = landmarkAt(F, moves, pin.landmark, k)
-        return lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[area](p[0], p[1])
-      }
-      if (pin) return fr[pin.area](pin.u, pin.v)
-      return fr[area](p[0], p[1])
+    unframe: (area, k, shape) => {
+      const un = unframesOf(F, k === 1 ? sk.R : sk.L, k, sides[k], T)[area]
+      if (!shape?.hug) return un
+      // (The point a hugging shape keeps for a place: from the plain frame's answer, stepped until the shape puts it there.)
+      const hug = hugOf(k)
+      return back((u, v) => { const on = hug.on(area, u, v); return hug.at(on.chain, on.q, on.w, shape) }, (x, y) => { const [u, v] = un(x, y); return hug.back(area, u, v, shape) })
     },
+    landmark: (id, k) => landmarkAt(F, moves, id, k),
+    place, trace, hug: hugOf,
   }
 }
 
@@ -280,6 +358,8 @@ export function handViewOf(base: CreatorBody, F: Figure, s: Side, k: 1 | -1, han
   const broad = (widthAt(L.widths, 0) / (L.length || 1)) / ((B.widths[0]?.half ?? 1) / (B.length || 1) || 1)
   return { wrist: s.wrist, toward: s.fingertips, k, scale: L.length / HAND_CM, wide: clamp(broad, 0.8, 1.4), turn: hand?.turn ?? handTurn(s.wrist, s.fingertips), tip: hand?.tip ?? 0 }
 }
+// How far cloth may hang and still be close enough to show the body's lines under it.
+const CLOSE = 0.5
 // A nail's colour: the skin's, paler.
 const nailOf = (skin: string) => mix(skin, '#f6e0d6', 0.5)
 
@@ -292,11 +372,7 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
 
   for (const part of partsOf(lib, look)) {
     for (const k of (part.paired ? [1, -1] : [1]) as Array<1 | -1>) {
-      const place = (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea): OutlinePoint => {
-        const at = layout.place(p, pin, area, k)
-        x0 = Math.min(x0, at[0]); x1 = Math.max(x1, at[0]); y0 = Math.min(y0, at[1]); y1 = Math.max(y1, at[1])
-        return p[2] ? [at[0], at[1], 1] : at
-      }
+      const side = k === 1 ? sk.R : sk.L
       if (part.made === 'hand') {
         const S = k === 1 ? 'R' : 'L', given = layout.hands[S]
         const hand = drawHand(handShapeOf(lib.hands, given), handViewOf(lib.body, F, k === 1 ? sk.R : sk.L, k, given))
@@ -307,20 +383,41 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
       }
       for (const shape of part.shapes) {
         const area = shape.area ?? part.area
-        if (shape.points.length < 3 || (shape.side && shape.side !== shadowSide(area, k, k === 1 ? sk.R : sk.L))) continue
-        const pts = shape.points.map((p, i) => place(p, shape.pins?.[String(i)], area))
+        if (shape.points.length < 3 || (shape.side && shape.side !== shadowSide(area, k, side))) continue
+        if (shape.when && !turned(shape.when, side, k)) continue
+        const traced = layout.trace(shape, area, k)
+        if (!traced) continue
         // A shape in the part's own slot takes the part's own colour when the look gives it one (a garment's); a shape in another slot (a buckle's metal) keeps that slot's.
         const own = !shape.slot || shape.slot === part.slot ? look.partColours?.[part.id] : undefined
         const colour = own ?? colourOf(lib, look, shape.slot ?? part.slot)
-        const fill = shape.tone === 'shadow' ? shade(colour) : colour, z = shape.z ?? part.z
-        drawn.push({ d: outline(pts), fill, z: layerOf(z, area, k, layout.front), part: part.id, tone: shape.tone, order: order++ })
-        if (area === 'upperArm' && !layout.front[k === 1 ? 'armR' : 'armL']) {
-          // (What is higher on the arm is cut a little further in, so its edge covers the edge of what is under it and no hairline of the skin shows at the cut.)
-          const arm = layout.frame('upperArm', k), a = arm(SHOULDER.inU, 0), b = arm(1, SHOULDER.toV), keep = arm(2, 0)
-          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len
-          const off = Math.max(0, Math.min(4, (z - SHOULDER.z) * 1.5)) * (nx * (keep[0] - a[0]) + ny * (keep[1] - a[1]) > 0 ? -1 : 1)
-          const cap = cutBy(outlinePoints(pts), [a[0] + nx * off, a[1] + ny * off], [b[0] + nx * off, b[1] + ny * off], keep)
-          if (cap) drawn.push({ d: cap, fill, z, part: part.id, tone: shape.tone, shoulder: true, order: order++ })
+        const z = shape.z ?? part.z
+        // One drawn shape: its path at its layer, and (on the upper arm) the shoulder's part of it again over the end of the chest.
+        const draw = (d: string, close: () => Pt[], points: Pt[], tone: 'base' | 'shadow', at: number) => {
+          for (const p of points) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) }
+          const fill = tone === 'shadow' ? shade(colour) : colour
+          drawn.push({ d, fill, z: layerOf(at, area, k, layout.front), part: part.id, tone, order: order++ })
+          if (area === 'upperArm' && !layout.front[k === 1 ? 'armR' : 'armL']) {
+            // (What is higher on the arm is cut a little further in, so its edge covers the edge of what is under it and no hairline of the skin shows at the cut.)
+            const arm = layout.frame('upperArm', k), a = arm(SHOULDER.inU, 0), b = arm(1, SHOULDER.toV), keep = arm(2, 0)
+            const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len
+            const off = Math.max(0, Math.min(4, (at - SHOULDER.z) * 1.5)) * (nx * (keep[0] - a[0]) + ny * (keep[1] - a[1]) > 0 ? -1 : 1)
+            const cap = cutBy(close(), [a[0] + nx * off, a[1] + ny * off], [b[0] + nx * off, b[1] + ny * off], keep)
+            if (cap) drawn.push({ d: cap, fill, z: at, part: part.id, tone, shoulder: true, order: order++ })
+          }
+        }
+        draw(traced.d, () => closeOf(traced), traced.points, shape.tone, z)
+        if (!traced.samples || shape.tone !== 'base') continue
+        // (FG4) What is made of a hugging shape: its band of shadow down the side away from the light, and under close cloth the body's lines.
+        const hug = layout.hug(k)
+        if (shape.shaded) {
+          const band = bandOf(traced.samples, shadowSide(area, k, side) === 'R' ? 1 : -1, hug, shape)
+          if (band) { const pts = thin(band); draw(pathOf(pts), () => pts, pts, 'shadow', z + 0.05) }
+        }
+        const hips = shape.hangFrom === 'hips'
+        if (area === 'torso' && part.cloth && part.cloth !== 'heavy' && (hips || (shape.hang ?? 0) <= CLOSE)) {
+          const ws = traced.samples.filter(s => s.on?.chain === 'torso').map(s => s.on!.w)
+          const lines = ws.length > 0 ? bodyLines(F, layout.frame('torso', k), Math.min(...ws), Math.max(...ws), hips && (shape.hang ?? 0) > CLOSE) : []
+          for (const line of lines) draw(outline(line), () => line, line, 'shadow', z + 0.06)
         }
       }
     }

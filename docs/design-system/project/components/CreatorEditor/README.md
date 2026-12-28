@@ -27,6 +27,8 @@ The Designer is one tile, **Library**, with its parts as tabs in its title bar (
 
 **The Hand** (FG3) is a part with no shapes: the renderer makes it, a palm and five fingers. Picked, its panel says so ("The hand is made, not drawn: a palm and five fingers, bent as each pose's hand shape says. A shape drawn here goes over it.").
 
+**A garment made from what it covers** (FG4: a part with a shape that hugs) says so in the same place: "Made from what it covers: 29 points. A line between two points of its shapes runs along the body, so it fits every body, and its bands of shadow are made, not drawn. Its cloth is medium." The stage draws such a shape as the figure does (its outline along the body, its points where they are placed), and Select, Points and Pin move its points as any shape's: a point stays under the pointer, in hanging cloth and past an elbow too. There are no controls yet for whether a shape hugs, how it hangs, its made shadow, its folds or the cloth's weight, nor a way to start a garment from what it covers (FG5).
+
 ## Drawing (C4b)
 
 A point of a shape is kept in the frame of its area (or of the area or landmark it is pinned to), so a shape follows the body the sliders and poses make; the stage turns each place on the figure into that frame (`layout.unframe`, the renderer's frames the other way), to a ten-thousandth.

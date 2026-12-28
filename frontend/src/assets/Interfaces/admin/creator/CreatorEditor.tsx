@@ -9,6 +9,7 @@ import {
   PolygonIcon, SearchIcon, TrashIcon,
 } from '../../../icons'
 import { CreatorArt } from '../../writer/characters/creator/CreatorArt'
+import { pointsOf } from '../../writer/characters/creator/garment'
 import { DEFAULT_TILE } from '../../writer/characters/creator/look'
 import { layoutOf, type Layout } from '../../writer/characters/creator/render'
 import { HEAD_CROPS, partTileLook, tileCropOf } from '../../writer/characters/creator/tiles'
@@ -292,6 +293,12 @@ function PartPanel({ editor, part, status, shape, onShape, edit, onPick, layout,
           {status === 'changed' && <button type="button" className="crEdBtn" disabled={editor.busy} title="Forget the changes: as published" onClick={() => void editor.discard({ parts: [part.id] })}>Put back</button>}
         </div>
         {part.made === 'hand' && <p className="crEdMuted">The hand is made, not drawn: a palm and five fingers, bent as each pose’s hand shape says. A shape drawn here goes over it.</p>}
+        {part.shapes.some(s => s.hug) && (
+          <p className="crEdMuted">
+            Made from what it covers: {pointsOf(part)} points. A line between two points of its shapes runs along the body, so it fits every body, and its bands of shadow are made, not drawn.
+            {part.cloth ? ` Its cloth is ${part.cloth}.` : ''}
+          </p>
+        )}
       </section>
       {shape !== null && part.shapes[shape] && (
         <ShapeSection part={part} index={shape} layout={layout} point={point} onPoint={onPoint} onShape={onShape} change={p => editor.editPart(p)} rename={p => editor.editPart(p, true)} />

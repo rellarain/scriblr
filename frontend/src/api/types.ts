@@ -1025,11 +1025,33 @@ export interface CreatorShape {
   area?: CreatorArea
   // What the admin calls it in the editor (a shadow "Down the right side"); none for most.
   name?: string
+  // (FG4) Cloth. `hug`: a line between two of its points runs along the body, not straight across the picture: across, a point outside the body's edge keeps
+  // its room in units all the way, and one inside it its share of the width; along, it follows a limb through its joints (two points on one arm or one leg
+  // are joined along it, whichever of its areas each is in). So a garment is a few points, and fits every body.
+  hug?: boolean
+  // How far it hangs from the widest place above (0: it follows the body in; 1: it falls straight from there), on the torso; from the bust (else) or from the
+  // hips (a skirt). Below the hips the body's side is the legs' where they are wider. `flare`: how much further out it stands for each unit it falls below the
+  // bust or the hips (an A-line skirt, a coat that widens to its hem).
+  hang?: number | null
+  hangFrom?: 'bust' | 'hips' | null
+  flare?: number | null
+  // Its band of shadow down the side away from the light is made, not drawn (a base shape that hugs).
+  shaded?: boolean
+  // A fold of hanging cloth (a shadow shape that hugs and hangs as its garment does): it starts no higher than where the cloth comes off this body, and is
+  // not drawn on a body it lies against all the way down.
+  drape?: boolean
+  // Drawn only while a joint of its side is turned this far from hanging (degrees; either end may be left out): the long pulls under a lifted arm.
+  when?: { joint: CreatorJoint; from?: number | null; to?: number | null } | null
 }
+// (FG4) How heavy a garment's cloth is: thin cloth has more, smaller folds and shows the body's lines under it; heavy cloth has a few broad folds and shows none.
+export const CREATOR_CLOTHS = ['thin', 'medium', 'heavy'] as const
+export type CreatorCloth = typeof CREATOR_CLOTHS[number]
 export interface CreatorPart {
   id: string; name: string; category: CreatorCategory; area: CreatorArea
   // (FG3) A part the renderer makes itself, with or without shapes of its own: `hand`, a palm and five fingers bent as the pose's hand shape says.
   made?: 'hand' | null
+  // (FG4) A garment's cloth, by its weight; none for what is not cloth. Close cloth shows the body's lines under it (the curve under a chest, a belly's).
+  cloth?: CreatorCloth | null
   // Drawn on both sides: an arm's or a leg's on the left and the right, a head part mirrored across the middle.
   paired: boolean
   z: number

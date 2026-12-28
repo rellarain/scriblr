@@ -115,4 +115,23 @@ describe("the Designer's drawing (C4b)", () => {
     expect(none.shapes[0].pins).toBeUndefined()
     before.forEach((b, i) => near(placeOf(none, 0, i), b))
   })
+
+  it('keeps a point of a shape that hugs where it is put, hanging cloth and a sleeve past the elbow too (FG4)', () => {
+    // The points of a hugging shape are placed along the body as the shape hangs, so a move goes through the layout with the shape.
+    const coat = part({ shapes: [{ points: [[0, 0.2, 1], [1.15, 0.2, 1], [1.15, 1.4, 1], [0, 1.4, 1]], tone: 'base', hug: true, hang: 0.9, flare: 0.1 }] })
+    const at = (p: CreatorPart, si: number, i: number) => layout.place(p.shapes[si].points[i], p.shapes[si].pins?.[String(i)], p.shapes[si].area ?? p.area, 1, p.shapes[si])
+    const moved = movePoint(coat, 0, 2, [190, 520], layout)
+    near(at(moved, 0, 2), [190, 520])
+    expect(moved.shapes[0]).toMatchObject({ hug: true, hang: 0.9, flare: 0.1 })
+    const whole = moveWhole(coat, 0, 3, 5, layout)
+    for (const i of [0, 1, 2, 3]) near(at(whole, 0, i), [at(coat, 0, i)[0] + 3, at(coat, 0, i)[1] + 5])
+    // A long sleeve's end is pinned to the forearm: it moves in the forearm's frame, and is let go where it is.
+    const sleeve = lib.parts.find(p => p.id === 'top.longsleeve')!
+    const si = sleeve.shapes.findIndex(s => s.area === 'upperArm')
+    const cuff = at(sleeve, si, 5)
+    const dragged = movePoint(sleeve, si, 5, [cuff[0] + 4, cuff[1] - 6], layout)
+    expect(dragged.shapes[si].pins?.['5']).toMatchObject({ area: 'foreArm' })
+    near(at(dragged, si, 5), [cuff[0] + 4, cuff[1] - 6])
+    near(at(unpinPoints(sleeve, si, [5], layout), si, 5), cuff)
+  })
 })
