@@ -44,7 +44,16 @@
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
 }
 .charSlider { display: grid; grid-template-columns: 1fr minmax(0, 1.4fr) 44px; align-items: center; gap: var(--space-3); }
-.charRange { width: 100%; min-width: 0; margin: 0; background: transparent; accent-color: var(--accent); cursor: pointer; }
+// A slider: its track sunk in the panel and its thumb in the accent, so both read for every hue (left to the Writer's reset it has a thumb and no track).
+.charRange {
+  -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 18px; margin: 0; background: transparent; cursor: pointer;
+  &::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--ov-sink-3); }
+  &::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--surface-raised); }
+  &::-moz-range-track { height: 4px; border-radius: 2px; background: var(--ov-sink-3); }
+  &::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
 .charValue { font-size: var(--text-small); color: var(--ink-muted); text-align: right; }
 
 // A colour: quick swatches (the colours are the author's data, so they are inline) and the browser's picker.
@@ -172,6 +181,18 @@
 .charTilePic { display: block; width: 100%; height: auto; aspect-ratio: 1; &--tall { aspect-ratio: 5 / 8; } }
 .charTileCap { font-size: var(--text-small); line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .charTile[aria-pressed='true'] .charTileCap { font-weight: 700; }
+// The Body tab (FG6): the bodies to start from under their headings; a picture that cannot be picked on this body is greyed (a line under the row says why); and
+// More folds the legs and the widths away (its heading is the button).
+.charBodyGroups { display: flex; flex-direction: column; gap: var(--space-2); }
+.charBodyGroup { display: flex; flex-direction: column; gap: var(--space-1); }
+.charTilesHead { margin: 0; font-size: var(--text-small); font-weight: 400; color: var(--ink-muted); }
+.charCreator button.charTile:disabled { opacity: 0.5; cursor: not-allowed; &:not([aria-pressed='true']):hover { background: var(--ov-sink-1); } }
+.charCreator button.charFold {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit;
+  cursor: pointer;
+  &:hover { color: var(--ink); }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+}
 .charStateHead { width: 32px; height: 32px; flex: 0 0 auto; }
 
 .charPick { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }

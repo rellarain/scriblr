@@ -1,21 +1,24 @@
-import { useId, useMemo, useState } from 'react'
-import type { CharacterDoc, CharacterLibrary, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot, OutlineNode } from '../../../../api/types'
-import { CopyIcon, DiceIcon } from '../../../icons'
+import { useDeferredValue, useId, useMemo, useState } from 'react'
+import type {
+  CharacterDoc, CharacterLibrary, CreatorBodySliders, CreatorCategory, CreatorLook, CreatorPart, CreatorSits, CreatorSlot, CreatorStature, OutlineNode,
+} from '../../../../api/types'
+import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DiceIcon } from '../../../icons'
 import { Inventory } from '../items/Inventory'
 import { wornAt, type Worn } from '../items/itemModel'
 import { useItemWorld } from '../items/useItemWorld'
 import { useStoredState } from '../storage'
 import { Colour, Slider } from './CharFields'
 import { CreatorArt } from './creator/CreatorArt'
-import { AGES, cmOf, heightRange, weightOf } from './creator/figure'
+import { AGES, cmOf, grownAt, heightRange, weightOf } from './creator/figure'
 import { describeLook } from './creator/words'
 import { useCharacterLibrary } from './creator/libraryStore'
 import {
-  BODY_PRESETS, DEFAULT_TILE, MULTI, OPTIONAL, TILES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, chestText, choose, chosenIn, clothesSwatches, heightText, naturalLips,
-  partsIn, presetOf, rollLook, setColour, setPartColour, slotColour, swatchesOf, weightText, widthText, withAge, withPreset, withWorn,
+  BODY_GROUPS, BODY_PRESETS, DEFAULT_TILE, MULTI, OPTIONAL, PREGNANCY, SITS, STATURES, TILES, WIDTH_NAMES, ageText, bodyOf, chestText, choose, chosenIn, clothesSwatches,
+  heightText, legsText, muscleText, naturalLips, partsIn, pregnancyOf, presetOf, rollLook, setColour, setPartColour, sitsOf, sitsShows, slotColour, statureId, swatchesOf,
+  weightText, widthWord, withAge, withPreset, withStature, withWorn,
 } from './creator/look'
 import type { CreatorCrop } from './creator/render'
-import { tileCropOf, tileLook } from './creator/tiles'
+import { bodyTileLook, tileCropOf, tileLook } from './creator/tiles'
 import { PortraitCard, roleAge } from './PortraitCard'
 import { lookAtPoint, withLookAt, type StoryPoint } from './story'
 import { PointSelect } from '../PointSelect'
@@ -23,7 +26,7 @@ import { PointSelect } from '../PointSelect'
 // Project > Characters > Look: the character creator (C3). Beside the cast, the stage: the point of the story the look is at (from the start, or a chapter or scene),
 // the whole figure as the look draws it, the portrait cropped from it on the character's tile, their inventory then (from the Items library; a list, not drawn on the
 // figure) and the look in words. Beside it the creator: five tabs (Body, Face, Hair and colours, Clothes and accessories, Pose and expression) of picture tiles, colour
-// swatches and a few sliders. Each tile is the character with that choice, cropped to where it is. At a point, a change keeps the look from that point on (the state there holds it, or a
+// swatches and a few sliders. The dice rolls a face, hair, colours and clothes, and leaves the body as the writer set it. Each tile is the character with that choice, cropped to where it is. At a point, a change keeps the look from that point on (the state there holds it, or a
 // new one); Capture keeps the look shown there without a change, and Forget lets the earlier look hold again. A character whose look has not been made yet starts from
 // the look their portrait becomes, and the first change makes it theirs. Every change is one step of the character's undo (a slider or a colour moved several times in
 // a row is one step).
@@ -104,7 +107,7 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
             <PointSelect className="charSelect" label="Look at" value={at} points={points} none="From the start" onChange={id => { setCopied(false); onAt(id) }} />
           </label>
           <button
-            type="button" className="charIconBtn charDice" aria-label="Roll a new look" title="Roll a new look: a face, hair, colours and clothes at random (the age and the tile stay)"
+            type="button" className="charIconBtn charDice" aria-label="Roll a new look" title="Roll a new look: a face, hair, colours and clothes at random (the body and the tile stay)"
             onClick={() => change(l => rollLook(library, l))}
           ><DiceIcon size={20} /></button>
         </div>
@@ -212,43 +215,125 @@ function Tiles({ library, look, category, crop, onPick, none = OPTIONAL.includes
   )
 }
 
-// ---- Body: a body to start from, the size (height, weight, age), the widths and the chest ----
+// ---- Body (FG6): a body to start from, the size (height, weight, muscle, age), where the weight sits, the frame, the chest, a pregnancy and the stature, with
+// the legs and the other widths under More. The small pictures are the character standing in close clothes, the bodies of a row at their true heights. ----
+export const BODY_MORE_KEY = 'scriblr.writer.characters.bodyMore'
+const FRAME = ['shoulders', 'hips'] as const
+const MORE_WIDTHS = ['neck', 'waist', 'thighs', 'calves'] as const
+const GROWN_ONLY = 'For a grown body: a young adult or older.'
+
+interface BodyChoice { id: string; name: string; look: CreatorLook }
+// Pictures of the body to pick from: the character with each choice, standing on one floor in a picture `stand` centimetres tall (the tallest of the row fills its
+// picture). `off`: nothing to pick on this body (the pictures are greyed, and a line under them says why).
+function BodyTiles({ library, label, tile, options, chosen, onPick, stand, off = false }: {
+  library: CharacterLibrary; label: string; tile: string; options: BodyChoice[]; chosen: string | null; onPick: (id: string) => void; stand: number; off?: boolean
+}) {
+  return (
+    <div className="charTiles charTiles--tall" role="group" aria-label={label}>
+      {options.map(o => (
+        <button key={o.id} type="button" className="charTile" aria-pressed={chosen === o.id} disabled={off} onClick={() => onPick(o.id)}>
+          <CreatorArt library={library} look={o.look} stand={stand} label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
+          <span className="charTileCap">{o.name}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+const tallest = (options: BodyChoice[]): number => Math.max(...options.map(o => cmOf(bodyOf(o.look))))
+
 function BodyTab({ library, look, change }: TabProps) {
   const b = bodyOf(look)
   const preset = presetOf(look)
   const tile = look.tile || DEFAULT_TILE
   const ageIndex = Math.max(0, AGES.findIndex(a => a.id === b.age))
   const tall = heightRange(b)
-  const setBody = (patch: Partial<typeof b>, group: string) => change(l => ({ ...l, body: { ...bodyOf(l), ...patch } }), group)
-  const presetLooks = useMemo(() => BODY_PRESETS.map(p => ({ p, look: withPreset(look, p.id) })), [look])
+  const grown = grownAt(b.age), placed = sitsShows(b)
+  const [more, setMore] = useStoredState<boolean>(BODY_MORE_KEY, false)
+  const setBody = (patch: Partial<typeof b>, group?: string) => change(l => ({ ...l, body: { ...bodyOf(l), ...patch } }), group)
+  const reset = (keys: readonly string[], what: string) => (
+    <button
+      type="button" className="charChip charCreatorReset" aria-label={`Reset ${what}`} title={`Reset ${what}`} disabled={keys.every(k => (b[k as 'neck'] ?? 1) === 1)}
+      onClick={() => change(l => ({ ...l, body: { ...bodyOf(l), ...Object.fromEntries(keys.map(k => [k, 1])) } }))}
+    >Reset</button>
+  )
+  const width = (k: typeof FRAME[number] | typeof MORE_WIDTHS[number]) => (
+    <Slider key={k} label={WIDTH_NAMES[k]} value={b[k]} min={0.7} max={1.3} step={0.01} format={v => widthWord(k, v)} onChange={v => setBody({ [k]: v }, `creator.${k}`)} />
+  )
+  // The pictures follow the look a moment behind, so a slider stays quick under the hand.
+  const later = useDeferredValue(look)
+  const pics = useMemo(() => {
+    const base = bodyTileLook(library, later), body = bodyOf(base)
+    const withBody = (patch: Partial<CreatorBodySliders>): CreatorLook => ({ ...base, body: { ...body, ...patch } })
+    return {
+      starts: BODY_GROUPS.map(g => ({ ...g, options: g.bodies.map(id => ({ id, name: BODY_PRESETS.find(x => x.id === id)?.name ?? id, look: withPreset(base, id) })) })),
+      sits: SITS.map(s => ({ id: s.id as string, name: s.name, look: withBody({ sits: s.id }) })),
+      pregnancy: PREGNANCY.map((x, n) => ({ id: String(n), name: x.name, look: withBody({ pregnant: x.v }) })),
+      statures: STATURES.map(s => ({ id: s.id as string, name: s.name, look: { ...base, body: withStature(body, s.id) } })),
+    }
+  }, [library, later])
+  const startTall = tallest(pics.starts.flatMap(g => g.options))
   return (
     <>
       <Sec title="Start from" note="Sets the height, the weight, the frame and the chest">
-        <div className="charTiles charTiles--tall" role="group" aria-label="Body to start from">
-          {presetLooks.map(({ p, look: l }) => (
-            <button key={p.id} type="button" className="charTile" aria-pressed={preset === p.id} onClick={() => change(x => withPreset(x, p.id))}>
-              <CreatorArt library={library} look={l} crop="figure" label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
-              <span className="charTileCap">{p.name}</span>
-            </button>
+        <div className="charBodyGroups" role="group" aria-label="Body to start from">
+          {pics.starts.map(g => (
+            <div key={g.id} className="charBodyGroup">
+              <h5 className="charTilesHead">{g.name}</h5>
+              <BodyTiles library={library} label={g.name} tile={tile} options={g.options} chosen={preset} stand={startTall} onPick={id => change(x => withPreset(x, id))} />
+            </div>
           ))}
         </div>
+        <p className="charHint">The small pictures on this tab are in close clothes, so the body shows. The figure beside them keeps their own clothes.</p>
       </Sec>
       <Sec title="Size">
         <Slider label="Height" value={Math.round(cmOf(b))} min={tall.min} max={tall.max} step={1} format={v => heightText({ ...b, cm: v })} onChange={v => setBody({ cm: v }, 'creator.height')} />
         <Slider label="Weight" value={weightOf(b)} min={-1} max={2} step={0.05} format={weightText} onChange={v => setBody({ weight: v }, 'creator.build')} />
+        <Slider label="Muscle" value={b.muscle ?? 0} min={0} max={1} step={0.05} format={muscleText} onChange={v => setBody({ muscle: v }, 'creator.muscle')} />
         <Slider label="Age" value={ageIndex} min={0} max={AGES.length - 1} step={1} format={i => ageText(AGES[i]?.id ?? 'adult')} onChange={i => setBody(withAge(b, AGES[i]?.id ?? 'adult'), 'creator.age')} />
         <p className="charHint">A body's height is mostly in its legs, and its weight fills the face, the arms and the legs as well as the middle. Age moves from infant to elderly: a child has a child's own proportions, and an old body is shorter in the trunk and bent.</p>
       </Sec>
-      <Sec
-        title="Widths"
-        tools={<button type="button" className="charChip charCreatorReset" disabled={WIDTHS.every(k => b[k] === 1)} onClick={() => change(l => ({ ...l, body: { ...bodyOf(l), ...Object.fromEntries(WIDTHS.map(k => [k, 1])) } }))}>Reset</button>}
-      >
-        {WIDTHS.map(k => <Slider key={k} label={WIDTH_NAMES[k]} value={b[k]} min={0.7} max={1.3} step={0.01} format={widthText} onChange={v => setBody({ [k]: v }, `creator.${k}`)} />)}
+      <Sec title="Where the weight sits">
+        <BodyTiles
+          library={library} label="Where the weight sits" tile={tile} options={pics.sits} chosen={sitsOf(b)} stand={tallest(pics.sits)} off={!placed}
+          onPick={id => setBody({ sits: id as CreatorSits })}
+        />
+        {!placed && <p className="charHint">Shows on a body that carries more than average weight.</p>}
+      </Sec>
+      <Sec title="Frame" tools={reset(FRAME, 'the frame')}>
+        {FRAME.map(width)}
       </Sec>
       <Sec title="Breasts or pecs">
         <Slider label="Chest" value={b.chest} min={-1} max={1} step={0.05} format={chestText} onChange={v => setBody({ chest: v }, 'creator.chest')} />
-        <p className="charHint">The sliders change the one body every part is pinned to, so the clothes, the hair and the poses follow.</p>
       </Sec>
+      <Sec title="Pregnancy">
+        <BodyTiles
+          library={library} label="Pregnancy" tile={tile} options={pics.pregnancy} chosen={String(pregnancyOf(b))} stand={tallest(pics.pregnancy)} off={!grown}
+          onPick={id => setBody({ pregnant: PREGNANCY[Number(id)]?.v ?? 0 })}
+        />
+        {!grown && <p className="charHint">{GROWN_ONLY}</p>}
+      </Sec>
+      <Sec title="Stature">
+        <BodyTiles
+          library={library} label="Stature" tile={tile} options={pics.statures} chosen={statureId(b)} stand={tallest(pics.statures)} off={!grown}
+          onPick={id => change(l => ({ ...l, body: withStature(bodyOf(l), id as CreatorStature) }))}
+        />
+        {!grown && <p className="charHint">{GROWN_ONLY}</p>}
+      </Sec>
+      <section className="charCreatorSec" aria-label="More">
+        <h4 className="charCreatorSecT">
+          <button type="button" className="charFold" aria-expanded={more} onClick={() => setMore(!more)}>
+            {more ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}<span>More: the legs and the widths</span>
+          </button>
+          {more && reset(['legs', ...MORE_WIDTHS], 'the legs and the widths')}
+        </h4>
+        {more && (
+          <>
+            <Slider label="Legs" value={b.legs ?? 1} min={0.9} max={1.1} step={0.01} format={legsText} hint="The legs for the body's height" onChange={v => setBody({ legs: v }, 'creator.legs')} />
+            {MORE_WIDTHS.map(width)}
+            <p className="charHint">The sliders change the one body every part is pinned to, so the clothes, the hair and the poses follow.</p>
+          </>
+        )}
+      </section>
     </>
   )
 }

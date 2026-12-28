@@ -3,8 +3,9 @@ import type { CreatorLook } from '../../../../../api/types'
 import { AGES } from './figure'
 import { HAIRSTYLES } from './hairstyles'
 import {
-  BODY_PRESETS, DEFAULT_TILE, OLD_PORTRAIT, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, defaultLook, hairOfPortrait, heightText, lookOfPortrait, presetOf,
-  readOldPortrait, rollLook, setColour, setPartColour, startingLook, weightText, widthText, withAge, withPreset, withWorn,
+  BODY_GROUPS, BODY_PRESETS, DEFAULT_TILE, OLD_PORTRAIT, PREGNANCY, SITS, STATURES, ageText, bodyOf, buildText, chestText, choose, chosenIn, clothesSwatches, defaultLook,
+  hairOfPortrait, heightText, legsText, lookOfPortrait, muscleText, pregnancyOf, presetOf, readOldPortrait, rollLook, setColour, setPartColour, sitsOf, sitsShows, startingLook,
+  statureId, weightText, widthText, widthWord, withAge, withPreset, withStature, withWorn,
 } from './look'
 import { starterLibrary } from './starterSet'
 
@@ -112,17 +113,69 @@ describe('the body', () => {
     expect([widthText(1), widthText(1.04), widthText(0.9)]).toEqual(['Average', '+4 %', '−10 %'])
     expect([chestText(-1), chestText(-0.3), chestText(0), chestText(0.3), chestText(0.6), chestText(1)]).toEqual(['Pecs', 'Light pecs', 'Flat', 'Small breasts', 'Breasts', 'Full breasts'])
     expect(AGES.map(a => ageText(a.id))).toEqual(AGES.map(a => a.name))
+    // FG6: every slider says a word. A width is narrower or wider (a neck, a thigh and a calf thinner or thicker), the legs shorter or longer.
+    expect([muscleText(0), muscleText(0.3), muscleText(0.45), muscleText(0.8)]).toEqual(['Soft', 'Toned', 'Muscular', 'Very muscular'])
+    expect([0.7, 0.9, 0.98, 1, 1.03, 1.1, 1.3].map(v => widthWord('shoulders', v))).toEqual(['Much narrower', 'Narrower', 'Average', 'Average', 'Average', 'Wider', 'Much wider'])
+    expect([widthWord('neck', 0.85), widthWord('thighs', 1.2), widthWord('calves', 1.1), widthWord('waist', 0.8), widthWord('hips', 1.05)]).toEqual(['Thinner', 'Much thicker', 'Thicker', 'Much narrower', 'Wider'])
+    expect([0.9, 0.96, 1, 1.01, 1.04, 1.1].map(legsText)).toEqual(['Much shorter', 'Shorter', 'Average', 'Average', 'Longer', 'Much longer'])
+  })
+
+  it('FG6: the fourteen are under four headings, each body once', () => {
+    expect(BODY_GROUPS.map(g => [g.name, g.bodies.length])).toEqual([['Lighter', 4], ['Muscular', 3], ['Fuller', 3], ['Heavier', 4]])
+    expect(BODY_GROUPS.flatMap(g => g.bodies).sort()).toEqual(BODY_PRESETS.map(p => p.id).sort())
+  })
+
+  it('FG6: where the weight sits is one of five, and shows only on a body that carries more than average weight', () => {
+    const b = bodyOf(defaultLook())
+    expect(SITS.map(s => s.name)).toEqual(['Evenly', 'Middle', 'Hips and thighs', 'Chest and hips', 'Chest and shoulders'])
+    expect(sitsOf(b)).toBe('even')
+    expect(sitsOf({ ...b, sits: 'hips' })).toBe('hips')
+    expect(sitsOf({ ...b, sits: 'elsewhere' as 'hips' })).toBe('even')
+    expect([sitsShows(b), sitsShows({ ...b, weight: -0.5 }), sitsShows({ ...b, weight: 0.25 }), sitsShows({ ...b, weight: 0.3 }), sitsShows({ ...b, build: 0.5 })]).toEqual([false, false, false, true, true])
+  })
+
+  it('FG6: a pregnancy is at one of four steps, and a stature is an adult body\'s: neither is on a child or a teenager', () => {
+    const b = bodyOf(defaultLook())
+    expect(PREGNANCY.map(p => p.name)).toEqual(['Not pregnant', 'Early', 'Midway', 'Late'])
+    expect([0, 0.2, 0.34, 0.6, 0.9, 1].map(v => pregnancyOf({ ...b, pregnant: v }))).toEqual([0, 1, 1, 2, 3, 3])
+    expect(pregnancyOf({ ...b, pregnant: 1, age: 'child' })).toBe(0)
+    expect(pregnancyOf({ ...b, pregnant: 1, age: 'teen' })).toBe(0)
+    expect(pregnancyOf({ ...b, pregnant: 1, age: 'young' })).toBe(3)
+    expect(STATURES.map(s => s.name)).toEqual(['Average', 'Short stature, short-limbed', 'Short stature, in proportion'])
+    expect(statureId(b)).toBe('average')
+    expect(statureId({ ...b, stature: 'small' })).toBe('small')
+    expect(statureId({ ...b, stature: 'small', age: 'child' })).toBe('average')
+  })
+
+  it('FG6: another stature keeps how tall the body is for its stature, and the body it started from', () => {
+    const tall = bodyOf(withPreset(defaultLook(), 'tall'))
+    const short = withStature(tall, 'shortLimbed')
+    expect(short.stature).toBe('shortLimbed')
+    expect(short.cm).toBe(Math.round(128 * 194 / 170.25))
+    expect(withStature(short, 'small').cm).toBe(Math.round(132 * short.cm! / 128))
+    expect(withStature(short, 'average').cm).toBeGreaterThan(192)
+    // The starting body stays the one picked, through another stature and another age and back.
+    for (const p of BODY_PRESETS) {
+      const look = withPreset(defaultLook(), p.id)
+      const moved = { ...look, body: withStature(bodyOf(look), 'small') }
+      expect(presetOf(moved), p.id).toBe(p.id)
+      expect(presetOf({ ...moved, body: withStature(bodyOf(moved), 'average') }), p.id).toBe(p.id)
+      expect(presetOf({ ...look, body: withAge(withAge(bodyOf(look), 'teen'), 'adult') }), p.id).toBe(p.id)
+    }
   })
 })
 
 describe('a roll of the dice', () => {
-  it('makes a whole look of the library\'s parts and colours, and keeps the age and the tile', () => {
+  it('makes a whole look of the library\'s parts and colours, and keeps the body and the tile', () => {
     let seed = 7
     const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
     const start: CreatorLook = { ...defaultLook(), body: { ...defaultLook().body, age: 'child' }, tile: '#cfe0dc', colours: { ...defaultLook().colours, lips: '#a5525a' } }
+    // (FG6: the body is the writer's own to set, so the dice leaves all of it.)
+    const set: CreatorLook = { ...withPreset(defaultLook(), 'curvy'), body: { ...bodyOf(withPreset(defaultLook(), 'curvy')), pregnant: 0.67, muscle: 0.3, legs: 1.05, chest: 0.6 } }
+    expect(rollLook(lib, set, rnd).body).toEqual(set.body)
     for (let i = 0; i < 30; i += 1) {
       const look = rollLook(lib, start, rnd)
-      expect(look.body.age).toBe('child')
+      expect(look.body).toEqual(start.body)
       expect(look.tile).toBe('#cfe0dc')
       // a child has no beard; the lips follow the new skin
       expect(look.parts.facialHair).toEqual([])

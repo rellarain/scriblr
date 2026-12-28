@@ -6,10 +6,14 @@ import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { charactersBackend } from '../../../../test/charactersBackend'
 import CharactersConsole from './CharactersConsole'
 import { ToolSavesContext, createToolSaves } from '../../../../lib/toolSaves'
-import { lookOfPortrait } from './creator/look'
+import { BODY_PRESETS, choose, lookOfPortrait, withPreset } from './creator/look'
+import { renderLook, standingBox } from './creator/render'
+import { starterLibrary } from './creator/starterSet'
+import { bodyTileLook } from './creator/tiles'
+import { BODY_MORE_KEY } from './CreatorSection'
 import { readableInk } from './creator/geometry'
 import { LIST_WIDTH_KEY } from './listWidth'
-import { __resetSettingsForTests } from '../../../../settings/settingsStore'
+import { __resetSettingsForTests, getKv } from '../../../../settings/settingsStore'
 
 const ada = (): CharacterDoc => newCharacter('chr_a', { name: 'Ada' }, 0)
 const bram = (): CharacterDoc => newCharacter('chr_b', { name: 'Bram' }, 1)
@@ -350,25 +354,131 @@ describe('the look: the character creator', () => {
     expect(lastPut(backend).creatorLook?.body).toMatchObject({ hips: 1.08 })
   })
 
-  it('Body: the sliders say what they are in words, and Reset puts the widths back', async () => {
+  it('Body: the sliders say what they are in words, More folds the legs and the widths away, and each Reset puts its own back', async () => {
     const { backend, user } = await open()
     const value = (name: string) => screen.getByRole('slider', { name }).closest('label')!.querySelector('.charValue')!.textContent
     expect(value('Height')).toBe('170 cm (5 ft 7 in)')
     expect(value('Weight')).toBe('Average')
+    expect(value('Muscle')).toBe('Soft')
     expect(value('Age')).toBe('Adult')
     fireEvent.change(screen.getByRole('slider', { name: 'Age' }), { target: { value: '2' } })
     expect(value('Age')).toBe('Child')
     expect(value('Height')).toBe('127 cm (4 ft 2 in)')
     fireEvent.change(screen.getByRole('slider', { name: 'Weight' }), { target: { value: '1.9' } })
     expect(value('Weight')).toBe('Very heavy')
+    fireEvent.change(screen.getByRole('slider', { name: 'Muscle' }), { target: { value: '0.8' } })
+    expect(value('Muscle')).toBe('Very muscular')
+    // The frame is in view, with a Reset of its own.
+    expect(screen.getByRole('button', { name: 'Reset the frame' })).toBeDisabled()
+    fireEvent.change(screen.getByRole('slider', { name: 'Shoulders' }), { target: { value: '1.1' } })
+    expect(value('Shoulders')).toBe('Wider')
+    expect(value('Hips')).toBe('Average')
+    // The legs and the other widths are folded under More, which the writer's settings remember.
+    const more = () => screen.getByRole('button', { name: 'More: the legs and the widths' })
+    expect(more()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('slider', { name: 'Waist' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset the legs and the widths' })).toBeNull()
+    await user.click(more())
+    expect(more()).toHaveAttribute('aria-expanded', 'true')
+    for (const name of ['Legs', 'Neck', 'Waist', 'Thighs', 'Calves']) expect(value(name)).toBe('Average')
     fireEvent.change(screen.getByRole('slider', { name: 'Waist' }), { target: { value: '0.9' } })
-    expect(value('Waist')).toBe('−10 %')
-    await user.click(screen.getByRole('button', { name: 'Reset' }))
-    expect(value('Waist')).toBe('Average')
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
+    expect(value('Waist')).toBe('Narrower')
+    fireEvent.change(screen.getByRole('slider', { name: 'Thighs' }), { target: { value: '1.2' } })
+    expect(value('Thighs')).toBe('Much thicker')
+    fireEvent.change(screen.getByRole('slider', { name: 'Legs' }), { target: { value: '1.04' } })
+    expect(value('Legs')).toBe('Longer')
+    await user.click(screen.getByRole('button', { name: 'Reset the legs and the widths' }))
+    for (const name of ['Legs', 'Waist', 'Thighs']) expect(value(name)).toBe('Average')
+    expect(screen.getByRole('button', { name: 'Reset the legs and the widths' })).toBeDisabled()
+    // (the frame is not the widths' to reset)
+    expect(value('Shoulders')).toBe('Wider')
+    await user.click(screen.getByRole('button', { name: 'Reset the frame' }))
+    expect(value('Shoulders')).toBe('Average')
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
-    expect(lastPut(backend).creatorLook?.body).toMatchObject({ age: 'child', waist: 1 })
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ age: 'child', waist: 1, thighs: 1, legs: 1, shoulders: 1, muscle: 0.8, weight: 1.9 })
+    expect(getKv(BODY_MORE_KEY)).toBe(true)
+  })
+
+  it('Body (FG6): the starting bodies are under four headings, pictured in close clothes at their true heights', async () => {
+    const doc = ada()
+    doc.creatorLook = choose(choose(lookOfPortrait(doc.portrait), 'outer', 'outer.blazer'), 'shoes', 'shoes.boots')
+    await open([doc])
+    const presets = within(screen.getByRole('group', { name: 'Body to start from' }))
+    expect(['Lighter', 'Muscular', 'Fuller', 'Heavier'].map(name => within(presets.getByRole('group', { name })).getAllByRole('button').map(b => b.textContent))).toEqual([
+      ['Slight', 'Lean', 'Wiry', 'Tall'], ['Athletic', 'Sturdy', 'Stocky'], ['Soft', 'Curvy', 'Full hips'], ['Round middle', 'Broad top', 'Heavy', 'Very heavy'],
+    ])
+    expect(presets.getAllByRole('heading', { level: 5 }).map(h => h.textContent)).toEqual(['Lighter', 'Muscular', 'Fuller', 'Heavier'])
+    const box = (name: string) => presets.getByRole('button', { name }).querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+    const lib = starterLibrary()
+    // Each picture is the character in close clothes, five wide to eight tall, all of one height in centimetres: Tall fills its picture, Slight stands lower in its own.
+    for (const name of ['Slight', 'Tall', 'Very heavy']) {
+      const id = BODY_PRESETS.find(p => p.name === name)!.id
+      const drawing = renderLook(lib, bodyTileLook(lib, withPreset(doc.creatorLook!, id)))
+      const b = standingBox(drawing, 194)
+      const r = (n: number) => Math.round(n * 100) / 100
+      expect(box(name), name).toEqual([r(b.x), r(b.y), r(b.w), r(b.h)])
+      expect(presets.getByRole('button', { name }).querySelectorAll('path')).toHaveLength(drawing.shapes.length)
+    }
+    // The large figure keeps the character's own clothes.
+    const own = renderLook(lib, doc.creatorLook!)
+    expect(screen.getByRole('img', { name: 'Ada, the whole figure' }).querySelectorAll('path')).toHaveLength(own.shapes.length)
+    expect(own.shapes.length).not.toBe(renderLook(lib, bodyTileLook(lib, doc.creatorLook!)).shapes.length)
+  })
+
+  it('Body (FG6): where the weight sits is picked by picture, on a body that carries more than average weight', async () => {
+    const { backend, user } = await open()
+    const sits = () => within(screen.getByRole('group', { name: 'Where the weight sits' }))
+    const region = within(screen.getByRole('region', { name: 'Where the weight sits' }))
+    expect(sits().getAllByRole('button').map(b => b.textContent)).toEqual(['Evenly', 'Middle', 'Hips and thighs', 'Chest and hips', 'Chest and shoulders'])
+    // On a body of average weight there is none to place: the pictures are greyed, and a line says why.
+    for (const b of sits().getAllByRole('button')) expect(b).toBeDisabled()
+    expect(region.getByText('Shows on a body that carries more than average weight.')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('slider', { name: 'Weight' }), { target: { value: '0.9' } })
+    for (const b of sits().getAllByRole('button')) expect(b).toBeEnabled()
+    expect(region.queryByText('Shows on a body that carries more than average weight.')).toBeNull()
+    expect(sits().getByRole('button', { name: 'Evenly' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(sits().getByRole('button', { name: 'Hips and thighs' }))
+    expect(sits().getByRole('button', { name: 'Hips and thighs' })).toHaveAttribute('aria-pressed', 'true')
+    expect(sits().getByRole('button', { name: 'Evenly' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ weight: 0.9, sits: 'hips' })
+    // A starting body sets it too.
+    await user.click(within(screen.getByRole('group', { name: 'Body to start from' })).getByRole('button', { name: 'Round middle' }))
+    expect(sits().getByRole('button', { name: 'Middle' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('Body (FG6): a pregnancy in four steps and the stature are picked by picture, on a grown body', async () => {
+    const { backend, user } = await open()
+    const group = (name: string) => within(screen.getByRole('group', { name }))
+    expect(group('Pregnancy').getAllByRole('button').map(b => b.textContent)).toEqual(['Not pregnant', 'Early', 'Midway', 'Late'])
+    expect(group('Stature').getAllByRole('button').map(b => b.textContent)).toEqual(['Average', 'Short stature, short-limbed', 'Short stature, in proportion'])
+    expect(group('Pregnancy').getByRole('button', { name: 'Not pregnant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(group('Stature').getByRole('button', { name: 'Average' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(group('Pregnancy').getByRole('button', { name: 'Midway' }))
+    expect(group('Pregnancy').getByRole('button', { name: 'Midway' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(group('Stature').getByRole('button', { name: 'Short stature, short-limbed' }))
+    expect(group('Stature').getByRole('button', { name: 'Short stature, short-limbed' })).toHaveAttribute('aria-pressed', 'true')
+    const value = (name: string) => screen.getByRole('slider', { name }).closest('label')!.querySelector('.charValue')!.textContent
+    expect(value('Height')).toBe('128 cm (4 ft 2 in)')
+    // The stature's own pictures stand at their true heights: the average body fills its picture, the two of short stature stand lower in theirs.
+    const tall = (name: string) => Number(group('Stature').getByRole('button', { name }).querySelector('svg')!.getAttribute('viewBox')!.split(' ')[3])
+    expect(tall('Average')).toBeGreaterThan(0)
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook?.body).toMatchObject({ pregnant: 0.67, stature: 'shortLimbed', cm: 128 })
+    // Each pick is a step of the undo.
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(group('Stature').getByRole('button', { name: 'Average' })).toHaveAttribute('aria-pressed', 'true')
+    expect(group('Pregnancy').getByRole('button', { name: 'Midway' })).toHaveAttribute('aria-pressed', 'true')
+    // On a child neither is drawn: the pictures are greyed, and a line says why.
+    fireEvent.change(screen.getByRole('slider', { name: 'Age' }), { target: { value: '2' } })
+    for (const name of ['Pregnancy', 'Stature']) {
+      for (const b of group(name).getAllByRole('button')) expect(b).toBeDisabled()
+      expect(within(screen.getByRole('region', { name })).getByText('For a grown body: a young adult or older.')).toBeInTheDocument()
+    }
+    expect(group('Pregnancy').getByRole('button', { name: 'Not pregnant' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('Face: a tile for each choice drawn on the character, marks are several, and the lips follow the skin until they are chosen', async () => {
@@ -438,9 +548,9 @@ describe('the look: the character creator', () => {
     expect(lastPut(backend).creatorLook?.parts).toMatchObject({ top: ['top.shirt'], bottom: [], dress: [] })
   })
 
-  it('picks a pose, and Roll makes a new look in one undo step, keeping the age and the tile', async () => {
+  it('picks a pose, and Roll makes a new look in one undo step, keeping the body and the tile', async () => {
     const doc = ada()
-    doc.creatorLook = { ...lookOfPortrait(doc.portrait), body: { ...lookOfPortrait(doc.portrait).body, age: 'elderly' }, tile: '#cfe0dc' }
+    doc.creatorLook = { ...lookOfPortrait(doc.portrait), body: { ...lookOfPortrait(doc.portrait).body, age: 'elderly', weight: 0.9, sits: 'middle', muscle: 0.3, cm: 158 }, tile: '#cfe0dc' }
     const { backend, user } = await open([doc])
     await tab(user, 'Pose and expression')
     await user.click(tile('pose', 'Walking'))
@@ -448,7 +558,8 @@ describe('the look: the character creator', () => {
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(1))
     const rolled = lastPut(backend).creatorLook!
-    expect(rolled).toMatchObject({ pose: 'walking', tile: '#cfe0dc', body: { age: 'elderly' } })
+    expect(rolled).toMatchObject({ pose: 'walking', tile: '#cfe0dc', body: { age: 'elderly', weight: 0.9, sits: 'middle', muscle: 0.3, cm: 158 } })
+    expect(rolled.parts).not.toEqual(doc.creatorLook.parts)
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(2))

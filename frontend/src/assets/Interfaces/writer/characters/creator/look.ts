@@ -1,5 +1,5 @@
-import type { CharacterLibrary, CreatorBodySliders, CreatorCategory, CreatorLook, CreatorPart, CreatorSlot, LegacyPortrait } from '../../../../../api/types'
-import { AGES, AVERAGE_BODY, cmOf, heightRange, weightOf } from './figure'
+import type { CharacterLibrary, CreatorBodySliders, CreatorCategory, CreatorLook, CreatorPart, CreatorSits, CreatorSlot, CreatorStature, LegacyPortrait } from '../../../../../api/types'
+import { AGES, AVERAGE_BODY, cmOf, grownAt, heightRange, weightOf } from './figure'
 import { clamp, naturalLips } from './geometry'
 import { HAIRSTYLES } from './hairstyles'
 
@@ -89,6 +89,13 @@ export const BODY_PRESETS: BodyPreset[] = [
   { id: 'stocky', name: 'Stocky', cm: 160, weight: 0.5, muscle: 0.6, shoulders: 1.1, hips: 1.05, legs: 0.96 },
   { id: 'tall', name: 'Tall', cm: 194, weight: -0.15, legs: 1.03 },
 ]
+// The fourteen under four headings (FG6: the Body tab's rows).
+export const BODY_GROUPS: Array<{ id: string; name: string; bodies: string[] }> = [
+  { id: 'lighter', name: 'Lighter', bodies: ['slight', 'lean', 'wiry', 'tall'] },
+  { id: 'muscular', name: 'Muscular', bodies: ['athletic', 'sturdy', 'stocky'] },
+  { id: 'fuller', name: 'Fuller', bodies: ['soft', 'curvy', 'fullHips'] },
+  { id: 'heavier', name: 'Heavier', bodies: ['roundMiddle', 'broadTop', 'heavy', 'veryHeavy'] },
+]
 // What a starting body sets, whole: everything of the body but its age, its stature and a pregnancy. Its height is an adult's: a child, or a body of short stature,
 // takes it as a share of its own.
 export function presetBody(p: BodyPreset, at: Pick<CreatorBodySliders, 'age' | 'stature'>): Partial<CreatorBodySliders> {
@@ -117,7 +124,8 @@ export function presetOf(look: CreatorLook): string | null {
   const b = bodyOf(look)
   const same = (p: BodyPreset) => Object.entries(presetBody(p, b)).every(([k, v]) => {
     const have = k === 'cm' ? Math.round(cmOf(b)) : k === 'weight' ? weightOf(b) : k === 'sits' ? b.sits ?? 'even' : k === 'muscle' ? b.muscle ?? 0 : k === 'legs' ? b.legs ?? 1 : b[k as 'neck']
-    return typeof v === 'number' ? Math.abs((have as number) - v) < 0.005 : have === v
+    // (A centimetre either way is the same body: another age or stature rounds the height again.)
+    return typeof v === 'number' ? Math.abs((have as number) - v) < (k === 'cm' ? 1.5 : 0.005) : have === v
   })
   return BODY_PRESETS.find(same)?.id ?? null
 }
@@ -131,6 +139,31 @@ export function withPreset(look: CreatorLook, id: string): CreatorLook {
 export function withAge(body: CreatorBodySliders, age: string): CreatorBodySliders {
   const was = heightRange(body), next = heightRange({ age, stature: body.stature })
   return { ...body, age, cm: Math.round(clamp(next.typical * (cmOf(body) / was.typical), next.min, next.max)) }
+}
+
+// ---- the body's other lines (FG6: what the Body tab sets beside the size) ----
+// Where a body carries its weight. It shows only on a body that carries more than average weight (`sitsShows`): on a slim or an average one there is none to place.
+export const SITS: Array<{ id: CreatorSits; name: string }> = [
+  { id: 'even', name: 'Evenly' }, { id: 'middle', name: 'Middle' }, { id: 'hips', name: 'Hips and thighs' }, { id: 'chestHips', name: 'Chest and hips' }, { id: 'top', name: 'Chest and shoulders' },
+]
+export const sitsOf = (b: CreatorBodySliders): CreatorSits => SITS.find(s => s.id === b.sits)?.id ?? 'even'
+export const sitsShows = (b: CreatorBodySliders): boolean => weightOf(b) > 0.25
+// A pregnancy in four steps, and the step a body is at (none on a body that is not grown: it is not drawn there).
+export const PREGNANCY: Array<{ v: number; name: string }> = [{ v: 0, name: 'Not pregnant' }, { v: 0.34, name: 'Early' }, { v: 0.67, name: 'Midway' }, { v: 1, name: 'Late' }]
+export function pregnancyOf(b: CreatorBodySliders): number {
+  if (!grownAt(b.age)) return 0
+  const v = clamp(b.pregnant ?? 0, 0, 1)
+  return PREGNANCY.reduce((best, p, i) => (Math.abs(p.v - v) < Math.abs(PREGNANCY[best].v - v) ? i : best), 0)
+}
+// The stature: average, or short stature of the two kinds (an adult's body; a child's is its age's own).
+export const STATURES: Array<{ id: CreatorStature; name: string }> = [
+  { id: 'average', name: 'Average' }, { id: 'shortLimbed', name: 'Short stature, short-limbed' }, { id: 'small', name: 'Short stature, in proportion' },
+]
+export const statureId = (b: CreatorBodySliders): CreatorStature => (grownAt(b.age) ? STATURES.find(s => s.id === b.stature)?.id ?? 'average' : 'average')
+// Another stature: the body keeps how tall it is for its stature (a tall adult of short stature is tall for that stature).
+export function withStature(body: CreatorBodySliders, stature: CreatorStature): CreatorBodySliders {
+  const was = heightRange(body), next = heightRange({ age: body.age, stature })
+  return { ...body, stature, cm: Math.round(clamp(next.typical * (cmOf(body) / was.typical), next.min, next.max)) }
 }
 
 // How tall the character is, in centimetres and in feet and inches.
@@ -147,6 +180,23 @@ export function buildText(v: number): string {
   return v < -0.6 ? 'Very slight' : v < -0.2 ? 'Slim' : v <= 0.2 ? 'Average' : v <= 0.6 ? 'Solid' : 'Heavy'
 }
 export const ageText = (id: string): string => AGES.find(a => a.id === id)?.name ?? 'Adult'
+export function muscleText(v: number): string {
+  return v < 0.15 ? 'Soft' : v < 0.45 ? 'Toned' : v < 0.75 ? 'Muscular' : 'Very muscular'
+}
+// A width in a word, as a slider says it (FG6): narrower or wider (a neck, a thigh and a calf are thinner or thicker), much so past about a sixth.
+const THICK: readonly string[] = ['neck', 'thighs', 'calves']
+export function widthWord(key: string, v: number): string {
+  const d = v - 1, [less, more] = THICK.includes(key) ? ['thinner', 'thicker'] : ['narrower', 'wider']
+  if (Math.abs(d) < 0.04) return 'Average'
+  const word = d < 0 ? less : more
+  return Math.abs(d) >= 0.16 ? `Much ${word}` : `${word[0].toUpperCase()}${word.slice(1)}`
+}
+// The legs for the body's height (0.9 to 1.1), in a word.
+export function legsText(v: number): string {
+  const d = v - 1
+  if (Math.abs(d) < 0.015) return 'Average'
+  return `${Math.abs(d) >= 0.06 ? 'Much ' : ''}${d < 0 ? 'shorter' : 'longer'}`.replace(/^./, c => c.toUpperCase())
+}
 export function widthText(v: number): string {
   const d = Math.round((v - 1) * 100)
   return d === 0 ? 'Average' : `${d > 0 ? '+' : '−'}${Math.abs(d)} %`
@@ -202,8 +252,8 @@ export function clothesSwatches(lib: Pick<CharacterLibrary, 'palettes'>, first: 
 const withoutLips = ({ lips: _lips, ...rest }: CreatorLook['colours']): CreatorLook['colours'] => rest
 
 // ---- a roll of the dice ----
-// A new look (the age and the tile stay): a face, a hairstyle, colours from the palettes, and clothes (a top and bottoms, or a dress) with shoes, sometimes a coat,
-// and a few accessories. `rnd` gives numbers from 0 to 1.
+// A new look (the body and the tile stay: FG6, the body is the writer's own to set): a face, a hairstyle, colours from the palettes, and clothes (a top and
+// bottoms, or a dress) with shoes, sometimes a coat, and a few accessories. `rnd` gives numbers from 0 to 1.
 export function rollLook(lib: CharacterLibrary, look: CreatorLook, rnd: () => number = Math.random): CreatorLook {
   const one = <T>(list: T[]): T | undefined => list[Math.floor(rnd() * list.length)]
   const id = (cat: CreatorCategory) => one(partsIn(lib, cat))?.id
@@ -211,7 +261,6 @@ export function rollLook(lib: CharacterLibrary, look: CreatorLook, rnd: () => nu
   const swatch = (slot: CreatorSlot) => one(swatchesOf(lib, slot))
   const age = look.body.age
   const child = ['infant', 'toddler', 'child'].includes(age)
-  const preset = one(BODY_PRESETS)!
   const dress = rnd() < 0.2
   const accessories = partsIn(lib, 'accessory').filter(() => rnd() < 0.2).map(p => p.id)
   const parts: CreatorLook['parts'] = {
@@ -229,11 +278,6 @@ export function rollLook(lib: CharacterLibrary, look: CreatorLook, rnd: () => nu
   }
   return {
     ...look,
-    // (One of the starting bodies, a little taller or shorter than it, with a chest of its own.)
-    body: (() => {
-      const from = presetBody(preset, bodyOf(look)), by = 1 + (rnd() * 0.08 - 0.04)
-      return { ...bodyOf(look), ...from, cm: Math.round((from.cm ?? 170) * by), chest: Math.round((rnd() * 1.6 - 0.8) * 100) / 100 }
-    })(),
     parts,
     colours: { ...withoutLips(look.colours), skin, hair: swatch('hair') ?? look.colours.hair ?? '#3a2a20', eyes: swatch('eyes') ?? look.colours.eyes ?? '#5a3a24' },
     partColours,

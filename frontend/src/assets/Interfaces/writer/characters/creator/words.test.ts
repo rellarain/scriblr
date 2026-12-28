@@ -54,6 +54,25 @@ describe('a look in words', () => {
     expect(heightWords({ ...defaultLook(), body: { ...defaultLook().body, height: 1 } })).toBe('Tall, about 182 cm')
     expect(heightWords({ ...defaultLook(), body: { ...defaultLook().body, height: -1 } })).toBe('Short, about 159 cm')
   })
+
+  it('FG6: says where the weight sits, long or short legs, a pregnancy and short stature', () => {
+    const body = (patch: Partial<CreatorLook['body']>): CreatorLook => ({ ...defaultLook(), body: { ...defaultLook().body, ...patch } })
+    expect(describeLook(lib, body({ weight: 0.9, sits: 'middle' })).build).toBe('Heavy build, carried in the middle')
+    expect(describeLook(lib, body({ weight: 0.6, sits: 'hips', hips: 1.15 })).build).toBe('Solid build, carried on the hips and thighs, with wide hips')
+    // (an average body carries none to place)
+    expect(describeLook(lib, body({ sits: 'middle' })).build).toBe('Average build')
+    expect(describeLook(lib, body({ legs: 1.08 })).build).toBe('Average build, with long legs')
+    expect(describeLook(lib, body({ legs: 0.92, muscle: 0.6 })).build).toBe('Average build, muscular, with short legs')
+    expect(describeLook(lib, body({ pregnant: 0.34 })).build).toBe('Average build; in early pregnancy')
+    expect(describeLook(lib, body({ pregnant: 0.34 }), 'Ada').appearance).toMatch(/^Ada is an adult, with /)
+    expect(describeLook(lib, body({ pregnant: 0.67 }), 'Ada').appearance).toMatch(/^Ada is an adult, pregnant, with /)
+    expect(describeLook(lib, body({ pregnant: 1, weight: -0.5, cm: 185 }), 'Ada').appearance).toMatch(/^Ada is an adult, slim, tall and heavily pregnant, with /)
+    expect(describeLook(lib, body({ pregnant: 1, age: 'child' })).build).toBe('Average build')
+    expect(heightWords(body({ stature: 'shortLimbed', cm: 128 }))).toBe('Of short stature, about 128 cm')
+    expect(describeLook(lib, body({ stature: 'small', cm: 132 }), 'Ada').appearance).toMatch(/^Ada is an adult, of short stature, with /)
+    // a child's stature is its age's own
+    expect(heightWords(body({ stature: 'small', age: 'child', cm: 127 }))).toBe('Of average height, about 127 cm')
+  })
 })
 
 describe('what differs between two looks', () => {
@@ -72,12 +91,27 @@ describe('what differs between two looks', () => {
     }
     const lines = lookDiff(lib, a, b)
     expect(lines).toContain('Age: Young adult > Older')
-    expect(lines).toContain('Waist: Average > +10 %')
+    expect(lines).toContain('Waist: Average > Wider')
     expect(lines).toContain('Tank top colour: olive > blue')
     expect(lines).toContain('Hair colour: black > grey')
     expect(lines).toContain('Expression: Neutral > Sad')
     expect(lines.some(l => /pose|tile|walking/i.test(l))).toBe(false)
     // the lips: natural (following the skin) and chosen
     expect(lookDiff(lib, a, setColour(a, 'lips', '#a5525a'))).toEqual([expect.stringMatching(/^Lips: natural > /)])
+  })
+
+  it('FG6: says the body\'s other lines as the Body tab says them', () => {
+    const a = defaultLook()
+    const body = (patch: Partial<CreatorLook['body']>): CreatorLook => ({ ...a, body: { ...a.body, ...patch } })
+    expect(lookDiff(lib, a, body({ muscle: 0.8 }))).toEqual(['Muscle: Soft > Very muscular'])
+    expect(lookDiff(lib, a, body({ legs: 1.08 }))).toEqual(['Legs: Average > Much longer'])
+    expect(lookDiff(lib, a, body({ pregnant: 0.67 }))).toEqual(['Pregnancy: Not pregnant > Midway'])
+    expect(lookDiff(lib, a, body({ stature: 'shortLimbed', cm: 128 }))).toEqual(['Height: 170 cm (5 ft 7 in) > 128 cm (4 ft 2 in)', 'Stature: Average > Short stature, short-limbed'])
+    // Where the weight sits is said only when one of the two carries some.
+    expect(lookDiff(lib, a, body({ sits: 'middle' }))).toEqual([])
+    expect(lookDiff(lib, body({ weight: 0.9 }), body({ weight: 0.9, sits: 'middle' }))).toEqual(['Weight sits: Evenly > Middle'])
+    // A width in its slider's word; two widths of one word by how far each is from the average.
+    expect(lookDiff(lib, a, body({ shoulders: 1.2 }))).toEqual(['Shoulders: Average > Much wider'])
+    expect(lookDiff(lib, body({ thighs: 1.05 }), body({ thighs: 1.12 }))).toEqual(['Thighs: +5 % > +12 %'])
   })
 })

@@ -5,7 +5,10 @@ import {
 } from '../describe'
 import { cmOf, heightRange, weightOf } from './figure'
 import { HAIRSTYLES } from './hairstyles'
-import { ageText, bodyOf, chestText, chosenIn, heightText, slotColour, weightText, widthText, WIDTHS, WIDTH_NAMES } from './look'
+import {
+  PREGNANCY, SITS, STATURES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, chestText, chosenIn, heightText, legsText, muscleText, pregnancyOf, sitsOf, sitsShows, slotColour, statureId,
+  weightText, widthText, widthWord,
+} from './look'
 
 // A look in words: a first draft of the Appearance fields (`describeLook`), and what differs between two looks, as lines (`lookDiff`: "Hair: Shoulder curls > Short
 // crop"). Pure. The part names are the library's; the colours are named as an author would (`colourName`). No pronoun is guessed: the paragraph starts with the name.
@@ -35,6 +38,7 @@ const markWords = (name: string) => (/s$|feet$/.test(lower(name)) ? lower(name) 
 export function heightWords(look: CreatorLook): string {
   const b = bodyOf(look)
   const cm = heightText(b).split(' (')[0]
+  if (statureId(b) !== 'average') return `Of short stature, about ${cm}`
   // (How tall for its age: about a head's half either way is tall or short.)
   const by = (cmOf(b) - heightRange(b).typical) / (heightRange(b).typical * 0.067)
   const tall = by > 0.6 ? 'Tall' : by > 0.2 ? 'A little taller than most' : by < -0.6 ? 'Short' : by < -0.2 ? 'A little shorter than most' : 'Of average height'
@@ -75,6 +79,10 @@ function styleWords(lib: Lib, look: CreatorLook): string {
   return `Wears ${rest.length > 0 ? listed(rest) : listed(accessories)}${rest.length > 0 && accessories.length > 0 ? `, with ${listed(accessories)}` : ''}`
 }
 
+// Where a body carries its weight, and how far along a pregnancy is, in words.
+const CARRIED: Record<string, string> = { middle: 'in the middle', hips: 'on the hips and thighs', chestHips: 'on the chest and hips', top: 'on the chest and shoulders' }
+const EXPECTING = ['', 'in early pregnancy', 'pregnant', 'heavily pregnant']
+
 // Every field of the look in words (an empty text where the look has nothing to say: the voice). `appearance` is the paragraph that joins them, starting with the name.
 export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<AppearanceField, string> {
   const b = bodyOf(look)
@@ -84,9 +92,13 @@ export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<App
     b.shoulders > 1.1 ? 'wide shoulders' : b.shoulders < 0.9 ? 'narrow shoulders' : '',
     b.hips > 1.1 ? 'wide hips' : '', b.waist < 0.9 ? 'a narrow waist' : '',
     b.neck > 1.12 ? 'a thick neck' : b.neck < 0.88 ? 'a slender neck' : '',
+    (b.legs ?? 1) > 1.04 ? 'long legs' : (b.legs ?? 1) < 0.96 ? 'short legs' : '',
   ].filter(Boolean)
   const weight = weightText(weightOf(b)), strong = (b.muscle ?? 0) >= 0.45 ? ', muscular' : ''
-  const build = `${cap(lower(weight))} build${strong}${extras.length > 0 ? `, with ${listed(extras)}` : ''}`
+  // (Where the weight sits is said only of a body that carries some; a pregnancy from its first step.)
+  const carried = sitsShows(b) && sitsOf(b) !== 'even' ? `, carried ${CARRIED[sitsOf(b)]}` : ''
+  const expecting = EXPECTING[pregnancyOf(b)]
+  const build = `${cap(lower(weight))} build${strong}${carried}${extras.length > 0 ? `, with ${listed(extras)}` : ''}${expecting ? `; ${expecting}` : ''}`
   const marks = chosenIn(lib, look, 'marks').map(id => markWords(nameOf(lib, id)))
   const parts: Record<AppearanceKey, string> = {
     height: heightWords(look),
@@ -101,8 +113,10 @@ export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<App
     marks: marks.length > 0 ? cap(listed(marks)) : '',
   }
   const who = name.trim() ? `${name.trim()} is ${AGE_WORDS[b.age] ?? 'an adult'}` : cap(AGE_WORDS[b.age] ?? 'an adult')
-  const shape = [lower(weight) === 'average' ? '' : lower(weight), /average/.test(parts.height) ? '' : lower(parts.height.split(',')[0])].filter(Boolean)
-  const first1 = `${who}${shape.length > 0 ? `, ${shape.join(' and ')}` : ''}, with ${lower(parts.skin.split(',')[0])}, ${lower(eyes)} and ${lower(parts.hair.split(';')[0])}.`
+  const shape = [
+    lower(weight) === 'average' ? '' : lower(weight), /average/.test(parts.height) ? '' : lower(parts.height.split(',')[0]), pregnancyOf(b) >= 2 ? expecting : '',
+  ].filter(Boolean)
+  const first1 = `${who}${shape.length > 0 ? `, ${listed(shape)}` : ''}, with ${lower(parts.skin.split(',')[0])}, ${lower(eyes)} and ${lower(parts.hair.split(';')[0])}.`
   const appearance = [first1, parts.style ? `${parts.style}.` : '', parts.marks ? `${parts.marks}.` : ''].filter(Boolean).join(' ')
   return { appearance, ...parts }
 }
@@ -124,8 +138,19 @@ export function lookDiff(lib: Lib, a: CreatorLook, b: CreatorLook): string[] {
   if (x.age !== y.age) lines.push(`Age: ${ageText(x.age)} > ${ageText(y.age)}`)
   if (heightText(x) !== heightText(y)) lines.push(`Height: ${heightText(x)} > ${heightText(y)}`)
   if (Math.abs(weightOf(x) - weightOf(y)) >= 0.1) lines.push(`Build: ${weightText(weightOf(x))} > ${weightText(weightOf(y))}`)
-  for (const k of WIDTHS) if (Math.abs(x[k] - y[k]) >= 0.05) lines.push(`${WIDTH_NAMES[k]}: ${widthText(x[k])} > ${widthText(y[k])}`)
+  // (A width in the words its slider says; two widths of one word, as how far each is from the average.)
+  for (const k of WIDTHS) {
+    if (Math.abs(x[k] - y[k]) < 0.05) continue
+    const p = widthWord(k, x[k]), q = widthWord(k, y[k])
+    lines.push(p !== q ? `${WIDTH_NAMES[k]}: ${p} > ${q}` : `${WIDTH_NAMES[k]}: ${widthText(x[k])} > ${widthText(y[k])}`)
+  }
   if (Math.abs(x.chest - y.chest) >= 0.1) lines.push(`Chest: ${chestText(x.chest)} > ${chestText(y.chest)}`)
+  const said = <T,>(label: string, p: T, q: T, word: (v: T) => string) => { if (word(p) !== word(q)) lines.push(`${label}: ${word(p)} > ${word(q)}`) }
+  said('Muscle', x.muscle ?? 0, y.muscle ?? 0, muscleText)
+  if (sitsShows(x) || sitsShows(y)) said('Weight sits', sitsOf(x), sitsOf(y), id => SITS.find(s => s.id === id)?.name ?? id)
+  said('Legs', x.legs ?? 1, y.legs ?? 1, legsText)
+  said('Pregnancy', pregnancyOf(x), pregnancyOf(y), i => PREGNANCY[i].name)
+  said('Stature', statureId(x), statureId(y), id => STATURES.find(s => s.id === id)?.name ?? id)
   for (const [cat, label] of CATEGORY_LABELS) {
     const p = chosenIn(lib, a, cat), q = chosenIn(lib, b, cat)
     if (SEVERAL.includes(cat)) {

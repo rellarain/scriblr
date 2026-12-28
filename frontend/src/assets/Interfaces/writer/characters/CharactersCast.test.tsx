@@ -55,7 +55,7 @@ describe('the cast section', () => {
     const compare = within(await screen.findByRole('region', { name: 'Compare two characters' }))
     await user.selectOptions(compare.getByRole('combobox', { name: 'Second character' }), 'chr_b')
     expect(await compare.findByText('Hair: Short crop > Twists')).toBeInTheDocument()
-    expect(compare.getByText('Waist: Average > +20 %')).toBeInTheDocument()
+    expect(compare.getByText('Waist: Average > Much wider')).toBeInTheDocument()
     expect(compare.getByText(/^Skin: .* > /)).toBeInTheDocument()
     expect(compare.getByText('Role: none > Mate')).toBeInTheDocument()
     expect(compare.getByRole('img', { name: 'Bram, portrait' })).toBeInTheDocument()

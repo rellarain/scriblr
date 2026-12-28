@@ -46,6 +46,8 @@ export const AGES: Age[] = [
   { id: 'elderly', name: 'Elderly', child: false, cm: 164, headCm: ADULT_HEAD_CM, stoop: 1, shoulders: 0.93, limbs: 0.9, legs: 1.03, middle: 0.6 },
 ]
 export const ageOf = (id: string): Age => AGES.find(a => a.id === id) ?? AGES[5]
+// A grown body (a young adult or older): the one a stature and a pregnancy are drawn on. A child's and a teenager's proportions are their age's own.
+export const grownAt = (age: string): boolean => !ageOf(age).wide
 
 // Short stature, drawn as an adult: short-limbed (the trunk and the head of nearly full size, the limbs short, most of all the upper arm and the thigh), or
 // small in every measure.

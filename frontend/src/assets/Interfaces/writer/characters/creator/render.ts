@@ -451,6 +451,14 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   }
 }
 
+// The box of a picture `cm` centimetres tall with the figure standing on its floor (a little room over the head for the hair): pictures of one `cm` side by side
+// show their figures at their true heights, a child beside an adult too, since each is drawn by the centimetres of its own unit. Five wide to eight tall, as a
+// tall tile is. (A figure taller than `cm` gets the room it needs.)
+export function standingBox(drawing: Drawing, cm: number): Box {
+  const h = (Math.max(cm, drawing.figure.cm) * 1.07) / drawing.figure.unit, w = h * (5 / 8)
+  return { x: 100 - w / 2, y: drawing.box.y + drawing.box.h - h, w, h }
+}
+
 // The squares a tile or a small picture shows: the whole figure, the portrait, the head (a scene's small head, a hairstyle's tile), the face and one feature of it, or a
 // part of the body a garment is on (the torso, the body to the knees, the legs, the feet, the waist).
 export type CreatorCrop = 'figure' | 'portrait' | 'head' | 'face' | 'eyes' | 'brows' | 'nose' | 'mouth' | 'ears' | 'torso' | 'long' | 'legs' | 'feet' | 'waist'

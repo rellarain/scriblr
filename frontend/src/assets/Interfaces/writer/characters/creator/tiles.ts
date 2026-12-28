@@ -27,6 +27,16 @@ export function tileLook(library: CharacterLibrary, look: CreatorLook, crop: Cre
   }
 }
 
+// A picture of a body on the Body tab (FG6): the character standing in close clothes (a tank top and shorts, in the look's own colours) with nothing over them and
+// no shoes, so the body shows whatever they wear; what is worn on the head stays. A library without the two (the admin took one out) keeps the look's own clothes.
+export const CLOSE_CLOTHES = { top: 'top.tank', bottom: 'bottom.shorts' } as const
+export function bodyTileLook(library: Pick<CharacterLibrary, 'parts'>, look: CreatorLook): CreatorLook {
+  const has = (id: string) => library.parts.some(p => p.id === id)
+  if (!has(CLOSE_CLOTHES.top) || !has(CLOSE_CLOTHES.bottom)) return { ...look, pose: 'standing' }
+  const onHead = (look.parts.accessory ?? []).filter(id => library.parts.find(p => p.id === id)?.area === 'head')
+  return { ...look, pose: 'standing', parts: { ...look.parts, top: [CLOSE_CLOTHES.top], bottom: [CLOSE_CLOTHES.bottom], dress: [], outer: [], shoes: [], accessory: onHead } }
+}
+
 // A part's tile on a look (the starter character's when none is given): the look cropped to where the part is, with it chosen (alone in its category, for a
 // category of several). Ears are shown with the hair cut short.
 export function partTileLook(library: CharacterLibrary, part: CreatorPart, look: CreatorLook = defaultLook()): CreatorLook {
