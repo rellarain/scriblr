@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.storage import project_store as store
 from app.storage import setting_places
-from app.storage.schema import MAP_LEVELS, PROJECT_FILE_VERSION, PlotNode, ProjectSettings
+from app.storage.schema import MAP_LEVELS, NEW_PROJECT_SETTING_LEVELS, PROJECT_FILE_VERSION, PlotNode, ProjectSettings
 
 NOW = "2026-01-01T00:00:00Z"
 
@@ -428,3 +428,55 @@ def test_canyons_bridges_and_refined_lines(client: TestClient) -> None:
     assert (shapes["sh_gorge"]["style"], shapes["sh_span"]["style"], shapes["sh_span"]["refines"]) == ("canyon", "bridge", "sh_up_river")
     # Only a line refines one from above.
     assert shapes["sh_area"]["refines"] is None
+
+
+# ---- R0 FX3: from the world down (docs/requirements/characters-maps-items.md)
+
+
+def test_a_new_project_starts_with_five_setting_levels_and_one_from_before_keeps_its_own(client: TestClient) -> None:
+    assert NEW_PROJECT_SETTING_LEVELS == ("planetary", "regional", "local", "architectural", "interior")
+    made = client.post("/api/projects", json={"title": "Fresh"}).json()
+    assert made["settings"]["settingLevels"] == list(NEW_PROJECT_SETTING_LEVELS)
+    # A project that says nothing of its levels (a file from before) reads as every one, as it did.
+    assert ProjectSettings().settingLevels == list(MAP_LEVELS)
+
+
+def test_a_place_set_at_another_level_starts_a_blank_map_over_and_keeps_a_drawn_one(client: TestClient) -> None:
+    pid = client.post("/api/projects", json={"title": "Levels by the node"}).json()["projectId"]
+    plot = client.get(f"/api/projects/{pid}/plot").json()
+    plot["nodes"].append({"id": "aster", "kind": "place", "parentId": None, "order": 0, "title": "Aster", "level": "planetary"})
+    plot["nodes"].append({"id": "bren", "kind": "place", "parentId": "aster", "order": 0, "title": "Brenford", "level": "dimensional"})
+    nodes = {n["id"]: n for n in client.put(f"/api/projects/{pid}/plot", json=plot).json()["nodes"]}
+    star = client.get(f"/api/projects/{pid}/maps/{nodes['bren']['mapId']}").json()
+    assert (star["level"], star["unit"], star["base"]["biome"]) == ("dimensional", "ly", "space")
+
+    # Nothing drawn on it yet: it starts over as a town's map, held to the world it is inside, and the place follows.
+    town = client.put(f"/api/projects/{pid}/maps/{star['id']}/level", json={"level": "local"}).json()
+    assert (town["id"], town["title"], town["level"], town["cellSize"], town["unit"], town["base"]["biome"]) == (star["id"], "Brenford", "local", 2, "m", "plain")
+    assert (town["width"], town["height"]) == (400, 300) and town["parentId"] == nodes["aster"]["mapId"]
+    assert town["frame"] is not None and town["frame"]["parent"] == nodes["aster"]["mapId"]
+    after = {n["id"]: n for n in client.get(f"/api/projects/{pid}/plot").json()["nodes"]}
+    assert (after["bren"]["level"], after["bren"]["mapId"], after["bren"]["parentId"]) == ("local", star["id"], "aster")
+    world = client.get(f"/api/projects/{pid}/maps/{nodes['aster']['mapId']}").json()
+    assert [s["outlineOf"] for s in world["shapes"] if s.get("outlineOf")] == [star["id"]]
+    # The same level again changes nothing.
+    assert client.put(f"/api/projects/{pid}/maps/{star['id']}/level", json={"level": "local"}).json()["updatedAt"] == town["updatedAt"]
+
+    # Something drawn on it: it keeps its size, its squares and its shapes, and only says it is of that level.
+    drawn = {"id": "sh_mill", "layerId": "shapes", "type": "region", "name": "The mill", "points": [{"x": 1, "y": 1}, {"x": 4, "y": 1}, {"x": 4, "y": 4}]}
+    client.put(f"/api/projects/{pid}/maps/{star['id']}", json={**town, "shapes": [drawn]})
+    kept = client.put(f"/api/projects/{pid}/maps/{star['id']}/level", json={"level": "regional"}).json()
+    assert (kept["level"], kept["width"], kept["height"], kept["cellSize"], kept["unit"]) == ("regional", 400, 300, 2, "m")
+    assert [s["id"] for s in kept["shapes"]] == ["sh_mill"]
+    assert {n["id"]: n for n in client.get(f"/api/projects/{pid}/plot").json()["nodes"]}["bren"]["level"] == "regional"
+
+    # A world with a place inside it is not blank (the place's outline is on it): it keeps its map too.
+    before = client.get(f"/api/projects/{pid}/maps/{nodes['aster']['mapId']}").json()
+    moved = client.put(f"/api/projects/{pid}/maps/{before['id']}/level", json={"level": "continental"}).json()
+    assert (moved["level"], moved["width"], moved["height"], moved["unit"]) == ("continental", before["width"], before["height"], before["unit"])
+
+    # A level that is none, and a floor: refused.
+    assert client.put(f"/api/projects/{pid}/maps/{star['id']}/level", json={"level": "nowhere"}).status_code == 422
+    floor = client.post(f"/api/projects/{pid}/maps", json={"title": "Ground", "level": "architectural", "parentId": star["id"], "floor": {"order": 0, "name": "Ground"}}).json()
+    assert client.put(f"/api/projects/{pid}/maps/{floor['id']}/level", json={"level": "interior"}).status_code == 422
+    assert client.put(f"/api/projects/{pid}/maps/map_none/level", json={"level": "local"}).status_code == 404

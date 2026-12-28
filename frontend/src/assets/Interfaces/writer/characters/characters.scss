@@ -2,7 +2,7 @@
 // itself (skin, hair, clothes, the tile) are the author's data and are set inline or inside the portrait. Type is the text tokens and space the space scale. Flat and square.
 
 .charPage {
-  container-type: inline-size;
+  container-type: inline-size; container-name: charPage;
   display: flex; flex-direction: column; gap: var(--space-4); width: 100%; height: 100%; min-height: 560px; min-width: 0; color: var(--ink); font-size: var(--text-ui);
 }
 .charBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); }
@@ -24,6 +24,9 @@
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
 }
 .charTools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+// What to work on, said in words beside its icon (R0 FX2): each icon close to its own word, the buttons a little apart.
+// (The words are in the full ink: the icon buttons' lighter look is for icons.)
+.charToolBtn { gap: var(--space-2); padding: 0 var(--space-4); font-size: var(--text-ui); font-weight: 600; white-space: nowrap; opacity: 1; }
 .charInput, .charSelect {
   display: block; width: 100%; min-width: 0; box-sizing: border-box; border: 0; border-radius: var(--radius-none); background: var(--ov-sink-1); color: var(--ink);
   font: inherit; font-size: var(--text-field); padding: var(--space-2) var(--space-3); outline: none;
@@ -114,9 +117,10 @@
 .charPanel--start { align-self: start; }
 .charPanel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
 // ---- the look: the stage (the whole figure, the portrait cropped from it and the inventory) and the creator (tabs of picture tiles, swatches and sliders) ----
-// (The tile and what is drawn on it are the character's own colours, inside the picture.) The stage and the creator each scroll on their own.
+// (The tile and what is drawn on it are the character's own colours, inside the picture.) The stage and the creator each scroll on their own, and the
+// figure is as tall as the stage has room for (R0 FX1), so it is whole beside the tiles being picked.
 .charCreator { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: var(--space-5); }
-.charCreatorStage { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; }
+.charCreatorStage { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; container-type: size; container-name: charStage; }
 .charCreatorBar { justify-content: flex-end; align-items: flex-end; }
 // The point of the story the look is at takes the bar's room; under it, what the look there is, with Capture or Forget.
 .charCreatorAt { flex: 1 1 200px; }
@@ -128,6 +132,8 @@
 // The figure and the side (the portrait and the inventory) side by side where the stage has room, else the side under the figure.
 .charCreatorFig { flex: 1 1 180px; min-width: 0; display: flex; justify-content: center; }
 .charCreatorFigArt { display: block; width: 100%; height: 520px; }
+// The stage's own height less its bar and the line under it (and a little of the words beneath, to show there is more).
+@container charStage (min-height: 1px) { .charCreatorFigArt { height: clamp(240px, calc(100cqh - 132px), 520px); } }
 .charCreatorSide { flex: 0 1 240px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .charPortraitCard { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; &--big { align-items: stretch; gap: var(--space-2); .charCardName { font-size: var(--text-title); text-align: center; } } }
 .charPortraitArt { display: block; width: 100%; height: auto; aspect-ratio: 1; }
@@ -193,7 +199,7 @@
 }
 
 // ---- a narrow console: the parts stack ----
-@container (max-width: 859px) {
+@container charPage (max-width: 859px) {
   .charSplit { flex-direction: column; overflow-y: auto; }
   .charList { flex: 0 0 auto; max-height: 340px; }
   // The list is above the page here, as wide as the console: no column to resize.
@@ -208,9 +214,23 @@
     .charPortraitArt { flex: 0 0 auto; width: 100%; max-width: 88px; height: auto; aspect-ratio: 1; }
   }
   .charCreator { flex: 0 0 auto; flex-direction: column; align-items: stretch; }
-  .charCreatorStage, .charCreatorScroll { overflow-y: visible; }
+  // The stage's parts lie in the one column with the creator's tiles, and the figure with its portrait stays at the top as the tiles go by under it
+  // (R0 FX1: the stage had no height here and the figure lay behind the creator).
+  .charCreatorStage { display: contents; container-type: normal; }
+  // The band is a share of the window's height (a short window keeps room for the tiles), and the portrait with its name is as tall as the figure.
+  .charCreatorView {
+    --char-band: clamp(140px, 22vh, 236px);
+    position: sticky; top: 0; z-index: 2; flex-wrap: nowrap; padding: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline);
+  }
+  .charCreatorFig { flex: 0 0 calc(var(--char-band) * 0.36); }
+  .charCreatorFigArt { height: var(--char-band); }
+  .charCreatorSide {
+    flex: 1 1 0; flex-direction: row; flex-wrap: wrap; align-content: flex-start; max-height: var(--char-band); overflow-y: auto;
+    > .charPortraitCard--big { flex: 0 0 calc(var(--char-band) - 64px); }
+    > :not(.charPortraitCard) { flex: 1 1 200px; min-width: 0; }
+  }
+  .charCreatorScroll { overflow-y: visible; }
   .charCreatorPanel { flex: 0 0 auto; min-width: 0; }
-  .charCreatorFigArt { height: 420px; }
 }
 
 // ---- the profile, the relationships and the story ----

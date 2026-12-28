@@ -17,7 +17,7 @@ Code: `writer/bookcase/`: `Bookcase.tsx` and `frame.ts` (where everything stands
 
 ## The desk
 
-**An open shelf** has one line across the top: the title (it opens the Project tab), the pen name, search, Undo, Redo, Save and Close; **under it the two bars**, the draft's progress and the plot's plotlines. Under them, three sections:
+**An open shelf** has one line across the top: the title (it opens the Project tab), the pen name, search, Undo, Redo, Save and Close (the **one** Save and Undo of the desk, R0 FX5: a character, an item or a map open in the Plot tab has no Save of its own, its waiting edits are saved by this one, and Undo and Redo act on it while the pointer or the focus was last in it, `lib/toolSaves.ts`, `ShelfSave.tsx`); **under it the two bars**, the draft's progress and the plot's plotlines. Under them, three sections:
 
 | Section | Tabs | What is in it |
 |---|---|---|

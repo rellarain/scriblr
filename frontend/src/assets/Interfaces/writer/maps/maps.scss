@@ -150,7 +150,7 @@
 
 // ---- a narrow console: the parts stack ----
 @container (max-width: 859px) {
-  .mapSplit { flex-direction: column; }
+  .mapSplit { flex-direction: column; overflow-y: auto; }
   .mapList, .mapSide { flex: 0 0 auto; max-height: 280px; }
   .mapStage { flex: 0 0 auto; }
   .mapBox { min-height: 360px; }

@@ -5,6 +5,7 @@ import type { CharacterDoc } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { charactersBackend } from '../../../../test/charactersBackend'
 import CharactersConsole from './CharactersConsole'
+import { ToolSavesContext, createToolSaves } from '../../../../lib/toolSaves'
 import { lookOfPortrait } from './creator/look'
 import { readableInk } from './creator/geometry'
 import { LIST_WIDTH_KEY } from './listWidth'
@@ -15,10 +16,10 @@ const bram = (): CharacterDoc => newCharacter('chr_b', { name: 'Bram' }, 1)
 
 type User = ReturnType<typeof userEvent.setup>
 
-// A console opens on the words (Appearance); `look` goes on to the Look section (the character creator), where these tests work.
+// These tests open the console on the words (Appearance); `look` goes on to the Look section (the character creator), where they work.
 async function open(cast: CharacterDoc[] = [ada(), bram()], look = true) {
   const backend = charactersBackend(cast)
-  render(<CharactersConsole projectId="p1" />)
+  render(<CharactersConsole projectId="p1" initialSection="appearance" />)
   await screen.findByRole('heading', { name: 'Characters', level: 2 })
   const user = userEvent.setup()
   if (look && cast.length > 0) {
@@ -29,7 +30,8 @@ async function open(cast: CharacterDoc[] = [ada(), bram()], look = true) {
 }
 type Backend = ReturnType<typeof charactersBackend>
 const save = () => screen.getByRole('button', { name: 'Save' })
-const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT')
+// (What the console remembers for the writer, its section and its tab, is saved to the settings: those are not saves of a character.)
+const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT' && !String(c[0]).includes('/user-settings/'))
 const lastPut = (b: Backend) => JSON.parse((puts(b).at(-1)![1] as RequestInit).body as string) as CharacterDoc
 // Open a tab of the creator, and press a tile of a category's choices.
 const tab = (user: User, name: string) => user.click(screen.getByRole('tab', { name }))
@@ -140,7 +142,7 @@ describe('the cast list', () => {
     expect(card).not.toMatch(/flex-direction: column/)
     // The narrow overrides are in the console's own @container block, after those rules: the name above a larger portrait.
     const wideAt = css.indexOf('.charRowCard {')
-    const narrowAt = css.indexOf('@container (max-width: 859px)')
+    const narrowAt = css.indexOf('@container charPage (max-width: 859px)')
     expect(wideAt).toBeGreaterThan(0)
     expect(narrowAt).toBeGreaterThan(wideAt)
     const narrow = css.slice(narrowAt)
@@ -263,7 +265,7 @@ describe('the width of the cast list', () => {
     const col = /\.charListCol \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
     expect(col).toMatch(/flex: 0 0 var\(--char-list-w, 200px\)/)
     expect(css).toMatch(/\.charResizer \{[^}]*cursor: col-resize/)
-    const narrow = css.slice(css.indexOf('@container (max-width: 859px)'))
+    const narrow = css.slice(css.indexOf('@container charPage (max-width: 859px)'))
     expect(narrow).toMatch(/\.charResizer \{ display: none; \}/)
     expect(narrow).toMatch(/\.charListCol \{ flex: 0 0 auto; \}/)
     // the Items list keeps its own 200px column
@@ -535,5 +537,113 @@ describe('the character in the cast', () => {
     await user.click(save())
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not write')
     expect(save()).toBeEnabled()
+  })
+})
+
+// R0 FX2: a character opens on its Look, and what the writer was last working on is kept for the next one.
+describe('where a character opens', () => {
+  const sections = () => within(screen.getByRole('toolbar', { name: 'What to work on' }))
+
+  it('is the Look, with what to work on said in words', async () => {
+    charactersBackend([ada(), bram()])
+    render(<CharactersConsole projectId="p1" />)
+    expect(await screen.findByRole('tablist', { name: 'What to change' })).toBeInTheDocument()
+    expect(sections().getByRole('button', { name: 'Look' })).toHaveAttribute('aria-pressed', 'true')
+    expect(sections().getAllByRole('button').map(b => b.textContent)).toEqual(['Appearance', 'Look', 'Profile', 'Relationships', 'Story', 'The cast'])
+  })
+
+  it('is the section and the tab the writer was last in', async () => {
+    charactersBackend([ada(), bram()])
+    const user = userEvent.setup()
+    const first = render(<CharactersConsole projectId="p1" />)
+    await screen.findByRole('tablist', { name: 'What to change' })
+    await tab(user, 'Hair and colours')
+    expect(screen.getByRole('tab', { name: 'Hair and colours' })).toHaveAttribute('aria-selected', 'true')
+    first.unmount()
+
+    const second = render(<CharactersConsole projectId="p1" />)
+    expect(await screen.findByRole('tab', { name: 'Hair and colours' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(sections().getByRole('button', { name: 'Profile' }))
+    second.unmount()
+
+    render(<CharactersConsole projectId="p1" />)
+    expect(await screen.findByRole('button', { name: 'Profile' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('tablist', { name: 'What to change' })).not.toBeInTheDocument()
+  })
+})
+
+// R0 FX1: the figure stays in view while tiles are picked. (A stylesheet is not laid out here, so its rules are read: on the desk the editor was 2,115 px
+// tall in a 766 px pane and the figure scrolled away, and in a console under 860 px wide the stage had no height and the figure lay behind the creator.)
+describe('the figure kept in view', () => {
+  const read = async (file: string) => {
+    const { readFileSync } = await import('node:fs')
+    const path = await import('node:path')
+    return readFileSync(path.resolve(__dirname, file), 'utf-8')
+  }
+
+  it('is as tall as its stage beside the tiles, which scroll on their own', async () => {
+    const css = await read('characters.scss')
+    const wide = css.slice(0, css.indexOf('@container charPage (max-width: 859px)'))
+    expect(wide).toMatch(/\.charCreatorStage \{[^}]*overflow-y: auto;[^}]*container-type: size; container-name: charStage;/)
+    expect(wide).toMatch(/\.charCreatorScroll \{[^}]*overflow-y: auto/)
+    expect(wide).toMatch(/@container charStage \(min-height: 1px\) \{ \.charCreatorFigArt \{ height: clamp\(240px, calc\(100cqh - 132px\), 520px\); \} \}/)
+  })
+
+  it('stays at the top with its portrait where the console is narrow (800 px): the stage is not a box that can have no height', async () => {
+    const css = await read('characters.scss')
+    // The page is the container asked, by name: the stage is a container too, and must not answer for it.
+    expect(css).toMatch(/\.charPage \{\s+container-type: inline-size; container-name: charPage;/)
+    const narrow = css.slice(css.indexOf('@container charPage (max-width: 859px)'))
+    expect(narrow).toMatch(/\.charCreatorStage \{ display: contents; container-type: normal; \}/)
+    const view = /\.charCreatorView \{([\s\S]*?)\n  \}/.exec(narrow)?.[1] ?? ''
+    expect(view).toMatch(/position: sticky; top: 0;/)
+    expect(view).toMatch(/background: var\(--surface-raised\)/)
+    expect(view).toMatch(/--char-band: clamp\(140px, 22vh, 236px\)/)
+    expect(narrow).toMatch(/\.charCreatorFigArt \{ height: var\(--char-band\); \}/)
+    expect(narrow).not.toMatch(/\.charCreatorStage[^{]*\{[^}]*overflow-y: visible/)
+  })
+
+  it('is in an editor held to the height of the desk\'s pane: a tool does not grow past it, and the map editor is held the same way', async () => {
+    const plot = await read('../bookcase/plot/plot.scss')
+    expect(plot).toMatch(/\.bkNode:has\(> \.bkWorldTools\), \.bkNode:has\(> \.bkMap\) \{ flex: 1 1 auto; min-height: 0; \}/)
+    const held = /\.bkNode > \.bkWorldTools, \.bkMapBody--edit > \.bkWorldTools \{([\s\S]*?)\n  \}/.exec(plot)?.[1] ?? ''
+    expect(held).toMatch(/min-height: 0; display: flex; flex-direction: column; overflow: auto;/)
+    expect(held).toMatch(/> \.charPage, > \.mapPage \{ flex: 1 1 auto; height: auto; min-height: 0; \}/)
+    // Stacked, the map editor's parts scroll inside the held page.
+    const maps = await read('../maps/maps.scss')
+    expect(maps).toMatch(/@container \(max-width: 859px\) \{\s+\.mapSplit \{ flex-direction: column; overflow-y: auto; \}/)
+  })
+})
+
+// R0 FX5: on the desk there is one Save and one Undo. The character has none of its own there: it tells the desk of its waiting edits.
+describe('a character on the desk', () => {
+  it('has no Save of its own: the desk\'s saves it and undoes in it', async () => {
+    const backend = charactersBackend([ada(), bram()])
+    const desk = createToolSaves()
+    const user = userEvent.setup()
+    render(<ToolSavesContext.Provider value={desk}><CharactersConsole projectId="p1" /></ToolSavesContext.Provider>)
+    await screen.findByRole('tablist', { name: 'What to change' })
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    await waitFor(() => expect(desk.shown().views).toHaveLength(1))
+    expect(desk.shown().views[0]).toMatchObject({ status: { state: 'saved', dirty: false }, canUndo: false })
+
+    // A pick waits, and the desk knows; the tool is the one in use (the pointer was last in it).
+    await tab(user, 'Face')
+    await user.click(tile('mouth', 'Wide'))
+    await waitFor(() => expect(desk.shown().views[0]).toMatchObject({ status: { state: 'unsaved', dirty: true }, canUndo: true }))
+    expect(desk.shown().inUse).toBe(desk.shown().views[0].key)
+    expect(puts(backend)).toHaveLength(0)
+
+    // The desk's Undo takes the pick back and its Redo puts it on again; its Save saves the character.
+    act(() => desk.undo(desk.shown().views[0].key))
+    await waitFor(() => expect(tile('mouth', 'Wide')).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(desk.shown().views[0].canRedo).toBe(true))
+    act(() => desk.redo(desk.shown().views[0].key))
+    await waitFor(() => expect(tile('mouth', 'Wide')).toHaveAttribute('aria-pressed', 'true'))
+    await act(async () => { await desk.saveAll() })
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook?.parts.mouth).toBeTruthy()
+    await waitFor(() => expect(desk.shown().views[0].status.dirty).toBe(false))
   })
 })

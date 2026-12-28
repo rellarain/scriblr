@@ -84,7 +84,7 @@ describe('the links of a character', () => {
     const api = withLinks(backend.fetch, links)
     const onOpenPlot = vi.fn()
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" plotNodes={PLOT} onOpenPlot={onOpenPlot} />)
+    render(<CharactersConsole projectId="p1" initialSection="appearance" plotNodes={PLOT} onOpenPlot={onOpenPlot} />)
     await screen.findByRole('textbox', { name: 'In a paragraph' })
     await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'Story' }))
     return { api, user, onOpenPlot, group: within(await screen.findByRole('group', { name: 'Linked to' })) }
@@ -123,7 +123,7 @@ describe('the links of a character', () => {
     const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (init?.method === 'POST' && String(url).includes('world-links') ? { ok: false, status: 422, statusText: 'x', json: async () => ({ detail: 'no' }), text: async () => '{}' } : inner(url, init))))
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" plotNodes={PLOT} />)
+    render(<CharactersConsole projectId="p1" initialSection="appearance" plotNodes={PLOT} />)
     await screen.findByRole('textbox', { name: 'In a paragraph' })
     await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'Story' }))
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Link to' }), 'plot:line1')
@@ -134,7 +134,7 @@ describe('the links of a character', () => {
     const backend = charactersBackend([ada(), bram()])
     withLinks(backend.fetch)
     requestOpen('char', 'chr_b')
-    render(<CharactersConsole projectId="p1" />)
+    render(<CharactersConsole projectId="p1" initialSection="appearance" />)
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name of the character' })).toHaveValue('Bram'))
   })
 })

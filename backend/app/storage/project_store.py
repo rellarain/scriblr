@@ -18,6 +18,7 @@ from .ids import InvalidIdError, check_id
 from .schedule_schema import SchedulePlan
 from .schema import (
     HUE_SCHEME,
+    NEW_PROJECT_SETTING_LEVELS,
     PROJECT_FILE_VERSION,
     REQUIRED_OUTLINE_LEVELS,
     SCHEMA_VERSION,
@@ -898,7 +899,8 @@ def _migrate_legacy_layout(root: Path, project_id: str) -> None:
 
 
 def create_project(root: Path, title: str, course_id: Optional[str] = None) -> ProjectIndex:
-    """A new project: no book yet, and only books and chapters switched on. A Learning course's project (`course_id`) starts off the shelves."""
+    """A new project: no book yet, only books and chapters switched on, and Setting at five levels from the world down (R0 FX3). A Learning course's
+    project (`course_id`) starts off the shelves."""
     project_id = new_id("prj")
     project_dir = project_dir_of(root, project_id)
     project_dir.mkdir(parents=True, exist_ok=False)
@@ -906,7 +908,7 @@ def create_project(root: Path, title: str, course_id: Optional[str] = None) -> P
     now = utcnow()
     outline = OutlineTree()
     plot = PlotTree()
-    settings = ProjectSettings(outlineLevels=list(REQUIRED_OUTLINE_LEVELS))
+    settings = ProjectSettings(outlineLevels=list(REQUIRED_OUTLINE_LEVELS), settingLevels=list(NEW_PROJECT_SETTING_LEVELS))
     index = ProjectIndex(settings=settings, projectId=project_id, title=title, createdAt=now, updatedAt=now, courseId=course_id, shelved=course_id is None)
     pf = ProjectFile(index=index, outline=outline, plot=plot)
     _write_project_file(root, project_id, pf)  # ONE atomic write, was 3 before

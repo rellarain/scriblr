@@ -39,7 +39,7 @@ function withExtras(inner: ReturnType<typeof vi.fn>, preview: (chapter: number) 
 }
 const extras = (over: Partial<BookExtras> = {}): BookExtras => ({ bookId: 'b1', reach: 0, maps: [], characters: [], lockedMaps: 0, lockedCharacters: 0, ...over })
 const lastPut = (fetch: ReturnType<typeof vi.fn>) => {
-  const put = fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT').at(-1)
+  const put = fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT' && !String(c[0]).includes('/user-settings/')).at(-1)
   return JSON.parse((put![1] as RequestInit).body as string)
 }
 
@@ -105,7 +105,7 @@ describe('the character for readers', () => {
     const backend = charactersBackend([character])
     const calls = withExtras(backend.fetch, preview)
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" />)
+    render(<CharactersConsole projectId="p1" initialSection="appearance" />)
     await screen.findByRole('textbox', { name: 'In a paragraph' })
     await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'For readers' }))
     return { backend, user, calls, section: within(await screen.findByRole('region', { name: 'For readers' })) }
@@ -160,7 +160,7 @@ describe('the character for readers', () => {
     const backend = charactersBackend([ada()])
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (String(url).includes('/reader-extras') ? { ok: false, status: 500, statusText: 'x', json: async () => ({ detail: 'no' }), text: async () => '{}' } : backend.fetch(url, init))))
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" />)
+    render(<CharactersConsole projectId="p1" initialSection="appearance" />)
     await screen.findByRole('textbox', { name: 'In a paragraph' })
     await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'For readers' }))
     expect(await screen.findByText('The chapters of the book could not be loaded.')).toBeInTheDocument()

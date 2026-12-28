@@ -250,6 +250,37 @@ def make_place(
     return MadePlace(placeId=place.id, mapId=doc.id, place=place)
 
 
+class PlaceLevel(BaseModel):
+    level: MapLevel
+
+
+@router.put("/{map_id}/level", response_model=MapDoc)
+def set_level(
+    project_id: str, map_id: str, body: PlaceLevel,
+    root: Path = Depends(get_storage_root), app_root: Path = Depends(get_app_data_storage_root),
+) -> MapDoc:
+    """A place set at another level from its node (R0 FX3): its map is at that level, and the place follows (setting_places keeps them in step).
+    A map with nothing on it yet, and nothing inside it, starts over as a new map of that level, as if the place had been made there; a map
+    with something on it keeps what it has. 422 for a floor or a version (they are not places)."""
+    with store.transaction(root, project_id):
+        doc = store.load_map(root, project_id, map_id)
+        if not setting_places.own_map(doc):
+            raise HTTPException(status_code=422, detail="a floor or a version has no level of its own")
+        if doc.level != body.level:
+            others = store.list_map_summaries(root, project_id)
+            inside = sum(1 for m in others if m["parentId"] == map_id or m["versionOf"] == map_id)
+            cap: Optional[int] = None
+            if doc.parentId is not None and any(m["id"] == doc.parentId for m in others):
+                above = store.load_map(root, project_id, doc.parentId)
+                cap = max(above.width, above.height)
+            doc = setting_places.at_level(doc, body.level, cap=cap, blank=setting_places.is_blank(doc, inside))
+            doc.updatedAt = utcnow()
+            store.save_map(root, project_id, doc)
+    # The place takes its map's level, and a map that started over is pinned again where its outline is.
+    plot_elements.synced_plot(root, app_root, project_id)
+    return store.load_map(root, project_id, map_id)
+
+
 @router.get("/{map_id}", response_model=MapDoc)
 def get_map(project_id: str, map_id: str, root: Path = Depends(get_storage_root)) -> MapDoc:
     return store.load_map(root, project_id, map_id)

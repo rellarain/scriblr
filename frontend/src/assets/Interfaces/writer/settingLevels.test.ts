@@ -8,7 +8,8 @@ import { elementOf, plotlinesByElement } from './plotElements'
 import { chainOf, deleteValue, fieldGroups, syncReferences } from './plotFields'
 import { plotTrail, plotlinesUnder } from './plotTree'
 import {
-  SETTING_LEVEL_HUES, firstLevelUnder, isLine, levelsHeld, levelsInUse, levelsUnder, placeChain, settingLevelHue, shownPlaceHue,
+  LEVEL_PLAIN, NEW_PROJECT_LEVELS, SETTING_LEVEL_HUES, firstLevelUnder, isLine, levelPlain, levelSays, levelsHeld, levelsInUse, levelsUnder, placeChain, settingLevelHue, shownPlaceHue,
+  worldLevel, worldOf,
 } from './settingLevels'
 
 // Setting as a tree of places (ST3): a place is the Setting element's plotline, at a map level, with places in it.
@@ -72,6 +73,27 @@ describe('places', () => {
     expect(levelsUnder(place('hall', null, 'architectural'), ['planetary', 'architectural'])).toEqual(['interior'])
     expect([...levelsHeld(PLOT)].sort()).toEqual(['continental', 'local', 'regional'])
     expect([settingLevelHue({ settingLevelHues: { local: 3 } }, 'local'), settingLevelHue(undefined, 'local')]).toEqual([3, SETTING_LEVEL_HUES.local])
+  })
+
+  it('start from the world down: a first place is a world, and a level is said in a plain word (R0 FX3)', () => {
+    // A new project's five levels, each with its plain word.
+    expect(NEW_PROJECT_LEVELS.map(levelPlain)).toEqual(['World', 'Region', 'Town', 'Building', 'Room'])
+    expect(Object.keys(LEVEL_PLAIN)).toHaveLength(10)
+    expect(levelSays('local')).toBe('Local: one biome or municipality and its buildings')
+    // At the top of Setting a new place is a world, not the largest level there is (which made a town a map of stars).
+    const every = levelsInUse({ settingLevels: [] })
+    expect([every[0], worldLevel(every), firstLevelUnder(null, every)]).toEqual(['dimensional', 'planetary', 'planetary'])
+    expect(firstLevelUnder(null, NEW_PROJECT_LEVELS)).toBe('planetary')
+    // (A project that does not use the planetary level: its largest one.)
+    expect(firstLevelUnder(undefined, ['galactic', 'local'])).toBe('galactic')
+    expect(firstLevelUnder(byId.get('cat'), ['galactic', 'local'])).toBe('galactic')
+    // Under a place: the next level down in use, as before.
+    expect(firstLevelUnder(place('aster', null, 'planetary'), NEW_PROJECT_LEVELS)).toBe('regional')
+    expect(firstLevelUnder(place('town', null, 'local'), NEW_PROJECT_LEVELS)).toBe('architectural')
+    // The world is the first place at the top of Setting.
+    expect(worldOf(PLOT)?.id).toBe('kesh')
+    expect(worldOf([{ ...place('b', null, 'planetary'), order: 2 }, { ...place('a', null, 'planetary'), order: 1 }, place('c', 'a', 'local')])?.id).toBe('a')
+    expect(worldOf(PLOT.filter(n => n.kind !== 'place'))).toBeUndefined()
   })
 
   it('move under a place of a larger level, or to the top of Setting, and nowhere else', () => {

@@ -35,6 +35,7 @@ from .schema import (
     MAP_MAX_PLACE_MAPS,
     MAP_MAX_SHAPES,
     MAP_MAX_SIDE,
+    METRES_PER_FOOT,
     SETTING_FILE_VERSION,
     MapBase,
     MapDoc,
@@ -106,6 +107,34 @@ def new_map(map_id: str, title: str, level: str, parent_id: Optional[str], order
         base=MapBase(biome=defaults.base, height=round(defaults.baseHeight)),
         layers=[MapLayer(id=i, name=n, kind=k) for i, n, k in MAP_DEFAULT_LAYERS],
     )
+
+
+def is_blank(doc: MapDoc, maps_inside: int = 0) -> bool:
+    """Whether nothing has been drawn on a map yet and nothing is inside it (R0 FX3): no shapes (so no place's outline either), symbols, labels,
+    journeys or painted cells, and no map of its own, floor or version inside it."""
+    return not (
+        maps_inside or doc.shapes or doc.symbols or doc.legacySymbols or doc.labels or doc.journeys or doc.cells or doc.legacyGrid
+    )
+
+
+def at_level(doc: MapDoc, level: str, cap: Optional[int] = None, blank: bool = False) -> MapDoc:
+    """A place's map set at another level (R0 FX3). A blank one starts over as a new map of that level (its size, squares and ground, in the map's
+    own units, no larger than `cap`), keeping its id, title and place in the tree, and is pinned afresh on the map it is inside; a map with
+    something on it keeps what it has and only says it is of that level, as the map editor's own level select does."""
+    if doc.level == level:
+        return doc
+    if not blank:
+        return doc.model_copy(update={"level": level, "kind": MAP_LEVEL_DEFAULTS[level].kind})
+    fresh = new_map(doc.id, doc.title, level, doc.parentId, order=doc.order, cap=cap)
+    defaults = MAP_LEVEL_DEFAULTS[level]
+    if doc.units == "imperial":
+        cell, unit = defaults.imperial
+        fresh.units, fresh.cellSize, fresh.unit = "imperial", cell, unit
+        fresh.base = MapBase(biome=defaults.base, height=round(defaults.baseHeight / METRES_PER_FOOT))
+    # What the place says to readers and how the map is dressed are the writer's, and stay.
+    fresh.reader, fresh.theme, fresh.scaleBar, fresh.compass, fresh.legend, fresh.notice = doc.reader, doc.theme, doc.scaleBar, doc.compass, doc.legend, doc.notice
+    fresh.frame = None
+    return fresh
 
 
 # ---------------------------------------------------------------------------

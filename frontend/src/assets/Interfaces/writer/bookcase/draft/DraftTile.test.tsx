@@ -45,8 +45,13 @@ async function open(picked: string | null, { outline = OUTLINE, texts = TEXTS as
   return { back, server: draft.server, user: userEvent.setup() }
 }
 const draft = () => within(document.querySelector<HTMLElement>('.bkDraft')!)
-// (A container's head has a box for its title under the same name: the text is the one that is written in.)
-const text = async (name: RegExp) => (await draft().findAllByRole('textbox', { name })).find(el => el.getAttribute('contenteditable') === 'true')!
+// (A container's head has a box for its title under the same name: the text is the one that is written in. The head is drawn before its text is
+// read, so this waits for the text itself.)
+const text = (name: RegExp) => waitFor(() => {
+  const el = draft().queryAllByRole('textbox', { name }).find(e => e.getAttribute('contenteditable') === 'true')
+  if (!el) throw new Error(`no text named ${name} yet`)
+  return el
+})
 // The texts on the page, each by the node it is in (a container of the desk; the project's own has none).
 const rows = () => [...document.querySelectorAll<HTMLElement>('.bkDRow')].map(r => `${r.dataset.row ?? r.closest<HTMLElement>('[data-row]')?.dataset.row ?? 'project'}${r.dataset.text ? '=' : ''}${r.classList.contains('bkDRow--loose') ? '?' : ''}`)
 // Words put in at the caret, as pasting does (jsdom has no typing for an editable page).

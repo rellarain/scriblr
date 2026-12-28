@@ -127,6 +127,7 @@ export function useFakeWorkspace(initial: PlotNode[], focused = 'line', outlineN
       return id
     },
     syncPlaces: () => {},
+    setPlaceLevel: async () => false,
     setSettingLevels: async () => {},
     followNames: () => {},
     addPlotPreset: (preset: PresetContent) => {

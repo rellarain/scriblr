@@ -24,6 +24,7 @@ import { makeEntry, type EntryKind } from '../desk/plot/addEntry'
 import ProjectTab from '../desk/project/ProjectTab'
 import type { OutlineTabProps } from '../desk/outline/OutlineTab'
 import ShelfSave from './ShelfSave'
+import { ToolSavesContext, createToolSaves } from '../../../../lib/toolSaves'
 import { plotlineBars, type ShelfBars } from './shelfBars'
 import { useShelfRequests } from './shelfRequests'
 
@@ -90,6 +91,8 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   const title = w.activeProject?.title ?? 'Project'
   const [warned, setWarned] = useState(w.warnings.length > 0)
   const [last, setLast] = useState<ShelfTileId>('outline')
+  // R0 FX5: the tools open on the desk (a character, an item, a map) tell their waiting edits here, for the bar's one Save and Undo.
+  const toolSaves = useMemo(createToolSaves, [])
   // A text being cut into rows, and the Draft's page alone (its sides fold).
   const [ask, setAsk] = useState<CutAsk | null>(null)
   const [quiet, setQuietOn] = useState(false)
@@ -197,6 +200,7 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
   const tab = (id: DeskTabId, name: string): DeskTab => ({ id, title: name, Icon: parts[TILE_OF[id]].Icon, body: parts[TILE_OF[id]].body })
 
   return (
+    <ToolSavesContext.Provider value={toolSaves}>
     <DraftsProvider w={w}>
     <AssignProvider w={w}>
     <div className={dview.counts ? 'bkOpen' : 'bkOpen bkOpen--nocounts'} data-level="project">
@@ -226,5 +230,6 @@ export default function OpenShelf({ w, width, height, pen, bars, onClose, onQuie
     </div>
     </AssignProvider>
     </DraftsProvider>
+    </ToolSavesContext.Provider>
   )
 }

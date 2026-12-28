@@ -18,7 +18,7 @@ const cleo = (): CharacterDoc => newCharacter('chr_c', { name: 'Cleo' }, 2)
 
 async function open(cast: CharacterDoc[] = [ada(), bram(), cleo()]) {
   const backend = charactersBackend(cast)
-  render(<CharactersConsole projectId="p1" outline={OUTLINE} />)
+  render(<CharactersConsole projectId="p1" initialSection="appearance" outline={OUTLINE} />)
   await screen.findByRole('heading', { name: 'Characters', level: 2 })
   const user = userEvent.setup()
   // The console opens on the words (Appearance) with the first character open.
@@ -27,14 +27,15 @@ async function open(cast: CharacterDoc[] = [ada(), bram(), cleo()]) {
 }
 type Backend = ReturnType<typeof charactersBackend>
 const save = () => screen.getByRole('button', { name: 'Save' })
-const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT')
+// (What the console remembers for the writer, its section and its tab, is saved to the settings: those are not saves of a character.)
+const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT' && !String(c[0]).includes('/user-settings/'))
 const lastPut = (b: Backend) => JSON.parse((puts(b).at(-1)![1] as RequestInit).body as string) as CharacterDoc
 const goto = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name }))
 
 describe('the sections', () => {
   it('leave out For readers until WUI v2, with publishing', async () => {
     await open()
-    const names = within(screen.getByRole('toolbar', { name: 'What to work on' })).getAllByRole('button').map(b => b.getAttribute('aria-label'))
+    const names = within(screen.getByRole('toolbar', { name: 'What to work on' })).getAllByRole('button').map(b => b.textContent)
     expect(names).toContain('Story')
     expect(names).not.toContain('For readers')
   })
@@ -244,7 +245,7 @@ describe('worn items in the look', () => {
       holdings: [{ id: 'h1', holders: ['char:chr_a'], at: '', note: '', amount: null }, { id: 'h2', holders: ['char:chr_b'], at: 'c2', note: '', amount: null }],
     }
     charactersBackend([ada(), bram(), cleo()], path => (path.endsWith('/items/all') || path.endsWith('/items') ? [bag] : {}))
-    render(<CharactersConsole projectId="p1" outline={OUTLINE} />)
+    render(<CharactersConsole projectId="p1" initialSection="appearance" outline={OUTLINE} />)
     const user = userEvent.setup()
     await screen.findByRole('textbox', { name: 'Name of the character' })
     await goto(user, 'Look')

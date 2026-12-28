@@ -111,11 +111,17 @@
   // ---------------------------------------------------------------- a place's map (ST4)
   // It fills the node pane: the head (level and size, go wide, details, Scrollable or Editable), then the map, with the pinned popups at its top left and
   // the details drawer over its right side.
-  .bkNode:has(> .bkMap) { flex: 1 1 auto; }
+  // A tool (a character, an item, a map's editor) is held to the pane's height (R0 FX1, FX4): its own parts scroll, so what is being made stays in
+  // view while the choices go by. In a short window the tool keeps a least height and the pane scrolls.
+  .bkNode:has(> .bkWorldTools), .bkNode:has(> .bkMap) { flex: 1 1 auto; min-height: 0; }
+  .bkNode > .bkWorldTools, .bkMapBody--edit > .bkWorldTools {
+    flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto;
+    > .charPage, > .mapPage { flex: 1 1 auto; height: auto; min-height: 0; }
+  }
+  .bkNode > .bkWorldTools { min-height: 360px; }
   .bkMap { flex: 1 1 auto; min-height: 420px; display: flex; flex-direction: column; gap: 6px; }
   .bkMapHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .bkMapBody { position: relative; flex: 1 1 auto; min-height: 380px; display: flex; color: var(--ink); background: var(--surface-base); .mapBox { flex: 1 1 auto; } > .bkNote { padding: 10px; } }
-  .bkMapBody--edit > .bkWorldTools { flex: 1 1 auto; min-width: 0; }
   .bkMapPins { position: absolute; left: 8px; top: 8px; bottom: 56px; z-index: 2; display: flex; flex-direction: column; gap: 8px; overflow: auto; pointer-events: none; > * { pointer-events: auto; } }
   .bkMapPins--low { top: 48px; }
   // ST6: a building's floors (or the surface and the underground of a map of land), at the map's top left.

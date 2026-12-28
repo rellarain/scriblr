@@ -25,6 +25,7 @@ import {
 import { getWordCounts } from '../../../api/draftFetch'
 import { putOutline as apiPutOutline, switchLevelOff } from '../../../api/outlineApi'
 import { putPlot as apiPutPlot } from '../../../api/plotApi'
+import { setMapLevel as apiSetMapLevel } from '../../../api/mapsApi'
 import { createCharacter } from '../../../api/charactersApi'
 import { createItem } from '../../../api/itemsApi'
 import { notifyItemsChanged } from './items/itemStore'
@@ -1020,6 +1021,21 @@ export function useWriterWorkspace() {
     return addPlotNode(parent?.kind === 'place' ? parent.id : null, 'place', title, undefined, level)
   }
 
+  // A place set at another level from its card (R0 FX3). A place is at its map's level, so its map is set first (the server starts a map with nothing
+  // on it over as a map of that level, and keeps one with something on it); a place whose map is not made yet (it has not been saved) only says its
+  // level. The place here follows as an edit like any other, its colour too while that is still its level's own. False: nothing was changed.
+  async function setPlaceLevel(nodeId: string, level: MapLevel): Promise<boolean> {
+    const projectId = activeProjectIdRef.current
+    const target = plotNodesRef.current.find(n => n.id === nodeId)
+    if (!projectId || !target || target.kind !== 'place' || (target.level ?? 'local') === level) return false
+    if (target.mapId) await apiSetMapLevel(projectId, target.mapId, level)
+    if (activeProjectIdRef.current !== projectId) return false
+    const settings = activeProjectRef.current?.settings
+    const own = target.hue != null && target.hue !== settingLevelHue(settings, target.level ?? 'local')
+    commitPlot(plotNodesRef.current.map(n => (n.id === nodeId ? { ...n, level, ...(own ? {} : { hue: settingLevelHue(settings, level) }) } : n)), true)
+    return true
+  }
+
   // The plot saved as it is, so what the maps changed (a map made, renamed or set at another level in the map editor) comes back in the places
   // (the backend keeps them in step when the plot is saved).
   function syncPlaces() {
@@ -1439,7 +1455,7 @@ export function useWriterWorkspace() {
 
     plotNodes, plotStatus, plotError,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
-    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, syncPlaces, adoptPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
+    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, setPlaceLevel, syncPlaces, adoptPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, setPlotTimeAnswer, setPlotFieldMany, setPlotTime, setTimelineEras, removePlotAnswer,

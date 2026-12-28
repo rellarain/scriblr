@@ -5,6 +5,7 @@ import type { JourneyState } from './JourneysPanel'
 import type { OutlineNode, PlotNode } from '../../../../api/types'
 import { hasPending, usePendingOpen } from '../links/worldNav'
 import { SaveCluster } from '../../../../components/SaveCluster'
+import { useToolSave } from '../../../../lib/toolSaves'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
 import { ContourIcon, FollowIcon, CursorIcon, ChevronLeftIcon, DoorIcon, GridLinesIcon, HandIcon, HeightsIcon, LakeIcon, OrbitIcon, PathIcon, RedoIcon, RiverIcon, RouteIcon, RulerIcon, SparkleIcon, SpotHeightIcon, StampIcon, TextSizeIcon, WaterIcon } from '../../../icons'
@@ -131,6 +132,9 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
   startAt?: string | null
 }) {
   const m = useMaps(projectId)
+  // On the desk the bar's Save saves the map and its Undo acts on it (R0 FX5): there is no Save, Undo or Redo of its own then.
+  const page = useRef<HTMLDivElement>(null)
+  const hosted = useToolSave({ status: m.saveStatus, countdown: m.saveCountdown, save: m.saveNow, history: { canUndo: m.canUndo, canRedo: m.canRedo, onUndo: m.undo, onRedo: m.redo } }, page)
   const ownMaps = m.status === 'ready' ? m.maps.filter(s => !s.floor && !s.versionOf).map(s => `${s.id}|${s.title}|${s.level}|${s.parentId ?? ''}`).sort().join('\n') : null
   const seenMaps = useRef<string | null>(null)
   useEffect(() => {
@@ -706,7 +710,7 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
       : `${draft?.width ?? 0} × ${draft?.height ?? 0} cells`
 
   return (
-    <div className="mapPage">
+    <div className="mapPage" ref={page}>
       <div className="mapBar">
         <h2 className="mapBarTitle">Maps</h2>
         {draft && (
@@ -737,11 +741,11 @@ export default function MapsConsole({ projectId, projectTitle = '', scenes = [],
         )}
         <div className="mapBarEnd">
           <button type="button" className="mapIconBtn" aria-haspopup="dialog" onClick={() => setGenerating(true)}><SparkleIcon size={16} />Generate a map</button>
-          <SaveCluster
+          {!hosted && <SaveCluster
             status={m.saveStatus} onSave={() => { void m.saveNow() }} scope=".mapPage"
             history={{ canUndo: m.canUndo, canRedo: m.canRedo, onUndo: m.undo, onRedo: m.redo }}
             autosave={{ mode: autosaveModeOf(ui), onChange: setAutosaveMode, nextSaveAt: m.saveCountdown.nextSaveAt, wait: m.saveCountdown.wait }}
-          />
+          />}
         </div>
       </div>
       {m.saveStatus.error && <p className="mapNote mapNote--error" role="alert">{m.saveStatus.error}</p>}

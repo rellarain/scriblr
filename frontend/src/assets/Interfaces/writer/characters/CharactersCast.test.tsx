@@ -20,13 +20,14 @@ const person = (id: string, name: string, order: number, over: Partial<Character
 const trio = () => [person('chr_a', 'Ada', 0), person('chr_b', 'Bram', 1), person('chr_c', 'Cleo', 2)]
 
 type Backend = ReturnType<typeof charactersBackend>
-const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT')
+// (What the console remembers for the writer, its section and its tab, is saved to the settings: those are not saves of a character.)
+const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT' && !String(c[0]).includes('/user-settings/'))
 const lastPut = (b: Backend) => JSON.parse((puts(b).at(-1)![1] as RequestInit).body as string) as CharacterDoc
 const bodies = (b: Backend, method: string) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === method).map(c => JSON.parse((c[1] as RequestInit).body as string))
 
 async function openConsole(cast = trio()) {
   const backend = charactersBackend(cast)
-  render(<CharactersConsole projectId="p1" outline={OUTLINE} />)
+  render(<CharactersConsole projectId="p1" initialSection="appearance" outline={OUTLINE} />)
   const user = userEvent.setup()
   // The console opens on the words (Appearance) with the first character open.
   await screen.findByRole('textbox', { name: 'Name of the character' })

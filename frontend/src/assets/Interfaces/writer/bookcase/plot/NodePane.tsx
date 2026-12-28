@@ -9,7 +9,7 @@ import { PlotOrderToggle } from '../../plotOrder'
 import { AdminFields, HueField, LockedFields, LockedNote, NO_DRAG, WorldConsole, deleteWorldThing, mayAdd } from '../../plotParts'
 import { nodeLabel, plotTrail, sortByTitle } from '../../plotTree'
 import { levelName } from '../../maps/mapLevels'
-import { isLine as takesLines, levelsInUse, levelsUnder, placeLevelName } from '../../settingLevels'
+import { firstLevelUnder, isLine as takesLines, levelsInUse, levelsUnder, placeLevelName } from '../../settingLevels'
 import { AutoTextarea, DeleteControl } from '../../shared'
 import { useStoredState } from '../../storage'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
@@ -27,7 +27,7 @@ import { hasTime } from '../../timeSystem'
 // them from elsewhere.
 export { TIMELINE_TAB } from '../../timeline/TimelinePane'
 
-const kindOf = (n: PlotNode): string => (n.kind === 'place' ? `${placeLevelName(n)} place` : n.kind === 'element' ? 'element' : n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
+const kindOf = (n: PlotNode): string => (n.kind === 'place' ? placeLevelName(n) : n.kind === 'element' ? 'element' : n.characterId ? 'Character' : n.itemId ? 'Item' : n.mapId ? 'Place' : n.kind)
 // A node with a map shown beside it (ST3): a place, or the Setting element (once it has a place, it has a map: the one its top places are on).
 export const hasMap = (n: PlotNode): boolean => n.kind === 'place' || (n.kind === 'element' && n.element === 'setting' && !!n.mapId)
 // The Timeline element (ST9): its lanes, time systems and moments are its tools (ST10).
@@ -160,7 +160,8 @@ function PlacesUnder({ w, node, onPick }: { w: WriterWorkspace; node: PlotNode; 
   const kids = sortByTitle((w.plotChildrenByParentId.get(parent?.id ?? null) ?? []).filter(n => n.kind === 'place'))
   const offered = levelsUnder(parent, levelsInUse(w.activeProject?.settings))
   const [picked, setPicked] = useState<MapLevel | ''>('')
-  const level: MapLevel | undefined = picked && offered.includes(picked) ? picked : offered[0]
+  const first = firstLevelUnder(parent, levelsInUse(w.activeProject?.settings))
+  const level: MapLevel | undefined = picked && offered.includes(picked) ? picked : offered.includes(first) ? first : offered[0]
   const add = () => { void w.addPlace(parent?.id ?? null, 'New place', level).then(id => { if (id) onPick(id, true) }) }
   return (
     <div className="bkStack">

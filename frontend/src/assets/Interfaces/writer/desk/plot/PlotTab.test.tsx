@@ -44,7 +44,7 @@ function Harness({ tickNode }: { tickNode: string | null }) {
 async function open(more: PlotNode[] = [], tickNode: string | null = null) {
   const draft = draftBackend(TEXTS), posted: Array<{ path: string; body: Record<string, unknown> }> = []
   const cast: Array<Record<string, unknown>> = [], items: Array<Record<string, unknown>> = []
-  standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: [...PLOT, ...more] } }, (path, method, init) => {
+  const backend = standInBackend({ p1: { index: projectIndex('p1', 'First'), outline: OUTLINE, plot: [...PLOT, ...more] } }, (path, method, init) => {
     const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
     if (method === 'POST' && (path.endsWith('/characters') || path.endsWith('/items'))) {
       posted.push({ path, body })
@@ -61,7 +61,7 @@ async function open(more: PlotNode[] = [], tickNode: string | null = null) {
   await waitFor(() => expect(w.projects).toHaveLength(1))
   await act(async () => { await w.openProject('p1') })
   await screen.findByRole('button', { name: 'Main plots' })
-  return { ...view, posted, user: userEvent.setup() }
+  return { ...view, posted, backend, user: userEvent.setup() }
 }
 const here = () => within(screen.getByRole('region', { name: /^Here/ }))
 const hereRows = () => [...document.querySelectorAll<HTMLElement>('.dkPHere .bkPRow')].map(r => `${r.dataset.here}${r.classList.contains('bkPRow--apart') ? ' (apart)' : ''}`)
@@ -222,6 +222,92 @@ describe('adding, named first', () => {
     // Escape puts the line away.
     fireEvent.keyDown(point.getByRole('textbox', { name: 'What happens' }), { key: 'Escape' })
     expect(screen.queryByRole('form')).toBeNull()
+  })
+})
+
+// R0 FX3, from the world down: a project's first place is its world, a later one goes where what it is says, and what it is is one press.
+describe('a place, from the world down', () => {
+  const what = (form: ReturnType<typeof within>) => within(form.getByRole('group', { name: 'What the new place is' }))
+  const pressed = (form: ReturnType<typeof within>) => what(form).getAllByRole('button').filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent)
+  // Where the line says the new place goes.
+  const where = () => document.querySelector('.dkPAdd .dkPCardIn')?.textContent
+  const name = (form: ReturnType<typeof within>) => form.getByRole('textbox', { name: 'The place\u2019s name' })
+
+  it('makes the first place a world at the top of Setting, and the next inside it, said in plain words', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: 'Add to the plot' }))
+    await user.click(await menuItem('Place'))
+    const form = within(screen.getByRole('form', { name: 'A new place' }))
+    // Every level is in use in this project: the first place is still a world, not a map of stars.
+    expect(what(form).getAllByRole('button').map(b => b.textContent)).toEqual(['Universe', 'Star cluster', 'Star system', 'World', 'Continent', 'Nation', 'Region', 'Town', 'Building', 'Room'])
+    expect(pressed(form)).toEqual(['World'])
+    expect(what(form).getByRole('button', { name: 'Town' })).toHaveAttribute('title', 'Local: one biome or municipality and its buildings')
+    expect(where()).toBe('A new place in Setting')
+    await user.type(name(form), 'Aster{Enter}')
+    await waitFor(() => expect(w.plotNodes.find(n => n.title === 'Aster')).toMatchObject({ kind: 'place', parentId: null, level: 'planetary' }))
+    const aster = w.plotNodes.find(n => n.title === 'Aster')!.id
+
+    // The next is inside it, at the next level down; a town is one press, and still inside the world.
+    await waitFor(() => expect(where()).toBe('A new place in Aster'))
+    expect(pressed(form)).toEqual(['Continent'])
+    await user.click(what(form).getByRole('button', { name: 'Town' }))
+    expect(pressed(form)).toEqual(['Town'])
+    expect(where()).toBe('A new place in Aster')
+    await user.type(name(form), 'Brenford{Enter}')
+    await waitFor(() => expect(w.plotNodes.find(n => n.title === 'Brenford')).toMatchObject({ kind: 'place', parentId: aster, level: 'local' }))
+
+    // What was said stays for the next: another town lies beside the one just made (which is open now), and a building is inside it.
+    await waitFor(() => expect(w.focusedPlotNodeId).toBe(w.plotNodes.find(n => n.title === 'Brenford')!.id))
+    expect(pressed(form)).toEqual(['Town'])
+    expect(where()).toBe('A new place in Aster')
+    await user.click(what(form).getByRole('button', { name: 'Building' }))
+    expect(where()).toBe('A new place in Brenford')
+    await user.click(what(form).getByRole('button', { name: 'Town' }))
+    await user.type(name(form), 'Saltmarsh{Enter}')
+    await waitFor(() => expect(w.plotNodes.find(n => n.title === 'Saltmarsh')).toMatchObject({ parentId: aster, level: 'local' }))
+    // A place with no place open (a plotline is) goes inside the world.
+    act(() => w.focusPlotNode('heist'))
+    await waitFor(() => expect(where()).toBe('A new place in Aster'))
+  })
+
+  it('offers what can be inside the place whose own plus was pressed', async () => {
+    const { user } = await open([plotNode('aster', 'place', null, 'Aster', { level: 'planetary', element: 'setting', mapId: 'map_a' }), plotNode('bren', 'place', 'aster', 'Brenford', { level: 'local', element: 'setting', mapId: 'map_b' })])
+    await user.click(screen.getByRole('button', { name: 'Add under Brenford' }))
+    await user.click(screen.getByRole('button', { name: 'place' }))
+    const form = within(screen.getByRole('form', { name: 'A new place' }))
+    expect(where()).toBe('A new place in Brenford')
+    expect(what(form).getAllByRole('button').map(b => b.textContent)).toEqual(['Building', 'Room'])
+    expect(pressed(form)).toEqual(['Building'])
+    await user.click(what(form).getByRole('button', { name: 'Room' }))
+    await user.type(name(form), 'The cellar{Enter}')
+    await waitFor(() => expect(w.plotNodes.find(n => n.title === 'The cellar')).toMatchObject({ parentId: 'bren', level: 'interior' }))
+  })
+
+  it('says what a place is on its card, and sets it at another level in one press: its map first, then the place follows', async () => {
+    const { user, backend } = await open([plotNode('aster', 'place', null, 'Aster', { level: 'planetary', element: 'setting', mapId: 'map_a' }), plotNode('bren', 'place', 'aster', 'Brenford', { level: 'dimensional', element: 'setting', mapId: 'map_b' })])
+    await user.click(screen.getByRole('button', { name: 'Brenford' }))
+    const c = within(card('Brenford'))
+    expect(c.getByText('Place')).toBeTruthy()
+    const levels = within(c.getByRole('group', { name: 'What Brenford is' }))
+    // What it can be inside a world, and what it is now (a universe: it was made before the world came first).
+    expect(levels.getAllByRole('button').map(b => b.textContent)).toEqual(['Universe', 'Continent', 'Nation', 'Region', 'Town', 'Building', 'Room'])
+    expect(levels.getByRole('button', { name: 'Universe' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(levels.getByRole('button', { name: 'Town' }))
+    await waitFor(() => expect(backend.calls).toContain('PUT /projects/p1/maps/map_b/level'))
+    // The place follows here at once (an edit like any other, saved with the plot), its colour too while that was its level's own.
+    await waitFor(() => expect(w.plotNodeById.get('bren')).toMatchObject({ level: 'local', mapId: 'map_b', parentId: 'aster' }))
+    expect(levels.getByRole('button', { name: 'Town' })).toHaveAttribute('aria-pressed', 'true')
+    expect(w.saveStatus.dirty).toBe(true)
+    // A place whose map is not made yet (it has not been saved) only says its level: there is no map to set.
+    act(() => { void w.addPlace('aster', 'Kell', 'regional') })
+    await waitFor(() => expect(w.plotNodes.find(n => n.title === 'Kell')).toBeTruthy())
+    const kell = w.plotNodes.find(n => n.title === 'Kell')!
+    const calls = backend.calls.filter(c => c.endsWith('/level')).length
+    await act(async () => { expect(await w.setPlaceLevel(kell.id, 'local')).toBe(true) })
+    expect(w.plotNodeById.get(kell.id)).toMatchObject({ level: 'local', hue: 75 })
+    expect(backend.calls.filter(c => c.endsWith('/level'))).toHaveLength(calls)
+    // The same level again changes nothing.
+    await act(async () => { expect(await w.setPlaceLevel(kell.id, 'local')).toBe(false) })
   })
 })
 

@@ -4,6 +4,7 @@ import { CopyIcon, DiceIcon } from '../../../icons'
 import { Inventory } from '../items/Inventory'
 import { wornAt, type Worn } from '../items/itemModel'
 import { useItemWorld } from '../items/useItemWorld'
+import { useStoredState } from '../storage'
 import { Colour, Slider } from './CharFields'
 import { CreatorArt } from './creator/CreatorArt'
 import { AGES } from './creator/figure'
@@ -28,6 +29,7 @@ import { PointSelect } from '../PointSelect'
 // a row is one step).
 
 type Tab = 'body' | 'face' | 'hair' | 'clothes' | 'pose'
+export const LOOK_TAB_KEY = 'scriblr.writer.characters.lookTab'
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'body', label: 'Body' }, { id: 'face', label: 'Face' }, { id: 'hair', label: 'Hair and colours' }, { id: 'clothes', label: 'Clothes and accessories' },
   { id: 'pose', label: 'Pose and expression' },
@@ -73,7 +75,9 @@ export function CreatorSection({ projectId, doc, edit, outline, points, at: want
   const world = useItemWorld(projectId, outline)
   const worn = useMemo(() => wornAt(world.items, `char:${doc.id}`, points, at), [world.items, doc.id, points, at])
   const ownHere = !!at && shown.from?.at === at
-  const [tab, setTab] = useState<Tab>('body')
+  // The tab is kept for the writer (R0 FX2): the next character's Look opens on the same part.
+  const [keptTab, setTab] = useStoredState<Tab>(LOOK_TAB_KEY, 'body')
+  const tab: Tab = TABS.some(t => t.id === keptTab) ? keptTab : 'body'
   const [copied, setCopied] = useState(false)
   const uid = useId().replace(/[^A-Za-z0-9]/g, '')
   const change: Change = (f, group) => edit(d => withLookAt(d, points, at, f), group)

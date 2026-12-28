@@ -158,6 +158,10 @@ MAP_LEVELS: tuple[str, ...] = (
 )
 # The hue each level of Setting starts with (a new place takes its level's; ProjectSettings.settingLevelHues sets a project's own): the largest
 # cool, the smallest warm. The frontend's settingLevels.ts holds the same table.
+# The Setting levels a new project starts with (R0 FX3: from the world down): a world, a region, a town, a building and a room. The other five are
+# switched on at the Setting element; a project from before keeps the levels it has. The frontend's settingLevels.ts holds the same list.
+NEW_PROJECT_SETTING_LEVELS: tuple[str, ...] = ("planetary", "regional", "local", "architectural", "interior")
+
 SETTING_LEVEL_HUES: dict[str, int] = {
     "dimensional": 280, "intergalactic": 250, "galactic": 225, "planetary": 200, "continental": 170,
     "national": 140, "regional": 110, "local": 75, "architectural": 40, "interior": 10,

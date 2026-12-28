@@ -4,7 +4,7 @@ import { LockIcon } from '../../../../icons'
 import HueSlider from '../../HueSlider'
 import { LEVELS } from '../../maps/mapLevels'
 import { SAT_QUIET, fillColorCss } from '../../../../../theme/bookColors'
-import { levelsHeld, levelsInUse, settingLevelHue } from '../../settingLevels'
+import { LEVEL_PLAIN, levelsHeld, levelsInUse, settingLevelHue } from '../../settingLevels'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
 import { Section, Switch } from './parts'
 
@@ -51,7 +51,7 @@ export default function SettingLevels({ w }: { w: WriterWorkspace }) {
               <div className="bkRow bkLevel">
                 {kept ? <span className="bkSwitchLock" title={n ? 'A place is at this level' : 'One level stays on'}><LockIcon size={16} /></span>
                   : <Switch on={on} label={`${level.name}: ${on ? 'switch off' : 'switch on'}`} onChange={next => turn(level.id, next)} />}
-                <span><b>{level.name}</b><span className="bkSoft">{n ? `${n} ${n === 1 ? 'place' : 'places'}` : level.holds}</span></span>
+                <span><b>{level.name}</b><span className="bkSoft">{LEVEL_PLAIN[level.id]}: {n ? `${n} ${n === 1 ? 'place' : 'places'}` : level.holds.toLowerCase()}</span></span>
                 <button
                   type="button" className="bkSwatch" style={{ background: fillColorCss(hue, SAT_QUIET) }} aria-expanded={hueOf === level.id}
                   aria-label={`${level.name} colour`} title={`${level.name} colour`} onClick={() => setHueOf(hueOf === level.id ? null : level.id)}

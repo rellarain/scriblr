@@ -42,6 +42,17 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
 }) {
   const projectId = w.activeProjectId
   const [mode, setMode] = useState<MapMode>('scroll')
+  // Editable goes wide by itself (R0 FX4: the tree folds to a strip, the editor takes the room), and back as it was when the map is read again or
+  // left. Going wide or back by the button is the writer's own choice and stays.
+  const widened = useRef(false)
+  const onWideRef = useRef(onWide)
+  onWideRef.current = onWide
+  const changeMode = (next: MapMode) => {
+    if (next === 'edit' && !wide) { widened.current = true; onWide(true) }
+    if (next === 'scroll' && widened.current) { widened.current = false; onWide(false) }
+    setMode(next)
+  }
+  useEffect(() => () => { if (widened.current) onWideRef.current(false) }, [])
   // The place whose details are open in the drawer: by its id, or by its map's (a right-click in Editable, or a place just made there, which is in the
   // tree once the plot has been saved).
   const [drawer, setDrawer] = useState<{ place?: string; map?: string } | null>(null)
@@ -146,7 +157,7 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
     <div className="bkMap">
       <div className="bkMapHead">
         <span className="bkGrow bkSoft">{level}{doc ? ` \u00b7 ${doc.width} \u00d7 ${doc.height} squares of ${doc.cellSize} ${doc.unit}` : ''}</span>
-        <button type="button" className="bkIcon" aria-pressed={wide} aria-label={wide ? 'Show the tree beside the map' : 'Go wide: fold the tree to a strip'} title={wide ? 'Show the tree' : 'Go wide'} onClick={() => onWide(!wide)}>
+        <button type="button" className="bkIcon" aria-pressed={wide} aria-label={wide ? 'Show the tree beside the map' : 'Go wide: fold the tree to a strip'} title={wide ? 'Show the tree' : 'Go wide'} onClick={() => { widened.current = false; onWide(!wide) }}>
           {wide ? <ShrinkIcon size={16} /> : <ExpandIcon size={16} />}
         </button>
         {land && mode === 'scroll' && (
@@ -157,8 +168,8 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
         )}
         <button type="button" className="bkIcon" aria-pressed={shownDrawer?.id === node.id} aria-label={`Details of ${title}`} title="Details" onClick={() => openDrawer(shownDrawer?.id === node.id ? null : node.id)}><InfoIcon size={16} /></button>
         <div className="bkSeg" role="group" aria-label="Read or change the map">
-          <button type="button" aria-pressed={mode === 'scroll'} onClick={() => setMode('scroll')}><ScrollIcon size={14} /> Scrollable</button>
-          <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setDrawer(null); setMode('edit') }}><PencilIcon size={14} /> Editable</button>
+          <button type="button" aria-pressed={mode === 'scroll'} onClick={() => changeMode('scroll')}><ScrollIcon size={14} /> Scrollable</button>
+          <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setDrawer(null); changeMode('edit') }}><PencilIcon size={14} /> Editable</button>
         </div>
       </div>
       {mode === 'scroll' && shown && <TimeBar compact draft={shown} points={points} at={at} onAt={setAt} scenes={scenesHere} />}
@@ -188,7 +199,7 @@ export default function PlaceMap({ w, node, wide, onWide, onPick, renderEdit }: 
           {shownDrawer && (
             <aside className="bkMapDrawer" aria-label={`Details of ${shownDrawer.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(shownDrawer)}`}>
               <div className="bkMapDrawerHead">
-                <div className="bkGrow"><span className="bkLab">{shownDrawer.kind === 'place' ? `${placeLevelName(shownDrawer)} place` : 'Element'}</span><h4>{shownDrawer.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(shownDrawer)}</h4></div>
+                <div className="bkGrow"><span className="bkLab">{shownDrawer.kind === 'place' ? placeLevelName(shownDrawer) : 'Element'}</span><h4>{shownDrawer.kind === 'element' ? ELEMENT_LABEL.setting : nodeLabel(shownDrawer)}</h4></div>
                 <button type="button" className="bkIcon" aria-label="Close the details" title="Close" onClick={() => setDrawer(null)}><CloseIcon size={16} /></button>
               </div>
               <div className="bkEdit">{renderEdit(shownDrawer)}</div>
@@ -243,7 +254,7 @@ function PlacePopup({ w, place, set, kept, pinned, onPin, onOpen, onDetails }: {
   return (
     <div className="bkPlacePop" role="dialog" aria-label={label}>
       <div className="bkPlacePopHead">
-        <div className="bkGrow"><span className="bkLab">{placeLevelName(place)} place</span><h5>{label}</h5></div>
+        <div className="bkGrow"><span className="bkLab">{placeLevelName(place)}</span><h5>{label}</h5></div>
         <button type="button" className="bkIcon" aria-pressed={pinned} aria-label={pinned ? `Unpin ${label}` : `Pin ${label}`} title={pinned ? 'Unpin' : 'Pin'} onClick={onPin}>{pinned ? <CloseIcon size={14} /> : <PinIcon size={14} />}</button>
       </div>
       {place.mapId && w.activeProjectId && <MapThumb projectId={w.activeProjectId} mapId={place.mapId} label={label} />}

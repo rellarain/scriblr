@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CreatorCategory, CreatorItemPicture, ItemDoc, ItemHolding, ItemKind, OutlineNode, PlotNode } from '../../../../api/types'
 import { useCharacterLibrary } from '../characters/creator/libraryStore'
 import { ITEM_MAX_AMOUNT, ITEM_MAX_HOLDERS, ITEM_MAX_HOLDINGS, ITEM_MAX_STATES } from '../../../../api/types'
 import { SaveCluster } from '../../../../components/SaveCluster'
+import { useToolSave } from '../../../../lib/toolSaves'
 import { setAutosaveMode, useSettings } from '../../../../settings/settingsStore'
 import { autosaveModeOf } from '../../../../theme/types'
 import { CheckIcon, CloseIcon, PlusIcon, RedoIcon, TrashIcon } from '../../../icons'
@@ -36,6 +37,9 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
 }) {
   const it = useItems(projectId)
   const { ui } = useSettings()
+  // On the desk the bar's Save saves the item and its Undo acts on it (R0 FX5): there is no Save, Undo or Redo of its own then.
+  const page = useRef<HTMLDivElement>(null)
+  const hosted = useToolSave({ status: it.saveStatus, countdown: it.saveCountdown, save: it.saveNow, history: { canUndo: it.canUndo, canRedo: it.canRedo, onUndo: it.undo, onRedo: it.redo } }, page)
   const { doc } = it
   const points = useMemo(() => storyPoints(outline), [outline])
   const { cast } = useCast(projectId)
@@ -81,14 +85,14 @@ export default function ItemsConsole({ projectId, outline = [], plotNodes = [], 
   const usedKinds = kinds.filter(k => it.list.some(i => i.kind === k.id))
 
   return (
-    <div className="charPage">
+    <div className="charPage" ref={page}>
       <div className="charBar">
         {!itemId && <h2 className="charBarTitle">Items</h2>}
-        <SaveCluster
+        {!hosted && <SaveCluster
           status={it.saveStatus} onSave={() => { void it.saveNow() }} scope=".charPage"
           history={{ canUndo: it.canUndo, canRedo: it.canRedo, onUndo: it.undo, onRedo: it.redo }}
           autosave={{ mode: autosaveModeOf(ui), onChange: setAutosaveMode, nextSaveAt: it.saveCountdown.nextSaveAt, wait: it.saveCountdown.wait }}
-        />
+        />}
       </div>
       {it.saveStatus.error && <p className="charNote charNote--error" role="alert">{it.saveStatus.error}</p>}
       {it.notice && <p className="charNote charNote--error" role="alert">{it.notice}</p>}

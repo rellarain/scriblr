@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PlotNode } from '../../../../../api/types'
 import { plotNode } from '../../../../../test/workspaceBackend'
-import { UNSORTED, addPoint, makeEntry, spotFor } from './addEntry'
+import { UNSORTED, addPoint, makeEntry, placeSpot, spotFor } from './addEntry'
 
 // Where an entry made with no category chosen for it goes (the Writer as a desk, D6).
 
@@ -36,9 +36,36 @@ describe('where a new entry goes', () => {
     expect(spotFor(PLOT.filter(n => n.id !== 'mine' && n.id !== 'later'), 'plotline', null)).toEqual({ parentId: null, group: true })
   })
 
-  it('puts a place in the place that is open, or at the top of Setting', () => {
+  it('puts a place in the place that is open, or in the world; the first place of a project at the top of Setting (R0 FX3)', () => {
     expect(spotFor(PLOT, 'place', 'brenford')).toEqual({ parentId: 'brenford', group: false })
-    expect(spotFor(PLOT, 'place', 'mara')).toEqual({ parentId: null, group: false })
+    // No place is open: inside the project's world, its first place at the top.
+    expect(spotFor(PLOT, 'place', 'mara')).toEqual({ parentId: 'coast', group: false })
+    expect(spotFor(PLOT, 'place', null)).toEqual({ parentId: 'coast', group: false })
+    expect(spotFor(PLOT.filter(n => n.kind !== 'place'), 'place', 'mara')).toEqual({ parentId: null, group: false })
+  })
+
+  it('puts a place where what it is says: beside a place of its own size, inside the nearest larger one (R0 FX3)', () => {
+    const world: PlotNode[] = [
+      ...PLOT.filter(n => n.kind !== 'place'),
+      plotNode('aster', 'place', null, 'Aster', { level: 'planetary' }), plotNode('vale', 'place', 'aster', 'Tarrow Vale', { level: 'regional' }),
+      plotNode('bren', 'place', 'vale', 'Brenford', { level: 'local' }), plotNode('inn', 'place', 'bren', 'The Lantern Inn', { level: 'architectural' }),
+      plotNode('moon', 'place', null, 'The moon', { level: 'planetary', order: 1 }),
+    ]
+    // With a town open: a building is inside it, a town beside it, a region beside its region, a world at the top.
+    expect(placeSpot(world, 'bren', 'architectural')).toBe('bren')
+    expect(placeSpot(world, 'bren', 'local')).toBe('vale')
+    expect(placeSpot(world, 'bren', 'regional')).toBe('aster')
+    expect(placeSpot(world, 'bren', 'planetary')).toBeNull()
+    expect(placeSpot(world, 'bren', 'galactic')).toBeNull()
+    // A plotpoint of a place is in that place.
+    expect(placeSpot([...world, plotNode('pp', 'plotpoint', 'inn', 'The fire')], 'pp', 'interior')).toBe('inn')
+    // Nothing of Setting open: from the world (the first place at the top) down.
+    expect(placeSpot(world, 'mara', 'local')).toBe('aster')
+    expect(placeSpot(world, null, 'planetary')).toBeNull()
+    // No level said: the place that is open, or the world.
+    expect(placeSpot(world, 'bren')).toBe('bren')
+    expect(placeSpot(world, null)).toBe('aster')
+    expect(placeSpot(PLOT.filter(n => n.kind !== 'place'), null, 'local')).toBeNull()
   })
 
   it('does not put an entry on a node of the admin\u2019s that takes none', () => {
@@ -72,6 +99,10 @@ describe('an entry made in one step', () => {
     expect(await makeEntry(w as never, 'plotline', 'The second ledger')).toBe('new-2')
     expect(await makeEntry(w as never, 'place', 'The salt quay', 'brenford')).toBe('new-3')
     expect(made).toEqual([['character', 'clerks', 'Joss Venn'], ['plotline', 'mine', 'The second ledger'], ['place', 'brenford', 'The salt quay']])
+    // A place made at a level goes where that level says; one put somewhere by the tree's own plus stays there.
+    expect(await makeEntry(w as never, 'place', 'Saltmarsh', 'brenford', undefined, 'local')).toBe('new-4')
+    expect(await makeEntry(w as never, 'place', 'The cellar', 'mara', 'brenford', 'interior')).toBe('new-5')
+    expect(w.addPlace.mock.calls.slice(1)).toEqual([[null, 'Saltmarsh', 'local'], ['brenford', 'The cellar', 'interior']])
   })
 
   it('makes a category to hold it when its element has none', async () => {

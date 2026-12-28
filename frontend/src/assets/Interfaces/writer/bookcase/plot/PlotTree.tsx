@@ -9,7 +9,7 @@ import { linksOf } from '../../plotLinks'
 import { mayAdd } from '../../plotParts'
 import { compareByTitle, nodeLabel, plotlinesUnder, shownKeywords } from '../../plotTree'
 import { thumbPath, useOutlines } from '../../maps/placeOutlines'
-import { isLine as takesLines, placeLevelName, settingPlaces } from '../../settingLevels'
+import { isLine as takesLines, placeLevelName, placeLevelSays, settingPlaces } from '../../settingLevels'
 import { useStoredState } from '../../storage'
 import TimelineRows from '../../timeline/TimelineRows'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
@@ -230,7 +230,7 @@ export default function PlotTree({ w, ix, here, flagged, onPick, onPoint, desk }
         {chevron(node.id, label, kids.length > 0)}
         <div className="bkGrow">
           <button type="button" className="bkPName" aria-current={node.id === focused || undefined} title={isPoint ? valueHeader(node, byId).field : undefined} onClick={() => onPick(node.id)}>{label}</button>
-          {node.kind === 'place' && <span className="bkPLevel">{placeLevelName(node)}</span>}
+          {node.kind === 'place' && <span className="bkPLevel" title={placeLevelSays(node)}>{placeLevelName(node)}</span>}
           {node.kind === 'place' && <PlaceGlance node={node} outline={node.mapId ? outlines.ofPlace.get(node.mapId) : undefined} places={placesIn(children, node.id).length} set={setAt.get(node.id)?.length ?? 0} />}
           {flagged.has(node.id) && <span className="bkPFlag" role="img" aria-label="Has a revision flag" title="Has a revision flag"><FlagIcon size={12} /></span>}
           {descs && text.body.trim() !== '' && <p className="bkPSub">{text.body}</p>}

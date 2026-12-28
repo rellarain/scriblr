@@ -1,5 +1,5 @@
 import type { MapLevel, PlotNode, ProjectSettings } from '../../../api/types'
-import { MAP_LEVELS, levelName } from './maps/mapLevels'
+import { MAP_LEVELS, levelDef, levelName } from './maps/mapLevels'
 
 // Setting as a tree of places (ST3, docs/requirements/setting-timeline-v1.md): the Setting element holds places (PlotNode kind 'place'), each at a
 // map level (dimensional down to interior) with a map of its own; a place's parent is a shallower place, or none for a top one (under the
@@ -19,6 +19,25 @@ export const SETTING_LEVEL_HUES: Record<MapLevel, number> = {
 export const settingLevelHue = (settings: Pick<ProjectSettings, 'settingLevelHues'> | null | undefined, level: MapLevel): number =>
   settings?.settingLevelHues?.[level] ?? SETTING_LEVEL_HUES[level]
 
+// R0 FX3, from the world down (docs/requirements/characters-maps-items.md). A new project starts with five levels (the backend's
+// NEW_PROJECT_SETTING_LEVELS): a world, a region, a town, a building and a room; the other five are switched on at the Setting element.
+export const NEW_PROJECT_LEVELS: MapLevel[] = ['planetary', 'regional', 'local', 'architectural', 'interior']
+
+// A level in a plain word, for where a place is made and on its card (the level's own name and what it holds are in the title beside it).
+export const LEVEL_PLAIN: Record<MapLevel, string> = {
+  dimensional: 'Universe', intergalactic: 'Star cluster', galactic: 'Star system', planetary: 'World', continental: 'Continent',
+  national: 'Nation', regional: 'Region', local: 'Town', architectural: 'Building', interior: 'Room',
+}
+export const levelPlain = (level: MapLevel | null | undefined): string => LEVEL_PLAIN[level ?? 'local']
+export const levelSays = (level: MapLevel): string => `${levelName(level)}: ${levelDef(level).holds.toLowerCase()}`
+
+// The level a project's world is at: a planet when that level is in use, else the largest level in use.
+export const worldLevel = (inUse: MapLevel[]): MapLevel => (inUse.includes('planetary') ? 'planetary' : inUse[0] ?? 'planetary')
+
+// A project's world: its first place at the top of Setting. A place made with nothing chosen goes inside it.
+export const worldOf = (nodes: readonly PlotNode[]): PlotNode | undefined =>
+  nodes.filter(n => n.kind === 'place' && !n.parentId).sort((a, b) => a.order - b.order)[0]
+
 // The levels in use in a project, largest first (none set: every level).
 export function levelsInUse(settings: Pick<ProjectSettings, 'settingLevels'> | null | undefined): MapLevel[] {
   const chosen = new Set(settings?.settingLevels ?? [])
@@ -35,15 +54,19 @@ export function levelsUnder(parent: PlotNode | null | undefined, inUse: MapLevel
   return deeper.length ? deeper : MAP_LEVELS.slice(at + 1)
 }
 
-// The level a new place starts at under `parent`: the next one down that is in use.
-export const firstLevelUnder = (parent: PlotNode | null | undefined, inUse: MapLevel[]): MapLevel => levelsUnder(parent, inUse)[0] ?? 'interior'
+// The level a new place starts at under `parent`: the next one down that is in use. At the top of Setting it is a world (not the largest level
+// there is: with every level in use that made a town a map of stars, R0 FX3).
+export const firstLevelUnder = (parent: PlotNode | null | undefined, inUse: MapLevel[]): MapLevel =>
+  (!parent || parent.kind !== 'place' ? worldLevel(inUse) : levelsUnder(parent, inUse)[0] ?? 'interior')
 
 // The levels the places of a plot are at (a level with a place stays in use).
 export const levelsHeld = (nodes: readonly PlotNode[]): Set<MapLevel> =>
   new Set(nodes.filter(n => n.kind === 'place' && n.level).map(n => n.level as MapLevel))
 
-// A place's level, as shown beside it.
-export const placeLevelName = (n: PlotNode): string => levelName(n.level ?? 'local')
+// A place's level, as shown beside it: in its plain word (R0 FX3), as on the line a place is added in and on its card. The level's own name
+// (Planetary, Local) is what the map editor and the Setting element's levels say; `placeLevelSays` gives it for a title.
+export const placeLevelName = (n: PlotNode): string => levelPlain(n.level)
+export const placeLevelSays = (n: PlotNode): string => levelSays(n.level ?? 'local')
 
 // The places of a plot, and the ones under a place (or at the top).
 export const settingPlaces = (nodes: readonly PlotNode[]): PlotNode[] => nodes.filter(n => n.kind === 'place')

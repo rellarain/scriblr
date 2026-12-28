@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PlotElement, PlotNode, PlotNodeKind } from '../../../../../api/types'
+import type { MapLevel, PlotElement, PlotNode, PlotNodeKind } from '../../../../../api/types'
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon, PlusIcon, SearchIcon, TreeIcon } from '../../../../icons'
 import { PresetPicker } from '../../PresetPicker'
 import { ELEMENT_LABEL, elementOf, elementOfCategory } from '../../plotElements'
@@ -7,7 +7,7 @@ import { usePlotKeys, usePlotLinks, usePlotUi } from '../../plotEditing'
 import { mayAdd } from '../../plotParts'
 import { nodeLabel } from '../../plotTree'
 import { useOutlines } from '../../maps/placeOutlines'
-import { isLine as takesLines, settingPlaces } from '../../settingLevels'
+import { firstLevelUnder, isLine as takesLines, levelsInUse, levelsUnder, settingPlaces } from '../../settingLevels'
 import { useStoredState } from '../../storage'
 import { useRevisionFlags } from '../../useRevisionFlags'
 import type { WriterWorkspace } from '../../useWriterWorkspace'
@@ -18,7 +18,8 @@ import PlotTree, { FOLD_LEVELS, PLOT_VIEW, foldable, type PlotShown, type TreeDe
 import SettingLevels from '../../bookcase/settings/SettingLevels'
 import { useDeskSide } from '../Desk'
 import MenuButton, { MenuRoot, type MenuItem } from '../draft/DeskMenu'
-import { ENTRY_ELEMENT, ENTRY_NAME, UNSORTED, addPoint, makeEntry, spotFor, type EntryKind } from './addEntry'
+import { ENTRY_ELEMENT, ENTRY_NAME, UNSORTED, addPoint, makeEntry, placeSpot, spotFor, type EntryKind } from './addEntry'
+import LevelChips from './LevelChips'
 import PlotHere from './PlotHere'
 import KnowsList from './KnowsList'
 import ShortCard from './ShortCard'
@@ -136,13 +137,27 @@ export default function PlotTab({ w, tickNode = null, onLine }: {
   const [said, setSaid] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const nameBox = useRef<HTMLInputElement>(null)
-  const ask = (next: Adding) => { setAdding(next); setName(''); setSaid(null); setTimeout(() => nameBox.current?.focus(), 0) }
+  const ask = (next: Adding) => { setAdding(next); setName(''); setSaid(null); setLevelPick(null); setTimeout(() => nameBox.current?.focus(), 0) }
   const group = (n: PlotNode | undefined) => n && (n.kind === 'category' || n.kind === 'subcategory' || n.kind === 'cluster')
   const line = node && takesLines(node) ? node : undefined
+  // A new place (R0 FX3, from the world down): what it is, the next level down in use where it goes until another is pressed, and where that puts
+  // it (the tree's own plus on a place says where itself, and offers what can be inside that place).
+  const [levelPick, setLevelPick] = useState<MapLevel | null>(null)
+  const newPlace = (() => {
+    if (adding?.kind !== 'place') return null
+    const inUse = levelsInUse(w.activeProject?.settings)
+    const said = adding.parentId !== undefined
+    const open = said ? (adding.parentId ? byId.get(adding.parentId) : undefined) : (() => { const id = placeSpot(w.plotNodes, node?.id ?? null); return id ? byId.get(id) : undefined })()
+    const levels = said ? levelsUnder(open, inUse) : inUse
+    const level = levelPick && levels.includes(levelPick) ? levelPick : firstLevelUnder(open, inUse)
+    const parentId = said ? adding.parentId ?? null : placeSpot(w.plotNodes, node?.id ?? null, level)
+    return { levels, level, parentId }
+  })()
   // Where what is being added will go, in words.
   const whereOf = (a: Adding): string => {
     if (a.kind === 'plotpoint') return line ? nodeLabel(line) : ''
     if (a.kind === 'category') return a.element && a.element !== 'custom' ? ELEMENT_LABEL[a.element] : 'your own plots'
+    if (a.kind === 'place' && newPlace) return newPlace.parentId ? nodeLabel(byId.get(newPlace.parentId) ?? { title: '', kind: 'group' }) : 'Setting'
     if (a.parentId !== undefined) return a.parentId ? nodeLabel(byId.get(a.parentId) ?? { title: '', kind: 'group' }) : 'Setting'
     if (a.kind === 'subcategory' || a.kind === 'cluster') return ''
     const spot = spotFor(w.plotNodes, a.kind, node?.id ?? null)
@@ -159,6 +174,7 @@ export default function PlotTab({ w, tickNode = null, onLine }: {
       else if (a.kind === 'category') {
         if (a.element && a.element !== 'custom') { id = w.addElementCategory(a.element); w.updatePlotNodeField(id, 'title', title) } else id = w.addPlotNode(null, 'category', title)
       } else if (a.kind === 'subcategory' || a.kind === 'cluster') id = a.parentId ? w.addPlotNode(a.parentId, a.kind, title) : null
+      else if (a.kind === 'place' && newPlace) id = await makeEntry(w, 'place', title, node?.id ?? null, newPlace.parentId, newPlace.level)
       else id = await makeEntry(w, a.kind, title, node?.id ?? null, a.parentId)
       if (!id) { setSaid('It could not be made. Try again.'); return }
       setName('')
@@ -242,6 +258,7 @@ export default function PlotTab({ w, tickNode = null, onLine }: {
             <button type="submit" className="bkBtn bkBtn--main" disabled={!name.trim() || busy}>Add</button>
             <button type="button" className="bkIcon" aria-label="Close" title="Close (Escape)" onClick={() => setAdding(null)}><CloseIcon size={14} /></button>
           </div>
+          {newPlace && newPlace.levels.length > 1 && <LevelChips levels={newPlace.levels} value={newPlace.level} label="What the new place is" onPick={setLevelPick} />}
           {said && <p className="bkSoft" role="status">{said}</p>}
         </form>
       )}

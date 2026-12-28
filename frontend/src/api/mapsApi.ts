@@ -20,6 +20,12 @@ export function putMap(projectId: string, doc: MapDoc): Promise<MapDoc> {
   return api.put<MapDoc>(`${base(projectId)}/${encodeURIComponent(doc.id)}`, doc)
 }
 
+// A place set at another level from its node (R0 FX3): a map with nothing on it starts over as a new map of that level, one with something on it
+// keeps what it has. The place follows its map when the plot is read or saved again.
+export function setMapLevel(projectId: string, mapId: string, level: MapLevel): Promise<MapDoc> {
+  return api.put<MapDoc>(`${base(projectId)}/${encodeURIComponent(mapId)}/level`, { level })
+}
+
 // Deleting a map moves the maps inside it up to its parent.
 export function deleteMap(projectId: string, mapId: string): Promise<void> {
   return api.delete<void>(`${base(projectId)}/${encodeURIComponent(mapId)}`)

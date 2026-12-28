@@ -10,13 +10,14 @@ const ada = (): CharacterDoc => ({ ...newCharacter('chr_a', { name: 'Ada' }, 0) 
 
 async function open(doc: CharacterDoc = ada()) {
   const backend = charactersBackend([doc])
-  render(<CharactersConsole projectId="p1" />)
+  render(<CharactersConsole projectId="p1" initialSection="appearance" />)
   const user = userEvent.setup()
   await screen.findByRole('textbox', { name: 'In a paragraph' })
   return { backend, user }
 }
 type Backend = ReturnType<typeof charactersBackend>
-const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT')
+// (What the console remembers for the writer, its section and its tab, is saved to the settings: those are not saves of a character.)
+const puts = (b: Backend) => b.fetch.mock.calls.filter(c => (c[1] as RequestInit | undefined)?.method === 'PUT' && !String(c[0]).includes('/user-settings/'))
 const lastPut = (b: Backend) => JSON.parse((puts(b).at(-1)![1] as RequestInit).body as string) as CharacterDoc
 const field = (name: string) => screen.getByRole('textbox', { name })
 
@@ -81,7 +82,7 @@ describe('the Appearance section', () => {
     const b = { ...newCharacter('chr_b', { name: 'Bram' }, 1) }
     b.profile = { ...b.profile, hair: 'Black, braided' }
     const backend = charactersBackend([a, b])
-    render(<CharactersConsole projectId="p1" />)
+    render(<CharactersConsole projectId="p1" initialSection="appearance" />)
     const user = userEvent.setup()
     await screen.findByRole('textbox', { name: 'In a paragraph' })
     await user.click(screen.getByRole('button', { name: 'The cast' }))

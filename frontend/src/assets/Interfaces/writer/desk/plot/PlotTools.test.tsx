@@ -246,7 +246,7 @@ describe('a place\u2019s map (ST4)', () => {
 
   it('opens a place\u2019s map to be read, with its level and size, and the tree says what is in each place at a glance', async () => {
     await openPlaces()
-    expect(pane().getByText('Continental \u00b7 40 \u00d7 30 squares of 2 km')).toBeTruthy()
+    expect(pane().getByText('Continent \u00b7 40 \u00d7 30 squares of 2 km')).toBeTruthy()
     expect(pane().getByRole('button', { name: /Scrollable/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(row('kesh')!).getByText('1 place, 1 set here')).toBeTruthy()
     expect(within(row('vale')!).getByText('1 set here')).toBeTruthy()
@@ -278,6 +278,19 @@ describe('a place\u2019s map (ST4)', () => {
     expect(screen.getByLabelText('Search the plot')).toBeTruthy()
   })
 
+  it('goes wide by itself for Editable and back as it was when the map is read again, and wide by the button stays (R0 FX4)', async () => {
+    const user = await openPlaces()
+    await user.click(pane().getByRole('button', { name: /Editable/ }))
+    expect(screen.queryByLabelText('Search the plot')).toBeNull()
+    await user.click(pane().getByRole('button', { name: /Scrollable/ }))
+    expect(screen.getByLabelText('Search the plot')).toBeTruthy()
+    // Wide by the writer's own press: reading the map again leaves it wide.
+    await user.click(pane().getByRole('button', { name: 'Go wide: fold the tree to a strip' }))
+    await user.click(pane().getByRole('button', { name: /Editable/ }))
+    await user.click(pane().getByRole('button', { name: /Scrollable/ }))
+    expect(screen.queryByLabelText('Search the plot')).toBeNull()
+  })
+
   it('opens the map\u2019s details in a drawer over it, and closes it', async () => {
     const user = await openPlaces()
     await user.click(pane().getByRole('button', { name: 'Details of Kesh' }))
@@ -305,7 +318,7 @@ describe('a place\u2019s map (ST4)', () => {
     const view = fitView(40, 30, 800, 520)
     act(() => { fireEvent(canvas, pointerEvent('pointermove', { clientX: view.x + 6 * view.zoom, clientY: view.y + 6 * view.zoom })) })
     const pop = await screen.findByRole('dialog', { name: 'Tarrow Vale' })
-    expect(within(pop).getByText('Regional place')).toBeTruthy()
+    expect(within(pop).getByText('Region')).toBeTruthy()
     expect(within(pop).getByText('mill')).toBeTruthy()
     await waitFor(() => expect(within(pop).getByText(/The millstone/)).toBeTruthy())
     expect(within(pop).getByText('1 set here')).toBeTruthy()
