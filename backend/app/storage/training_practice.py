@@ -46,10 +46,13 @@ def _inside(nodes: Iterable[_Node], title: str) -> Optional[set[str]]:
     return out
 
 
-def _filled(doc: Any, field: str) -> bool:
+def _filled(doc: Any, field: str, texts: Optional[dict[str, str]] = None) -> bool:
     """Whether a character, map or item has a field filled: one of its own (a character's profile, by name: Goal, Fear) or one the author added
-    (a character's custom field, by its label)."""
+    (a character's custom field, by its label). `texts` (R3) is what a character's sheet says in words (character_rules.sheet_texts), where the
+    profile's texts are kept now."""
     key = re.sub(r"\s+", "", field).lower()
+    if texts and (texts.get(key, "").strip() or texts.get(f"field:{_norm(field)}", "").strip()):
+        return True
     profile = getattr(doc, "profile", None)
     for holder in (profile, doc):
         if holder is None:
@@ -95,6 +98,10 @@ def count_in_project(pf: ProjectFile, check: PracticeCheck) -> int:
         return 0
     if check.area == "world":
         docs: Iterable[Any] = {"character": pf.characters, "map": pf.maps, "item": pf.items}.get(check.what, {}).values()
+        if check.what == "character":
+            from .character_rules import sheet_texts
+
+            return sum(1 for d in docs if all(_filled(d, f, sheet_texts(pf.plot.nodes, d.id)) for f in check.fields))
         return sum(1 for d in docs if all(_filled(d, f) for f in check.fields))
     return 0
 

@@ -82,7 +82,10 @@ def sync_element_nodes(nodes: Iterable[PlotNode], admin: Optional[dict[str, Pres
         fix = {"kind": "element", "parentId": None, "order": order, "title": ELEMENT_LABELS[element], "element": element,
                "hue": None, "hueRange": None, "links": [], "flag": None, "locked": False, "writerAdds": []}
         if element == "custom" or admin is not None:
-            fix.update(_admin_parts(n, (admin or {}).get(element) if element != "custom" else None, used))
+            fix.update(_admin_parts(n, (admin or {}).get(element) if element != "custom" else None, used, _builtin(element)))
+        elif element == "character":
+            # (R3) The catalog could not be read: the admin's parts stay as they are, and the built-in areas are still there, first.
+            fix.update(_with_builtin(n))
         patch = {k: v for k, v in fix.items() if getattr(n, k) != v}
         if patch:
             changed = True
@@ -112,12 +115,41 @@ def _answered_fields(nodes: list[PlotNode]) -> set[str]:
     return used
 
 
-def _admin_parts(node: PlotNode, card: Optional[PresetContent], used: set[str]) -> dict:
+def _builtin(element: str) -> tuple[list[PlotCustomFieldDef], list[PlotFieldSet]]:
+    """The fields and fieldsets an element has of the app's own (R3): a character's areas. They come first, locked."""
+    if element != "character":
+        return [], []
+    from .character_areas import builtin_parts
+
+    return builtin_parts()
+
+
+def _with_builtin(node: PlotNode) -> dict:
+    """The Character element's fields and fieldsets with the built-in areas first and everything else it holds after them, as it is."""
+    defs, sets = _builtin("character")
+    own = {d.id for d in defs}
+    own_sets = {s.id for s in sets}
+    rest_sets = [s for s in node.customFieldSets if s.id not in own_sets][:max(0, PLOT_MAX_FIELDSETS - len(sets))]
+    known = own_sets | {s.id for s in rest_sets}
+    rest = [d if d.setId is None or d.setId in known else d.model_copy(update={"setId": None}) for d in node.customFieldDefs if d.id not in own]
+    return {"customFieldDefs": defs + rest, "customFieldSets": sets + rest_sets}
+
+
+def _admin_parts(node: PlotNode, card: Optional[PresetContent], used: set[str],
+                 builtin: tuple[list[PlotCustomFieldDef], list[PlotFieldSet]] = ([], [])) -> dict:
     """What an element node's admin parts should be (PE3): the card's description, keywords, and fields and fieldsets (locked, first), then the
-    writer's own. A locked field the card no longer has stays, unlocked, when something answers it; otherwise it goes."""
+    writer's own. A locked field the card no longer has stays, unlocked, when something answers it; otherwise it goes. `builtin` (R3) is the
+    element's own fields and fieldsets, before the card's: a field of the card with a built-in one's id (the same name) is that one."""
     defs, sets = _fields(node.id, card) if card else ([], [])
-    defs = [d.model_copy(update={"locked": True}) for d in defs]
-    sets = [s.model_copy(update={"locked": True}) for s in sets]
+    b_defs, b_sets = builtin
+    taken_defs = {d.id for d in b_defs}
+    taken_sets = {s.id for s in b_sets}
+    # (A set of the card named as a built-in one is that set: its other fields are listed in it.)
+    sets = [s for s in sets if s.id not in taken_sets][:max(0, PLOT_MAX_FIELDSETS - len(b_sets))]
+    card_sets = taken_sets | {s.id for s in sets}
+    defs = [d if d.setId is None or d.setId in card_sets else d.model_copy(update={"setId": None}) for d in defs if d.id not in taken_defs]
+    defs = list(b_defs) + [d.model_copy(update={"locked": True}) for d in defs]
+    sets = list(b_sets) + [s.model_copy(update={"locked": True}) for s in sets]
     admin_defs = {d.id for d in defs}
     admin_sets = {s.id for s in sets}
     own_defs: list[PlotCustomFieldDef] = []

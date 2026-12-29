@@ -83,6 +83,7 @@ export function RelationshipsSection({ projectId, c, doc, points }: { projectId:
                   <button type="button" className="charIconBtn" aria-label={`Remove the relationship with ${nameOf(r.targetId)}`} title="Remove this relationship" onClick={() => edit(d => ({ ...d, relationships: d.relationships.filter(x => x.id !== r.id) }), 'relationships')}><TrashIcon size={16} /></button>
                 </div>
                 <TextField label={`What ${nameOf(r.targetId)} is to ${doc.name}`} value={r.label} max={60} onChange={v => setRel(r.id, { label: v })} />
+                <TextField label={`What ${doc.name} is to ${nameOf(r.targetId)}`} value={r.back ?? ''} max={60} onChange={v => setRel(r.id, { back: v })} />
                 <TextField label={`About the relationship with ${nameOf(r.targetId)}`} value={r.description} multiline rows={2} max={1000} onChange={v => setRel(r.id, { description: v })} />
                 {at !== '' && (now.label !== r.label || now.note !== r.description) && <p className="charHint">At this point: {now.label || '(no label)'}{now.note ? ` — ${now.note}` : ''}</p>}
                 <button type="button" className="charChip" aria-expanded={shown === r.id} onClick={() => setShown(shown === r.id ? null : r.id)}>Changes over the story ({r.changes.length})</button>

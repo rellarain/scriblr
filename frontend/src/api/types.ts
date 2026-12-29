@@ -157,7 +157,11 @@ export type PlotFieldKind = 'points' | 'multi' | 'dropdown' | 'text' | 'time'
 export interface PlotFieldOption { id: string; label: string }
 // A field a node defines. `setId` is the fieldset (a PlotFieldSet of the same node) it is listed under; absent or null = a loose field.
 // `locked`: the admin's, on an element (PE3): shown, never changed by the writer.
-export interface PlotCustomFieldDef { id: string; name: string; setId?: string | null; kind?: PlotFieldKind | null; options?: PlotFieldOption[]; locked?: boolean; many?: boolean }
+// `shows` (R3, on the Character element's built-in fields): the part of a look this area is (lib/sheet/areas.ts); none = an area of words.
+export interface PlotCustomFieldDef { id: string; name: string; setId?: string | null; kind?: PlotFieldKind | null; options?: PlotFieldOption[]; locked?: boolean; many?: boolean; shows?: string | null }
+// What a plotpoint of a character's sheet says of itself (R3): the form it belongs to ('' = the first), whether it follows the look (its title and body are written
+// from what was picked), the parts of its area the story states (none = every part), a lock by hand, and how long it holds when not as its area does.
+export interface PlotTrait { form: string; made?: boolean; stated?: string[] | null; lock?: boolean; holds?: 'on' | 'here' | null }
 // A named group of the fields a node defines (on a category, subcategory, cluster or plotline); it shows on every plotline under the node as its fields do.
 export interface PlotFieldSet { id: string; name: string; locked?: boolean }
 export interface PlotNode {
@@ -219,6 +223,8 @@ export interface PlotNode {
   mapId?: string | null
   // Place only: the map level it is at.
   level?: MapLevel | null
+  // On a plotpoint of a character's sheet (R3).
+  trait?: PlotTrait | null
 }
 export type Awareness = 'front' | 'back' | 'mid' | 'off'
 // One place a plotpoint is put in the outline: a chapter, or an act, a scene or a moment where that is its lowest level in use. A plotpoint can have many (at most one to a target), each standing alone. `awareness` is set only on a moment.
@@ -349,6 +355,8 @@ export interface ProjectSettings {
   settingLevelHues?: Partial<Record<MapLevel, number>>
   // The desk (D1): the structure guide laid over each of the project's books (lib/desk/guides.ts); none = no guide.
   guideId?: string | null
+  // R3: the areas of a character this project does not use (ids of the Character element's fieldsets and fields).
+  characterAreasOff?: string[]
 }
 
 // The desk's own memory of a project (backend DeskState; D1), so that it opens where the writing stopped: the node whose text the cursor was in
@@ -931,10 +939,20 @@ export type RelationshipKind = 'family' | 'friend' | 'ally' | 'rival' | 'enemy' 
 export type FamilyRole = 'parent' | 'child' | 'spouse' | 'sibling'
 // How a relationship changes at a point of the story (`at` is an outline chapter or scene).
 export interface RelationshipChange { id: string; at: string; label: string; note: string; time?: TimeMoment | null }
-export interface CharacterRelationship { id: string; targetId: string; kind: RelationshipKind; family: FamilyRole | null; label: string; description: string; changes: RelationshipChange[] }
+// R3: a relationship is kept on both characters. `label` is what the other is to this one, `back` what this one is to the other (the other's `label`), and `pair` the id
+// the two records share (the backend keeps the other end in step when one is saved).
+export interface CharacterRelationship { id: string; targetId: string; kind: RelationshipKind; family: FamilyRole | null; label: string; description: string; changes: RelationshipChange[]; back?: string; pair?: string }
 // What is true of the character from a point of the story until the next state.
+// One area's part of a look (R3, lib/sheet/areas.ts): only the keys its area has.
+export interface LookChange {
+  parts?: Partial<Record<CreatorCategory, string[]>>; colours?: Partial<Record<CreatorSlot, string | null>>; partColours?: Record<string, string>
+  body?: Partial<CreatorBodySliders>; pose?: string; expression?: string; emotion?: CreatorLookEmotion | null
+}
+// A form of the character (R3; a state before it): its `name`, whether it stands `outside` the story, and its `changes` by area. Its look is the first form's (the
+// character's own look) with the changes of the forms before it and its own (lib/sheet/forms.ts). One from before may still hold a whole copy (`creatorLook`).
 export interface CharacterState {
   id: string; at: string; storyTime: string; mood: string; goal: string; where: string; note: string; inventory: string[]
+  name?: string; outside?: boolean; changes?: Record<string, LookChange>
   // ST10: at a moment instead of its point (`at` '' then).
   time?: TimeMoment | null
   // The oldest look captured with the state (no longer shown), and an older captured portrait (read as the look it becomes).
@@ -954,6 +972,8 @@ export interface CharacterDoc {
   profile: CharacterProfile; possessions: CharacterPossession[]; relationships: CharacterRelationship[]; states: CharacterState[]; arc: ArcStage[]; events: LifeEvent[]
   // The chapters and scenes of the outline the character is tagged on.
   appearances: string[]
+  // (R3) When they were born: their age at a point of the story is worked out from it.
+  born?: TimeMoment | null
   // What readers may see of the character (absent = nothing).
   reader?: ReaderShare
 }

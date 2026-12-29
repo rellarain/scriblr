@@ -28,6 +28,9 @@ export function useCharacterLibrary(): CharacterLibrary | null {
   return current
 }
 
+// The library as it is now, for what is not drawn (a new character's first roll): null until it has come.
+export const characterLibraryNow = (): CharacterLibrary | null => library
+
 // Read it again (after the admin publishes): what is drawn keeps the library it has until the new one comes.
 export function reloadCharacterLibrary(): Promise<void> {
   return load()

@@ -80,5 +80,12 @@ export function seedCharacters(): CharacterDoc[] {
   ada.possessions = [{ id: 'p1', name: 'Brass sextant', description: 'Her mother’s.' }]
   ada.arc = [{ id: 'a1', name: 'Denial', note: 'Insists the coast is safe.', at: null }]
   ada.events = [{ id: 'e1', when: 'Year 1', title: 'Born in Port Veyra', note: '' }]
+  // (R3) Her later forms, each with what it changes: at sea (no coat, her hair tied), after the wreck (a scar, a made left arm), and one outside the story.
+  const form = { storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: null, creatorLook: null }
+  ada.states = [
+    { ...form, id: 's1', at: 'c2', name: 'At sea', where: 'Aboard the Heron', changes: { outerwear: { parts: { outer: [] }, partColours: {} }, hairstyle: { parts: { hair: ['hair.lowpony'] } } } },
+    { ...form, id: 's2', at: 'c4', name: 'After the wreck', mood: 'Hollow', changes: { marks: { parts: { marks: ['marks.scar'] } }, limbs: { body: { limbs: { armL: { at: 'below', device: 'mechanical', colour: '#8f979e' } } } }, top: { parts: { top: ['top.tank'] }, partColours: { 'top.tank': '#c9c3b4' } } } },
+    { ...form, id: 's3', at: '', outside: true, name: 'Ten years on', changes: { age: { body: { age: 'middle' } }, 'hair-colour': { colours: { hair: '#8d8f93' } } } },
+  ]
   return [ada, bram]
 }

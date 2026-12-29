@@ -79,14 +79,18 @@ describe('the outline\'s ends of a link (M5)', () => {
 })
 
 describe('the links of a character', () => {
+  // The links are in the Story area of a form of the character's sheet: the first form opened from the lineup, then Story in the list beside its figure.
+  async function toStory(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Open At the start' }))
+    await user.click(await screen.findByRole('button', { name: 'Story' }))
+  }
   async function openStory(links: WorldLink[] = []) {
     const backend = charactersBackend([ada(), bram()])
     const api = withLinks(backend.fetch, links)
     const onOpenPlot = vi.fn()
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" initialSection="appearance" plotNodes={PLOT} onOpenPlot={onOpenPlot} />)
-    await screen.findByRole('textbox', { name: 'In a paragraph' })
-    await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'Story' }))
+    render(<CharactersConsole projectId="p1" plotNodes={PLOT} onOpenPlot={onOpenPlot} />)
+    await toStory(user)
     return { api, user, onOpenPlot, group: within(await screen.findByRole('group', { name: 'Linked to' })) }
   }
 
@@ -123,9 +127,8 @@ describe('the links of a character', () => {
     const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (init?.method === 'POST' && String(url).includes('world-links') ? { ok: false, status: 422, statusText: 'x', json: async () => ({ detail: 'no' }), text: async () => '{}' } : inner(url, init))))
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" initialSection="appearance" plotNodes={PLOT} />)
-    await screen.findByRole('textbox', { name: 'In a paragraph' })
-    await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'Story' }))
+    render(<CharactersConsole projectId="p1" plotNodes={PLOT} />)
+    await toStory(user)
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Link to' }), 'plot:line1')
     expect(await screen.findByText('That link could not be saved.')).toBeInTheDocument()
   })
@@ -134,8 +137,9 @@ describe('the links of a character', () => {
     const backend = charactersBackend([ada(), bram()])
     withLinks(backend.fetch)
     requestOpen('char', 'chr_b')
-    render(<CharactersConsole projectId="p1" initialSection="appearance" />)
+    render(<CharactersConsole projectId="p1" />)
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name of the character' })).toHaveValue('Bram'))
+    expect(within(screen.getByRole('navigation', { name: 'Cast' })).getByRole('button', { name: 'Open Bram' })).toHaveAttribute('aria-current', 'true')
   })
 })
 

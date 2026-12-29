@@ -56,6 +56,8 @@ class UpdateProjectRequest(BaseModel):
     settingLevelHues: Optional[dict[str, int]] = None
     # The desk: the structure guide laid over the project's books (empty: none).
     guideId: Optional[str] = Field(default=None, max_length=80)
+    # (R3) The areas of a character this project does not use (ids of the Character element's fieldsets and fields); the whole list.
+    characterAreasOff: Optional[list[str]] = Field(default=None, max_length=200)
 
     @field_validator("hueRange")
     @classmethod

@@ -220,7 +220,7 @@ function Edit({ w, ix, node, ui, thing, onPick }: { w: WriterWorkspace; ix: Outl
       {!node.locked && !isElement && !thing && (
         <label className="bkField"><span>Title</span><input data-kf="" value={node.title} maxLength={200} placeholder={`${node.kind[0].toUpperCase()}${node.kind.slice(1)} title`} onChange={e => w.updatePlotNodeField(node.id, 'title', e.target.value)} /></label>
       )}
-      {thing && !isElement && <p className="bkSoft">{node.characterId ? 'Named in the character\u2019s Appearance.' : node.mapId || isPlace ? 'Named on its map.' : 'Named with the item.'}</p>}
+      {thing && !isElement && <p className="bkSoft">{node.characterId ? 'Named on the character\u2019s sheet.' : node.mapId || isPlace ? 'Named on its map.' : 'Named with the item.'}</p>}
       {(node.kind === 'category' || node.kind === 'subcategory' || node.kind === 'cluster' || isPlace) && <HueField w={w} node={node} />}
       {node.locked ? node.body.trim() !== '' && <p className="bkSerif">{node.body}</p> : (
         <>

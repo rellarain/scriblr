@@ -245,9 +245,24 @@ def test_the_sync_of_the_element_nodes_is_steady_and_mends_a_wrong_kind() -> Non
 CHARACTER_CARD = {
     "description": "Everyone the story follows.",
     "keywords": ["cast", "people"],
-    "fields": [{"name": "Role", "kind": "dropdown", "options": ["Protagonist", "Foil"]}, "Want"],
-    "fieldsets": [{"name": "Voice", "fields": ["Speech"]}],
+    "fields": [{"name": "Rank", "kind": "dropdown", "options": ["Protagonist", "Foil"]}, "Want"],
+    "fieldsets": [{"name": "Tongue", "fields": ["Speech"]}],
 }
+
+
+def _card_fields(el: dict) -> list[dict]:
+    """The Character element's fields without the app's own areas (R3: built in, first; tests/test_character_rules.py)."""
+    from app.storage.character_areas import AREAS, field_id
+
+    built_in = {field_id(a.id) for a in AREAS}
+    return [f for f in el["customFieldDefs"] if f["id"] not in built_in]
+
+
+def _card_sets(el: dict) -> list[dict]:
+    from app.storage.character_areas import SETS, set_id
+
+    built_in = {set_id(s) for s, _ in SETS}
+    return [s for s in el["customFieldSets"] if s["id"] not in built_in]
 
 
 def _publish_card(client: TestClient, element: str, card: dict) -> None:
@@ -268,11 +283,13 @@ def test_a_published_elements_card_stands_locked_in_every_projects_element_besid
     el = _plot(client, pid)["el-character"]
     assert (el["adminBody"], el["adminKeywords"], el["body"], el["keywords"]) == (
         "Everyone the story follows.", ["cast", "people"], "The Ashbys first.", ["the Ashbys"])
-    assert [(f["id"], f["name"], f["locked"], f["setId"]) for f in el["customFieldDefs"]] == [
-        ("el-character-f-role", "Role", True, None), ("el-character-f-want", "Want", True, None),
-        ("el-character-f-speech", "Speech", True, "el-character-s-voice"), ("f-debts", "Debts owed", False, None)]
-    assert [o["label"] for o in el["customFieldDefs"][0]["options"]] == ["Protagonist", "Foil"]
-    assert [(s["id"], s["name"], s["locked"]) for s in el["customFieldSets"]] == [("el-character-s-voice", "Voice", True)]
+    assert [(f["id"], f["name"], f["locked"], f["setId"]) for f in _card_fields(el)] == [
+        ("el-character-f-rank", "Rank", True, None), ("el-character-f-want", "Want", True, None),
+        ("el-character-f-speech", "Speech", True, "el-character-s-tongue"), ("f-debts", "Debts owed", False, None)]
+    assert [o["label"] for o in _card_fields(el)[0]["options"]] == ["Protagonist", "Foil"]
+    assert [(s["id"], s["name"], s["locked"]) for s in _card_sets(el)] == [("el-character-s-tongue", "Tongue", True)]
+    # (R3) the app's own areas come before the card's, locked
+    assert el["customFieldDefs"][0]["id"] == "el-character-f-build" and el["customFieldSets"][0]["id"] == "el-character-s-body"
     # another element, and a project made after, have only what is theirs
     assert _plot(client, pid)["el-theme"]["adminBody"] is None
     later = client.post("/api/projects", json={"title": "Later"}).json()["projectId"]
@@ -286,14 +303,16 @@ def test_the_admins_parts_of_an_element_come_back_after_a_save_and_the_writers_s
     for n in tree["nodes"]:
         if n["id"] == "el-character":
             n["adminBody"], n["adminKeywords"] = "Changed by the writer", []
-            n["customFieldDefs"] = [{**f, "name": "Renamed"} for f in n["customFieldDefs"][1:]] + [{"id": "f-own", "name": "Mine", "locked": True}]
+            n["customFieldDefs"] = [{**f, "name": "Renamed"} for f in _card_fields(n)[1:]] + [{"id": "f-own", "name": "Mine", "locked": True}]
             n["customFieldSets"] = []
     saved = {n["id"]: n for n in client.put(f"/api/projects/{pid}/plot", json=tree).json()["nodes"]}
     el = saved["el-character"]
     assert (el["adminBody"], el["adminKeywords"]) == ("Everyone the story follows.", ["cast", "people"])
     # the admin's three are back as the admin has them; a field the writer marked locked (not one of the admin's, answered by nothing) goes
-    assert [f["name"] for f in el["customFieldDefs"]] == ["Role", "Want", "Speech"]
-    assert [s["name"] for s in el["customFieldSets"]] == ["Voice"]
+    assert [f["name"] for f in _card_fields(el)] == ["Rank", "Want", "Speech"]
+    assert [s["name"] for s in _card_sets(el)] == ["Tongue"]
+    # (R3) and the app's own areas, taken out by the writer's save, are back too
+    assert el["customFieldDefs"][0]["name"] == "Build" and el["customFieldSets"][0]["name"] == "Body"
 
 
 def test_an_unpublished_card_leaves_only_the_fields_something_answers_as_the_writers(client: TestClient) -> None:
@@ -309,8 +328,8 @@ def test_an_unpublished_card_leaves_only_the_fields_something_answers_as_the_wri
     assert client.post("/api/presets/elements/character/unpublish").status_code == 200
     el = _plot(client, pid)["el-character"]
     assert (el["adminBody"], el["adminKeywords"]) == (None, [])
-    assert [(f["name"], f["locked"], f["setId"]) for f in el["customFieldDefs"]] == [("Speech", False, "el-character-s-voice")]
-    assert [(s["name"], s["locked"]) for s in el["customFieldSets"]] == [("Voice", False)]
+    assert [(f["name"], f["locked"], f["setId"]) for f in _card_fields(el)] == [("Speech", False, "el-character-s-tongue")]
+    assert [(s["name"], s["locked"]) for s in _card_sets(el)] == [("Tongue", False)]
 
     # published again, Speech is the admin's once more, its answer still in it
     assert client.post("/api/presets/elements/character/publish").status_code == 200

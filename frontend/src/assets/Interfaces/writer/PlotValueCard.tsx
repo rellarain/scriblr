@@ -11,6 +11,7 @@ import type { WriterWorkspace } from './useWriterWorkspace'
 import { TimePicker } from './TimePicker'
 import { formatMoment } from '../../../lib/calendar'
 import { hasTime } from './timeSystem'
+import { PointBand, PointSheet } from './characters/sheet/PointSheet'
 
 // One value of a field, as a plotpoint card: a plain box with rounded corners, headed by two lines (PlotValueHead.tsx: the category, subcategory and
 // cluster at the top right, then the plotline, fieldset and field), then the title and the description, which is always there and grows with its
@@ -38,6 +39,8 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, 
   const definedOn = original?.parentId ? w.plotNodeById.get(original.parentId) : undefined
   const head = valueHeader(point, w.plotNodeById)
   const highlighted = w.highlightedPointId === point.id
+  // (R3) A plotpoint of a character's sheet: one written from the look is read, not typed (the look is changed in the character's editor).
+  const made = !isRef && !!point.trait?.made
 
   // A new value left without a title is discarded when focus leaves the card.
   function onBlur(e: React.FocusEvent<HTMLDivElement>) {
@@ -60,6 +63,7 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, 
         </span>
       )
     }
+    if (made) return null
     if (placed === 0) return <DeleteControl tone="dark" message="Delete value?" onConfirm={() => w.removePlotValue(point.id)} />
     return (
       <span className="wrPlotValueLock" title={`Placed ${placed === 1 ? 'once' : `${placed} times`}. Take its placements away to delete it.`}>
@@ -70,7 +74,7 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, 
 
   return (
     <div
-      className={`wrPlotValue${placed === 0 ? '' : ' wrPlotValue--assigned'}${dragging ? ' wrPlotValue--dragging' : ''}${highlighted ? ' wrPlotValue--highlight' : ''}${placeText(head) === '' ? ' wrPlotValue--noPlace' : ''}`}
+      className={`wrPlotValue${placed === 0 ? '' : ' wrPlotValue--assigned'}${dragging ? ' wrPlotValue--dragging' : ''}${highlighted ? ' wrPlotValue--highlight' : ''}${placeText(head) === '' ? ' wrPlotValue--noPlace' : ''}${point.trait ? ' wrPlotValue--sheet' : ''}`}
       data-knode={point.id} data-point={point.id} style={valueLook(point, w.plotNodeById, w.projectHue)} onBlur={onBlur}
     >
       <PlotValuePlace head={head} className="wrPlotValuePlace" />
@@ -89,6 +93,11 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, 
             <div className="wrPlotValueTitle">{original?.title || 'Untitled'}</div>
             {(original?.body ?? '').trim() !== '' && <div className="wrPlotValueText">{original?.body}</div>}
             {description}
+          </>
+        ) : made ? (
+          <>
+            <div className="wrPlotValueTitle">{point.title}</div>
+            {point.body.trim() !== '' && <div className="wrPlotValueText">{point.body}</div>}
           </>
         ) : (
           <>
@@ -109,10 +118,12 @@ export function PlotValueCard({ w, point, fieldName, drag, dragging, autoFocus, 
           : point.fieldId?.startsWith('scrap-') ? null
           : <TimePicker className="wrPlotValueTime" systems={w.activeProject?.settings.timeSystems ?? []} value={point.time} label={`Time of ${point.title.trim() || 'the plotpoint'}`} placeholder="+ Time" onChange={time => w.setPlotTime(point.id, { time })} />}
         {assign && <div className="wrPlotValueWhere">{assign.where}</div>}
+        {!isRef && point.trait && <PointSheet w={w} point={point} outlineById={outlineById} />}
       </div>
       {assign?.square}
       {!assign && placed > 0 && <span className="wrCount" title={`Placed ${placed === 1 ? 'once' : `${placed} times`}`} aria-label={`Placed ${placed === 1 ? 'once' : `${placed} times`}`}>×{placed}</span>}
       <div className="wrPlotValueIcon">{icon}</div>
+      {!isRef && point.trait && <PointBand point={point} outlineById={outlineById} />}
     </div>
   )
 }

@@ -1,10 +1,10 @@
-import type { CharacterDoc, CharacterLibrary, CharacterProfile, CharacterRelationship, CharacterState, CreatorLook, OutlineNode, RelationshipKind, TimeMoment } from '../../../../api/types'
+import type { CharacterDoc, CharacterProfile, CharacterRelationship, CharacterState, CreatorLook, OutlineNode, RelationshipKind, TimeMoment } from '../../../../api/types'
 import { hasMoment } from '../../../../lib/calendar'
 import { inTimeOrder, lastAt, pointIdOf, whenAt } from '../storyTime'
 import { CHARACTER_MAX_STATES } from '../../../../api/types'
 import { buildChildIndex } from '../outlineTree'
-import { lookOf, lookOfPortrait } from './creator/look'
-import { lookDiff } from './creator/words'
+import { lookOfPortrait } from './creator/look'
+import { addForm, editForm, lookAt } from './sheet/forms'
 
 // Pure helpers for the profile, the relationships and the story of a character: where in the book a state or a change sits, what is true at a point, how they look at a
 // point and how a look differs from the one before, and the family tree. The story points are the chapters and scenes of the outline, in book order.
@@ -77,36 +77,26 @@ export function stateLook(s: CharacterState): CreatorLook | null {
   return s.creatorLook ?? (s.portrait ? lookOfPortrait(s.portrait) : null)
 }
 
-// How the character looks at a point: the look of the last state at or before it that holds one (a look holds until the next), else their look from the start (`from` is
-// null). No point (an empty id): their look from the start.
+// How the character looks at a point (R3: the form they are in there, sheet/forms.ts): the first form's look with the changes of every form that begins at or before
+// the point (`from` is the last of them; null: the first form). No point (an empty id): their look from the start.
 export function lookAtPoint(doc: Pick<CharacterDoc, 'states' | 'creatorLook' | 'portrait'>, points: StoryPoint[], pointId: string): { look: CreatorLook; from: CharacterState | null } {
-  const from = pointId ? lastAt(points, doc.states, s => s, pointId, s => !!stateLook(s)) : null
-  return { look: (from && stateLook(from)) ?? lookOf(doc), from }
+  return lookAt(doc, points, pointId)
 }
 
 // A new state at a point (nothing in it yet).
 export const newState = (states: CharacterState[], at: string): CharacterState => ({
-  id: nextId(states, 's'), ...whenAt(at), storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: null, creatorLook: null,
+  id: nextId(states, 's'), ...whenAt(at), storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: null, creatorLook: null, name: '', outside: false, changes: {},
 })
 
-// Change the look at a point: from the start (no point), the character's own look; at a point, the look of the state there (the one whose look is shown, else the first
-// state at that point, else a new state, when there is room for one), starting from the look shown there. So a change at a point keeps it from that point on.
+// Change the look at a point: from the start (no point), the character's own look; at a point, the look of the form that begins there (a new one, when there is room
+// for one), which keeps only what differs from the form before it. So a change at a point keeps it from that point on.
 export function withLookAt(doc: CharacterDoc, points: StoryPoint[], pointId: string, change: (look: CreatorLook) => CreatorLook): CharacterDoc {
-  if (!pointId) return { ...doc, creatorLook: change(lookOf(doc)) }
-  const { look, from } = lookAtPoint(doc, points, pointId)
-  const target = from && pointIdOf(from) === pointId ? from : doc.states.find(s => pointIdOf(s) === pointId)
-  if (target) return { ...doc, states: doc.states.map(s => (s.id === target.id ? { ...s, creatorLook: change(stateLook(s) ?? look) } : s)) }
+  if (!pointId) return editForm(doc, points, '', change)
+  const target = doc.states.find(s => !s.outside && pointIdOf(s) === pointId)
+  if (target) return editForm(doc, points, target.id, change)
   if (doc.states.length >= CHARACTER_MAX_STATES) return doc
-  return { ...doc, states: [...doc.states, { ...newState(doc.states, pointId), creatorLook: change(look) }] }
-}
-
-// What changed in how the character looks from one state that holds a look to the next (states with none are skipped), as `lookDiff` lines.
-export interface AppearanceGap { from: CharacterState; to: CharacterState; changes: string[] }
-export function appearanceGaps(states: CharacterState[], points: StoryPoint[], lib: Pick<CharacterLibrary, 'parts' | 'palettes'>): AppearanceGap[] {
-  const shown = statesInOrder(states, points).map(s => ({ s, look: stateLook(s) })).filter((x): x is { s: CharacterState; look: CreatorLook } => !!x.look)
-  const out: AppearanceGap[] = []
-  for (let i = 1; i < shown.length; i += 1) out.push({ from: shown[i - 1].s, to: shown[i].s, changes: lookDiff(lib, shown[i - 1].look, shown[i].look) })
-  return out
+  const made = addForm(doc, { at: pointId })
+  return made.id ? editForm(made.doc, points, made.id, change) : doc
 }
 
 // ---- the web and the tree ----

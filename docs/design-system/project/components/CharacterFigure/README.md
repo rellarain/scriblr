@@ -114,6 +114,10 @@ An arm or a leg of a look can end early, with nothing in its place or a device (
 
 Not drawn: a body standing differently for a leg with nothing in its place (crutches wait for holding, R6); fingers or toes missing; other shapes a limb can have from birth; the old one-piece hook. The line across a limb is straight: on a limb folded sharply a long shape could be cut a little off (not seen in the six starter poses). The Designer has no tools for the devices (they are made by code).
 
+## Where the figure stands (R3, 2026-12-29)
+
+`CreatorArt` draws a look wherever a character is shown. Two props serve the character's sheet ([Characters](../Characters/README.md)): `stand` (FG6) draws the figure standing in a picture that many centimetres tall, so a row of figures stands **at their true heights on one floor** (the lineup, the cast, the candidates and the readers' versions; the row's height is the tallest with a little room, to the next ten, and never under two metres, `sheet/lineupModel.ts` `standOf`); and `one` fills every shape with one colour (`currentColor` for the ink): a **silhouette**. The zoomed figure of a form is drawn from the same `renderLook`, with the box of each area worked out from the shapes of its parts (`sheet/zoomBoxes.ts`), so a box always lies where that part is drawn on this character.
+
 ## Emotions (R2, 2026-12-28)
 
 Poses and expressions are grouped by **emotion**, each at a **level** from 0 to 9 and in a **variation** from A to Z (`creator/emotions.ts`; the board is `mockups/figure-board/emotion-board.html`, and what was read first is in `docs/requirements/characters-maps-items.md`, section 12).

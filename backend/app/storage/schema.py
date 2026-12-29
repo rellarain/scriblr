@@ -53,7 +53,17 @@ SCHEMA_VERSION = 2
 #     placeholder, set-up and payoff marks, a note's title, a pass's filter and done marks, the guide, the page's parts, and where the writing stopped.
 #     The upgrade (a hand-set status in the new words, awareness as who knows, four reactions, notes on passages and the Scratchpad's jottings as
 #     flags) is written and tested, and runs when the desk is turned on (D12), which is when this number goes up.
-PROJECT_FILE_VERSION = 18
+# 19: the character's sheet (2026-12-28, R3; docs/requirements/characters-maps-items.md 13; character_rules.py, character_areas.py). The
+#     Character element holds the built-in areas (fieldsets and fields, a look's field saying which part of a look it `shows`); a plotpoint of a
+#     character has a `trait` (its form, whether it follows the look, the parts the story states, a lock by hand, how long it holds); a state is a
+#     form (a name, whether it stands outside the story, and its `changes` by area in place of a whole copy of the look, which is still read); a
+#     character has a birth date; a relationship is kept on both characters with each one's word (`back`, `pair`); a project hides areas
+#     (settings.characterAreasOff). A file from before has its profile's texts, possessions, arc stages and life events made plotpoints of their
+#     areas (a long text as several, nothing cut), its other names made keywords, and its relationships given their other end; the file as it
+#     was is kept beside it, project.json.v18.bak.
+PROJECT_FILE_VERSION = 19
+# The version the character's sheet came in (character_rules.py).
+SHEET_FILE_VERSION = 19
 # The version the desk's rules brought in (desk_rules.py; turned on 2026-12-26, roadmap D12).
 DESK_FILE_VERSION = 18
 # The version that brought the bookcase's rules in (bookcase_rules.py).
@@ -521,6 +531,17 @@ class ProjectSettings(BaseModel):
     settingLevelHues: dict[str, int] = Field(default_factory=dict)
     # The desk: the structure guide laid over the project's books (a built-in one's id, one of the writer's own, or an admin's); none = no guide.
     guideId: Optional[str] = Field(default=None, max_length=80)
+    # R3: the areas of a character this project does not use (ids of the Character element's fieldsets and fields), hidden from its sheets.
+    characterAreasOff: list[str] = Field(default_factory=list)
+
+    @field_validator("characterAreasOff", mode="before")
+    @classmethod
+    def _areas_off(cls, value: Any) -> Any:
+        out: list[str] = []
+        for item in value if isinstance(value, list) else []:
+            if isinstance(item, str) and item and len(item) <= 120 and item not in out:
+                out.append(item)
+        return out[:200]
 
     @field_validator("hueRange")
     @classmethod
@@ -758,13 +779,18 @@ class PlotCustomFieldDef(BaseModel):
     options: list[PlotFieldOption] = Field(default_factory=list)
     # ST9, a "time" field: several moments (Visits), not one (Born).
     many: bool = False
+    # R3, on the Character element's built-in fields: the part of a look this area is (an id of character_areas.AREAS), whose plotpoints are
+    # written from the look. None = an area of words.
+    shows: Optional[str] = Field(default=None, max_length=40)
 
     @model_serializer(mode="wrap")
     def _lean(self, handler: SerializerFunctionWrapHandler) -> Any:
-        # (`many` is written only when it is set, so a field from before reads and writes as it was.)
+        # (`many` and `shows` are written only when they are set, so a field from before reads and writes as it was.)
         data = handler(self)
         if isinstance(data, dict) and not self.many:
             data.pop("many", None)
+        if isinstance(data, dict) and not self.shows:
+            data.pop("shows", None)
         return data
     # The admin's (PE3, on an element node only): put in from the admin's published card for the element (storage/plot_elements.py), shown and
     # answered but never changed by the writer.
@@ -838,6 +864,45 @@ class PlotPlacement(BaseModel):
         if self.paragraphIndex is not None and self.sentenceIndex is None:
             self.sentenceIndex = 0
         return self
+
+
+PLOT_TRAIT_PARTS = 12
+
+
+class PlotTrait(BaseModel):
+    """What a plotpoint of a character's sheet says of itself (R3): the form it belongs to, and how it stands in the story."""
+
+    # The form (a CharacterState's id) in which the area has this; "" = the first form, the character's own look.
+    form: str = Field(default="", max_length=40)
+    # It follows the look: its title and body are written from what was picked, not typed.
+    made: bool = False
+    # The parts of the area the story states (a tick each); None = every part.
+    stated: Optional[list[str]] = None
+    # Locked by hand: rolls leave it alone; readers' versions do not count it.
+    lock: bool = False
+    # How long it holds where it is placed, when not as its area does: "on" = until it changes, "here" = only where it is placed.
+    holds: Optional[Literal["on", "here"]] = None
+
+    @field_validator("form", mode="before")
+    @classmethod
+    def _form(cls, value: Any) -> Any:
+        return value[:40] if isinstance(value, str) else ""
+
+    @field_validator("stated", mode="before")
+    @classmethod
+    def _stated(cls, value: Any) -> Any:
+        if not isinstance(value, list):
+            return None
+        out: list[str] = []
+        for item in value:
+            if isinstance(item, str) and item and item[:40] not in out:
+                out.append(item[:40])
+        return out[:PLOT_TRAIT_PARTS]
+
+    @field_validator("holds", mode="before")
+    @classmethod
+    def _holds(cls, value: Any) -> Any:
+        return value if value in ("on", "here") else None
 
 
 class PlotNode(BaseModel):
@@ -954,6 +1019,8 @@ class PlotNode(BaseModel):
     characterId: Optional[str] = None
     # Set only on a "plotline": the item it is (SL5b), in the Items element, titled with the item's name.
     itemId: Optional[str] = None
+    # Set only on a "plotpoint" of a character's sheet (R3): its form and how it stands in the story. One that cannot be read is dropped, not refused.
+    trait: Optional[PlotTrait] = None
     # Set on a "place" (ST3): its map, titled with the place's name (setting_places.py keeps one for every place). On the Setting element's node:
     # the element's map, the one the top places are on. (A "plotline" had it before ST3, when only a map of its own was a place; such a plotline
     # becomes a place when the plot is read.)
@@ -965,6 +1032,18 @@ class PlotNode(BaseModel):
     @classmethod
     def _known_element(cls, value: Any) -> Any:
         return value if value in PLOT_ELEMENTS else None
+
+    @field_validator("trait", mode="before")
+    @classmethod
+    def _trait_or_none(cls, value: Any) -> Any:
+        if isinstance(value, PlotTrait):
+            return value
+        if not isinstance(value, dict):
+            return None
+        try:
+            return PlotTrait.model_validate(value)
+        except Exception:  # noqa: BLE001 (a trait that cannot be read is dropped: the plotpoint stays)
+            return None
 
     @field_validator("level", mode="before")
     @classmethod
@@ -1023,6 +1102,8 @@ class PlotNode(BaseModel):
             self.level = None
             if self.kind not in ("category", "element"):
                 self.element = None
+        if self.kind != "plotpoint":
+            self.trait = None
         if self.kind != "plotline":
             self.characterId = None
             self.itemId = None
@@ -4785,6 +4866,20 @@ class CharacterRelationship(BaseModel):
     label: str = Field(default="", max_length=60)
     description: str = Field(default="", max_length=1000)
     changes: list[RelationshipChange] = Field(default_factory=list)
+    # R3: a relationship is kept on both characters. `back` is what this character is to the other (the other's `label`), and `pair` is the id
+    # the two records share, so each end is found from the other (storage/character_rules.py `mirror`).
+    back: str = Field(default="", max_length=60)
+    pair: str = Field(default="", max_length=40)
+
+    @field_validator("back", mode="before")
+    @classmethod
+    def _back(cls, value: Any) -> Any:
+        return _cut(value, 60)
+
+    @field_validator("pair", mode="before")
+    @classmethod
+    def _pair(cls, value: Any) -> Any:
+        return _cut(value, 40)
 
     @field_validator("kind", mode="before")
     @classmethod
@@ -4812,11 +4907,46 @@ class CharacterRelationship(BaseModel):
         return _unique_items(value, RelationshipChange, CHARACTER_MAX_CHANGES)
 
 
+# R3: a form's changes. The keys of one area's part of a look (a change holds only the ones its area has).
+CHARACTER_MAX_CHANGES_OF_FORM = 60
+_CHANGE_KEYS = ("parts", "colours", "partColours", "body", "pose", "expression", "emotion")
+
+
+def _form_changes(value: Any) -> dict[str, dict[str, Any]]:
+    """A form's changes as they can be kept: area id -> that area's part of a look. What does not read as one is dropped, not refused (the look
+    itself is made right when it is drawn, as a look is)."""
+    out: dict[str, dict[str, Any]] = {}
+    for key, change in (value.items() if isinstance(value, dict) else []):
+        if not isinstance(key, str) or not key or len(key) > 40 or not isinstance(change, dict):
+            continue
+        kept: dict[str, Any] = {}
+        for k in _CHANGE_KEYS:
+            v = change.get(k)
+            if k in ("parts", "colours", "partColours", "body") and isinstance(v, dict):
+                kept[k] = v
+            elif k in ("pose", "expression") and isinstance(v, str):
+                kept[k] = v[:80]
+            elif k == "emotion" and k in change and (v is None or isinstance(v, dict)):
+                kept[k] = v
+        out[key] = kept
+        if len(out) >= CHARACTER_MAX_CHANGES_OF_FORM:
+            break
+    return out
+
+
 class CharacterState(AtTime):
-    """What is true of the character from a point of the story (`at`, an outline chapter or scene) until the next state: how they are, what they want, where they are,
-    what they carry, and optionally how they look then (a copy of the look)."""
+    """A form of the character (R3; a state before it): what is true of them from a point of the story (`at`, an outline chapter or scene, or a moment)
+    until the next form: how they are, what they want, where they are, and how they look then. The look is the first form's (the character's own
+    `creatorLook`) with the `changes` of the forms before it and its own; a form `outside` the story (a memory, an idea not used) is the first form's
+    with its own. A form from before R3 may still hold a whole copy of the look (`creatorLook`), read as every area changed."""
 
     id: str = Field(min_length=1, max_length=40)
+    # (R3) The form's name ("After the wreck"); empty = named by where it begins.
+    name: str = Field(default="", max_length=80)
+    # (R3) It stands outside the story's order.
+    outside: bool = False
+    # (R3) What it changes: area id (character_areas.AREAS, or "colours" for the look's other colours) -> that area's part of a look.
+    changes: dict[str, dict[str, Any]] = Field(default_factory=dict)
     at: str = Field(default="", max_length=80)
     storyTime: str = Field(default="", max_length=80)
     mood: str = Field(default="", max_length=120)
@@ -4840,10 +4970,15 @@ class CharacterState(AtTime):
     def _state_look(cls, value: Any) -> Any:
         return creator_look_or_none(value)
 
-    @field_validator("at", "storyTime", mode="before")
+    @field_validator("at", "storyTime", "name", mode="before")
     @classmethod
     def _short(cls, value: Any) -> Any:
         return _cut(value, 80)
+
+    @field_validator("changes", mode="before")
+    @classmethod
+    def _changes_by_area(cls, value: Any) -> Any:
+        return _form_changes(value)
 
     @field_validator("mood", "where", mode="before")
     @classmethod
@@ -4943,9 +5078,23 @@ class CharacterDoc(BaseModel):
     events: list[LifeEvent] = Field(default_factory=list)
     # The chapters and scenes of the outline the author has tagged this character on (outline node ids, in the order they were tagged).
     appearances: list[str] = Field(default_factory=list)
+    # (R3) When the character was born, on one of the project's calendars: their age at a point of the story is worked out from it.
+    born: Optional[TimeMoment] = None
     # What readers may see of this character (see ReaderShare); `fields` and `reveals` are keyed by CHARACTER_SHARE_FIELDS and "field:<id>".
     reader: ReaderShare = Field(default_factory=ReaderShare)
     updatedAt: datetime = Field(default_factory=utcnow)
+
+    @field_validator("born", mode="before")
+    @classmethod
+    def _born(cls, value: Any) -> Any:
+        if isinstance(value, TimeMoment):
+            return value
+        if not isinstance(value, dict):
+            return None
+        try:
+            return TimeMoment.model_validate(value)
+        except Exception:  # noqa: BLE001 (a birth date that cannot be read is none)
+            return None
 
     @field_validator("reader", mode="before")
     @classmethod
@@ -5359,6 +5508,8 @@ class ProjectFile(BaseModel):
     _versions_upgraded: bool = PrivateAttr(default=False)
     # Set when the desk's rules were applied to it (desk_rules.py): the store writes it back once. Nothing sets it until the desk is turned on.
     _desk_upgraded: bool = PrivateAttr(default=False)
+    # R3: reading brought its characters to the sheet's rules (character_rules.py): the store writes it back once.
+    _sheet_upgraded: bool = PrivateAttr(default=False)
 
     @field_validator("mapBiomes", mode="before")
     @classmethod

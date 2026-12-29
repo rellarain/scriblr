@@ -195,3 +195,64 @@ export function lookDiff(lib: Lib, a: CreatorLook, b: CreatorLook): string[] {
   return lines
 }
 
+
+// ---- an area in words (R3) ----
+// What a look has in one area of the character's sheet, as a plotpoint's title and description ("Green almond eyes": "Almond eyes, green."). The title is the quality
+// in a few words (at most TITLE characters); the description says it in a sentence where there is more to say. An area with nothing in it says so ("No outerwear"),
+// since a form that takes something off is a change too. `area` is an id of sheet/areas.ts.
+const TITLE = 50, BODY = 255
+const cut = (text: string, limit: number): string => (text.length <= limit ? text : `${text.slice(0, limit - 1).replace(/[\s,;:.]+\S*$/, '')}\u2026`)
+function hairstyleWords(lib: Lib, look: CreatorLook): string {
+  const style = first(lib, look, 'hair')
+  if (!style) return 'Bald'
+  const fields = HAIRSTYLES.find(([id]) => `hair.${id}` === style)?.[2]
+  if (!fields) return `${cap(lower(nameOf(lib, style)))} hair`
+  const length = LENGTH_WORDS[fields.hairLength] ?? fields.hairLength
+  const texture = fields.hairLength === 'buzzed' ? '' : `${TEXTURE_WORDS[fields.hairTexture] ?? ''} `
+  const extras = [STYLE_WORDS[fields.hairStyle ?? 'plain'] ?? '', FRONT_WORDS[fields.hairFront ?? 'none'] ?? '', HAIRLINE_WORDS[fields.hairline ?? ''] ?? ''].filter(Boolean)
+  return `${cap(length)} ${texture}hair${extras.length > 0 ? `, ${extras.join(', ')}` : ''}`.replace(/\s+/g, ' ')
+}
+const NOTHING: Record<string, string> = { top: 'No top', bottoms: 'No bottoms', dress: 'No dress', outerwear: 'No outerwear', shoes: 'Barefoot' }
+const GARMENT_OF: Record<string, CreatorCategory> = { top: 'top', bottoms: 'bottom', dress: 'dress', outerwear: 'outer', shoes: 'shoes' }
+type Full = Lib & Partial<Pick<CharacterLibrary, 'poses' | 'emotions' | 'expressions'>>
+
+export function areaWords(lib: Full, look: CreatorLook, area: string): { title: string; body: string } {
+  const b = bodyOf(look)
+  const all = describeLook(lib, look)
+  const pick = (cat: CreatorCategory): string => { const id = first(lib, look, cat); return id ? lower(nameOf(lib, id)) : '' }
+  const say = (title: string, body = ''): { title: string; body: string } => ({ title: cut(title, TITLE), body: body && body !== title ? cut(body, BODY) : title.length > TITLE ? cut(title, BODY) : '' })
+  switch (area) {
+    case 'build': return say(`${weightText(weightOf(b))} build${(b.muscle ?? 0) >= 0.45 ? ', muscular' : ''}`, `${all.build}.`)
+    case 'height': return say(heightText(b).split(' (')[0], `${heightWords(look)}.`)
+    case 'age': return say(cap(AGE_WORDS[b.age] ?? 'an adult'))
+    case 'skin': return say(all.skin.split(',')[0], all.skin.includes(',') ? `${all.skin}.` : '')
+    case 'limbs': { const text = limbsText(b); return text ? say(text.split(';')[0], `${text}.`) : say('Every limb whole') }
+    case 'face-shape': { const shape = pick('head') || 'oval'; return say(`${cap(article(shape))} ${shape} face`) }
+    case 'eyes': { const colour = colourName(slotColour(lib, look, 'eyes'), 'eye'), shape = pick('eyes'); return say(`${cap(colour)}${shape ? ` ${shape}` : ''} eyes`, shape ? `${cap(shape)} eyes, ${colour}.` : '') }
+    case 'brows': { const name = pick('brows'); return say(name ? `${cap(name)} brows` : 'No brows') }
+    case 'nose': { const name = pick('nose'); return say(name ? `${cap(article(name))} ${name} nose` : 'A plain nose') }
+    case 'mouth': {
+      const name = pick('mouth'), lips = look.colours.lips
+      return say(name ? `${cap(article(name))} ${name} mouth` : 'A plain mouth', lips ? `${name ? `${cap(article(name))} ${name} mouth` : 'The mouth'}, the lips ${colourName(lips, 'cloth')}.` : '')
+    }
+    case 'ears': { const name = pick('ears'); return say(name ? `${cap(name)} ears` : 'Plain ears') }
+    case 'marks': return say(all.marks || 'No marks')
+    case 'hairstyle': return say(hairstyleWords(lib, look))
+    case 'hair-colour': return say(`${cap(colourName(slotColour(lib, look, 'hair'), 'hair'))} hair`)
+    case 'facial-hair': { const id = first(lib, look, 'facialHair'); return say(id ? `${cap(article(nameOf(lib, id)))} ${lower(nameOf(lib, id))}` : 'Clean-shaven') }
+    case 'top': case 'bottoms': case 'dress': case 'outerwear': case 'shoes': { const id = first(lib, look, GARMENT_OF[area]); return say(id ? cap(garment(lib, look, id)) : NOTHING[area]) }
+    case 'accessories': { const list = chosenIn(lib, look, 'accessory').map(id => garment(lib, look, id)); return say(list.length > 0 ? cap(listed(list)) : 'No accessories') }
+    case 'stance': return say(lib.poses?.find(p => p.id === look.pose)?.name ?? cap(look.pose || 'standing'))
+    case 'emotion': {
+      const e = look.emotion ? lib.emotions?.find(x => x.id === look.emotion!.id) : undefined
+      if (look.emotion && e) {
+        const level = Math.max(0, Math.min(9, Math.round(look.emotion.level)))
+        const word = e.words[level <= 2 ? 0 : level <= 6 ? 1 : 2] ?? ''
+        return say(`${e.name}, level ${level}${look.emotion.variation && look.emotion.variation !== 'A' ? ` ${look.emotion.variation}` : ''}`, word ? `${cap(word)}.` : '')
+      }
+      const face = lib.expressions?.find(x => x.id === look.expression)?.name
+      return say(face && look.expression !== 'neutral' ? face : 'Calm')
+    }
+    default: return { title: '', body: '' }
+  }
+}

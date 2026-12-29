@@ -55,7 +55,11 @@ import { useThemeState } from '../theme/useTheme'
 import SkyToggle from '../theme/SkyToggle'
 import ThemeSettingsPanel from '../theme/ThemeSettingsPanel'
 import { CARD_META } from './cardMeta'
-import type { CreatorBodySliders, CreatorLook } from '../api/types'
+import type { CreatorBodySliders, CreatorLook, OutlineNode, PlotNode } from '../api/types'
+import { seedCharacters } from './mockCharacters'
+import { syncSheets } from '../assets/Interfaces/writer/characters/sheet/sync'
+import { fieldId as sheetField } from '../assets/Interfaces/writer/characters/sheet/areas'
+import { storyPoints } from '../assets/Interfaces/writer/characters/story'
 import { CreatorArt } from '../assets/Interfaces/writer/characters/creator/CreatorArt'
 import { AVERAGE_BODY } from '../assets/Interfaces/writer/characters/creator/figure'
 import { starterItems, starterLibrary } from '../assets/Interfaces/writer/characters/creator/starterSet'
@@ -431,13 +435,45 @@ function MapsCard() {
   )
 }
 
-// The Characters console as it sits in the Project level's Characters tab (on the tab's surface), against the pretend Characters API.
+// The Characters console (the cast and the open character's sheet, R3) against the pretend Characters API, with the sample project's outline and plot: the
+// lineup stands on its chapters, and the sample cast have their plotlines.
 function CharactersCard() {
   return (
     <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', padding: 'var(--space-4)', background: 'var(--surface-side)', color: 'var(--ink)', overflow: 'hidden' }}>
-      <CharactersConsole projectId={FIXTURE_PROJECT_ID} initialSection="portrait" />
+      <WithWorkspace>{w => <CastWithSheets w={w} />}</WithWorkspace>
     </div>
   )
+}
+// The sample cast's plotlines and their plotpoints, as the app makes them (a plotline with each character, its plotpoints of the look as the look says:
+// sheet/sync.ts), with a few placed, one locked and three written, so the sheet shows how each stands in the story.
+function CastWithSheets({ w }: { w: WriterWorkspace }) {
+  const follow = w.followSheet, outline = w.outlineNodes
+  const seeded = useRef(false)
+  useEffect(() => {
+    if (seeded.current) return
+    seeded.current = true
+    follow(nodes => (nodes.some(n => n.id === 'pl_ada') ? nodes : castPlot(nodes, outline)))
+  }, [follow, outline])
+  // (Inside the Writer's own scope, as on the desk: a plotpoint's card is the Writer's, and its rules are written under `.wr`.)
+  return <div className="wUI wr" style={{ display: 'contents' }}><CharactersConsole projectId={FIXTURE_PROJECT_ID} outline={w.outlineNodes} w={w} /></div>
+}
+function castPlot(nodes: PlotNode[], outline: OutlineNode[]): PlotNode[] {
+  const base = { body: '', sourceFieldId: null, customFieldDefs: [], customFieldValues: {}, keywords: [], flag: null, fieldId: null, refId: null, placements: [] }
+  const cast = seedCharacters()
+  const lines = [
+    { ...base, id: 'cat_cast', kind: 'category', parentId: null, order: 90, title: 'The crew', element: 'character', hue: 150 },
+    ...cast.map((c, i) => ({ ...base, id: `pl_${c.id.slice(4)}`, kind: 'plotline', parentId: 'cat_cast', order: i, title: c.name, characterId: c.id, keywords: i === 0 ? ['Marsh', 'the navigator'] : [] })),
+  ] as PlotNode[]
+  let n = 0
+  let out = syncSheets([...nodes, ...lines], cast, starterLibrary(), storyPoints(outline), () => `shp${(n += 1)}`)
+  const put = (area: string, form: string, patch: (p: PlotNode) => Partial<PlotNode>) => {
+    out = out.map(p => (p.parentId === 'pl_ada' && p.trait?.made && p.trait.form === form && p.fieldId === sheetField(area) ? { ...p, ...patch(p) } : p))
+  }
+  const on = (target: string, told = true) => (p: PlotNode): Partial<PlotNode> => ({ placements: [{ id: `at-${p.id}`, targetId: target, paragraphIndex: null, awareness: null, ...(told ? {} : { readerKnows: false }) }] })
+  put('hair-colour', '', on('c1')); put('eyes', '', on('c1')); put('outerwear', '', on('c1')); put('hairstyle', 's1', on('c2')); put('limbs', 's2', on('c4')); put('marks', 's2', on('c4', false))
+  put('height', '', p => ({ trait: { ...p.trait!, lock: true } }))
+  const written = (id: string, area: string, title: string, body = '', form = ''): PlotNode => ({ ...base, id, kind: 'plotpoint', parentId: 'pl_ada', order: 200 + out.length, title, body, fieldId: sheetField(area), trait: { form } } as PlotNode)
+  return [...out, written('shw1', 'role', 'Navigator'), written('shw2', 'in-a-sentence', 'Charts coasts nobody else will sail.'), written('shw3', 'what-they-want', 'To finish her mother\u2019s map', 'The northern coast was left blank on it; she means to fill it in.')]
 }
 
 // The character creator's renderer: the starter set's bare body at a few of the sliders, and a portrait crop (the colours are the character's own, the same in every zone).

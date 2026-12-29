@@ -2,7 +2,7 @@ import { useActivityTime } from '../learning/useActivityTime'
 import { useOpenProjectRequest } from './openProjectRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  BookProgress, MapLevel, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeEra, TimeMoment, TimeSpan, TimeSystem,
+  BookProgress, MapLevel, OutlineNode, OutlineNodeKind, PlotElement, PlotFieldKind, PlotNode, PlotNodeKind, PlotTrait, PresetContent, PreviewFormat, ProjectIndex, ProjectSettings, TimeEra, TimeMoment, TimeSpan, TimeSystem,
 } from '../../../api/types'
 import { OUTLINE_KIND_ORDER, TIMELINE_MAX_ERAS } from '../../../api/types'
 import { formatMoment } from '../../../lib/calendar'
@@ -30,6 +30,8 @@ import { createCharacter } from '../../../api/charactersApi'
 import { createItem } from '../../../api/itemsApi'
 import { notifyItemsChanged } from './items/itemStore'
 import { notifyCastChanged } from './characters/castStore'
+import { characterLibraryNow } from './characters/creator/libraryStore'
+import { newLook } from './characters/creator/look'
 import { booksOf, dissolveSeries, moveNodeTo, nearestOfKind } from './outlineTree'
 import {
   addOption, chooseOption, moveOption, removeAnswer, removeOption, renameOption, setFieldKind, setTextAnswer, setTimeAnswer, setFieldMany, toggleOption,
@@ -765,6 +767,21 @@ export function useWriterWorkspace() {
     setProjects(prev => prev.map(p => (p.projectId === projectId ? index : p)))
   }
 
+  // (R3) The areas of a character this project does not use (ids of the Character element's fieldsets and fields): left off every sheet. Shown at once, kept by the server.
+  async function setCharacterAreasOff(characterAreasOff: string[]) {
+    const projectId = activeProjectIdRef.current, project = activeProjectRef.current
+    if (!projectId || !project) return
+    const shown = { ...project, settings: { ...project.settings, characterAreasOff } }
+    activeProjectRef.current = shown
+    setActiveProject(shown)
+    setProjects(prev => prev.map(p => (p.projectId === projectId ? shown : p)))
+    const index = await apiUpdateProject(projectId, { characterAreasOff })
+    if (activeProjectIdRef.current !== projectId) return
+    activeProjectRef.current = index
+    setActiveProject(index)
+    setProjects(prev => prev.map(p => (p.projectId === projectId ? index : p)))
+  }
+
   // Project settings: a level of the outline switched on, or off with what is in it going up into what it was in. The server moves it, in
   // one change of the project, so everything waiting is saved first; Undo does not go back past it. Gives back the chapters whose texts were joined or moved.
   async function switchLevel(kind: OutlineNodeKind, on: boolean): Promise<DraftChapter[]> {
@@ -983,7 +1000,8 @@ export function useWriterWorkspace() {
   async function addCharacter(parentId: string, name = 'New character'): Promise<string | null> {
     const projectId = activeProjectIdRef.current
     if (!projectId) return null
-    const doc = await createCharacter(projectId, { name: name.trim() || 'New character' })
+    // (R3) A new character is rolled at once: a body, a face, hair and clothes to start from.
+    const doc = await createCharacter(projectId, { name: name.trim() || 'New character', creatorLook: newLook(characterLibraryNow()) })
     notifyCastChanged()
     if (activeProjectIdRef.current !== projectId) return null
     const id = newId('plot')
@@ -1059,6 +1077,31 @@ export function useWriterWorkspace() {
     if (!changed) return
     plotNodesRef.current = next
     setPlotNodes(next)
+  }
+
+  // (R3) A character's plotline follows its look (characters/sheet/sync.ts): its plotpoints of the look are made, renamed or taken away as the look says.
+  // Nothing to undo (the look's own change is undone in the character's editor, and the plot follows again); it is saved with the plot.
+  function followSheet(apply: (nodes: PlotNode[]) => PlotNode[]) {
+    const prev = plotNodesRef.current
+    const next = apply(prev)
+    if (next === prev) return
+    plotNodesRef.current = next
+    setPlotNodes(next)
+    const projectId = activeProjectIdRef.current
+    if (projectId) plotSave.schedule({ projectId, schemaVersion: plotSchemaVersion, nodes: next })
+  }
+  // What a plotpoint of a character's sheet says of itself: the parts the story states, a lock by hand, how long it holds.
+  function setPlotTrait(pointId: string, patch: Partial<PlotTrait>) {
+    const point = plotNodesRef.current.find(n => n.id === pointId)
+    if (!point || point.kind !== 'plotpoint') return
+    commitPlot(plotNodesRef.current.map(n => (n.id === pointId ? { ...n, trait: { form: '', ...n.trait, ...patch } } : n)), true)
+  }
+  // A plotpoint the writer writes in an area of a character, for a form (a name said in a later form, a want that changes).
+  function addSheetPoint(lineId: string, fieldId: string, form: string, text: { title?: string; body?: string } = {}): string | null {
+    const made = addValue(plotNodesRef.current, lineId, fieldId)
+    if (!made.id) return null
+    commitPlot(made.nodes.map(n => (n.id === made.id ? { ...n, ...text, trait: { form } } : n)), true)
+    return made.id
   }
 
   // A place the server made (a shape drawn on a map made a place, ST4b), taken into the plot as it is there: nothing to undo or save (the server's plot
@@ -1447,7 +1490,7 @@ export function useWriterWorkspace() {
     projects, projectsStatus, projectsError, projectOutlines, projectProgress, shelfBars, refreshBars, savedAt,
     activeProjectId, activeProject, hasOpenProject,
     outlineNodes, outlineStatus, outlineError, warnings,
-    saveStatus, saveCountdown, saveNow, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel, setSettingLevels, setGuide,
+    saveStatus, saveCountdown, saveNow, history, updateTimeSystems, renameProject, describeProject, setDraftSettings, switchLevel, setSettingLevels, setGuide, setCharacterAreasOff,
     books, activeChapterId, pickedId, pickOutline, openChapter,
     projectHue, projectHueOf, appHue, levelHueOf, levelFillOf, hueSliderOf, plotHueSliderOf, projectHueSlider,
     loadProjects, createProject, openProject, backToShelves, deleteProject,
@@ -1455,7 +1498,7 @@ export function useWriterWorkspace() {
 
     plotNodes, plotStatus, plotError,
     focusedPlotNodeId, focusedPlotNode, plotChildrenByParentId, plotNodeById,
-    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, setPlaceLevel, syncPlaces, adoptPlace, followNames, addPlotPreset, updatePlotNodeField, deletePlotNode,
+    focusPlotNode, addPlotNode, addElementCategory, addCharacter, addItem, addPlace, setPlaceLevel, syncPlaces, adoptPlace, followNames, followSheet, setPlotTrait, addSheetPoint, addPlotPreset, updatePlotNodeField, deletePlotNode,
     addPlotKeyword, removePlotKeyword, renamePlotKeyword, keywordToLink, addPlotLink, removePlotLink,
     addPlotField, renamePlotField, removePlotField,
     setPlotFieldKind, addPlotOption, renamePlotOption, movePlotOption, removePlotOption, togglePlotOption, choosePlotOption, setPlotTextAnswer, setPlotTimeAnswer, setPlotFieldMany, setPlotTime, setTimelineEras, removePlotAnswer,

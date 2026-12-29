@@ -3,6 +3,9 @@ import { listMaps } from '../../../api/mapsApi'
 import type { PlotNode } from '../../../api/types'
 import { focusNodeField, useNodeKeys } from '../../../lib/nodeKeys'
 import { useCast } from './characters/castStore'
+import { useCharacterLibrary } from './characters/creator/libraryStore'
+import { syncSheets } from './characters/sheet/sync'
+import { storyPoints } from './characters/story'
 import type { PlotUi } from './FieldBlocks'
 import { useItemStore } from './items/itemStore'
 import { usePendingOpen, usePendingPeek } from './links/worldNav'
@@ -26,6 +29,14 @@ export function usePlotLinks(w: WriterWorkspace) {
   const library = useItemStore(w.activeProjectId)
   const follow = w.followNames
   useEffect(() => { if (cast.ready) follow('characterId', new Map(cast.cast.map(c => [c.id, c.name]))) }, [cast, follow])
+  // (R3) And their plotpoints of the look follow their looks: one in each area for the first form, one for each area a later form changes.
+  const characterLibrary = useCharacterLibrary()
+  const followSheet = w.followSheet
+  const points = useMemo(() => storyPoints(w.outlineNodes), [w.outlineNodes])
+  const steady = w.plotStatus === 'idle' && w.outlineStatus === 'idle'
+  useEffect(() => {
+    if (cast.ready && characterLibrary && steady) followSheet(nodes => syncSheets(nodes, cast.cast, characterLibrary, points))
+  }, [cast, characterLibrary, points, steady, followSheet, w.plotNodes])
   useEffect(() => { if (library.ready) follow('itemId', new Map(library.items.map(i => [i.id, i.name]))) }, [library, follow])
   const openLine = (field: 'characterId' | 'itemId', id: string) => {
     const line = w.plotNodes.find(n => n[field] === id)

@@ -110,7 +110,7 @@ export function WorldConsole({ w, node, onPlaceDetails }: { w: WriterWorkspace; 
   return (
     <CharactersConsole
       key={node.characterId} projectId={projectId} characterId={node.characterId} outline={w.outlineNodes} plotNodes={w.plotNodes} onOpenPlot={w.focusPlotNode} onOpenCharacter={open}
-      onOpenScene={openScene}
+      onOpenScene={openScene} w={w} line={node}
     />
   )
 }

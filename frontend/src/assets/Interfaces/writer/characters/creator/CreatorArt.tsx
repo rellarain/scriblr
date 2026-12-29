@@ -7,8 +7,9 @@ import { cropOf, renderLook, standingBox, type Box, type CreatorCrop } from './r
 // beside its name, so it is hidden). `box` draws it in a box of the figure's units instead (figures side by side at one scale). `tile` puts a ground behind it (the
 // card's tile; rounded for the portrait), and the picture is clipped to it. `stand` draws the whole figure standing on the floor of a picture that many centimetres
 // tall (the bodies of a row at their true heights, the tallest filling its picture).
-export const CreatorArt = memo(function CreatorArt({ library, look, crop = 'figure', label, className, style, box: fixed, tile, stand }: {
-  library: CharacterLibrary; look: CreatorLook; crop?: CreatorCrop; label: string; className?: string; style?: CSSProperties; box?: Box; tile?: string; stand?: number
+// `one` (R3): every shape in that one colour (a silhouette; `currentColor` takes the text's).
+export const CreatorArt = memo(function CreatorArt({ library, look, crop = 'figure', label, className, style, box: fixed, tile, stand, one }: {
+  library: CharacterLibrary; look: CreatorLook; crop?: CreatorCrop; label: string; className?: string; style?: CSSProperties; box?: Box; tile?: string; stand?: number; one?: string
 }) {
   const uid = `c${useId().replace(/[^A-Za-z0-9]/g, '')}`
   const drawing = useMemo(() => renderLook(library, look), [library, look])
@@ -28,7 +29,7 @@ export const CreatorArt = memo(function CreatorArt({ library, look, crop = 'figu
             {drawing.shapes.map((s, i) => <path key={i} d={s.d} fill={s.fill} />)}
           </g>
         </>
-      ) : drawing.shapes.map((s, i) => <path key={i} d={s.d} fill={s.fill} />)}
+      ) : drawing.shapes.map((s, i) => <path key={i} d={s.d} fill={one ?? s.fill} />)}
     </svg>
   )
 })

@@ -18,6 +18,18 @@ let users = 0
 
 const emit = () => { version += 1; for (const l of listeners) l() }
 
+// (R3) The character open in its editor, as it is there: what is typed is in the cast at once, before it is saved, so the plot's sheet and the lineup follow the
+// editor and are never set back by a reading of the cast that is a moment old. Forgotten when the editor lets go of it (it is saved then).
+const open = new Map<string, CharacterDoc>()
+export function noteOpenDoc(doc: CharacterDoc) {
+  if (open.get(doc.id) === doc) return
+  open.set(doc.id, doc)
+  emit()
+}
+export function forgetOpenDoc(id: string | null | undefined) {
+  if (id && open.delete(id)) emit()
+}
+
 export async function loadCast(id: string, force = false): Promise<void> {
   if (!force && projectId === id && status !== 'idle') return
   if (projectId !== id) { projectId = id; cast = []; status = 'loading'; emit() }
@@ -58,7 +70,7 @@ export function useCast(id: string | null): CastView {
     return () => { users -= 1; window.removeEventListener('scriblr:changed', onChanged) }
   }, [id])
   if (!id || projectId !== id) return EMPTY
-  if (cached.version !== version || cached.id !== id) cached = { version, id, view: { cast, ready: status === 'ready' } }
+  if (cached.version !== version || cached.id !== id) cached = { version, id, view: { cast: open.size > 0 ? cast.map(c => open.get(c.id) ?? c) : cast, ready: status === 'ready' } }
   return cached.view
 }
 
@@ -67,6 +79,7 @@ export const taggedOn = (all: CharacterDoc[], nodeId: string): CharacterDoc[] =>
 
 export function __resetCastForTests() {
   projectId = null; cast = []; status = 'idle'; version = 0; users = 0
+  open.clear()
   if (timer) { clearTimeout(timer); timer = null }
   cached = { version: -1, id: null, view: EMPTY }
   listeners.clear()

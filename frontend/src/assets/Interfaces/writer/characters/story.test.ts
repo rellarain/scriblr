@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CharacterDoc, CharacterRelationship, CharacterState, OutlineNode } from '../../../../api/types'
 import { newCharacter } from '../../../../designSystem/mockCharacters'
 import { choose, defaultLook, lookOfPortrait } from './creator/look'
-import { starterLibrary } from './creator/starterSet'
-import { appearanceGaps, familyTree, lookAtPoint, nextId, relationshipAt, stateAt, stateLook, statesInOrder, storyPoints, webLinks, withLookAt } from './story'
+import { familyTree, lookAtPoint, nextId, relationshipAt, stateAt, stateLook, statesInOrder, storyPoints, webLinks, withLookAt } from './story'
 
 const node = (id: string, kind: OutlineNode['kind'], parentId: string | null, order: number, title = id): OutlineNode => ({
   id, kind, parentId, order, title, synopsis: '', draftRef: null, flag: null, color: null, chapterCountTarget: null, plotlineIds: [], wordCountGoal: null,
@@ -56,48 +55,47 @@ describe('a relationship over the story', () => {
 })
 
 describe('looks through the story', () => {
-  const lib = starterLibrary()
   const base = defaultLook()
   const bun = choose(base, 'hair', 'hair.topbun')
   const doc = (states: CharacterState[]): CharacterDoc => ({ ...newCharacter('c', { name: 'Ada' }, 0), creatorLook: base, states })
 
-  it('is found between states that hold a look, in book order: a captured look, or the look an older captured portrait becomes', () => {
+  it('reads a state\'s older captured portrait as the look it becomes', () => {
     const a = { skin: '#8d5524' }
-    const gaps = appearanceGaps([state('b', 's3', { creatorLook: bun }), state('n', 's2'), state('a', 'c1', { portrait: a })], POINTS, lib)
-    expect(gaps).toHaveLength(1)
-    expect(gaps[0].from.id).toBe('a')
-    expect(gaps[0].changes).toContain('Hair: Short crop > Top bun')
-    expect(stateLook(state('a', 'c1', { portrait: a }))).toEqual(lookOfPortrait(a))
+    expect(stateLook({ id: 'a', at: 'c1', storyTime: '', mood: '', goal: '', where: '', note: '', inventory: [], portrait: a })).toEqual(lookOfPortrait(a))
   })
-  it('ignores a state that only has the old look captured', () => {
-    const gaps = appearanceGaps([state('a', 'c1', { creatorLook: base }), state('b', 's3', { snapshot: { hair: 'bun' } })], POINTS, lib)
-    expect(gaps).toEqual([])
-  })
-  it('reads the look at a point: the last captured at or before it, else the look from the start', () => {
+  it('reads the look at a point: the look from the start with what every form that begins at or before it changes, the last of them said', () => {
     const d = doc([state('b', 's3', { creatorLook: bun }), state('n', 's1')])
+    const [b, n] = d.states
     expect(lookAtPoint(d, POINTS, '')).toEqual({ look: base, from: null })
-    expect(lookAtPoint(d, POINTS, 's2')).toEqual({ look: base, from: null })
-    expect(lookAtPoint(d, POINTS, 's3').look).toEqual(bun)
-    expect(lookAtPoint(d, POINTS, 'c2')).toEqual({ look: base, from: null })
+    // before any form begins: the look from the start
+    expect(lookAtPoint(d, POINTS, 'c1')).toEqual({ look: base, from: null })
+    // in a form that changes nothing, they look as before it
+    expect(lookAtPoint(d, POINTS, 's2')).toEqual({ look: base, from: n })
+    expect(lookAtPoint(d, POINTS, 'c2')).toEqual({ look: base, from: n })
+    expect(lookAtPoint(d, POINTS, 's3')).toEqual({ look: bun, from: b })
     expect(lookAtPoint(d, POINTS, 'gone').from).toBeNull()
   })
-  it("changes the look at a point: from the start the character's own, else the state there, or a new state there", () => {
+  it("changes the look at a point: from the start the character's own, else the form that begins there, or a new form there, each keeping only what it changes", () => {
     const d = doc([state('b', 's3', { creatorLook: bun }), state('n', 's1')])
     const crop = (id: string) => (l: typeof base) => choose(l, 'hair', id)
     // from the start: the character's own look
     expect(withLookAt(d, POINTS, '', crop('hair.afro')).creatorLook?.parts.hair).toEqual(['hair.afro'])
-    // at a point whose state holds the look shown: that state's
+    // at a point where a form begins: that form's (its whole look of before becomes the changes it makes)
     const there = withLookAt(d, POINTS, 's3', crop('hair.afro'))
-    expect(there.states.find(s => s.id === 'b')?.creatorLook?.parts.hair).toEqual(['hair.afro'])
+    expect(there.states.find(s => s.id === 'b')).toMatchObject({ creatorLook: null, portrait: null, changes: { hairstyle: { parts: { hair: ['hair.afro'] } } } })
+    expect(lookAtPoint(there, POINTS, 's3').look.parts.hair).toEqual(['hair.afro'])
     expect(there.creatorLook).toBe(base)
-    // at a point with a state that holds none: that state, starting from the look shown there
+    // a form that changed nothing until now: it has the one thing changed, on the look shown there
     const s1 = withLookAt(d, POINTS, 's1', l => ({ ...l, pose: 'walking' }))
-    expect(s1.states.find(s => s.id === 'n')?.creatorLook).toEqual({ ...base, pose: 'walking' })
-    // at a point with no state: a new one, with the look from the earlier state
+    expect(s1.states.find(s => s.id === 'n')?.changes).toEqual({ stance: { pose: 'walking' } })
+    expect(lookAtPoint(s1, POINTS, 's1').look).toEqual({ ...base, pose: 'walking' })
+    expect(lookAtPoint(s1, POINTS, 'c1').look.pose).toBe(base.pose)
+    // at a point where no form begins: a new one, looking as the earlier form does
     const late = doc([state('b', 'c2', { creatorLook: bun })])
     const made = withLookAt(late, POINTS, 's3', l => l)
     expect(made.states).toHaveLength(2)
-    expect(made.states[1]).toMatchObject({ at: 's3', creatorLook: bun, id: 's1' })
+    expect(made.states[1]).toMatchObject({ at: 's3', id: 's1', creatorLook: null, changes: {} })
+    expect(lookAtPoint(made, POINTS, 's3')).toEqual({ look: bun, from: made.states[1] })
   })
 })
 

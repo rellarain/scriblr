@@ -109,17 +109,20 @@ def shown(reveal: Optional[int], reach: int) -> bool:
     return reveal is None or reveal <= reach
 
 
-def _character_fields(doc: CharacterDoc) -> list[EditionCharacterField]:
+def _character_fields(doc: CharacterDoc, texts: Optional[dict[str, str]] = None) -> list[EditionCharacterField]:
+    """The fields of a character its author shares. `texts` (R3) is what the character's sheet says in words (character_rules.sheet_texts): the
+    profile's texts are plotpoints of their areas now, and are read from there where the profile itself is empty."""
     share = doc.reader
     profile = doc.profile
+    texts = texts or {}
     out: list[EditionCharacterField] = []
     for key in CHARACTER_SHARE_FIELDS:
         if key not in share.fields or key == "relationships":
             continue
         if key == "possessions":
-            value = "\n".join(f"{p.name}: {p.description}" if p.description else p.name for p in doc.possessions if p.name)
+            value = "\n".join(f"{p.name}: {p.description}" if p.description else p.name for p in doc.possessions if p.name) or texts.get(key, "")
         else:
-            value = getattr(profile, key, "")
+            value = getattr(profile, key, "") or texts.get(key, "")
         if value:
             out.append(EditionCharacterField(key=key, label=_LABELS[key], value=value, revealAt=share.reveals.get(key)))
     for field in profile.fields:
@@ -129,7 +132,7 @@ def _character_fields(doc: CharacterDoc) -> list[EditionCharacterField]:
     return out
 
 
-def freeze_character(doc: CharacterDoc) -> EditionCharacter:
+def freeze_character(doc: CharacterDoc, texts: Optional[dict[str, str]] = None) -> EditionCharacter:
     share = doc.reader
     links = (
         [EditionRelationship(targetId=r.targetId, label=r.label or r.kind.capitalize(), description=r.description) for r in doc.relationships]
@@ -143,7 +146,7 @@ def freeze_character(doc: CharacterDoc) -> EditionCharacter:
         look=doc.look,
         portrait=doc.portrait.model_copy(deep=True),
         creatorLook=doc.creatorLook.model_copy(deep=True) if doc.creatorLook else None,
-        fields=_character_fields(doc),
+        fields=_character_fields(doc, texts),
         relationships=links,
         relationshipsRevealAt=share.reveals.get("relationships"),
     )
@@ -152,7 +155,9 @@ def freeze_character(doc: CharacterDoc) -> EditionCharacter:
 def freeze_world(pf: ProjectFile) -> tuple[list[EditionMap], list[EditionCharacter]]:
     """The published maps and characters of the project, copied as they are now (what a new edition holds)."""
     maps = [EditionMap(mapId=m.id, doc=m.model_copy(deep=True)) for m in sorted(pf.maps.values(), key=lambda m: (m.order, m.title)) if m.reader.published]
-    characters = [freeze_character(c) for c in sorted(pf.characters.values(), key=lambda c: (c.order, c.name)) if c.reader.published]
+    from .character_rules import sheet_texts
+
+    characters = [freeze_character(c, sheet_texts(pf.plot.nodes, c.id)) for c in sorted(pf.characters.values(), key=lambda c: (c.order, c.name)) if c.reader.published]
     return maps, characters
 
 

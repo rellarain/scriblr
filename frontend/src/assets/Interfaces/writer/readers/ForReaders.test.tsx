@@ -101,15 +101,30 @@ describe('the views a reader gets', () => {
 })
 
 describe('the character for readers', () => {
+  // For readers is a switch in the console's bar: on, what readers see of the open character is shown in place of their sheet.
+  async function toReaders(user: ReturnType<typeof userEvent.setup>) {
+    await screen.findByRole('textbox', { name: 'Name of the character' })
+    await user.click(within(screen.getByRole('toolbar', { name: 'The character’s sheet' })).getByRole('button', { name: 'For readers' }))
+  }
   async function openSection(character = ada(), preview: (chapter: number) => BookExtras = () => extras()) {
     const backend = charactersBackend([character])
     const calls = withExtras(backend.fetch, preview)
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" initialSection="appearance" />)
-    await screen.findByRole('textbox', { name: 'In a paragraph' })
-    await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'For readers' }))
+    render(<CharactersConsole projectId="p1" />)
+    await toReaders(user)
     return { backend, user, calls, section: within(await screen.findByRole('region', { name: 'For readers' })) }
   }
+
+  it('is a switch in the bar: on, it stands in place of the character\'s sheet, and off, the sheet is back', async () => {
+    const { user } = await openSection()
+    const toggle = () => screen.getByRole('button', { name: 'For readers' })
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('textbox', { name: 'Name of the character' })).not.toBeInTheDocument()
+    await user.click(toggle())
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('region', { name: 'For readers' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: 'Name of the character' })).toHaveValue('Ada')
+  })
 
   it('is not shown to readers until it is published, and the fields are only offered then', async () => {
     const { section } = await openSection()
@@ -160,9 +175,8 @@ describe('the character for readers', () => {
     const backend = charactersBackend([ada()])
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (String(url).includes('/reader-extras') ? { ok: false, status: 500, statusText: 'x', json: async () => ({ detail: 'no' }), text: async () => '{}' } : backend.fetch(url, init))))
     const user = userEvent.setup()
-    render(<CharactersConsole projectId="p1" initialSection="appearance" />)
-    await screen.findByRole('textbox', { name: 'In a paragraph' })
-    await user.click(within(screen.getByRole('toolbar', { name: 'What to work on' })).getByRole('button', { name: 'For readers' }))
+    render(<CharactersConsole projectId="p1" />)
+    await toReaders(user)
     expect(await screen.findByText('The chapters of the book could not be loaded.')).toBeInTheDocument()
   })
 })

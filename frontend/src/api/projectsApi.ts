@@ -23,6 +23,8 @@ export interface ProjectPatch {
   settingLevels?: MapLevel[]; settingLevelHues?: Partial<Record<MapLevel, number>>
   // The desk's structure guide (empty: none).
   guideId?: string
+  // (R3) The areas of a character this project does not use (the whole list).
+  characterAreasOff?: string[]
 }
 export function updateProject(projectId: string, patch: ProjectPatch): Promise<ProjectIndex> {
   return api.patch<ProjectIndex>(`/projects/${encodeURIComponent(projectId)}`, patch)

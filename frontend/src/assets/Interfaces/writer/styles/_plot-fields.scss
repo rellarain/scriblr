@@ -119,6 +119,23 @@
     &--highlight { outline: 2px solid var(--wr-accent-light); outline-offset: 2px; }
   }
   .wrPlotValuePlace { position: absolute; top: 5px; left: 14px; right: 8px; pointer-events: none; }
+  // R3, a plotpoint of a character's sheet: the band on its right side says how it stands in the story (solid: placed, and the reader is told; broken: placed,
+  // the reader not told yet; faint: locked by hand; none: free). In the card's own ink, so it reads on every colour a card can have: a mark drawn as an edge
+  // (a border), not a ground filled with the ink.
+  .wrPlotValue--sheet { padding-right: 16px; }
+  .wrBand { position: absolute; top: 0; bottom: 0; right: 0; width: 0; border-right: 6px solid currentColor; }
+  .wrBand--hidden { border-right-style: dashed; }
+  .wrBand--hand { border-right-color: color-mix(in srgb, currentColor 45%, transparent); }
+  .wrSheetRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--text-small); margin-top: var(--space-1); }
+  .wrSheetForm { padding: 1px var(--space-3); border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); font-weight: 600; }
+  .wrSheetNote { font-style: italic; }
+  .wrSheetTicks { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+  .wrSheetTick { display: inline-flex; align-items: center; gap: var(--space-1); cursor: pointer; input { margin: 0; accent-color: currentColor; } }
+  .wrSheetHold { padding: 1px var(--space-3); border-radius: var(--radius-button); color: inherit; background: color-mix(in srgb, currentColor 10%, transparent); font-size: var(--text-small);
+    &:hover { background: color-mix(in srgb, currentColor 22%, transparent); } }
+  .wrSheetLock { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--radius-button); color: inherit; margin-left: auto;
+    &:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
+    &--on { background: color-mix(in srgb, currentColor 26%, transparent); box-shadow: inset 0 -2px 0 currentColor; &:hover { background: color-mix(in srgb, currentColor 34%, transparent); } } }
   .wrPlotValue--noPlace { padding-top: var(--space-base); }
   .wrPlotValueGrip { flex: 0 0 auto; }
   // An answer is one line: no room above it for a field name (a value card has the room), and it must come after `.wrPlotValue` to win its padding.

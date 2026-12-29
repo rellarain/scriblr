@@ -181,7 +181,8 @@ describe('adding, named first', () => {
     const form = within(screen.getByRole('form', { name: 'A new character' }))
     expect(form.getByText(/in Cast/)).toBeTruthy()
     await user.type(form.getByRole('textbox', { name: 'The character\u2019s name' }), 'Joss{Enter}')
-    await waitFor(() => expect(posted).toEqual([{ path: '/projects/p1/characters', body: { name: 'Joss' } }]))
+    // (R3) They are made with a look to change: a body, a face, hair and clothes.
+    await waitFor(() => expect(posted).toEqual([{ path: '/projects/p1/characters', body: { name: 'Joss', creatorLook: expect.objectContaining({ parts: expect.any(Object), colours: expect.any(Object), body: expect.any(Object) }) } }]))
     await waitFor(() => expect(w.plotNodes.find(n => n.title === 'Joss')).toMatchObject({ kind: 'plotline', parentId: 'cast', characterId: 'ch-1' }))
     expect(form.getByRole('status').textContent).toBe('Joss is in Cast.')
     // It is open, on its card; the line is ready for the next.

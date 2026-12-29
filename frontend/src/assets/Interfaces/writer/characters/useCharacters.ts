@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createCharacter, deleteCharacter, getCharacter, listAllCharacters, listCharacters, putCharacter } from '../../../../api/charactersApi'
 import type { CharacterDoc, CharacterSummary, CreatorLook, LegacyLook, LegacyPortrait } from '../../../../api/types'
-import { lookOf, startingLook } from './creator/look'
-import { notifyCastChanged } from './castStore'
+import { characterLibraryNow } from './creator/libraryStore'
+import { lookOf, newLook } from './creator/look'
+import { forgetOpenDoc, noteOpenDoc, notifyCastChanged } from './castStore'
 import { buildCharacterFile, importCharacters, type CharacterChoice, type CharacterFile, type CharacterImportResult } from './charFile'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 
@@ -64,6 +65,8 @@ export function useCharacters(projectId: string | null) {
   }, [load])
 
   const show = useCallback((id: string | null, session: Session | null) => {
+    // (R3) The cast lets go of the character that was open (it has been saved) unless it is the one shown again.
+    if (current.current && current.current.doc.id !== id) forgetOpenDoc(current.current.doc.id)
     current.current = session
     setOpenId(id)
     setDoc(session ? session.doc : null)
@@ -101,7 +104,7 @@ export function useCharacters(projectId: string | null) {
     setNotice(undefined)
     try {
       await autosaveRef.current.flush()
-      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look, creatorLook: start?.creatorLook ?? startingLook() })
+      const d = await createCharacter(projectId, { name, portrait: start?.portrait, look: start?.look, creatorLook: start?.creatorLook ?? newLook(characterLibraryNow()) })
       setCast(list => [...list, summaryOf(d)])
       const mine = ++token.current
       const session = startSession(d)
@@ -181,8 +184,10 @@ export function useCharacters(projectId: string | null) {
     session.doc = next
     setDoc(next)
     setRev(r => r + 1)
+    noteOpenDoc(next)
     autosaveRef.current.saveNow(next).catch(() => undefined)
   }, [])
+  useEffect(() => () => forgetOpenDoc(current.current?.doc.id), [])
 
   // Change the open character: `change` gets the document and returns the new one. Edits with the same `group` in quick succession are one undo step.
   const edit = useCallback((change: (d: CharacterDoc) => CharacterDoc, group: string | null = null) => {

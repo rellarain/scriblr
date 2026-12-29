@@ -98,7 +98,7 @@ def test_a_bookcase_file_is_as_it_was_until_it_is_read(storage_root: Path) -> No
     pid, _ = _bookcase_project(storage_root)
     pf = _copy(storage_root, pid)
 
-    assert PROJECT_FILE_VERSION == 18 and DESK_FILE_VERSION == 18
+    assert PROJECT_FILE_VERSION >= 18 and DESK_FILE_VERSION == 18
     by_id = {n.id: n for n in pf.outline.nodes}
     assert (by_id["ch1"].status, by_id["ch2"].status, by_id["ch3"].status, by_id["ch4"].status) == ("outlined", "idea", "revised", None)
     point = next(n for n in pf.plot.nodes if n.id == "p1")
@@ -120,9 +120,9 @@ def test_reading_a_bookcase_file_brings_it_to_the_desk_once_and_keeps_the_file_a
     # The notes and the jottings are flags now, beside the one there was.
     assert "f-old" in [f.id for f in pf.revisionFlags] and len(pf.revisionFlags) == 4
 
-    # Written back once as version 18, with the file as it was kept beside it.
+    # Written back once at the current version, with the file as it was kept beside it.
     written = path.read_text(encoding="utf-8")
-    assert json.loads(written)["schemaVersion"] == 18
+    assert json.loads(written)["schemaVersion"] == PROJECT_FILE_VERSION
     kept = path.with_name("project.json.v17.bak")
     assert kept.exists() and kept.read_text(encoding="utf-8") == before
     # A second reading changes nothing more.

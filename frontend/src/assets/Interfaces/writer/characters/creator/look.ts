@@ -284,6 +284,10 @@ export function rollLook(lib: CharacterLibrary, look: CreatorLook, rnd: () => nu
   }
 }
 
+// A new character's look (R3): rolled at once (a starting body, then a face, hair, colours and clothes from the library); the default look on a starting body until
+// the library has come.
+export const newLook = (lib: CharacterLibrary | null, rnd: () => number = Math.random): CreatorLook => (lib ? rollLook(lib, startingLook(rnd), rnd) : startingLook(rnd))
+
 // ---- an old portrait ----
 // The older portrait card's choices (the portrait builder, taken out in C3c), read from the file as they were: an id or a colour that is not one is the portrait's
 // default. A character whose look has not been made yet is drawn in the look its portrait becomes.

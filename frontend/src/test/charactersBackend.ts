@@ -42,7 +42,7 @@ export function charactersBackend(initial: CharacterDoc[] = [], other: (path: st
   return {
     fetch: fn, calls,
     get cast() { return mock.cast },
-    // (What a page keeps for the user in the settings, such as the section it was left on, is not a request of the Characters API.)
+    // (What a page keeps for the user in the settings, such as a fold left open, is not a request of the Characters API.)
     of: method => calls.filter(c => c.startsWith(`${method} `) && !c.includes('/user-settings/')),
     failNext: (path, status, detail) => { failures.set(path, { status, detail }) },
   }

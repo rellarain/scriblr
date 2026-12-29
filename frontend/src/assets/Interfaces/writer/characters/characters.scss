@@ -64,7 +64,8 @@
   &--none { background: linear-gradient(135deg, transparent 46%, var(--ink-muted) 46% 54%, transparent 54%), var(--ov-sink-1); }
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 }
-.charPicker { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+// (Written with the page and the element: the desk's field rule would make it a full-width field.)
+.charPage input.charPicker, .charPicker { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
 
 // ---- the list ----
 .charList { flex: 0 0 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); padding: var(--space-3); overflow-y: auto; }
@@ -117,7 +118,6 @@
 // they show: at rest nothing lies over the portrait (in a narrow console the tools are over its shoulders).
 .charRowTools { position: absolute; right: var(--space-1); bottom: var(--space-1); display: inline-flex; align-items: center; }
 .charRowItem:hover .charRowTools, .charRowItem:focus-within .charRowTools { background: var(--cardBg); }
-.charOverview { display: flex; flex-direction: column; gap: var(--space-3); }
 .charCaption { text-align: center; font-size: var(--text-small); color: var(--ink-muted); }
 .charSwatch:disabled { opacity: 0.4; cursor: not-allowed; }
 // (The none swatch's cross, past the Writer's button reset.)
@@ -125,40 +125,16 @@
 
 // ---- the side: the drawers ----
 // ---- the panels ----
-.charPanel--start { align-self: start; }
 .charPanel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
-// ---- the look: the stage (the whole figure, the portrait cropped from it and the inventory) and the creator (tabs of picture tiles, swatches and sliders) ----
-// (The tile and what is drawn on it are the character's own colours, inside the picture.) The stage and the creator each scroll on their own, and the
-// figure is as tall as the stage has room for (R0 FX1), so it is whole beside the tiles being picked.
-.charCreator { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: var(--space-5); }
-.charCreatorStage { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; container-type: size; container-name: charStage; }
-.charCreatorBar { justify-content: flex-end; align-items: flex-end; }
-// The point of the story the look is at takes the bar's room; under it, what the look there is, with Capture or Forget.
-.charCreatorAt { flex: 1 1 200px; }
-.charCreatorPoint { min-height: 28px; }
-// The look in words, under the stage, in the page's serif (it is a draft of prose).
+// ---- the look's tools (CreatorSection.tsx `AreaTools`: picture tiles, swatches and sliders, shown by area in the sheet's panel) ----
+// (The tile and what is drawn on it are the character's own colours, inside the picture.)
+.charCreator { min-width: 0; }
+// The look in words, in the page's serif (it is a draft of prose).
 .charCreatorWords { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--hairline); }
 .charCreatorQuote { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-field); line-height: 1.5; }
-.charCreatorView { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); min-width: 0; }
-// The figure and the side (the portrait and the inventory) side by side where the stage has room, else the side under the figure.
-.charCreatorFig { flex: 1 1 180px; min-width: 0; display: flex; justify-content: center; }
-.charCreatorFigArt { display: block; width: 100%; height: 520px; }
-// The stage's own height less its bar and the line under it (and a little of the words beneath, to show there is more).
-@container charStage (min-height: 1px) { .charCreatorFigArt { height: clamp(240px, calc(100cqh - 132px), 520px); } }
-.charCreatorSide { flex: 0 1 240px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .charPortraitCard { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; &--big { align-items: stretch; gap: var(--space-2); .charCardName { font-size: var(--text-title); text-align: center; } } }
 .charPortraitArt { display: block; width: 100%; height: auto; aspect-ratio: 1; }
 .charDice { width: 36px; height: 36px; }
-.charCreatorPanel { flex: 0 1 460px; min-width: 300px; min-height: 0; padding: 0; gap: 0; }
-// The tabs: words, as the mockup has them (the parts of a look are not things an icon says); the chosen one is underlined in the accent.
-.charCreatorTabs { display: flex; flex-wrap: wrap; box-shadow: inset 0 -1px 0 var(--hairline); }
-.charCreator button.charCreatorTab {
-  flex: 1 1 auto; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-none); background: none; color: var(--ink); font: inherit; font-size: var(--text-ui); cursor: pointer;
-  &:hover { background: var(--ov-sink-1); }
-  &[aria-selected='true'] { background: var(--ov-sink-1); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
-  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
-}
-.charCreatorScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); }
 .charCreatorSec { display: flex; flex-direction: column; gap: var(--space-2); & + & { padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--hairline); } }
 .charCreatorSecT {
   margin: 0; display: flex; align-items: baseline; gap: var(--space-3); font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted);
@@ -167,8 +143,6 @@
 .charCreatorSecT > button.charCreatorReset { margin-left: auto; }
 // The worn items: a line each, the part and the item it is.
 .charCreatorWorn { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-small); }
-// The sliders' words are longer than a number (170 cm · 5′7″, Middle-aged): a wider column for them.
-.charCreatorScroll .charSlider { grid-template-columns: 84px minmax(0, 1fr) 104px; }
 // Picture tiles: the character with each choice, cropped to where it is; the chosen ones pressed as a chip is.
 .charTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: var(--space-2); &--tall { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } &--ten { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--space-1); } }
 // (R2) An emotion's ten levels in one row: small faces, each with its number.
@@ -197,7 +171,6 @@
   &:hover { color: var(--ink); }
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 }
-.charStateHead { width: 32px; height: 32px; flex: 0 0 auto; }
 
 .charPick { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .charPickBox { position: relative; }
@@ -210,7 +183,6 @@
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .charPickThumb { flex: 0 0 auto; width: 44px; height: 44px; display: block; overflow: hidden; &--big { width: 64px; height: 64px; } }
-.charPickArt { display: block; width: 100%; height: 100%; }
 .charPickName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 // The list of choices: a grid that scrolls (the bar is hidden everywhere) when there are more than fit.
 .charPickList {
@@ -241,31 +213,14 @@
     .charCardName { order: -1; align-self: stretch; padding: var(--space-1) var(--space-1) 0; }
     .charPortraitArt { flex: 0 0 auto; width: 100%; max-width: 88px; height: auto; aspect-ratio: 1; }
   }
-  .charCreator { flex: 0 0 auto; flex-direction: column; align-items: stretch; }
-  // The stage's parts lie in the one column with the creator's tiles, and the figure with its portrait stays at the top as the tiles go by under it
-  // (R0 FX1: the stage had no height here and the figure lay behind the creator).
-  .charCreatorStage { display: contents; container-type: normal; }
-  // The band is a share of the window's height (a short window keeps room for the tiles), and the portrait with its name is as tall as the figure.
-  .charCreatorView {
-    --char-band: clamp(140px, 22vh, 236px);
-    position: sticky; top: 0; z-index: 2; flex-wrap: nowrap; padding: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .charCreatorFig { flex: 0 0 calc(var(--char-band) * 0.36); }
-  .charCreatorFigArt { height: var(--char-band); }
-  .charCreatorSide {
-    flex: 1 1 0; flex-direction: row; flex-wrap: wrap; align-content: flex-start; max-height: var(--char-band); overflow-y: auto;
-    > .charPortraitCard--big { flex: 0 0 calc(var(--char-band) - 64px); }
-    > :not(.charPortraitCard) { flex: 1 1 200px; min-width: 0; }
-  }
-  .charCreatorScroll { overflow-y: visible; }
-  .charCreatorPanel { flex: 0 0 auto; min-width: 0; }
 }
 
-// ---- the profile, the relationships and the story ----
+// ---- the relationships (their editor, in the sheet's Relationships area) ----
 .charSheet { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-4); align-content: start; overflow-y: auto; }
 .charWide { grid-column: 1 / -1; }
 .charArea { resize: vertical; min-height: 56px; line-height: 1.4; }
-.charSelect--auto { width: auto; max-width: 100%; }
+// (Written with the page and the element: the desk's field rule would make it a full-width field.)
+.charPage select.charSelect--auto, .charSelect--auto { width: auto; max-width: 100%; }
 .charList2 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .charItem { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); background: var(--ov-sink-1); min-width: 0; &--col { flex-direction: column; align-items: stretch; } }
 .charChanges { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--ov-sink-2); }
@@ -278,22 +233,160 @@
 .charTreeRow { display: flex; flex-direction: column; gap: var(--space-1); }
 .charTreePeople { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .charTreeUnit { display: flex; align-items: center; gap: var(--space-2); }
-.charGaps { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--text-field); ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); } }
 // Each change of look starts with the head as it is after it.
-.charGapHead { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 // ---- the cast, compare, files and who is in a scene ----
-.charOverview { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-3); }
-.charCard {
-  width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2); border: 0; background: var(--ov-sink-1); color: var(--ink); font: inherit; cursor: pointer;
-  &:hover { background: var(--ov-sink-2); }
-  &[aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--accent); }
-  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
-}
 .charCardName { font-size: var(--text-field); font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.charCardText { font-size: var(--text-small); color: var(--ink-muted); max-width: 100%; text-align: center; line-height: 1.35; }
-.charCompare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.charCompareItem { margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-3); background: var(--surface-raised); min-width: 0; .charPortraitCard { width: 100%; max-width: 260px; } }
-.charDiffs { font-size: var(--text-field); ul { margin: 0; padding-left: var(--space-5); } }
 .charFileInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .charImport { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); background: var(--ov-sink-1); }
+
+// ---- the sheet (R3; sheet/): the lineup, a form opened, brainstorming, readers' versions ----
+// The figures and what is drawn on them are the character's own colours, inside the pictures; everything around them is the theme's tokens.
+.shSheet, .shForm, .shBrain { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.shTop { gap: var(--space-2) var(--space-3); }
+.shGrow { flex: 1 1 0; }
+.shNameField, .shBorn, .shFormAt { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.shNameField .charInput { width: 11em; font-weight: 700; }
+
+// The lineup: one floor, height lines behind, a column for each chapter; the forms are buttons standing on it.
+.shLineupScroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+.shLineup { position: relative; color: var(--ink); }
+.shLineupBack, .shLineupOver { position: absolute; left: 0; top: 0; display: block; }
+.shLineupOver { pointer-events: none; }
+.shCol { fill: transparent; &--alt { fill: var(--ov-sink-1); } }
+.shColName { font-size: var(--text-small); fill: var(--ink-muted); &--on { fill: var(--ink); font-weight: 700; } }
+.shLine { stroke: var(--hairline); stroke-width: 1; &--strong { stroke: var(--ink-muted); stroke-opacity: 0.55; } }
+.shScale { font-size: var(--text-small); fill: var(--ink-muted); }
+.shFloor { stroke: var(--ink); stroke-width: 2; }
+.shDivide { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 3 4; }
+// Under the floor, a row for each area that changes: a bar from where a form changes it, filled in the accent where the story says it.
+// (Placed but the reader not told yet: a broken outline in the accent, as the plotpoint's band is broken.)
+.shRowName { font-size: var(--text-small); font-weight: 600; fill: var(--ink); }
+// (Words lie on the fill: it is the theme's accent with the ink made for it, `--user-accent` and `--user-on-accent`; on a shelf `--accent` and `--on-accent` are not a pair.)
+.shBar { fill: var(--ov-sink-2); &--said { fill: var(--user-accent, var(--accent)); } &--hidden { fill: none; stroke: var(--user-accent, var(--accent)); stroke-width: 1.5; stroke-dasharray: 5 3; } }
+.shBarText { font-size: var(--text-small); fill: var(--ink); pointer-events: none; &--said { fill: var(--user-on-accent, var(--on-accent)); } }
+.shStood { position: absolute; top: 0; }
+.charPage button.shStand {
+  position: absolute; left: 0; width: 100%; padding: 0; border: 0; border-radius: var(--radius-button); background: none; color: var(--ink); cursor: pointer; overflow: visible;
+  &:hover { background: var(--ov-sink-1); }
+  &[aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+}
+// (The picture is wider than its column, for a pose with the arms out: it is centred on it and lies over its neighbours' edges.)
+.shStandArt { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: block; pointer-events: none; }
+.shCap {
+  position: absolute; left: 2px; right: 2px; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; font-size: var(--text-small); line-height: 1.25;
+  b { font-weight: 700; overflow-wrap: anywhere; }
+  > span { color: var(--ink-muted); }
+}
+.shChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; i { font-style: normal; padding: 0 5px; border-radius: 999px; background: var(--ov-sink-2); color: var(--ink); font-size: var(--text-small); line-height: 1.6; } }
+.shStood--outside .shCap b { font-style: italic; }
+.shCallDot { fill: var(--ink); }
+.shCallLine { stroke: var(--ink); stroke-width: 0.8; fill: none; }
+.shCallText { font-size: var(--text-small); fill: var(--ink); paint-order: stroke; stroke: var(--surface-raised); stroke-width: 3px; stroke-linejoin: round; }
+
+// A form opened: its head (back, name, where it begins), the figure large with its boxes, and the open area's panel beside it.
+.shFormHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.shFormName { flex: 0 1 15em; width: auto; font-weight: 700; &--first { flex: 0 1 auto; font-size: var(--text-field); } }
+.shFormBody { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; align-items: stretch; gap: var(--space-4); }
+.shFigCol { flex: 0 1 auto; min-width: 0; max-width: 56%; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.charPage button.shAllAreas { display: inline-flex; align-items: center; gap: var(--space-1); }
+.shFigScroll { flex: 1 1 auto; min-height: 0; max-width: 100%; overflow: auto; background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+.shZoom { display: block; }
+// The boxes behind the figure (and again, thin, over it): subtle until one is open.
+.shBox { fill: var(--ov-sink-1); stroke: var(--ink-muted); &--on { fill: var(--ov-sink-2); stroke: var(--user-accent, var(--accent)); } }
+.shBoxOver { fill: none; stroke: var(--ink); stroke-opacity: 0.4; pointer-events: none; &--on { stroke: var(--user-accent, var(--accent)); stroke-opacity: 1; } }
+.shHit { fill: transparent; }
+.shLead { stroke: var(--ink-muted); fill: none; }
+.shTagBox { fill: var(--surface-raised); stroke: var(--ink-muted); }
+.shTagText { fill: var(--ink); font-weight: 600; }
+.shTag {
+  cursor: pointer; outline: none;
+  &:hover .shTagBox { stroke: var(--ink); }
+  &:hover .shLead { stroke: var(--ink); }
+  &:focus-visible .shTagBox { stroke: var(--accent-hover); stroke-width: 0.6; }
+  &--on .shTagBox { fill: var(--user-accent, var(--accent)); stroke: var(--user-accent, var(--accent)); }
+  &--on .shTagText { fill: var(--user-on-accent, var(--on-accent)); }
+  &--on .shLead { stroke: var(--user-accent, var(--accent)); }
+}
+.shBeside { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); }
+.shNotOn { display: flex; flex-direction: column; gap: var(--space-2); }
+.shNotOnList { display: flex; flex-direction: column; gap: var(--space-1); max-width: 280px; }
+.charPage button.shNotOnBtn { text-align: left; padding: var(--space-2) var(--space-3); font-size: var(--text-ui); &:hover { background: var(--ov-sink-2); } }
+.shFold { > summary { cursor: pointer; font-size: var(--text-ui); font-weight: 600; } }
+.shFoldIn { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); }
+.shUse { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-ui); }
+.shUseSet { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; cursor: pointer; }
+.shUseAreas { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); padding-left: var(--space-6); font-size: var(--text-small); label { display: inline-flex; align-items: center; gap: var(--space-1); cursor: pointer; } }
+// The panel of the area that is open: its title and the areas inside it, then its tools and what the story has of it, scrolling on their own.
+.shPanel { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; gap: 0; }
+.shPanelHead { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); box-shadow: inset 0 -1px 0 var(--hairline); }
+.shPanelTop { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 28px; }
+.shPanelTitle { margin: 0; font-size: var(--text-field); font-weight: 700; span { font-weight: 400; } }
+.shPanelScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); }
+.shTools { display: block; flex: 0 0 auto; }
+.shToolsIn { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+// The sliders' words are longer than a number (170 cm · 5′7″, Middle-aged): a wider column for them.
+.shToolsIn .charSlider { grid-template-columns: 84px minmax(0, 1fr) 104px; }
+.shStoryHead { margin: 0; padding-top: var(--space-3); box-shadow: inset 0 1px 0 var(--hairline); font-size: var(--text-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+.shPoints { display: flex; flex-direction: column; gap: var(--space-2); }
+// An area's plotpoints are the Writer's own cards (PlotValueCard.tsx), here in the panel's ink on a recess of the panel (not a card of the plot's colours, whose
+// faint parts would not read on every hue), without the two lines that say whose they are: the panel says it.
+.charPage .shPoints .wrPlotValue {
+  align-items: flex-start; padding: 8px 16px 8px calc(var(--wr-edge-w, 4px) + 8px); background: var(--ov-sink-1); color: var(--ink); box-shadow: none;
+  .wrPlotValuePlace, .wrValueHead { display: none; }
+  .wrTrashBtn { opacity: 0.8; &:hover { opacity: 1; } }
+  .wrPointTitle, .wrPointBody { &::placeholder { color: color-mix(in srgb, currentColor 85%, transparent); } }
+}
+.shPointsHead { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-ui); font-weight: 700; }
+.shOther { display: flex; flex-direction: column; gap: var(--space-2); > summary { cursor: pointer; font-size: var(--text-small); color: var(--ink-muted); } }
+.shPlain { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); background: var(--ov-sink-1); font-size: var(--text-field); }
+.shPanelScroll .charSheet { display: flex; flex-direction: column; flex: 0 0 auto; }
+.shAppear { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-1) 0 var(--space-3); background: var(--ov-sink-1); font-size: var(--text-ui); } }
+// The other names: each a chip with its remove.
+.shNames { display: flex; flex-direction: column; gap: var(--space-2); }
+.shNameList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.shNameChip { display: inline-flex; align-items: center; gap: var(--space-1); padding-left: var(--space-3); border-radius: var(--radius-button); background: var(--ov-sink-1); font-size: var(--text-ui); font-weight: 600; .charIconBtn { min-width: 22px; height: 22px; } }
+.shNameAdd { flex-wrap: nowrap; max-width: 320px; }
+
+// Brainstorming and readers' versions: a bar, and a row of figures at their true heights on one floor.
+.shBrainBar { gap: var(--space-2) var(--space-3); }
+.shBrainWords { flex: 1 1 220px; width: auto; max-width: 360px; }
+.charPage button.shBrainRoll { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); font-weight: 600; }
+.shBrainRow { flex: 0 0 auto; display: flex; align-items: flex-end; gap: var(--space-1); overflow-x: auto; padding: var(--space-3); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+.shCand {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-2); font-size: var(--text-small); text-align: center;
+  b { font-weight: 700; }
+  > span { color: var(--ink-muted); }
+  &--yours { background: var(--ov-sink-1); box-shadow: inset 0 -3px 0 var(--accent); }
+  &--over { background: var(--ov-sink-3); outline: 2px dashed var(--accent); outline-offset: -2px; }
+}
+// (The picture is wider than a standing figure needs, for a pose with the arms out: it is centred on a narrower stand, so seven stand in a row.)
+.shCandFig { position: relative; display: block; width: 96px; }
+.shCandArt { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: block; pointer-events: none; }
+.charPage button.shCandPick {
+  padding: 0; border: 0; border-radius: var(--radius-button); background: none; cursor: pointer;
+  &:hover { background: var(--ov-sink-1); }
+  &[aria-pressed='true'] { background: var(--ov-sink-2); box-shadow: inset 0 -3px 0 var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+}
+.shBrainAreas { display: flex; flex-direction: column; gap: var(--space-2); }
+.shBrainSet { gap: var(--space-2); }
+.charPage button.shBrainGen { font-weight: 700; min-width: 5em; &:disabled { opacity: 0.5; cursor: not-allowed; } }
+.shBrain .charChip[draggable='true'] { cursor: grab; }
+.shMeter { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-small); font-weight: 600; }
+.shMeterBar { display: block; width: 120px; height: 6px; border-radius: 3px; background: var(--ov-sink-3); overflow: hidden; > span { display: block; height: 100%; background: var(--accent); } }
+.shReadLists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); }
+.shReadList { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-ui); ul { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: 2px; } b { font-weight: 700; } }
+.shReadOpen { margin: 0; }
+
+// A narrow page (the desk's side beside the Draft in a small window): one column that scrolls, and the figure is a band that stays at the top (on the raised
+// surface with a hairline, so what scrolls goes under it) while the open area's tools and plotpoints go by beneath; the figure is drawn smaller and scrolls in
+// its band. The band is a share of the window's height, so a short window keeps room for the tools.
+@container charPage (max-width: 820px) {
+  .shFormBody { flex-direction: column; overflow-y: auto; gap: var(--space-3); }
+  .shFigCol { position: sticky; top: 0; z-index: 2; flex: 0 0 auto; max-width: 100%; align-self: stretch; padding: var(--space-2); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .shFigScroll { flex: 0 0 auto; align-self: stretch; max-height: clamp(150px, 26vh, 280px); box-shadow: none; }
+  .shPanel, .shBeside { flex: 0 0 auto; overflow: visible; }
+  .shPanelScroll { overflow: visible; }
+}
