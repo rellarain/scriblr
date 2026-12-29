@@ -43,6 +43,9 @@ export function HandsEditor({ editor }: { editor: CreatorEditorState }) {
   const add = (h: CreatorHandShape) => { edit(h); setPicked(h.id) }
   const removed = draft.removedHands.map(id => published.hands.find(h => h.id === id)).filter((h): h is CreatorHandShape => !!h)
   const users = posesUsing(library, hand.id)
+  // (R2) The stances by name, and how many of the emotions' bodies.
+  const inEmotions = users.filter(p => p.emotion).length
+  const usedBy = [...users.filter(p => !p.emotion).map(p => p.name), ...(inEmotions > 0 ? [`${inEmotions} of the emotions\u2019 bodies`] : [])].join(', ')
   const turn = HAND_VIEWS.find(v => v.id === viewId)?.turn ?? 0
   const toggleMore = (d: Digit) => setMore(s => { const n = new Set(s); if (n.has(d)) n.delete(d); else n.add(d); return n })
 
@@ -116,7 +119,7 @@ export function HandsEditor({ editor }: { editor: CreatorEditorState }) {
                 <span className={`crEdTag crEdTag--${status}`}>{STATUS_NAMES[status]}</span>
               </div>
               <p className="crEdMuted">Drag a fingertip on the picture, or use the sliders. A pose names a hand shape for each hand; a writer never sets one.</p>
-              <div className="crEdRow"><span className="crEdLabel">Used by</span><span>{users.length === 0 ? 'No pose yet' : users.map(p => p.name).join(', ')}</span></div>
+              <div className="crEdRow"><span className="crEdLabel">Used by</span><span>{users.length === 0 ? 'No pose yet' : usedBy}</span></div>
               <div className="crEdTools">
                 <button type="button" className="crEdBtn" onClick={() => add(copyOfHand(library, hand))}><CopyIcon size={14} />Duplicate</button>
                 {hand.id !== REST_ID && (confirming ? (

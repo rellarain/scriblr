@@ -2,7 +2,7 @@ import { useDeferredValue, useId, useMemo, useState } from 'react'
 import {
   CREATOR_LIMBS, CREATOR_LIMB_ENDS, CREATOR_LIMB_PLACES,
   type CharacterDoc, type CharacterLibrary, type CreatorBodySliders, type CreatorCategory, type CreatorLimbCloth, type CreatorLimbDevice, type CreatorLimbEnd, type CreatorLimbId,
-  type CreatorLimbPlace, type CreatorLook, type CreatorLookLimb, type CreatorPart, type CreatorSits, type CreatorSlot, type CreatorStature, type OutlineNode,
+  type CreatorLimbPlace, type CreatorLook, type CreatorLookEmotion, type CreatorLookLimb, type CreatorPart, type CreatorSits, type CreatorSlot, type CreatorStature, type OutlineNode,
 } from '../../../../api/types'
 import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DiceIcon } from '../../../icons'
 import { Inventory } from '../items/Inventory'
@@ -22,6 +22,7 @@ import {
   heightText, legsText, muscleText, naturalLips, partsIn, pregnancyOf, presetOf, rollLook, setColour, setPartColour, sitsOf, sitsShows, slotColour, statureId, swatchesOf,
   weightText, widthWord, withAge, withPreset, withStature, withWorn,
 } from './creator/look'
+import { AREA_NAMES, LEVELS, areasOf, emotionOf, isPlain, offeredAt, stancesOf, withEmotion, wordOf } from './creator/emotions'
 import { renderLook, type Box, type CreatorCrop } from './creator/render'
 import { bodyTileLook, limbBox, limbClothLook, tileCropOf, tileLook } from './creator/tiles'
 import { PortraitCard, roleAge } from './PortraitCard'
@@ -30,7 +31,7 @@ import { PointSelect } from '../PointSelect'
 
 // Project > Characters > Look: the character creator (C3). Beside the cast, the stage: the point of the story the look is at (from the start, or a chapter or scene),
 // the whole figure as the look draws it, the portrait cropped from it on the character's tile, their inventory then (from the Items library; a list, not drawn on the
-// figure) and the look in words. Beside it the creator: five tabs (Body, Face, Hair and colours, Clothes and accessories, Pose and expression) of picture tiles, colour
+// figure) and the look in words. Beside it the creator: five tabs (Body, Face, Hair and colours, Clothes and accessories, Pose and emotion) of picture tiles, colour
 // swatches and a few sliders. The dice rolls a face, hair, colours and clothes, and leaves the body as the writer set it. Each tile is the character with that choice, cropped to where it is. At a point, a change keeps the look from that point on (the state there holds it, or a
 // new one); Capture keeps the look shown there without a change, and Forget lets the earlier look hold again. A character whose look has not been made yet starts from
 // the look their portrait becomes, and the first change makes it theirs. Every change is one step of the character's undo (a slider or a colour moved several times in
@@ -40,7 +41,7 @@ type Tab = 'body' | 'face' | 'hair' | 'clothes' | 'pose'
 export const LOOK_TAB_KEY = 'scriblr.writer.characters.lookTab'
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'body', label: 'Body' }, { id: 'face', label: 'Face' }, { id: 'hair', label: 'Hair and colours' }, { id: 'clothes', label: 'Clothes and accessories' },
-  { id: 'pose', label: 'Pose and expression' },
+  { id: 'pose', label: 'Pose and emotion' },
 ]
 const FACE_ROWS: Array<{ category: CreatorCategory; title: string; crop: CreatorCrop; note?: string }> = [
   { category: 'head', title: 'Face shape', crop: 'head' },
@@ -473,18 +474,30 @@ function HairTab({ library, look, change }: TabProps) {
   )
 }
 
-// ---- Pose and expression (C5c): the library's poses, each the whole character in it, and its expressions, each the face; part of the look at a point ----
+// ---- Pose and emotion (R2): a stance, then an emotion, its level and its variation, each by picture on the writer's own character; part of the look at a point.
+// Nothing is posed: a variation lays what it takes in (the arms, the hands, the legs) over the stance. An emotion pressed again is taken off. ----
 function PoseTab({ library, look, change }: TabProps) {
   const tile = look.tile || DEFAULT_TILE
-  const pose = library.poses.some(p => p.id === look.pose) ? look.pose : 'standing'
-  const expression = library.expressions.some(x => x.id === look.expression) ? look.expression : 'neutral'
-  const poseLooks = useMemo(() => library.poses.map(p => ({ p, look: { ...look, pose: p.id } })), [library, look])
-  const faceLooks = useMemo(() => library.expressions.map(x => ({ x, look: tileLook(library, { ...look, expression: x.id }, 'face') })), [library, look])
+  const stances = useMemo(() => stancesOf(library), [library])
+  const pose = stances.some(p => p.id === look.pose) ? look.pose : 'standing'
+  const emotions = useMemo(() => library.emotions ?? [], [library])
+  const pick = emotionOf(library, look)
+  const emotion = emotions.find(e => e.id === pick?.id)
+  const set = (to: Partial<CreatorLookEmotion> | null) => change(x => withEmotion(library, x, to))
+  const stanceLooks = useMemo(() => stances.map(p => ({ p, look: { ...look, pose: p.id } })), [stances, look])
+  // Each emotion's face at the level picked (the middle one with none picked); each level's face of the emotion picked; and its variations made for the level.
+  const at = pick?.level ?? 5, picked = pick?.id
+  const faceLooks = useMemo(() => emotions.map(e => ({ e, look: tileLook(library, { ...look, emotion: { id: e.id, level: at, variation: 'A' } }, 'face') })), [library, emotions, look, at])
+  const levelLooks = useMemo(() => (picked ? LEVELS.map(l => ({ l, look: tileLook(library, { ...look, emotion: { id: picked, level: l, variation: 'A' } }, 'face') })) : []), [library, look, picked])
+  const variations = pick ? offeredAt(library, pick.id, pick.level) : []
+  // A plain face of the admin's own (in no emotion) is still a choice; the calm one is what no emotion shows.
+  const plain = library.expressions.filter(x => isPlain(x) && x.id !== 'neutral')
+  const takes = (v: string) => { const a = pick ? areasOf(library, pick.id, v) : []; return a.length > 0 ? `The face, ${a.map(x => AREA_NAMES[x].toLowerCase()).join(', ')}` : 'The face only' }
   return (
     <>
-      <Sec title="Pose" note={`${library.poses.length} in the library`}>
-        <div className="charTiles charTiles--tall" role="group" aria-label="pose choices">
-          {poseLooks.map(({ p, look: l }) => (
+      <Sec title="Stance" note={`${stances.length} in the library`}>
+        <div className="charTiles charTiles--tall" role="group" aria-label="stance choices">
+          {stanceLooks.map(({ p, look: l }) => (
             <button key={p.id} type="button" className="charTile" aria-pressed={pose === p.id} onClick={() => change(x => ({ ...x, pose: p.id }))}>
               <CreatorArt library={library} look={l} crop="figure" label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
               <span className="charTileCap">{p.name}</span>
@@ -492,17 +505,53 @@ function PoseTab({ library, look, change }: TabProps) {
           ))}
         </div>
       </Sec>
-      <Sec title="Expression" note={`${library.expressions.length} in the library`}>
-        <div className="charTiles" role="group" aria-label="expression choices">
-          {faceLooks.map(({ x, look: l }) => (
-            <button key={x.id} type="button" className="charTile" aria-pressed={expression === x.id} onClick={() => change(y => ({ ...y, expression: x.id }))}>
+      <Sec title="Emotion" note={emotion ? 'Press it again to take it off' : `${emotions.length} in the library`}>
+        <div className="charTiles" role="group" aria-label="emotion choices">
+          {faceLooks.map(({ e, look: l }) => (
+            <button key={e.id} type="button" className="charTile" aria-pressed={pick?.id === e.id} onClick={() => set(pick?.id === e.id ? null : { id: e.id })}>
               <CreatorArt library={library} look={l} crop="face" label="" className="charTilePic" tile={tile} />
-              <span className="charTileCap">{x.name}</span>
+              <span className="charTileCap">{e.name}</span>
             </button>
           ))}
         </div>
-        <p className="charHint">The pose and the expression are part of the look at a story point, like the clothes: a change at a point keeps them from that point on.</p>
       </Sec>
+      {pick && emotion && (
+        <>
+          <Sec title="Level" note={`${pick.level} · ${wordOf(emotion, pick.level)}`}>
+            <div className="charTiles charTiles--ten" role="group" aria-label="level choices">
+              {levelLooks.map(({ l, look: lk }) => (
+                <button key={l} type="button" className="charTile" aria-pressed={pick.level === l} aria-label={`Level ${l}: ${wordOf(emotion, l)}`} onClick={() => set({ level: l })}>
+                  <CreatorArt library={library} look={lk} crop="face" label="" className="charTilePic" tile={tile} />
+                  <span className="charTileCap">{l}</span>
+                </button>
+              ))}
+            </div>
+          </Sec>
+          <Sec title="Variation" note={variations.length > 1 ? `${variations.length} made for level ${pick.level}` : `Only the face is made for level ${pick.level}`}>
+            <div className="charTiles charTiles--tall" role="group" aria-label="variation choices">
+              {variations.map(v => (
+                <button key={v} type="button" className="charTile" aria-pressed={pick.variation === v} aria-label={`Variation ${v}`} title={takes(v)} onClick={() => set({ variation: v })}>
+                  <CreatorArt library={library} look={{ ...look, emotion: { ...pick, variation: v } }} crop="figure" label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
+                  <span className="charTileCap">{v}</span>
+                </button>
+              ))}
+            </div>
+          </Sec>
+        </>
+      )}
+      {plain.length > 0 && (
+        <Sec title="Other faces" note={`${plain.length} in no emotion`}>
+          <div className="charTiles" role="group" aria-label="other face choices">
+            {plain.map(x => (
+              <button key={x.id} type="button" className="charTile" aria-pressed={!pick && look.expression === x.id} onClick={() => change(y => ({ ...y, emotion: null, expression: !pick && y.expression === x.id ? 'neutral' : x.id }))}>
+                <CreatorArt library={library} look={tileLook(library, { ...look, emotion: null, expression: x.id }, 'face')} crop="face" label="" className="charTilePic" tile={tile} />
+                <span className="charTileCap">{x.name}</span>
+              </button>
+            ))}
+          </div>
+        </Sec>
+      )}
+      <p className="charHint">The stance and the emotion are part of the look at a story point, like the clothes: a change at a point keeps them from that point on.</p>
     </>
   )
 }

@@ -161,6 +161,25 @@
   &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
 }
 
+// (R2) An emotion open in a tab's list: its name, its three words (low, middle, high) and its grid, the variations down and the levels 0 to 9 across. A made
+// cell is filled (the accent, as a draft's tag is); one worked out between two made ones is sunk; one with nothing is a plus on the list's own ground.
+.crEdEmotion { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-3) var(--space-2); box-shadow: inset 3px 0 0 var(--hairline); }
+.crEdWords { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); .crEdInput { min-width: 0; width: 100%; box-sizing: border-box; } }
+.crEdEmotion > .crEdInput { width: 100%; box-sizing: border-box; }
+.crEdGrid {
+  width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--text-small);
+  th { padding: 0; font-weight: 400; color: var(--ink-muted); text-align: center; }
+  td { padding: 1px; }
+}
+.crEd button.crEdCell {
+  display: block; width: 100%; min-height: 20px; padding: 0; border: 0; border-radius: var(--radius-button); background: none; color: var(--ink-muted); font: inherit; line-height: 1; cursor: pointer;
+  &--between { background: var(--ov-sink-2); color: var(--ink); }
+  &--made { background: var(--accent); color: var(--on-accent); }
+  &:hover { box-shadow: inset 0 0 0 1px var(--accent-hover); }
+  &[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--on-accent), 0 0 0 2px var(--accent-hover); }
+  &:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
+}
+
 // The Designer's one tile: its tabs (Parts, Poses) in the title bar, the page below filling it.
 .crEdConsole { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; }
 .crEdConsole > .crEdTabs { flex: 0 0 auto; }

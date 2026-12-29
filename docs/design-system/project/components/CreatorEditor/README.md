@@ -72,6 +72,21 @@ A pose moves more than its bones, and the panel has a section for each:
 
 What the pose **Moved** names the trunk too ("Both upper arms, the trunk").
 
+### Emotions on the Poses and Expressions tabs (R2, 2026-12-28)
+
+Emotions are made where poses and expressions are made (the user chose the two tabs over a new one). Each tab's list has two parts (`EmotionGroups.tsx`, `emotionModel.ts`):
+
+- **Stances** (on Poses) or **Plain faces** (on Expressions): what is in no emotion, as before, with **+** for a new one.
+- **Emotions**, with their count and **+** for a new emotion. An emotion's row opens it (`aria-expanded`): its **name**, its **three words** ("Word for levels 0 to 2", "3 to 6", "7 to 9": what a writer sees beside the level), and its **grid** (`.crEdGrid`, a table named "Shocked: bodies by level and variation"): the variations down, the levels 0 to 9 across. A cell is a button:
+  - **made** (filled with the accent, a dot): a face or a body made there; pressing it picks it (the stage and the panel show it);
+  - **worked out** (sunk, a small dot): between two made ones; pressing it makes one there, starting from what is worked out;
+  - **nothing** (a plus): pressing it makes one, a face from variation A's at that level, a body from the nearest made one or standing.
+  The grid of bodies starts at B (A is the face only), and the last row is the next letter free. Under the grid: publish the emotion's name and words, and take the emotion out (its faces and bodies stay, in no emotion).
+- **Its emotion** (the panel, for the entry open): the **Emotion** ("None: a stance" or "None: a plain face", or one of the emotions), its **Level** and its **Variation**; a cell another entry has is greyed. A body also says what it **Takes in**: Arms, Hands, Legs (chips).
+- **The head** (Expressions): the head's own **Tilt** and **Nod**, and the marks the face **Brings** (chips of the library's marks; a blush, tears and a drop of sweat are the passing ones).
+- The face's stage has two more handles: **Where the eye looks** (with Both sides alike, both eyes turn the same way on the page) and **Teeth, covered** (on the middle line). The Poses tab's trunk has **Raise**.
+- The bar and the lists say an entry of an emotion by its place ("Shocked 9C"); a copy of one is a stance or a plain face. Publish all and Put all back on these tabs take the emotions' own changes (names, words, new ones, ones taken out) with the tab's.
+
 ## The Hands tab (FG5)
 
 `.crEdHands`: the hand shapes poses choose from (`HandsEditor.tsx`, `handModel.ts`). The same bar ("Character creator · hand shapes", Publish to writers for the shape open), three columns and a view row.

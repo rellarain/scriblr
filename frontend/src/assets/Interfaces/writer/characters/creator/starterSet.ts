@@ -8,6 +8,7 @@ import faceJson from './starterFace.json?raw'
 import itemsJson from './starterItems.json?raw'
 import { clothesParts } from './starterClothes'
 import { standOn } from './stance'
+import { emotionMarks, starterBodies, starterEmotionList, starterFaces } from './starterEmotions'
 import { rigFace, starterExpressions } from './starterRig'
 
 // The starter set of the character creator's library, as Claude draws it (C2): the base body measured from the portrait builder's average adult and the C1 prototype's
@@ -16,7 +17,8 @@ import { rigFace, starterExpressions } from './starterRig'
 // portrait builder's own code, both removed in C3c, so it is data now), and the six poses. C5b: the face rigged to the landmarks and the eight expressions. C2c: the clothes and accessories (starterClothes.ts). C2d: the item pictures (starterItems.json, written by
 // `npm run creator-items` from scripts/creator-seed/itemArt.ts).
 
-export const SEED_VERSION = 9
+// (10: R2, the emotions: their faces and bodies, the passing marks, eyes that look aside and teeth an open mouth can cover.)
+export const SEED_VERSION = 10
 
 type P = CreatorPoint
 
@@ -75,6 +77,8 @@ export function baseBody(): CreatorBody {
       browIn: land(100 + g.eyeCX - eyeHW * 0.95, g.browY), browOut: land(100 + g.eyeCX + eyeHW * 1.3, g.browY + 1),
       noseTip: land(100, g.noseY),
       mouthCorner: land(100 + g.W * 0.3, g.mouthY), lipUp: land(100, g.mouthY - 3), lipLo: land(100, g.mouthY + 4),
+      // (R2) Where the eyes look (the middle of the eye) and the lower edge of the teeth: an expression moves them, nothing is drawn at them.
+      gaze: land(eyeX, eyeY), teeth: land(100, g.mouthY + 1),
     },
   }
 }
@@ -232,16 +236,18 @@ export function starterPalettes(): CreatorPalette[] {
 }
 
 export function starterLibrary(): CharacterLibrary {
-  const body = baseBody()
+  const body = baseBody(), stances = starterPoses(body)
   return {
     schemaVersion: 1,
     seedVersion: SEED_VERSION,
     body,
-    parts: [...bareBody(body), ...faceParts(body.landmarks), ...clothesParts(body)],
+    parts: [...bareBody(body), ...faceParts(body.landmarks), ...emotionMarks(), ...clothesParts(body)],
     palettes: starterPalettes(),
-    poses: starterPoses(body),
+    // (R2) The six stances, then the emotions' bodies; the plain face, then the emotions' faces.
+    poses: [...stances, ...starterBodies(body, stances)],
     hands: starterHands(),
-    expressions: starterExpressions(),
+    expressions: [...starterExpressions(), ...starterFaces()],
+    emotions: starterEmotionList(),
     items: starterItems(),
   }
 }

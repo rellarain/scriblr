@@ -54,7 +54,7 @@ describe('standing on the ground (FG5)', () => {
 
   it('is how the starter poses that tilt the hips stand, and every pose keeps its feet near the ground', () => {
     const byId = (id: string) => lib.poses.find(p => p.id === id)!
-    expect(lib.poses.filter(p => Object.keys(p.torso ?? {}).length > 0).map(p => p.id)).toEqual(['walking', 'crossed', 'hips', 'pointing'])
+    expect(lib.poses.filter(p => !p.emotion && Object.keys(p.torso ?? {}).length > 0).map(p => p.id)).toEqual(['walking', 'crossed', 'hips', 'pointing'])
     expect(byId('standing').torso).toBeUndefined()
     expect(byId('hips').torso).toEqual({ hips: -6.5, shoulders: 4, shift: 6, lean: -2.5 })
     for (const id of ['crossed', 'hips']) {

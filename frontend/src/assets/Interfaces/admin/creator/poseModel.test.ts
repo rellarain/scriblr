@@ -78,7 +78,7 @@ describe('a pose’s trunk, its limbs in front and its hands (FG5)', () => {
     expect(trunkOf(F, setTrunk(p, 'head', null)).headTilt).not.toBe(0)
     expect(headFollows(setTrunk(p, 'head', null))).toBe(true)
     expect(squareTrunk(p).torso).toEqual({})
-    expect(TRUNK_MOVES.map(m => m.id)).toEqual(['shoulders', 'hips', 'lean', 'shift', 'head'])
+    expect(TRUNK_MOVES.map(m => m.id)).toEqual(['shoulders', 'hips', 'lean', 'shift', 'raise', 'head'])
     expect(movedText(setTrunk(pose(), 'lean', 5))).toBe('The trunk')
     expect(movedText(setTrunk(bendBone(pose(), 'shoulder', 'R', 60), 'hips', 4))).toBe('The right upper arm, the trunk')
   })

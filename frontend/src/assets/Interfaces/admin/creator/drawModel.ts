@@ -143,7 +143,7 @@ export function followArea(part: CreatorPart, area: CreatorArea, layout: Layout)
 export type PinTarget = { area: CreatorArea } | { landmark: string }
 export const LANDMARK_NAMES: Record<string, string> = {
   eye: 'Eye', lidUp: 'Upper lid', lidLo: 'Lower lid', browIn: 'Inner brow', browOut: 'Outer brow', noseTip: 'Nose tip', mouthCorner: 'Mouth corner',
-  lipUp: 'Upper lip', lipLo: 'Lower lip', lidShut: 'Upper lid, closing', lidLoShut: 'Lower lid, closing',
+  lipUp: 'Upper lip', lipLo: 'Lower lip', lidShut: 'Upper lid, closing', lidLoShut: 'Lower lid, closing', gaze: 'Where the eye looks', teeth: 'Teeth, covered',
 }
 export const landmarkName = (id: string) => LANDMARK_NAMES[id] ?? id
 

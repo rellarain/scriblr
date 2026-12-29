@@ -407,6 +407,13 @@ def test_a_character_has_no_creator_look_until_one_is_made_and_a_broken_one_is_n
         "legL": {"at": "above", "device": "none", "colour": None, "cloth": "short", "end": "plain"},
     }
     assert CharacterDoc(id="c1", creatorLook={"body": {"limbs": [1]}}).creatorLook.body.limbs == {}
+    # (R2) A look's emotion: one of the library's by its id, a level from 0 to 9 and a variation; one that does not read is none, and the pose (its
+    # stance) and the expression stay as they are.
+    assert CharacterDoc(id="c1", creatorLook={}).creatorLook.emotion is None
+    felt = CharacterDoc(id="c1", creatorLook={"pose": "sitting", "emotion": {"id": "shocked", "level": 8, "variation": "C", "more": 1}}).creatorLook
+    assert felt.emotion == {"id": "shocked", "level": 8, "variation": "C"} and felt.pose == "sitting" and felt.expression == "neutral"
+    assert CharacterDoc(id="c1", creatorLook={"emotion": {"id": "shocked", "level": 8}}).creatorLook.emotion == {"id": "shocked", "level": 8, "variation": "A"}
+    assert CharacterDoc(id="c1", creatorLook={"emotion": {"id": "shocked", "level": 80}}).creatorLook.emotion is None
 
 
 def test_a_creator_look_is_saved_with_the_character_and_its_states_and_shown_in_the_list(client: TestClient) -> None:

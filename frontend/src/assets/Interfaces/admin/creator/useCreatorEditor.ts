@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { discardLibraryChanges, getLibraryEditor, publishLibrary, putLibraryDraft } from '../../../../api/characterLibraryApi'
-import type { CharacterLibrary, CreatorExpression, CreatorHandShape, CreatorItemPicture, CreatorLayer, CreatorPart, CreatorPose, ItemKind, LibraryEditor, LibraryPick } from '../../../../api/types'
+import type { CharacterLibrary, CreatorEmotion, CreatorExpression, CreatorHandShape, CreatorItemPicture, CreatorLayer, CreatorPart, CreatorPose, ItemKind, LibraryEditor, LibraryPick } from '../../../../api/types'
 import { combineCountdown, combineSaveStatus, useAutosave } from '../../../../lib/useAutosave'
 import { useUndoHistory } from '../../../../lib/useUndoHistory'
 import { reloadCharacterLibrary } from '../../writer/characters/creator/libraryStore'
@@ -122,6 +122,7 @@ export function useCreatorEditor() {
     editPose: (pose: CreatorPose, text = false) => editEntry('poses', pose, text),
     editHand: (hand: CreatorHandShape, text = false) => editEntry('hands', hand, text),
     editExpression: (expression: CreatorExpression, text = false) => editEntry('expressions', expression, text),
+    editEmotion: (emotion: CreatorEmotion, text = false) => editEntry('emotions', emotion, text),
     editItem: (item: CreatorItemPicture, text = false) => editEntry('items', item, text),
     publish: (pick: LibraryPick = {}) => act(() => publishLibrary(pick), true),
     discard: (pick: LibraryPick = {}) => act(() => discardLibraryChanges(pick)),

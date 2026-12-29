@@ -31,9 +31,9 @@ export function defaultLook(): CreatorLook {
 // Lips the look leaves out follow the skin (the renderer's `colourOf`).
 export { naturalLips }
 
-// The parts of a category in the library, in its order.
+// The parts of a category in the library that a writer chooses from, in its order. (R2) A passing mark is not one: an emotion brings it.
 export function partsIn(lib: Pick<CharacterLibrary, 'parts'>, category: CreatorCategory): CreatorPart[] {
-  return lib.parts.filter(p => p.category === category)
+  return lib.parts.filter(p => p.category === category && !p.passing)
 }
 
 // The ids chosen in a category: the look's, else what the renderer draws for it (every part of the body, the first of each part of the face, none of the rest).

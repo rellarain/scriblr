@@ -1042,6 +1042,10 @@ export interface CreatorShape {
   drape?: boolean
   // Drawn only while a joint of its side is turned this far from hanging (degrees; either end may be left out): the long pulls under a lifted arm.
   when?: { joint: CreatorJoint; from?: number | null; to?: number | null } | null
+  // (R2) Kept inside another shape of its part (by its place in the part's shapes) while the eyes look aside: an iris inside its eye's white.
+  clip?: number | null
+  // (R2) A colour of its own, laid over its slot's by `mix` (1 or none: all of it): a blush is the skin with some red, a tear a pale blue.
+  tint?: { color: string; mix?: number | null } | null
 }
 // (FG4) How heavy a garment's cloth is: thin cloth has more, smaller folds and shows the body's lines under it; heavy cloth has a few broad folds and shows none.
 export const CREATOR_CLOTHS = ['thin', 'medium', 'heavy'] as const
@@ -1060,6 +1064,8 @@ export interface CreatorPart {
   id: string; name: string; category: CreatorCategory; area: CreatorArea
   // (FG3) A part the renderer makes itself, with or without shapes of its own: `hand`, a palm and five fingers bent as the pose's hand shape says.
   made?: 'hand' | null
+  // (R2) A passing mark (a blush, tears, a drop of sweat): an emotion brings it, so it is not a tile of the writer's and the dice leaves it.
+  passing?: boolean
   // (FG4) A garment's cloth, by its weight; none for what is not cloth. Close cloth shows the body's lines under it (the curve under a chest, a belly's).
   cloth?: CreatorCloth | null
   // (FG5) A garment's choices, kept while its shapes are as the makers left them: the admin's editor makes the garment again when one is changed, and
@@ -1079,7 +1085,8 @@ export type CreatorJoint = typeof CREATOR_JOINTS[number]
 // looks (1, or less where it comes toward the viewer).
 // How a pose moves the trunk (FG1): the line of the shoulders and the line of the hips (degrees; positive: the picture's right side lower), the trunk's lean above the
 // waist (degrees), the body's shift to a side (the figure's units), and the head's own tilt (else it follows the shoulders and the lean).
-export const CREATOR_TORSO_MOVES = ['shoulders', 'hips', 'lean', 'shift', 'head'] as const
+// (R2) `raise`: both shoulders raised (a shrug, a flinch) or dropped (a slump), from -1.5 to 1.5.
+export const CREATOR_TORSO_MOVES = ['shoulders', 'hips', 'lean', 'shift', 'head', 'raise'] as const
 export type CreatorTorsoMove = typeof CREATOR_TORSO_MOVES[number]
 // The limbs a pose can bring in front of the body (an arm is drawn beside the body unless its pose says it is in front).
 export const CREATOR_FRONT_LIMBS = ['armL', 'armR', 'legL', 'legR'] as const
@@ -1106,9 +1113,26 @@ export interface CreatorPose {
   front?: Partial<Record<CreatorFrontLimb, boolean>>
   // (FG3) Each hand's shape; a hand left out is at rest.
   hands?: Partial<Record<'L' | 'R', CreatorPoseHand>>
+  // (R2) A pose of an emotion (else it is a stance): the emotion, its level (0 to 9) and its variation (A to Z), and the areas it takes in. The rest of
+  // the body stays as the look's stance has it.
+  emotion?: string | null; level?: number | null; variation?: string | null
+  areas?: CreatorEmotionArea[]
 }
-// An expression: how far each face landmark moves, in the head's frame.
-export interface CreatorExpression { id: string; name: string; moves: Record<string, [number, number]> }
+// (R2) Emotions. Poses and expressions are grouped by emotion, each at a level from 0 to 9 and in a variation from A to Z. A variation's face is its own
+// expressions (else variation A's) and its body its poses, which say what they take in: the arms (with the shoulders' tilt, the lean and the shoulders
+// raised), the hands, the legs (with the hips' tilt and the shift). Levels that are not made are worked out between the made ones (`creator/emotions.ts`).
+// An emotion has three words, for its low, middle and high levels.
+export const CREATOR_EMOTION_AREAS = ['arms', 'hands', 'legs'] as const
+export type CreatorEmotionArea = typeof CREATOR_EMOTION_AREAS[number]
+export interface CreatorEmotion { id: string; name: string; words: string[] }
+// An expression: how far each face landmark moves, in the head's frame. (R2) `gaze` is where the eyes look (the same way on the page for both eyes) and
+// `teeth` how far an open mouth covers its teeth; the head's own tilt to a side (degrees, added to the pose's) and its nod (the features move down the
+// head, as a share of its height; under zero: the chin up); the passing marks it brings (parts' ids); and its emotion, level and variation (else a plain face).
+export interface CreatorExpression {
+  id: string; name: string; moves: Record<string, [number, number]>
+  tilt?: number | null; nod?: number | null; marks?: string[]
+  emotion?: string | null; level?: number | null; variation?: string | null
+}
 // A width of the body at a height: `f` the height as a share of the body below the chin (torso), or `v` along a limb; `half` the half width of the average adult.
 export interface CreatorStation { id: string; f: number; half: number }
 // (`outer` and `inner`: a side's own half width where the limb's two sides differ; else both are `half`.)
@@ -1142,20 +1166,22 @@ export interface CharacterLibrary {
   // (FG3) The hand shapes poses choose from.
   hands: CreatorHandShape[]
   expressions: CreatorExpression[]
+  // (R2) The emotions poses and expressions are grouped by, in the order writers see them.
+  emotions: CreatorEmotion[]
   items: CreatorItemPicture[]
 }
 // The admin's changes over the starter set (C4, C5; `CreatorLayer` in schema.py): parts, item pictures, poses, hand shapes (FG5) and expressions added or changed (each whole, by id)
 // and the ids of the ones taken out; and the list of item kinds writers choose from, in order (C4d; none: as it was). The editor's view is the library as
 // published with the draft (the changes not published yet) over it.
 export interface CreatorLayer {
-  parts: CreatorPart[]; items: CreatorItemPicture[]; poses: CreatorPose[]; expressions: CreatorExpression[]; hands: CreatorHandShape[]
-  removedParts: string[]; removedItems: string[]; removedPoses: string[]; removedExpressions: string[]; removedHands: string[]
+  parts: CreatorPart[]; items: CreatorItemPicture[]; poses: CreatorPose[]; expressions: CreatorExpression[]; hands: CreatorHandShape[]; emotions: CreatorEmotion[]
+  removedParts: string[]; removedItems: string[]; removedPoses: string[]; removedExpressions: string[]; removedHands: string[]; removedEmotions: string[]
   kinds?: ItemKind[] | null
 }
 // `kinds`: the item kinds as published (the draft's replace them).
 export interface LibraryEditor { library: CharacterLibrary; kinds?: ItemKind[]; draft: CreatorLayer; publishedAt?: string | null }
 // What to publish or put back, by id (and whether the list of item kinds): a kind not named is none of it, and nothing named is all of them.
-export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[]; hands?: string[]; kinds?: boolean }
+export interface LibraryPick { parts?: string[]; items?: string[]; poses?: string[]; expressions?: string[]; hands?: string[]; emotions?: string[]; kinds?: boolean }
 // A character's look from the creator: the sliders, the part chosen in each category (several for accessories and marks; an empty list is none, a category left out its
 // default), the colour of each slot and a colour of their own for some parts (a garment's), the card's tile, the pose and the expression.
 // Where a body carries its weight (FG2).
@@ -1204,4 +1230,8 @@ export interface CreatorLook {
   tile?: string
   pose: string
   expression: string
+  // (R2) The emotion shown: one of the library's, a level from 0 to 9 and a variation. With one, `pose` is the stance it is laid over and `expression`
+  // is not drawn; with none, the look draws its pose and its expression as before.
+  emotion?: CreatorLookEmotion | null
 }
+export interface CreatorLookEmotion { id: string; level: number; variation: string }

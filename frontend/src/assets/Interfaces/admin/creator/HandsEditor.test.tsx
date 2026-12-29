@@ -52,7 +52,7 @@ describe('AUI > Designer > Hands (FG5)', () => {
     expect(panel().getByText(/cannot be taken out/)).toBeTruthy()
     await user.click(hands.getByRole('button', { name: 'Flat' }))
     expect((panel().getByRole('textbox', { name: 'Hand shape name' }) as HTMLInputElement).value).toBe('Flat')
-    expect(panel().getByText('Hands on hips')).toBeTruthy()
+    expect(panel().getByText(/^Hands on hips, \d+ of the emotions’ bodies$/)).toBeTruthy()
     expect(panel().getByText('Published')).toBeTruthy()
     for (const digit of ['Thumb', 'First finger', 'Middle finger', 'Ring finger', 'Little finger']) expect(panel().getByRole('slider', { name: `${digit} curl` })).toBeTruthy()
     expect(panel().getByRole('slider', { name: 'Thumb out' })).toBeTruthy()
@@ -123,7 +123,7 @@ describe('AUI > Designer > Hands (FG5)', () => {
     expect(open?.middle.mcp).toBeGreaterThan(20)
     // The rest of the library is as it was.
     expect(backend.library.hands).toHaveLength(8)
-    expect(backend.library.poses).toHaveLength(6)
+    expect(backend.library.poses.filter(p => !p.emotion)).toHaveLength(6)
   }, 20000)
 
   it('makes a new hand shape, names it, duplicates one, and takes one out with a word for the poses that use it', async () => {

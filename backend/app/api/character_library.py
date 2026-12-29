@@ -36,9 +36,10 @@ class LibraryPick(BaseModel):
 
     parts: Optional[list[str]] = Field(default=None, max_length=5000)
     items: Optional[list[str]] = Field(default=None, max_length=5000)
-    poses: Optional[list[str]] = Field(default=None, max_length=500)
-    expressions: Optional[list[str]] = Field(default=None, max_length=500)
+    poses: Optional[list[str]] = Field(default=None, max_length=2000)
+    expressions: Optional[list[str]] = Field(default=None, max_length=2000)
     hands: Optional[list[str]] = Field(default=None, max_length=500)
+    emotions: Optional[list[str]] = Field(default=None, max_length=500)
     kinds: Optional[bool] = None
 
 
@@ -62,9 +63,9 @@ def put_library_draft(body: CreatorLayer, root: Path = Depends(get_app_data_stor
 
 @router.post("/publish", response_model=LibraryEditor)
 def publish_library(body: LibraryPick, root: Path = Depends(get_app_data_storage_root)) -> LibraryEditor:
-    return _editor(root, character_library_store.publish(root, body.parts, body.items, body.poses, body.expressions, body.kinds, body.hands))
+    return _editor(root, character_library_store.publish(root, body.parts, body.items, body.poses, body.expressions, body.kinds, body.hands, body.emotions))
 
 
 @router.post("/discard", response_model=LibraryEditor)
 def discard_library_changes(body: LibraryPick, root: Path = Depends(get_app_data_storage_root)) -> LibraryEditor:
-    return _editor(root, character_library_store.discard(root, body.parts, body.items, body.poses, body.expressions, body.kinds, body.hands))
+    return _editor(root, character_library_store.discard(root, body.parts, body.items, body.poses, body.expressions, body.kinds, body.hands, body.emotions))

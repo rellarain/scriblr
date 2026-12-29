@@ -296,7 +296,7 @@ export function torsoWidth(F: Figure, y: number): number {
 // A pose moves the trunk as well as the limbs: the line of the shoulders and the line of the hips each tilt, the trunk leans above the waist, and the whole body
 // shifts over a foot. The trunk is a rib cage and a pelvis with a soft waist between them, so a height takes the hips' tilt at the hips, the shoulders' from the
 // chest up, and something between at the waist. A shoulder rides up when its arm is raised (the arm does two thirds of the turn and the shoulder the rest, after
-// the first thirty degrees). The head stays on the neck.
+// the first thirty degrees). The head stays on the neck. (R2) Both shoulders can be raised (a shrug, a flinch) or dropped (a slump) by the pose's `raise`.
 export interface Trunk {
   // A place `x` units right of the trunk's middle at the height `y` it has standing.
   at: (x: number, y: number) => Pt
@@ -311,20 +311,22 @@ export interface Trunk {
 const smooth = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x) }
 const rad = (deg: number) => (deg * Math.PI) / 180
 
+// How far a whole `raise` lifts a shoulder's end, as a share of the shoulder joint's distance from the middle.
+const RAISE = 0.42
 export function trunkOf(F: Figure, pose?: CreatorPose): Trunk {
   const t = pose?.torso ?? {}
-  const tS = t.shoulders ?? 0, tH = t.hips ?? 0, lean = t.lean ?? 0, shift = t.shift ?? 0
+  const tS = t.shoulders ?? 0, tH = t.hips ?? 0, lean = t.lean ?? 0, shift = t.shift ?? 0, raise = t.raise ?? 0
   const st = (id: string) => F.torso.find(s => s.id === id)
   const hipsY = st('hips')?.y ?? F.crotch, chestY = st('chest')?.y ?? lerp(F.neck.base, F.crotch, 0.2)
   const topY = st('shoulders')?.y ?? F.neck.base, half = st('shoulders')?.half ?? 40
   const jx = F.shoulder[0] - 100
   const riseOf = (S: 'R' | 'L') => {
     const a = Math.abs((pose?.angles as Record<string, number> | undefined)?.[`shoulder${S}`] ?? STANDING.shoulder)
-    return Math.sin(rad(clamp((a - 30) / 3, 0, 46))) * jx * 0.92
+    return Math.sin(rad(clamp((a - 30) / 3, 0, 46))) * jx * 0.92 + raise * jx * RAISE
   }
   const rise = { R: riseOf('R'), L: riseOf('L') }
   const headTilt = t.head ?? -tS * 0.35 + lean * 0.5
-  const moved = tS !== 0 || tH !== 0 || lean !== 0 || shift !== 0 || headTilt !== 0 || rise.R > 0 || rise.L > 0
+  const moved = tS !== 0 || tH !== 0 || lean !== 0 || shift !== 0 || headTilt !== 0 || rise.R !== 0 || rise.L !== 0
   // How much of the upper body's lean and tilt a height has: none at the hips, all of it from the chest up.
   const up = (y: number) => smooth((hipsY - y) / ((hipsY - chestY) || 1))
   // The middle line leans from the hips up: the sum of the lean below each height, kept as a table.
@@ -344,7 +346,7 @@ export function trunkOf(F: Figure, pose?: CreatorPose): Trunk {
     const a = rad(lerp(tH, tS, up(y)))
     let px = cx(y) + x * Math.cos(a), py = y + x * Math.sin(a)
     const r = x >= 0 ? rise.R : rise.L
-    if (r > 0) {
+    if (r !== 0) {
       // The shoulder's end rises, and comes in a little: most at its tip, nothing at the neck or below the armpit.
       const lift = r * smooth((Math.abs(x) - half * 0.3) / (half * 0.55)) * (1 - smooth((y - (topY - 6)) / ((chestY + 16 - (topY - 6)) || 1)))
       py -= lift

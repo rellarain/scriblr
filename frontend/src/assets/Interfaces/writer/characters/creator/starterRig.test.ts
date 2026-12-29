@@ -16,8 +16,8 @@ function area(part: CreatorPart, index: number, expression: string): number {
 const followed = (pin: CreatorPin | undefined) => (pin && 'follow' in pin ? pin.follow : {})
 
 describe("the starter set's face rig (C5b)", () => {
-  it('has the eight expressions and the closing lids among the landmarks', () => {
-    expect(lib.expressions.map(e => e.name)).toEqual(['Neutral', 'Happy', 'Sad', 'Angry', 'Surprised', 'Afraid', 'Disgusted', 'Thinking'])
+  it('has one plain face (the emotions have the others: R2) and the closing lids among the landmarks', () => {
+    expect(lib.expressions.filter(e => !e.emotion).map(e => e.name)).toEqual(['Neutral'])
     expect(lib.body.landmarks.lidShut).toEqual(lib.body.landmarks.lidUp)
     expect(lib.body.landmarks.lidLoShut).toEqual(lib.body.landmarks.lidLo)
   })
@@ -45,7 +45,9 @@ describe("the starter set's face rig (C5b)", () => {
     for (const i of [opening, teeth]) expect(area(mouth, i, 'neutral')).toBeLessThan(0.01)
     for (const i of [upCover, loCover]) expect(area(eye, i, 'neutral')).toBeLessThan(0.01)
     expect(area(mouth, opening, 'surprised')).toBeGreaterThan(20)
-    expect(area(mouth, teeth, 'surprised')).toBeGreaterThan(5)
+    // (R2: a look that names an expression of before is read as the nearest emotion; a shocked mouth covers its teeth, a scared one shows them.)
+    expect(area(mouth, teeth, 'afraid')).toBeGreaterThan(5)
+    expect(area(mouth, teeth, 'surprised')).toBeLessThan(area(mouth, teeth, 'afraid') / 2)
     expect(area(eye, upCover, 'angry')).toBeGreaterThan(1)
     expect(area(eye, loCover, 'happy')).toBeGreaterThan(1)
     // Surprised widens the eye: its upper cover stays as thin as nothing.

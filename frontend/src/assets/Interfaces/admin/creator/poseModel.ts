@@ -114,7 +114,8 @@ function freeId(library: CharacterLibrary, stem: string): string {
   return `${stem}${n}`
 }
 export const newPose = (library: CharacterLibrary): CreatorPose => ({ id: freeId(library, 'pose'), name: 'New pose', angles: {}, reach: {} })
-export const copyOfPose = (library: CharacterLibrary, pose: CreatorPose): CreatorPose => ({ ...structuredClone(pose), id: freeId(library, `${pose.id}.copy`), name: `${pose.name} copy`.slice(0, 60) })
+// (A copy is a stance: its place in an emotion is its original's.)
+export const copyOfPose = (library: CharacterLibrary, pose: CreatorPose): CreatorPose => ({ ...structuredClone(pose), id: freeId(library, `${pose.id}.copy`), name: `${pose.name} copy`.slice(0, 60), emotion: null, level: null, variation: null, areas: [] })
 
 // ---- the trunk (FG5) ----
 // How a pose moves the trunk, each within what the library keeps (`CREATOR_TORSO_MOVES` in schema.py): degrees, and the figure's units for the shift.
@@ -123,6 +124,8 @@ export const TRUNK_MOVES: Array<{ id: CreatorTorsoMove; name: string; max: numbe
   { id: 'hips', name: 'Hips', max: 30, units: '°', says: 'The line of the hips: more lowers the right of the picture' },
   { id: 'lean', name: 'Lean', max: 40, units: '°', says: 'The trunk above the waist: more leans it to the right of the picture' },
   { id: 'shift', name: 'Shift', max: 60, units: '', says: 'The whole body to a side, over a foot' },
+  // (R2)
+  { id: 'raise', name: 'Raise', max: 1.5, units: '', says: 'Both shoulders: up (a shrug, a flinch) or down (a slump)' },
   { id: 'head', name: 'Head', max: 45, units: '°', says: 'The head’s own tilt; left alone, it follows the shoulders and the lean' },
 ]
 export const trunkMove = (pose: CreatorPose, move: CreatorTorsoMove): number => pose.torso?.[move] ?? 0

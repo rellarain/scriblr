@@ -83,7 +83,7 @@ const BODY: CreatorBody = {
 }
 const part = (id: string, extra: Partial<CreatorPart>): CreatorPart => ({ id, name: id, category: 'body', area: 'torso', paired: false, z: 0, slot: 'skin', shapes: [], ...extra })
 const square: CreatorPart['shapes'][number]['points'] = [[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1]]
-const lib = (parts: CreatorPart[], poses: CreatorPose[] = []): CharacterLibrary => ({ schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [], poses, hands: [], expressions: [], items: [] })
+const lib = (parts: CreatorPart[], poses: CreatorPose[] = []): CharacterLibrary => ({ schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [], poses, hands: [], expressions: [], emotions: [], items: [] })
 const look = (pose = 'standing'): CreatorLook => ({ body: AVERAGE_BODY, parts: {}, colours: {}, pose, expression: 'neutral' })
 const pose = (extra: Partial<CreatorPose>): CreatorPose => ({ id: 'p', name: 'P', angles: {}, ...extra })
 
@@ -246,8 +246,10 @@ describe('the starter set, drawn again for the limbs (seed 6)', () => {
   })
 
   it('brings the arms in front where they cross the body, and draws every pose whole', () => {
-    expect(set.poses.filter(p => p.front?.armR && p.front?.armL).map(p => p.id)).toEqual(['sitting', 'crossed'])
-    for (const p of set.poses) {
+    // (R2: the stances; the emotions' bodies have tests of their own.)
+    const stances = set.poses.filter(p => !p.emotion)
+    expect(stances.filter(p => p.front?.armR && p.front?.armL).map(p => p.id)).toEqual(['sitting', 'crossed'])
+    for (const p of stances) {
       const d = renderLook(set, { body: AVERAGE_BODY, parts: {}, colours: {}, pose: p.id, expression: 'neutral' })
       expect(d.shapes.length).toBeGreaterThan(20)
       expect(d.shapes.every(s => !/NaN|Infinity/.test(s.d))).toBe(true)

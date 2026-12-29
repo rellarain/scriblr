@@ -3,7 +3,7 @@ import type { CreatorExpression, CreatorPart, CreatorPin, CreatorPoint, CreatorS
 // The starter set's face rig (C5b): its eyes, brows and mouths follow the face's landmarks, so the expressions move them. Each point follows a blend of landmarks by
 // weight (a `follow` pin), where it is drawn: a brow bends between its inner and its outer end, a lip between its corner and its middle, a lid most in its middle.
 //
-// An eye opens wider by its lids (lidUp, lidLo) and closes over the iris by two more (lidShut, lidLoShut): a skin cover above the white and one below are drawn
+// An eye looks aside by `gaze` (R2: its iris, pupil and lights follow it, kept inside the white), opens wider by its lids (lidUp, lidLo) and closes over the iris by two more (lidShut, lidLoShut): a skin cover above the white and one below are drawn
 // over the iris, each as thin as nothing until its lid closes. A mouth opens by its lips (lipUp, lipLo): a dark opening and the upper teeth behind the lips, as thin
 // as nothing until the lips part. Shapes are known by their place in the part, as the starter set draws them: an eye is its creases (skin shadows), its white, the
 // iris, pupils and highlights, and its lash line (the last); a mouth is the chin's shadow, the upper lip, the lower lip and the line between them.
@@ -61,6 +61,8 @@ function rigEye(part: CreatorPart): CreatorPart {
     if (i === whiteAt) return withFollow(s, p => (p[1] <= vc ? upper(p[0]) : lower(p[0])))
     if (i === part.shapes.length - 1 && s.slot === 'dark') return withFollow(s, p => ({ lidUp: w(p[0]), lidShut: w(p[0]) }))
     if (s.slot === 'skin' && s.tone === 'shadow') return withFollow(s, p => ({ lidUp: 0.8 * w(p[0]), lidShut: 0.5 * w(p[0]) }))
+    // (R2) The iris, the pupil and the lights follow where the eyes look, and are kept inside the white.
+    if (i > whiteAt && s.slot !== 'skin') return { ...withFollow(s, () => ({ gaze: 1 })), clip: whiteAt }
     return s
   })
   // The lid covers, in the skin, drawn over the iris and under the lash line.
@@ -91,7 +93,8 @@ function rigMouth(part: CreatorPart): CreatorPart {
   const us = spread(-hw * 0.94, hw * 0.94, 11)
   const opening = band(us, meet, meet, up, lo, { slot: 'dark', name: 'Opening' })
   const teethUs = spread(-hw * 0.62, hw * 0.62, 9)
-  const teeth = band(teethUs, meet, meet, up, u => ({ mouthCorner: c(u), lipUp: 0.55 * (1 - c(u)), lipLo: 0.45 * (1 - c(u)) }), { slot: 'white', name: 'Teeth' })
+  // (R2) The teeth's lower edge follows `teeth` too: an expression moves it up to cover the teeth in an open mouth.
+  const teeth = band(teethUs, meet, meet, up, u => ({ mouthCorner: c(u), lipUp: 0.55 * (1 - c(u)), lipLo: 0.45 * (1 - c(u)), teeth: 1 - c(u) }), { slot: 'white', name: 'Teeth' })
   const shapes = [
     withFollow(chin, p => ({ lipLo: 0.5, mouthCorner: 0.15 * c(p[0]) })),
     opening, teeth,
@@ -124,17 +127,8 @@ export function rigFace(part: CreatorPart, landmarks: Record<string, [number, nu
   return part
 }
 
-// ---- the eight expressions, as landmark moves (across away from the middle, and down, in the head's frame; ".L" or ".R" for one side, as the picture shows it) ----
+// ---- the plain face. (R2) The starter set's other faces are its emotions' (starterEmotions.ts): the seven expressions it had before are read as the nearest
+// of them (emotions.ts). ----
 export function starterExpressions(): CreatorExpression[] {
-  const e = (id: string, name: string, moves: Record<string, [number, number]>): CreatorExpression => ({ id, name, moves })
-  return [
-    e('neutral', 'Neutral', {}),
-    e('happy', 'Happy', { mouthCorner: [0.035, -0.04], lipUp: [0, -0.006], lipLo: [0, 0.012], lidLoShut: [0, -0.012], browIn: [0, -0.008], browOut: [0, -0.006] }),
-    e('sad', 'Sad', { browIn: [0, -0.035], browOut: [0, 0.01], lidShut: [0, 0.008], mouthCorner: [-0.01, 0.03], lipLo: [0, 0.004] }),
-    e('angry', 'Angry', { browIn: [-0.015, 0.035], browOut: [0, -0.008], lidShut: [0, 0.01], lidLoShut: [0, -0.008], mouthCorner: [-0.03, 0.012], lipUp: [0, 0.004], lipLo: [0, -0.004] }),
-    e('surprised', 'Surprised', { browIn: [0, -0.05], browOut: [0, -0.045], lidUp: [0, -0.014], lidLo: [0, 0.008], lipUp: [0, -0.012], lipLo: [0, 0.06], mouthCorner: [-0.05, 0.012] }),
-    e('afraid', 'Afraid', { browIn: [0.005, -0.045], browOut: [0, -0.005], lidUp: [0, -0.016], lidLo: [0, 0.006], mouthCorner: [0.03, 0.02], lipUp: [0, -0.008], lipLo: [0, 0.035] }),
-    e('disgusted', 'Disgusted', { browIn: [-0.012, 0.028], browOut: [0, 0.006], lidShut: [0, 0.008], lidLoShut: [0, -0.016], lipUp: [0, -0.014], mouthCorner: [-0.02, 0.025], 'mouthCorner.L': [-0.01, 0.002], lipLo: [0, 0.01] }),
-    e('thinking', 'Thinking', { 'browIn.R': [0, -0.02], 'browOut.R': [0, -0.03], 'browIn.L': [0, 0.008], lidShut: [0, 0.008], 'mouthCorner.R': [-0.02, -0.01], 'mouthCorner.L': [0, 0.008] }),
-  ]
+  return [{ id: 'neutral', name: 'Neutral', moves: {} }]
 }

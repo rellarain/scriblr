@@ -10,7 +10,9 @@ import { defaultLook } from '../../writer/characters/creator/look'
 import { cropOf, layoutOf, renderLook, type Box } from '../../writer/characters/creator/render'
 import { landmarkName } from './drawModel'
 import { STATUS_NAMES, changeCount, changedIds, pickOf, statusIn, statusText } from './editorModel'
-import { CENTRE, FACE_LANDMARKS, copyOfExpression, moveAt, movesList, neutralAgain, newExpression, setMove, type FaceSide } from './expressionModel'
+import { EmotionFields, EmotionList } from './EmotionGroups'
+import { entryTitle, plainOf } from './emotionModel'
+import { CENTRE, FACE_LANDMARKS, NOD_MAX, TILT_MAX, copyOfExpression, moveAt, movesList, neutralAgain, newExpression, setHead, setMark as bringMark, setMove, type FaceSide } from './expressionModel'
 import type { CreatorEditorState } from './useCreatorEditor'
 import './creatorEditor.scss'
 
@@ -18,6 +20,9 @@ import './creatorEditor.scss'
 // character's face in the expression with its landmarks as handles: drag one (the brows' ends, the lids, the lids closing, the mouth's corners and lips) and every
 // eye, brow and mouth pinned to it follows, each by its weight; with the mirror, both sides alike. The expression on the right: its name, what it moves, Neutral
 // again, and the expression on four starter faces. Saved in the Designer's one draft, and published one by one.
+// (R2) The list is the plain faces, then the emotions: each opens to its grid of levels and variations (EmotionGroups.tsx), where a face is picked or made.
+// A face also has where the eyes look and how far an open mouth covers its teeth (two more handles), the head's own tilt and nod, and the passing marks
+// it brings; and its place: an emotion, a level and a variation.
 
 const SIDE_WORD: Record<FaceSide, string> = { R: 'right', L: 'left' }
 // The starter faces the expression is checked on.
@@ -44,7 +49,10 @@ export function ExpressionsEditor({ editor }: { editor: CreatorEditorState }) {
   const ex = library.expressions.find(e => e.id === picked) ?? library.expressions[0]
   if (!ex) return <p className="crEdNote">The library has no expressions.</p>
   const status = statusIn('expressions', draft, published, ex.id)
-  const changes = changeCount(draft, ['expressions'])
+  const changes = changeCount(draft, ['expressions', 'emotions'])
+  const allChanged = { expressions: changedIds('expressions', draft), emotions: changedIds('emotions', draft) }
+  const title = entryTitle(library, ex)
+  const marks = library.parts.filter(p => p.category === 'marks')
   const edit = (next: CreatorExpression, text = false) => editor.editExpression(next, text)
   const add = (e: CreatorExpression) => { edit(e); setPicked(e.id) }
   const removed = draft.removedExpressions.map(id => published.expressions.find(e => e.id === id)).filter((e): e is CreatorExpression => !!e)
@@ -59,11 +67,11 @@ export function ExpressionsEditor({ editor }: { editor: CreatorEditorState }) {
         />
         <button
           type="button" className="crEdBtn crEdBtn--primary" disabled={editor.busy || status === 'published'}
-          title={status === 'published' ? 'Published as it is' : `Publish ${ex.name}: writers get it in the creator`}
+          title={status === 'published' ? 'Published as it is' : `Publish ${title}: writers get it in the creator`}
           onClick={() => void editor.publish(pickOf('expressions', [ex.id]))}
         ><ExportIcon size={16} />Publish to writers</button>
         <span className="crEdTitle">Character creator · expressions</span>
-        <span className="crEdMuted">· {ex.name} · {statusText(status)}</span>
+        <span className="crEdMuted">· {title} · {statusText(status)}</span>
       </div>
       {editor.actionError && <p className="crEdFault" role="alert">{editor.actionError}</p>}
       <div className="crEdMain">
@@ -71,17 +79,17 @@ export function ExpressionsEditor({ editor }: { editor: CreatorEditorState }) {
           {changes > 0 && (
             <div className="crEdChanges" role="group" aria-label="Changes not published">
               <span className="crEdMuted">{changes === 1 ? '1 change' : `${changes} changes`} to the expressions not published</span>
-              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.publish(pickOf('expressions', changedIds('expressions', draft)))}>Publish all</button>
-              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.discard(pickOf('expressions', changedIds('expressions', draft)))}>Put all back</button>
+              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.publish(allChanged)}>Publish all</button>
+              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.discard(allChanged)}>Put all back</button>
             </div>
           )}
           <section className="crEdGroup" aria-label="Expressions list">
             <div className="crEdCat">
-              <h3 className="crEdGroupName crEdGap">Expressions <span className="crEdCount">{library.expressions.length}</span></h3>
+              <h3 className="crEdGroupName crEdGap">Plain faces <span className="crEdCount">{plainOf(library, library.expressions).length}</span></h3>
               <button type="button" className="crEdIconBtn" aria-label="New expression" title="New expression, neutral to start from" onClick={() => add(newExpression(library))}><PlusIcon size={14} /></button>
             </div>
             <ul className="crEdParts crEdParts--flat">
-              {library.expressions.map(e => {
+              {plainOf(library, library.expressions).map(e => {
                 const st = statusIn('expressions', draft, published, e.id)
                 return (
                   <li key={e.id}>
@@ -94,6 +102,7 @@ export function ExpressionsEditor({ editor }: { editor: CreatorEditorState }) {
               })}
             </ul>
           </section>
+          <EmotionList editor={editor} kind="expressions" picked={ex.id} onPick={setPicked} />
           {removed.length > 0 && (
             <section className="crEdGroup" aria-label="Taken out">
               <h3 className="crEdGroupName">Taken out, not published</h3>
@@ -138,6 +147,27 @@ export function ExpressionsEditor({ editor }: { editor: CreatorEditorState }) {
                 {status === 'changed' && <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.discard(pickOf('expressions', [ex.id]))}>Put back</button>}
               </div>
             </section>
+            <EmotionFields editor={editor} kind="expressions" entry={ex} edit={e => edit(e)} />
+            <section className="crEdSec" aria-label="The head">
+              <h4 className="crEdSecT">The head</h4>
+              <label className="crEdRow" title="The head's own tilt to a side, added to the pose's"><span className="crEdLabel">Tilt</span>
+                <span className="crEdSlide">
+                  <input type="range" aria-label="Head: tilt" min={-TILT_MAX} max={TILT_MAX} step={0.5} value={ex.tilt ?? 0} onChange={e => edit(setHead(ex, { tilt: Number(e.target.value) }), true)} />
+                  <span className="crEdMuted">{`${ex.tilt ?? 0}\u00b0`}</span>
+                </span>
+              </label>
+              <label className="crEdRow" title="The chin down (more) or up (less): the features move down or up the head"><span className="crEdLabel">Nod</span>
+                <span className="crEdSlide">
+                  <input type="range" aria-label="Head: nod" min={-NOD_MAX} max={NOD_MAX} step={0.005} value={ex.nod ?? 0} onChange={e => edit(setHead(ex, { nod: Number(e.target.value) }), true)} />
+                  <span className="crEdMuted">{Math.round((ex.nod ?? 0) * 1000) / 10}</span>
+                </span>
+              </label>
+              <div className="crEdRow"><span className="crEdLabel">Brings</span>
+                <span className="crEdChips" role="group" aria-label="Marks it brings">
+                  {marks.map(p => <button key={p.id} type="button" className="crEdChip" aria-pressed={(ex.marks ?? []).includes(p.id)} onClick={() => edit(bringMark(ex, p.id, !(ex.marks ?? []).includes(p.id)))}>{p.name}</button>)}
+                </span>
+              </div>
+            </section>
             {mark && (
               <section className="crEdSec crEdSec--shape" aria-label="Landmark">
                 <div className="crEdSecHead">
@@ -160,7 +190,7 @@ export function ExpressionsEditor({ editor }: { editor: CreatorEditorState }) {
             </section>
             <section className="crEdSec" aria-label="Writers’ tiles">
               <h4 className="crEdSecT">Writers’ tiles</h4>
-              <p className="crEdMuted">Writers pick an expression for each look, from those published, on their own character.</p>
+              <p className="crEdMuted">Writers pick an emotion, then its level and its variation, on their own character: the faces published here are what they see. A plain face is offered too, under Other faces.</p>
             </section>
           </div>
         </aside>

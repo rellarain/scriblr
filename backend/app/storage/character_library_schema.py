@@ -11,7 +11,7 @@ import re
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 CREATOR_AREAS = ("head", "neck", "torso", "upperArm", "foreArm", "hand", "thigh", "shin", "foot")
 CREATOR_SLOTS = ("skin", "hair", "eyes", "lips", "cloth1", "cloth2", "cloth3", "accent", "metal", "white", "dark")
@@ -75,6 +75,16 @@ def _models(value: Any, model: type[BaseModel], limit: int, key: Optional[str] =
     return out
 
 
+def _ids(value: Any, limit: int) -> list[str]:
+    out: list[str] = []
+    for i in value if isinstance(value, list) else []:
+        if isinstance(i, str) and CREATOR_ID.match(i) and i not in out:
+            out.append(i)
+        if len(out) >= limit:
+            break
+    return out
+
+
 def _point_list(value: Any) -> list[list[float]]:
     """The points that read as [u, v] or [u, v, 1] (a corner), each held within reach, at most CREATOR_MAX_POINTS."""
     out: list[list[float]] = []
@@ -113,6 +123,25 @@ class CreatorShape(BaseModel):
     shaded: bool = False
     drape: bool = False
     when: Optional[dict[str, Any]] = None
+    # (R2) `clip`: kept inside another shape of its part (by its place in the part's shapes) while the eyes look aside: an iris inside its eye's white.
+    # `tint`: a colour of its own laid over its slot's by `mix` ({"color", "mix"}; a mix of 1 or none: all of it): a blush, a tear.
+    clip: Optional[int] = None
+    tint: Optional[dict[str, Any]] = None
+
+    @field_validator("clip", mode="before")
+    @classmethod
+    def _clip(cls, value: Any) -> Any:
+        return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < CREATOR_MAX_SHAPES else None
+
+    @field_validator("tint", mode="before")
+    @classmethod
+    def _tint(cls, value: Any) -> Any:
+        if not isinstance(value, dict) or not isinstance(value.get("color"), str) or not _HEX.match(value["color"]):
+            return None
+        out: dict[str, Any] = {"color": value["color"].lower()}
+        if isinstance(value.get("mix"), (int, float)) and not isinstance(value.get("mix"), bool):
+            out["mix"] = _num(value["mix"], 1, 0, 1)
+        return out
 
     @field_validator("hug", "shaded", "drape", mode="before")
     @classmethod
@@ -211,6 +240,13 @@ class CreatorPart(BaseModel):
     # (FG5) What a garment made from what it covers was made from, while its shapes are as the makers left them (the editor makes it again when a
     # choice changes, and forgets this when a point is moved by hand).
     garment: Optional[dict[str, Any]] = None
+    # (R2) A passing mark (a blush, tears, a drop of sweat): an emotion brings it; it is not a tile of the writer's and the dice leaves it.
+    passing: bool = False
+
+    @field_validator("passing", mode="before")
+    @classmethod
+    def _passing(cls, value: Any) -> Any:
+        return value is True
 
     @field_validator("made", mode="before")
     @classmethod
@@ -314,6 +350,10 @@ class CreatorPalette(BaseModel):
         return _models(value, CreatorSwatch, CREATOR_MAX_SWATCHES)
 
 
+# (R2) An emotion's poses and faces are poses and expressions too, so there is room for many.
+CREATOR_MAX_POSES = 600
+
+
 def _angles(value: Any, lo: float, hi: float) -> dict[str, float]:
     out: dict[str, float] = {}
     for key, n in (value or {}).items() if isinstance(value, dict) else []:
@@ -324,7 +364,26 @@ def _angles(value: Any, lo: float, hi: float) -> dict[str, float]:
 
 # How a pose moves the trunk (FG1), each with its range: the tilt of the shoulders' line and of the hips' line, the lean above the waist and the head's own tilt
 # in degrees, the body's shift to a side in the figure's units.
-CREATOR_TORSO_MOVES = {"shoulders": 30.0, "hips": 30.0, "lean": 40.0, "shift": 60.0, "head": 45.0}
+# (R2) `raise`: both shoulders raised (a shrug) or dropped (a slump).
+CREATOR_TORSO_MOVES = {"shoulders": 30.0, "hips": 30.0, "lean": 40.0, "shift": 60.0, "head": 45.0, "raise": 1.5}
+# (R2) Emotions: poses and expressions are grouped by emotion, each at a level (0 to 9) and in a variation (A to Z); a pose says which areas it takes in.
+CREATOR_EMOTION_AREAS = ("arms", "hands", "legs")
+CREATOR_MAX_EMOTIONS = 100
+CREATOR_MAX_MARKS = 8
+_VARIATION = re.compile(r"^[A-Z]$")
+
+
+def _level(value: Any) -> Optional[int]:
+    return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value == int(value) and 0 <= value <= 9 else None
+
+
+def _of_emotion(data: Any) -> Any:
+    """A pose's or an expression's emotion, level and variation: all three, or none of them (a stance, a plain face)."""
+    if not isinstance(data, dict):
+        return data
+    emotion, level, variation = data.get("emotion"), _level(data.get("level")), data.get("variation")
+    whole = isinstance(emotion, str) and CREATOR_ID.match(emotion) and level is not None and isinstance(variation, str) and _VARIATION.match(variation)
+    return {**data, "emotion": emotion if whole else None, "level": level if whole else None, "variation": variation if whole else None}
 # The limbs a pose can bring in front of the body.
 CREATOR_FRONT_LIMBS = ("armL", "armR", "legL", "legR")
 
@@ -412,6 +471,21 @@ class CreatorPose(BaseModel):
     front: dict[str, bool] = Field(default_factory=dict)
     # (FG3) Each hand's shape ("L", "R"); a hand left out is at rest.
     hands: dict[str, CreatorPoseHand] = Field(default_factory=dict)
+    # (R2) A pose of an emotion (else a stance): the emotion, its level and its variation, and the areas it takes in.
+    emotion: Optional[str] = None
+    level: Optional[int] = None
+    variation: Optional[str] = None
+    areas: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _emotion(cls, data: Any) -> Any:
+        return _of_emotion(data)
+
+    @field_validator("areas", mode="before")
+    @classmethod
+    def _areas(cls, value: Any) -> Any:
+        return [a for a in CREATOR_EMOTION_AREAS if a in value] if isinstance(value, list) else []
 
     @field_validator("hands", mode="before")
     @classmethod
@@ -463,6 +537,36 @@ class CreatorExpression(BaseModel):
     id: str = Field(pattern=CREATOR_ID.pattern)
     name: str = "Expression"
     moves: dict[str, list[float]] = Field(default_factory=dict)
+    # (R2) The head's own tilt to a side (degrees) and its nod (the features move down the head, as a share of its height); the passing marks it
+    # brings (parts' ids); and its emotion, level and variation (else a plain face).
+    tilt: Optional[float] = None
+    nod: Optional[float] = None
+    marks: list[str] = Field(default_factory=list)
+    emotion: Optional[str] = None
+    level: Optional[int] = None
+    variation: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _emotion(cls, data: Any) -> Any:
+        return _of_emotion(data)
+
+    @field_validator("tilt", mode="before")
+    @classmethod
+    def _tilt(cls, value: Any) -> Any:
+        n = _num(value, 0, -45, 45)
+        return n if n != 0 else None
+
+    @field_validator("nod", mode="before")
+    @classmethod
+    def _nod(cls, value: Any) -> Any:
+        n = _num(value, 0, -0.1, 0.1)
+        return n if n != 0 else None
+
+    @field_validator("marks", mode="before")
+    @classmethod
+    def _marks(cls, value: Any) -> Any:
+        return _ids(value, CREATOR_MAX_MARKS)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -477,6 +581,25 @@ class CreatorExpression(BaseModel):
             if isinstance(key, str) and CREATOR_ID.match(key) and isinstance(m, list) and len(m) == 2:
                 out[key] = [_num(m[0], 0, -2, 2), _num(m[1], 0, -2, 2)]
         return out
+
+
+class CreatorEmotion(BaseModel):
+    """An emotion: its name, and its three words for its low, middle and high levels (annoyed, angry, furious)."""
+
+    id: str = Field(pattern=CREATOR_ID.pattern)
+    name: str = "Emotion"
+    words: list[str] = Field(default_factory=list)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, value: Any) -> Any:
+        return _name(value, "Emotion")
+
+    @field_validator("words", mode="before")
+    @classmethod
+    def _words(cls, value: Any) -> Any:
+        words = [" ".join(w.split())[:40] if isinstance(w, str) else "" for w in (value if isinstance(value, list) else [])][:3]
+        return words + [""] * (3 - len(words))
 
 
 class CreatorStation(BaseModel):
@@ -621,7 +744,14 @@ class CharacterLibrary(BaseModel):
     # (FG3) The hand shapes poses choose from.
     hands: list[CreatorHandShape] = Field(default_factory=list)
     expressions: list[CreatorExpression] = Field(default_factory=list)
+    # (R2) The emotions poses and expressions are grouped by, in the order writers see them.
+    emotions: list[CreatorEmotion] = Field(default_factory=list)
     items: list[CreatorItemPicture] = Field(default_factory=list)
+
+    @field_validator("emotions", mode="before")
+    @classmethod
+    def _emotions(cls, value: Any) -> Any:
+        return _models(value, CreatorEmotion, CREATOR_MAX_EMOTIONS)
 
     @field_validator("hands", mode="before")
     @classmethod
@@ -646,12 +776,12 @@ class CharacterLibrary(BaseModel):
     @field_validator("poses", mode="before")
     @classmethod
     def _poses(cls, value: Any) -> Any:
-        return _models(value, CreatorPose, 200)
+        return _models(value, CreatorPose, CREATOR_MAX_POSES)
 
     @field_validator("expressions", mode="before")
     @classmethod
     def _expressions(cls, value: Any) -> Any:
-        return _models(value, CreatorExpression, 200)
+        return _models(value, CreatorExpression, CREATOR_MAX_POSES)
 
 
 # ---- the admin's changes (C4) ----
@@ -660,17 +790,6 @@ class CharacterLibrary(BaseModel):
 # (a later build) comes in under the admin's changes without a merge.
 
 
-def _ids(value: Any, limit: int) -> list[str]:
-    out: list[str] = []
-    for i in value if isinstance(value, list) else []:
-        if isinstance(i, str) and CREATOR_ID.match(i) and i not in out:
-            out.append(i)
-        if len(out) >= limit:
-            break
-    return out
-
-
-CREATOR_MAX_POSES = 200
 ITEM_KINDS_MAX = 60
 
 
@@ -705,12 +824,24 @@ class CreatorLayer(BaseModel):
     poses: list[CreatorPose] = Field(default_factory=list)
     expressions: list[CreatorExpression] = Field(default_factory=list)
     hands: list[CreatorHandShape] = Field(default_factory=list)
+    emotions: list[CreatorEmotion] = Field(default_factory=list)
     removedParts: list[str] = Field(default_factory=list)
     removedItems: list[str] = Field(default_factory=list)
     removedPoses: list[str] = Field(default_factory=list)
     removedExpressions: list[str] = Field(default_factory=list)
     removedHands: list[str] = Field(default_factory=list)
+    removedEmotions: list[str] = Field(default_factory=list)
     kinds: Optional[list[ItemKind]] = None
+
+    @field_validator("emotions", mode="before")
+    @classmethod
+    def _emotions(cls, value: Any) -> Any:
+        return _models(value, CreatorEmotion, CREATOR_MAX_EMOTIONS)
+
+    @field_validator("removedEmotions", mode="before")
+    @classmethod
+    def _removed_emotions(cls, value: Any) -> Any:
+        return _ids(value, CREATOR_MAX_EMOTIONS)
 
     @field_validator("kinds", mode="before")
     @classmethod
@@ -929,6 +1060,18 @@ class CreatorLook(BaseModel):
     tile: str = ""
     pose: str = "standing"
     expression: str = "neutral"
+    # (R2) The emotion shown ({"id", "level", "variation"}): with one, `pose` is the stance it is laid over; with none, the look draws as before.
+    emotion: Optional[dict[str, Any]] = None
+
+    @field_validator("emotion", mode="before")
+    @classmethod
+    def _emotion(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return None
+        eid, level, variation = value.get("id"), _level(value.get("level")), value.get("variation")
+        if not isinstance(eid, str) or not CREATOR_ID.match(eid) or level is None:
+            return None
+        return {"id": eid, "level": level, "variation": variation if isinstance(variation, str) and _VARIATION.match(variation) else "A"}
 
     @field_validator("body", mode="before")
     @classmethod

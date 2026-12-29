@@ -10,6 +10,8 @@ import type { Pt } from '../../writer/characters/creator/geometry'
 import { defaultLook } from '../../writer/characters/creator/look'
 import { renderLook, type Box } from '../../writer/characters/creator/render'
 import { FITS, PREVIEW_BODIES, STATUS_NAMES, baseIds, changeCount, changedIds, pickOf, stageLook, statusIn, statusText } from './editorModel'
+import { EmotionFields, EmotionList } from './EmotionGroups'
+import { entryTitle, plainOf } from './emotionModel'
 import { HandPic } from './HandsEditor'
 import {
   BONES, BONE_INFO, FRONT_LIMBS, HAND_TIP, HAND_TURN, REACH, TRUNK_MOVES, aimBone, bendBone, bendOf, copyOfPose, dragTrunk, handOf, headFollows, inFront, movedText, newPose,
@@ -26,6 +28,8 @@ import './creatorEditor.scss'
 // (FG5) The trunk moves too: by its sliders in the panel, or dragged on the figure by its square handles (a shoulder's end, a hip's end, the pit of the neck,
 // the crown); the legs are aimed again so the feet stay on the ground (on both, or with the weight on one leg). A limb can be brought in front of the body, and
 // each hand has its shape (picked from the hand shapes' pictures), its turn to the viewer and its tip.
+// (R2) The list is the stances, then the emotions: each opens to its grid of levels and variations (EmotionGroups.tsx), where a body is picked or made. A
+// body has its place (an emotion, a level, a variation) and what it takes in; the trunk has the shoulders' raise.
 
 const SIDE_WORD: Record<BoneSide, string> = { R: 'right', L: 'left' }
 type Picked = { bone: Bone; side: BoneSide }
@@ -45,7 +49,9 @@ export function PosesEditor({ editor }: { editor: CreatorEditorState }) {
   if (!pose) return <p className="crEdNote">The library has no poses.</p>
   const status = statusIn('poses', draft, published, pose.id)
   const body = (PREVIEW_BODIES.find(b => b.id === bodyId) ?? PREVIEW_BODIES[0]).body
-  const changes = changeCount(draft, ['poses'])
+  const changes = changeCount(draft, ['poses', 'emotions'])
+  const allChanged = { poses: changedIds('poses', draft), emotions: changedIds('emotions', draft) }
+  const title = entryTitle(library, pose)
   const edit = (next: CreatorPose, text = false) => editor.editPose(next, text)
   const add = (p: CreatorPose) => { edit(p); setPicked(p.id) }
   const removed = draft.removedPoses.map(id => published.poses.find(p => p.id === id)).filter((p): p is CreatorPose => !!p)
@@ -59,11 +65,11 @@ export function PosesEditor({ editor }: { editor: CreatorEditorState }) {
         />
         <button
           type="button" className="crEdBtn crEdBtn--primary" disabled={editor.busy || status === 'published'}
-          title={status === 'published' ? 'Published as it is' : `Publish ${pose.name}: writers get it in the creator`}
+          title={status === 'published' ? 'Published as it is' : `Publish ${title}: writers get it in the creator`}
           onClick={() => void editor.publish(pickOf('poses', [pose.id]))}
         ><ExportIcon size={16} />Publish to writers</button>
         <span className="crEdTitle">Character creator · poses</span>
-        <span className="crEdMuted">· {pose.name} · {statusText(status)}</span>
+        <span className="crEdMuted">· {title} · {statusText(status)}</span>
       </div>
       {editor.actionError && <p className="crEdFault" role="alert">{editor.actionError}</p>}
       <div className="crEdMain">
@@ -71,17 +77,17 @@ export function PosesEditor({ editor }: { editor: CreatorEditorState }) {
           {changes > 0 && (
             <div className="crEdChanges" role="group" aria-label="Changes not published">
               <span className="crEdMuted">{changes === 1 ? '1 change' : `${changes} changes`} to the poses not published</span>
-              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.publish(pickOf('poses', changedIds('poses', draft)))}>Publish all</button>
-              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.discard(pickOf('poses', changedIds('poses', draft)))}>Put all back</button>
+              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.publish(allChanged)}>Publish all</button>
+              <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.discard(allChanged)}>Put all back</button>
             </div>
           )}
           <section className="crEdGroup" aria-label="Poses list">
             <div className="crEdCat">
-              <h3 className="crEdGroupName crEdGap">Poses <span className="crEdCount">{library.poses.length}</span></h3>
+              <h3 className="crEdGroupName crEdGap">Stances <span className="crEdCount">{plainOf(library, library.poses).length}</span></h3>
               <button type="button" className="crEdIconBtn" aria-label="New pose" title="New pose, standing to start from" onClick={() => add(newPose(library))}><PlusIcon size={14} /></button>
             </div>
             <ul className="crEdParts crEdParts--flat">
-              {library.poses.map(p => {
+              {plainOf(library, library.poses).map(p => {
                 const st = statusIn('poses', draft, published, p.id)
                 return (
                   <li key={p.id}>
@@ -94,6 +100,7 @@ export function PosesEditor({ editor }: { editor: CreatorEditorState }) {
               })}
             </ul>
           </section>
+          <EmotionList editor={editor} kind="poses" picked={pose.id} onPick={setPicked} />
           {removed.length > 0 && (
             <section className="crEdGroup" aria-label="Taken out">
               <h3 className="crEdGroupName">Taken out, not published</h3>
@@ -136,6 +143,7 @@ export function PosesEditor({ editor }: { editor: CreatorEditorState }) {
                 {status === 'changed' && <button type="button" className="crEdBtn" disabled={editor.busy} onClick={() => void editor.discard(pickOf('poses', [pose.id]))}>Put back</button>}
               </div>
             </section>
+            <EmotionFields editor={editor} kind="poses" entry={pose} edit={p => edit(p)} />
             {bone && <BoneSection pose={pose} picked={bone} mirror={mirror} edit={edit} onClose={() => setBone(null)} />}
             <TrunkSection pose={pose} library={library} edit={edit} />
             <section className="crEdSec" aria-label="In front of the body">
@@ -161,7 +169,7 @@ export function PosesEditor({ editor }: { editor: CreatorEditorState }) {
             </section>
             <section className="crEdSec" aria-label="Writers’ tiles">
               <h4 className="crEdSecT">Writers’ tiles</h4>
-              <p className="crEdMuted">Writers pick a pose for each look, from the poses published; the clothes, the hair and the inventory follow it.</p>
+              <p className="crEdMuted">Writers pick a stance for each look, then an emotion, its level and its variation: a variation with a body lays what it takes in over the stance. The clothes, the hair and the inventory follow.</p>
             </section>
           </div>
         </aside>
@@ -229,7 +237,7 @@ function TrunkSection({ pose, library, edit }: { pose: CreatorPose; library: Cha
         return (
           <label key={m.id} className="crEdRow" title={m.says}><span className="crEdLabel">{m.name}</span>
             <span className="crEdSlide">
-              <input type="range" aria-label={`Trunk: ${m.name.toLowerCase()}`} min={-m.max} max={m.max} step={0.5} value={v} onChange={e => edit(setTrunk(pose, m.id, Number(e.target.value)), true)} />
+              <input type="range" aria-label={`Trunk: ${m.name.toLowerCase()}`} min={-m.max} max={m.max} step={m.max <= 2 ? 0.1 : 0.5} value={v} onChange={e => edit(setTrunk(pose, m.id, Number(e.target.value)), true)} />
               <span className="crEdMuted">{m.id === 'head' && follows ? 'follows' : `${Math.round(v * 10) / 10}${m.units}`}</span>
             </span>
           </label>

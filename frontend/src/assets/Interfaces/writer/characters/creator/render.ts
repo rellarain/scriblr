@@ -1,6 +1,7 @@
 import type { CharacterLibrary, CreatorArea, CreatorBody, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorPoseHand, CreatorShape, CreatorSlot } from '../../../../../api/types'
 import { figureOf, skeletonOf, torsoWidth, trunkOf, widthAt, type Figure, type Side, type Skeleton, type Trunk, type Width } from './figure'
 import { bandOf, bodyLines, hugOutline, huggerOf, pathOf, thin, turned, type Hugger, type Mapper, type Node, type Sample } from './cloth'
+import { posedOf } from './emotions'
 import { clamp, cutBy, cutPoints, lerp, mix, naturalLips, outline, outlinePoints, shade, type OutlinePoint, type Pt } from './geometry'
 import { drawHand, handShapeOf, handTurn, HAND_CM, type HandView } from './hand'
 import { CAP, LIMB_AREAS, LIMB_CHAIN, PIN_FOLD, clothPast, clothPieces, endSamples, limbOf, limbPieces, shapedLike, spansOf, type LimbChain, type LimbEnd } from './limbEnds'
@@ -185,8 +186,12 @@ function landmarkAt(F: Figure, moves: Record<string, [number, number]>, id: stri
   return [base[0] + m[0], base[1] + m[1]]
 }
 // A landmark's move on one side (across away from the middle, and down, in the head's frame).
+// (R2) Where the eyes look (`gaze`) is the same way on the page for both eyes, not mirrored.
 function moveOf(moves: Record<string, [number, number]>, id: string, k: 1 | -1): [number, number] {
-  return moves[`${id}.${k === 1 ? 'R' : 'L'}`] ?? moves[id] ?? [0, 0]
+  const own = moves[`${id}.${k === 1 ? 'R' : 'L'}`]
+  if (own) return own
+  const m = moves[id] ?? [0, 0]
+  return id === 'gaze' && k === -1 && m[0] !== 0 ? [-m[0], m[1]] : m
 }
 
 // Where the parts of a look go: the figure the sliders make, its skeleton in the pose, each area's frame on each side and where a point of a shape is (pinned or not).
@@ -205,27 +210,36 @@ export interface Layout {
   place: (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1, shape?: CreatorShape) => Pt
   // (FG4) A shape's outline on one side, as it is drawn: its path, the close points along it, and (a shape that hugs) where each is on the body. None for a
   // fold of hanging cloth on a body the cloth does not hang from.
-  trace: (shape: CreatorShape, area: CreatorArea, k: 1 | -1) => Trace | null
+  // (`dv`: moved down its area by so much, as a nod moves the features of the face.)
+  trace: (shape: CreatorShape, area: CreatorArea, k: 1 | -1, dv?: number) => Trace | null
   hug: (k: 1 | -1) => Hugger
   // A landmark on one side, in the head's frame, with the expression's move.
   landmark: (id: string, k: 1 | -1) => Pt | null
+  // (R2) How far the head nods (the features move down the head, as a share of its height; under zero: the chin up), whether the eyes look aside, and
+  // the passing marks the emotion brings (parts' ids).
+  nod: number
+  gazed: boolean
+  marks: string[]
 }
 // (`placed`: a plain shape's points, which its path curves through; `samples`: a hugging shape's outline with each point's place on the body.)
 export interface Trace { d: string; points: Pt[]; placed?: OutlinePoint[]; samples?: Sample[] }
 // The close points of a traced shape (for cutting it: a curve cannot be).
 export const closeOf = (t: Trace): Pt[] => (t.placed ? outlinePoints(t.placed) : t.points)
 
-export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' | 'pose' | 'expression'>): Layout {
+export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' | 'pose' | 'expression' | 'emotion'>): Layout {
   const F = figureOf(lib.body, look.body)
-  const pose = lib.poses.find(p => p.id === look.pose)
+  // (R2) The look's stance with its emotion laid over it, and the face's moves (with no emotion: its pose and its expression, as they are).
+  const posed = posedOf(lib, look)
+  const pose = posed.pose
   const T = trunkOf(F, pose)
   const sk = skeletonOf(F, pose, T)
-  const moves = lib.expressions.find(e => e.id === look.expression)?.moves ?? {}
+  const moves = posed.moves
   const sides = { 1: framesOf(F, sk.R, 1, T), [-1]: framesOf(F, sk.L, -1, T) } as Record<1 | -1, Record<CreatorArea, Mapper>>
   const tiltSin = Math.sin((T.headTilt * Math.PI) / 180), tiltCos = Math.cos((T.headTilt * Math.PI) / 180)
   // Where a point is drawn in its area's frame, or where its pin puts it.
-  const plain = (p: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1): Pt => {
+  const plain = (p0: CreatorPoint, pin: CreatorPin | undefined, area: CreatorArea, k: 1 | -1, dv0 = 0): Pt => {
     const fr = sides[k]
+    const p: CreatorPoint = dv0 !== 0 && !(pin && 'area' in pin) ? [p0[0], p0[1] + dv0] : p0
     if (pin && 'follow' in pin) {
       // Where it is drawn, moved by the blend of its landmarks' moves in the head's frame. A point of a part drawn once (a mouth) takes the moves of the side
       // of the face it is on.
@@ -243,7 +257,7 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
     }
     if (pin && 'landmark' in pin) {
       const lm = landmarkAt(F, moves, pin.landmark, k)
-      return lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv) : fr[area](p[0], p[1])
+      return lm ? fr.head(lm[0] + pin.du, lm[1] + pin.dv + dv0) : fr[area](p[0], p[1])
     }
     if (pin) return fr[pin.area](pin.u, pin.v)
     return fr[area](p[0], p[1])
@@ -286,9 +300,9 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
     }
     return plain(p, pin, area, k)
   }
-  const trace: Layout['trace'] = (shape, area, k) => {
+  const trace: Layout['trace'] = (shape, area, k, dv = 0) => {
     if (!shape.hug) {
-      const placed = shape.points.map((p, i): OutlinePoint => { const at = plain(p, shape.pins?.[String(i)], area, k); return p[2] ? [at[0], at[1], 1] : at })
+      const placed = shape.points.map((p, i): OutlinePoint => { const at = plain(p, shape.pins?.[String(i)], area, k, dv); return p[2] ? [at[0], at[1], 1] : at })
       return { d: outline(placed), points: placed.map(p => [p[0], p[1]] as Pt), placed }
     }
     const hug = hugOf(k)
@@ -317,6 +331,7 @@ export function layoutOf(lib: CharacterLibrary, look: Pick<CreatorLook, 'body' |
     },
     landmark: (id, k) => landmarkAt(F, moves, id, k),
     place, trace, hug: hugOf,
+    nod: posed.nod, gazed: Object.keys(moves).some(m => m.startsWith('gaze')), marks: posed.marks,
   }
 }
 
@@ -382,13 +397,46 @@ const CLOSE = 0.5
 // A nail's colour: the skin's, paler.
 export const nailOf = (skin: string) => mix(skin, '#f6e0d6', 0.5)
 
+// (R2) How far each kind of face part moves down the head when it nods, as a share of the nod: the nose, which stands out, the most; the ears the other way.
+// The head's own shape and the hair stay.
+export const NOD: Partial<Record<CreatorCategory, number>> = { eyes: 1, brows: 1.04, nose: 1.3, mouth: 1.15, marks: 1, facialHair: 1.12, ears: -0.45 }
+// (R2) A shape's outline kept inside a bound that has one top and one bottom at each place across (an eye's white), in the head's own upright: a point
+// outside it is brought to its edge. No clip path: the outline itself is cut, as every shape of the figure is plain.
+export function keptInside(poly: Pt[], bound: Pt[], tiltDeg: number): Pt[] {
+  const a = (-tiltDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a)
+  const rot = (p: Pt): Pt => [p[0] * c - p[1] * s, p[0] * s + p[1] * c], unrot = (p: Pt): Pt => [p[0] * c + p[1] * s, -p[0] * s + p[1] * c]
+  const B = bound.map(rot), xs = B.map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs)
+  const span = (x: number): [number, number] => {
+    let lo = Infinity, hi = -Infinity
+    for (let i = 0; i < B.length; i += 1) {
+      const p = B[i], q = B[(i + 1) % B.length]
+      if ((p[0] - x) * (q[0] - x) > 0 || p[0] === q[0]) continue
+      const y = p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0])
+      lo = Math.min(lo, y); hi = Math.max(hi, y)
+    }
+    return [lo, hi]
+  }
+  // (Close points, so an edge of the bound is followed and not cut across.)
+  const dense: Pt[] = [], P = poly.map(rot)
+  for (let i = 0; i < P.length; i += 1) {
+    const p = P[i], q = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25))
+    for (let j = 0; j < n; j += 1) dense.push([p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n])
+  }
+  return thin(dense.map((p): Pt => {
+    const x = Math.max(x0 + 0.01, Math.min(x1 - 0.01, p[0])), [lo, hi] = span(x)
+    return unrot([x, Number.isFinite(lo) ? Math.max(lo, Math.min(hi, p[1])) : p[1]])
+  }), 0.05)
+}
+
 export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   const layout = layoutOf(lib, look)
   const F = layout.figure, sk = layout.skeleton
   const drawn: Array<DrawnShape & { order: number }> = []
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   let order = 0
-  const parts = partsOf(lib, look), hangs = overLegsOf(parts, layout.front)
+  // (R2) The passing marks the emotion brings are drawn with the look's own parts.
+  const chosen = partsOf(lib, look), brought = layout.marks.length > 0 ? lib.parts.filter(p => layout.marks.includes(p.id) && !chosen.includes(p)) : []
+  const parts = brought.length > 0 ? [...chosen, ...brought] : chosen, hangs = overLegsOf(parts, layout.front)
   const grow = (pts: Pt[]) => { for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) } }
   const lay = (at: number, area: CreatorArea, k: 1 | -1) => overLegs(layerOf(at, area, k, layout.front), at, area, hangs)
 
@@ -429,11 +477,19 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
         const area = shape.area ?? part.area
         if (shape.points.length < 3 || (shape.side && shape.side !== shadowSide(area, k, side))) continue
         if (shape.when && !turned(shape.when, side, k)) continue
-        const traced = layout.trace(shape, area, k)
+        const dv = area === 'head' && layout.nod !== 0 ? layout.nod * (NOD[part.category] ?? 0) : 0
+        let traced = layout.trace(shape, area, k, dv)
         if (!traced) continue
+        // (R2) A shape kept inside another of its part (an iris inside its eye's white), while the eyes look aside.
+        if (shape.clip != null && layout.gazed && part.shapes[shape.clip] && !traced.samples) {
+          const bound = layout.trace(part.shapes[shape.clip], area, k, dv)
+          if (bound) { const pts = keptInside(closeOf(traced), closeOf(bound), layout.trunk.headTilt); traced = { d: pathOf(pts), points: pts } }
+        }
         // A shape in the part's own slot takes the part's own colour when the look gives it one (a garment's); a shape in another slot (a buckle's metal) keeps that slot's.
         const own = !shape.slot || shape.slot === part.slot ? look.partColours?.[part.id] : undefined
-        const colour = own ?? colourOf(lib, look, shape.slot ?? part.slot)
+        const slotColour = own ?? colourOf(lib, look, shape.slot ?? part.slot)
+        // (R2) A shape's own colour, laid over its slot's (a blush is the skin with some red).
+        const colour = shape.tint ? mix(slotColour, shape.tint.color, shape.tint.mix ?? 1) : slotColour
         const z = shape.z ?? part.z
         // One drawn shape: its path at its layer, and (on the upper arm) the shoulder's part of it again over the end of the chest.
         const draw = (d: string, close: () => Pt[], points: Pt[], tone: 'base' | 'shadow', at: number, tint = colour) => {

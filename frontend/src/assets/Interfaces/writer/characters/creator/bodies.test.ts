@@ -204,7 +204,7 @@ describe('every starting body', () => {
       const sliders = { ...AVERAGE_BODY, ...presetBody(p, AVERAGE_BODY) }
       const F = figureOf(lib.body, sliders)
       seen.add([Math.round(F.cm), Math.round(half(F, 'shoulders')), Math.round(half(F, 'waist')), Math.round(half(F, 'hips'))].join(' '))
-      for (const pose of lib.poses) {
+      for (const pose of lib.poses.filter(p => !p.emotion)) {
         const d = renderLook(lib, { body: sliders, parts: { top: ['top.tee'], bottom: ['bottom.jeans'] }, colours: {}, pose: pose.id, expression: 'neutral' })
         expect(d.shapes.every(s => !/NaN|Infinity/.test(s.d))).toBe(true)
       }

@@ -170,7 +170,9 @@
 // The sliders' words are longer than a number (170 cm · 5′7″, Middle-aged): a wider column for them.
 .charCreatorScroll .charSlider { grid-template-columns: 84px minmax(0, 1fr) 104px; }
 // Picture tiles: the character with each choice, cropped to where it is; the chosen ones pressed as a chip is.
-.charTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: var(--space-2); &--tall { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } }
+.charTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: var(--space-2); &--tall { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } &--ten { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--space-1); } }
+// (R2) An emotion's ten levels in one row: small faces, each with its number.
+.charTiles--ten .charTile { padding: var(--space-1); }
 .charCreator button.charTile {
   display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); min-width: 0; padding: var(--space-1); border: 0; border-radius: var(--radius-none);
   background: var(--ov-sink-1); color: var(--ink); font: inherit; cursor: pointer;

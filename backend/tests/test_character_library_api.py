@@ -22,7 +22,7 @@ def test_the_library_is_the_starter_set_until_the_admin_publishes(client: TestCl
 
 EMPTY_LAYER = {
     "parts": [], "items": [], "poses": [], "expressions": [], "hands": [], "removedParts": [], "removedItems": [], "removedPoses": [], "removedExpressions": [],
-    "removedHands": [], "kinds": None,
+    "removedHands": [], "emotions": [], "removedEmotions": [], "kinds": None,
 }
 
 
@@ -137,7 +137,8 @@ def test_every_starter_part_reads_whole() -> None:
     shirt = next(p for p in seed.parts if p.id == "top.shirt")
     assert {s.area or shirt.area for s in shirt.shapes} == {"torso", "upperArm"}
     assert {pin["area"] for s in shirt.shapes if s.area == "upperArm" for pin in s.pins.values()} == {"foreArm"}
-    assert [p.id for p in seed.poses] == ["standing", "sitting", "walking", "crossed", "hips", "pointing"]
+    # (R2: the stances; the emotions' bodies are poses too.)
+    assert [p.id for p in seed.poses if not p.emotion] == ["standing", "sitting", "walking", "crossed", "hips", "pointing"]
     # The item pictures, each whole, of every kind of the admin's starting list.
     assert [i.id for i in seed.items] == [i["id"] for i in raw["items"]]
     for kept, item in zip(seed.items, raw["items"]):
@@ -209,7 +210,7 @@ def test_a_pose_moves_the_trunk_and_brings_limbs_in_front(client: TestClient) ->
     """FG1: a pose keeps the trunk's moves it knows, each within its range, and the limbs it names; a pose from before has neither."""
     seed = character_library_store.seed_library()
     assert seed.seedVersion >= 6
-    assert {p.id for p in seed.poses if p.front.get("armR") and p.front.get("armL")} == {"sitting", "crossed"}
+    assert {p.id for p in seed.poses if not p.emotion and p.front.get("armR") and p.front.get("armL")} == {"sitting", "crossed"}
     # (FG5) Sitting has the legs in front too: the knees lie over the bottom of the torso.
     assert next(p for p in seed.poses if p.id == "sitting").front == {"armR": True, "armL": True, "legR": True, "legL": True}
     assert next(p for p in seed.poses if p.id == "standing").torso == {}
@@ -225,7 +226,7 @@ def test_a_pose_moves_the_trunk_and_brings_limbs_in_front(client: TestClient) ->
     held = client.put("/api/character-library/draft", json={"poses": [{"id": "upright", "name": "Upright", "torso": {"shoulders": 8, "head": 0, "lean": 0, "hips": False}}]}).json()
     assert held["poses"][0]["torso"] == {"shoulders": 8.0, "head": 0.0}
     # The starter poses use the trunk; standing does not.
-    assert {p.id for p in seed.poses if p.torso} == {"walking", "crossed", "hips", "pointing"}
+    assert {p.id for p in seed.poses if not p.emotion and p.torso} == {"walking", "crossed", "hips", "pointing"}
     assert next(p for p in seed.poses if p.id == "hips").torso == {"hips": -6.5, "shoulders": 4.0, "shift": 6.0, "lean": -2.5}
 
 
@@ -371,3 +372,79 @@ def test_a_garment_keeps_what_it_was_made_from() -> None:
     assert CreatorPart.model_validate({**part, "garment": "top"}).garment is None
     assert CreatorPart.model_validate(part).garment is None
 
+
+
+def test_the_library_has_the_emotions_with_their_faces_and_bodies(client: TestClient) -> None:
+    """R2: the starter set groups its poses and expressions by emotion, each at a level and in a variation; the six stances and the plain face stay."""
+    lib = client.get("/api/character-library").json()
+    assert lib["seedVersion"] >= 10
+    assert len(lib["emotions"]) == 24 and lib["emotions"][0] == {"id": "happy", "name": "Happy", "words": ["content", "happy", "overjoyed"]}
+    ids = {e["id"] for e in lib["emotions"]}
+    faces = [e for e in lib["expressions"] if e["emotion"]]
+    assert len(faces) == 72 and {e["variation"] for e in faces} == {"A"} and {e["level"] for e in faces} == {2, 5, 9} and {e["emotion"] for e in faces} == ids
+    assert [e["id"] for e in lib["expressions"] if not e["emotion"]] == ["neutral"]
+    bodies = [p for p in lib["poses"] if p["emotion"]]
+    assert bodies and all(p["areas"] and p["variation"] in "BCD" and p["emotion"] in ids and 0 <= p["level"] <= 9 for p in bodies)
+    assert [p["id"] for p in lib["poses"] if not p["emotion"]] == ["standing", "sitting", "walking", "crossed", "hips", "pointing"]
+    # What the figure can do for them: the shoulders' raise, a face's tilt, nod and marks, eyes that look aside inside the white, and the passing marks.
+    assert any(p["torso"].get("raise") for p in bodies) and any(e["nod"] for e in faces) and any(e["tilt"] for e in faces) and any("gaze" in e["moves"] for e in faces)
+    marks = [p for p in lib["parts"] if p["passing"]]
+    assert [p["id"] for p in marks] == ["marks.blush", "marks.tears", "marks.sweat"] and marks[0]["shapes"][0]["tint"] == {"color": "#d9534f", "mix": 0.2}
+    assert {m for e in faces for m in e["marks"]} <= {p["id"] for p in lib["parts"]}
+    eye = next(p for p in lib["parts"] if p["id"] == "eyes.almond")
+    white = next(i for i, s in enumerate(eye["shapes"]) if s["slot"] == "white" and len(s["points"]) >= 10)
+    assert sum(1 for s in eye["shapes"] if s["clip"] == white) >= 3 and {"gaze", "teeth"} <= set(lib["body"]["landmarks"])
+
+
+def test_a_pose_a_face_and_a_look_keep_an_emotion_whole_or_not_at_all() -> None:
+    """R2: an emotion, a level (0 to 9) and a variation (A to Z) go together; what does not read is none of it, never a refusal."""
+    from app.storage.character_library_schema import CreatorEmotion, CreatorExpression, CreatorLook, CreatorPose
+
+    pose = CreatorPose.model_validate({"id": "x", "emotion": "angry", "level": 7, "variation": "C", "areas": ["legs", "wings", "arms"], "torso": {"raise": 3, "lean": 2}})
+    assert (pose.emotion, pose.level, pose.variation, pose.areas) == ("angry", 7, "C", ["arms", "legs"]) and pose.torso == {"raise": 1.5, "lean": 2}
+    for bad in ({"level": 12}, {"variation": "c"}, {"variation": "AB"}, {"level": None}, {"emotion": ""}, {"level": 2.5}):
+        odd = CreatorPose.model_validate({"id": "x", "emotion": "angry", "level": 7, "variation": "C", **bad})
+        assert (odd.emotion, odd.level, odd.variation) == (None, None, None)
+    assert CreatorPose.model_validate({"id": "standing"}).areas == []
+    face = CreatorExpression.model_validate({"id": "f", "moves": {"gaze": [0.05, 0]}, "tilt": 90, "nod": 0.5, "marks": ["marks.blush", "marks.blush", 3], "emotion": "shy", "level": 5, "variation": "A"})
+    assert (face.tilt, face.nod, face.marks, face.emotion, face.level) == (45, 0.1, ["marks.blush"], "shy", 5)
+    plain = CreatorExpression.model_validate({"id": "f", "tilt": 0, "nod": "far"})
+    assert (plain.tilt, plain.nod, plain.marks, plain.emotion) == (None, None, [], None)
+    assert CreatorEmotion.model_validate({"id": "e", "name": "  Wistful  ", "words": ["a  little", 5]}).model_dump() == {"id": "e", "name": "Wistful", "words": ["a little", "", ""]}
+    # A look's emotion: an id and a level, with the face alone where the variation does not read.
+    assert CreatorLook.model_validate({"emotion": {"id": "angry", "level": 8, "variation": "D"}}).emotion == {"id": "angry", "level": 8, "variation": "D"}
+    assert CreatorLook.model_validate({"emotion": {"id": "angry", "level": 8, "variation": "zz"}}).emotion == {"id": "angry", "level": 8, "variation": "A"}
+    for bad in ({"id": "angry", "level": 12}, {"level": 3}, {"id": "not an id!", "level": 3}, "angry", None):
+        assert CreatorLook.model_validate({"emotion": bad}).emotion is None
+    assert CreatorLook.model_validate({}).emotion is None
+    shape = CreatorShape.model_validate({"points": [[0, 0], [1, 0], [1, 1]], "clip": 2, "tint": {"color": "#D9534F", "mix": 4}})
+    assert shape.clip == 2 and shape.tint == {"color": "#d9534f", "mix": 1}
+    odd_shape = CreatorShape.model_validate({"points": [[0, 0], [1, 0], [1, 1]], "clip": -1, "tint": {"color": "red"}})
+    assert odd_shape.clip is None and odd_shape.tint is None
+    assert CreatorPart.model_validate({"id": "p", "category": "marks", "area": "head", "passing": "yes"}).passing is False
+
+
+def test_the_admin_draft_of_emotions_is_published_by_kind(client: TestClient) -> None:
+    """R2: the admin's layer keeps emotions added, changed and taken out, as it does poses; a face or a body made for one is a pose or an expression."""
+    draft = client.put("/api/character-library/draft", json={
+        "emotions": [{"id": "wistful", "name": "Wistful", "words": ["a little wistful", "wistful"]}, {"id": "angry", "name": "Angry", "words": ["cross", "angry", "livid"]}, {"id": "no id!", "name": "Odd"}],
+        "removedEmotions": ["bored", "nothing", "bored"],
+        "expressions": [{"id": "wistful.5A", "name": "Wistful 5", "moves": {"browIn": [0, -0.02], "gaze": [0.03, 0.01]}, "tilt": 4, "emotion": "wistful", "level": 5, "variation": "A"}],
+        "poses": [{"id": "wistful.6B", "name": "A hand to the cheek", "angles": {"shoulderR": 12}, "emotion": "wistful", "level": 6, "variation": "B", "areas": ["arms", "hands"]}],
+    }).json()
+    assert [e["id"] for e in draft["emotions"]] == ["wistful", "angry"] and draft["removedEmotions"] == ["bored"]
+    assert draft["emotions"][0]["words"] == ["a little wistful", "wistful", ""]
+    assert draft["expressions"][0]["tilt"] == 4 and draft["poses"][0]["areas"] == ["arms", "hands"]
+    # Writers have the published ones until a publish; naming only emotions publishes those and nothing else.
+    assert len(client.get("/api/character-library").json()["emotions"]) == 24
+    editor = client.post("/api/character-library/publish", json={"emotions": ["wistful", "bored"]}).json()
+    ids = [e["id"] for e in editor["library"]["emotions"]]
+    assert ids[-1] == "wistful" and "bored" not in ids and len(ids) == 24
+    assert [e["id"] for e in editor["draft"]["emotions"]] == ["angry"] and editor["draft"]["removedEmotions"] == []
+    assert [e["id"] for e in editor["draft"]["expressions"]] == ["wistful.5A"] and not any(e["id"] == "wistful.5A" for e in editor["library"]["expressions"])
+    # A face and a body taken out with their emotion stay in the library (in no emotion a writer sees).
+    assert any(p["emotion"] == "bored" for p in editor["library"]["poses"])
+    editor = client.post("/api/character-library/publish", json={}).json()
+    assert next(e for e in editor["library"]["emotions"] if e["id"] == "angry")["words"] == ["cross", "angry", "livid"]
+    assert any(e["id"] == "wistful.5A" and e["emotion"] == "wistful" for e in editor["library"]["expressions"]) and any(p["id"] == "wistful.6B" for p in editor["library"]["poses"])
+    assert editor["draft"] == EMPTY_LAYER

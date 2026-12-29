@@ -15,7 +15,7 @@ from typing import Optional
 
 from . import item_kinds_store, project_store
 from .character_library_schema import (
-    CREATOR_MAX_HANDS, CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CREATOR_MAX_POSES, CharacterLibrary, CreatorEdits, CreatorLayer, ItemKind,
+    CREATOR_MAX_EMOTIONS, CREATOR_MAX_HANDS, CREATOR_MAX_ITEMS, CREATOR_MAX_PARTS, CREATOR_MAX_POSES, CharacterLibrary, CreatorEdits, CreatorLayer, ItemKind,
 )
 from .schema import utcnow
 
@@ -49,7 +49,8 @@ def _merged(base: list, changed: list, removed: list[str], limit: int) -> list:
 
 # What a layer changes: each list of the library, the layer's ids taken out of it, and how many it may hold.
 KINDS = (("parts", "removedParts", CREATOR_MAX_PARTS), ("items", "removedItems", CREATOR_MAX_ITEMS), ("poses", "removedPoses", CREATOR_MAX_POSES),
-         ("expressions", "removedExpressions", CREATOR_MAX_POSES), ("hands", "removedHands", CREATOR_MAX_HANDS))
+         ("expressions", "removedExpressions", CREATOR_MAX_POSES), ("hands", "removedHands", CREATOR_MAX_HANDS),
+         ("emotions", "removedEmotions", CREATOR_MAX_EMOTIONS))
 
 
 def apply_layer(base: CharacterLibrary, layer: CreatorLayer) -> CharacterLibrary:
@@ -130,10 +131,11 @@ def _kinds_picked(pick: Pick, kinds: Optional[bool]) -> bool:
 
 
 def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
-            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None, hands: Optional[list[str]] = None) -> CreatorEdits:
+            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None, hands: Optional[list[str]] = None,
+            emotions: Optional[list[str]] = None) -> CreatorEdits:
     """Publish the draft's changes to these parts, items, poses, expressions and hand shapes, and the list of item kinds (all of them when none are named):
     writers draw and choose with them from now on."""
-    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions, "hands": hands}
+    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions, "hands": hands, "emotions": emotions}
     with _lock:
         edits = load_edits(root)
         d, p = edits.draft, edits.published
@@ -163,10 +165,11 @@ def publish(root: Path, parts: Optional[list[str]] = None, items: Optional[list[
 
 
 def discard(root: Path, parts: Optional[list[str]] = None, items: Optional[list[str]] = None, poses: Optional[list[str]] = None,
-            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None, hands: Optional[list[str]] = None) -> CreatorEdits:
+            expressions: Optional[list[str]] = None, kinds: Optional[bool] = None, hands: Optional[list[str]] = None,
+            emotions: Optional[list[str]] = None) -> CreatorEdits:
     """Forget the draft's changes to these parts, items, poses, expressions and hand shapes, and to the list of item kinds (all of them when none are
     named): they are as published again."""
-    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions, "hands": hands}
+    pick: Pick = {"parts": parts, "items": items, "poses": poses, "expressions": expressions, "hands": hands, "emotions": emotions}
     with _lock:
         edits = load_edits(root)
         d = edits.draft

@@ -21,7 +21,7 @@ const BODY: CreatorBody = {
 const part = (id: string, extra: Partial<CreatorPart>): CreatorPart => ({ id, name: id, category: 'body', area: 'torso', paired: false, z: 0, slot: 'skin', shapes: [], ...extra })
 const square = (u = 1, v0 = 0, v1 = 1): CreatorPart['shapes'][number]['points'] => [[-u, v0, 1], [u, v0, 1], [u, v1, 1], [-u, v1, 1]]
 const lib = (parts: CreatorPart[], extra: Partial<CharacterLibrary> = {}): CharacterLibrary => ({
-  schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [{ slot: 'skin', swatches: [{ id: 's1', name: 'Sand', color: '#d9a07a' }] }], poses: [], hands: [], expressions: [], items: [], ...extra,
+  schemaVersion: 1, seedVersion: 1, body: BODY, parts, palettes: [{ slot: 'skin', swatches: [{ id: 's1', name: 'Sand', color: '#d9a07a' }] }], poses: [], hands: [], expressions: [], emotions: [], items: [], ...extra,
 })
 const look = (extra: Partial<CreatorLook> = {}): CreatorLook => ({ body: AVERAGE_BODY, parts: {}, colours: {}, pose: 'standing', expression: 'neutral', ...extra })
 // The numbers of a path, as [x, y] pairs.
@@ -174,10 +174,10 @@ describe('the starter set', () => {
     const s = starterLibrary()
     for (const cat of ['head', 'ears', 'eyes', 'brows', 'nose', 'mouth', 'facialHair', 'marks', 'hair', 'top', 'bottom', 'dress', 'outer'] as const) expect(s.parts.filter(p => p.category === cat).length).toBeGreaterThan(5)
     for (const cat of ['shoes', 'accessory'] as const) expect(s.parts.filter(p => p.category === cat).length).toBeGreaterThan(3)
-    expect(s.poses.map(p => p.id)).toEqual(['standing', 'sitting', 'walking', 'crossed', 'hips', 'pointing'])
+    expect(s.poses.filter(p => !p.emotion).map(p => p.id)).toEqual(['standing', 'sitting', 'walking', 'crossed', 'hips', 'pointing'])
     const F = figureOf(s.body)
     const standing = skeletonOf(F, s.poses[0])
-    for (const pose of s.poses.slice(1)) expect(skeletonOf(F, pose)).not.toEqual(standing)
+    for (const pose of s.poses.filter(p => !p.emotion).slice(1)) expect(skeletonOf(F, pose)).not.toEqual(standing)
     // Pointing: the right arm straight out to the side.
     const pointing = skeletonOf(F, s.poses.find(p => p.id === 'pointing'))
     expect(pointing.R.wrist[0]).toBeGreaterThan(pointing.R.shoulder[0] + F.limbs.upperArm.length)

@@ -37,12 +37,15 @@ async function openPoses(user: ReturnType<typeof userEvent.setup>) {
   return list()
 }
 
+// (R2) After the stances, the emotions: each opens to its grid of bodies.
+const EMOTIONS = ['Happy', 'Excited', 'Loving', 'Proud', 'Amused', 'Relieved', 'Awed', 'Curious', 'Pensive', 'Determined', 'Confused', 'Suspicious', 'Smug', 'Shocked', 'Scared', 'Anxious', 'Shy', 'Ashamed', 'Sad', 'Angry', 'Disgusted', 'In pain', 'Tired', 'Bored']
+
 describe('AUI > Designer > Poses (C5a)', () => {
   it('lists the poses, opens one, and remembers the tab', async () => {
     creatorEditorBackend()
     const user = userEvent.setup()
     const poses = await openPoses(user)
-    expect(poses.getAllByRole('button').filter(b => b.classList.contains('crEdPart')).map(b => b.textContent)).toEqual(['Standing', 'Sitting', 'Walking', 'Arms crossed', 'Hands on hips', 'Pointing'])
+    expect(poses.getAllByRole('button').filter(b => b.classList.contains('crEdPart')).map(b => b.textContent)).toEqual(['Standing', 'Sitting', 'Walking', 'Arms crossed', 'Hands on hips', 'Pointing', ...EMOTIONS])
     expect(screen.getByRole('tab', { name: 'Poses' }).getAttribute('aria-selected')).toBe('true')
     await user.click(poses.getByRole('button', { name: 'Hands on hips' }))
     expect((panel().getByRole('textbox', { name: 'Pose name' }) as HTMLInputElement).value).toBe('Hands on hips')
@@ -171,4 +174,31 @@ describe('AUI > Designer > Poses (C5a)', () => {
     expect(value('Trunk: hips')).toBe(0)
     expect(trunk().getByRole('button', { name: 'The head follows' }).getAttribute('aria-pressed')).toBe('true')
   }, 20000)
+
+
+  it('opens an emotion to its grid of bodies, says what a body takes in, and makes one between two made (R2)', async () => {
+    creatorEditorBackend()
+    const user = userEvent.setup()
+    const poses = await openPoses(user)
+    expect(within(poses.getByRole('region', { name: 'Poses list' })).getByText('Stances')).toBeTruthy()
+    await user.click(poses.getByRole('button', { name: 'Shocked' }))
+    const grid = within(poses.getByRole('table', { name: 'Shocked: bodies by level and variation' }))
+    // Variation A is the face only: the bodies start at B, and the next letter is free to start one.
+    expect(grid.getAllByRole('rowheader').map(h => h.textContent)).toEqual(['B', 'C', 'D'])
+    expect(grid.getAllByRole('button', { name: /: made$/ }).map(b => b.getAttribute('aria-label'))).toEqual(['Shocked 4B: made', 'Shocked 9B: made', 'Shocked 7C: made', 'Shocked 9C: made'])
+    await user.click(grid.getByRole('button', { name: 'Shocked 9C: made' }))
+    expect((panel().getByRole('textbox', { name: 'Pose name' }) as HTMLInputElement).value).toBe('Both hands to the mouth')
+    expect((panel().getByRole('combobox', { name: 'Emotion' }) as HTMLSelectElement).value).toBe('shocked')
+    const takes = within(panel().getByRole('group', { name: 'What it takes in' }))
+    expect(takes.getAllByRole('button').map(b => `${b.textContent}:${b.getAttribute('aria-pressed')}`)).toEqual(['Arms:true', 'Hands:true', 'Legs:true'])
+    await user.click(takes.getByRole('button', { name: 'Legs' }))
+    expect(takes.getByRole('button', { name: 'Legs' })).toHaveAttribute('aria-pressed', 'false')
+    expect(panel().getByText('Changed')).toBeTruthy()
+    // (R2) The trunk has the shoulders' raise.
+    expect((panel().getByRole('slider', { name: 'Trunk: raise' }) as HTMLInputElement).value).toBe('0.5')
+    // A body between two made ones is made from what is worked out there.
+    await user.click(poses.getByRole('button', { name: 'Shocked 8C: worked out: make this body' }))
+    expect(poses.getByRole('button', { name: 'Shocked 8C: made' })).toHaveAttribute('aria-pressed', 'true')
+    expect(panel().getByText('Draft')).toBeTruthy()
+  }, 30000)
 })

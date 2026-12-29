@@ -218,7 +218,7 @@ describe('a figure with a limb that ends', () => {
       expect(d.shapes.length, what).toBeGreaterThan(20)
       for (const s of d.shapes) { expect(s.d, what).not.toMatch(/NaN|Infinity|undefined/); expect(s.fill, what).toMatch(/^#[0-9a-f]{6}$/i) }
     }
-    for (const pose of lib.poses) {
+    for (const pose of lib.poses.filter(p => !p.emotion)) {
       const full = draw({}, { pose: pose.id, parts: LONG })
       for (const id of CREATOR_LIMBS) for (const place of CREATOR_LIMB_PLACES) for (const device of LIMB_DEVICES[chainOf(id)]) {
         const what = `${pose.id} ${id} ${place} ${device}`

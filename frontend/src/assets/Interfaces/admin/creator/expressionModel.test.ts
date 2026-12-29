@@ -28,7 +28,8 @@ describe('expressions in the Designer (C5b)', () => {
   it('makes a new expression and a copy under free ids', () => {
     const lib = starterLibrary()
     expect(newExpression(lib)).toMatchObject({ id: 'expression', name: 'New expression', moves: {} })
-    const sad = lib.expressions.find(x => x.id === 'sad') as CreatorExpression
-    expect(copyOfExpression(lib, sad)).toMatchObject({ id: 'sad.copy', name: 'Sad copy', moves: sad.moves })
+    // (R2) A copy of an emotion's face is a plain face: its place in the emotion is its original's.
+    const sad = lib.expressions.find(x => x.id === 'sad.5A') as CreatorExpression
+    expect(copyOfExpression(lib, sad)).toMatchObject({ id: 'sad.5A.copy', name: 'Sad 5 copy', moves: sad.moves, emotion: null, level: null, variation: null })
   })
 })

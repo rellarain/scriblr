@@ -145,7 +145,7 @@ describe('the hand on the figure', () => {
     expect(lib.hands[0]).toBe(RESTING)
     const ids = new Set(lib.hands.map(h => h.id))
     for (const pose of lib.poses) for (const hand of Object.values(pose.hands ?? {})) expect(ids.has(hand!.shape)).toBe(true)
-    expect(lib.poses.filter(p => p.hands).map(p => p.id)).toEqual(['sitting', 'crossed', 'hips', 'pointing'])
+    expect(lib.poses.filter(p => !p.emotion && p.hands).map(p => p.id)).toEqual(['sitting', 'crossed', 'hips', 'pointing'])
   })
 
   it('keeps its own length whatever its pose\'s reach, and is broader for its length on a child and a heavy body', () => {
