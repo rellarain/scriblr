@@ -161,6 +161,11 @@ describe('the body', () => {
       expect(presetOf(moved), p.id).toBe(p.id)
       expect(presetOf({ ...moved, body: withStature(bodyOf(moved), 'average') }), p.id).toBe(p.id)
       expect(presetOf({ ...look, body: withAge(withAge(bodyOf(look), 'teen'), 'adult') }), p.id).toBe(p.id)
+      // (FG7) A starting body leaves the limbs as they are, and is still the one picked with a limb that ends.
+      const limbs = { legR: { at: 'below' as const, device: 'blade' as const } }
+      const ended = withPreset({ ...defaultLook(), body: { ...bodyOf(defaultLook()), limbs } }, p.id)
+      expect(bodyOf(ended).limbs, p.id).toEqual(limbs)
+      expect(presetOf(ended), p.id).toBe(p.id)
     }
   })
 })
@@ -171,7 +176,10 @@ describe('a roll of the dice', () => {
     const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
     const start: CreatorLook = { ...defaultLook(), body: { ...defaultLook().body, age: 'child' }, tile: '#cfe0dc', colours: { ...defaultLook().colours, lips: '#a5525a' } }
     // (FG6: the body is the writer's own to set, so the dice leaves all of it.)
-    const set: CreatorLook = { ...withPreset(defaultLook(), 'curvy'), body: { ...bodyOf(withPreset(defaultLook(), 'curvy')), pregnant: 0.67, muscle: 0.3, legs: 1.05, chest: 0.6 } }
+    const set: CreatorLook = {
+      ...withPreset(defaultLook(), 'curvy'),
+      body: { ...bodyOf(withPreset(defaultLook(), 'curvy')), pregnant: 0.67, muscle: 0.3, legs: 1.05, chest: 0.6, limbs: { armR: { at: 'below', device: 'hook', colour: '#a8322d' }, legL: { at: 'above', cloth: 'knotted' } } },
+    }
     expect(rollLook(lib, set, rnd).body).toEqual(set.body)
     for (let i = 0; i < 30; i += 1) {
       const look = rollLook(lib, start, rnd)

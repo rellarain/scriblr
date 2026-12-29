@@ -794,6 +794,42 @@ CREATOR_SITS = ("even", "middle", "hips", "chestHips", "top")
 CREATOR_STATURES = ("average", "shortLimbed", "small")
 
 
+# A limb that ends (FG7): where, what is in its place (an arm's devices and a leg's are not the same), what is done with its cloth, and its end. `R` and `L`
+# are the sides of the picture.
+CREATOR_LOOK_LIMBS = ("armR", "armL", "legR", "legL")
+CREATOR_LIMB_PLACES = ("end", "below", "joint", "above", "root")
+CREATOR_ARM_DEVICES = ("none", "shaped", "mechanical", "hook")
+CREATOR_LEG_DEVICES = ("none", "shaped", "mechanical", "pylon", "blade", "peg")
+CREATOR_LIMB_CLOTHS = ("short", "pinned", "hanging", "knotted")
+CREATOR_LIMB_ENDS = ("plain", "scar", "nubs")
+
+
+class CreatorLookLimb(BaseModel):
+    """A limb that ends: one of five places along it, the device in its place (none: nothing), the device's colour (none: its usual one), what is done with a
+    sleeve or a trouser leg, and the end itself."""
+
+    at: str = "below"
+    device: str = "none"
+    colour: Optional[str] = None
+    cloth: str = "short"
+    end: str = "plain"
+
+    @field_validator("colour", mode="before")
+    @classmethod
+    def _colour(cls, value: Any) -> Any:
+        return _hex_or_none(value)
+
+    @field_validator("cloth", mode="before")
+    @classmethod
+    def _cloth(cls, value: Any) -> Any:
+        return value if value in CREATOR_LIMB_CLOTHS else "short"
+
+    @field_validator("end", mode="before")
+    @classmethod
+    def _end(cls, value: Any) -> Any:
+        return value if value in CREATOR_LIMB_ENDS else "plain"
+
+
 class CreatorBodySliders(BaseModel):
     """The writer's sliders: height, build and chest from -1 to 1, an age of the list, and each width from 0.7 to 1.3 of the average. FG2 adds the body's real
     lines: its height in centimetres and its weight from -1 to 2 (a look from before has neither: its `height` and `build` are read in their place), where the
@@ -816,6 +852,24 @@ class CreatorBodySliders(BaseModel):
     hips: float = 1.0
     thighs: float = 1.0
     calves: float = 1.0
+    # (FG7) The limbs that end: a limb not named is whole.
+    limbs: dict[str, CreatorLookLimb] = Field(default_factory=dict)
+
+    @field_validator("limbs", mode="before")
+    @classmethod
+    def _limbs(cls, value: Any) -> Any:
+        # A limb that is not one of the four, or that ends nowhere of the five places, is whole; a device that is not its kind of limb's is none.
+        out: dict[str, Any] = {}
+        if not isinstance(value, dict):
+            return out
+        for key in CREATOR_LOOK_LIMBS:
+            raw = value.get(key)
+            raw = raw.model_dump() if isinstance(raw, CreatorLookLimb) else raw
+            if not isinstance(raw, dict) or raw.get("at") not in CREATOR_LIMB_PLACES:
+                continue
+            devices = CREATOR_ARM_DEVICES if key.startswith("arm") else CREATOR_LEG_DEVICES
+            out[key] = {**raw, "device": raw.get("device") if raw.get("device") in devices else "none"}
+        return out
 
     @field_validator("height", "build", "chest", mode="before")
     @classmethod

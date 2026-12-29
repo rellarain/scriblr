@@ -10,7 +10,7 @@ import { BODY_PRESETS, choose, lookOfPortrait, withPreset } from './creator/look
 import { renderLook, standingBox } from './creator/render'
 import { starterLibrary } from './creator/starterSet'
 import { bodyTileLook } from './creator/tiles'
-import { BODY_MORE_KEY } from './CreatorSection'
+import { BODY_LIMBS_KEY, BODY_MORE_KEY } from './CreatorSection'
 import { readableInk } from './creator/geometry'
 import { LIST_WIDTH_KEY } from './listWidth'
 import { __resetSettingsForTests, getKv } from '../../../../settings/settingsStore'
@@ -546,6 +546,95 @@ describe('the look: the character creator', () => {
     await user.click(save())
     await waitFor(() => expect(puts(backend)).toHaveLength(2))
     expect(lastPut(backend).creatorLook?.parts).toMatchObject({ top: ['top.shirt'], bottom: [], dress: [] })
+  })
+
+  it('Body (FG7): a limb that ends is picked by picture in the Limbs fold: which limb, where it ends, what is in its place', async () => {
+    const { backend, user } = await open()
+    const fold = () => screen.getByRole('button', { name: 'Limbs' })
+    const group = (name: string) => within(screen.getByRole('group', { name }))
+    const names = (name: string) => group(name).getAllByRole('button').map(b => b.textContent)
+    // Closed until opened, and kept for the writer.
+    expect(fold()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('group', { name: 'Which limb' })).toBeNull()
+    await user.click(fold())
+    expect(fold()).toHaveAttribute('aria-expanded', 'true')
+    expect(getKv(BODY_LIMBS_KEY)).toBe(true)
+    // The limbs by the character's own left and right; a whole limb offers where it can end, and nothing more.
+    expect(names('Which limb')).toEqual(['Left arm', 'Right arm', 'Left leg', 'Right leg'])
+    expect(group('Which limb').getByRole('button', { name: 'Left arm' })).toHaveAttribute('aria-pressed', 'true')
+    expect(names('Where the left arm ends')).toEqual(['Whole', 'At the wrist', 'Below the elbow', 'At the elbow', 'Above the elbow', 'At the shoulder'])
+    expect(group('Where the left arm ends').getByRole('button', { name: 'Whole' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('group', { name: "In the left arm's place" })).toBeNull()
+    // It ends below the elbow: nothing is in its place at first, so its sleeve and its end are offered.
+    await user.click(group('Where the left arm ends').getByRole('button', { name: 'Below the elbow' }))
+    expect(group('Where the left arm ends').getByRole('button', { name: 'Below the elbow' })).toHaveAttribute('aria-pressed', 'true')
+    expect(names("In the left arm's place")).toEqual(['Nothing', 'Shaped like the arm', 'Mechanical arm', 'Split hook'])
+    expect(group("In the left arm's place").getByRole('button', { name: 'Nothing' })).toHaveAttribute('aria-pressed', 'true')
+    expect(names("The left arm's sleeve")).toEqual(['Shortened', 'Pinned up', 'Knotted', 'Left hanging'])
+    expect(names("The left arm's end")).toEqual(['Plain', 'A scar line', 'Small nubs'])
+    expect(group("The left arm's sleeve").getByRole('button', { name: 'Shortened' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('group', { name: 'Colour of the left arm' })).toBeNull()
+    await user.click(group("The left arm's sleeve").getByRole('button', { name: 'Pinned up' }))
+    await user.click(group("The left arm's end").getByRole('button', { name: 'A scar line' }))
+    // The figure is drawn with it, and the description says it.
+    expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent('The left arm ends below the elbow.')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    // (a character's own left arm is on the right of the picture: `armR`)
+    expect(lastPut(backend).creatorLook?.body.limbs).toEqual({ armR: { at: 'below', device: 'none', cloth: 'pinned', end: 'scar' } })
+    // A split hook in its place: its colour is offered in place of the sleeve and the end.
+    await user.click(group("In the left arm's place").getByRole('button', { name: 'Split hook' }))
+    expect(screen.queryByRole('group', { name: "The left arm's sleeve" })).toBeNull()
+    expect(screen.queryByRole('group', { name: "The left arm's end" })).toBeNull()
+    const colour = group('Colour of the left arm')
+    expect(colour.getByRole('button', { name: 'Its usual colour' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(colour.getByRole('button', { name: 'Colour of the left arm #a8322d' }))
+    expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent('The left arm ends below the elbow, a split hook in its place.')
+    // Another limb: a leg has its own places and devices; the chip of a limb that ends is marked.
+    await user.click(group('Which limb').getByRole('button', { name: 'Right leg' }))
+    expect(names('Where the right leg ends')).toEqual(['Whole', 'At the ankle', 'Below the knee', 'At the knee', 'Above the knee', 'At the hip'])
+    await user.click(group('Where the right leg ends').getByRole('button', { name: 'Above the knee' }))
+    expect(names("In the right leg's place")).toEqual(['Nothing', 'Shaped like the leg', 'Mechanical leg', 'Socket and pylon', 'Running blade', 'Peg'])
+    expect(names("The right leg's trouser leg")).toEqual(['Shortened', 'Pinned up', 'Knotted', 'Left hanging'])
+    await user.click(group("In the right leg's place").getByRole('button', { name: 'Running blade' }))
+    expect(group('Which limb').getAllByRole('button').map(b => !!b.querySelector('.charLimbMark'))).toEqual([true, false, false, true])
+    expect(group('Which limb').getByRole('button', { name: 'Right leg' })).toHaveAttribute('title', 'Right leg: ends above the knee, a running blade in its place')
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(2))
+    expect(lastPut(backend).creatorLook?.body.limbs).toEqual({
+      armR: { at: 'below', cloth: 'pinned', end: 'scar', device: 'hook', colour: '#a8322d' }, legL: { at: 'above', device: 'blade' },
+    })
+    // Whole again takes the limb out; each pick is a step of the undo.
+    await user.click(group('Where the right leg ends').getByRole('button', { name: 'Whole' }))
+    expect(screen.queryByRole('group', { name: "In the right leg's place" })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(group("In the right leg's place").getByRole('button', { name: 'Running blade' })).toHaveAttribute('aria-pressed', 'true')
+    // The pictures of a limb are all of one box, the limb's own.
+    const boxes = new Set(group('Where the right leg ends').getAllByRole('button').map(b => b.querySelector('svg')!.getAttribute('viewBox')))
+    expect(boxes.size).toBe(1)
+    const [, , w, h] = [...boxes][0]!.split(' ').map(Number)
+    expect(w / h).toBeCloseTo(5 / 8, 2)
+  })
+
+  it('Body (FG7): the Limbs fold is open by itself on a character with a limb that ends, and the dice leaves the limbs', async () => {
+    const doc = ada()
+    const look = lookOfPortrait(doc.portrait)
+    doc.creatorLook = { ...look, body: { ...look.body, limbs: { legR: { at: 'below', device: 'pylon' } } } }
+    const { backend, user } = await open([doc, bram()])
+    expect(screen.getByRole('button', { name: 'Limbs' })).toHaveAttribute('aria-expanded', 'true')
+    // It opens on the limb that ends.
+    const limbs = within(screen.getByRole('group', { name: 'Which limb' }))
+    expect(limbs.getByRole('button', { name: 'Left leg' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByRole('group', { name: "In the left leg's place" })).getByRole('button', { name: 'Socket and pylon' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent('The left leg ends below the knee, a prosthetic leg on a pylon in its place.')
+    // The writer can close it; closed, it says a limb ends.
+    await user.click(screen.getByRole('button', { name: 'Limbs' }))
+    expect(screen.getByRole('button', { name: 'Limbs' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(screen.getByRole('region', { name: 'Limbs' })).getByText('One ends')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Roll a new look' }))
+    await user.click(save())
+    await waitFor(() => expect(puts(backend)).toHaveLength(1))
+    expect(lastPut(backend).creatorLook?.body.limbs).toEqual({ legR: { at: 'below', device: 'pylon' } })
   })
 
   it('picks a pose, and Roll makes a new look in one undo step, keeping the body and the tile', async () => {

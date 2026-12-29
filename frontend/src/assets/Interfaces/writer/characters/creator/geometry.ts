@@ -42,6 +42,11 @@ export function outlinePoints(pts: OutlinePoint[], per = 6): Pt[] {
 }
 // The part of a shape (its close points) on one side of the line from `a` to `b`: the side `keep` is on. As a path, or none when nothing of it is there.
 export function cutBy(pts: Pt[], a: Pt, b: Pt, keep: Pt): string | null {
+  const out = cutPoints(pts, a, b, keep)
+  return out ? `M${out.map(pt).join('L')}Z` : null
+}
+// The same, as the points that are left.
+export function cutPoints(pts: Pt[], a: Pt, b: Pt, keep: Pt): Pt[] | null {
   const side = (p: Pt) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
   const want = Math.sign(side(keep)) || 1
   const out: Pt[] = []
@@ -50,8 +55,35 @@ export function cutBy(pts: Pt[], a: Pt, b: Pt, keep: Pt): string | null {
     if (sp >= 0) out.push(p)
     if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) }
   }
-  if (out.length < 3) return null
-  return `M${out.map(pt).join('L')}Z`
+  return out.length < 3 ? null : out
+}
+
+// (FG7) Made shapes: a smooth line through points (Catmull-Rom, `per` points to each stretch), a ribbon about a line (`half`: its half width along it, from 0
+// at its start to 1 at its end), and a round (an ellipse, or the arc of one from `from` to `to`).
+export function smoothLine(pts: Pt[], per = 8): Pt[] {
+  const out: Pt[] = []
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]
+    for (let j = 0; j < per; j += 1) {
+      const t = j / per, t2 = t * t, t3 = t2 * t
+      out.push([0, 1].map(c => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)) as Pt)
+    }
+  }
+  if (pts.length > 0) out.push(pts[pts.length - 1])
+  return out
+}
+export function ribbon(line: Pt[], half: (t: number) => number): Pt[] {
+  const left: Pt[] = [], right: Pt[] = []
+  for (let i = 0; i < line.length; i += 1) {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)]
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len, h = half(line.length > 1 ? i / (line.length - 1) : 0)
+    left.push([line[i][0] + nx * h, line[i][1] + ny * h])
+    right.push([line[i][0] - nx * h, line[i][1] - ny * h])
+  }
+  return [...left, ...right.reverse()]
+}
+export function roundOf(c: Pt, rx: number, ry = rx, from = 0, to = Math.PI * 2, n = 22): Pt[] {
+  return Array.from({ length: n + 1 }, (_, i) => { const t = from + ((to - from) * i) / n; return [c[0] + Math.cos(t) * rx, c[1] + Math.sin(t) * ry] as Pt })
 }
 
 // ---- colour ----

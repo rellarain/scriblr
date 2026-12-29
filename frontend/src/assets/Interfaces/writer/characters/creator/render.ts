@@ -1,8 +1,9 @@
 import type { CharacterLibrary, CreatorArea, CreatorBody, CreatorCategory, CreatorLook, CreatorPart, CreatorPin, CreatorPoint, CreatorPose, CreatorPoseHand, CreatorShape, CreatorSlot } from '../../../../../api/types'
 import { figureOf, skeletonOf, torsoWidth, trunkOf, widthAt, type Figure, type Side, type Skeleton, type Trunk, type Width } from './figure'
 import { bandOf, bodyLines, hugOutline, huggerOf, pathOf, thin, turned, type Hugger, type Mapper, type Node, type Sample } from './cloth'
-import { clamp, cutBy, lerp, mix, naturalLips, outline, outlinePoints, shade, type OutlinePoint, type Pt } from './geometry'
+import { clamp, cutBy, cutPoints, lerp, mix, naturalLips, outline, outlinePoints, shade, type OutlinePoint, type Pt } from './geometry'
 import { drawHand, handShapeOf, handTurn, HAND_CM, type HandView } from './hand'
+import { CAP, LIMB_AREAS, LIMB_CHAIN, PIN_FOLD, clothPast, clothPieces, endSamples, limbOf, limbPieces, shapedLike, spansOf, type LimbChain, type LimbEnd } from './limbEnds'
 
 // The renderer: a look and the library in, flat shapes out (a path and a fill each, in the order they are drawn), the box the figure fills and its portrait crop. Pure, so
 // the figure, the portrait, a tile and the character sheet all come from the same shapes.
@@ -16,6 +17,8 @@ import { drawHand, handShapeOf, handTurn, HAND_CM, type HandView } from './hand'
 // shape says.
 // A shape that hugs (FG4, cloth.ts) is drawn along the body between its points, so a garment is a few points on any body: its band of shadow is made, it can
 // hang from the bust or the hips, and close cloth shows the body's lines under it.
+// A limb can end (FG7, limbEnds.ts): the body's own shapes are drawn to its end, what is worn on it ends there or is drawn over a device in its place, and the
+// rounded end and each device are made, not drawn point by point.
 
 // (`shoulder`: the outer top of a shape on the upper arm, drawn a second time over the end of the chest.)
 export interface DrawnShape { d: string; fill: string; z: number; part: string; tone: 'base' | 'shadow'; shoulder?: true }
@@ -386,16 +389,40 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   let order = 0
   const parts = partsOf(lib, look), hangs = overLegsOf(parts, layout.front)
+  const grow = (pts: Pt[]) => { for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) } }
+  const lay = (at: number, area: CreatorArea, k: 1 | -1) => overLegs(layerOf(at, area, k, layout.front), at, area, hangs)
+
+  // ---- (FG7) the limbs that end ----
+  const skin = colourOf(lib, look, 'skin')
+  const ends: Partial<Record<string, LimbEnd>> = {}
+  for (const chain of ['arm', 'leg'] as LimbChain[]) for (const k of [1, -1] as const) { const end = limbOf(look.body, chain, k, skin); if (end) ends[`${chain}${k}`] = end }
+  const endOf = (chain: LimbChain, k: 1 | -1): LimbEnd | undefined => ends[`${chain}${k}`]
+  const jointsOf = (chain: LimbChain, s: Side): [Pt, Pt, Pt, Pt] => (chain === 'arm' ? [s.shoulder, s.elbow, s.wrist, s.fingertips] : [s.hip, s.knee, s.ankle, s.toe])
+  // The line across a limb at a place along it: two points of it, a point on each side of it, and the place in its area's frame.
+  const across = (chain: LimbChain, k: 1 | -1, w: number) => {
+    const n = Math.max(0, Math.min(2, Math.floor(w))), area = LIMB_AREAS[chain][n], fr = layout.frame(area, k), v = w - n
+    return { a: fr(-5, v), b: fr(5, v), near: fr(0, v - 0.12), far: fr(0, v + 0.12), area, v, fr }
+  }
+  // Where a limb's cloth ends when nothing is in its place: past its rounded end, then by what is done with the cloth.
+  const clothEnd = (chain: LimbChain, k: 1 | -1, end: LimbEnd): number => {
+    const ln = across(chain, k, end.at), p = ln.fr(-1, ln.v), q = ln.fr(1, ln.v), a = ln.fr(0, 0), b = ln.fr(0, 1)
+    return end.at + ((Math.hypot(q[0] - p[0], q[1] - p[1]) / 2) * CAP) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) + clothPast(end.cloth)
+  }
+  // (What is made of the cloth that is left is drawn after the shapes, at layers over the cloth's own.)
+  const after: Array<() => void> = []
+  const made = (pts: Pt[], fill: string, z: number, part: string, tone: 'base' | 'shadow') => { grow(pts); drawn.push({ d: pathOf(pts), fill, z, part, tone, order: order++ }) }
 
   for (const part of parts) {
     for (const k of (part.paired ? [1, -1] : [1]) as Array<1 | -1>) {
       const side = k === 1 ? sk.R : sk.L
       if (part.made === 'hand') {
-        const S = k === 1 ? 'R' : 'L', given = layout.hands[S]
+        // (An arm that ends has no hand, unless what is in its place is shaped like the arm: then its hand is the device's, in its colour.)
+        const S = k === 1 ? 'R' : 'L', given = layout.hands[S], end = endOf('arm', k)
+        if (end && !shapedLike(end.device)) continue
         const hand = drawHand(handShapeOf(lib.hands, given), handViewOf(lib.body, F, k === 1 ? sk.R : sk.L, k, given))
-        const colour = look.partColours?.[part.id] ?? colourOf(lib, look, part.slot)
+        const colour = end ? end.colour : look.partColours?.[part.id] ?? colourOf(lib, look, part.slot)
         const z = given?.under && layout.front[`arm${S}`] ? TUCKED : overLegs(layerOf(part.z, 'hand', k, layout.front), part.z, 'hand', hangs)
-        for (const p of hand.pieces) drawn.push({ d: p.d, fill: p.nail ? nailOf(colour) : p.tone === 'shadow' ? shade(colour) : colour, z, part: part.id, tone: p.tone, order: order++ })
+        for (const p of hand.pieces) drawn.push({ d: p.d, fill: p.nail ? (end ? shade(colour) : nailOf(colour)) : p.tone === 'shadow' ? shade(colour) : colour, z, part: part.id, tone: p.tone, order: order++ })
         x0 = Math.min(x0, hand.box[0]); y0 = Math.min(y0, hand.box[1]); x1 = Math.max(x1, hand.box[2]); y1 = Math.max(y1, hand.box[3])
       }
       for (const shape of part.shapes) {
@@ -409,10 +436,10 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
         const colour = own ?? colourOf(lib, look, shape.slot ?? part.slot)
         const z = shape.z ?? part.z
         // One drawn shape: its path at its layer, and (on the upper arm) the shoulder's part of it again over the end of the chest.
-        const draw = (d: string, close: () => Pt[], points: Pt[], tone: 'base' | 'shadow', at: number) => {
-          for (const p of points) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) }
-          const fill = tone === 'shadow' ? shade(colour) : colour
-          drawn.push({ d, fill, z: overLegs(layerOf(at, area, k, layout.front), at, area, hangs), part: part.id, tone, order: order++ })
+        const draw = (d: string, close: () => Pt[], points: Pt[], tone: 'base' | 'shadow', at: number, tint = colour) => {
+          grow(points)
+          const fill = tone === 'shadow' ? shade(tint) : tint
+          drawn.push({ d, fill, z: lay(at, area, k), part: part.id, tone, order: order++ })
           if (area === 'upperArm' && !layout.front[k === 1 ? 'armR' : 'armL']) {
             // (What is higher on the arm is cut a little further in, so its edge covers the edge of what is under it and no hairline of the skin shows at the cut.)
             const arm = layout.frame('upperArm', k), a = arm(SHOULDER.inU, 0), b = arm(1, SHOULDER.toV), keep = arm(2, 0)
@@ -422,23 +449,97 @@ export function renderLook(lib: CharacterLibrary, look: CreatorLook): Drawing {
             if (cap) drawn.push({ d: cap, fill, z: overLegs(at, at, 'torso', hangs), part: part.id, tone, shoulder: true, order: order++ })
           }
         }
-        draw(traced.d, () => closeOf(traced), traced.points, shape.tone, z)
-        if (!traced.samples || shape.tone !== 'base') continue
-        // (FG4) What is made of a hugging shape: its band of shadow down the side away from the light, and under close cloth the body's lines.
-        const hug = layout.hug(k)
-        if (shape.shaded) {
-          const band = bandOf(traced.samples, shadowSide(area, k, side) === 'R' ? 1 : -1, hug, shape)
-          if (band) { const pts = thin(band); draw(pathOf(pts), () => pts, pts, 'shadow', z + 0.05) }
+
+        if (traced.samples) {
+          // ---- a shape that hugs. (FG7) Its outline is ended where a limb it is on ends with nothing in its place; over a device it is drawn as on the limb. ----
+          let samples = traced.samples, ended = false
+          for (const chain of ['arm', 'leg'] as LimbChain[]) {
+            const end = endOf(chain, k)
+            if (!end || end.device !== 'none') continue
+            const cutW = clothEnd(chain, k, end), res = endSamples(samples, chain, cutW)
+            if (res.reach <= cutW) continue
+            samples = res.samples
+            ended = true
+            if (!res.edge || shape.tone !== 'base' || shape.drape || shape.when) continue
+            // What is done with the cloth that is left: nothing more (shortened), or it is pinned up, knotted or left hanging.
+            const ln = across(chain, k, cutW), back = across(chain, k, cutW - PIN_FOLD), pinAt = across(chain, k, cutW - PIN_FOLD * 0.55), joints = jointsOf(chain, side)
+            let rest = 0
+            for (let n = 0; n < 3; n += 1) rest += Math.hypot(joints[n + 1][0] - joints[n][0], joints[n + 1][1] - joints[n][1]) * Math.max(0, Math.min(res.reach, n + 1) - Math.max(cutW, n))
+            const ol = Math.hypot(ln.far[0] - ln.near[0], ln.far[1] - ln.near[1]) || 1
+            const edge = res.edge, kept = samples, partId = part.id
+            after.push(() => {
+              const fold = end.cloth === 'pinned' ? cutPoints(thin(kept.map(x => x.at)), back.a, back.b, ln.far) : null
+              for (const p of clothPieces(end.cloth, { edge, out: [(ln.far[0] - ln.near[0]) / ol, (ln.far[1] - ln.near[1]) / ol], rest, colour, fold, pin: pinAt.fr(-0.35, pinAt.v) })) made(p.pts, p.fill, lay(z + p.dz, ln.area, k), partId, p.tone)
+            })
+          }
+          if (samples.length < 3) continue
+          const points = ended ? thin(samples.map(x => x.at)) : traced.points
+          draw(ended ? pathOf(points) : traced.d, () => points, points, shape.tone, z)
+          if (shape.tone !== 'base') continue
+          // (FG4) What is made of a hugging shape: its band of shadow down the side away from the light, and under close cloth the body's lines.
+          const hug = layout.hug(k)
+          if (shape.shaded) {
+            const band = bandOf(samples, shadowSide(area, k, side) === 'R' ? 1 : -1, hug, shape)
+            if (band) { const pts = thin(band); draw(pathOf(pts), () => pts, pts, 'shadow', z + 0.05) }
+          }
+          const hips = shape.hangFrom === 'hips'
+          if (area === 'torso' && part.cloth && part.cloth !== 'heavy' && (hips || (shape.hang ?? 0) <= CLOSE)) {
+            const ws = samples.filter(x => x.on?.chain === 'torso').map(x => x.on!.w)
+            const lines = ws.length > 0 ? bodyLines(F, layout.frame('torso', k), Math.min(...ws), Math.max(...ws), hips && (shape.hang ?? 0) > CLOSE) : []
+            for (const line of lines) draw(outline(line), () => line, line, 'shadow', z + 0.06)
+          }
+          continue
         }
-        const hips = shape.hangFrom === 'hips'
-        if (area === 'torso' && part.cloth && part.cloth !== 'heavy' && (hips || (shape.hang ?? 0) <= CLOSE)) {
-          const ws = traced.samples.filter(s => s.on?.chain === 'torso').map(s => s.on!.w)
-          const lines = ws.length > 0 ? bodyLines(F, layout.frame('torso', k), Math.min(...ws), Math.max(...ws), hips && (shape.hang ?? 0) > CLOSE) : []
-          for (const line of lines) draw(outline(line), () => line, line, 'shadow', z + 0.06)
+
+        // ---- a plain shape ----
+        const on = LIMB_CHAIN[area], end = on ? endOf(on[0], k) : undefined
+        if (!on || !end) { draw(traced.d, () => closeOf(traced), traced.points, shape.tone, z); continue }
+        // (FG7) On a limb that ends. How far along the limb the shape reaches (a limb's shadow runs through its joints; a point may be pinned further along).
+        const [chain, n] = on
+        const reach = shape.points.map((p, a) => { const pin = shape.pins?.[String(a)], to = pin && 'area' in pin ? LIMB_CHAIN[pin.area] : undefined; return pin && 'area' in pin && to && to[0] === chain ? to[1] + pin.v : n + p[1] })
+        const lo = Math.min(...reach), hi = Math.max(...reach)
+        if (part.category !== 'body') {
+          // What is worn: with nothing in the limb's place it ends with the limb; a blade and a peg take no shoe; else it is drawn as on the limb.
+          if (end.device === 'none') {
+            // (What is worn on a part of the limb that is not there is not worn: no shoe on a leg that ends at the ankle.)
+            const cutW = clothEnd(chain, k, end)
+            if (n >= end.at || lo >= cutW) continue
+            if (hi <= cutW) { draw(traced.d, () => closeOf(traced), traced.points, shape.tone, z); continue }
+            const ln = across(chain, k, cutW), pts = cutPoints(closeOf(traced), ln.a, ln.b, ln.near)
+            if (pts) draw(pathOf(pts), () => pts, pts, shape.tone, z)
+            continue
+          }
+          if ((end.device === 'blade' || end.device === 'peg') && area === 'foot') continue
+          if (end.device === 'hook' && area === 'hand') continue
+          draw(traced.d, () => closeOf(traced), traced.points, shape.tone, z)
+          continue
+        }
+        // The body's own shape: its skin to the end, and past it what the device makes of the limb's shape.
+        if (end.at >= hi) { draw(traced.d, () => closeOf(traced), traced.points, shape.tone, z); continue }
+        for (const [w0, w1, fill] of spansOf(chain, end)) {
+          if (fill === null || w1 <= lo || w0 >= hi) continue
+          let pts: Pt[] | null = closeOf(traced)
+          if (w0 > lo) { const ln = across(chain, k, w0); pts = cutPoints(pts, ln.a, ln.b, ln.far) }
+          if (pts && w1 < hi) { const ln = across(chain, k, w1); pts = cutPoints(pts, ln.a, ln.b, ln.near) }
+          if (pts) { const piece = pts; draw(pathOf(piece), () => piece, piece, shape.tone, z, fill || colour) }
         }
       }
     }
   }
+
+  // ---- (FG7) what is made where a limb ends: its rounded end, a socket's rim, joints, and each device; then what is made of the cloth that is left ----
+  const bodyZ = (area: CreatorArea) => lib.parts.find(p => p.category === 'body' && p.area === area)?.z ?? 12
+  for (const chain of ['arm', 'leg'] as LimbChain[]) for (const k of [1, -1] as const) {
+    const end = endOf(chain, k)
+    if (!end) continue
+    const side = k === 1 ? sk.R : sk.L, joints = jointsOf(chain, side), endArea = LIMB_AREAS[chain][Math.max(0, Math.min(2, Math.floor(end.at)))]
+    const pieces = limbPieces({ chain, k, end, joints, frame: area => layout.frame(area, k), dark: shadowSide(endArea, k, side) === 'R' ? 1 : -1, skin })
+    for (const p of pieces) made(p.pts, p.fill, lay(bodyZ(p.area) + p.dz, p.area, k), 'limb', p.tone)
+    // (The figure keeps the room of its whole limb, so a picture of it is the size it was.)
+    grow(joints)
+  }
+  for (const add of after) add()
+
   drawn.sort((a, b) => a.z - b.z || a.order - b.order)
   const H = F.head.chin - F.head.top
   const side = H * 2.2

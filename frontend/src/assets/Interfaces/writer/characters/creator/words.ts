@@ -4,6 +4,7 @@ import {
   type AppearanceField, type AppearanceKey,
 } from '../describe'
 import { cmOf, heightRange, weightOf } from './figure'
+import { CLOTH_NAMES, END_NAMES, LIMB_NAMES, chainOf, deviceColour, limbIn, limbText, limbsText } from './limbEnds'
 import { HAIRSTYLES } from './hairstyles'
 import {
   PREGNANCY, SITS, STATURES, WIDTHS, WIDTH_NAMES, ageText, bodyOf, chestText, chosenIn, heightText, legsText, muscleText, pregnancyOf, sitsOf, sitsShows, slotColour, statureId,
@@ -98,7 +99,9 @@ export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<App
   // (Where the weight sits is said only of a body that carries some; a pregnancy from its first step.)
   const carried = sitsShows(b) && sitsOf(b) !== 'even' ? `, carried ${CARRIED[sitsOf(b)]}` : ''
   const expecting = EXPECTING[pregnancyOf(b)]
-  const build = `${cap(lower(weight))} build${strong}${carried}${extras.length > 0 ? `, with ${listed(extras)}` : ''}${expecting ? `; ${expecting}` : ''}`
+  // (FG7) The limbs that end, said plainly, the character's own left and right.
+  const limbs = limbsText(b)
+  const build = `${cap(lower(weight))} build${strong}${carried}${extras.length > 0 ? `, with ${listed(extras)}` : ''}${expecting ? `; ${expecting}` : ''}${limbs ? `; ${lower(limbs[0])}${limbs.slice(1)}` : ''}`
   const marks = chosenIn(lib, look, 'marks').map(id => markWords(nameOf(lib, id)))
   const parts: Record<AppearanceKey, string> = {
     height: heightWords(look),
@@ -117,7 +120,7 @@ export function describeLook(lib: Lib, look: CreatorLook, name = ''): Record<App
     lower(weight) === 'average' ? '' : lower(weight), /average/.test(parts.height) ? '' : lower(parts.height.split(',')[0]), pregnancyOf(b) >= 2 ? expecting : '',
   ].filter(Boolean)
   const first1 = `${who}${shape.length > 0 ? `, ${listed(shape)}` : ''}, with ${lower(parts.skin.split(',')[0])}, ${lower(eyes)} and ${lower(parts.hair.split(';')[0])}.`
-  const appearance = [first1, parts.style ? `${parts.style}.` : '', parts.marks ? `${parts.marks}.` : ''].filter(Boolean).join(' ')
+  const appearance = [first1, limbs ? `${limbs}.` : '', parts.style ? `${parts.style}.` : '', parts.marks ? `${parts.marks}.` : ''].filter(Boolean).join(' ')
   return { appearance, ...parts }
 }
 
@@ -151,6 +154,18 @@ export function lookDiff(lib: Lib, a: CreatorLook, b: CreatorLook): string[] {
   said('Legs', x.legs ?? 1, y.legs ?? 1, legsText)
   said('Pregnancy', pregnancyOf(x), pregnancyOf(y), i => PREGNANCY[i].name)
   said('Stature', statureId(x), statureId(y), id => STATURES.find(s => s.id === id)?.name ?? id)
+  // (FG7) A limb: whole, or where it ends and what is in its place; when that is the same, what else of it is another.
+  for (const id of Object.keys(LIMB_NAMES) as Array<keyof typeof LIMB_NAMES>) {
+    const p = limbIn(x, id), q = limbIn(y, id), name = LIMB_NAMES[id]
+    if (limbText(id, p) !== limbText(id, q)) { lines.push(`${name}: ${limbText(id, p)} > ${limbText(id, q)}`); continue }
+    if (!p || !q) continue
+    const none = (p.device ?? 'none') === 'none'
+    if (none && (p.cloth ?? 'short') !== (q.cloth ?? 'short')) lines.push(`${name}, its ${chainOf(id) === 'arm' ? 'sleeve' : 'trouser leg'}: ${CLOTH_NAMES[p.cloth ?? 'short']} > ${CLOTH_NAMES[q.cloth ?? 'short']}`)
+    if (none && (p.end ?? 'plain') !== (q.end ?? 'plain')) lines.push(`${name}, its end: ${END_NAMES[p.end ?? 'plain']} > ${END_NAMES[q.end ?? 'plain']}`)
+    if (none) continue
+    const c = p.colour || deviceColour(p.device ?? 'none', slotColour(lib, a, 'skin')), d = q.colour || deviceColour(q.device ?? 'none', slotColour(lib, b, 'skin'))
+    if (c !== d) { const n = colourName(c, 'cloth'), m = colourName(d, 'cloth'); lines.push(`${name}, its colour: ${n === m ? `${c} > ${d}` : `${n} > ${m}`}`) }
+  }
   for (const [cat, label] of CATEGORY_LABELS) {
     const p = chosenIn(lib, a, cat), q = chosenIn(lib, b, cat)
     if (SEVERAL.includes(cat)) {

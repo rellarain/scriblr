@@ -73,6 +73,19 @@ describe('a look in words', () => {
     // a child's stature is its age's own
     expect(heightWords(body({ stature: 'small', age: 'child', cm: 127 }))).toBe('Of average height, about 127 cm')
   })
+
+  it('FG7: says a limb that ends, by the character\'s own left and right, and what is in its place', () => {
+    const body = (patch: Partial<CreatorLook['body']>): CreatorLook => ({ ...defaultLook(), body: { ...defaultLook().body, ...patch } })
+    const one = describeLook(lib, body({ limbs: { armR: { at: 'below', device: 'hook' } } }), 'Ada')
+    expect(one.build).toBe('Average build; the left arm ends below the elbow, a split hook in its place')
+    expect(one.appearance).toMatch(/^Ada is an adult, with [^.]*\. The left arm ends below the elbow, a split hook in its place\. Wears /)
+    const two = describeLook(lib, body({ weight: 0.9, limbs: { legL: { at: 'above' }, armL: { at: 'root', device: 'mechanical', colour: '#a8322d' } } }))
+    expect(two.build).toBe('Heavy build; the right arm ends at the shoulder, a mechanical arm in its place; the right leg ends above the knee')
+    expect(two.appearance).toMatch(/\. The right arm ends at the shoulder, a mechanical arm in its place; the right leg ends above the knee\. Wears /)
+    // nothing said of a whole body, or of a limb that ends nowhere
+    expect(describeLook(lib, body({ limbs: {} })).build).toBe('Average build')
+    expect(describeLook(lib, body({ limbs: { armR: { at: 'nowhere' as 'end' } } })).appearance).toBe(describeLook(lib, defaultLook()).appearance)
+  })
 })
 
 describe('what differs between two looks', () => {
@@ -113,5 +126,22 @@ describe('what differs between two looks', () => {
     // A width in its slider's word; two widths of one word by how far each is from the average.
     expect(lookDiff(lib, a, body({ shoulders: 1.2 }))).toEqual(['Shoulders: Average > Much wider'])
     expect(lookDiff(lib, body({ thighs: 1.05 }), body({ thighs: 1.12 }))).toEqual(['Thighs: +5 % > +12 %'])
+  })
+
+  it('FG7: says a limb that ends, and what else of it is another', () => {
+    const a = defaultLook()
+    const limbs = (l: NonNullable<CreatorLook['body']['limbs']>): CreatorLook => ({ ...a, body: { ...a.body, limbs: l } })
+    expect(lookDiff(lib, a, limbs({ armR: { at: 'below' } }))).toEqual(['Left arm: whole > ends below the elbow'])
+    expect(lookDiff(lib, limbs({ armR: { at: 'below' } }), a)).toEqual(['Left arm: ends below the elbow > whole'])
+    expect(lookDiff(lib, limbs({ armR: { at: 'below' } }), limbs({ armR: { at: 'below', device: 'hook' }, legL: { at: 'joint', device: 'peg' } }))).toEqual([
+      'Left arm: ends below the elbow > ends below the elbow, a split hook in its place', 'Right leg: whole > ends at the knee, a peg in its place',
+    ])
+    // where it ends and what is in its place the same: its cloth, its end, or the device's colour
+    expect(lookDiff(lib, limbs({ armR: { at: 'below' } }), limbs({ armR: { at: 'below', cloth: 'pinned', end: 'scar' } }))).toEqual(['Left arm, its sleeve: Shortened > Pinned up', 'Left arm, its end: Plain > A scar line'])
+    expect(lookDiff(lib, limbs({ legR: { at: 'above', cloth: 'knotted' } }), limbs({ legR: { at: 'above', cloth: 'hanging' } }))).toEqual(['Left leg, its trouser leg: Knotted > Left hanging'])
+    expect(lookDiff(lib, limbs({ legR: { at: 'above', device: 'mechanical' } }), limbs({ legR: { at: 'above', device: 'mechanical', colour: '#a8322d' } }))).toEqual([expect.stringMatching(/^Left leg, its colour: .+ > .+$/)])
+    // (under a device the cloth and the end are not seen, so they are not said)
+    expect(lookDiff(lib, limbs({ armR: { at: 'below', device: 'hook' } }), limbs({ armR: { at: 'below', device: 'hook', cloth: 'pinned', end: 'nubs' } }))).toEqual([])
+    expect(lookDiff(lib, limbs({ armR: { at: 'below' } }), limbs({ armR: { at: 'below' } }))).toEqual([])
   })
 })

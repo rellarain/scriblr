@@ -1164,6 +1164,22 @@ export type CreatorSits = typeof CREATOR_SITS[number]
 // Short stature, drawn as an adult: short-limbed, or small in every measure.
 export const CREATOR_STATURES = ['average', 'shortLimbed', 'small'] as const
 export type CreatorStature = typeof CREATOR_STATURES[number]
+// (FG7) A limb that ends: where (one of five places along it: its end, the wrist or the ankle; below its joint, the elbow or the knee; at the joint; above it;
+// at its root, the shoulder or the hip), what is in its place (an arm: shaped like the arm, the same with its joints showing, or a split hook; a leg: shaped,
+// with its joints showing, a socket and a pylon, a running blade, or a peg), that device's colour, what is done with a sleeve or a trouser leg when nothing
+// is in its place, and the end itself. `R` and `L` are the sides of the picture, as everywhere in the creator: a character's own left arm is `armR`.
+export const CREATOR_LIMBS = ['armR', 'armL', 'legR', 'legL'] as const
+export type CreatorLimbId = typeof CREATOR_LIMBS[number]
+export const CREATOR_LIMB_PLACES = ['end', 'below', 'joint', 'above', 'root'] as const
+export type CreatorLimbPlace = typeof CREATOR_LIMB_PLACES[number]
+export const CREATOR_ARM_DEVICES = ['none', 'shaped', 'mechanical', 'hook'] as const
+export const CREATOR_LEG_DEVICES = ['none', 'shaped', 'mechanical', 'pylon', 'blade', 'peg'] as const
+export type CreatorLimbDevice = typeof CREATOR_ARM_DEVICES[number] | typeof CREATOR_LEG_DEVICES[number]
+export const CREATOR_LIMB_CLOTHS = ['short', 'pinned', 'hanging', 'knotted'] as const
+export type CreatorLimbCloth = typeof CREATOR_LIMB_CLOTHS[number]
+export const CREATOR_LIMB_ENDS = ['plain', 'scar', 'nubs'] as const
+export type CreatorLimbEnd = typeof CREATOR_LIMB_ENDS[number]
+export interface CreatorLookLimb { at: CreatorLimbPlace; device?: CreatorLimbDevice; colour?: string | null; cloth?: CreatorLimbCloth; end?: CreatorLimbEnd }
 export interface CreatorBodySliders {
   // -1 to 1: shorter to taller, slighter to heavier; flatter to fuller (-1 to 1). (`height` and `build` are a look's from before FG2: `cm` and `weight` take their
   // place when they are there.)
@@ -1175,6 +1191,8 @@ export interface CreatorBodySliders {
   age: string
   // 0.7 to 1.3 of the average.
   neck: number; shoulders: number; waist: number; hips: number; thighs: number; calves: number
+  // (FG7) The limbs that end (a limb not named is whole).
+  limbs?: Partial<Record<CreatorLimbId, CreatorLookLimb>>
 }
 export interface CreatorLook {
   body: CreatorBodySliders

@@ -1,6 +1,8 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react'
-import type {
-  CharacterDoc, CharacterLibrary, CreatorBodySliders, CreatorCategory, CreatorLook, CreatorPart, CreatorSits, CreatorSlot, CreatorStature, OutlineNode,
+import {
+  CREATOR_LIMBS, CREATOR_LIMB_ENDS, CREATOR_LIMB_PLACES,
+  type CharacterDoc, type CharacterLibrary, type CreatorBodySliders, type CreatorCategory, type CreatorLimbCloth, type CreatorLimbDevice, type CreatorLimbEnd, type CreatorLimbId,
+  type CreatorLimbPlace, type CreatorLook, type CreatorLookLimb, type CreatorPart, type CreatorSits, type CreatorSlot, type CreatorStature, type OutlineNode,
 } from '../../../../api/types'
 import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DiceIcon } from '../../../icons'
 import { Inventory } from '../items/Inventory'
@@ -10,6 +12,9 @@ import { useStoredState } from '../storage'
 import { Colour, Slider } from './CharFields'
 import { CreatorArt } from './creator/CreatorArt'
 import { AGES, cmOf, grownAt, heightRange, weightOf } from './creator/figure'
+import {
+  CLOTH_NAMES, DEVICE_NAMES, END_NAMES, LIMB_DEVICES, LIMB_NAMES, LIMB_SWATCHES, PLACE_NAMES, chainOf, deviceColour, hasLimbs, limbIn, limbText, withLimb,
+} from './creator/limbEnds'
 import { describeLook } from './creator/words'
 import { useCharacterLibrary } from './creator/libraryStore'
 import {
@@ -17,8 +22,8 @@ import {
   heightText, legsText, muscleText, naturalLips, partsIn, pregnancyOf, presetOf, rollLook, setColour, setPartColour, sitsOf, sitsShows, slotColour, statureId, swatchesOf,
   weightText, widthWord, withAge, withPreset, withStature, withWorn,
 } from './creator/look'
-import type { CreatorCrop } from './creator/render'
-import { bodyTileLook, tileCropOf, tileLook } from './creator/tiles'
+import { renderLook, type Box, type CreatorCrop } from './creator/render'
+import { bodyTileLook, limbBox, limbClothLook, tileCropOf, tileLook } from './creator/tiles'
 import { PortraitCard, roleAge } from './PortraitCard'
 import { lookAtPoint, withLookAt, type StoryPoint } from './story'
 import { PointSelect } from '../PointSelect'
@@ -216,7 +221,7 @@ function Tiles({ library, look, category, crop, onPick, none = OPTIONAL.includes
 }
 
 // ---- Body (FG6): a body to start from, the size (height, weight, muscle, age), where the weight sits, the frame, the chest, a pregnancy and the stature, with
-// the legs and the other widths under More. The small pictures are the character standing in close clothes, the bodies of a row at their true heights. ----
+// the limbs that end in a fold of their own (FG7) and the legs and the other widths under More. The small pictures are the character standing in close clothes, the bodies of a row at their true heights. ----
 export const BODY_MORE_KEY = 'scriblr.writer.characters.bodyMore'
 const FRAME = ['shoulders', 'hips'] as const
 const MORE_WIDTHS = ['neck', 'waist', 'thighs', 'calves'] as const
@@ -224,15 +229,16 @@ const GROWN_ONLY = 'For a grown body: a young adult or older.'
 
 interface BodyChoice { id: string; name: string; look: CreatorLook }
 // Pictures of the body to pick from: the character with each choice, standing on one floor in a picture `stand` centimetres tall (the tallest of the row fills its
-// picture). `off`: nothing to pick on this body (the pictures are greyed, and a line under them says why).
-function BodyTiles({ library, label, tile, options, chosen, onPick, stand, off = false }: {
-  library: CharacterLibrary; label: string; tile: string; options: BodyChoice[]; chosen: string | null; onPick: (id: string) => void; stand: number; off?: boolean
+// picture). `off`: nothing to pick on this body (the pictures are greyed, and a line under them says why). `box`: the pictures are of that box of the figure
+// instead (one limb, FG7).
+function BodyTiles({ library, label, tile, options, chosen, onPick, stand, box, off = false }: {
+  library: CharacterLibrary; label: string; tile: string; options: BodyChoice[]; chosen: string | null; onPick: (id: string) => void; stand?: number; box?: Box; off?: boolean
 }) {
   return (
     <div className="charTiles charTiles--tall" role="group" aria-label={label}>
       {options.map(o => (
         <button key={o.id} type="button" className="charTile" aria-pressed={chosen === o.id} disabled={off} onClick={() => onPick(o.id)}>
-          <CreatorArt library={library} look={o.look} stand={stand} label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
+          <CreatorArt library={library} look={o.look} stand={box ? undefined : stand} box={box} label="" className="charTilePic charTilePic--tall" style={{ background: tile }} />
           <span className="charTileCap">{o.name}</span>
         </button>
       ))}
@@ -240,6 +246,88 @@ function BodyTiles({ library, label, tile, options, chosen, onPick, stand, off =
   )
 }
 const tallest = (options: BodyChoice[]): number => Math.max(...options.map(o => cmOf(bodyOf(o.look))))
+
+// ---- Body > Limbs (FG7): a limb that ends, picked by picture. Which limb (the character's own left and right), where it ends (whole, or one of five
+// places), what is in its place (nothing first), and then, with nothing in its place, what its sleeve or its trouser leg does and its end, or, with a device,
+// the device's colour. A fold, closed until opened and kept for the writer; it is open by itself on a character with a limb that ends. ----
+export const BODY_LIMBS_KEY = 'scriblr.writer.characters.bodyLimbs'
+const CLOTH_ORDER: CreatorLimbCloth[] = ['short', 'pinned', 'knotted', 'hanging']
+
+function LimbsFold({ library, look, later, change }: TabProps & { later: CreatorLook }) {
+  const b = bodyOf(look)
+  const tile = look.tile || DEFAULT_TILE
+  const [kept, setKept] = useStoredState<boolean>(BODY_LIMBS_KEY, false)
+  // (This visit's own choice: a character with a limb that ends opens the fold, and the writer can still close it.)
+  const [shut, setShut] = useState<boolean | null>(null)
+  const open = shut === null ? kept || hasLimbs(b) : !shut
+  const [picked, setPicked] = useState<CreatorLimbId>(() => CREATOR_LIMBS.find(id => limbIn(b, id)) ?? 'armR')
+  const chain = chainOf(picked), limb = limbIn(b, picked), name = LIMB_NAMES[picked].toLowerCase()
+  const none = (limb?.device ?? 'none') === 'none'
+  const set = (next: CreatorLookLimb | null, group?: string) => change(l => ({ ...l, body: withLimb(bodyOf(l), picked, next) }), group)
+  const patchLimb = (p: Partial<CreatorLookLimb>, group?: string) => { if (limb) set({ ...limb, ...p }, group) }
+  const pics = useMemo(() => {
+    if (!open) return null
+    const base = bodyTileLook(library, later), body = bodyOf(base), now = limbIn(body, picked)
+    const withIt = (next: CreatorLookLimb | null): CreatorLook => ({ ...base, body: withLimb(body, picked, next) })
+    const bare = (now?.device ?? 'none') === 'none'
+    return {
+      box: limbBox(renderLook(library, base), picked),
+      ends: [{ id: 'whole', name: 'Whole', look: withIt(null) }, ...CREATOR_LIMB_PLACES.map(at => ({ id: at as string, name: PLACE_NAMES[chain][at], look: withIt({ ...(now ?? {}), at }) }))],
+      devices: now ? LIMB_DEVICES[chain].map(device => ({ id: device as string, name: DEVICE_NAMES[chain][device] ?? device, look: withIt({ ...now, device }) })) : [],
+      cloths: now && bare ? CLOTH_ORDER.map(cloth => ({ id: cloth as string, name: CLOTH_NAMES[cloth], look: limbClothLook(library, withIt({ ...now, cloth }), picked) })) : [],
+      tips: now && bare ? CREATOR_LIMB_ENDS.map(end => ({ id: end as string, name: END_NAMES[end], look: withIt({ ...now, end }) })) : [],
+    }
+  }, [library, later, picked, chain, open])
+  const count = CREATOR_LIMBS.filter(id => limbIn(b, id)).length
+  return (
+    <section className="charCreatorSec" aria-label="Limbs">
+      <h4 className="charCreatorSecT">
+        <button type="button" className="charFold" aria-expanded={open} onClick={() => { setShut(open); setKept(!open) }}>
+          {open ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}<span>Limbs</span>
+        </button>
+        {!open && count > 0 && <span className="charHint">{count === 1 ? 'One ends' : `${count} end`}</span>}
+      </h4>
+      {open && pics && (
+        <>
+          <div className="charRow" role="group" aria-label="Which limb">
+            {CREATOR_LIMBS.map(id => (
+              <button key={id} type="button" className="charChip" aria-pressed={id === picked} title={`${LIMB_NAMES[id]}: ${limbText(id, limbIn(b, id))}`} onClick={() => setPicked(id)}>
+                {LIMB_NAMES[id]}{limbIn(b, id) && <span className="charLimbMark" aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+          <p className="charHint">Left and right are the character's own: their left is on the right of the picture.</p>
+          <h5 className="charTilesHead">Where it ends</h5>
+          <BodyTiles
+            library={library} label={`Where the ${name} ends`} tile={tile} options={pics.ends} chosen={limb ? limb.at : 'whole'} box={pics.box}
+            onPick={id => set(id === 'whole' ? null : { ...(limb ?? {}), at: id as CreatorLimbPlace })}
+          />
+          {limb && (
+            <>
+              <h5 className="charTilesHead">In its place</h5>
+              <BodyTiles library={library} label={`In the ${name}'s place`} tile={tile} options={pics.devices} chosen={limb.device ?? 'none'} box={pics.box} onPick={id => patchLimb({ device: id as CreatorLimbDevice })} />
+              {none ? (
+                <>
+                  <h5 className="charTilesHead">Its {chain === 'arm' ? 'sleeve' : 'trouser leg'}</h5>
+                  <BodyTiles library={library} label={`The ${name}'s ${chain === 'arm' ? 'sleeve' : 'trouser leg'}`} tile={tile} options={pics.cloths} chosen={limb.cloth ?? 'short'} box={pics.box} onPick={id => patchLimb({ cloth: id as CreatorLimbCloth })} />
+                  <p className="charHint">Shows on a {chain === 'arm' ? 'sleeve' : 'trouser leg'} that reaches past the limb's end.</p>
+                  <h5 className="charTilesHead">Its end</h5>
+                  <BodyTiles library={library} label={`The ${name}'s end`} tile={tile} options={pics.tips} chosen={limb.end ?? 'plain'} box={pics.box} onPick={id => patchLimb({ end: id as CreatorLimbEnd })} />
+                </>
+              ) : (
+                <Colour
+                  key={`${picked}:${limb.device}`} label={`Colour of the ${name}`} value={limb.colour ?? null} none="Its usual colour"
+                  shown={deviceColour(limb.device ?? 'none', slotColour(library, look, 'skin'))} swatches={LIMB_SWATCHES}
+                  onChange={v => patchLimb({ colour: v }, `creator.limb.${picked}`)}
+                />
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
 
 function BodyTab({ library, look, change }: TabProps) {
   const b = bodyOf(look)
@@ -319,6 +407,7 @@ function BodyTab({ library, look, change }: TabProps) {
         />
         {!grown && <p className="charHint">{GROWN_ONLY}</p>}
       </Sec>
+      <LimbsFold library={library} look={look} later={later} change={change} />
       <section className="charCreatorSec" aria-label="More">
         <h4 className="charCreatorSecT">
           <button type="button" className="charFold" aria-expanded={more} onClick={() => setMore(!more)}>

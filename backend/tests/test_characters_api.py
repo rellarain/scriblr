@@ -393,6 +393,20 @@ def test_a_character_has_no_creator_look_until_one_is_made_and_a_broken_one_is_n
     assert CharacterDoc(id="c1", creatorLook="x").creatorLook is None
     assert CharacterState(id="s1", creatorLook=[1]).creatorLook is None
     assert CharacterDoc(id="c1", creatorLook={}).creatorLook.pose == "standing"
+    # (FG7) A look's limbs that end: one of the four limbs, at one of the five places, with a device of its own kind of limb; anything else is a whole limb
+    # or no device.
+    assert CharacterDoc(id="c1", creatorLook={}).creatorLook.body.limbs == {}
+    limbs = CharacterDoc(id="c1", creatorLook={"body": {"limbs": {
+        "armR": {"at": "below", "device": "hook", "colour": "#A8322D", "cloth": "pinned", "end": "scar"},
+        "legL": {"at": "above", "device": "hook", "colour": "red", "cloth": "tied", "end": "odd"},
+        "legR": {"at": "end", "device": "blade"}, "armL": {"at": "middle"}, "tail": {"at": "end"},
+    }}}).creatorLook.body.model_dump()["limbs"]
+    assert limbs == {
+        "armR": {"at": "below", "device": "hook", "colour": "#a8322d", "cloth": "pinned", "end": "scar"},
+        "legR": {"at": "end", "device": "blade", "colour": None, "cloth": "short", "end": "plain"},
+        "legL": {"at": "above", "device": "none", "colour": None, "cloth": "short", "end": "plain"},
+    }
+    assert CharacterDoc(id="c1", creatorLook={"body": {"limbs": [1]}}).creatorLook.body.limbs == {}
 
 
 def test_a_creator_look_is_saved_with_the_character_and_its_states_and_shown_in_the_list(client: TestClient) -> None:

@@ -47,7 +47,7 @@ One Build slider drew every body as the thin adult made a little wider. A body n
 
 **Fourteen bodies to start from** (`BODY_PRESETS` in `look.ts`): Slight, Lean, Wiry, Athletic, Sturdy, Soft, Curvy, Full hips, Round middle, Broad top, Heavy, Very heavy, Stocky, Tall. None is the default: a new character starts on any one of them.
 
-Where the weight sits, the muscle, the legs, a pregnancy and the stature have no control in the Look yet (FG6): the starting bodies set the first three.
+The writer sets all of these on the Look's Body tab (FG6; see [Characters](../Characters/README.md)).
 
 ## The hands (FG3, 2026-12-28)
 
@@ -93,6 +93,26 @@ Not yet: a skirt's hem is at a height of the torso's frame, so on a very tall bo
 - **The shoes and three accessories are a few points too**: a shoe is the foot's own outline made larger and cut across (sneakers 24 points where they were 89, boots 28 where they were 185: the shaft is four points that hug the shin, its shadow made); the belt hugs the hips; the scarf hugs the neck, its shadow made; the bag's strap is a straight band of four points. Together 148 points where they were 511. The glasses are as they were.
 
 Not yet: a hem does not stay level when the hips tilt (a long skirt's hem slants a little with them), and it does not follow the legs' length when sitting (a knee-length skirt hangs to where its hem is standing).
+
+## A limb that ends (FG7, 2026-12-28)
+
+An arm or a leg of a look can end early, with nothing in its place or a device (`CreatorBodySliders.limbs`, by `armR`, `armL`, `legR`, `legL`: `R` is the right of the picture, so the character's own left; a `CreatorLookLimb` is `at`, `device`, `colour`, `cloth`, `end`). The rules are in `creator/limbEnds.ts`, drawn by `render.ts` `renderLook`. A look with no limb that ends is drawn exactly as before.
+
+- **A limb is a chain** of three areas (an arm: the upper arm, the forearm, the hand; a leg: the thigh, the shin, the foot) and **a place is a number along it** (`LIMB_AT`: a whole number at each joint). Five places: the wrist or the ankle (`end`), below the elbow or the knee (`below`), the elbow or the knee (`joint`), above it (`above`), the shoulder or the hip (`root`).
+- **The limb is its own shape to the end**: every shape of the body on the limb is cut by the line across the limb there (the long shadow shapes that run through a joint too), so the end has the limb's own width and the pose's own angle. It is a regular limb that stops early, not a new part.
+- **The end** (`limbPieces`) is rounded in the skin's colour, with the limb's one tone of shadow carried round it on the side away from the light. It can have **a scar line** (one thin line across the tip, in the shadow tone) or **small nubs** (four, as a limb from birth can have). No bandage, no stump drawn as a wound.
+- **A device in its place** (`spansOf`, `limbPieces`; `deviceColour` for its usual colour, or the look's own):
+  - **Shaped like the limb**: the limb's own shapes past the end, in the device's colour (near the skin unless coloured), with a rim where it begins. Its hand is the made hand (FG3) in that colour, and **follows the pose's hand shape**; its foot takes the shoe.
+  - **Mechanical**: the same, in steel unless coloured, with a round joint at the elbow or the knee and at the wrist or the ankle where the device has them.
+  - **Split hook** (an arm): the forearm in the device's colour to a wrist unit, and two metal prongs in the hand's place.
+  - **Socket and pylon** (a leg): a socket over the end, a metal pylon to an ankle (through a knee unit, above the knee), and a foot in the device's colour that takes the shoe.
+  - **Running blade** (a leg): a socket and a narrow carbon spring to a toe flat on the ground. No shoe.
+  - **Peg** (a leg): a leather cuff over the limb's end and a wooden peg to the ground. No shoe.
+- **Cloth with nothing in the limb's place**: what is worn on the limb ends a little past its end (a hugging outline is ended there in a straight hem, `endSamples`; a plain shape is cut), and what is left of a sleeve or a trouser leg that reached past is **shortened** (the hem), **pinned up** (doubled back, with a pin), **knotted** (a knot and two tails) or **left hanging** (flat and empty, straight down, as long as what is left: `clothPieces`). A glove, a shoe or a cuff that would be past the end is not drawn. **With a device, cloth is drawn as on the limb.**
+- **Layers**: a made piece is drawn at its area's layer, a little over or under the body's own part there, so a sleeve still covers a socket and an arm in front stays in front.
+- **The figure keeps the whole limb's room** (the box is the same wherever a limb ends), so a portrait, a tile and a row of pictures do not jump.
+
+Not drawn: a body standing differently for a leg with nothing in its place (crutches wait for holding, R6); fingers or toes missing; other shapes a limb can have from birth; the old one-piece hook. The line across a limb is straight: on a limb folded sharply a long shape could be cut a little off (not seen in the six starter poses). The Designer has no tools for the devices (they are made by code).
 
 ## The starter set's face, hair and poses (C2b)
 
